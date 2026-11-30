@@ -891,3 +891,22 @@ def test_point_cycle_precedes_depth_and_binary_aliases_remain_requests(tmp_path)
     assert result["alias"]["ok"] and result["alias"]["value"] == _wire(2)
     assert result["alias"]["requests"] == [1, 0, 0]
     assert result["alias"]["work"] == 131
+
+
+def test_point_depth_at_configured_maximum(tmp_path):
+    """Exercise the ordinary exact point endpoint at the logical frame cap."""
+    leaf = {"type": "literal", "value": _wire(1)}
+    ops = [leaf, *({"type": "neg", "arg": i} for i in range(512))]
+    result = invoke(
+        [
+            _point_request("at-cap", ops[:-1]),
+            _point_request("above-cap", ops),
+        ],
+        tmp_path,
+    )
+    assert result["at-cap"]["ok"] and result["at-cap"]["value"] == _wire(-1)
+    assert result["at-cap"]["requests"] == list(reversed(range(512)))
+    assert result["above-cap"]["kind"] == "resource_limit"
+    assert result["above-cap"]["node"] == 0
+    assert result["above-cap"]["requests"] == list(reversed(range(513)))
+    assert result["above-cap"]["cache"] == []
