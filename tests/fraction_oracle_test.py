@@ -151,3 +151,31 @@ def test_inactive_division_is_never_requested():
         "division_by_zero",
         1,
     )
+
+
+@pytest.mark.parametrize(
+    ("value", "bits"),
+    [
+        (Fraction(1) + Fraction(1, 2**53), "3ff0000000000000"),
+        (Fraction(1) + Fraction(3, 2**53), "3ff0000000000002"),
+        (-(Fraction(1) + Fraction(1, 2**53)), "bff0000000000000"),
+        (Fraction(1, 2**1075), "0000000000000000"),
+        (Fraction(-1, 2**1075), "8000000000000000"),
+        (Fraction(3, 2**1075), "0000000000000002"),
+        (Fraction(2**53 - 1, 2**1075), "0010000000000000"),
+        (Fraction(2**1024 - 2**971), "7fefffffffffffff"),
+    ],
+)
+def test_exact_to_binary64_rounds_ties_to_even(value, bits):
+    """Midpoint arithmetic determines output bits, including negative zero."""
+    from .fixtures.fraction_oracle import nearest_binary64_bits
+
+    assert nearest_binary64_bits(value) == bits
+
+
+def test_exact_to_binary64_overflow_midpoint():
+    """The upper rounding boundary at max finite overflows to infinity."""
+    from .fixtures.fraction_oracle import nearest_binary64_bits
+
+    with pytest.raises(OverflowError):
+        nearest_binary64_bits(Fraction(2**1024 - 2**970))
