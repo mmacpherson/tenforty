@@ -107,12 +107,8 @@ impl<'g> ExactRuntime<'g> {
 
     pub fn evaluate(&self, outputs: &[NodeId], trace: bool) -> Evaluation {
         let meter = WorkMeter::new(self.limits, self.limits.eval_work);
-        let mut traversal = Runtime::with_inputs(
-            &self.graph.data,
-            self.status,
-            self.inputs.clone(),
-            Some(&meter),
-        );
+        let mut traversal =
+            Runtime::with_inputs(&self.graph.data, self.status, self.inputs.clone(), &meter);
         traversal.requests = trace.then(Vec::new);
         let result = outputs.iter().map(|id| traversal.resolve(*id)).collect();
         let mut cache: Vec<_> = if trace {

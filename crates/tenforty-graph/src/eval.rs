@@ -41,12 +41,12 @@ pub(crate) fn ensure_finite(name: &str, value: f64) -> Result<(), EvalError> {
     }
 }
 
-pub struct Runtime<'g, S = f64, T = f64> {
+pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     graph: &'g Graph<S, T>,
     filing_status: FilingStatus,
     inputs: HashMap<NodeId, S>,
     cache: HashMap<NodeId, S>,
-    meter: Option<&'g WorkMeter>,
+    meter: M,
     #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
     pub(crate) requests: Option<Vec<NodeId>>,
     visiting: HashSet<NodeId>,
@@ -55,7 +55,7 @@ pub struct Runtime<'g, S = f64, T = f64> {
 
 impl<'g> Runtime<'g> {
     pub fn new(graph: &'g Graph, filing_status: FilingStatus) -> Self {
-        Self::with_inputs(graph, filing_status, HashMap::new(), None)
+        Self::with_inputs(graph, filing_status, HashMap::new(), ())
     }
 
     pub fn set(&mut self, name: &str, value: f64) -> Result<(), EvalError> {
@@ -105,6 +105,23 @@ impl<'g> Runtime<'g> {
     }
 }
 
+pub(crate) trait EvaluationMeter<'g>: Copy {
+    fn meter(self) -> Option<&'g WorkMeter>;
+}
+
+impl<'g> EvaluationMeter<'g> for () {
+    fn meter(self) -> Option<&'g WorkMeter> {
+        None
+    }
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+impl<'g> EvaluationMeter<'g> for &'g WorkMeter {
+    fn meter(self) -> Option<&'g WorkMeter> {
+        Some(self)
+    }
+}
+
 pub(crate) trait EvaluationGraph<S>: Tables<S> {
     const METERED: bool;
     fn validate_active(op: &Op<S>, node: NodeId) -> Result<(), EvalError>;
@@ -117,12 +134,12 @@ impl EvaluationGraph<f64> for Graph {
     }
 }
 
-impl<'g, S, T> Runtime<'g, S, T> {
+impl<'g, S, T, M> Runtime<'g, S, T, M> {
     pub(crate) fn with_inputs(
         graph: &'g Graph<S, T>,
         filing_status: FilingStatus,
         inputs: HashMap<NodeId, S>,
-        meter: Option<&'g WorkMeter>,
+        meter: M,
     ) -> Self {
         Self {
             graph,
@@ -145,18 +162,20 @@ impl<'g, S, T> Runtime<'g, S, T> {
     pub(crate) fn resolve(&mut self, node_id: NodeId) -> Result<S, EvalError>
     where
         S: Scalar,
+        M: EvaluationMeter<'g>,
         Graph<S, T>: EvaluationGraph<S>,
     {
         #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
         if let Some(requests) = &mut self.requests {
             requests.push(node_id);
         }
+        let meter = self.meter.meter();
         let site = if Graph::<S, T>::METERED {
             let site = OperationSite {
                 node: node_id,
-                meter: self.meter,
+                meter,
             };
-            self.meter
+            meter
                 .and_then(|meter| meter.charge(1))
                 .ok_or_else(|| site.limit())?;
             site
@@ -185,9 +204,7 @@ impl<'g, S, T> Runtime<'g, S, T> {
         }
 
         if Graph::<S, T>::METERED
-            && self
-                .meter
-                .is_some_and(|meter| self.stack.len() >= meter.limits.depth)
+            && meter.is_some_and(|meter| self.stack.len() >= meter.limits.depth)
         {
             return Err(site.limit());
         }
@@ -220,7 +237,7 @@ impl<'g, S, T> Runtime<'g, S, T> {
     }
 }
 
-impl<S: Scalar, T> ValueResolver<S> for Runtime<'_, S, T>
+impl<'g, S: Scalar, T, M: EvaluationMeter<'g>> ValueResolver<S> for Runtime<'g, S, T, M>
 where
     Graph<S, T>: EvaluationGraph<S>,
 {
