@@ -215,3 +215,45 @@ def test_discrete_manifest_axes_are_not_continuous(axis):
             output="state_total_tax",
             wrt=axis,
         )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("value", [False, True])
+@pytest.mark.parametrize(
+    ("node", "message"),
+    [
+        ("ms_80105_Dependents", "nonnegative integer"),
+        ("ms_80105_TaxpayerAGI", "whole-dollar amount"),
+    ],
+)
+def test_resolved_runtime_refuses_bool_for_numeric_facts(value, node, message):
+    """Python booleans are not prepared counts or whole-dollar amounts."""
+    from tenforty.graphlib import FilingStatus, ResolvedRuntime
+
+    runtime = ResolvedRuntime(2024, FilingStatus.married_joint())
+    with pytest.raises(UnsupportedInputError, match=message) as failure:
+        runtime.set(node, value)
+    assert failure.value.code == "fact_value_domain"
+    assert failure.value.identifier == node
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("value", [False, True])
+@pytest.mark.parametrize("fact", ["count", "whole_dollars"])
+def test_public_backend_invariant_refuses_bool_for_numeric_operands(value, fact):
+    """An unvalidated internal value must fail before a public output is read."""
+    if fact == "count":
+        inputs = TaxReturnInput(
+            year=2024, state="MS", filing_status="Head_of_House", num_dependents=1
+        ).model_copy(update={"num_dependents": value})
+        inputs._state_facts = {"head_of_family_eligible": True}
+        node = "ms_80105_Dependents"
+    else:
+        inputs = TaxReturnInput(year=2024, state="MS", filing_status="Married/Joint")
+        inputs._state_facts = {
+            "taxpayer_adjusted_gross_income": value,
+            "spouse_adjusted_gross_income": 0.0,
+        }
+        node = "ms_80105_TaxpayerAGI"
+    with pytest.raises(ValueError, match=f"Graph invariant node {node} is outside"):
+        graph.GraphBackend().evaluate(inputs)
