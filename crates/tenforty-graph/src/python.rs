@@ -145,10 +145,17 @@ fn python_input_number(
 }
 
 fn fact_value(graph: &RsGraph, name: &str, value: &Bound<'_, PyAny>) -> PyResult<f64> {
-    let spec = graph
+    if !graph.has_fact_schema() {
+        return value.extract();
+    }
+    let py = value.py();
+    let node = graph
         .node_id_by_name(name)
-        .and_then(|node| graph.writable_fact(node).ok().flatten());
-    python_input_number(spec, name, value)?.map_err(|error| fact_error_to_py(value.py(), error))
+        .ok_or_else(|| fact_error_to_py(py, EvalError::InputNotSet(name.to_owned())))?;
+    let spec = graph
+        .writable_fact(node)
+        .map_err(|error| fact_error_to_py(py, error))?;
+    python_input_number(spec, name, value)?.map_err(|error| fact_error_to_py(py, error))
 }
 
 fn fact_error_to_py(py: Python<'_>, error: EvalError) -> PyErr {
