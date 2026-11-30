@@ -31,12 +31,24 @@ enum Action {
     RoundtripGraph {
         graph: Value,
     },
+    EvalBatch {
+        graph: Value,
+        rows: Vec<BatchRow>,
+    },
     ConvertF64 {
         f64_bits: String,
     },
     ExactToF64Bits {
         exact: RatioText,
     },
+}
+
+#[derive(Deserialize)]
+struct BatchRow {
+    id: Value,
+    filing_status: FilingStatus,
+    sets: Vec<Assignment>,
+    outputs: Vec<NodeId>,
 }
 
 #[derive(Deserialize)]
@@ -107,6 +119,17 @@ fn eval_error(err: EvalError) -> Value {
     error("eval", kind, node, name)
 }
 
+fn set_inputs(runtime: &mut ExactRuntime<'_>, sets: Vec<Assignment>) -> Result<(), Value> {
+    for set in sets {
+        match set.value {
+            Input::Exact(ratio) => runtime.set_ratio(&set.name, &ratio),
+            Input::F64Bits(bits) => runtime.set_f64(&set.name, decode_bits(&bits)),
+        }
+        .map_err(|err| error("set", err.kind, err.node, Some(err.name)))?;
+    }
+    Ok(())
+}
+
 fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
     match action {
         Action::Eval {
@@ -118,13 +141,7 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
         } => {
             let graph = load(&graph, limits)?;
             let mut runtime = ExactRuntime::new(&graph, filing_status);
-            for set in sets {
-                match set.value {
-                    Input::Exact(ratio) => runtime.set_ratio(&set.name, &ratio),
-                    Input::F64Bits(bits) => runtime.set_f64(&set.name, decode_bits(&bits)),
-                }
-                .map_err(|err| error("set", err.kind, err.node, Some(err.name)))?;
-            }
+            set_inputs(&mut runtime, sets)?;
             let evaluation = runtime.evaluate(&[output], trace);
             let mut response = match evaluation.result {
                 Ok(values) => json!({"ok": true, "value": values[0].wire()}),
@@ -137,6 +154,31 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
                 response["peak_value_bits"] = json!(evaluation.peak_value_bits);
             }
             Ok(response)
+        }
+        Action::EvalBatch { graph, rows } => {
+            let graph = load(&graph, limits)?;
+            let mut ids = HashSet::new();
+            let rows: Vec<_> = rows
+                .into_iter()
+                .map(|row| {
+                    assert!(ids.insert(row.id.clone()), "duplicate batch row id");
+                    let mut runtime = ExactRuntime::new(&graph, row.filing_status);
+                    let mut result = if let Err(error) = set_inputs(&mut runtime, row.sets) {
+                        error
+                    } else {
+                        match runtime.evaluate(&row.outputs, false).result {
+                            Ok(values) => json!({
+                                "ok": true,
+                                "values": values.iter().map(Exact::wire).collect::<Vec<_>>(),
+                            }),
+                            Err(error) => eval_error(error),
+                        }
+                    };
+                    result["id"] = row.id;
+                    result
+                })
+                .collect();
+            Ok(json!({"ok": true, "rows": rows}))
         }
         Action::RoundtripGraph { graph } => {
             let graph = load(&graph, limits)?;
