@@ -21,8 +21,8 @@ pub(super) struct Trace {
     route: Option<&'static str>,
 }
 
-pub(super) struct Response {
-    pub result: Result<DirectionalValue, QueryError>,
+pub(super) struct Response<T> {
+    pub result: Result<T, QueryError>,
     pub trace: Option<Trace>,
 }
 
@@ -44,7 +44,22 @@ pub(super) fn query(
     mode: Mode,
     trace: bool,
     tangent_only: bool,
-) -> Response {
+) -> Response<DirectionalValue> {
+    let response = query_batch(runtime, &[output], &[group], mode, trace, tangent_only);
+    Response {
+        result: response.result.map(|mut rows| rows.remove(0).remove(0)),
+        trace: response.trace,
+    }
+}
+
+pub(super) fn query_batch(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    groups: &[impl AsRef<[NodeId]>],
+    mode: Mode,
+    trace: bool,
+    tangent_only: bool,
+) -> Response<Vec<Vec<DirectionalValue>>> {
     let meter = WorkMeter::new(runtime.limits, runtime.limits.eval_work);
     let mut session = Session {
         runtime,
@@ -57,7 +72,7 @@ pub(super) fn query(
         journal: Vec::new(),
         trace: trace.then(Trace::default),
     };
-    let result = session.run(output, group, mode, tangent_only);
+    let result = session.run(outputs, groups, mode, tangent_only);
     if let Some(trace) = session.trace.as_mut() {
         trace.work = meter.spent();
         trace.true_cache.extend(session.true_cache.keys().copied());
@@ -94,11 +109,55 @@ struct Session<'a, 'g> {
 impl Session<'_, '_> {
     fn run(
         &mut self,
-        output: NodeId,
-        group: &[NodeId],
+        outputs: &[NodeId],
+        groups: &[impl AsRef<[NodeId]>],
         mode: Mode,
         tangent_only: bool,
-    ) -> Result<DirectionalValue, QueryError> {
+    ) -> Result<Vec<Vec<DirectionalValue>>, QueryError> {
+        let seeds = groups
+            .iter()
+            .map(|group| self.normalize_group(group.as_ref()))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut point = Runtime::with_inputs(
+            &self.runtime.graph.data,
+            self.runtime.status,
+            self.runtime.inputs.clone(),
+            self.meter,
+        );
+        point.requests = self.trace.as_ref().map(|_| Vec::new());
+        let values = outputs
+            .iter()
+            .map(|&output| point.resolve(output))
+            .collect::<Result<Vec<_>, _>>();
+        if let (Some(trace), Some(requests)) = (&mut self.trace, point.requests.take()) {
+            trace.point_requests = requests;
+        }
+        let values = values.map_err(QueryError::Point)?;
+        let mut results = Vec::new();
+        for seeds in seeds {
+            self.seeds = seeds;
+            self.true_cache.clear();
+            self.planning_cache.clear();
+            let row = outputs
+                .iter()
+                .zip(&values)
+                .map(|(&output, value)| {
+                    self.query_at(
+                        output,
+                        value.clone(),
+                        point.point_cache(),
+                        mode,
+                        tangent_only,
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            results.push(row);
+        }
+        Ok(results)
+    }
+
+    fn normalize_group(&self, group: &[NodeId]) -> Result<BTreeMap<NodeId, Exact>, QueryError> {
+        let mut seeds = BTreeMap::new();
         for &node in group {
             let site = self.site(node);
             self.meter
@@ -108,27 +167,26 @@ impl Session<'_, '_> {
             if !matches!(op, Some(Op::Input | Op::Import { .. })) {
                 return Err(QueryError::Direction(DirectionError::InvalidSeed(node)));
             }
-            let previous = self.seeds.get(&node).cloned().unwrap_or_else(Exact::zero);
+            let previous = seeds.get(&node).cloned().unwrap_or_else(Exact::zero);
             let seed = previous
                 .add(&Exact::one(), site)
                 .map_err(|e| QueryError::Direction(e.into()))?;
-            self.seeds.insert(node, seed);
+            seeds.insert(node, seed);
         }
-        let mut point = Runtime::with_inputs(
-            &self.runtime.graph.data,
-            self.runtime.status,
-            self.runtime.inputs.clone(),
-            self.meter,
-        );
-        point.requests = self.trace.as_ref().map(|_| Vec::new());
-        let value = point.resolve(output);
-        if let (Some(trace), Some(requests)) = (&mut self.trace, point.requests.take()) {
-            trace.point_requests = requests;
-        }
-        let value = value.map_err(QueryError::Point)?;
+        Ok(seeds)
+    }
+
+    fn query_at(
+        &mut self,
+        output: NodeId,
+        value: Exact,
+        point: &HashMap<NodeId, Exact>,
+        mode: Mode,
+        tangent_only: bool,
+    ) -> Result<DirectionalValue, QueryError> {
         if tangent_only {
             let smooth = self
-                .smooth_tangent(output, point.point_cache())
+                .smooth_tangent(output, point)
                 .map_err(|error| QueryError::Direction(error.into()))?;
             if let Some(tangent) = smooth {
                 if let Some(trace) = &mut self.trace {

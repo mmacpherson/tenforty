@@ -42,6 +42,19 @@ enum Action {
         #[serde(default)]
         tangent_only: bool,
     },
+    DirectionalBatch {
+        graph: Value,
+        filing_status: FilingStatus,
+        #[serde(default)]
+        sets: Vec<Assignment>,
+        outputs: Vec<NodeId>,
+        groups: Vec<Vec<NodeId>>,
+        mode: DirectionalMode,
+        #[serde(default)]
+        trace: bool,
+        #[serde(default)]
+        tangent_only: bool,
+    },
     RoundtripGraph {
         graph: Value,
     },
@@ -140,6 +153,20 @@ fn eval_error(err: EvalError) -> Value {
     error("eval", kind, node, name)
 }
 
+fn directional_value(value: super::directional::DirectionalValue) -> Value {
+    let mut result = json!({
+        "ok": true,
+        "point": value.point.wire(),
+        "tangent": value.tangent.as_ref().map(Exact::wire),
+    });
+    if let Some(germ) = value.germ {
+        result["limit"] = json!(germ.limit.wire());
+        result["motion"] = json!(germ.motion.label());
+        result["affine_slope"] = json!(germ.affine.as_ref().map(Exact::wire));
+    }
+    result
+}
+
 fn directional_error(err: DirectionError) -> Value {
     let (kind, node, operand) = match err {
         DirectionError::Evaluation(eval) => {
@@ -218,18 +245,47 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
             let response =
                 super::directional::query(&runtime, output, &group, mode, trace, tangent_only);
             let mut output = match response.result {
-                Ok(value) => {
-                    let mut result = json!({
-                        "ok": true,
-                        "point": value.point.wire(),
-                        "tangent": value.tangent.as_ref().map(Exact::wire),
-                    });
-                    if let Some(germ) = value.germ {
-                        result["limit"] = json!(germ.limit.wire());
-                        result["motion"] = json!(germ.motion.label());
-                        result["affine_slope"] = json!(germ.affine.as_ref().map(Exact::wire));
-                    }
-                    result
+                Ok(value) => directional_value(value),
+                Err(super::directional::QueryError::Point(err)) => eval_error(err),
+                Err(super::directional::QueryError::Direction(err)) => directional_error(err),
+            };
+            if let Some(trace) = response.trace {
+                output["trace"] = json!(trace);
+            }
+            Ok(output)
+        }
+        Action::DirectionalBatch {
+            graph,
+            filing_status,
+            sets,
+            outputs,
+            groups,
+            mode,
+            trace,
+            tangent_only,
+        } => {
+            let graph = load(&graph, limits)?;
+            let mut runtime = ExactRuntime::new(&graph, filing_status);
+            set_inputs(&mut runtime, sets)?;
+            let mode = match mode {
+                DirectionalMode::True => Mode::True,
+                DirectionalMode::Planning => Mode::Planning,
+            };
+            let response = super::directional::query_batch(
+                &runtime,
+                &outputs,
+                &groups,
+                mode,
+                trace,
+                tangent_only,
+            );
+            let mut output = match response.result {
+                Ok(rows) => {
+                    let results: Vec<Vec<_>> = rows
+                        .into_iter()
+                        .map(|row| row.into_iter().map(directional_value).collect())
+                        .collect();
+                    json!({"ok": true, "results": results})
                 }
                 Err(super::directional::QueryError::Point(err)) => eval_error(err),
                 Err(super::directional::QueryError::Direction(err)) => directional_error(err),
