@@ -26,7 +26,6 @@ def test_eic_dependency_check_uses_the_loaded_verified_snapshot(
     manifest.write_bytes((source / manifest.name).read_bytes())
     monkeypatch.setattr(graph, "_forms_dir", lambda: tmp_path)
     graph._load_resolved_graph_snapshot.cache_clear()
-    graph.nodes_depending_on.cache_clear()
     try:
         snapshot = graph._load_resolved_graph(year)
         if change == "remove":
@@ -49,7 +48,6 @@ def test_eic_dependency_check_uses_the_loaded_verified_snapshot(
         determined = model.model_copy(update={"eitc_eligible": False})
         assert backend._output_nodes(determined, "state_total_tax") == [MO_TOTAL]
     finally:
-        graph.nodes_depending_on.cache_clear()
         graph._load_resolved_graph_snapshot.cache_clear()
 
 

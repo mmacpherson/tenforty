@@ -695,10 +695,14 @@ def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
 _OPERAND_KEYS = ("left", "right", "arg", "cond", "then", "otherwise", "income")
 
 
-@lru_cache(maxsize=8)
 def nodes_depending_on(year: int, target: str) -> frozenset[str]:
     """Names of the resolved graph's nodes whose value depends on ``target``."""
     _, graph_json = _load_resolved_graph_snapshot(year)
+    return _nodes_depending_on(graph_json, target)
+
+
+@lru_cache(maxsize=8)
+def _nodes_depending_on(graph_json: str, target: str) -> frozenset[str]:
     nodes = json.loads(graph_json)["nodes"]
 
     def operands(node_id: int) -> list[int]:
