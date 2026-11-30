@@ -1,0 +1,202 @@
+use super::*;
+use crate::eval::EvalError;
+use crate::graph::GraphError;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::fs::File;
+use std::io::{BufRead, BufReader, BufWriter, Write};
+
+#[derive(Deserialize)]
+struct Request {
+    id: Value,
+    #[serde(default)]
+    limits: ExactLimits,
+    #[serde(flatten)]
+    action: Action,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum Action {
+    Eval {
+        graph: Value,
+        filing_status: FilingStatus,
+        #[serde(default)]
+        sets: Vec<Assignment>,
+        output: NodeId,
+        #[serde(default)]
+        trace: bool,
+    },
+    RoundtripGraph {
+        graph: Value,
+    },
+    ConvertF64 {
+        f64_bits: String,
+    },
+    ExactToF64Bits {
+        exact: RatioText,
+    },
+}
+
+#[derive(Deserialize)]
+struct Assignment {
+    name: String,
+    #[serde(flatten)]
+    value: Input,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Input {
+    Exact(RatioText),
+    F64Bits(String),
+}
+
+fn decode_bits(bits: &str) -> f64 {
+    assert_eq!(bits.len(), 16, "expected 16 hexadecimal binary64 digits");
+    f64::from_bits(u64::from_str_radix(bits, 16).expect("invalid f64 bits"))
+}
+
+fn error(stage: &str, kind: &str, node: Option<NodeId>, name: Option<String>) -> Value {
+    let mut response = json!({"ok": false, "stage": stage, "kind": kind});
+    if let Some(node) = node {
+        response["node"] = json!(node);
+    }
+    if let Some(name) = name {
+        response["name"] = json!(name);
+    }
+    response
+}
+
+fn load(graph: &Value, limits: ExactLimits) -> Result<ExactGraph, Value> {
+    ExactGraph::load(&graph.to_string(), limits).map_err(|err| {
+        let shared_table = err.status.and(err.name.clone());
+        let mut response = error("load", err.kind, err.node, err.name);
+        if let (Some(status), Some(table), Some(bracket)) = (err.status, shared_table, err.bracket)
+        {
+            response["status"] = json!(status);
+            response["table"] = json!(table);
+            response["bracket"] = json!(bracket);
+        }
+        if let Some(field) = err.field {
+            response["field"] = json!(field);
+        }
+        response
+    })
+}
+
+fn eval_error(err: EvalError) -> Value {
+    let (kind, node, name) = match err {
+        EvalError::InputNotSet(name) => ("unknown_input", None, Some(name)),
+        EvalError::NonFiniteInput { name, .. } => ("nonfinite_input", None, Some(name)),
+        EvalError::NodeNotFound(id) | EvalError::Graph(GraphError::NodeNotFound(id)) => {
+            ("node_not_found", Some(id), None)
+        }
+        EvalError::NodeNameNotFound(name) => ("node_name_not_found", None, Some(name)),
+        EvalError::TableNotFound(name) => ("table_not_found", None, Some(name)),
+        EvalError::DivisionByZero(id) => ("division_by_zero", Some(id), None),
+        EvalError::ResourceLimit(id) => ("resource_limit", Some(id), None),
+        EvalError::CycleDetected(_) | EvalError::Graph(GraphError::CycleDetected(_)) => {
+            ("cycle", None, None)
+        }
+        EvalError::Graph(GraphError::InvalidTaxTableQuantize(id)) => {
+            ("invalid_quantizer", Some(id), None)
+        }
+    };
+    error("eval", kind, node, name)
+}
+
+fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
+    match action {
+        Action::Eval {
+            graph,
+            filing_status,
+            sets,
+            output,
+            trace,
+        } => {
+            let graph = load(&graph, limits)?;
+            let mut runtime = ExactRuntime::new(&graph, filing_status);
+            for set in sets {
+                match set.value {
+                    Input::Exact(ratio) => runtime.set_ratio(&set.name, &ratio),
+                    Input::F64Bits(bits) => runtime.set_f64(&set.name, decode_bits(&bits)),
+                }
+                .map_err(|err| error("set", err.kind, err.node, Some(err.name)))?;
+            }
+            let evaluation = runtime.evaluate(&[output], trace);
+            let mut response = match evaluation.result {
+                Ok(values) => json!({"ok": true, "value": values[0].wire()}),
+                Err(err) => eval_error(err),
+            };
+            if let Some(requests) = evaluation.requests {
+                response["requests"] = json!(requests);
+                response["cache"] = json!(evaluation.cache);
+                response["work"] = json!(evaluation.work);
+                response["peak_value_bits"] = json!(evaluation.peak_value_bits);
+            }
+            Ok(response)
+        }
+        Action::RoundtripGraph { graph } => {
+            let graph = load(&graph, limits)?;
+            let canonical = graph.encode().expect("serialize exact graph");
+            let graph = ExactGraph::load(&canonical, limits).expect("reload canonical exact graph");
+            let output: Value =
+                serde_json::from_str(&graph.encode().expect("serialize reloaded graph"))
+                    .expect("parse canonical JSON");
+            Ok(json!({"ok": true, "graph": output}))
+        }
+        Action::ConvertF64 { f64_bits } => {
+            if !limits.valid() {
+                return Err(error("set", "invalid_limits", None, None));
+            }
+            let meter = WorkMeter::new(limits, limits.set_work);
+            let exact = convert_f64(decode_bits(&f64_bits), &meter)
+                .map_err(|kind| error("set", kind, None, None))?;
+            Ok(json!({"ok": true, "value": exact.wire()}))
+        }
+        Action::ExactToF64Bits { exact } => {
+            if !limits.valid() {
+                return Err(error("set", "invalid_limits", None, None));
+            }
+            let meter = WorkMeter::new(limits, limits.set_work);
+            let exact = Exact::from_ratio(&exact, &meter).map_err(|err| {
+                let kind = match err {
+                    NumberError::Invalid => "invalid_scalar",
+                    NumberError::Limit => "resource_limit",
+                };
+                error("set", kind, None, None)
+            })?;
+            let bits = exact
+                .to_f64(&meter)
+                .map_err(|kind| error("output", kind, None, None))?
+                .to_bits();
+            Ok(json!({"ok": true, "f64_bits": format!("{bits:016x}")}))
+        }
+    }
+}
+
+#[test]
+#[ignore = "run explicitly with independent JSONL requests"]
+fn jsonl() {
+    let input = std::env::var_os("TENFORTY_EXACT_ORACLE_IN").expect("set oracle input file");
+    let output = std::env::var_os("TENFORTY_EXACT_ORACLE_OUT").expect("set oracle response file");
+    let input = BufReader::new(File::open(input).expect("open oracle input"));
+    let mut output = BufWriter::new(File::create(output).expect("create oracle response file"));
+    let mut ids = HashSet::new();
+    for line in input.lines() {
+        let request: Request =
+            serde_json::from_str(&line.expect("read request")).expect("decode JSONL request");
+        assert!(
+            request.id.is_string() || request.id.is_i64() || request.id.is_u64(),
+            "invalid id"
+        );
+        assert!(ids.insert(request.id.clone()), "duplicate request id");
+        let mut response = action(request.action, request.limits).unwrap_or_else(|error| error);
+        response["id"] = request.id;
+        serde_json::to_writer(&mut output, &response).expect("encode response");
+        writeln!(output).expect("separate JSONL responses");
+    }
+    output.flush().expect("flush oracle responses");
+}

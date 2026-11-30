@@ -1183,59 +1183,6 @@ fn migration_expectations_fail_when_legacy_departures_are_disallowed() {
 #[path = "rational_op_tests.rs"]
 mod rational;
 
-mod allocation_tracking {
-    use std::alloc::{GlobalAlloc, Layout, System};
-    use std::cell::Cell;
-
-    thread_local! {
-        static ALLOCATIONS: Cell<Option<usize>> = const { Cell::new(None) };
-    }
-
-    struct TrackingAllocator;
-
-    #[global_allocator]
-    static ALLOCATOR: TrackingAllocator = TrackingAllocator;
-
-    fn count_allocation() {
-        let _ = ALLOCATIONS.try_with(|count| {
-            if let Some(previous) = count.get() {
-                count.set(Some(previous.saturating_add(1)));
-            }
-        });
-    }
-
-    // The counter is thread-local and uses no heap. System still performs
-    // the original allocation, resize and deallocation for every caller.
-    unsafe impl GlobalAlloc for TrackingAllocator {
-        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-            count_allocation();
-            unsafe { System.alloc(layout) }
-        }
-
-        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-            unsafe { System.dealloc(ptr, layout) }
-        }
-
-        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-            count_allocation();
-            unsafe { System.realloc(ptr, layout, size) }
-        }
-    }
-
-    pub(super) fn measure<T>(run: impl FnOnce() -> T) -> (T, usize) {
-        struct Reset;
-        impl Drop for Reset {
-            fn drop(&mut self) {
-                ALLOCATIONS.set(None);
-            }
-        }
-        let _reset = Reset;
-        assert_eq!(ALLOCATIONS.replace(Some(0)), None);
-        let result = run();
-        (result, ALLOCATIONS.get().unwrap())
-    }
-}
-
 #[test]
 fn value_cache_allocates_without_creating_derivative_records() {
     let corpus = corpus();
@@ -1248,12 +1195,15 @@ fn value_cache_allocates_without_creating_derivative_records() {
     let output = graph.outputs[0];
     let mut runtime = Runtime::new(&graph, case.status);
     DERIVATIVE_RECORDS.set(0);
-    let (value, value_allocations) = allocation_tracking::measure(|| runtime.eval_node(output));
+    let (value, value_allocations) = crate::qa_alloc::measure(|| runtime.eval_node(output));
     assert!(value.unwrap().is_finite());
-    assert!(value_allocations > 0, "cold value cache needs storage");
+    assert!(
+        value_allocations.calls > 0,
+        "cold value cache needs storage"
+    );
     assert_eq!(DERIVATIVE_RECORDS.get(), 0);
     let (_, reverse_allocations) =
-        allocation_tracking::measure(|| adjoints(&mut runtime, output).unwrap());
-    assert!(reverse_allocations > 0);
+        crate::qa_alloc::measure(|| adjoints(&mut runtime, output).unwrap());
+    assert!(reverse_allocations.calls > 0);
     assert_eq!(DERIVATIVE_RECORDS.get(), 2, "preserve both duplicate edges");
 }

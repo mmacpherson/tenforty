@@ -1,3 +1,4 @@
+use crate::exact::{ScalarDecode, ScalarEncode, ThresholdDecode, ThresholdEncode};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use thiserror::Error;
@@ -34,7 +35,7 @@ pub struct ByStatus<T> {
     pub qualifying_widow: T,
 }
 
-impl<T: Clone> ByStatus<T> {
+impl<T> ByStatus<T> {
     pub fn get(&self, status: FilingStatus) -> &T {
         match status {
             FilingStatus::Single => &self.single,
@@ -45,7 +46,10 @@ impl<T: Clone> ByStatus<T> {
         }
     }
 
-    pub fn uniform(value: T) -> Self {
+    pub fn uniform(value: T) -> Self
+    where
+        T: Clone,
+    {
         ByStatus {
             single: value.clone(),
             married_joint: value.clone(),
@@ -57,18 +61,26 @@ impl<T: Clone> ByStatus<T> {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Bracket {
+#[serde(bound(
+    serialize = "S: ScalarEncode, T: ThresholdEncode",
+    deserialize = "S: ScalarDecode, T: ThresholdDecode"
+))]
+pub struct Bracket<S = f64, T = f64> {
     /// The bracket's upper threshold; `f64::INFINITY` is the unbounded top
     /// bracket, written as a null threshold in graph JSON.
     #[serde(with = "crate::exact::threshold")]
-    pub threshold: f64,
+    pub threshold: T,
     #[serde(with = "crate::exact::scalar")]
-    pub rate: f64,
+    pub rate: S,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct BracketTable {
-    pub brackets: ByStatus<Vec<Bracket>>,
+#[serde(bound(
+    serialize = "S: ScalarEncode, T: ThresholdEncode",
+    deserialize = "S: ScalarDecode, T: ThresholdDecode"
+))]
+pub struct BracketTable<S = f64, T = f64> {
+    pub brackets: ByStatus<Vec<Bracket<S, T>>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,11 +92,12 @@ pub enum TaxTableQuantizeMode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum Op {
+#[serde(bound(serialize = "S: ScalarEncode", deserialize = "S: ScalarDecode"))]
+pub enum Op<S = f64> {
     Input,
     Literal {
         #[serde(with = "crate::exact::scalar")]
-        value: f64,
+        value: S,
     },
     Add {
         left: NodeId,
@@ -117,9 +130,9 @@ pub enum Op {
     TaxTableQuantize {
         arg: NodeId,
         #[serde(with = "crate::exact::scalar")]
-        step: f64,
+        step: S,
         #[serde(with = "crate::exact::scalar")]
-        output_offset: f64,
+        output_offset: S,
         mode: TaxTableQuantizeMode,
     },
     Neg {
@@ -131,11 +144,11 @@ pub enum Op {
     },
     PhaseOut {
         #[serde(with = "crate::exact::scalar")]
-        base: f64,
+        base: S,
         #[serde(with = "crate::exact::by_status")]
-        threshold: ByStatus<f64>,
+        threshold: ByStatus<S>,
         #[serde(with = "crate::exact::scalar")]
-        rate: f64,
+        rate: S,
         agi: NodeId,
     },
     ByStatus {
@@ -160,7 +173,7 @@ pub struct Import {
     pub year: u16,
 }
 
-impl Op {
+impl Op<f64> {
     pub(crate) fn validate(&self, node: NodeId) -> Result<(), GraphError> {
         if let Self::TaxTableQuantize {
             step,
@@ -175,29 +188,31 @@ impl Op {
         }
         Ok(())
     }
+}
 
+impl<S> Op<S> {
     pub fn dependencies(&self) -> Vec<NodeId> {
         match self {
-            Op::Input | Op::Literal { .. } | Op::Import { .. } => vec![],
-            Op::Add { left, right }
-            | Op::Sub { left, right }
-            | Op::Mul { left, right }
-            | Op::Div { left, right }
-            | Op::Max { left, right }
-            | Op::Min { left, right } => vec![*left, *right],
-            Op::Floor { arg } | Op::TaxTableQuantize { arg, .. } | Op::Neg { arg } => {
+            Self::Input | Self::Literal { .. } | Self::Import { .. } => vec![],
+            Self::Add { left, right }
+            | Self::Sub { left, right }
+            | Self::Mul { left, right }
+            | Self::Div { left, right }
+            | Self::Max { left, right }
+            | Self::Min { left, right } => vec![*left, *right],
+            Self::Floor { arg } | Self::TaxTableQuantize { arg, .. } | Self::Neg { arg } => {
                 vec![*arg]
             }
-            Op::BracketTax { income, .. } => vec![*income],
-            Op::PhaseOut { agi, .. } => vec![*agi],
-            Op::ByStatus { values } => vec![
+            Self::BracketTax { income, .. } => vec![*income],
+            Self::PhaseOut { agi, .. } => vec![*agi],
+            Self::ByStatus { values } => vec![
                 values.single,
                 values.married_joint,
                 values.married_separate,
                 values.head_of_household,
                 values.qualifying_widow,
             ],
-            Op::IfPositive {
+            Self::IfPositive {
                 cond,
                 then,
                 otherwise,
@@ -207,9 +222,10 @@ impl Op {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Node {
+#[serde(bound(serialize = "S: ScalarEncode", deserialize = "S: ScalarDecode"))]
+pub struct Node<S = f64> {
     pub id: NodeId,
-    pub op: Op,
+    pub op: Op<S>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
@@ -230,7 +246,8 @@ pub struct GraphMeta {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum Invariant {
+#[serde(bound(serialize = "S: ScalarEncode", deserialize = "S: ScalarDecode"))]
+pub enum Invariant<S = f64> {
     Monotonic {
         input: String,
         output: String,
@@ -238,9 +255,9 @@ pub enum Invariant {
     Bounds {
         node: String,
         #[serde(with = "crate::exact::scalar")]
-        min: f64,
+        min: S,
         #[serde(with = "crate::exact::scalar")]
-        max: f64,
+        max: S,
     },
     Ordering {
         table: TableId,
@@ -249,19 +266,23 @@ pub enum Invariant {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Graph {
+#[serde(bound(
+    serialize = "S: ScalarEncode, T: ThresholdEncode",
+    deserialize = "S: ScalarDecode, T: ThresholdDecode"
+))]
+pub struct Graph<S = f64, T = f64> {
     #[serde(default)]
     pub meta: Option<GraphMeta>,
     #[serde(default)]
     pub imports: Vec<Import>,
-    pub nodes: HashMap<NodeId, Node>,
+    pub nodes: HashMap<NodeId, Node<S>>,
     #[serde(default)]
-    pub tables: HashMap<TableId, BracketTable>,
+    pub tables: HashMap<TableId, BracketTable<S, T>>,
     #[serde(default)]
     pub inputs: Vec<NodeId>,
     pub outputs: Vec<NodeId>,
     #[serde(default)]
-    pub invariants: Vec<Invariant>,
+    pub invariants: Vec<Invariant<S>>,
 }
 
 impl Graph {
@@ -314,8 +335,10 @@ impl Graph {
             .schema_version = Some(crate::exact::SCHEMA_VERSION);
         serde_json::to_string_pretty(&graph)
     }
+}
 
-    pub fn node_by_name(&self, name: &str) -> Option<&Node> {
+impl<S, T> Graph<S, T> {
+    pub fn node_by_name(&self, name: &str) -> Option<&Node<S>> {
         self.nodes
             .values()
             .find(|n| n.name.as_deref() == Some(name))
@@ -325,7 +348,7 @@ impl Graph {
         self.node_by_name(name).map(|n| n.id)
     }
 
-    pub fn output_node_by_name(&self, name: &str) -> Option<&Node> {
+    pub fn output_node_by_name(&self, name: &str) -> Option<&Node<S>> {
         self.outputs
             .iter()
             .filter_map(|id| self.nodes.get(id))
@@ -335,7 +358,9 @@ impl Graph {
     pub fn output_node_id_by_name(&self, name: &str) -> Option<NodeId> {
         self.output_node_by_name(name).map(|n| n.id)
     }
+}
 
+impl Graph {
     pub fn topological_order(&self) -> Result<Vec<NodeId>, GraphError> {
         let mut result = Vec::with_capacity(self.nodes.len());
         let mut visited = std::collections::HashSet::new();
@@ -481,6 +506,80 @@ impl Graph {
         }
 
         Ok(result)
+    }
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+impl<T> ByStatus<T> {
+    pub(crate) fn try_map<U, E>(
+        self,
+        mut map: impl FnMut(FilingStatus, T) -> Result<U, E>,
+    ) -> Result<ByStatus<U>, E> {
+        Ok(ByStatus {
+            single: map(FilingStatus::Single, self.single)?,
+            married_joint: map(FilingStatus::MarriedJoint, self.married_joint)?,
+            married_separate: map(FilingStatus::MarriedSeparate, self.married_separate)?,
+            head_of_household: map(FilingStatus::HeadOfHousehold, self.head_of_household)?,
+            qualifying_widow: map(FilingStatus::QualifyingWidow, self.qualifying_widow)?,
+        })
+    }
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+impl<S> Op<S> {
+    pub(crate) fn map_scalars<U, E>(
+        self,
+        mut map: impl FnMut(&'static str, S) -> Result<U, E>,
+    ) -> Result<Op<U>, E> {
+        use Op::*;
+        Ok(match self {
+            Input => Input,
+            Import { form, line, year } => Import { form, line, year },
+            Literal { value } => Literal {
+                value: map("value", value)?,
+            },
+            Add { left, right } => Add { left, right },
+            Sub { left, right } => Sub { left, right },
+            Mul { left, right } => Mul { left, right },
+            Div { left, right } => Div { left, right },
+            Max { left, right } => Max { left, right },
+            Min { left, right } => Min { left, right },
+            Floor { arg } => Floor { arg },
+            Neg { arg } => Neg { arg },
+            TaxTableQuantize {
+                arg,
+                step,
+                output_offset,
+                mode,
+            } => TaxTableQuantize {
+                arg,
+                step: map("step", step)?,
+                output_offset: map("output_offset", output_offset)?,
+                mode,
+            },
+            BracketTax { table, income } => BracketTax { table, income },
+            PhaseOut {
+                base,
+                threshold,
+                rate,
+                agi,
+            } => PhaseOut {
+                base: map("base", base)?,
+                threshold: threshold.try_map(|_, value| map("threshold", value))?,
+                rate: map("rate", rate)?,
+                agi,
+            },
+            ByStatus { values } => ByStatus { values },
+            IfPositive {
+                cond,
+                then,
+                otherwise,
+            } => IfPositive {
+                cond,
+                then,
+                otherwise,
+            },
+        })
     }
 }
 
