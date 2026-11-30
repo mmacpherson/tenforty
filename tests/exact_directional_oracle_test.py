@@ -298,3 +298,18 @@ def test_negative_base_phase_out_and_bracket_sides(tmp_path):
             assert result["point"] == ratio(point), (name, mode, result)
             assert result["limit"] == ratio(limit), (name, mode, result)
             assert result["tangent"] == ratio(tangent), (name, mode, result)
+
+
+def test_repeated_seed_multiplicity_and_invalid_source(tmp_path):
+    """Repeated input IDs sum; non-input source IDs are rejected explicitly."""
+    graph, cases = witnesses()
+    output = next(output for name, output, _ in cases if name == "large-cancellation")
+    doubled = _request("duplicate", graph, output, [0, 0], "true")
+    invalid = _request("invalid", graph, output, [1], "true")
+    results = invoke([doubled, invalid], tmp_path)
+    assert results["duplicate"]["ok"], results["duplicate"]
+    assert results["duplicate"]["point"] == ratio(0)
+    assert results["duplicate"]["limit"] == ratio(0)
+    assert results["duplicate"]["tangent"] == ratio(2)
+    assert not results["invalid"]["ok"], results["invalid"]
+    assert results["invalid"]["kind"] == "invalid_seed", results["invalid"]

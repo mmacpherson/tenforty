@@ -26,6 +26,7 @@ def test_witness_points_and_punctured_values_against_fraction_arithmetic():
             "masked-jump": -t,
             "nonfatal-invalid-probe": t,
             "sub-ulp-positive-guard": 2 * t,
+            "negative-true-positive-planning-guard": t,
         }
         for name, output, _ in cases:
             selected = {**graph, "outputs": [output]}

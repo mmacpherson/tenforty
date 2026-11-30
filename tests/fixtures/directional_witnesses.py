@@ -77,6 +77,8 @@ def witnesses():
     tiny = node({"type": "literal", "value": ratio(Fraction(1, 2**54))})
     tiny_guard = binary("sub", binary("add", one, tiny), one)
     exact_tie = conditional(tiny_guard, twice, x)
+    opposing_guard = binary("sub", quant, half_x)
+    opposing_condition = conditional(opposing_guard, twice, x)
     outputs = [
         max_quant,
         min_quant,
@@ -92,6 +94,7 @@ def witnesses():
         masked_jump,
         failed_probe,
         exact_tie,
+        opposing_condition,
     ]
     # Q(t)=0, Q's planning slope=1. The below/above guards are -t²/+t².
     # The point of IfPositive(x,x/x,0) is 0; its positive side is 1.
@@ -111,6 +114,7 @@ def witnesses():
         ("masked-jump", 0, 0, -1, -1),
         ("nonfatal-invalid-probe", 0, 0, 1, 1),
         ("sub-ulp-positive-guard", 0, 0, 2, 2),
+        ("negative-true-positive-planning-guard", 0, 0, 1, 1),
     ]
     graph = {
         "meta": {"schema_version": 2},
@@ -287,6 +291,22 @@ def piecewise_witnesses():
     bracket_origin = node(
         {"type": "bracket_tax", "table": "rates", "income": origin_below}
     )
+    half = node({"type": "literal", "value": ratio(Fraction(1, 2))})
+    half_x = binary("mul", half, x)
+    quant = node(
+        {
+            "type": "tax_table_quantize",
+            "arg": x,
+            "step": ratio(1),
+            "output_offset": ratio(0),
+            "mode": "floor",
+        }
+    )
+    opposite_motion = binary("sub", quant, half_x)
+    opposing_income = binary("add", ten, opposite_motion)
+    bracket_opposing = node(
+        {"type": "bracket_tax", "table": "rates", "income": opposing_income}
+    )
     graph = {
         "meta": {"schema_version": 2},
         "nodes": nodes,
@@ -297,6 +317,7 @@ def piecewise_witnesses():
             zero_rate,
             bracket_below,
             bracket_origin,
+            bracket_opposing,
         ],
         "tables": {
             "rates": {
@@ -323,5 +344,10 @@ def piecewise_witnesses():
             (Fraction(5, 2), Fraction(5, 2), Fraction(-1, 4), Fraction(-1, 4)),
         ),
         ("bracket-origin-from-below", bracket_origin, (0, 0, 0, 0)),
+        (
+            "bracket-opposing-motions",
+            bracket_opposing,
+            (Fraction(5, 2), Fraction(5, 2), Fraction(-1, 8), Fraction(1, 4)),
+        ),
     ]
     return graph, answers
