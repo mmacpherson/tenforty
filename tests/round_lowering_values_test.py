@@ -67,14 +67,15 @@ def _floor_of_half_up_twin(graph: dict) -> dict:
 
 
 @cache
-def _graphs(year: int) -> tuple[Graph, Graph, list[str], list[str]]:
+def _graphs(year: int) -> tuple[Graph, Graph, dict[str, dict], list[str]]:
     source = json.loads((FORMS / f"us_tax_graph_{year}.json").read_text())
     twin = _floor_of_half_up_twin(source)
     lowered = Graph.from_json(json.dumps(source))
+    inputs = [source["nodes"][str(node)] for node in source["inputs"]]
     return (
         lowered,
         Graph.from_json(json.dumps(twin)),
-        sorted(lowered.input_names()),
+        {node["name"]: node["op"] for node in inputs if node.get("name")},
         sorted(lowered.output_names()),
     )
 
@@ -108,13 +109,25 @@ amounts = st.one_of(
 )
 
 
+def _amounts_for(op):
+    if op["type"] != "fact":
+        return amounts
+    if op["unit"] == "Bool":
+        return st.sampled_from([0.0, 1.0])
+    if op["unit"] == "Count":
+        return st.integers(0, 2_000_000).map(float)
+    if op["whole_dollars"]:
+        return st.integers(-200_000, 2_000_000).map(float)
+    return amounts
+
+
 @st.composite
 def returns(draw):
     """Draw a year, a filing status and amounts on a random subset of its inputs."""
     year = draw(st.sampled_from(YEARS))
     inputs = _graphs(year)[2]
-    chosen = draw(st.lists(st.sampled_from(inputs), min_size=1, max_size=40))
-    values = {name: draw(amounts) for name in chosen}
+    chosen = draw(st.lists(st.sampled_from(sorted(inputs)), min_size=1, max_size=40))
+    values = {name: draw(_amounts_for(inputs[name])) for name in chosen}
     return year, draw(st.sampled_from(FILING_STATUSES)), values
 
 
