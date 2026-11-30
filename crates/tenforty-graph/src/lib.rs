@@ -21,3 +21,6 @@ mod python;
 
 #[cfg(feature = "wasm")]
 mod wasm;
+
+#[cfg(test)]
+mod exact_value_tests;
