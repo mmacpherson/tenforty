@@ -3,6 +3,9 @@ use crate::{Graph, Runtime};
 use serde_json::{json, Value};
 use std::hint::black_box;
 
+#[path = "benchmark_scenarios.rs"]
+mod scenarios;
+
 const OUTPUTS: [&str; 3] = [
     "us_1040_L24_total_tax",
     "us_1040_L11_agi",
@@ -91,6 +94,7 @@ fn benchmark(source: &str, n: usize, now: impl Fn() -> f64) -> Value {
     }
     json!({
         "batch_rows": BATCH_SIZE,
+        "additional_workloads": scenarios::run(&float_graph, &exact_graph, n, &now),
         "f64": {"cold": cold_f64, "warm": warm_float, "batch": batch_float},
         "exact": {"cold": cold_exact, "warm": warm_exact, "batch": batch_exact},
         "exact_batch_row_telemetry": {
