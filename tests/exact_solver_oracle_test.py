@@ -401,3 +401,22 @@ def test_unresolved_planning_with_bracket_falls_back_to_bisection(
     assert response["result"]["bits"] == "3fe0000000000000"
     assert decode_ratio(response["result"]["residual"]) == 0
     assert response["trials"] >= 3
+
+
+def test_signed_zero_bounds_do_not_invent_opposite_sign_bracket(tmp_path):
+    """Distinct binary zero bits coalesce to the same exact coordinate."""
+    common = {
+        "lower_bits": "8000000000000000",
+        "upper_bits": "0000000000000000",
+        "target": encode_ratio(1),
+    }
+    bisection, newton = invoke(
+        [request(mode="bisection", **common), request(mode="newton", **common)],
+        tmp_path,
+    )
+    assert bisection["result"] is None and bisection["error"]["kind"] == "no_bracket", (
+        bisection
+    )
+    assert newton["result"] is None and newton["error"]["kind"] == "no_progress", newton
+    assert bisection["error"]["kind"] != "bracket_exhausted"
+    assert newton["error"]["kind"] != "bracket_exhausted"
