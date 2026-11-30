@@ -193,3 +193,23 @@ def test_integral_python_numbers_are_admitted_without_rounding(value):
     for set_batch in (graph.eval_scenarios, graph.eval_scenarios_zip):
         _, _, outputs = set_batch({COUNT: [value]}, ["single"], [COUNT])
         assert outputs[COUNT] == [2]
+
+
+def test_prepared_spouse_value_only_overrides_the_prepared_path():
+    """Prepared zero is supplied, while actual columns still demand actual facts."""
+    from tenforty.backends.graph import _load_resolved_graph
+    from tenforty.graphlib import FilingStatus, Runtime
+
+    runtime = Runtime(_load_resolved_graph(2024), FilingStatus.married_joint())
+    spouse_column = "ms_80105_L13B_spouse_ms_agi"
+    runtime.set("ms_80105_UsePreparedAGI", 1)
+    runtime.set("ms_80105_PreparedHouseholdAGI", 50_000)
+    runtime.set(SPOUSE_AGI, 20_000)
+    assert runtime.eval(spouse_column) == 20_000
+    runtime.set("ms_80105_PreparedSpouseAGI", 0)
+    assert runtime.eval(spouse_column) == 0
+    runtime.set(TAXPAYER_AGI, 0)
+    assert runtime.eval(spouse_column) == 20_000
+    runtime.unset(SPOUSE_AGI)
+    with pytest.raises(ValueError, match=SPOUSE_AGI):
+        runtime.eval(spouse_column)

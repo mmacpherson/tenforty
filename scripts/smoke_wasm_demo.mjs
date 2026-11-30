@@ -127,6 +127,19 @@ assert.throws(() => rawMS.eval(eligibility), { code: "required_fact" });
 rawMS.set(eligibility, 0);
 rawMS.checkInvariants([dependentRule]);
 
+const rawJoint = new graphlib.Runtime(graphs.get(2024), graphlib.FilingStatus.married_joint());
+const spouseColumn = "ms_80105_L13B_spouse_ms_agi";
+rawJoint.set("ms_80105_UsePreparedAGI", 1);
+rawJoint.set("ms_80105_PreparedHouseholdAGI", 50000);
+rawJoint.set("ms_80105_SpouseAGI", 20000);
+assert.equal(rawJoint.eval(spouseColumn), 20000);
+rawJoint.set("ms_80105_PreparedSpouseAGI", 0);
+assert.equal(rawJoint.eval(spouseColumn), 0);
+rawJoint.set("ms_80105_TaxpayerAGI", 0);
+assert.equal(rawJoint.eval(spouseColumn), 20000);
+rawJoint.unset("ms_80105_SpouseAGI");
+assert.throws(() => rawJoint.eval(spouseColumn), { code: "required_fact" });
+
 const legacyGraph = graphlib.Graph.fromJson(JSON.stringify({
   meta: { schema_version: 2 },
   nodes: { 0: { id: 0, name: "legacy", op: { type: "input" } } },
