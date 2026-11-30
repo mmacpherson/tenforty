@@ -353,3 +353,51 @@ def test_newton_sums_all_output_tangents_in_order(tmp_path):
         assert response["result"]["bits"] == "3ff0000000000000"
         assert decode_ratio(response["result"]["residual"]) == 0
         assert response["trials"] == 2
+
+
+def test_unresolved_planning_with_bracket_falls_back_to_bisection(
+    tmp_path, monkeypatch
+):
+    """A bounded proof refusal is recoverable when a local bracket exists."""
+    from .fixtures.fraction_oracle_protocol import invoke as directional_invoke
+
+    spec = graph()
+    additions = [
+        {"type": "mul", "left": 0, "right": 0},
+        {"type": "mul", "left": 0, "right": 0},
+        {"type": "sub", "left": 5, "right": 6},
+        {"type": "if_positive", "cond": 7, "then": 2, "otherwise": 0},
+    ]
+    for index, op in enumerate(additions, 5):
+        spec["nodes"][str(index)] = {"id": index, "name": f"n{index}", "op": op}
+    spec["outputs"] = [8]
+    # x*x - x*x is exactly zero, so the selected function is x. The deliberately
+    # separate products make the initial bounded side certificate unresolved.
+    monkeypatch.setenv(
+        "TENFORTY_EXACT_ORACLE_ROOT",
+        os.environ.get("TENFORTY_EXACT_SOLVER_ROOT", str(ROOT)),
+    )
+    direction = {
+        "id": "refusal",
+        "action": "directional",
+        "graph": spec,
+        "filing_status": "single",
+        "sets": [],
+        "output": 8,
+        "group": [0],
+        "mode": "planning",
+    }
+    result = directional_invoke([direction], tmp_path)["refusal"]
+    assert not result["ok"] and result["kind"] == "unresolved_side", result
+    solve = request(
+        graph=spec,
+        outputs=[8],
+        target=encode_ratio(Fraction(1, 2)),
+        lower_bits="0000000000000000",
+        upper_bits="3ff0000000000000",
+    )
+    response = invoke([solve], tmp_path)[0]
+    assert response["error"] is None, response
+    assert response["result"]["bits"] == "3fe0000000000000"
+    assert decode_ratio(response["result"]["residual"]) == 0
+    assert response["trials"] >= 3
