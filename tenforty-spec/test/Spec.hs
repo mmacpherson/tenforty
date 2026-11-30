@@ -19,7 +19,7 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (isLeft)
+import Data.Either (isLeft, lefts)
 import Data.Foldable (forM_, for_)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Map.Strict qualified as Map
@@ -173,6 +173,36 @@ spec n = do
             validateForm frm {formObligations = [DeclaredFact declared {factSupply = []}]}
               `shouldBe` [InvalidObligation "Invalid fact declaration"]
           obligations -> expectationFailure (show obligations)
+    it "rejects unsupported units on raw and state fact declarations" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ rawFact DollarsUnit "Amount" "amount" "Prepared amount"
+      case toy of
+        Left err -> expectationFailure (show err)
+        Right frm -> case formObligations frm of
+          [DeclaredFact declared] ->
+            forM_ [RawFact, StateFact "prepared_amount"] $ \kind ->
+              validateForm frm {formObligations = [DeclaredFact declared {factKind = kind, factUnit = "Bogus"}]}
+                `shouldBe` [InvalidObligation "Invalid fact declaration"]
+          obligations -> expectationFailure (show obligations)
+    it "rejects repeated state fact names" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True "" Nothing
+            void $ stateFact BoolUnit "Second" "amount" "Second fact" [(Single, Required)] False "" Nothing
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate state fact field"]
+    it "rejects repeated public output names" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ keyOutput "First" "first" "First output" (dollars 0)
+            void $ keyOutput "Second" "second" "Second output" (dollars 0)
+            publicOutput "state_total_tax" "First"
+            publicOutput "state_total_tax" "Second"
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate public output field"]
+    it "rejects repeated bindings for one concept" $ do
+      let toy = form "xy_toy" 2025 $ do
+            first <- fact DollarsUnit "First" "first" "wages" "First wages"
+            second <- fact DollarsUnit "Second" "second" "wages" "Second wages"
+            void $ keyOutput "Computed" "computed" "Output" (first .+. second)
+            publicOutput "state_total_tax" "Computed"
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate concept binding"]
     it "rejects a predicate reading an unrounded dollar input" $ do
       let toy = form "xy_toy" 2025 $ do
             void $ rawFact DollarsUnit "Amount" "amount" "An unrounded amount"
