@@ -57,13 +57,13 @@ function element(id) {
   if (!elements.has(id)) elements.set(id, { textContent: "old", hidden: false, attrs: {}, children: ["old"], classList: { add() {}, remove() {}, toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, closest() { return this; }, replaceChildren(...nodes) { this.children = nodes; } });
   return elements.get(id);
 }
-let analysisMode = "good", gradientCode = "unresolved_side", curveFailure = null, graphPromise = null, renderedPoints = [];
+let analysisMode = "good", gradientCode = "unresolved_side", jurisdiction = "US", curveFailure = null, graphPromise = null, renderedPoints = [];
 const ctx = vm.createContext({
-  contract: { state_slopes: { summary: "State slope withheld by scope." } },
+  contract: { state_slopes: { available: false, summary: "State slope withheld by scope." } },
   byId: element,
   setText: (id, value) => { element(id).textContent = String(value); },
   document: { querySelectorAll: () => [] },
-  readScenario: () => ({ year: 2025, jurisdiction: "US", inputs: { w2_income: 1 } }),
+  readScenario: () => ({ year: 2025, jurisdiction, inputs: { w2_income: 1 } }),
   updateUnsupportedInputs() {}, loadGraph: () => graphPromise ?? Promise.resolve({}),
   graphlib: {}, performance: { now: () => 0 }, updateAddressBar() {},
   analyzeScenario() {
@@ -80,7 +80,7 @@ const ctx = vm.createContext({
   formatCents: String, formatPercent: String,
 });
 const functions = ["clearResults", "showError", "renderAnalysis", "calculate"];
-vm.runInContext('let scenario; let calculationSequence = 0; const selectedCurveInput = "w2_income";\n' + functions.map((name) => source(app, name)).join("\n"), ctx);
+vm.runInContext('let scenario; let calculationSequence = 0; const selectedCurveInput = "w2_income";\n' + functions.map((name) => source(app, name)).join("\n") + '\nconst originalRenderAnalysis = renderAnalysis; renderAnalysis = (...args) => { globalThis.lastAnalysis = args[0]; return originalRenderAnalysis(...args); };', ctx);
 await vm.runInContext("calculate()", ctx);
 assert.equal(element("next-dollar-cents").textContent, "15.0");
 analysisMode = "gradient-error";
@@ -97,6 +97,12 @@ for (const [code, explanation] of [["unresolved_limit", /unavailable/i], ["resou
   assert.match(element("derivative-interpretation").textContent, explanation);
   assert.equal(element("next-dollar-total").textContent, "—");
 }
+jurisdiction = "CA";
+gradientCode = "unresolved_side";
+await vm.runInContext("calculate()", ctx);
+assert.match(element("derivative-interpretation").textContent, /unavailable/i);
+assert.match(element("derivative-interpretation").textContent, /withheld by scope/i);
+jurisdiction = "US";
 analysisMode = "good";
 curveFailure = new Error("curve failed");
 await vm.runInContext("calculate()", ctx);
@@ -106,6 +112,16 @@ assert.equal(element("tax-curve").attrs.visibility, "hidden");
 assert.match(element("curve-summary").textContent, /unavailable/i);
 assert.equal(element("curve-error").hidden, false);
 assert.match(element("curve-error").textContent, /unavailable/i);
+for (const [code, explanation] of [["resource_limit", /limit/i], ["division_by_zero", /undefined/i], ["unresolved_side", /side/i], ["unresolved_limit", /limit/i]]) {
+  const original = Object.assign(new Error(code), { code, stage: "directional", node: 17, operand: 9 });
+  curveFailure = original;
+  await vm.runInContext("calculate()", ctx);
+  assert.equal(element("total-tax").textContent, "123");
+  assert.equal(element("next-dollar-cents").textContent, "15.0");
+  assert.match(element("curve-error").textContent, explanation);
+  assert.equal(ctx.lastAnalysis.curveError, original);
+  assert.equal(ctx.lastAnalysis.curveError.node, 17);
+}
 curveFailure = null;
 analysisMode = "point-error";
 await vm.runInContext("calculate()", ctx);
