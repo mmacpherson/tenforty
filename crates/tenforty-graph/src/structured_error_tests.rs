@@ -1,0 +1,101 @@
+//! Tests-first native error-record preservation; no public dispatch is enabled.
+use crate::eval::EvalError;
+use crate::exact_graph::LoadError;
+use crate::graph::FilingStatus;
+use crate::operations::certified::DirectionError;
+use crate::structured_error::{ErrorCategory, ErrorStage, StructuredError};
+
+#[test]
+fn native_eval_and_direction_keep_kind_stage_and_node() {
+    let domain = StructuredError::from_eval(ErrorStage::Point, EvalError::DivisionByZero(7));
+    assert_eq!(domain.code(), "division_by_zero");
+    assert_eq!(domain.category(), ErrorCategory::Domain);
+    assert_eq!(domain.stage, ErrorStage::Point);
+    assert_eq!(domain.node, Some(7));
+    let side = StructuredError::from_direction(DirectionError::UnresolvedSide {
+        node: 7,
+        operand: 4,
+    });
+    assert_eq!(side.code(), "unresolved_side");
+    assert_eq!(side.category(), ErrorCategory::Directional);
+    assert_eq!(side.node, Some(7));
+    assert_eq!(side.operand, Some(4));
+    let limit = StructuredError::from_direction(DirectionError::UnresolvedLimit {
+        node: 8,
+        operand: 5,
+    });
+    assert_eq!(limit.code(), "unresolved_limit");
+    assert_eq!(limit.operand, Some(5));
+    let resource = StructuredError::shape_limit();
+    assert_eq!(resource.code(), "resource_limit");
+    assert_eq!(resource.stage, ErrorStage::Directional);
+    assert_eq!(resource.node, None);
+}
+
+#[test]
+fn load_fields_are_independent_and_unknown_kind_is_explicit() {
+    let load = LoadError {
+        kind: "invalid_phase_out",
+        node: Some(5),
+        name: None,
+        status: Some(FilingStatus::Single),
+        bracket: None,
+        field: Some("base"),
+    };
+    let record = StructuredError::from_load(load).unwrap();
+    assert_eq!(record.code(), "invalid_phase_out");
+    assert_eq!(record.node, Some(5));
+    assert_eq!(record.field.as_deref(), Some("base"));
+    assert_eq!(record.details["status"], "single");
+    let unknown = LoadError {
+        kind: "new_unmapped_native_error",
+        node: None,
+        name: None,
+        status: None,
+        bracket: None,
+        field: None,
+    };
+    assert!(StructuredError::from_load(unknown).is_err());
+}
+
+#[test]
+fn native_mapping_is_exhaustive_for_eval_variants() {
+    use crate::graph::GraphError;
+    let cases = [
+        (EvalError::InputNotSet("x".into()), "unknown_input"),
+        (
+            EvalError::NonFiniteInput {
+                name: "x".into(),
+                value: f64::NAN,
+            },
+            "nonfinite_input",
+        ),
+        (EvalError::NodeNotFound(1), "node_not_found"),
+        (
+            EvalError::NodeNameNotFound("x".into()),
+            "node_name_not_found",
+        ),
+        (EvalError::TableNotFound("t".into()), "table_not_found"),
+        (EvalError::DivisionByZero(2), "division_by_zero"),
+        (EvalError::ResourceLimit(3), "resource_limit"),
+        (EvalError::CycleDetected(vec!["x".into()]), "cycle"),
+        (
+            EvalError::Graph(GraphError::CycleDetected(vec!["x".into()])),
+            "cycle",
+        ),
+        (
+            EvalError::Graph(GraphError::NodeNotFound(4)),
+            "node_not_found",
+        ),
+        (
+            EvalError::Graph(GraphError::InvalidTaxTableQuantize(5)),
+            "invalid_quantizer",
+        ),
+    ];
+    for (error, code) in cases {
+        assert_eq!(
+            StructuredError::from_eval(ErrorStage::Point, error).code(),
+            code
+        );
+    }
+}
