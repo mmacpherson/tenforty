@@ -19,8 +19,9 @@ Scope notes:
   uncapped carrier for tenforty's uncategorized aggregate.
 - MFJ wage attribution: taxcalc requires per-spouse wages; tenforty's
   w2_income is a household aggregate. taxcalc runs under both attributions
-  (all wages on the self-employed primary / all on the other spouse); a
-  tenforty MFJ value passes if it falls within the bounds.
+  (all wages on the self-employed primary / all on the other spouse);
+  each reference gets its own signatures and tolerance before the comparison
+  takes their combined bounds.
 - Ages set to 40 to avoid 65+ standard deduction and EITC age edges, except
   the R_obbba cases that set the 65+ flags.
 """
@@ -544,17 +545,17 @@ def check(cases):
             if "error" in got:
                 errors.append((backend, c, got["error"]))
                 continue
-            deltas = taxcalc_policy.modeled_deltas(backend, c, exp)
+            for drift in taxcalc_policy.zero_taxable_income_drift(
+                backend, c, exp, got, exp_alt
+            ):
+                errors.append((backend, c, drift))
+            bounds = taxcalc_policy.comparison_bounds(backend, c, exp, exp_alt)
             for q in QUANTITIES:
-                tol = taxcalc_policy.tolerance(backend, q, exp["taxable_income"], c)
-                lo = hi = exp[q]
-                if exp_alt is not None:
-                    lo, hi = min(lo, exp_alt[q]), max(hi, exp_alt[q])
-                delta = deltas.get(q, taxcalc_policy.ZERO_DELTA)
-                if lo + delta.minimum - tol <= got[q] <= hi + delta.maximum + tol:
+                bound = bounds[q]
+                if bound.minimum <= got[q] <= bound.maximum:
                     continue
                 record = (backend, c, q, got[q], exp[q])
-                (modeled_mismatches if q in deltas else unclassified).append(record)
+                (modeled_mismatches if bound.modeled else unclassified).append(record)
 
     print(
         f"cases={len(cases)} modeled_mismatches={len(modeled_mismatches)} "
