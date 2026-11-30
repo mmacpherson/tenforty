@@ -8,8 +8,51 @@ pub(crate) struct CanonicalDecimal {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct NonFiniteFloat;
 
-pub(crate) fn canonical_f64_decimal(_value: f64) -> Result<CanonicalDecimal, NonFiniteFloat> {
-    Err(NonFiniteFloat)
+/// Converts a finite binary64 to its canonical shortest round-trip decimal.
+/// Ryu chooses the closest candidate, with an even coefficient at a tie.
+/// The coefficient has at most 17 digits and no trailing zeros.
+pub(crate) fn canonical_f64_decimal(value: f64) -> Result<CanonicalDecimal, NonFiniteFloat> {
+    if !value.is_finite() {
+        return Err(NonFiniteFloat);
+    }
+    if value == 0.0 {
+        return Ok(CanonicalDecimal {
+            negative: false,
+            coefficient: 0,
+            power10: 0,
+        });
+    }
+
+    let mut buffer = ryu::Buffer::new();
+    let text = buffer.format_finite(value.abs());
+    let (mantissa, exponent) = text
+        .split_once('e')
+        .map_or((text, 0), |(mantissa, exponent)| {
+            (
+                mantissa,
+                exponent.parse::<i16>().expect("Ryu binary64 exponent"),
+            )
+        });
+    let fractional_digits = mantissa
+        .split_once('.')
+        .map_or(0, |(_, fraction)| fraction.len() as i16);
+    let significant = mantissa.trim_end_matches(['0', '.']);
+    let trailing_zeros = mantissa[significant.len()..]
+        .bytes()
+        .filter(|&byte| byte == b'0')
+        .count() as i16;
+    let coefficient = significant
+        .bytes()
+        .filter(|&byte| byte != b'.')
+        .fold(0, |coefficient, byte| {
+            coefficient * 10 + u64::from(byte - b'0')
+        });
+
+    Ok(CanonicalDecimal {
+        negative: value.is_sign_negative(),
+        coefficient,
+        power10: exponent - fractional_digits + trailing_zeros,
+    })
 }
 
 #[cfg(test)]
