@@ -15,6 +15,7 @@ _require_graph = False
 
 _ALLOWED_GRAPH_LANE_SKIPS = {
     "private directional JSONL endpoint is not enabled": "tests/exact_directional_oracle_test.py",
+    "private solver JSONL endpoint is not enabled": "tests/exact_solver_oracle_test.py",
     "set TENFORTY_RUN_EXACT_ORACLE=1 to run the internal Rust JSONL test endpoint": "tests/exact_fraction_oracle_test.py",
     "taxcalc adapter tests require the taxcalc dependency group; set TENFORTY_TAXCALC=1 to run": "tests/taxcalc/adapter_conformance_test.py",
     "taxcalc differential suite is slow; set TENFORTY_TAXCALC=1 to run": "tests/taxcalc/taxcalc_differential_test.py",
