@@ -678,7 +678,25 @@ impl<S: Scalar> Certified<S> for BracketTax<'_> {
             .brackets(context.status, self.0)
             .ok_or_else(|| EvalError::TableNotFound(self.0.clone()))?;
         let income = r.germ(self.1)?;
-        let limit = progressive_tax(site, brackets, &income.limit)?;
+        let origin = sign(&income.limit, site)?;
+        if origin == Ordering::Less {
+            return Ok(Germ::constant(S::zero()));
+        }
+        let limit = match income.motion {
+            Motion::Above => positive_income_tax(site, brackets, &income.limit, false)?,
+            Motion::Unknown => {
+                let ordinary = progressive_tax(site, brackets, &income.limit)?;
+                let above = positive_income_tax(site, brackets, &income.limit, false)?;
+                if !ordinary.eqv(&above, site)? {
+                    return Err(DirectionError::UnresolvedSide {
+                        node: site.node,
+                        operand: self.1,
+                    });
+                }
+                ordinary
+            }
+            Motion::Const | Motion::Below => progressive_tax(site, brackets, &income.limit)?,
+        };
         let rate = match income.motion {
             Motion::Const => return Ok(Germ::constant(limit)),
             Motion::Above => bracket_rate(site, brackets, &income.limit, Some(&S::one()))?,

@@ -765,9 +765,21 @@ fn progressive_tax<S: Scalar>(
     brackets: &[impl BracketView<S>],
     income: &S,
 ) -> Result<S, EvalError> {
+    if income.le(&S::zero(), id)? {
+        return Ok(S::zero());
+    }
+    positive_income_tax(id, brackets, income, true)
+}
+
+fn positive_income_tax<S: Scalar>(
+    id: OperationSite<'_>,
+    brackets: &[impl BracketView<S>],
+    income: &S,
+    include_threshold: bool,
+) -> Result<S, EvalError> {
     let mut tax = S::zero();
     let mut prev_threshold = S::zero();
-    if income.le(&S::zero(), id)? || brackets.is_empty() {
+    if brackets.is_empty() {
         return Ok(tax);
     }
 
@@ -778,7 +790,12 @@ fn progressive_tax<S: Scalar>(
                 id,
             );
         };
-        if income.le(threshold, id)? {
+        let in_band = if include_threshold {
+            income.le(threshold, id)?
+        } else {
+            income.lt(threshold, id)?
+        };
+        if in_band {
             return tax.add(
                 &income.sub(&prev_threshold, id)?.mul(bracket.rate(), id)?,
                 id,
