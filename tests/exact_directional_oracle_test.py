@@ -350,3 +350,62 @@ def test_batch_groups_share_one_meter_and_results_are_atomic(tmp_path):
     result = invoke([tight], tmp_path)["tight-batch"]
     assert not result["ok"] and result["kind"] == "resource_limit", result
     assert "results" not in result
+
+
+def test_empty_batch_shapes_and_preallocation_budget(tmp_path):
+    """Charge empty dimensions before allocating, without a synthetic node."""
+    graph, _ = witnesses()
+    base = _request("shape", graph, 0, [0], "true")
+    base.pop("output")
+    base.pop("group")
+    base["action"] = "directional_batch"
+    cases = [
+        ("empty", [], [], 1, []),
+        ("no-outputs", [], [[], [], []], 4, [[], [], []]),
+        ("no-groups", [0, 0], [], 3, []),
+    ]
+    requests = []
+    for name, outputs, groups, budget, _ in cases:
+        success = {**base, "id": name, "outputs": outputs, "groups": groups}
+        if name != "no-groups":
+            success["limits"] = {"eval_work": budget}
+        requests.append(success)
+        requests.append(
+            {
+                **base,
+                "id": f"{name}-short",
+                "outputs": outputs,
+                "groups": groups,
+                "limits": {"eval_work": budget - 1},
+            }
+        )
+    requests.append({**base, "id": "empty-seed", "outputs": [0], "groups": [[]]})
+    requests.append(
+        {
+            **base,
+            "id": "empty-seed-short",
+            "outputs": [0],
+            "groups": [[]],
+            "limits": {"eval_work": 3},
+        }
+    )
+    results = invoke(requests, tmp_path)
+    for name, _, _, budget, expected in cases:
+        success, failure = results[name], results[f"{name}-short"]
+        assert success["ok"] and success["results"] == expected, (name, success)
+        assert success["trace"]["work"] >= budget, (name, success)
+        assert not failure["ok"] and failure["kind"] == "resource_limit", (
+            name,
+            failure,
+        )
+        assert failure["stage"] == "directional" and "node" not in failure
+        assert "results" not in failure and failure["trace"]["point_requests"] == []
+    selected = results["empty-seed"]
+    assert selected["ok"], selected
+    assert selected["results"][0][0]["point"] == ratio(0)
+    assert selected["results"][0][0]["limit"] == ratio(0)
+    assert selected["results"][0][0]["tangent"] == ratio(0)
+    failure = results["empty-seed-short"]
+    assert not failure["ok"] and failure["kind"] == "resource_limit", failure
+    assert failure["stage"] == "directional" and "node" not in failure
+    assert "results" not in failure and failure["trace"]["point_requests"] == []
