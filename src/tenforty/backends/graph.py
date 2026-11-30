@@ -642,8 +642,8 @@ def _forms_dir() -> pathlib.Path:
 
 
 @lru_cache(maxsize=4)
-def _load_resolved_graph(year: int):
-    """Load the pre-resolved one-graph-per-year (federal + all states).
+def _load_resolved_graph_snapshot(year: int):
+    """Keep the verified graph text and evaluator together for the selected year.
 
     The Haskell compiler resolves every cross-form import at build time
     (tenforty-ovz), so there is nothing to link at runtime — just load and
@@ -653,7 +653,13 @@ def _load_resolved_graph(year: int):
     from ..graphlib import Graph
 
     graph_json, _ = verify_graph_artifact(_forms_dir(), year)
-    return Graph.from_json(graph_json)
+    return Graph.from_json(graph_json), graph_json
+
+
+def _load_resolved_graph(year: int):
+    """Return the evaluator graph from the verified year snapshot."""
+    graph, _ = _load_resolved_graph_snapshot(year)
+    return graph
 
 
 def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
@@ -692,9 +698,8 @@ _OPERAND_KEYS = ("left", "right", "arg", "cond", "then", "otherwise", "income")
 @lru_cache(maxsize=8)
 def nodes_depending_on(year: int, target: str) -> frozenset[str]:
     """Names of the resolved graph's nodes whose value depends on ``target``."""
-    nodes = json.loads(
-        (_forms_dir() / f"us_tax_graph_{year}.json").read_text(encoding="utf-8")
-    )["nodes"]
+    _, graph_json = _load_resolved_graph_snapshot(year)
+    nodes = json.loads(graph_json)["nodes"]
 
     def operands(node_id: int) -> list[int]:
         op = nodes[str(node_id)]["op"]
