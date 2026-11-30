@@ -287,3 +287,44 @@ fn exact_solver_newton_sums_all_output_tangents() {
     assert_eq!(reply["result"]["bits"], "3ff0000000000000");
     assert_eq!(reply["trials"], 2);
 }
+
+#[test]
+fn solver_failure_records_keep_actual_point_and_replay_stage() {
+    let mut domain = fixture();
+    domain["graph"]["nodes"]["4"] =
+        json!({"id":4,"op":{"type":"literal","value":{"n":"0","d":"1"}}});
+    domain["graph"]["nodes"]["5"] = json!({"id":5,"op":{"type":"div","left":2,"right":4}});
+    domain["outputs"] = json!([5]);
+    let failure = solve_fixture(domain);
+    assert_eq!(failure["error"]["kind"], "division_by_zero");
+    assert_eq!(failure["error"]["node"], 5);
+    assert_eq!(failure["error"]["stage"], "point");
+
+    let mut replay = fixture();
+    let accepted = solve_fixture(replay.clone());
+    replay["work"] = accepted["work_before_replay"].clone();
+    let exhausted = solve_fixture(replay);
+    assert_eq!(exhausted["error"]["kind"], "resource_limit");
+    assert_eq!(exhausted["error"]["stage"], "replay");
+    assert_eq!(exhausted["result"], Value::Null);
+}
+
+#[test]
+fn solver_tagged_errors_convert_without_text_matching() {
+    use crate::structured_error::{ErrorCategory, ErrorStage};
+    let error = Failure::Eval(EvalError::ResourceLimit(7))
+        .at_stage(ErrorStage::Prepare)
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.category(), ErrorCategory::Resource);
+    assert_eq!(error.code(), "resource_limit");
+    assert_eq!(error.stage, ErrorStage::Prepare);
+    assert_eq!(error.node, Some(7));
+    let error = Failure::Invalid("replay_mismatch", None)
+        .at_stage(ErrorStage::Replay)
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.category(), ErrorCategory::Solver);
+    assert_eq!(error.code(), "replay_mismatch");
+    assert_eq!(error.stage, ErrorStage::Replay);
+}
