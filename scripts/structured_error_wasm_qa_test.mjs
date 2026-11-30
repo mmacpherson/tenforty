@@ -19,7 +19,7 @@ for (const [code, stage, node, operand, name, category] of [
   const error = wasm.qa_structured_error(code, stage, node, operand);
   assert.ok(error instanceof Error);
   assert.equal(error.name, name);
-  for (const [key, value] of Object.entries({ code, stage, node, operand, category, nameRef: null, field: null, row: null, identifier: null })) {
+  for (const [key, value] of Object.entries({ code, stage, node, operand, category, nameRef: code === "nonfinite_input" ? "qa" : null, field: null, row: null, identifier: null })) {
     const descriptor = Object.getOwnPropertyDescriptor(error, key);
     assert.equal(error[key], value, `${code}:${key}`);
     assert.equal(descriptor.enumerable, true);
@@ -35,11 +35,13 @@ for (const [code, stage, node, operand, name, category] of [
   assert.deepEqual(JSON.parse(JSON.stringify(error)), first);
   assert.deepEqual(Object.keys(first).sort(), ["category", "code", "details", "field", "identifier", "message", "name", "node", "operand", "row", "stage"].sort());
   if (code === "bracket_exhausted") {
+    assert.equal(error.details.endpoints.length, 2);
     assert.ok(Object.isFrozen(error.details.endpoints));
     assert.ok(Object.isFrozen(error.details.endpoints[0]));
     assert.ok(Object.isFrozen(error.details.endpoints[0].coordinate));
     first.details.endpoints[0].coordinate.n = "changed";
-    assert.equal(error.toJSON().details.endpoints[0].coordinate.n, "1");
+    assert.equal(error.toJSON().details.endpoints[0].coordinate.n, "9999999999999999");
+    assert.equal(error.toJSON().details.endpoints[1].coordinate.n, "1");
   }
 }
 console.log("QA-only WASM structured errors passed.");
