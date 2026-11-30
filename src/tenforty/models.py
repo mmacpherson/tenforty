@@ -91,6 +91,19 @@ class UnsupportedReturnError(ValueError):
     not a failed computation.
     """
 
+    def __init__(
+        self,
+        *args: object,
+        code: str | None = None,
+        identifier: str | None = None,
+        details: dict[str, object] | None = None,
+    ) -> None:
+        """Carry stable identifiers for generated obligation refusals."""
+        super().__init__(*args)
+        self.code = code
+        self.identifier = identifier
+        self.details = details if details is not None else {}
+
 
 class UnsupportedInputError(UnsupportedReturnError, NotImplementedError):
     """Raised when a backend does not compute a nonzero input it was given."""

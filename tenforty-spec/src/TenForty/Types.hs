@@ -11,6 +11,7 @@ module TenForty.Types
     Dollars,
     Rate,
     Count,
+    Truth,
 
     -- * Status-Indexed Values
     ByStatus (..),
@@ -50,6 +51,8 @@ data Dollars
 data Rate
 
 data Count
+
+data Truth
 
 newtype Amount (u :: Type) = Amount {unAmount :: Rational}
   deriving stock (Show, Read)

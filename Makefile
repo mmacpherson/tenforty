@@ -170,6 +170,7 @@ spec-lint-strict: ## Lint tenforty-spec (hlint, fails on hints)
 
 forms-sync: ## Sync tenforty-spec/*.json into src/tenforty/forms/
 	python3 scripts/forms_sync.py
+	python3 scripts/generate_state_fact_types.py --write
 
 ## Claude runner targets
 runner-image: ## Build claude-runner-tenforty Docker image

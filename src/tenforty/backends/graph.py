@@ -5,11 +5,21 @@ from __future__ import annotations
 import itertools
 import json
 import logging
+import operator
 import pathlib
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 
 from .. import state_facts as _facts
+from ..form_manifest import (
+    INTEGER_SAFE_BOUND,
+    by_jurisdiction,
+    concept_fields,
+    jurisdiction_form,
+    limitation_reasons,
+    require_writable_node,
+    verify_graph_artifact,
+)
 from ..mappings import (
     DERIVED_NATURAL_SOURCES,
     FILING_STATUS_MAP,
@@ -17,7 +27,6 @@ from ..mappings import (
     NATURAL_TO_NODE,
     NATURAL_TO_NODES,
     STATE_FORM_NAMES,
-    STATE_GRAPH_CONFIGS,
     derived_chain_factor,
     federal_nodes_for,
     state_natural_to_node,
@@ -100,34 +109,10 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     return values
 
 
-def _mississippi_taxpayer_agi_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    """Use the actual taxpayer column without inferring it from household sums."""
-    return {"ms_80105_TaxpayerAGI": float(value), "ms_80105_UseAGIFacts": 1.0}
-
-
-def _mississippi_head_of_family_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    """Encode the explicitly asserted state qualification for federal QSS."""
-    return {
-        "ms_80105_HeadOfFamilyEligible": float(value),
-        "ms_80105_UseHeadOfFamilyFact": 1.0,
-    }
-
-
-def _mississippi_spouse_agi_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    """Preserve the supplied Column B MS AGI; the spec rounds each column."""
-    return {"ms_80105_SpouseAGI": float(value)}
-
-
 _INCOME_TAX_STATES_WITHOUT_GRAPH_CONFIG = {
     s
     for s, form_id in STATE_TO_FORM.items()
-    if form_id is not None and s not in STATE_GRAPH_CONFIGS
+    if form_id is not None and s not in STATE_FORM_NAMES
 }
 if _INCOME_TAX_STATES_WITHOUT_GRAPH_CONFIG:
     logger.debug(
@@ -161,15 +146,6 @@ _STATE_ZERO_FIELDS = (
     "state_total_tax",
 )
 _STATE_RATE_FIELDS = ("state_tax_bracket", "state_effective_tax_rate")
-_MS_AMBIGUOUS_NATURALS = frozenset(
-    {
-        "schedule_1_income",
-        "state_adjustment",
-        "dependent_exemptions",
-        "itemized_deductions",
-        "state_and_local_taxes",
-    }
-)
 
 
 def _state_output_node(form_name: str, line_name: str) -> str:
@@ -272,20 +248,42 @@ def _ots_maps_inputs(names: list[str], state: OTSState | None, year: int) -> boo
     )
 
 
+def _form_for(state: OTSState | None, year: int) -> dict | None:
+    return jurisdiction_form(year, state.value if state else None)
+
+
+@lru_cache(maxsize=256)
+def _declared_rejection(state: OTSState | None, year: int, name: str) -> dict | None:
+    form = _form_for(state, year)
+    if form is None:
+        return None
+    concepts = concept_fields(year)
+    return next(
+        (
+            rule
+            for rule in form["rejections"]
+            if rule["predicate"] == "nonzero"
+            and any(name in concepts[concept] for concept in rule["concepts"])
+        ),
+        None,
+    )
+
+
 def _raise_unsupported(
     unsupported: list[tuple[str, object]], state: OTSState | None, year: int
 ) -> None:
     if not unsupported:
         return
     details = "\n".join(f"- {k}={v!r}" for k, v in unsupported)
-    if state == OTSState.MS and any(
-        name in _MS_AMBIGUOUS_NATURALS for name, _ in unsupported
-    ):
-        raise UnsupportedInputError(
-            "MS cannot lower these natural aggregates to clean Mississippi "
-            "form lines. Use prepared raw MS form inputs for those amounts.\n"
-            f"Unsupported inputs:\n{details}"
-        )
+    for name, _ in unsupported:
+        rejection = _declared_rejection(state, year, name)
+        if rejection is not None:
+            raise UnsupportedInputError(
+                f"{rejection['message']}\nUnsupported inputs:\n{details}",
+                code="rejected_concept",
+                identifier=rejection["id"],
+                details=dict(unsupported),
+            )
     if _ots_maps_inputs([name for name, _ in unsupported], state, year):
         remedy = "Provide these as 0 for now, or use backend='ots'."
     else:
@@ -318,9 +316,9 @@ def unsupported_inputs(
             if key in found or value == 0 or value is None:
                 continue
             if key not in reads:
-                reads[key] = not (
-                    state == OTSState.MS and natural_name in _MS_AMBIGUOUS_NATURALS
-                ) and _reads_nonzero(
+                reads[key] = _declared_rejection(
+                    state, year, natural_name
+                ) is None and _reads_nonzero(
                     natural_name, _lowered_input_nodes(natural_name, state, year)
                 )
             if not reads[key]:
@@ -332,9 +330,6 @@ FactLowering = Callable[[TaxReturnInput, object], dict[str, float]]
 
 
 FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {
-    ("MS", "taxpayer_adjusted_gross_income"): _mississippi_taxpayer_agi_values,
-    ("MS", "head_of_family_eligible"): _mississippi_head_of_family_values,
-    ("MS", "spouse_adjusted_gross_income"): _mississippi_spouse_agi_values,
     ("OH", "spouses_both_have_qualifying_income"): _ohio_natural_joint_credit_values,
 }
 """How each state fact reaches the graph, keyed by (state, field name).
@@ -353,13 +348,37 @@ FACT_LOWERING_PENDING: dict[tuple[str, str], str] = {}
 
 
 def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
-    state = tax_input.state.value if tax_input.state else None
-    values: dict[str, float] = {}
-    for name, value in tax_input._state_facts.items():
-        for node, node_value in FACT_LOWERINGS[(state, name)](tax_input, value).items():
-            if node in values:
-                raise RuntimeError(f"Two state facts set graph input {node!r}")
-            values[node] = float(node_value)
+    form = _form_for(tax_input.state, tax_input.year.value)
+    supplied = tax_input._state_facts
+    values = {}
+    if form is None:
+        for name, value in supplied.items():
+            for node, node_value in FACT_LOWERINGS[(tax_input.state.value, name)](
+                tax_input, value
+            ).items():
+                if node in values:
+                    raise RuntimeError(f"Two state facts set graph input {node!r}")
+                values[node] = float(node_value)
+        return values
+    for fact in form["facts"]:
+        if fact["kind"] != "state":
+            continue
+        status = tax_input.filing_status.value
+        policy = next(
+            (policy for policy in fact["policies"] if policy["status"] == status), None
+        )
+        if policy is None:
+            continue
+        value = supplied.get(fact["field"])
+        if value is None and policy["absence"] == "baseline":
+            value = policy["value"]
+        if value is None:
+            continue
+        node = fact["node"]
+        require_writable_node(form, node, value, validate_discrete=True)
+        values[node] = float(value)
+        if selector := fact["compatibility_selector"]:
+            values[selector] = 1.0
     return values
 
 
@@ -405,91 +424,156 @@ def require_supported_inputs(tax_inputs: Iterable[TaxReturnInput]) -> None:
     for (state, year), unsupported in by_return.items():
         _raise_unsupported(unsupported, state, year)
     for tax_input in returns:
-        _require_ms_fact_consistency(tax_input)
+        _require_declared_invariants(tax_input)
 
 
-def _require_ms_fact_consistency(tax_input: TaxReturnInput) -> None:
-    """Validate actual MS facts before any tax output or batch result is produced."""
-    if tax_input.state != OTSState.MS:
+def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
+    form = _form_for(tax_input.state, tax_input.year.value)
+    if form is None:
         return
-    facts = tax_input._state_facts
-    if tax_input.filing_status in (
-        OTSFilingStatus.HEAD_OF_HOUSEHOLD,
-        OTSFilingStatus.WIDOW_WIDOWER,
-    ):
-        baseline = (
-            True
-            if tax_input.filing_status == OTSFilingStatus.HEAD_OF_HOUSEHOLD
-            else None
-        )
-        eligible = facts.get("head_of_family_eligible", baseline)
-        if eligible is None:
-            raise UnsupportedInputError(
-                "MS QSS needs state_facts.MS.head_of_family_eligible"
-            )
-        if eligible and tax_input.num_dependents < 1:
-            raise UnsupportedInputError(
-                "MS Head of Family requires num_dependents >= 1"
-            )
-    if tax_input.filing_status != OTSFilingStatus.MARRIED_JOINT:
+    status = tax_input.filing_status.value
+    invariants = [rule for rule in form["invariants"] if status in rule["statuses"]]
+    if not invariants:
         return
-    names = ("taxpayer_adjusted_gross_income", "spouse_adjusted_gross_income")
-    for name in names:
-        if facts.get(name) is None:
-            raise UnsupportedInputError(f"MS MFJ needs state_facts.MS.{name}")
-    evaluator, _ = _input_runtime(tax_input, include_facts=False)
-    reference = int(evaluator.eval("ms_80105_L66_page2_ms_agi"))
-    bound = int(evaluator.eval("ms_80105_AGIConsistencyBound"))
-    supplied = sum(int(facts[name]) for name in names)
-    if abs(supplied - reference) > bound:
-        raise UnsupportedInputError(
-            "MS line-13 AGI facts are inconsistent with the household entries' "
-            f"rounding bound: column sum {supplied}, household reference {reference}, "
-            f"maximum difference {bound}. Supply both actual whole-dollar columns."
+    supplied = tax_input._state_facts
+    values = {}
+    present = set()
+    concepts = concept_fields(tax_input.year.value)
+    for fact in form["facts"]:
+        policy = next(
+            (policy for policy in fact["policies"] if policy["status"] == status),
+            None,
+        )
+        if policy is None:
+            continue
+        node = fact["node"]
+        if fact["kind"] == "bound":
+            field = concepts[fact["concept"]][0]
+            values[node] = getattr(tax_input, field)
+            if field in tax_input.model_fields_set and values[node] is not None:
+                present.add(node)
+        elif fact["kind"] == "state":
+            value = supplied.get(fact["field"])
+            default = 0 if policy["absence"] == "zero" else policy.get("value")
+            values[node] = value if value is not None else default
+            if value is not None:
+                present.add(node)
+        if fact["unit"] == "Bool" and isinstance(values.get(node), bool):
+            values[node] = int(values[node])
+
+    evaluator = None
+
+    def read(node: str) -> int:
+        nonlocal evaluator
+        if node not in values:
+            if evaluator is None:
+                evaluator, _ = _input_runtime(tax_input, include_facts=False)
+            values[node] = evaluator.eval(node)
+        value = values[node]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
+            or int(value) != value
+        ):
+            raise ValueError(
+                f"Graph invariant node {node} is outside the exact integer domain"
+            )
+        return int(value)
+
+    def quantity(expression: dict) -> int:
+        if "integer" in expression:
+            return expression["integer"]
+        if "node" in expression:
+            return read(expression["node"])
+        if "sum" in expression:
+            return sum(map(quantity, expression["sum"]))
+        left, right = expression["subtract"]
+        return quantity(left) - quantity(right)
+
+    comparisons = {"le": operator.le, "lt": operator.lt, "eq": operator.eq}
+    for invariant in invariants:
+        if not present.issuperset(invariant["when_present"]) or not all(
+            values.get(node) for node in invariant["when_true"]
+        ):
+            continue
+        for predicate in invariant["predicates"]:
+            left = quantity(predicate["left"])
+            right = quantity(predicate["right"])
+            if not comparisons[predicate["op"]](left, right):
+                raise UnsupportedInputError(
+                    invariant["message"],
+                    code="invariant_failed",
+                    identifier=invariant["id"],
+                    details={"left": left, "right": right, "op": predicate["op"]},
+                )
+
+
+def _require_declared_outputs(
+    state: OTSState | None, year: int, status: str, outputs: Iterable[str]
+) -> None:
+    if not state:
+        return
+    form = _form_for(state, year)
+    if form is None:
+        return
+    public_fields = {entry["node"]: entry["field"] for entry in form["outputs"]}
+    for output in outputs:
+        field = public_fields.get(output, output)
+        reasons = limitation_reasons(year, state.value, status, "Python", field)
+        if reasons:
+            raise UnsupportedReturnError(
+                f"{state.value} {field} is limited by {', '.join(reasons)}",
+                code="limited_output",
+                identifier=field,
+                details={"reasons": reasons},
+            )
+
+
+def _require_declared_axes(year: int, inputs: list[str]) -> None:
+    discrete = set()
+    for form in by_jurisdiction(year).values():
+        discrete.update(form["compatibility_controls"])
+        discrete.update(
+            fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
+        )
+    if restricted := discrete.intersection(inputs):
+        raise ValueError(
+            f"Discrete graph inputs cannot be varied: {', '.join(sorted(restricted))}"
         )
 
 
-_MS_HOUSEHOLD_INCOMES = frozenset(
-    {
-        "w2_income",
-        "taxable_interest",
-        "ordinary_dividends",
-        "qualified_dividends",
-        "short_term_capital_gains",
-        "long_term_capital_gains",
-        "self_employment_income",
-        "rental_income",
-        "schedule_1_income",
-    }
-)
-
-
-def _require_ms_perturbation_ownership(
+def _require_declared_perturbation_ownership(
     tax_input: TaxReturnInput, outputs: list[str], inputs: list[str] | None
 ) -> None:
-    """Check resolved input nodes so every alias has the same ownership rule."""
-    if (
-        tax_input.state != OTSState.MS
-        or tax_input.filing_status != OTSFilingStatus.MARRIED_JOINT
-        or not any(node.startswith("ms_80105_") for node in outputs)
-    ):
+    year = tax_input.year.value
+    form = _form_for(tax_input.state, year)
+    if form is None or not any(node.startswith(f"{form['form']}_") for node in outputs):
         return
-    income_nodes = {
-        node
-        for name in _MS_HOUSEHOLD_INCOMES
-        | {
+    concepts = concept_fields(year)
+    for requirement in form["planning"]:
+        if tax_input.filing_status.value not in requirement["statuses"]:
+            continue
+        naturals = {
+            name for concept in requirement["concepts"] for name in concepts[concept]
+        }
+        naturals.update(
             derived
             for derived, source in DERIVED_NATURAL_SOURCES.items()
-            if source in _MS_HOUSEHOLD_INCOMES
-        }
-        for node in _lowered_input_nodes(name, tax_input.state, tax_input.year.value)
-    }
-    if inputs is None or income_nodes.intersection(inputs):
-        raise UnsupportedInputError(
-            "MS MFJ state/total-tax income derivatives and solves need to know "
-            "which spouse owns the hypothetical change; the two fixed AGI facts "
-            "do not identify that owner. Explicit federal-only outputs are supported."
+            if source in naturals
         )
+        owned_nodes = {
+            node
+            for name in naturals
+            for node in _lowered_input_nodes(name, tax_input.state, year)
+        }
+        if inputs is None or owned_nodes.intersection(inputs):
+            raise UnsupportedInputError(
+                requirement["message"],
+                code="planning_needs_owner",
+                identifier=requirement["id"],
+                details={"inputs": inputs, "outputs": outputs},
+            )
 
 
 def _require_prepared_amounts_fixed(
@@ -558,8 +642,8 @@ def _forms_dir() -> pathlib.Path:
 
 
 @lru_cache(maxsize=4)
-def _load_resolved_graph(year: int):
-    """Load the pre-resolved one-graph-per-year (federal + all states).
+def _load_resolved_graph_snapshot(year: int):
+    """Keep the verified graph text and evaluator together for the selected year.
 
     The Haskell compiler resolves every cross-form import at build time
     (tenforty-ovz), so there is nothing to link at runtime — just load and
@@ -568,9 +652,14 @@ def _load_resolved_graph(year: int):
     """
     from ..graphlib import Graph
 
-    return Graph.from_json(
-        (_forms_dir() / f"us_tax_graph_{year}.json").read_text(encoding="utf-8")
-    )
+    graph_json, _ = verify_graph_artifact(_forms_dir(), year)
+    return Graph.from_json(graph_json), graph_json
+
+
+def _load_resolved_graph(year: int):
+    """Return the evaluator graph from the verified year snapshot."""
+    graph, _ = _load_resolved_graph_snapshot(year)
+    return graph
 
 
 def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
@@ -606,12 +695,15 @@ def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
 _OPERAND_KEYS = ("left", "right", "arg", "cond", "then", "otherwise", "income")
 
 
-@lru_cache(maxsize=8)
 def nodes_depending_on(year: int, target: str) -> frozenset[str]:
     """Names of the resolved graph's nodes whose value depends on ``target``."""
-    nodes = json.loads(
-        (_forms_dir() / f"us_tax_graph_{year}.json").read_text(encoding="utf-8")
-    )["nodes"]
+    _, graph_json = _load_resolved_graph_snapshot(year)
+    return _nodes_depending_on(graph_json, target)
+
+
+@lru_cache(maxsize=8)
+def _nodes_depending_on(graph_json: str, target: str) -> frozenset[str]:
+    nodes = json.loads(graph_json)["nodes"]
 
     def operands(node_id: int) -> list[int]:
         op = nodes[str(node_id)]["op"]
@@ -737,6 +829,13 @@ class GraphBackend:
                 )
 
         evaluator, _graph = self._create_evaluator(tax_input)
+        if tax_input.state:
+            _require_declared_outputs(
+                tax_input.state,
+                tax_input.year.value,
+                tax_input.filing_status.value,
+                state_output_lines(tax_input.state, tax_input.year.value),
+            )
 
         # The resolved per-year graph always carries the full federal return, and
         # unset inputs read as 0, so every node in FEDERAL_OUTPUT_NODES is present
@@ -858,6 +957,12 @@ class GraphBackend:
             for tax_input, row_facts in zip(tax_inputs, facts, strict=True):
                 tax_input._state_facts = dict(row_facts)
         require_supported_inputs(tax_inputs)
+        if state:
+            fields = state_output_lines(state, year)
+            for status in dict.fromkeys(
+                tax_input.filing_status.value for tax_input in tax_inputs
+            ):
+                _require_declared_outputs(state, year, status, fields)
         fact_rows = [_fact_node_values(tax_input) for tax_input in tax_inputs]
         normalized: dict[str, list[float]] = {}
         for tax_input in tax_inputs:
@@ -1106,6 +1211,9 @@ class GraphBackend:
         """Resolve an output for a derivative or solve, refusing an unknown EIC."""
         nodes = self._resolve_output_nodes(tax_input, output)
         _require_eic_determined_for(tax_input, nodes)
+        _require_declared_outputs(
+            tax_input.state, tax_input.year.value, tax_input.filing_status.value, nodes
+        )
         return nodes
 
     def _resolve_output_nodes(
@@ -1163,7 +1271,8 @@ class GraphBackend:
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_ms_perturbation_ownership(tax_input, output_nodes, input_nodes)
+        _require_declared_axes(tax_input.year.value, input_nodes)
+        _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         return evaluator.gradient_multi_output(output_nodes, input_nodes)
 
@@ -1184,7 +1293,7 @@ class GraphBackend:
         evaluator, _ = self._create_evaluator(tax_input)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
-        _require_ms_perturbation_ownership(tax_input, output_nodes, None)
+        _require_declared_perturbation_ownership(tax_input, output_nodes, None)
         state_mapping = state_natural_to_node(tax_input.state, tax_input.year.value)
         year = tax_input.year.value
         natural_names = [
@@ -1234,7 +1343,8 @@ class GraphBackend:
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_ms_perturbation_ownership(tax_input, output_nodes, input_nodes)
+        _require_declared_axes(tax_input.year.value, input_nodes)
+        _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         natural_values = _natural_values(tax_input)
         current_val = natural_values.get(var, 0)
