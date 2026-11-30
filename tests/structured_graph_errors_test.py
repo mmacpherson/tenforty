@@ -1,0 +1,171 @@
+"""Accepted error-only contract, independent of graph activation."""
+
+import importlib
+import json
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    ("code", "class_name"),
+    [
+        *[
+            (code, "GraphInputError")
+            for code in (
+                "invalid_json",
+                "schema_version",
+                "unknown_variant",
+                "invalid_scalar",
+                "invalid_limits",
+                "invalid_quantizer",
+                "invalid_phase_out",
+                "invalid_threshold",
+                "unknown_input",
+                "node_name_not_found",
+                "node_not_found",
+                "table_not_found",
+                "nonfinite_input",
+                "invalid_config",
+                "invalid_seed",
+                "invalid_axis",
+                "duplicate_axis",
+                "no_such_input",
+                "required_fact",
+                "invariant_failed",
+                "fact_value_domain",
+                "stub_write",
+                "unknown_invariant",
+                "non_writable_node",
+                "discrete_axis",
+            )
+        ],
+        *[
+            (code, "GraphDomainError")
+            for code in (
+                "float_overflow",
+                "division_by_zero",
+                "cycle",
+                "invariant_integer_domain",
+            )
+        ],
+        ("resource_limit", "GraphResourceError"),
+        ("unresolved_side", "GraphDirectionalError"),
+        ("unresolved_limit", "GraphDirectionalError"),
+        *[
+            (code, "GraphSolverError")
+            for code in (
+                "no_bracket",
+                "no_progress",
+                "iteration_limit",
+                "bracket_exhausted",
+                "replay_mismatch",
+            )
+        ],
+    ],
+)
+def test_native_code_maps_to_value_error_compatible_class(code, class_name):
+    """Known native kinds get one deterministic Python category."""
+    errors = importlib.import_module("tenforty.errors")
+    error = errors._from_record(
+        {"code": code, "stage": "directional", "message": "witness"}
+    )
+    assert type(error) is getattr(errors, class_name)
+    assert isinstance(error, ValueError)
+    assert error.code == code
+    assert error.stage == "directional"
+    assert error.node is None and error.operand is None and error.row is None
+
+
+def test_error_record_has_immutable_defensive_nested_details_and_json_copy():
+    """Caller mutation cannot alter attributes or serialized evidence."""
+    errors = importlib.import_module("tenforty.errors")
+    details = {
+        "endpoints": [{"bits": "3ff0000000000000", "coordinate": {"n": "1", "d": "1"}}]
+    }
+    error = errors.GraphSolverError(
+        "local bracket exhausted",
+        code="bracket_exhausted",
+        stage="solve",
+        details=details,
+    )
+    details["endpoints"][0]["coordinate"]["n"] = "999"
+    assert error.details["endpoints"][0]["coordinate"]["n"] == "1"
+    with pytest.raises((TypeError, AttributeError)):
+        error.details["endpoints"][0]["coordinate"]["n"] = "2"
+    with pytest.raises(AttributeError):
+        error.code = "other"
+    record = error.as_dict()
+    assert set(record) == {
+        "category",
+        "code",
+        "stage",
+        "node",
+        "operand",
+        "name",
+        "field",
+        "row",
+        "identifier",
+        "details",
+        "message",
+    }
+    assert record["category"] == "solver" and record["node"] is None
+    assert json.loads(json.dumps(record)) == record
+    record["details"]["endpoints"][0]["coordinate"]["n"] = "3"
+    assert error.details["endpoints"][0]["coordinate"]["n"] == "1"
+
+
+def test_unknown_native_code_uses_explicit_internal_fallback():
+    """An unknown producer variant cannot masquerade as user or proof error."""
+    errors = importlib.import_module("tenforty.errors")
+    error = errors._from_record(
+        {
+            "code": "unexpected_native_variant",
+            "stage": "solve",
+            "node": 91,
+            "message": "secret debug",
+        }
+    )
+    assert type(error) is errors.GraphRuntimeError
+    assert error.code == "internal_error"
+    assert error.stage == "internal"
+    assert error.node is None
+    assert error.as_dict()["category"] == "internal"
+    assert "secret debug" not in str(error)
+
+
+def test_error_classes_are_available_without_loading_graph_extension():
+    """Package import keeps OTS-only installations independent of graphlib."""
+    import tenforty
+
+    errors = importlib.import_module("tenforty.errors")
+    assert tenforty.GraphRuntimeError is errors.GraphRuntimeError
+    assert tenforty.GraphDirectionalError is errors.GraphDirectionalError
+
+
+def test_replay_mismatch_is_solver_error_at_replay_stage():
+    """A failed mandatory verification cannot be returned as success."""
+    errors = importlib.import_module("tenforty.errors")
+    error = errors._from_record(
+        {
+            "code": "replay_mismatch",
+            "stage": "replay",
+            "message": "replay did not satisfy the target",
+        }
+    )
+    assert type(error) is errors.GraphSolverError
+    assert error.code == "replay_mismatch" and error.stage == "replay"
+
+
+def test_invariant_resource_failure_keeps_identifier_and_no_fake_node():
+    """PR2 invariant exhaustion retains source provenance."""
+    errors = importlib.import_module("tenforty.errors")
+    error = errors._from_record(
+        {
+            "code": "resource_limit",
+            "stage": "invariant",
+            "identifier": "ms.example",
+            "message": "invariant budget",
+        }
+    )
+    assert type(error) is errors.GraphResourceError
+    assert error.identifier == "ms.example" and error.node is None
