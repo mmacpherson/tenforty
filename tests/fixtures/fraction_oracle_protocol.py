@@ -53,6 +53,7 @@ def invoke(requests, tempdir):
     command = [
         "cargo",
         "test",
+        "--locked",
         "-p",
         "tenforty-graph",
         "--lib",
