@@ -46,3 +46,6 @@ mod structured_error_tests;
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod structured_error;
+
+#[cfg(all(target_arch = "wasm32", feature = "exact-runtime-qa"))]
+mod structured_error_wasm;
