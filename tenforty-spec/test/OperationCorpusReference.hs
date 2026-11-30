@@ -207,7 +207,21 @@ checkCase = withObject "case" $ \o -> do
                 ["value: expected " <> show want <> ", got " <> show actual | actual /= want]
                   <> ["unexpected cached node " <> show i | i <- uncached, Map.member i cache]
               _ -> ["expected " <> show (expectedError, value) <> ", got " <> show outcome]
-        pure [T.unpack ident <> ": " <> problem | problem <- problems]
+        queries <- e .:? "queries" .!= []
+        queryKinds <- traverse (withObject "query" (\q -> (,) <$> q .: "query" <*> q .: "requires")) queries
+        let permitted :: [(Text, Text)]
+            permitted = if ident == ("planning-domain-error-probe" :: Text) then [("speculative_planning", "resolver_trace"), ("speculative_planning", "resource_budget")] else []
+        unless (queryKinds == permitted) $ fail ("unhandled queries in " <> T.unpack ident)
+        gradients <- e .:? "gradients" .!= []
+        directions <- e .:? "directions" .!= []
+        directionalProblems <- case (sets, outputs g) of
+          (Right inputValues, [output]) -> do
+            directional <- concat <$> traverse (checkDirection g status inputValues output) directions
+            smooth <- concat <$> traverse (checkSmooth g status inputValues output) gradients
+            pure (directional <> smooth)
+          _ | null directions -> pure []
+          _ -> fail "directions without valid inputs"
+        pure [T.unpack ident <> ": " <> problem | problem <- problems <> directionalProblems]
     )
     expected
 
@@ -231,3 +245,221 @@ checkCorpus path = do
   pure $ case eitherDecode bytes >>= parseEither parseCorpus of
     Left err -> [err]
     Right errors -> errors
+
+type Jet = (Rational, Rational)
+
+jetAdd :: Jet -> Jet -> Jet
+jetAdd (x, dx) (y, dy) = (x + y, dx + dy)
+
+jetNeg :: Jet -> Jet
+jetNeg (x, dx) = (-x, -dx)
+
+jetMul :: Jet -> Jet -> Jet
+jetMul (x, dx) (y, dy) = (x * y, dx * y + x * dy)
+
+jetFloor :: Jet -> Jet
+jetFloor (x, dx) = (fromInteger (floor x - if denominator x == 1 && dx < 0 then 1 else 0), 0)
+
+jet :: Graph -> Text -> Map.Map Text Rational -> Map.Map Int Rational -> Bool -> Set.Set Int -> Int -> Either Error Jet
+jet g status inputs seeds planning active i
+  | Set.member i active = Left (Error "directional" "cycle" Nothing Nothing)
+  | otherwise = case Map.lookup i (nodes g) of
+      Nothing -> Left (Error "directional" "node_not_found" (Just i) Nothing)
+      Just (Node name op) -> run name op
+  where
+    visit = jet g status inputs seeds planning (Set.insert i active)
+    unary f a = f <$> visit a
+    binary f a b = f <$> visit a <*> visit b
+    constant x = (x, 0)
+    run name = \case
+      Input -> pure (Map.findWithDefault 0 name inputs, Map.findWithDefault 0 i seeds)
+      Import -> pure (Map.findWithDefault 0 name inputs, Map.findWithDefault 0 i seeds)
+      Literal x -> pure (constant x)
+      Add a b -> binary jetAdd a b
+      Sub a b -> binary (\x y -> jetAdd x (jetNeg y)) a b
+      Mul a b -> binary jetMul a b
+      Div a b -> do
+        (x, dx) <- visit a
+        (y, dy) <- visit b
+        if y == 0 then Left (Error "directional" "division_by_zero" (Just i) Nothing) else pure (x / y, (dx * y - x * dy) / (y * y))
+      Max a b -> binary max a b
+      Min a b -> binary min a b
+      Neg a -> unary jetNeg a
+      Floor a -> unary jetFloor a
+      Quantize a step offset mode -> do
+        original@(_, dx) <- visit a
+        let shifted = jetAdd (jetMul original (constant (1 / step))) (constant (if mode == "round" then 1 % 2 else 0))
+            (band, _) = jetFloor shifted
+        pure (step * band + offset, if planning then dx else 0)
+      Bracket table a -> do
+        schedule <- maybe (Left (Error "directional" "table_not_found" Nothing (Just table))) Right (Map.lookup table (tables g) >>= Map.lookup status)
+        unary (bracketJet schedule) a
+      Phase base thresholds rate a -> case Map.lookup status thresholds of
+        Nothing -> Left (Error "directional" "status_not_found" Nothing (Just status))
+        Just threshold -> unary (\x -> max (constant 0) (jetAdd (constant base) (jetNeg (jetMul (max (constant 0) (jetAdd x (constant (-threshold)))) (constant rate))))) a
+      Status variants -> maybe (Left (Error "directional" "status_not_found" Nothing (Just status))) visit (Map.lookup status variants)
+      Conditional cond yes no -> do
+        c <- jet g status inputs seeds False (Set.insert i active) cond
+        if c > constant 0
+          then visit yes
+          else do
+            legal <- visit no
+            probe <- visit cond
+            if planning && fst c == 0 && snd probe > 0
+              then case visit yes of
+                Right candidate | fst candidate == fst legal -> pure candidate
+                Right _ -> pure legal
+                Left err | kind err `elem` ["division_by_zero", "table_not_found"] -> pure legal
+                Left err -> Left err
+              else pure legal
+      Unknown typ -> Left (Error "load" "unknown_variant" Nothing (Just typ))
+
+bracketJet :: [(Rational, Rational)] -> Jet -> Jet
+bracketJet rows income = go 0 (max (0, 0) income) rows
+  where
+    go _ _ [] = (0, 0)
+    go lower x [(_, rate)] = jetMul (max (0, 0) (jetAdd x (-lower, 0))) (rate, 0)
+    go lower x ((upper, rate) : rest) = jetAdd (jetMul (min (upper - lower, 0) (max (0, 0) (jetAdd x (-lower, 0)))) (rate, 0)) (go upper x rest)
+
+parseSeed :: Value -> Parser (Int, Rational)
+parseSeed = withObject "seed" $ \o -> (,) <$> o .: "input" <*> (o .: "delta" >>= scalar)
+
+parseJetExpectation :: Value -> Parser (Either Error (Maybe Jet))
+parseJetExpectation = withObject "jet" $ \o -> do
+  deferred <- o .:? "deferred" :: Parser (Maybe Text)
+  err <- o .:? "error"
+  case (deferred, err) of
+    (Just reason, Nothing)
+      | reason `elem` ["public_jump_derivative_unsettled", "inactive_domain_error"] -> pure (Right Nothing)
+      | otherwise -> fail ("unknown directional deferral: " <> T.unpack reason)
+    (Nothing, Just value) -> Left <$> parseExpectedError value
+    (Nothing, Nothing) -> do
+      limit <- o .: "limit" >>= withObject "limit" (\v -> v .: "value" >>= scalar)
+      tangent <- o .: "tangent" >>= withObject "tangent" (\v -> v .: "value" >>= scalar)
+      pure (Right (Just (limit, tangent)))
+    _ -> fail "ambiguous jet expectation"
+
+checkDirection :: Graph -> Text -> Map.Map Text Rational -> Int -> Value -> Parser [String]
+checkDirection g status inputs output = withObject "direction" $ \o -> do
+  seeds <- Map.fromListWith (+) <$> (o .: "seeds" >>= traverse parseSeed)
+  expectedTrue <- o .: "true" >>= parseJetExpectation
+  expectedPlanning <- o .: "planning" >>= parseJetExpectation
+  classification <- o .: "classification"
+  let compareJet mode expected = case expected of
+        Right Nothing -> []
+        Left want -> [mode <> ": expected " <> show want <> ", got " <> show actual | actual /= Left want]
+          where
+            actual = jet g status inputs seeds (mode == "planning") Set.empty output
+        Right (Just want) -> [mode <> ": expected " <> show want <> ", got " <> show actual | actual /= Right want]
+          where
+            actual = jet g status inputs seeds (mode == "planning") Set.empty output
+  let actualClassification = classify g status inputs output
+      classificationErrors = ["classification: expected " <> show classification <> ", got " <> show actualClassification | actualClassification /= Right classification]
+  pure (compareJet "true" expectedTrue <> compareJet "planning" expectedPlanning <> classificationErrors)
+
+checkSmooth :: Graph -> Text -> Map.Map Text Rational -> Int -> Value -> Parser [String]
+checkSmooth g status inputs output = withObject "gradient" $ \o -> do
+  group <- o .: "inputs"
+  expected <- o .:? "smooth_true"
+  planning <- o .: "planning"
+  let seeds = Map.fromListWith (+) [(i, 1) | i <- group]
+      compareTangent mode want =
+        let actual = snd <$> jet g status inputs seeds (mode == "planning") Set.empty output
+         in [mode <> ": expected " <> show want <> ", got " <> show actual | actual /= Right want]
+  smoothErrors <- case expected of
+    Nothing -> pure []
+    Just value -> do
+      want <- withObject "smooth true" (\v -> v .: "value" >>= scalar) value
+      pure (compareTangent "true" want)
+  planningWant <- withObject "planning" (\v -> v .: "value" >>= scalar) planning
+  reverseWant <- o .: "reverse" >>= withObject "reverse" (\v -> v .: "value" >>= scalar)
+  let reverseActual = snd <$> rawJet g status inputs seeds Set.empty output
+      reverseErrors = ["reverse: expected " <> show reverseWant <> ", got " <> show reverseActual | reverseActual /= Right reverseWant]
+  pure (smoothErrors <> compareTangent "planning" planningWant <> reverseErrors)
+
+classify :: Graph -> Text -> Map.Map Text Rational -> Int -> Either Error Text
+classify g status inputs output = case Map.lookup output (nodes g) of
+  Nothing -> Left (Error "directional" "node_not_found" (Just output) Nothing)
+  Just (Node _ op) -> case op of
+    Max a b -> tie a b
+    Min a b -> tie a b
+    Floor a -> do
+      x <- value a
+      pure (if denominator x == 1 then "jump" else "smooth")
+    Quantize a step _ mode -> do
+      x <- value a
+      let coordinate = x / step + if mode == "round" then 1 % 2 else 0
+      pure (if denominator coordinate == 1 then "jump" else "smooth")
+    Bracket table a -> do
+      x <- value a
+      schedule <- maybe (Left (Error "directional" "table_not_found" Nothing (Just table))) Right (Map.lookup table (tables g) >>= Map.lookup status)
+      pure (if x == 0 || x `elem` map fst schedule then "continuous_tie" else "smooth")
+    Phase base thresholds rate a -> do
+      x <- value a
+      threshold <- maybe (Left (Error "directional" "status_not_found" Nothing (Just status))) Right (Map.lookup status thresholds)
+      pure (if x == threshold || (rate /= 0 && x == threshold + base / rate) then "continuous_tie" else "smooth")
+    Conditional c a b -> do
+      x <- value c
+      if x /= 0
+        then pure "smooth"
+        else case (value a, value b) of
+          (Right y, Right z) -> pure (if y == z then "continuous_tie" else "jump")
+          _ -> pure "deferred"
+    _ -> pure "smooth"
+  where
+    value i = fst <$> eval g status inputs Set.empty Map.empty i
+    tie a b = do
+      x <- value a
+      y <- value b
+      pure (if x == y then "continuous_tie" else "smooth")
+
+rawJet :: Graph -> Text -> Map.Map Text Rational -> Map.Map Int Rational -> Set.Set Int -> Int -> Either Error Jet
+rawJet g status inputs seeds active i
+  | Set.member i active = Left (Error "directional" "cycle" Nothing Nothing)
+  | otherwise = case Map.lookup i (nodes g) of
+      Nothing -> Left (Error "directional" "node_not_found" (Just i) Nothing)
+      Just (Node name op) -> run name op
+  where
+    visit = rawJet g status inputs seeds (Set.insert i active)
+    unary f a = f <$> visit a
+    binary f a b = f <$> visit a <*> visit b
+    constant x = (x, 0)
+    run name = \case
+      Input -> pure (Map.findWithDefault 0 name inputs, Map.findWithDefault 0 i seeds)
+      Import -> pure (Map.findWithDefault 0 name inputs, Map.findWithDefault 0 i seeds)
+      Literal x -> pure (constant x)
+      Add a b -> binary jetAdd a b
+      Sub a b -> binary (\x y -> jetAdd x (jetNeg y)) a b
+      Mul a b -> binary jetMul a b
+      Div a b -> do
+        (x, dx) <- visit a
+        (y, dy) <- visit b
+        if y == 0 then Left (Error "directional" "division_by_zero" (Just i) Nothing) else pure (x / y, (dx * y - x * dy) / (y * y))
+      Max a b -> binary (\x y -> if fst x >= fst y then x else y) a b
+      Min a b -> binary (\x y -> if fst x <= fst y then x else y) a b
+      Neg a -> unary jetNeg a
+      Floor a -> unary jetFloor a
+      Quantize a step offset mode -> do
+        original@(_, dx) <- visit a
+        let shifted = jetAdd (jetMul original (constant (1 / step))) (constant (if mode == "round" then 1 % 2 else 0))
+            (band, _) = jetFloor shifted
+        pure (step * band + offset, dx)
+      Bracket table a -> do
+        schedule <- maybe (Left (Error "directional" "table_not_found" Nothing (Just table))) Right (Map.lookup table (tables g) >>= Map.lookup status)
+        unary (bracketRaw schedule) a
+      Phase base thresholds rate a -> case Map.lookup status thresholds of
+        Nothing -> Left (Error "directional" "status_not_found" Nothing (Just status))
+        Just threshold -> unary (\(x, dx) -> (max 0 (base - max 0 (x - threshold) * rate), if x > threshold && base - (x - threshold) * rate > 0 then -(rate * dx) else 0)) a
+      Status variants -> maybe (Left (Error "directional" "status_not_found" Nothing (Just status))) visit (Map.lookup status variants)
+      Conditional cond yes no -> do
+        (c, _) <- visit cond
+        visit (if c > 0 then yes else no)
+      Unknown typ -> Left (Error "load" "unknown_variant" Nothing (Just typ))
+
+bracketRaw :: [(Rational, Rational)] -> Jet -> Jet
+bracketRaw schedule (income, dx) = (bracketTax schedule income, slope schedule income * dx)
+  where
+    slope _ x | x <= 0 = 0
+    slope [] _ = 0
+    slope [(_, rate)] _ = rate
+    slope ((upper, rate) : rest) x = if x <= upper then rate else slope rest x
