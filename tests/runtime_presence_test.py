@@ -309,3 +309,53 @@ def test_wide_invariant_facade_restores_integer_details_and_cause(monkeypatch):
     assert type(failure.value.details["left"]) is int
     assert type(failure.value.details["right"]) is int
     assert failure.value.__cause__ is raw
+
+
+@pytest.mark.parametrize(
+    ("target", "value", "code"),
+    [
+        ("gap", None, "stub_write"),
+        pytest.param("computed", object(), "non_writable_node", id="computed"),
+    ],
+)
+def test_native_read_only_targets_are_refused_before_numeric_coercion(
+    target, value, code
+):
+    """Forbidden v3 writes fail on their target even with a nonnumeric value."""
+    from tenforty.graphlib import FilingStatus, Graph, Runtime
+
+    document = {
+        "meta": {"schema_version": 3},
+        "nodes": {
+            "0": {
+                "id": 0,
+                "name": "gap",
+                "op": {
+                    "type": "unimplemented",
+                    "bead": "fixture",
+                    "reason": "fixture gap",
+                },
+            },
+            "1": {
+                "id": 1,
+                "name": "computed",
+                "op": {"type": "literal", "value": {"n": "42", "d": "1"}},
+            },
+        },
+        "outputs": [1],
+    }
+    runtime = Runtime(Graph.from_json(json.dumps(document)), FilingStatus.single())
+    with pytest.raises(ValueError) as failure:
+        runtime.set(target, value)
+    assert failure.value.code == code
+    assert failure.value.identifier == target
+    assert runtime.eval("computed") == 42
+
+    if target == "computed":
+        document["meta"]["schema_version"] = 2
+        del document["nodes"]["0"]
+        legacy = Runtime(Graph.from_json(json.dumps(document)), FilingStatus.single())
+        with pytest.raises(TypeError):
+            legacy.set(target, value)
+        legacy.set(target, 7)
+        assert legacy.eval(target) == 42
