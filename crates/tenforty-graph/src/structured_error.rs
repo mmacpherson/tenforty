@@ -1,7 +1,9 @@
 //! Internal structured failure records for QA adapters; no legacy dispatch change.
 use crate::eval::EvalError;
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 use crate::exact_graph::LoadError;
 use crate::graph::{GraphError, NodeId};
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 use crate::operations::certified::DirectionError;
 use serde::Serialize;
 use serde_json::{json, Map, Value};
@@ -97,6 +99,7 @@ pub(crate) struct StructuredError {
     pub message: String,
 }
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 #[derive(Debug)]
 pub(crate) struct UnhandledNativeKind(pub &'static str);
 
@@ -136,6 +139,7 @@ impl StructuredError {
             "The directional work limit was exceeded.".into(),
         )
     }
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
     pub(crate) fn from_load(error: LoadError) -> Result<Self, UnhandledNativeKind> {
         let kind = match error.kind {
             "invalid_json" | "schema_version" | "unknown_variant" | "invalid_scalar"
@@ -192,6 +196,7 @@ impl StructuredError {
         }
         result
     }
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
     pub(crate) fn from_direction(error: DirectionError) -> Self {
         let message = error.to_string();
         match error {
