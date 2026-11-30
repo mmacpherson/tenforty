@@ -112,7 +112,7 @@ impl FilingStatus {
     }
 
     #[wasm_bindgen(js_name = toString)]
-    pub fn to_string_js(&self) -> String {
+    pub fn format_status(&self) -> String {
         match self.0 {
             RsFilingStatus::Single => "single".to_string(),
             RsFilingStatus::MarriedJoint => "married_joint".to_string(),
