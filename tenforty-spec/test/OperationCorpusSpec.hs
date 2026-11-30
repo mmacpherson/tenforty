@@ -1,7 +1,7 @@
 module OperationCorpusSpec (spec) where
 
-import OperationCorpusReference (checkCorpus)
-import Test.Hspec (Spec, describe, expectationFailure, it, pendingWith)
+import OperationCorpusReference (checkCorpus, checkCorpusQueries)
+import Test.Hspec (Spec, describe, expectationFailure, it)
 
 spec :: Spec
 spec = describe "shared operation corpus: exact Haskell reference" $ do
@@ -10,7 +10,8 @@ spec = describe "shared operation corpus: exact Haskell reference" $ do
     case failures of
       [] -> pure ()
       _ -> expectationFailure (unlines failures)
-  it "exposes the unimplemented resolver trace query" $
-    pendingWith "planning-domain-error-probe: speculative_planning requires resolver_trace"
-  it "exposes the unimplemented resource budget query" $
-    pendingWith "planning-domain-error-probe: speculative_planning requires resource_budget"
+  it "checks speculative resolver traces and resource budgets" $ do
+    failures <- checkCorpusQueries "../tests/fixtures/op-corpus/v2.json"
+    case failures of
+      [] -> pure ()
+      _ -> expectationFailure (unlines failures)
