@@ -29,7 +29,9 @@ def test_fraction_oracle_against_independent_corpus(case):
     else:
         result = evaluate(case["graph"], case["status"], case["sets"])
         assert result.value == decode_ratio(expected["value"]["value"])
-        assert not set(expected.get("uncached_after_value", ())) & result.cache.keys()
+        forbidden = set(expected.get("uncached_after_value", ()))
+        assert not forbidden & result.cache.keys()
+        assert not forbidden.intersection(result.requests)
 
 
 def test_all_operation_value_witnesses_are_consumed():
@@ -85,3 +87,66 @@ def test_invalid_wire_ratios_are_rejected(ratio):
     """Wire integers and denominators are validated before normalization."""
     with pytest.raises(ValueError):
         decode_ratio(ratio)
+
+
+def test_exact_ratio_reduces_and_rejects_negative_denominator():
+    """Raw wire ratios normalize while negative denominators remain invalid."""
+    from .fixtures.fraction_oracle import encode_ratio
+
+    assert encode_ratio(decode_ratio({"n": "6", "d": "8"})) == {"n": "3", "d": "4"}
+    assert encode_ratio(decode_ratio({"n": "-0", "d": "97"})) == {"n": "0", "d": "1"}
+
+
+def test_dyadic_interval_tie_is_between_two_shortest_decimals():
+    """Both 17-digit candidates are inside the interval; the even one wins."""
+    from .fixtures.fraction_oracle import _dyadic
+
+    bits = int("426d1a94a2000100", 16)
+    center = _dyadic(bits)
+    lower, upper = (_dyadic(bits - 1) + center) / 2, (center + _dyadic(bits + 1)) / 2
+    even = Fraction(10000000000000312, 10_000)
+    odd = Fraction(10000000000000313, 10_000)
+    assert center == Fraction(32000000000001, 32)
+    assert center - even == odd - center == Fraction(1, 20_000)
+    assert lower < even < center < odd < upper
+    assert center - Fraction(1000000000000031, 1_000) > center - lower
+    assert Fraction(1000000000000032, 1_000) - center > upper - center
+    assert shortest_decimal(f"{bits:016x}") == even
+
+
+def test_inactive_division_is_never_requested():
+    """A zero condition selects the safe branch without resolving division."""
+    graph = {
+        "nodes": {
+            "0": {
+                "id": 0,
+                "name": "zero",
+                "op": {"type": "literal", "value": {"n": "0", "d": "1"}},
+            },
+            "1": {"id": 1, "name": "bad", "op": {"type": "div", "left": 0, "right": 0}},
+            "2": {
+                "id": 2,
+                "name": "out",
+                "op": {"type": "if_positive", "cond": 0, "then": 1, "otherwise": 0},
+            },
+        },
+        "inputs": [],
+        "outputs": [2],
+    }
+    result = evaluate(graph, "single", [])
+    assert result.value == 0
+    assert 1 not in result.requests
+    graph["nodes"]["0"]["op"]["value"]["n"] = "1"
+    graph["nodes"]["1"]["op"]["right"] = 3
+    graph["nodes"]["3"] = {
+        "id": 3,
+        "name": "divisor",
+        "op": {"type": "literal", "value": {"n": "0", "d": "1"}},
+    }
+    with pytest.raises(OracleError) as caught:
+        evaluate(graph, "single", [])
+    assert (caught.value.stage, caught.value.kind, caught.value.node) == (
+        "eval",
+        "division_by_zero",
+        1,
+    )
