@@ -169,3 +169,43 @@ def test_invariant_resource_failure_keeps_identifier_and_no_fake_node():
     )
     assert type(error) is errors.GraphResourceError
     assert error.identifier == "ms.example" and error.node is None
+
+
+def test_root_error_import_does_not_touch_optional_graph_extension(tmp_path):
+    """A broken optional extension cannot prevent OTS-only package import."""
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    source = str(Path(__file__).resolve().parents[1] / "src")
+    script = f"""
+import importlib.abc, sys
+sys.path.insert(0, {source!r})
+class BlockGraph(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "tenforty.graphlib" or fullname.startswith("tenforty.graphlib."):
+            raise AssertionError("optional graph extension was imported")
+sys.meta_path.insert(0, BlockGraph())
+import tenforty
+from tenforty.errors import GraphRuntimeError
+assert tenforty.GraphRuntimeError is GraphRuntimeError
+"""
+    subprocess.run(
+        [sys.executable, "-I", "-c", script],
+        cwd=tmp_path,
+        env=os.environ,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
+@pytest.mark.parametrize("details", [float("nan"), {"bad": float("inf")}, {1: "bad"}])
+def test_error_details_must_be_json_safe_mapping(details):
+    """Nonfinite or structurally invalid detail payloads fail closed."""
+    errors = importlib.import_module("tenforty.errors")
+    with pytest.raises(TypeError):
+        errors.GraphDomainError(
+            "bad", code="division_by_zero", stage="point", details=details
+        )
