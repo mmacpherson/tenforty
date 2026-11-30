@@ -239,3 +239,21 @@ def test_qa_native_python_adapter_preserves_structured_identity(
     assert error.code == code and error.stage == stage
     assert error.node == node and error.operand == operand
     assert json.loads(json.dumps(error.as_dict())) == error.as_dict()
+
+
+@pytest.mark.skipif(
+    __import__("os").environ.get("TENFORTY_STRUCTURED_ERROR_QA") != "1",
+    reason="requires a QA-only graph extension",
+)
+def test_qa_module_exports_shared_class_objects_and_nonfinite_is_json_safe():
+    """The Python and native surfaces agree on class and detail identity."""
+    import tenforty
+    import tenforty.graphlib as graphlib
+    from tenforty.graphlib import graphlib as native
+
+    assert graphlib.GraphInputError is tenforty.GraphInputError
+    with pytest.raises(tenforty.GraphInputError) as caught:
+        native._qa_raise_structured("nonfinite_input", "set", None, None)
+    assert caught.value.name == "qa"
+    assert caught.value.as_dict()["details"] == {}
+    assert json.loads(json.dumps(caught.value.as_dict())) == caught.value.as_dict()
