@@ -154,3 +154,28 @@ fn public_stage_vocabulary_is_explicit() {
     }
     assert!(ErrorStage::from_name("eval").is_none());
 }
+
+#[test]
+fn batch_failure_selection_uses_original_expanded_row_not_finish_order() {
+    use crate::structured_error::{earliest_row, ErrorKind, StructuredRowError};
+    let make = |row, kind| StructuredRowError {
+        row,
+        error: StructuredError::new(kind, ErrorStage::Point, "synthetic".into()),
+    };
+    for failures in [
+        vec![
+            make(7, ErrorKind::DivisionByZero),
+            make(2, ErrorKind::ResourceLimit),
+        ],
+        vec![
+            make(2, ErrorKind::ResourceLimit),
+            make(7, ErrorKind::DivisionByZero),
+        ],
+    ] {
+        let first = earliest_row(failures).unwrap();
+        assert_eq!(first.code(), "resource_limit");
+        assert_eq!(first.row, Some(2));
+        assert_eq!(first.stage, ErrorStage::Point);
+    }
+    assert!(earliest_row(Vec::new()).is_none());
+}
