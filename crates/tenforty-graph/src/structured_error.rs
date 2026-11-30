@@ -224,3 +224,24 @@ impl StructuredError {
         }
     }
 }
+
+/// QA witness for per-row selection; global preflight remains a separate stage.
+#[cfg(test)]
+pub(crate) struct StructuredRowError {
+    pub row: usize,
+    pub error: StructuredError,
+}
+
+#[cfg(test)]
+pub(crate) fn earliest_row(
+    errors: impl IntoIterator<Item = StructuredRowError>,
+) -> Option<StructuredError> {
+    errors
+        .into_iter()
+        .min_by_key(|failure| failure.row)
+        .map(|failure| {
+            let mut error = failure.error;
+            error.row = Some(failure.row);
+            error
+        })
+}
