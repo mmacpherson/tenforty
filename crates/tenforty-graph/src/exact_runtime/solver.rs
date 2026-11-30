@@ -232,6 +232,11 @@ impl Solver<'_, '_> {
             self.meter
                 .charge_estimate(coordinate.bits())
                 .ok_or_else(|| self.site(id).limit())?;
+            let graph = &self.runtime.graph.data;
+            if graph.has_fact_schema() {
+                self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
+                graph.validate_set(id, coordinate)?;
+            }
         }
         Ok(ExactRuntime {
             graph: self.runtime.graph,

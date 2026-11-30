@@ -41,15 +41,15 @@ def bracket(threshold: float | int | Fraction | None, rate: float | int | Fracti
 
 
 def with_schema(graph: dict) -> dict:
-    """Mark a hand-built graph dict as schema version 2."""
+    """Default a hand-built graph to schema 2 and retain declared versions."""
     if graph.get("meta") is None:
         graph["meta"] = {}
-    graph["meta"]["schema_version"] = SCHEMA_VERSION
+    graph["meta"].setdefault("schema_version", SCHEMA_VERSION)
     return graph
 
 
 def dumps(graph: dict) -> str:
-    """Serialize a hand-built graph dict as schema version 2 JSON."""
+    """Serialize a hand-built graph dict with its declared or default version."""
     return json.dumps(with_schema(graph))
 
 
@@ -66,7 +66,7 @@ def upgrade(graph: dict) -> dict:
     """Encode a hand-built graph's numeric scalars exactly, in place.
 
     Tests write graphs with plain numbers for readability; this writes each as
-    the exact scalar of the decimal the test wrote and marks schema version 2.
+    the exact scalar of the decimal the test wrote and defaults to schema version 2.
     Values already exact (dicts) and node references are left alone.
     """
     for node in graph.get("nodes", {}).values():
@@ -88,5 +88,5 @@ def upgrade(graph: dict) -> dict:
 
 
 def upgraded_dumps(graph: dict) -> str:
-    """Serialize a hand-built graph with plain numbers as schema version 2."""
+    """Serialize a hand-built graph after encoding plain-number scalars."""
     return json.dumps(upgrade(json.loads(json.dumps(graph))))

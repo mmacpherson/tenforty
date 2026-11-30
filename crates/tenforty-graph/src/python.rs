@@ -108,31 +108,35 @@ type EvaluatedRow = (
     HashMap<String, f64>,
 );
 
-fn python_fact_domain_error(
-    spec: &FactSpec,
+fn python_input_number(
+    spec: Option<&FactSpec>,
     name: &str,
     value: &Bound<'_, PyAny>,
-) -> Option<EvalError> {
+) -> PyResult<Result<f64, EvalError>> {
+    let Some(spec) = spec else {
+        return value.extract().map(Ok);
+    };
+    let invalid = || EvalError::FactValueDomain {
+        name: name.to_owned(),
+        domain: spec.unit,
+    };
     let invalid_boolean = value.is_instance_of::<PyBool>() && spec.unit != FactUnit::Bool;
     let invalid_integer = spec.requires_integer()
         && value.is_instance_of::<PyInt>()
         && !value
             .extract::<i128>()
             .is_ok_and(|integer| spec.accepts_integer(integer));
-    (invalid_boolean || invalid_integer).then(|| EvalError::FactValueDomain {
-        name: name.to_owned(),
-        domain: spec.unit,
-    })
+    if invalid_boolean || invalid_integer {
+        return Ok(Err(invalid()));
+    }
+    Ok(value.extract::<f64>().map_err(|_| invalid()))
 }
 
 fn fact_value(graph: &RsGraph, name: &str, value: &Bound<'_, PyAny>) -> PyResult<f64> {
     let spec = graph
         .node_id_by_name(name)
         .and_then(|node| graph.writable_fact(node).ok().flatten());
-    if let Some(error) = spec.and_then(|spec| python_fact_domain_error(spec, name, value)) {
-        return Err(fact_error_to_py(value.py(), error));
-    }
-    value.extract()
+    python_input_number(spec, name, value)?.map_err(|error| fact_error_to_py(value.py(), error))
 }
 
 fn fact_error_to_py(py: Python<'_>, error: EvalError) -> PyErr {
@@ -221,12 +225,7 @@ impl Graph {
                             if value.is_none() {
                                 return Ok(Ok(None));
                             }
-                            if let Some(error) =
-                                spec.and_then(|spec| python_fact_domain_error(spec, &name, &value))
-                            {
-                                return Ok(Err(error));
-                            }
-                            value.extract::<f64>().map(|value| Ok(Some(value)))
+                            python_input_number(spec, &name, &value).map(|value| value.map(Some))
                         })
                         .collect::<PyResult<_>>()?
                 } else {

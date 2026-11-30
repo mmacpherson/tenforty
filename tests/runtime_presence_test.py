@@ -152,12 +152,13 @@ def test_shipped_schema_keeps_legacy_reading_and_removes_writable_presence_contr
         ("eval_scenarios_zip", ["qualifying_widow", "single"]),
     ],
 )
+@pytest.mark.parametrize("invalid", [False, "bad", pytest.param(object(), id="object")])
 def test_native_batch_reports_earlier_row_before_later_typed_conversion(
-    method, statuses
+    method, statuses, invalid
 ):
     """A later column value cannot mask an earlier scenario's demanded fact."""
     from tenforty.backends.graph import _load_resolved_graph
 
     graph = _load_resolved_graph(2024)
     with pytest.raises(ValueError, match=r"batch row 0: Required fact"):
-        getattr(graph, method)({COUNT: [1, False]}, statuses, [HEAD])
+        getattr(graph, method)({COUNT: [1, invalid]}, statuses, [HEAD])
