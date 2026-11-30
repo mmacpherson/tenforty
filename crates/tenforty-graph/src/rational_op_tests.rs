@@ -35,6 +35,13 @@ impl<'de> Deserialize<'de> for Rational {
 }
 
 impl Scalar for Rational {
+    fn safe_integer(&self) -> Option<i128> {
+        use num_traits::ToPrimitive;
+        self.0
+            .is_integer()
+            .then(|| self.0.numer().to_i128())
+            .flatten()
+    }
     fn zero() -> Self {
         Self(BigRational::zero())
     }
@@ -137,6 +144,11 @@ struct ExactNode {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ExactOp {
     Input,
+    Fact {},
+    Unimplemented {},
+    Present {
+        fact: NodeId,
+    },
     Import {},
     Literal {
         value: Rational,
@@ -296,8 +308,11 @@ impl ValueResolver<Rational> for Interpreter<'_> {
         Ok(result)
     }
 
-    fn input(&mut self, id: NodeId) -> Rational {
-        self.inputs.get(&id).cloned().unwrap_or_else(Rational::zero)
+    fn input(&mut self, id: NodeId) -> Result<Rational, EvalError> {
+        Ok(self.inputs.get(&id).cloned().unwrap_or_else(Rational::zero))
+    }
+    fn present(&self, id: NodeId) -> bool {
+        self.inputs.contains_key(&id)
     }
 }
 
@@ -328,7 +343,10 @@ impl DirectionResolver<Rational> for Interpreter<'_> {
     }
 
     fn input(&mut self, id: NodeId) -> Result<Rational, EvalError> {
-        Ok(ValueResolver::input(self, id))
+        ValueResolver::input(self, id)
+    }
+    fn present(&self, id: NodeId) -> bool {
+        self.inputs.contains_key(&id)
     }
 }
 

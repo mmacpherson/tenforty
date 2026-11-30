@@ -265,11 +265,10 @@ checkObligations form =
   where
     facts = [f | DeclaredFact f <- formObligations form]
     stubLines = [lid | DeclaredStub (Stub lid _ _) <- formObligations form]
-    controls = [lid | CompatibilityControl lid <- formObligations form]
     publicIds = [lid | PublicOutput _ lid <- formObligations form]
     publicFields = [field | PublicOutput field _ <- formObligations form]
     stateFields = [field | Fact {factKind = StateFact field} <- facts]
-    classified = map factLine facts ++ controls
+    classified = map factLine facts
     bound = [concept | Fact {factKind = Bound concept} <- facts]
     forbidden = concat [cs | DeclaredRejection (WhenNonzero _ cs _) <- formObligations form]
     inputs = Set.fromList (map lineId (formInputs form))
@@ -287,7 +286,6 @@ checkObligations form =
             not (null (factPolicies f)),
             not (duplicate (map fst (factPolicies f))),
             all (validPolicy f . snd) (factPolicies f),
-            maybe True (`elem` controls) (factCompatibilitySelector f),
             not (factWholeDollars f) || factUnit f == "Dollars",
             validBinding f
           ]
@@ -319,8 +317,6 @@ checkObligations form =
           ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
-      CompatibilityControl lid ->
-        complain "Invalid compatibility control" [Set.member lid inputs]
     validBinding f = case factKind f of
       Bound c ->
         maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)
@@ -359,6 +355,7 @@ checkObligations form =
       E.Line lid -> integralLine seen lid
       E.CountLine lid -> integralLine seen lid
       E.TruthLine lid -> integralLine seen lid
+      E.Present _ -> True
       E.CountValue x -> integralExpression seen x
       E.TruthValue x -> integralExpression seen x
       E.Add a b -> integralExpression seen a && integralExpression seen b

@@ -11,6 +11,19 @@
   outside 0 and 1. Planning requests cannot vary the migrated form's discrete
   nodes or its compatibility controls.
 
+### Changed (graph runtime)
+
+- Schema 3 gives Mississippi fact inputs runtime-owned presence, typed setters
+  and explicit unset. Older v2 graphs remain readable. Use actual AGI and Head
+  of Family fact inputs in place of the former `UseAGIFacts` and
+  `UseHeadOfFamilyFact` controls. The prepared AGI and allocation controls
+  continue to accept 0 and 1.
+- Raw schema 3 setters refuse computed nodes, negative and fractional counts,
+  Boolean values supplied to numeric facts, and counts or whole-dollar amounts
+  outside their safe integer range. A negative Mississippi dependent count now
+  raises `UnsupportedInputError` with `fact_value_domain`. Zero dependents still
+  fails the Head of Family rule when eligibility applies.
+
 ### Added (validation)
 - **Official-value fixtures for 23 more graph states, 2024 and 2025**
   (tenforty-b72.12): AL, AR, AZ, CA, CT, DC, DE, IA, ID, KY, MI, MN, MT, ND,

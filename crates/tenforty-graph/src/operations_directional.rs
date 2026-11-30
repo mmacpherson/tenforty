@@ -160,6 +160,7 @@ type DirectionResult<T> = Result<T, DirectionError>;
 pub(crate) trait TrueResolver<S> {
     fn germ(&mut self, node: NodeId) -> DirectionResult<Germ<S>>;
     fn source(&mut self, node: NodeId) -> DirectionResult<(S, S)>;
+    fn present(&self, fact: NodeId) -> bool;
 }
 
 pub(crate) trait PlanningResolver<S> {
@@ -232,6 +233,29 @@ impl<S: Scalar> Certified<S> for Source {
     }
 }
 
+impl<S: Scalar> Certified<S> for ReadState {
+    fn true_germ(
+        self,
+        _: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        r: &mut impl TrueResolver<S>,
+    ) -> DirectionResult<Germ<S>> {
+        Ok(Germ::constant(presence_value(
+            self.0.is_some_and(|id| r.present(id)),
+        )))
+    }
+
+    fn planning(
+        self,
+        _: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        _: &Germ<S>,
+        _: &mut impl PlanningResolver<S>,
+    ) -> DirectionResult<Option<S>> {
+        Ok(Some(S::zero()))
+    }
+}
+
 impl<S: Scalar> Certified<S> for Literal<'_, S> {
     fn true_germ(
         self,
@@ -268,14 +292,20 @@ impl<S: Scalar, const N: usize> DirectionResolver<S> for Operands<S, N> {
     fn input(&mut self, id: NodeId) -> Result<S, EvalError> {
         self.jet(id, Mode::True).map(|(value, _)| value)
     }
+    fn present(&self, _: NodeId) -> bool {
+        unreachable!("derived operands do not inspect presence")
+    }
 }
 
 impl<S: Scalar, const N: usize> ValueResolver<S> for Operands<S, N> {
     fn value(&mut self, id: NodeId) -> Result<S, EvalError> {
         DirectionResolver::input(self, id)
     }
-    fn input(&mut self, _: NodeId) -> S {
+    fn input(&mut self, _: NodeId) -> Result<S, EvalError> {
         unreachable!("cached operands are for derived operations")
+    }
+    fn present(&self, _: NodeId) -> bool {
+        unreachable!("derived operands do not inspect presence")
     }
 }
 

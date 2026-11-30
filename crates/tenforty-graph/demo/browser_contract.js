@@ -192,11 +192,11 @@ export async function verifyGraphArtifact(
       sha256(manifestBytes),
     ]);
     if (
-      manifest.manifest_version !== 1 ||
+      manifest.manifest_version !== 2 ||
       manifest.year !== year ||
       manifest.schema_version !== meta.schema_version ||
       meta.schema_version !== expected.schema_version ||
-      meta.schema_version !== 2 ||
+      meta.schema_version !== 3 ||
       meta.year !== year ||
       manifest.graph_sha256 !== graphHash ||
       expected.sha256 !== graphHash ||

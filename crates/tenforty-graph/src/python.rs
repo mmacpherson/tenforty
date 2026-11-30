@@ -1,13 +1,14 @@
 use ouroboros::self_referencing;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyBool, PyDict, PyInt};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::eval::{eval_named_scenario, BatchRowError, Runtime as RsRuntime};
+use crate::eval::{eval_named_scenario, BatchRowError, EvalError, Runtime as RsRuntime};
+use crate::fact::{ComparisonOp, FactUnit};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver, viz};
 
@@ -105,6 +106,65 @@ type EvaluatedRow = (
     HashMap<String, f64>,
 );
 
+fn fact_value(graph: &RsGraph, name: &str, value: &Bound<'_, PyAny>) -> PyResult<f64> {
+    if let Some(node) = graph.node_id_by_name(name) {
+        if let Ok(Some(spec)) = graph.writable_fact(node) {
+            let boolean = value.is_instance_of::<PyBool>();
+            let invalid_kind = boolean && spec.unit != FactUnit::Bool;
+            let integer_outside_domain = spec.discrete()
+                && value.is_instance_of::<PyInt>()
+                && !value
+                    .extract::<i128>()
+                    .is_ok_and(|integer| spec.accepts_integer(integer));
+            if invalid_kind || integer_outside_domain {
+                return Err(fact_error_to_py(
+                    value.py(),
+                    EvalError::FactValueDomain {
+                        name: name.to_owned(),
+                        domain: spec.unit,
+                    },
+                ));
+            }
+        }
+    }
+    value.extract()
+}
+
+fn fact_error_to_py(py: Python<'_>, error: EvalError) -> PyErr {
+    let result = PyValueError::new_err(error.to_string());
+    let exception = result.value(py);
+    let (code, identifier) = match &error {
+        EvalError::RequiredFact(name) => ("required_fact", name),
+        EvalError::StubWrite { name, .. } => ("stub_write", name),
+        EvalError::FactValueDomain { name, .. } => ("fact_value_domain", name),
+        EvalError::NonWritableNode(name) => ("non_writable_node", name),
+        EvalError::DiscreteAxis(name) => ("discrete_axis", name),
+        EvalError::UnknownInvariant(id) => ("unknown_invariant", id),
+        EvalError::InvariantFailed { id, .. } => ("invariant_failed", id),
+        EvalError::InvariantIntegerDomain { id, .. } => ("invariant_integer_domain", id),
+        EvalError::InvariantResourceLimit(id) => ("resource_limit", id),
+        _ => return result,
+    };
+    let details = PyDict::new(py);
+    if let EvalError::InvariantFailed {
+        left, right, op, ..
+    } = error
+    {
+        let operation = match op {
+            ComparisonOp::Le => "le",
+            ComparisonOp::Lt => "lt",
+            ComparisonOp::Eq => "eq",
+        };
+        let _ = details.set_item("left", left);
+        let _ = details.set_item("right", right);
+        let _ = details.set_item("op", operation);
+    }
+    let _ = exception.setattr("code", code);
+    let _ = exception.setattr("identifier", identifier);
+    let _ = exception.setattr("details", details);
+    result
+}
+
 fn batch_row_error_to_py(err: BatchRowError) -> PyErr {
     PyValueError::new_err(err.to_string())
 }
@@ -124,6 +184,38 @@ fn lowest_row_error(errors: impl IntoIterator<Item = BatchRowError>) -> Option<B
 }
 
 impl Graph {
+    fn read_input_columns(
+        &self,
+        inputs: Bound<'_, PyDict>,
+    ) -> PyResult<Vec<(String, Vec<Option<f64>>)>> {
+        inputs
+            .iter()
+            .map(|(key, column)| {
+                let name: String = key.extract()?;
+                let values = if self.inner.has_fact_schema() {
+                    column
+                        .try_iter()?
+                        .map(|value| {
+                            let value = value?;
+                            if value.is_none() {
+                                Ok(None)
+                            } else {
+                                fact_value(&self.inner, &name, &value).map(Some)
+                            }
+                        })
+                        .collect::<PyResult<_>>()?
+                } else {
+                    column
+                        .extract::<Vec<f64>>()?
+                        .into_iter()
+                        .map(Some)
+                        .collect()
+                };
+                Ok((name, values))
+            })
+            .collect()
+    }
+
     fn eval_scenarios_interpreter(
         &self,
         scenarios: Vec<ScenarioRow>,
@@ -305,14 +397,7 @@ impl Graph {
         HashMap<String, Vec<f64>>,
     )> {
         // Extract inputs dict to HashMap
-        let inputs: Vec<(String, Vec<f64>)> = inputs
-            .iter()
-            .map(|(k, v)| {
-                let key: String = k.extract()?;
-                let values: Vec<f64> = v.extract()?;
-                Ok((key, values))
-            })
-            .collect::<PyResult<Vec<_>>>()?;
+        let inputs = self.read_input_columns(inputs)?;
 
         // Parse filing statuses
         let parsed_statuses: Vec<RsFilingStatus> = statuses
@@ -322,7 +407,8 @@ impl Graph {
 
         // Build cartesian product of all inputs × statuses
         let input_names: Vec<&String> = inputs.iter().map(|(name, _)| name).collect();
-        let input_values: Vec<&Vec<f64>> = inputs.iter().map(|(_, values)| values).collect();
+        let input_values: Vec<&Vec<Option<f64>>> =
+            inputs.iter().map(|(_, values)| values).collect();
 
         // Generate all combinations using itertools-style cartesian product
         let mut scenarios: Vec<(usize, RsFilingStatus, HashMap<String, f64>)> = Vec::new();
@@ -330,7 +416,7 @@ impl Graph {
 
         fn cartesian_recurse(
             input_names: &[&String],
-            input_values: &[&Vec<f64>],
+            input_values: &[&Vec<Option<f64>>],
             statuses: &[RsFilingStatus],
             current: &mut HashMap<String, f64>,
             depth: usize,
@@ -344,7 +430,11 @@ impl Graph {
                 }
             } else {
                 for &val in input_values[depth] {
-                    current.insert(input_names[depth].clone(), val);
+                    if let Some(value) = val {
+                        current.insert(input_names[depth].clone(), value);
+                    } else {
+                        current.remove(input_names[depth]);
+                    }
                     cartesian_recurse(
                         input_names,
                         input_values,
@@ -390,14 +480,7 @@ impl Graph {
         let n = statuses.len();
 
         // Extract and validate inputs
-        let inputs: Vec<(String, Vec<f64>)> = inputs
-            .iter()
-            .map(|(k, v)| {
-                let key: String = k.extract()?;
-                let values: Vec<f64> = v.extract()?;
-                Ok((key, values))
-            })
-            .collect::<PyResult<Vec<_>>>()?;
+        let inputs = self.read_input_columns(inputs)?;
 
         for (name, values) in &inputs {
             if values.len() != n {
@@ -424,7 +507,9 @@ impl Graph {
         for i in 0..n {
             let mut row_inputs = HashMap::new();
             for (name, values) in &inputs {
-                row_inputs.insert(name.clone(), values[i]);
+                if let Some(value) = values[i] {
+                    row_inputs.insert(name.clone(), value);
+                }
             }
             scenarios.push((i, parsed_statuses[i], row_inputs));
         }
@@ -461,18 +546,35 @@ impl Runtime {
         }
     }
 
-    fn set(&mut self, name: &str, value: f64) -> PyResult<()> {
+    fn set(&mut self, name: &str, value: Bound<'_, PyAny>) -> PyResult<()> {
         self.inner.with_runtime_mut(|rt| {
-            rt.set(name, value)
-                .map_err(|e| PyValueError::new_err(format!("{}", e)))
+            let amount = fact_value(rt.graph(), name, &value)?;
+            rt.set(name, amount)
+                .map_err(|error| fact_error_to_py(value.py(), error))
         })
     }
 
-    fn eval(&mut self, name: &str) -> PyResult<f64> {
+    fn unset(&mut self, py: Python<'_>, name: &str) -> PyResult<()> {
+        self.inner
+            .with_runtime_mut(|rt| rt.unset(name).map_err(|error| fact_error_to_py(py, error)))
+    }
+
+    fn set_filing_status(&mut self, status: &FilingStatus) {
+        self.inner
+            .with_runtime_mut(|rt| rt.set_filing_status(status.0));
+    }
+
+    fn check_invariants(&mut self, py: Python<'_>, ids: Vec<String>) -> PyResult<()> {
+        let ids: Vec<_> = ids.iter().map(String::as_str).collect();
         self.inner.with_runtime_mut(|rt| {
-            rt.eval(name)
-                .map_err(|e| PyValueError::new_err(format!("{}", e)))
+            rt.check_invariants(&ids)
+                .map_err(|error| fact_error_to_py(py, error))
         })
+    }
+
+    fn eval(&mut self, py: Python<'_>, name: &str) -> PyResult<f64> {
+        self.inner
+            .with_runtime_mut(|rt| rt.eval(name).map_err(|error| fact_error_to_py(py, error)))
     }
 
     fn gradient(&mut self, output: &str, input: &str) -> PyResult<f64> {

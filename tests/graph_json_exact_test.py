@@ -1,6 +1,6 @@
 """Generated graph JSON carries no value as a JSON number (tenforty-yxun.3).
 
-Schema version 2 encodes every value scalar as {"n": "<integer>", "d":
+Schema versions 2 and 3 encode every value scalar as {"n": "<integer>", "d":
 "<positive integer>"} in lowest terms, and an unbounded top bracket as a null
 threshold. JSON numbers remain only where they are identifiers or metadata:
 node ids and references, input/output lists, import years and the schema
@@ -21,6 +21,8 @@ INTEGER_KEYS = frozenset(
     {
         "id",
         "arg",
+        "fact",
+        "node",
         "left",
         "right",
         "cond",
@@ -32,7 +34,7 @@ INTEGER_KEYS = frozenset(
         "schema_version",
     }
 )
-INTEGER_LIST_KEYS = frozenset({"inputs", "outputs"})
+INTEGER_LIST_KEYS = frozenset({"inputs", "outputs", "when_present", "when_true"})
 NODE_REFERENCE_PARENTS = frozenset({"values"})
 SIGNED = re.compile(r"-?(0|[1-9][0-9]*)")
 POSITIVE = re.compile(r"[1-9][0-9]*")
@@ -98,9 +100,9 @@ def test_exact_scalars_are_canonical_integers_in_lowest_terms(path):
 
 
 @pytest.mark.parametrize("path", GRAPHS, ids=lambda p: p.name)
-def test_graph_meta_declares_schema_version_2(path):
+def test_graph_meta_declares_schema_version_3(path):
     """Each graph says which encoding it uses."""
-    assert json.loads(path.read_text())["meta"]["schema_version"] == 2
+    assert json.loads(path.read_text())["meta"]["schema_version"] == 3
 
 
 @pytest.mark.parametrize("path", GRAPHS, ids=lambda p: p.name)

@@ -1,4 +1,4 @@
-use crate::exact::{RatioText, SCHEMA_VERSION};
+use crate::exact::RatioText;
 use crate::exact_limits::{ExactLimits, WorkMeter};
 use crate::exact_number::{Exact, NumberError};
 use crate::graph::{Bracket, BracketTable, FilingStatus, Graph, Invariant, Node, NodeId, Op};
@@ -60,7 +60,7 @@ impl ExactGraph {
             }
             result
         })?;
-        if raw.meta.as_ref().and_then(|meta| meta.schema_version) != Some(SCHEMA_VERSION) {
+        if raw.validate_fact_schema().is_err() {
             return Err(LoadError::new("schema_version"));
         }
         let meter = WorkMeter::new(limits, limits.load_work);
@@ -143,6 +143,23 @@ impl ExactGraph {
             .into_iter()
             .map(|invariant| {
                 Ok(match invariant {
+                    Invariant::Require {
+                        id,
+                        owner,
+                        statuses,
+                        when_present,
+                        when_true,
+                        predicates,
+                        message,
+                    } => Invariant::Require {
+                        id,
+                        owner,
+                        statuses,
+                        when_present,
+                        when_true,
+                        predicates,
+                        message,
+                    },
                     Invariant::Monotonic { input, output } => {
                         Invariant::Monotonic { input, output }
                     }

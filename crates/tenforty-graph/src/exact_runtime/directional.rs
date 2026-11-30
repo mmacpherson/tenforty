@@ -482,13 +482,17 @@ impl TrueResolver<Exact> for Session<'_, '_> {
 
     fn source(&mut self, node: NodeId) -> Result<(Exact, Exact), DirectionError> {
         Ok((
-            self.runtime
-                .inputs
-                .get(&node)
-                .cloned()
-                .unwrap_or_else(Exact::zero),
+            self.runtime.graph.data.source_value(
+                &self.runtime.inputs,
+                self.runtime.status,
+                node,
+            )?,
             self.seed(node),
         ))
+    }
+
+    fn present(&self, fact: NodeId) -> bool {
+        self.runtime.inputs.contains_key(&fact)
     }
 }
 

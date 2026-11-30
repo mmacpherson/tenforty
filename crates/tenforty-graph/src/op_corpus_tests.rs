@@ -300,6 +300,9 @@ fn arithmetic_bound(expected: f64) -> f64 {
 fn op_name(op: &Op) -> &'static str {
     match op {
         Op::Input => "input",
+        Op::Fact { .. } => "fact",
+        Op::Unimplemented { .. } => "unimplemented",
+        Op::Present { .. } => "present",
         Op::Import { .. } => "import",
         Op::Literal { .. } => "literal",
         Op::Add { .. } => "add",
@@ -483,8 +486,11 @@ impl ValueResolver for ValueTrace<'_, '_> {
         self.runtime.eval_node(id)
     }
 
-    fn input(&mut self, id: u32) -> f64 {
-        self.runtime.input_value(id).unwrap_or(0.0)
+    fn input(&mut self, id: u32) -> Result<f64, EvalError> {
+        self.runtime.eval_node(id)
+    }
+    fn present(&self, id: u32) -> bool {
+        self.runtime.input_value(id).is_some()
     }
 }
 
@@ -784,7 +790,7 @@ fn speculative_planning_requests_equal_and_unequal_candidates_but_adopts_only_eq
         graph.nodes.get_mut(&2).unwrap().op = Op::Sub { left: 4, right: 0 };
         let mut runtime = Runtime::new(&graph, case.status);
         let output = graph.outputs[0];
-        runtime.set_by_id(0, 0.25);
+        runtime.set_by_id(0, 0.25).unwrap();
         assert_eq!(runtime.eval_node(output).unwrap(), 0.0);
         assert!(!runtime.get_all_values().contains_key(&2));
         let mut trace = DirectionTrace::default();

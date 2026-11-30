@@ -14,10 +14,11 @@
         4,
         5
     ],
+    "invariants": [],
     "meta": {
         "form_id": "us_form_8959",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2025
     },
     "nodes": {

@@ -101,6 +101,20 @@ impl<'g> ExactRuntime<'g> {
             node: Some(id),
             name: name.to_string(),
         })?;
+        if self.graph.data.has_fact_schema() {
+            self.graph
+                .data
+                .validate_set(id, &value)
+                .map_err(|error| SetError {
+                    kind: match error {
+                        EvalError::StubWrite { .. } => "stub_write",
+                        EvalError::FactValueDomain { .. } => "fact_value_domain",
+                        _ => "non_writable_node",
+                    },
+                    node: Some(id),
+                    name: name.to_owned(),
+                })?;
+        }
         self.inputs.insert(id, value);
         Ok(())
     }

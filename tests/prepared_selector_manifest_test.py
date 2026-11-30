@@ -16,7 +16,9 @@ SELECTORS = (
 def test_prepared_selectors_are_declared_controls(year):
     """The compiler classifies both selectors as compatibility controls."""
     form = by_jurisdiction(year)["MS"]
-    assert set(SELECTORS) <= set(form["compatibility_controls"])
+    assert set(SELECTORS) <= {
+        fact["node"] for fact in form["facts"] if fact["unit"] == "Bool"
+    }
 
 
 @pytest.mark.requires_graph

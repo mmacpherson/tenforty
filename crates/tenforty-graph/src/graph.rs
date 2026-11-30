@@ -1,6 +1,7 @@
 use crate::exact::{ScalarDecode, ScalarEncode, ThresholdDecode, ThresholdEncode};
+use crate::fact::{Absence, Comparison, FactSpec, FactUnit, IntegerExpr};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use thiserror::Error;
 
 pub type NodeId = u32;
@@ -95,6 +96,17 @@ pub enum TaxTableQuantizeMode {
 #[serde(bound(serialize = "S: ScalarEncode", deserialize = "S: ScalarDecode"))]
 pub enum Op<S = f64> {
     Input,
+    Fact {
+        #[serde(flatten)]
+        spec: FactSpec,
+    },
+    Unimplemented {
+        bead: String,
+        reason: String,
+    },
+    Present {
+        fact: NodeId,
+    },
     Literal {
         #[serde(with = "crate::exact::scalar")]
         value: S,
@@ -193,7 +205,12 @@ impl Op<f64> {
 impl<S> Op<S> {
     pub fn dependencies(&self) -> Vec<NodeId> {
         match self {
-            Self::Input | Self::Literal { .. } | Self::Import { .. } => vec![],
+            Self::Input
+            | Self::Fact { .. }
+            | Self::Unimplemented { .. }
+            | Self::Literal { .. }
+            | Self::Import { .. } => vec![],
+            Self::Present { fact } => vec![*fact],
             Self::Add { left, right }
             | Self::Sub { left, right }
             | Self::Mul { left, right }
@@ -248,6 +265,15 @@ pub struct GraphMeta {
 #[serde(tag = "type", rename_all = "snake_case")]
 #[serde(bound(serialize = "S: ScalarEncode", deserialize = "S: ScalarDecode"))]
 pub enum Invariant<S = f64> {
+    Require {
+        id: String,
+        owner: String,
+        statuses: Vec<FilingStatus>,
+        when_present: Vec<NodeId>,
+        when_true: Vec<NodeId>,
+        predicates: Vec<Comparison>,
+        message: String,
+    },
     Monotonic {
         input: String,
         output: String,
@@ -285,18 +311,142 @@ pub struct Graph<S = f64, T = f64> {
     pub invariants: Vec<Invariant<S>>,
 }
 
+impl<S, T> Graph<S, T> {
+    pub(crate) fn has_fact_schema(&self) -> bool {
+        self.meta.as_ref().and_then(|meta| meta.schema_version) == Some(3)
+    }
+
+    pub(crate) fn validate_fact_schema(&self) -> Result<(), String> {
+        let version = self.meta.as_ref().and_then(|meta| meta.schema_version);
+        let has_require = self
+            .invariants
+            .iter()
+            .any(|rule| matches!(rule, Invariant::Require { .. }));
+        if version == Some(2)
+            && !has_require
+            && !self.nodes.values().any(|node| {
+                matches!(
+                    node.op,
+                    Op::Fact { .. } | Op::Present { .. } | Op::Unimplemented { .. }
+                )
+            })
+        {
+            return Ok(());
+        }
+        if !self.has_fact_schema() {
+            return Err(format!(
+                "unsupported graph schema version or operation for {version:?}"
+            ));
+        }
+        let inputs: HashSet<_> = self.inputs.iter().copied().collect();
+        let valid_source =
+            |node: &Node<S>| matches!(node.op, Op::Input | Op::Fact { .. } | Op::Import { .. });
+        if inputs.len() != self.inputs.len()
+            || inputs
+                .iter()
+                .any(|id| !self.nodes.get(id).is_some_and(valid_source))
+        {
+            return Err("invalid writable input inventory".to_owned());
+        }
+        for (&id, node) in &self.nodes {
+            match &node.op {
+                Op::Fact { spec } => {
+                    let statuses: HashSet<_> =
+                        spec.policies.iter().map(|rule| rule.status).collect();
+                    if !inputs.contains(&id)
+                        || statuses.is_empty()
+                        || statuses.len() != spec.policies.len()
+                        || spec.whole_dollars && spec.unit != FactUnit::Dollars
+                        || spec.unit != FactUnit::Bool
+                            && spec
+                                .policies
+                                .iter()
+                                .any(|rule| matches!(rule.absence, Absence::Baseline { .. }))
+                    {
+                        return Err(format!("invalid fact at node {id}"));
+                    }
+                }
+                Op::Present { fact }
+                    if !self
+                        .nodes
+                        .get(fact)
+                        .is_some_and(|node| matches!(node.op, Op::Fact { .. })) =>
+                {
+                    return Err(format!("invalid presence reference at node {id}"));
+                }
+                Op::Unimplemented { bead, reason }
+                    if bead.trim().is_empty() || reason.trim().is_empty() =>
+                {
+                    return Err(format!(
+                        "unimplemented node {id} must name its reason and issue"
+                    ));
+                }
+                _ => {}
+            }
+        }
+        let mut identifiers = HashSet::new();
+        for rule in &self.invariants {
+            if let Invariant::Require {
+                id,
+                owner,
+                statuses,
+                when_present,
+                when_true,
+                predicates,
+                message,
+            } = rule
+            {
+                let unique_statuses = statuses.iter().copied().collect::<HashSet<_>>();
+                if id.trim().is_empty()
+                    || !identifiers.insert(id)
+                    || owner.trim().is_empty()
+                    || message.trim().is_empty()
+                    || statuses.is_empty()
+                    || unique_statuses.len() != statuses.len()
+                    || predicates.is_empty()
+                    || when_present.iter().any(|id| {
+                        !self
+                            .nodes
+                            .get(id)
+                            .is_some_and(|node| matches!(node.op, Op::Fact { .. }))
+                    })
+                    || when_true.iter().any(|id| {
+                        !self.nodes.get(id).is_some_and(
+                        |node| matches!(&node.op, Op::Fact { spec } if spec.unit == FactUnit::Bool),
+                    )
+                    })
+                {
+                    return Err(format!("invalid require invariant '{id}'"));
+                }
+                let mut quantities: Vec<_> = predicates
+                    .iter()
+                    .flat_map(|predicate| [&predicate.left, &predicate.right])
+                    .collect();
+                while let Some(quantity) = quantities.pop() {
+                    match quantity {
+                        IntegerExpr::Node { node } if !self.nodes.contains_key(node) => {
+                            return Err(format!("unknown node {node} in invariant '{id}'"))
+                        }
+                        IntegerExpr::Sum { terms } => quantities.extend(terms),
+                        IntegerExpr::Subtract { left, right } => {
+                            quantities.extend([left.as_ref(), right.as_ref()])
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Graph {
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         use serde::de::Error as _;
         let graph: Self = serde_json::from_str(json)?;
-        let version = graph.meta.as_ref().and_then(|meta| meta.schema_version);
-        if version != Some(crate::exact::SCHEMA_VERSION) {
-            return Err(serde_json::Error::custom(format!(
-                "graph JSON schema version {} is required, found {}: regenerate the graph",
-                crate::exact::SCHEMA_VERSION,
-                version.map_or("none".to_string(), |v| v.to_string()),
-            )));
-        }
+        graph
+            .validate_fact_schema()
+            .map_err(serde_json::Error::custom)?;
         for (table_id, table) in &graph.tables {
             for brackets in [
                 &table.brackets.single,
@@ -321,7 +471,7 @@ impl Graph {
         Ok(graph)
     }
 
-    /// Serialize as graph JSON schema version 2.
+    /// Serialize using the graph's declared schema version.
     ///
     /// Each value is written as the exact value of the f64 the graph holds, not
     /// the spec's source literal: `11/250` saves as
@@ -332,7 +482,8 @@ impl Graph {
         graph
             .meta
             .get_or_insert_with(GraphMeta::default)
-            .schema_version = Some(crate::exact::SCHEMA_VERSION);
+            .schema_version
+            .get_or_insert(crate::exact::SCHEMA_VERSION);
         serde_json::to_string_pretty(&graph)
     }
 }
@@ -534,6 +685,9 @@ impl<S> Op<S> {
         use Op::*;
         Ok(match self {
             Input => Input,
+            Fact { spec } => Fact { spec },
+            Unimplemented { bead, reason } => Unimplemented { bead, reason },
+            Present { fact } => Present { fact },
             Import { form, line, year } => Import { form, line, year },
             Literal { value } => Literal {
                 value: map("value", value)?,

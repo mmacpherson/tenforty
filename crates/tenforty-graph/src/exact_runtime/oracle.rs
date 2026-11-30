@@ -134,6 +134,17 @@ fn load(graph: &Value, limits: ExactLimits) -> Result<ExactGraph, Value> {
 
 pub(super) fn eval_error(err: EvalError) -> Value {
     let (kind, node, name) = match err {
+        EvalError::RequiredFact(name) => ("required_fact", None, Some(name)),
+        EvalError::NonWritableNode(name) => ("non_writable_node", None, Some(name)),
+        EvalError::StubWrite { name, .. } => ("stub_write", None, Some(name)),
+        EvalError::FactValueDomain { name, .. } => ("fact_value_domain", None, Some(name)),
+        EvalError::DiscreteAxis(name) => ("discrete_axis", None, Some(name)),
+        EvalError::UnknownInvariant(id) => ("unknown_invariant", None, Some(id)),
+        EvalError::InvariantFailed { id, .. } => ("invariant_failed", None, Some(id)),
+        EvalError::InvariantIntegerDomain { id, node } => {
+            ("invariant_integer_domain", node, Some(id))
+        }
+        EvalError::InvariantResourceLimit(id) => ("resource_limit", None, Some(id)),
         EvalError::InputNotSet(name) => ("unknown_input", None, Some(name)),
         EvalError::NonFiniteInput { name, .. } => ("nonfinite_input", None, Some(name)),
         EvalError::NodeNotFound(id) | EvalError::Graph(GraphError::NodeNotFound(id)) => {

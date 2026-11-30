@@ -1,5 +1,6 @@
 use crate::exact_limits::{OperationSite, WorkMeter};
-use crate::graph::{FilingStatus, Graph, GraphError, NodeId, Op};
+use crate::fact::{Absence, ComparisonOp, FactSpec, IntegerExpr};
+use crate::graph::{FilingStatus, Graph, GraphError, Invariant, NodeId, Op};
 use crate::operation_math::Scalar;
 use crate::operations::{self, Context, Tables, ValueResolver};
 #[cfg(feature = "parallel")]
@@ -14,6 +15,33 @@ pub enum EvalError {
     InputNotSet(String),
     #[error("Input '{name}' must be a finite number, got {value}")]
     NonFiniteInput { name: String, value: f64 },
+    #[error("Required fact '{0}' not supplied")]
+    RequiredFact(String),
+    #[error("'{0}' is not a writable input")]
+    NonWritableNode(String),
+    #[error("Cannot write unimplemented node '{name}': {bead}")]
+    StubWrite { name: String, bead: String },
+    #[error("Fact '{name}' must satisfy its {domain:?} domain")]
+    FactValueDomain {
+        name: String,
+        domain: crate::fact::FactUnit,
+    },
+    #[error("'{0}' is a discrete input and cannot be a continuous axis")]
+    DiscreteAxis(String),
+    #[error("Unknown require invariant '{0}'")]
+    UnknownInvariant(String),
+    #[error("Invariant '{id}': {message}")]
+    InvariantFailed {
+        id: String,
+        message: String,
+        left: i128,
+        right: i128,
+        op: ComparisonOp,
+    },
+    #[error("Invariant '{id}' encountered a value outside its integer domain at {node:?}")]
+    InvariantIntegerDomain { id: String, node: Option<NodeId> },
+    #[error("Invariant '{0}' exceeded its work limit")]
+    InvariantResourceLimit(String),
     #[error("Node {0} not found")]
     NodeNotFound(NodeId),
     #[error("Node '{0}' not found")]
@@ -74,8 +102,12 @@ impl<S> ValueResolver<S> for ReadyOperands<S> {
         Ok(value)
     }
 
-    fn input(&mut self, _: NodeId) -> S {
+    fn input(&mut self, _: NodeId) -> Result<S, EvalError> {
         unreachable!("a strict point operation does not directly read input")
+    }
+
+    fn present(&self, _: NodeId) -> bool {
+        unreachable!("a strict point operation does not inspect presence")
     }
 }
 
@@ -90,13 +122,49 @@ impl<'g> Runtime<'g> {
             .node_id_by_name(name)
             .ok_or_else(|| EvalError::InputNotSet(name.to_string()))?;
         ensure_finite(name, value)?;
+        self.set_by_id(node_id, value)
+    }
+
+    pub fn set_by_id(&mut self, node_id: NodeId, value: f64) -> Result<(), EvalError> {
+        if self.graph.has_fact_schema() {
+            ensure_finite(&self.graph.node_label(node_id), value)?;
+            self.graph.validate_set(node_id, &value)?;
+        }
         self.inputs.insert(node_id, value);
         self.cache.clear();
         Ok(())
     }
 
-    pub fn set_by_id(&mut self, node_id: NodeId, value: f64) {
-        self.inputs.insert(node_id, value);
+    pub fn unset(&mut self, name: &str) -> Result<(), EvalError> {
+        let id = self
+            .graph
+            .node_id_by_name(name)
+            .ok_or_else(|| EvalError::InputNotSet(name.to_owned()))?;
+        self.unset_by_id(id)
+    }
+
+    pub fn unset_by_id(&mut self, id: NodeId) -> Result<(), EvalError> {
+        self.graph.writable_fact(id)?;
+        self.inputs.remove(&id);
+        self.cache.clear();
+        Ok(())
+    }
+
+    pub fn set_filing_status(&mut self, status: FilingStatus) {
+        self.filing_status = status;
+        self.cache.clear();
+    }
+
+    pub fn check_invariants(&mut self, ids: &[&str]) -> Result<(), EvalError> {
+        self.check_require(ids)
+    }
+
+    pub(crate) fn restore_input(&mut self, id: NodeId, value: Option<f64>) {
+        if let Some(value) = value {
+            self.inputs.insert(id, value);
+        } else {
+            self.inputs.remove(&id);
+        }
         self.cache.clear();
     }
 
@@ -111,7 +179,11 @@ impl<'g> Runtime<'g> {
     }
 
     pub fn eval_node(&mut self, node_id: NodeId) -> Result<f64, EvalError> {
-        self.resolve(node_id)
+        let result = self.resolve(node_id);
+        if result.is_err() && self.graph.has_fact_schema() {
+            self.cache.clear();
+        }
+        result
     }
 
     pub fn get_all_values(&self) -> &HashMap<NodeId, f64> {
@@ -322,7 +394,8 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
                     .ok_or(EvalError::NodeNotFound(requested))?;
                 Graph::<S, T>::validate_active(&node.op, requested)?;
                 let demand = match operations::point_start(&node.op, context())? {
-                    PointStart::Input => Ok(self.input(requested)),
+                    PointStart::Input => Ok(self.input(requested)?),
+                    PointStart::Present(fact) => Ok(operations::presence_value(self.present(fact))),
                     PointStart::Immediate(value) => Ok(value),
                     PointStart::Unary(arg) => Err((arg, PointContinuation::Unary)),
                     PointStart::Binary(left, right) => Err((left, PointContinuation::Left(right))),
@@ -391,6 +464,136 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
     }
 }
 
+impl<'g, S, T, M> Runtime<'g, S, T, M> {
+    pub(crate) fn check_require(&mut self, ids: &[&str]) -> Result<(), EvalError>
+    where
+        S: Scalar,
+        M: EvaluationMeter<'g>,
+        Graph<S, T>: EvaluationGraph<S>,
+    {
+        let result = self.check_require_inner(ids);
+        if result.is_err() {
+            self.cache.clear();
+        }
+        result
+    }
+
+    fn check_require_inner(&mut self, ids: &[&str]) -> Result<(), EvalError>
+    where
+        S: Scalar,
+        M: EvaluationMeter<'g>,
+        Graph<S, T>: EvaluationGraph<S>,
+    {
+        let graph = self.graph;
+        for &id in ids {
+            let rule = graph
+                .invariants
+                .iter()
+                .find(|rule| matches!(rule, Invariant::Require { id: name, .. } if name == id));
+            let Some(Invariant::Require {
+                statuses,
+                when_present,
+                when_true,
+                predicates,
+                message,
+                ..
+            }) = rule
+            else {
+                return Err(EvalError::UnknownInvariant(id.to_owned()));
+            };
+            if !statuses.contains(&self.filing_status)
+                || !when_present.iter().all(|fact| self.present(*fact))
+            {
+                continue;
+            }
+            let mut applies = true;
+            for fact in when_true {
+                if self.resolve(*fact)?.safe_integer() != Some(1) {
+                    applies = false;
+                    break;
+                }
+            }
+            if !applies {
+                continue;
+            }
+            for predicate in predicates {
+                let left = self.require_integer(id, &predicate.left)?;
+                let right = self.require_integer(id, &predicate.right)?;
+                if !predicate.op.compare(left, right) {
+                    return Err(EvalError::InvariantFailed {
+                        id: id.to_owned(),
+                        message: message.clone(),
+                        left,
+                        right,
+                        op: predicate.op,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn require_integer(&mut self, id: &str, root: &IntegerExpr) -> Result<i128, EvalError>
+    where
+        S: Scalar,
+        M: EvaluationMeter<'g>,
+        Graph<S, T>: EvaluationGraph<S>,
+    {
+        enum Step<'a> {
+            Evaluate(&'a IntegerExpr),
+            Add,
+            Subtract,
+        }
+        let invalid = |node| EvalError::InvariantIntegerDomain {
+            id: id.to_owned(),
+            node,
+        };
+        let mut stack = vec![Step::Evaluate(root)];
+        let mut values = Vec::<i128>::new();
+        while let Some(step) = stack.pop() {
+            if self
+                .meter
+                .meter()
+                .is_some_and(|meter| meter.charge(1).is_none())
+            {
+                return Err(EvalError::InvariantResourceLimit(id.to_owned()));
+            }
+            match step {
+                Step::Evaluate(IntegerExpr::Integer { value }) => values.push(i128::from(*value)),
+                Step::Evaluate(IntegerExpr::Node { node }) => {
+                    values.push(
+                        self.resolve(*node)?
+                            .safe_integer()
+                            .ok_or_else(|| invalid(Some(*node)))?,
+                    );
+                }
+                Step::Evaluate(IntegerExpr::Sum { terms }) => {
+                    values.push(0);
+                    for term in terms.iter().rev() {
+                        stack.push(Step::Add);
+                        stack.push(Step::Evaluate(term));
+                    }
+                }
+                Step::Evaluate(IntegerExpr::Subtract { left, right }) => {
+                    stack.push(Step::Subtract);
+                    stack.push(Step::Evaluate(right));
+                    stack.push(Step::Evaluate(left));
+                }
+                Step::Add | Step::Subtract => {
+                    let right = values.pop().expect("integer expression operand");
+                    let left = values.pop().expect("integer expression operand");
+                    let result = match step {
+                        Step::Add => left.checked_add(right),
+                        _ => left.checked_sub(right),
+                    };
+                    values.push(result.ok_or_else(|| invalid(None))?);
+                }
+            }
+        }
+        Ok(values.pop().expect("integer expression result"))
+    }
+}
+
 impl<'g, S: Scalar, T, M: EvaluationMeter<'g>> ValueResolver<S> for Runtime<'g, S, T, M>
 where
     Graph<S, T>: EvaluationGraph<S>,
@@ -399,10 +602,93 @@ where
         self.resolve(id)
     }
 
-    fn input(&mut self, id: NodeId) -> S {
-        // Resolved graphs include inputs for every state. Each return sets
-        // only the inputs it uses and leaves the others at zero.
-        self.inputs.get(&id).cloned().unwrap_or_else(S::zero)
+    fn input(&mut self, id: NodeId) -> Result<S, EvalError> {
+        self.graph
+            .source_value(&self.inputs, self.filing_status, id)
+    }
+
+    fn present(&self, id: NodeId) -> bool {
+        self.inputs.contains_key(&id)
+    }
+}
+
+impl<S, T> Graph<S, T> {
+    pub(crate) fn source_value(
+        &self,
+        inputs: &HashMap<NodeId, S>,
+        status: FilingStatus,
+        id: NodeId,
+    ) -> Result<S, EvalError>
+    where
+        S: Scalar,
+    {
+        if let Some(value) = inputs.get(&id) {
+            return Ok(value.clone());
+        }
+        let Some(Op::Fact { spec }) = self.nodes.get(&id).map(|node| &node.op) else {
+            return Ok(S::zero());
+        };
+        match spec.absence(status) {
+            Absence::Zero => Ok(S::zero()),
+            Absence::Required => Err(EvalError::RequiredFact(self.node_label(id))),
+            Absence::Baseline { value } => Ok(operations::presence_value(value)),
+        }
+    }
+
+    pub(crate) fn node_label(&self, id: NodeId) -> String {
+        self.nodes
+            .get(&id)
+            .and_then(|node| node.name.clone())
+            .unwrap_or_else(|| format!("node_{id}"))
+    }
+
+    pub(crate) fn writable_fact(&self, id: NodeId) -> Result<Option<&FactSpec>, EvalError> {
+        let node = self.nodes.get(&id).ok_or(EvalError::NodeNotFound(id))?;
+        if !self.has_fact_schema() {
+            return Ok(None);
+        }
+        match &node.op {
+            Op::Input | Op::Import { .. } => Ok(None),
+            Op::Fact { spec } => Ok(Some(spec)),
+            Op::Unimplemented { bead, .. } => Err(EvalError::StubWrite {
+                name: self.node_label(id),
+                bead: bead.clone(),
+            }),
+            _ => Err(EvalError::NonWritableNode(self.node_label(id))),
+        }
+    }
+
+    pub(crate) fn validate_set(&self, id: NodeId, value: &S) -> Result<(), EvalError>
+    where
+        S: Scalar,
+    {
+        let fact = self.writable_fact(id)?;
+        if let Some(spec) = fact {
+            if !value.is_finite()
+                || spec.discrete()
+                    && !value
+                        .safe_integer()
+                        .is_some_and(|integer| spec.accepts_integer(integer))
+            {
+                return Err(EvalError::FactValueDomain {
+                    name: self.node_label(id),
+                    domain: spec.unit,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn require_continuous_axis(&self, id: NodeId) -> Result<(), EvalError> {
+        if self.has_fact_schema()
+            && self
+                .nodes
+                .get(&id)
+                .is_some_and(|node| matches!(&node.op, Op::Fact { spec } if spec.discrete()))
+        {
+            return Err(EvalError::DiscreteAxis(self.node_label(id)));
+        }
+        Ok(())
     }
 }
 
@@ -436,7 +722,7 @@ pub fn eval_batch(
 
         // Set all inputs for this scenario
         for (&node_id, &value) in &scenario.inputs {
-            rt.set_by_id(node_id, value);
+            rt.set_by_id(node_id, value)?;
         }
 
         // Evaluate requested outputs

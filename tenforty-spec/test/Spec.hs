@@ -130,10 +130,10 @@ spec n = do
       let toy = form "xy_toy" 2025 $ do
             wages <- fact DollarsUnit "Wages" "wages" "wages" "Taxable wages"
             let agePolicies = [(Single, SilentBaseline False "Toy instructions p. 1" "Special age exemption")]
-            youth <- stateFact BoolUnit "Young" "young" "Age eligibility" agePolicies False "Toy instructions p. 1" Nothing
+            youth <- stateFact BoolUnit "Young" "young" "Age eligibility" agePolicies False "Toy instructions p. 1"
             prepared <- rawFact DollarsUnit "Prepared" "prepared" "Prepared amount"
             gap <- stub "Missing" "missing" "tenforty-toy" "Missing special computation"
-            void $ keyOutput "Computed" "computed" "Affected output" (wages .+. gap .+. ifTrue youth prepared (dollars 0))
+            void $ keyOutput "Computed" "computed" "Affected output" (wages .+. gap .+. ifTrue (present "Young") (ifTrue youth prepared (dollars 0)) (dollars 0))
             void $ keyOutput "Separate" "separate" "Unaffected output" wages
             publicOutput "state_total_tax" "Computed"
             publicOutput "state_taxable_income" "Separate"
@@ -146,6 +146,12 @@ spec n = do
         Right frm -> do
           let encoded = BL.toStrict (Aeson.encode (compileManifest 2025 "test-hash" [frm]))
           encoded `shouldSatisfy` (\bytes -> all (`BS.isInfixOf` bytes) ["silent_baseline", "toy_invariant", "toy_owner", "toy_rejects", "test-hash", "\"outputs\":[\"state_total_tax\"]"])
+          let graph = compileForm frm
+              graphJson = BL.toStrict (Aeson.encode (resolveForms [graph]))
+              inputNames = [nodeName (cgNodes graph Map.! key) | key <- cgInputs graph]
+          inputNames `shouldNotContain` [Just "Missing"]
+          graphJson `shouldSatisfy` (\bytes -> all (`BS.isInfixOf` bytes) ["\"type\":\"fact\"", "\"type\":\"present\"", "\"type\":\"unimplemented\"", "\"type\":\"require\""])
+
     it "rejects an uncatalogued binding" $ do
       let toy = form "xy_toy" 2025 $ do
             amount <- fact DollarsUnit "Amount" "amount" "unknown" "Uncatalogued input"
@@ -163,7 +169,7 @@ spec n = do
       let toy =
             form "xy_toy" 2025 $
               void $
-                stateFact BoolUnit "Choice" "choice" "Eligibility" [(Single, SilentBaseline False "Toy citation" "")] False "" Nothing
+                stateFact BoolUnit "Choice" "choice" "Eligibility" [(Single, SilentBaseline False "Toy citation" "")] False ""
       toy `shouldSatisfy` isLeft
     it "accepts raw supply for a required fact and refuses a fact with no supply surface" $ do
       let toy = form "xy_toy" 2025 $ do
@@ -188,8 +194,8 @@ spec n = do
           obligations -> expectationFailure (show obligations)
     it "rejects repeated state fact names" $ do
       let toy = form "xy_toy" 2025 $ do
-            void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True "" Nothing
-            void $ stateFact BoolUnit "Second" "amount" "Second fact" [(Single, Required)] False "" Nothing
+            void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True ""
+            void $ stateFact BoolUnit "Second" "amount" "Second fact" [(Single, Required)] False ""
       lefts [toy] `shouldBe` [InvalidObligation "Duplicate state fact field"]
     it "rejects repeated public output names" $ do
       let toy = form "xy_toy" 2025 $ do
@@ -669,7 +675,8 @@ spec n = do
               formLineMap = Map.fromList [(income, Line income "Income" "" Interior LineInput), (credit, Line credit "Credit" "" Interior (LineComputed expression))],
               formLineOrder = [income, credit],
               formOutputIds = Set.singleton credit,
-              formTableMap = Map.empty
+              formTableMap = Map.empty,
+              formObligations = []
             }
 
     forM_ invalidParameters $ \(name, parameter, expression) -> do
@@ -763,7 +770,7 @@ spec n = do
     it "tracks line references through table quantization" $
       extractLineRefs (taxTableBandTax table (line (LineId "income"))) `shouldBe` Set.singleton (LineId "income")
 
-  describe "Exact literals and graph schema version 2 (tenforty-yxun.3)" $ do
+  describe "Exact literals and graph schema version 3 (tenforty-yxun.3)" $ do
     let exact n d = Aeson.object ["n" Aeson..= T.pack (show (n :: Integer)), "d" Aeson..= T.pack (show (d :: Integer))]
         field k (Aeson.Object o) = KeyMap.lookup (Key.fromText k) o
         field _ _ = Nothing
@@ -809,12 +816,12 @@ spec n = do
                   field "type" op == Just (Aeson.String "tax_table_quantize")
                 ]
           quantizers `shouldBe` [(Just (exact 25 1), Just (exact 25 2))]
-    it "marks the graph schema version 2 in its meta" $
+    it "marks the graph schema version 3 in its meta" $
       case literalProbe of
         Left err -> expectationFailure (show err)
         Right frm ->
           (field "meta" (compiledValue frm) >>= field "schema_version")
-            `shouldBe` Just (Aeson.Number 2)
+            `shouldBe` Just (Aeson.Number 3)
     forM_ taxYears $ \ty ->
       it ("models every table's top bracket as explicitly unbounded (" <> show (tyYear ty) <> ")") $
         case tyForm ty of
