@@ -589,3 +589,116 @@ def test_eval_work_exact_boundary_counts_requests_and_addition(tmp_path):
         and result["short"]["kind"] == "resource_limit"
         and result["short"]["node"] == 2
     )
+
+
+def test_negative_zero_wire_is_invalid_but_negative_float_zero_is_canonical(tmp_path):
+    """Schema wire syntax rejects -0; finite binary64 ingress normalizes it."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {"0": {"id": 0, "name": "x", "op": {"type": "input"}}},
+        "inputs": [0],
+        "outputs": [0],
+    }
+    invalid_graph = copy.deepcopy(graph)
+    invalid_graph["nodes"]["0"] = {
+        "id": 0,
+        "name": "x",
+        "op": {"type": "literal", "value": {"n": "-0", "d": "1"}},
+    }
+    requests = [
+        {
+            "id": "literal",
+            "action": "eval",
+            "graph": invalid_graph,
+            "filing_status": "single",
+            "sets": [],
+            "output": 0,
+        },
+        {
+            "id": "setter",
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "exact": {"n": "-0", "d": "1"}}],
+            "output": 0,
+        },
+        {
+            "id": "negative-float-zero",
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "f64_bits": "8000000000000000"}],
+            "output": 0,
+        },
+    ]
+    result = invoke(requests, tmp_path)
+    for ident, stage in (("literal", "load"), ("setter", "set")):
+        assert (
+            not result[ident]["ok"]
+            and result[ident]["stage"] == stage
+            and result[ident]["kind"] == "invalid_scalar"
+            and result[ident]["node"] == 0
+        ), (ident, result[ident])
+    assert result["setter"]["name"] == "x"
+    assert result["negative-float-zero"]["ok"] and result["negative-float-zero"][
+        "value"
+    ] == _wire(0)
+
+
+def test_exact_to_f64_bits_matches_independent_midpoint_oracle(tmp_path):
+    """Internal output helper follows nearest-even without public API claims."""
+    from fractions import Fraction
+
+    from .fixtures.fraction_oracle import nearest_binary64_bits
+
+    normal_midpoint = Fraction(1) + Fraction(1, 2**53)
+    upper_midpoint = Fraction(1) + Fraction(3, 2**53)
+    epsilon = Fraction(1, 2**120)
+    subnormal_midpoint = Fraction(1, 2**1075)
+    normal_boundary = Fraction(2**53 - 1, 2**1075)
+    overflow_midpoint = Fraction(2**1024 - 2**970)
+    values = [
+        Fraction(0),
+        normal_midpoint - epsilon,
+        normal_midpoint,
+        normal_midpoint + epsilon,
+        upper_midpoint,
+        -normal_midpoint,
+        subnormal_midpoint - Fraction(1, 2**1100),
+        subnormal_midpoint,
+        subnormal_midpoint + Fraction(1, 2**1100),
+        -subnormal_midpoint,
+        Fraction(3, 2**1075),
+        normal_boundary - Fraction(1, 2**1100),
+        normal_boundary,
+        normal_boundary + Fraction(1, 2**1100),
+        Fraction(2**1024 - 2**971),
+        overflow_midpoint - 1,
+    ]
+    requests = [
+        {"id": str(i), "action": "exact_to_f64_bits", "exact": encode_ratio(value)}
+        for i, value in enumerate(values)
+    ]
+    requests += [
+        {
+            "id": "overflow",
+            "action": "exact_to_f64_bits",
+            "exact": encode_ratio(overflow_midpoint),
+        },
+        {
+            "id": "negative-overflow",
+            "action": "exact_to_f64_bits",
+            "exact": encode_ratio(-overflow_midpoint),
+        },
+    ]
+    result = invoke(requests, tmp_path)
+    for i, value in enumerate(values):
+        assert result[str(i)]["ok"] and result[str(i)][
+            "f64_bits"
+        ] == nearest_binary64_bits(value), (i, result[str(i)])
+    for ident in ("overflow", "negative-overflow"):
+        assert (
+            not result[ident]["ok"]
+            and result[ident]["stage"] == "output"
+            and result[ident]["kind"] == "float_overflow"
+        ), result[ident]

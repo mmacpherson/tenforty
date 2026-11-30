@@ -22,6 +22,8 @@ def decode_ratio(value):
     """Parse the exact wire shape into a normalized rational."""
     if not isinstance(value, dict) or set(value) != {"n", "d"}:
         raise ValueError("expected exactly n and d")
+    if value["n"] == "-0":
+        raise ValueError("negative zero is not a canonical wire integer")
     if any(
         not isinstance(value[k], str)
         or fullmatch(r"-?(0|[1-9][0-9]*)", value[k]) is None
@@ -260,3 +262,33 @@ def evaluate(graph, status, sets):
 
     value = resolve(graph["outputs"][0])
     return Result(value, cache, tuple(requests))
+
+
+def nearest_binary64_bits(value):
+    """Round an exact rational to binary64, with ties even and signed underflow.
+
+    Integer bisection over representable positive bit patterns provides an
+    independent oracle; this does not invoke a host floating-point conversion.
+    """
+    value = Fraction(value)
+    sign = 1 << 63 if value < 0 else 0
+    magnitude = abs(value)
+    max_finite = 0x7FEFFFFFFFFFFFFF
+    maximum = _dyadic(max_finite)
+    previous = _dyadic(max_finite - 1)
+    if magnitude >= maximum + (maximum - previous) / 2:
+        raise OverflowError("binary64 overflow")
+    lo, hi = 0, max_finite
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if _dyadic(mid) <= magnitude:
+            lo = mid
+        else:
+            hi = mid - 1
+    if lo == max_finite:
+        rounded = lo
+    else:
+        below, above = _dyadic(lo), _dyadic(lo + 1)
+        down, up = magnitude - below, above - magnitude
+        rounded = lo if down < up or (down == up and lo % 2 == 0) else lo + 1
+    return f"{sign | rounded:016x}"

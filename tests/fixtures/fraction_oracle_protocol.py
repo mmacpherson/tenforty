@@ -62,15 +62,20 @@ def invoke(requests, tempdir):
         "--exact",
     ]
     runtime_root = Path(os.environ.get("TENFORTY_EXACT_ORACLE_ROOT", ROOT))
-    subprocess.run(
-        command,
-        cwd=runtime_root,
-        env=env,
-        check=True,
-        timeout=300,
-        capture_output=True,
-        text=True,
-    )
+    try:
+        subprocess.run(
+            command,
+            cwd=runtime_root,
+            env=env,
+            check=True,
+            timeout=300,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(
+            f"exact oracle process failed: {error.stdout}\n{error.stderr}"
+        ) from error
     if not output_path.is_file():
         raise RuntimeError("exact oracle test did not create a response file")
     return read_responses(output_path, ids)
