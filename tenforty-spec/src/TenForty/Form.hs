@@ -257,6 +257,9 @@ checkObligations :: Form -> [FormError]
 checkObligations form =
   concatMap check (formObligations form)
     ++ [InvalidObligation "Multiple declarations for a fact or stub" | duplicate (map factLine facts ++ stubLines)]
+    ++ [InvalidObligation "Duplicate state fact field" | duplicate stateFields]
+    ++ [InvalidObligation "Duplicate public output field" | duplicate publicFields]
+    ++ [InvalidObligation "Duplicate concept binding" | duplicate bound]
     ++ [InvalidObligation "Migrated form has an unclassified input" | not (null facts), any (\ln -> lineId ln `notElem` classified) (formInputs form)]
     ++ [InvalidObligation "Form both binds and rejects a concept" | any (`elem` forbidden) bound]
   where
@@ -264,10 +267,13 @@ checkObligations form =
     stubLines = [lid | DeclaredStub (Stub lid _ _) <- formObligations form]
     controls = [lid | CompatibilityControl lid <- formObligations form]
     publicIds = [lid | PublicOutput _ lid <- formObligations form]
+    publicFields = [field | PublicOutput field _ <- formObligations form]
+    stateFields = [field | Fact {factKind = StateFact field} <- facts]
     classified = map factLine facts ++ controls
     bound = [concept | Fact {factKind = Bound concept} <- facts]
     forbidden = concat [cs | DeclaredRejection (WhenNonzero _ cs _) <- formObligations form]
     inputs = Set.fromList (map lineId (formInputs form))
+    supportedUnits = [unitName DollarsUnit, unitName CountUnit, unitName BoolUnit]
     hasContent = not . Text.null . Text.strip
     catalogue = Map.fromList [(conceptId c, c) | c <- concepts]
     duplicate xs = Set.size (Set.fromList xs) /= length xs
@@ -277,6 +283,7 @@ checkObligations form =
         complain
           "Invalid fact declaration"
           [ Set.member (factLine f) inputs,
+            factUnit f `elem` supportedUnits,
             not (null (factPolicies f)),
             not (duplicate (map fst (factPolicies f))),
             all (validPolicy f . snd) (factPolicies f),
