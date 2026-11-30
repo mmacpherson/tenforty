@@ -1,4 +1,5 @@
 use crate::exact::{ScalarDecode, ScalarEncode, ThresholdDecode, ThresholdEncode};
+use crate::exact_limits::WorkMeter;
 use crate::fact::{Absence, Comparison, FactSpec, FactUnit, IntegerExpr};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -311,19 +312,42 @@ pub struct Graph<S = f64, T = f64> {
     pub invariants: Vec<Invariant<S>>,
 }
 
+#[derive(Debug, Error)]
+pub(crate) enum FactSchemaError {
+    #[error("{0}")]
+    Invalid(String),
+    #[error("graph schema validation exceeded its work limit")]
+    ResourceLimit,
+}
+
+impl From<String> for FactSchemaError {
+    fn from(message: String) -> Self {
+        Self::Invalid(message)
+    }
+}
+
 impl<S, T> Graph<S, T> {
     pub(crate) fn has_fact_schema(&self) -> bool {
         self.meta.as_ref().and_then(|meta| meta.schema_version) == Some(3)
     }
 
-    pub(crate) fn validate_fact_schema(&self) -> Result<(), String> {
+    pub(crate) fn validate_fact_schema(
+        &self,
+        meter: Option<&WorkMeter>,
+    ) -> Result<(), FactSchemaError> {
+        let charge = |size: usize| {
+            if meter.is_some_and(|meter| meter.charge(size as u64).is_none()) {
+                Err(FactSchemaError::ResourceLimit)
+            } else {
+                Ok(())
+            }
+        };
         let version = self.meta.as_ref().and_then(|meta| meta.schema_version);
-        let has_require = self
-            .invariants
-            .iter()
-            .any(|rule| matches!(rule, Invariant::Require { .. }));
         if version == Some(2)
-            && !has_require
+            && !self
+                .invariants
+                .iter()
+                .any(|rule| matches!(rule, Invariant::Require { .. }))
             && !self.nodes.values().any(|node| {
                 matches!(
                     node.op,
@@ -334,10 +358,12 @@ impl<S, T> Graph<S, T> {
             return Ok(());
         }
         if !self.has_fact_schema() {
-            return Err(format!(
-                "unsupported graph schema version or operation for {version:?}"
-            ));
+            return Err(
+                format!("unsupported graph schema version or operation for {version:?}").into(),
+            );
         }
+        charge(self.inputs.len())?;
+        charge(self.nodes.len())?;
         let inputs: HashSet<_> = self.inputs.iter().copied().collect();
         let valid_source =
             |node: &Node<S>| matches!(node.op, Op::Input | Op::Fact { .. } | Op::Import { .. });
@@ -346,11 +372,16 @@ impl<S, T> Graph<S, T> {
                 .iter()
                 .any(|id| !self.nodes.get(id).is_some_and(valid_source))
         {
-            return Err("invalid writable input inventory".to_owned());
+            return Err("invalid writable input inventory".to_owned().into());
         }
+        let mut names = HashSet::new();
         for (&id, node) in &self.nodes {
+            if id != node.id || node.name.as_ref().is_some_and(|name| !names.insert(name)) {
+                return Err(format!("invalid id or duplicate name at node {id}").into());
+            }
             match &node.op {
                 Op::Fact { spec } => {
+                    charge(spec.policies.len())?;
                     let statuses: HashSet<_> =
                         spec.policies.iter().map(|rule| rule.status).collect();
                     if !inputs.contains(&id)
@@ -363,7 +394,7 @@ impl<S, T> Graph<S, T> {
                                 .iter()
                                 .any(|rule| matches!(rule.absence, Absence::Baseline { .. }))
                     {
-                        return Err(format!("invalid fact at node {id}"));
+                        return Err(format!("invalid fact at node {id}").into());
                     }
                 }
                 Op::Present { fact }
@@ -372,20 +403,21 @@ impl<S, T> Graph<S, T> {
                         .get(fact)
                         .is_some_and(|node| matches!(node.op, Op::Fact { .. })) =>
                 {
-                    return Err(format!("invalid presence reference at node {id}"));
+                    return Err(format!("invalid presence reference at node {id}").into());
                 }
                 Op::Unimplemented { bead, reason }
                     if bead.trim().is_empty() || reason.trim().is_empty() =>
                 {
-                    return Err(format!(
-                        "unimplemented node {id} must name its reason and issue"
-                    ));
+                    return Err(
+                        format!("unimplemented node {id} must name its reason and issue").into(),
+                    );
                 }
                 _ => {}
             }
         }
         let mut identifiers = HashSet::new();
         for rule in &self.invariants {
+            charge(1)?;
             if let Invariant::Require {
                 id,
                 owner,
@@ -396,6 +428,10 @@ impl<S, T> Graph<S, T> {
                 message,
             } = rule
             {
+                charge(statuses.len())?;
+                charge(when_present.len())?;
+                charge(when_true.len())?;
+                charge(predicates.len())?;
                 let unique_statuses = statuses.iter().copied().collect::<HashSet<_>>();
                 if id.trim().is_empty()
                     || !identifiers.insert(id)
@@ -416,18 +452,22 @@ impl<S, T> Graph<S, T> {
                     )
                     })
                 {
-                    return Err(format!("invalid require invariant '{id}'"));
+                    return Err(format!("invalid require invariant '{id}'").into());
                 }
                 let mut quantities: Vec<_> = predicates
                     .iter()
                     .flat_map(|predicate| [&predicate.left, &predicate.right])
                     .collect();
                 while let Some(quantity) = quantities.pop() {
+                    charge(1)?;
                     match quantity {
                         IntegerExpr::Node { node } if !self.nodes.contains_key(node) => {
-                            return Err(format!("unknown node {node} in invariant '{id}'"))
+                            return Err(format!("unknown node {node} in invariant '{id}'").into())
                         }
-                        IntegerExpr::Sum { terms } => quantities.extend(terms),
+                        IntegerExpr::Sum { terms } => {
+                            charge(terms.len())?;
+                            quantities.extend(terms);
+                        }
                         IntegerExpr::Subtract { left, right } => {
                             quantities.extend([left.as_ref(), right.as_ref()])
                         }
@@ -445,7 +485,7 @@ impl Graph {
         use serde::de::Error as _;
         let graph: Self = serde_json::from_str(json)?;
         graph
-            .validate_fact_schema()
+            .validate_fact_schema(None)
             .map_err(serde_json::Error::custom)?;
         for (table_id, table) in &graph.tables {
             for brackets in [

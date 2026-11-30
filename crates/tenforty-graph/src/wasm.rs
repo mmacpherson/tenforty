@@ -4,7 +4,7 @@ use wasm_bindgen::prelude::*;
 use ouroboros::self_referencing;
 
 use crate::eval::{EvalError, Runtime as RsRuntime};
-use crate::fact::{ComparisonOp, INTEGER_LIMIT};
+use crate::fact::{ComparisonOp, FactUnit, INTEGER_LIMIT};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver};
 
@@ -55,6 +55,18 @@ fn eval_error_to_js(error: EvalError) -> JsValue {
     }
     set(exception.as_ref(), "details", details.into());
     exception.into()
+}
+
+#[wasm_bindgen(inline_js = "export function coerceRuntimeNumber(value) { return +value; }")]
+extern "C" {
+    #[wasm_bindgen(catch, js_name = coerceRuntimeNumber)]
+    fn coerce_runtime_number(value: &JsValue) -> Result<f64, JsValue>;
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(typescript_type = "number")]
+    pub type RuntimeNumber;
 }
 
 #[wasm_bindgen]
@@ -181,9 +193,37 @@ impl Runtime {
         }
     }
 
-    pub fn set(&mut self, name: &str, value: f64) -> Result<(), JsValue> {
-        self.inner
-            .with_runtime_mut(|rt| rt.set(name, value).map_err(eval_error_to_js))
+    pub fn set(&mut self, name: &str, value: &RuntimeNumber) -> Result<(), JsValue> {
+        self.inner.with_runtime_mut(|rt| {
+            let value: &JsValue = value.as_ref();
+            let id = rt
+                .graph()
+                .node_id_by_name(name)
+                .ok_or_else(|| eval_error_to_js(EvalError::InputNotSet(name.to_owned())))?;
+            let amount =
+                if let Some(spec) = rt.graph().writable_fact(id).map_err(eval_error_to_js)? {
+                    value
+                        .as_f64()
+                        .or_else(|| {
+                            (spec.unit == FactUnit::Bool)
+                                .then(|| {
+                                    value
+                                        .as_bool()
+                                        .map(|boolean| if boolean { 1.0 } else { 0.0 })
+                                })
+                                .flatten()
+                        })
+                        .ok_or_else(|| {
+                            eval_error_to_js(EvalError::FactValueDomain {
+                                name: name.to_owned(),
+                                domain: spec.unit,
+                            })
+                        })?
+                } else {
+                    coerce_runtime_number(value)?
+                };
+            rt.set(name, amount).map_err(eval_error_to_js)
+        })
     }
 
     pub fn unset(&mut self, name: &str) -> Result<(), JsValue> {

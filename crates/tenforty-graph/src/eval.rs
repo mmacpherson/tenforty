@@ -121,14 +121,18 @@ impl<'g> Runtime<'g> {
             .graph
             .node_id_by_name(name)
             .ok_or_else(|| EvalError::InputNotSet(name.to_string()))?;
-        ensure_finite(name, value)?;
+        if !self.graph.has_fact_schema() {
+            ensure_finite(name, value)?;
+        }
         self.set_by_id(node_id, value)
     }
 
     pub fn set_by_id(&mut self, node_id: NodeId, value: f64) -> Result<(), EvalError> {
         if self.graph.has_fact_schema() {
-            ensure_finite(&self.graph.node_label(node_id), value)?;
             self.graph.validate_set(node_id, &value)?;
+            if !value.is_finite() {
+                ensure_finite(&self.graph.node_label(node_id), value)?;
+            }
         }
         self.inputs.insert(node_id, value);
         self.cache.clear();
@@ -485,11 +489,18 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         Graph<S, T>: EvaluationGraph<S>,
     {
         let graph = self.graph;
-        for &id in ids {
-            let rule = graph
-                .invariants
-                .iter()
-                .find(|rule| matches!(rule, Invariant::Require { id: name, .. } if name == id));
+        'requested: for &id in ids {
+            self.charge_require(id, 1)?;
+            let mut selected = None;
+            for rule in &graph.invariants {
+                self.charge_require(id, 1)?;
+                if let Invariant::Require { id: name, .. } = rule {
+                    if name == id {
+                        selected = Some(rule);
+                        break;
+                    }
+                }
+            }
             let Some(Invariant::Require {
                 statuses,
                 when_present,
@@ -497,28 +508,30 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
                 predicates,
                 message,
                 ..
-            }) = rule
+            }) = selected
             else {
                 return Err(EvalError::UnknownInvariant(id.to_owned()));
             };
-            if !statuses.contains(&self.filing_status)
-                || !when_present.iter().all(|fact| self.present(*fact))
-            {
+            self.charge_require(id, statuses.len() as u64)?;
+            if !statuses.contains(&self.filing_status) {
                 continue;
             }
-            let mut applies = true;
-            for fact in when_true {
-                if self.resolve(*fact)?.safe_integer() != Some(1) {
-                    applies = false;
-                    break;
+            for fact in when_present {
+                self.charge_require(id, 1)?;
+                if !self.present(*fact) {
+                    continue 'requested;
                 }
             }
-            if !applies {
-                continue;
+            for fact in when_true {
+                self.charge_require(id, 1)?;
+                if self.resolve(*fact)?.safe_integer() != Some(1) {
+                    continue 'requested;
+                }
             }
             for predicate in predicates {
                 let left = self.require_integer(id, &predicate.left)?;
                 let right = self.require_integer(id, &predicate.right)?;
+                self.charge_require(id, 1)?;
                 if !predicate.op.compare(left, right) {
                     return Err(EvalError::InvariantFailed {
                         id: id.to_owned(),
@@ -533,6 +546,21 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         Ok(())
     }
 
+    fn charge_require(&self, id: &str, work: u64) -> Result<(), EvalError>
+    where
+        M: EvaluationMeter<'g>,
+    {
+        if self
+            .meter
+            .meter()
+            .is_some_and(|meter| meter.charge(work).is_none())
+        {
+            Err(EvalError::InvariantResourceLimit(id.to_owned()))
+        } else {
+            Ok(())
+        }
+    }
+
     fn require_integer(&mut self, id: &str, root: &IntegerExpr) -> Result<i128, EvalError>
     where
         S: Scalar,
@@ -541,6 +569,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
     {
         enum Step<'a> {
             Evaluate(&'a IntegerExpr),
+            Sum(std::slice::Iter<'a, IntegerExpr>),
             Add,
             Subtract,
         }
@@ -551,13 +580,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         let mut stack = vec![Step::Evaluate(root)];
         let mut values = Vec::<i128>::new();
         while let Some(step) = stack.pop() {
-            if self
-                .meter
-                .meter()
-                .is_some_and(|meter| meter.charge(1).is_none())
-            {
-                return Err(EvalError::InvariantResourceLimit(id.to_owned()));
-            }
+            self.charge_require(id, 1)?;
             match step {
                 Step::Evaluate(IntegerExpr::Integer { value }) => values.push(i128::from(*value)),
                 Step::Evaluate(IntegerExpr::Node { node }) => {
@@ -569,7 +592,11 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
                 }
                 Step::Evaluate(IntegerExpr::Sum { terms }) => {
                     values.push(0);
-                    for term in terms.iter().rev() {
+                    stack.push(Step::Sum(terms.iter()));
+                }
+                Step::Sum(mut terms) => {
+                    if let Some(term) = terms.next() {
+                        stack.push(Step::Sum(terms));
                         stack.push(Step::Add);
                         stack.push(Step::Evaluate(term));
                     }
@@ -665,7 +692,7 @@ impl<S, T> Graph<S, T> {
         let fact = self.writable_fact(id)?;
         if let Some(spec) = fact {
             if !value.is_finite()
-                || spec.discrete()
+                || spec.requires_integer()
                     && !value
                         .safe_integer()
                         .is_some_and(|integer| spec.accepts_integer(integer))

@@ -41,7 +41,11 @@ impl FactSpec {
     }
 
     pub(crate) fn discrete(&self) -> bool {
-        self.unit != FactUnit::Dollars || self.whole_dollars
+        self.unit != FactUnit::Dollars
+    }
+
+    pub(crate) fn requires_integer(&self) -> bool {
+        self.discrete() || self.whole_dollars
     }
 
     pub(crate) fn accepts_integer(&self, value: i128) -> bool {

@@ -115,6 +115,8 @@ rawMS.set(dependents, 1);
 rawMS.checkInvariants([dependentRule]);
 assert.throws(() => rawMS.set(dependents, -1), { code: "fact_value_domain" });
 assert.throws(() => rawMS.set(dependents, Number.MAX_SAFE_INTEGER + 1), { code: "fact_value_domain" });
+assert.throws(() => rawMS.set(dependents, false), { code: "fact_value_domain" });
+assert.throws(() => rawMS.set("ms_80105_TaxpayerAGI", true), { code: "fact_value_domain" });
 assert.equal(rawMS.eval(dependents), 1);
 rawMS.set(dependents, 0);
 rawMS.set(eligibility, 0);
@@ -124,6 +126,16 @@ rawMS.setFilingStatus(graphlib.FilingStatus.qualifying_widow());
 assert.throws(() => rawMS.eval(eligibility), { code: "required_fact" });
 rawMS.set(eligibility, 0);
 rawMS.checkInvariants([dependentRule]);
+
+const legacyGraph = graphlib.Graph.fromJson(JSON.stringify({
+  meta: { schema_version: 2 },
+  nodes: { 0: { id: 0, name: "legacy", op: { type: "input" } } },
+  inputs: [0],
+  outputs: [0],
+}));
+const legacyRaw = new graphlib.Runtime(legacyGraph, rawStatus);
+legacyRaw.set("legacy", true);
+assert.equal(legacyRaw.eval("legacy"), 1);
 
 const fixture = JSON.parse(graphs.get(2024).toJson());
 const stubId = Object.keys(fixture.nodes).length + 1000;

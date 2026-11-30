@@ -480,9 +480,7 @@ def _require_declared_axes(year: int, inputs: list[str]) -> None:
     discrete = set()
     for form in by_jurisdiction(year).values():
         discrete.update(
-            fact["node"]
-            for fact in form["facts"]
-            if fact["unit"] in {"Count", "Bool"} or fact["whole_dollars"]
+            fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
         )
     if restricted := discrete.intersection(inputs):
         raise ValueError(

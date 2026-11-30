@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::eval::{eval_named_scenario, BatchRowError, EvalError, Runtime as RsRuntime};
-use crate::fact::{ComparisonOp, FactUnit};
+use crate::fact::{ComparisonOp, FactSpec, FactUnit};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver, viz};
 
@@ -98,7 +98,9 @@ pub struct Graph {
     inner: Arc<RsGraph>,
 }
 
-type ScenarioRow = (usize, RsFilingStatus, HashMap<String, f64>);
+type ScenarioInputs = Result<HashMap<String, f64>, EvalError>;
+type ScenarioRow = (usize, RsFilingStatus, ScenarioInputs);
+type ColumnValue = Result<Option<f64>, EvalError>;
 type EvaluatedRow = (
     usize,
     RsFilingStatus,
@@ -106,26 +108,29 @@ type EvaluatedRow = (
     HashMap<String, f64>,
 );
 
+fn python_fact_domain_error(
+    spec: &FactSpec,
+    name: &str,
+    value: &Bound<'_, PyAny>,
+) -> Option<EvalError> {
+    let invalid_boolean = value.is_instance_of::<PyBool>() && spec.unit != FactUnit::Bool;
+    let invalid_integer = spec.requires_integer()
+        && value.is_instance_of::<PyInt>()
+        && !value
+            .extract::<i128>()
+            .is_ok_and(|integer| spec.accepts_integer(integer));
+    (invalid_boolean || invalid_integer).then(|| EvalError::FactValueDomain {
+        name: name.to_owned(),
+        domain: spec.unit,
+    })
+}
+
 fn fact_value(graph: &RsGraph, name: &str, value: &Bound<'_, PyAny>) -> PyResult<f64> {
-    if let Some(node) = graph.node_id_by_name(name) {
-        if let Ok(Some(spec)) = graph.writable_fact(node) {
-            let boolean = value.is_instance_of::<PyBool>();
-            let invalid_kind = boolean && spec.unit != FactUnit::Bool;
-            let integer_outside_domain = spec.discrete()
-                && value.is_instance_of::<PyInt>()
-                && !value
-                    .extract::<i128>()
-                    .is_ok_and(|integer| spec.accepts_integer(integer));
-            if invalid_kind || integer_outside_domain {
-                return Err(fact_error_to_py(
-                    value.py(),
-                    EvalError::FactValueDomain {
-                        name: name.to_owned(),
-                        domain: spec.unit,
-                    },
-                ));
-            }
-        }
+    let spec = graph
+        .node_id_by_name(name)
+        .and_then(|node| graph.writable_fact(node).ok().flatten());
+    if let Some(error) = spec.and_then(|spec| python_fact_domain_error(spec, name, value)) {
+        return Err(fact_error_to_py(value.py(), error));
     }
     value.extract()
 }
@@ -183,32 +188,52 @@ fn lowest_row_error(errors: impl IntoIterator<Item = BatchRowError>) -> Option<B
     errors.into_iter().min_by_key(|err| err.row)
 }
 
+fn gather_scenario_inputs<'a>(
+    values: impl Iterator<Item = (&'a String, &'a ColumnValue)>,
+) -> ScenarioInputs {
+    let mut inputs = HashMap::new();
+    for (name, value) in values {
+        if let Some(value) = value.clone()? {
+            inputs.insert(name.clone(), value);
+        }
+    }
+    Ok(inputs)
+}
+
 impl Graph {
     fn read_input_columns(
         &self,
         inputs: Bound<'_, PyDict>,
-    ) -> PyResult<Vec<(String, Vec<Option<f64>>)>> {
+    ) -> PyResult<Vec<(String, Vec<ColumnValue>)>> {
         inputs
             .iter()
             .map(|(key, column)| {
                 let name: String = key.extract()?;
                 let values = if self.inner.has_fact_schema() {
+                    let spec = self
+                        .inner
+                        .node_id_by_name(&name)
+                        .and_then(|node| self.inner.writable_fact(node).ok().flatten());
                     column
                         .try_iter()?
                         .map(|value| {
                             let value = value?;
                             if value.is_none() {
-                                Ok(None)
-                            } else {
-                                fact_value(&self.inner, &name, &value).map(Some)
+                                return Ok(Ok(None));
                             }
+                            if let Some(error) =
+                                spec.and_then(|spec| python_fact_domain_error(spec, &name, &value))
+                            {
+                                return Ok(Err(error));
+                            }
+                            value.extract::<f64>().map(|value| Ok(Some(value)))
                         })
                         .collect::<PyResult<_>>()?
                 } else {
                     column
                         .extract::<Vec<f64>>()?
                         .into_iter()
-                        .map(Some)
+                        .map(|value| Ok(Some(value)))
                         .collect()
                 };
                 Ok((name, values))
@@ -230,15 +255,18 @@ impl Graph {
         // Unset inputs default to 0 in eval, so only the provided ones need
         // setting — no per-scenario zero-fill over all ~800 graph inputs.
         let evaluated: Vec<Result<EvaluatedRow, BatchRowError>> = iter
-            .map(|(idx, status, input_vals)| {
-                eval_named_scenario(
-                    graph,
-                    status,
-                    &input_vals,
-                    outputs.iter().map(String::as_str),
-                )
-                .map(|output_vals| (idx, status, input_vals, output_vals))
-                .map_err(|source| BatchRowError { row: idx, source })
+            .map(|(idx, status, inputs)| {
+                inputs
+                    .and_then(|input_vals| {
+                        eval_named_scenario(
+                            graph,
+                            status,
+                            &input_vals,
+                            outputs.iter().map(String::as_str),
+                        )
+                        .map(|output_vals| (idx, status, input_vals, output_vals))
+                    })
+                    .map_err(|source| BatchRowError { row: idx, source })
             })
             .collect();
 
@@ -407,55 +435,35 @@ impl Graph {
 
         // Build cartesian product of all inputs × statuses
         let input_names: Vec<&String> = inputs.iter().map(|(name, _)| name).collect();
-        let input_values: Vec<&Vec<Option<f64>>> =
-            inputs.iter().map(|(_, values)| values).collect();
+        let input_values: Vec<_> = inputs.iter().map(|(_, values)| values.as_slice()).collect();
 
-        // Generate all combinations using itertools-style cartesian product
-        let mut scenarios: Vec<(usize, RsFilingStatus, HashMap<String, f64>)> = Vec::new();
-        let mut next_idx = 0usize;
-
-        fn cartesian_recurse(
-            input_names: &[&String],
-            input_values: &[&Vec<Option<f64>>],
+        fn cartesian_rows(
+            columns: &[&[ColumnValue]],
             statuses: &[RsFilingStatus],
-            current: &mut HashMap<String, f64>,
-            depth: usize,
-            next_idx: &mut usize,
-            scenarios: &mut Vec<(usize, RsFilingStatus, HashMap<String, f64>)>,
+            names: &[&String],
+            current: &mut Vec<ColumnValue>,
+            scenarios: &mut Vec<ScenarioRow>,
         ) {
-            if depth == input_names.len() {
-                for &status in statuses {
-                    scenarios.push((*next_idx, status, current.clone()));
-                    *next_idx += 1;
+            if let Some((column, rest)) = columns.split_first() {
+                for value in *column {
+                    current.push(value.clone());
+                    cartesian_rows(rest, statuses, names, current, scenarios);
+                    current.pop();
                 }
-            } else {
-                for &val in input_values[depth] {
-                    if let Some(value) = val {
-                        current.insert(input_names[depth].clone(), value);
-                    } else {
-                        current.remove(input_names[depth]);
-                    }
-                    cartesian_recurse(
-                        input_names,
-                        input_values,
-                        statuses,
-                        current,
-                        depth + 1,
-                        next_idx,
-                        scenarios,
-                    );
-                }
+                return;
+            }
+            let inputs = gather_scenario_inputs(names.iter().copied().zip(current.iter()));
+            for &status in statuses {
+                scenarios.push((scenarios.len(), status, inputs.clone()));
             }
         }
 
-        let mut current = HashMap::new();
-        cartesian_recurse(
-            &input_names,
+        let mut scenarios = Vec::new();
+        cartesian_rows(
             &input_values,
             &parsed_statuses,
-            &mut current,
-            0,
-            &mut next_idx,
+            &input_names,
+            &mut Vec::new(),
             &mut scenarios,
         );
 
@@ -501,18 +509,14 @@ impl Graph {
 
         // Build scenarios by zipping
         let input_names: Vec<&String> = inputs.iter().map(|(name, _)| name).collect();
-        let mut scenarios: Vec<(usize, RsFilingStatus, HashMap<String, f64>)> =
-            Vec::with_capacity(n);
-
-        for i in 0..n {
-            let mut row_inputs = HashMap::new();
-            for (name, values) in &inputs {
-                if let Some(value) = values[i] {
-                    row_inputs.insert(name.clone(), value);
-                }
-            }
-            scenarios.push((i, parsed_statuses[i], row_inputs));
-        }
+        let scenarios = parsed_statuses
+            .into_iter()
+            .enumerate()
+            .map(|(row, status)| {
+                let values = inputs.iter().map(|(name, values)| (name, &values[row]));
+                (row, status, gather_scenario_inputs(values))
+            })
+            .collect();
 
         self.evaluate_and_columnize(scenarios, &input_names, &outputs)
     }

@@ -1,7 +1,9 @@
 use crate::exact::RatioText;
 use crate::exact_limits::{ExactLimits, WorkMeter};
 use crate::exact_number::{Exact, NumberError};
-use crate::graph::{Bracket, BracketTable, FilingStatus, Graph, Invariant, Node, NodeId, Op};
+use crate::graph::{
+    Bracket, BracketTable, FactSchemaError, FilingStatus, Graph, Invariant, Node, NodeId, Op,
+};
 use std::collections::HashMap;
 
 pub(crate) type ExactGraphData = Graph<Exact, Option<Exact>>;
@@ -60,10 +62,13 @@ impl ExactGraph {
             }
             result
         })?;
-        if raw.validate_fact_schema().is_err() {
-            return Err(LoadError::new("schema_version"));
-        }
         let meter = WorkMeter::new(limits, limits.load_work);
+        raw.validate_fact_schema(Some(&meter)).map_err(|error| {
+            LoadError::new(match error {
+                FactSchemaError::ResourceLimit => "resource_limit",
+                FactSchemaError::Invalid(_) => "schema_version",
+            })
+        })?;
         let mut raw_nodes: Vec<_> = raw.nodes.into_iter().collect();
         raw_nodes.sort_unstable_by_key(|(id, _)| *id);
         let nodes = raw_nodes
