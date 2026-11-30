@@ -169,3 +169,132 @@ def test_probe_budget_failure_is_fatal_and_true_mode_does_not_probe(tmp_path):
     assert not results["tight"]["ok"], results["tight"]
     assert results["tight"]["kind"] == "resource_limit", results["tight"]
     assert candidate in results["tight"]["trace"]["probe_requests"]
+
+
+def test_authored_corpus_negative_directions_via_negated_axis(tmp_path):
+    """Represent x=x0-t using a new positive source without changing corpus jets."""
+    requests, expected = [], {}
+    for case in CORPUS["cases"]:
+        for index, direction in enumerate(case["expected"].get("directions", [])):
+            seeds = direction["seeds"]
+            if len(seeds) != 1 or seeds[0]["delta"] != ratio(-1):
+                continue
+            original = seeds[0]["input"]
+            graph = copy.deepcopy(case["graph"])
+            old = graph["nodes"][str(original)]
+            if old["op"]["type"] not in {"input", "import"}:
+                continue
+            name = old["name"]
+            sets = case["sets"]
+            source = next(
+                (
+                    entry["value"]
+                    for entry in sets
+                    if entry["name"] == name and "value" in entry
+                ),
+                ratio(0),
+            )
+            next_id = max(map(int, graph["nodes"])) + 1
+            input_id, literal_id, negative_id = next_id, next_id + 1, next_id + 2
+            graph["nodes"][str(input_id)] = {
+                "id": input_id,
+                "name": f"negative_axis_{input_id}",
+                "op": {"type": "input"},
+            }
+            graph["nodes"][str(literal_id)] = {
+                "id": literal_id,
+                "name": f"initial_{literal_id}",
+                "op": {"type": "literal", "value": source},
+            }
+            graph["nodes"][str(negative_id)] = {
+                "id": negative_id,
+                "name": f"negative_{negative_id}",
+                "op": {"type": "neg", "arg": input_id},
+            }
+            old["op"] = {"type": "add", "left": literal_id, "right": negative_id}
+            graph["inputs"] = [i for i in graph["inputs"] if i != original] + [input_id]
+            graph.setdefault("meta", {})["schema_version"] = 2
+            remaining = [
+                {"name": entry["name"], "exact": entry["value"]}
+                for entry in sets
+                if entry["name"] != name
+            ]
+            for mode in ("true", "planning"):
+                jet = direction[mode]
+                if "limit" not in jet or "tangent" not in jet:
+                    continue
+                ident = f"{case['id']}:{index}:{mode}"
+                request = _request(
+                    ident, graph, graph["outputs"][0], [input_id], mode, remaining
+                )
+                request["filing_status"] = case["status"]
+                requests.append(request)
+                expected[ident] = (jet["limit"]["value"], jet["tangent"]["value"])
+    assert requests
+    results = invoke(requests, tmp_path)
+    for ident, (limit, tangent) in expected.items():
+        result = results[ident]
+        assert result["ok"], (ident, result)
+        assert result["limit"] == limit, (ident, result)
+        assert result["tangent"] == tangent, (ident, result)
+
+
+def test_authored_corpus_selected_side_domain_error(tmp_path):
+    """Execute the corpus's one true-jet error; planning deferrals stay deferred."""
+    case = next(
+        c for c in CORPUS["cases"] if c["id"] == "conditional-direction-domain-error"
+    )
+    direction = case["expected"]["directions"][0]
+    assert direction["true"]["error"]["kind"] == "division_by_zero"
+    graph = copy.deepcopy(case["graph"])
+    graph.setdefault("meta", {})["schema_version"] = 2
+    request = _request(
+        "corpus-domain",
+        graph,
+        graph["outputs"][0],
+        [seed["input"] for seed in direction["seeds"]],
+        "true",
+    )
+    result = invoke([request], tmp_path)["corpus-domain"]
+    assert not result["ok"], result
+    assert result["kind"] == "division_by_zero", result
+    assert result["node"] == direction["true"]["error"]["node"], result
+
+
+def test_unresolved_probe_candidates_leave_ordinary_cache_untouched(tmp_path):
+    """Unproved optional side or limit retains the legal selected tangent."""
+    from .fixtures.directional_witnesses import probe_refusal_witnesses
+
+    graph, cases = probe_refusal_witnesses()
+    results = invoke(
+        [_request(name, graph, output, [0], "planning") for name, output, _ in cases],
+        tmp_path,
+    )
+    for name, _, candidate in cases:
+        result = results[name]
+        assert result["ok"], (name, result)
+        assert result["point"] == ratio(0)
+        assert result["limit"] == ratio(0)
+        assert result["tangent"] == ratio(1)
+        assert candidate in result["trace"]["probe_requests"]
+        assert candidate not in result["trace"]["point_requests"]
+
+
+def test_negative_base_phase_out_and_bracket_sides(tmp_path):
+    """Pin true branch and limit around negative-base and bracket thresholds."""
+    from .fixtures.directional_witnesses import piecewise_witnesses
+
+    graph, cases = piecewise_witnesses()
+    requests = [
+        _request(f"{name}:{mode}", graph, output, [0], mode)
+        for name, output, _ in cases
+        for mode in ("true", "planning")
+    ]
+    results = invoke(requests, tmp_path)
+    for name, _, (point, limit, true, planning) in cases:
+        for mode, tangent in (("true", true), ("planning", planning)):
+            result = results[f"{name}:{mode}"]
+            assert result["ok"], (name, mode, result)
+            assert result["point"] == ratio(point), (name, mode, result)
+            assert result["limit"] == ratio(limit), (name, mode, result)
+            assert result["tangent"] == ratio(tangent), (name, mode, result)

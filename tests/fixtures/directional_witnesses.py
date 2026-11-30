@@ -210,3 +210,118 @@ def quantizer_witnesses():
         ("positive-round-tie-above", round_above, (0, 0, 0, 1)),
     ]
     return graph, answers
+
+
+def probe_refusal_witnesses():
+    """Build optional candidates with unresolved side and limit proofs."""
+    graph = refusal_witnesses()
+    graph["nodes"]["11"] = {
+        "id": 11,
+        "name": "n11",
+        "op": {
+            "type": "tax_table_quantize",
+            "arg": 0,
+            "step": ratio(1),
+            "output_offset": ratio(0),
+            "mode": "floor",
+        },
+    }
+    graph["nodes"]["12"] = {
+        "id": 12,
+        "name": "n12",
+        "op": {"type": "if_positive", "cond": 11, "then": 8, "otherwise": 0},
+    }
+    graph["nodes"]["13"] = {
+        "id": 13,
+        "name": "n13",
+        "op": {"type": "if_positive", "cond": 11, "then": 10, "otherwise": 0},
+    }
+    graph["outputs"] = [12, 13]
+    return graph, [("probe-unresolved-side", 12, 8), ("probe-unresolved-limit", 13, 10)]
+
+
+def piecewise_witnesses():
+    """Build exact synthetic bracket and phase-out side cases."""
+    nodes = {}
+
+    def node(op):
+        i = len(nodes)
+        nodes[str(i)] = {"id": i, "name": f"n{i}", "op": op}
+        return i
+
+    def binary(kind, left, right):
+        return node({"type": kind, "left": left, "right": right})
+
+    statuses = (
+        "single",
+        "married_joint",
+        "married_separate",
+        "head_of_household",
+        "qualifying_widow",
+    )
+    x = node({"type": "input"})
+    four = node({"type": "literal", "value": ratio(4)})
+    ten = node({"type": "literal", "value": ratio(10)})
+    above = binary("add", four, x)
+    below = binary("sub", four, x)
+    threshold_below = binary("sub", ten, x)
+    origin_below = node({"type": "neg", "arg": x})
+
+    def phase(agi, base, rate):
+        return node(
+            {
+                "type": "phase_out",
+                "agi": agi,
+                "base": ratio(base),
+                "rate": ratio(rate),
+                "threshold": {status: ratio(4) for status in statuses},
+            }
+        )
+
+    negative_above = phase(above, -2, Fraction(1, 2))
+    negative_below = phase(below, -2, Fraction(1, 2))
+    zero_rate = phase(above, 4, 0)
+    bracket_below = node(
+        {"type": "bracket_tax", "table": "rates", "income": threshold_below}
+    )
+    bracket_origin = node(
+        {"type": "bracket_tax", "table": "rates", "income": origin_below}
+    )
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": nodes,
+        "inputs": [x],
+        "outputs": [
+            negative_above,
+            negative_below,
+            zero_rate,
+            bracket_below,
+            bracket_origin,
+        ],
+        "tables": {
+            "rates": {
+                "brackets": {
+                    status: [
+                        {"threshold": ratio(10), "rate": ratio(Fraction(1, 4))},
+                        {"threshold": None, "rate": ratio(Fraction(1, 2))},
+                    ]
+                    for status in statuses
+                }
+            }
+        },
+    }
+    # A negative base is returned at or below the opening threshold; above it,
+    # the clamp is max(-2-(agi-4)/2,0)=0. Zero rate retains a positive base.
+    # The progressive bracket is 0 below zero and income/4 below 10.
+    answers = [
+        ("negative-base-above", negative_above, (-2, 0, 0, 0)),
+        ("negative-base-below", negative_below, (-2, -2, 0, 0)),
+        ("zero-rate", zero_rate, (4, 4, 0, 0)),
+        (
+            "bracket-from-below",
+            bracket_below,
+            (Fraction(5, 2), Fraction(5, 2), Fraction(-1, 4), Fraction(-1, 4)),
+        ),
+        ("bracket-origin-from-below", bracket_origin, (0, 0, 0, 0)),
+    ]
+    return graph, answers
