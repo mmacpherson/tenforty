@@ -129,9 +129,13 @@ def require_writable_node(
     if not validate_discrete:
         return
     fact = next((fact for fact in declarations["facts"] if fact["node"] == node), None)
-    if fact is None:
+    if node in declarations.get("compatibility_controls", ()):
+        unit = "Bool"
+    elif fact is not None:
+        unit = fact["unit"]
+    else:
         return
-    if fact["unit"] == "Count" and (
+    if unit == "Count" and (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
         or not 0 <= value < INTEGER_SAFE_BOUND
@@ -143,7 +147,7 @@ def require_writable_node(
             identifier=node,
             details={"value": value, "unit": "Count"},
         )
-    if fact["unit"] == "Bool" and value not in (0, 1):
+    if unit == "Bool" and value not in (0, 1):
         raise UnsupportedInputError(
             f"{node} must be Boolean (0 or 1)",
             code="fact_value_domain",
@@ -151,11 +155,15 @@ def require_writable_node(
             details={"value": value, "unit": "Bool"},
         )
 
-    if fact["whole_dollars"] and (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
-        or int(value) != value
+    if (
+        fact is not None
+        and fact["whole_dollars"]
+        and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
+            or int(value) != value
+        )
     ):
         raise UnsupportedInputError(
             f"{node} must be a whole-dollar amount in the exact integer range",

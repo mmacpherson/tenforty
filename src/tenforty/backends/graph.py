@@ -13,6 +13,7 @@ from functools import lru_cache
 from .. import state_facts as _facts
 from ..form_manifest import (
     INTEGER_SAFE_BOUND,
+    by_jurisdiction,
     concept_fields,
     jurisdiction_form,
     limitation_reasons,
@@ -529,13 +530,13 @@ def _require_declared_outputs(
             )
 
 
-def _require_declared_axes(tax_input: TaxReturnInput, inputs: list[str]) -> None:
-    form = _form_for(tax_input.state, tax_input.year.value)
-    if form is None:
-        return
-    discrete = {
-        fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
-    } | set(form["compatibility_controls"])
+def _require_declared_axes(year: int, inputs: list[str]) -> None:
+    discrete = set()
+    for form in by_jurisdiction(year).values():
+        discrete.update(form["compatibility_controls"])
+        discrete.update(
+            fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
+        )
     if restricted := discrete.intersection(inputs):
         raise ValueError(
             f"Discrete graph inputs cannot be varied: {', '.join(sorted(restricted))}"
@@ -1261,7 +1262,7 @@ class GraphBackend:
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_declared_axes(tax_input, input_nodes)
+        _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         return evaluator.gradient_multi_output(output_nodes, input_nodes)
@@ -1333,7 +1334,7 @@ class GraphBackend:
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_declared_axes(tax_input, input_nodes)
+        _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         natural_values = _natural_values(tax_input)
