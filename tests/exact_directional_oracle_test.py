@@ -307,6 +307,27 @@ def test_phase_out_and_bracket_sides_and_floor_jump(tmp_path):
             assert result["tangent"] == ratio(tangent), (name, mode, result)
 
 
+def test_phase_out_unknown_opening_side_is_budgeted(tmp_path):
+    """Equal limits require no side probe, and exact work still has a budget."""
+    from .fixtures.directional_witnesses import piecewise_witnesses
+
+    graph, cases = piecewise_witnesses()
+    output = next(node for name, node, _ in cases if name == "opening-unknown-motion")
+    request = _request("unknown", graph, output, [0], "planning")
+    baseline = invoke([request], tmp_path)["unknown"]
+    assert baseline["ok"], baseline
+    assert baseline["limit"] == ratio(2)
+    assert baseline["tangent"] == ratio(0)
+    assert baseline["motion"] == "unknown"
+    assert output in baseline["trace"]["true_cache"]
+    assert output in baseline["trace"]["planning_cache"]
+    assert baseline["trace"]["probe_requests"] == []
+    limits = {"eval_work": baseline["trace"]["work"] - 1}
+    tight = invoke([{**request, "limits": limits}], tmp_path)["unknown"]
+    assert not tight["ok"]
+    assert tight["kind"] == "resource_limit"
+
+
 def test_directional_refuses_negative_phase_out_base(tmp_path):
     """A directional point query shares the PhaseOut load domain."""
     from .fixtures.directional_witnesses import invalid_phase_out_witness

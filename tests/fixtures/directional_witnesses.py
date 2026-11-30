@@ -287,6 +287,8 @@ def piecewise_witnesses():
     zero_base = phase(above, 0, Fraction(1, 2))
     zero_base_rising = phase(above, 0, Fraction(-1, 2))
     zero_base_stationary = phase(below, 0, Fraction(-1, 2))
+    unknown_shift = binary("sub", binary("mul", x, x), binary("mul", x, x))
+    unknown_side = phase(binary("add", four, unknown_shift), 2, Fraction(1, 2))
     floor_jump = node({"type": "floor", "arg": origin_below})
     zero_rate = phase(above, 4, 0)
     bracket_below = node(
@@ -321,6 +323,7 @@ def piecewise_witnesses():
             zero_base,
             zero_base_rising,
             zero_base_stationary,
+            unknown_side,
             floor_jump,
             zero_rate,
             bracket_below,
@@ -353,6 +356,7 @@ def piecewise_witnesses():
             (0, 0, Fraction(1, 2), Fraction(1, 2)),
         ),
         ("zero-base-signed-rate-from-below", zero_base_stationary, (0, 0, 0, 0)),
+        ("opening-unknown-motion", unknown_side, (2, 2, 0, 0)),
         ("signed-floor-jump", floor_jump, (0, -1, 0, 0)),
         ("zero-rate", zero_rate, (4, 4, 0, 0)),
         (
