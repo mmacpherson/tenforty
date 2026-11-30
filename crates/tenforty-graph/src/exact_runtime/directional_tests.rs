@@ -205,3 +205,33 @@ fn raw_brackets_keep_sequential_threshold_selection() {
         assert_eq!(result["tangent"], json!({"n":"3","d":"10"}));
     }
 }
+
+#[test]
+fn directional_batch_charges_shape_before_allocating_results() {
+    let run = |outputs: Value, groups: Value, budget: u64| {
+        let request: Request = serde_json::from_value(json!({
+            "id":1, "action":"directional_batch",
+            "graph":{"meta":{"schema_version":2},"nodes":{"0":{"id":0,"op":{"type":"input"}}},
+                     "inputs":[0],"outputs":[0],"tables":{}},
+            "filing_status":"single","outputs":outputs,"groups":groups,
+            "mode":"true","trace":true,"limits":{"eval_work":budget}
+        }))
+        .unwrap();
+        action(request.action, request.limits).unwrap_or_else(|error| error)
+    };
+    for (outputs, groups, budget) in [
+        (json!([]), json!([]), 0),
+        (json!([]), json!([[], [], []]), 3),
+        (json!([0, 0]), json!([[], []]), 8),
+    ] {
+        let result = run(outputs, groups, budget);
+        assert_eq!(result["stage"], "directional");
+        assert_eq!(result["kind"], "resource_limit");
+        assert!(result.get("node").is_none());
+        assert!(result.get("results").is_none());
+        assert_eq!(result["trace"]["point_requests"], json!([]));
+    }
+    let result = run(json!([]), json!([[], [], []]), 4);
+    assert_eq!(result["results"], json!([[], [], []]));
+    assert_eq!(result["trace"]["work"], 4);
+}
