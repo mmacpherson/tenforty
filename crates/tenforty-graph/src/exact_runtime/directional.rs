@@ -64,9 +64,22 @@ pub(super) fn query_batch(
     tangent_only: bool,
 ) -> Response<Vec<Vec<DirectionalValue>>> {
     let meter = WorkMeter::new(runtime.limits, runtime.limits.eval_work);
+    query_batch_with_meter(runtime, outputs, groups, mode, trace, tangent_only, &meter)
+}
+
+pub(super) fn query_batch_with_meter(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    groups: &[impl AsRef<[NodeId]>],
+    mode: Mode,
+    trace: bool,
+    tangent_only: bool,
+    meter: &WorkMeter,
+) -> Response<Vec<Vec<DirectionalValue>>> {
+    let start_work = meter.spent();
     let mut session = Session {
         runtime,
-        meter: &meter,
+        meter,
         seeds: BTreeMap::new(),
         true_cache: HashMap::new(),
         planning_cache: HashMap::new(),
@@ -77,7 +90,7 @@ pub(super) fn query_batch(
     };
     let result = session.run(outputs, groups, mode, tangent_only);
     if let Some(trace) = session.trace.as_mut() {
-        trace.work = meter.spent();
+        trace.work = meter.spent() - start_work;
         trace.true_cache.extend(session.true_cache.keys().copied());
         trace.true_cache.sort_unstable();
         trace

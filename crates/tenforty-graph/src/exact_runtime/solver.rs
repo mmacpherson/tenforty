@@ -1,153 +1,503 @@
 use super::*;
-use serde::Deserialize;
-use serde_json::{json, Value};
-use std::fs::File;
-use std::io::{BufRead, BufReader, BufWriter, Write};
+use crate::exact_limits::OperationSite;
+use crate::operation_math::Scalar;
+use crate::operations::{certified::DirectionError, Mode as DirectionalMode};
+use directional::QueryError;
+use std::cmp::Ordering;
+use std::collections::HashSet;
 
-#[derive(Clone, Copy, Deserialize)]
+mod protocol;
+
+#[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Policy {
     Strict,
     Inclusive,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Mode {
     Newton,
     Bisection,
 }
 
-#[derive(Deserialize)]
-struct Assignment {
-    node: NodeId,
-    value: RatioText,
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum Amount {
+    Ratio(RatioText),
+    F64 { bits: String },
 }
 
-#[derive(Deserialize)]
-struct Request {
-    graph: Value,
-    status: FilingStatus,
-    #[serde(default)]
-    inputs: Vec<Assignment>,
-    outputs: Vec<NodeId>,
-    axes: Vec<NodeId>,
-    seed_bits: String,
-    lower_bits: Option<String>,
-    upper_bits: Option<String>,
-    target: RatioText,
-    tolerance: RatioText,
+struct Config {
+    seed: f64,
+    lower: Option<f64>,
+    upper: Option<f64>,
+    target: Amount,
+    tolerance: Amount,
     policy: Policy,
     mode: Mode,
-    max_trials: Option<u32>,
-    work: Option<u64>,
+    max_trials: u32,
+    work: u64,
 }
 
-fn response(request: Request) -> Value {
-    let Request {
-        graph,
-        status,
-        inputs,
+struct Trial {
+    bits: u64,
+    coordinate: Exact,
+    residual: Exact,
+    sign: Ordering,
+    accepted: bool,
+}
+
+impl Trial {
+    fn candidate(&self) -> f64 {
+        f64::from_bits(self.bits)
+    }
+}
+
+enum Failure {
+    Invalid(&'static str, Option<NodeId>),
+    Eval(EvalError),
+    Direction(DirectionError),
+    BracketExhausted(Box<[Trial; 2]>),
+}
+
+impl From<EvalError> for Failure {
+    fn from(error: EvalError) -> Self {
+        Self::Eval(error)
+    }
+}
+
+#[derive(Default)]
+struct Stats {
+    trials: u32,
+    replays: u32,
+    work_before_replay: Option<u64>,
+}
+
+struct Outcome {
+    result: Result<Trial, Failure>,
+    stats: Stats,
+    work: u64,
+}
+
+struct Solver<'a, 'g> {
+    runtime: &'a ExactRuntime<'g>,
+    outputs: &'a [NodeId],
+    axes: &'a [NodeId],
+    config: Config,
+    meter: WorkMeter,
+    stats: Stats,
+    visited: HashSet<u64>,
+}
+
+struct Problem {
+    target: Exact,
+    tolerance: Exact,
+    lower: Option<Exact>,
+    upper: Option<Exact>,
+}
+
+fn solve(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+    config: Config,
+) -> Outcome {
+    let allowance = config.work.min(runtime.limits.eval_work);
+    let mut solver = Solver {
+        runtime,
         outputs,
         axes,
-        seed_bits,
-        lower_bits,
-        upper_bits,
-        target,
-        tolerance,
-        policy,
-        mode,
-        max_trials,
-        work,
-    } = request;
-    for Assignment { node, value } in inputs {
-        let _ = (node, value);
+        config,
+        meter: WorkMeter::new(runtime.limits, allowance),
+        stats: Stats::default(),
+        visited: HashSet::new(),
+    };
+    let result = solver.run();
+    Outcome {
+        result,
+        stats: solver.stats,
+        work: solver.meter.spent(),
     }
-    let _ = (
-        graph, status, outputs, axes, seed_bits, lower_bits, upper_bits, target, tolerance, policy,
-        mode, max_trials, work,
-    );
-    json!({"result": null, "error": {"kind": "solver_unimplemented"},
-           "work": 0, "trials": 0, "replays": 0, "work_before_replay": null})
 }
 
-#[test]
-#[ignore = "requires private exact solver request and response paths"]
-fn exact_solver_jsonl() {
-    let read = File::open(std::env::var_os("TENFORTY_EXACT_SOLVER_REQUESTS").unwrap()).unwrap();
-    let write = File::create(std::env::var_os("TENFORTY_EXACT_SOLVER_RESPONSES").unwrap()).unwrap();
-    let mut output = BufWriter::new(write);
-    for line in BufReader::new(read).lines() {
-        let request = serde_json::from_str(&line.unwrap()).unwrap();
-        writeln!(output, "{}", response(request)).unwrap();
-    }
-    output.flush().unwrap();
+fn invalid(kind: &'static str) -> Failure {
+    Failure::Invalid(kind, None)
 }
 
-fn fixture() -> Value {
-    json!({
-        "graph": {
-            "meta": {"schema_version": 2},
-            "nodes": {
-                "0": {"id": 0, "name": "x", "op": {"type": "input"}},
-                "1": {"id": 1, "op": {"type": "literal", "value": {"n":"18014398509481984","d":"1"}}},
-                "2": {"id": 2, "op": {"type": "literal", "value": {"n":"1","d":"1"}}},
-                "3": {"id": 3, "op": {"type": "literal", "value": {"n":"-18014398509481984","d":"1"}}}
-            },
-            "outputs": [0, 1, 2, 3]
-        },
-        "status": "single", "outputs": [1, 2, 3], "axes": [0],
-        "seed_bits": "8000000000000000", "target": {"n":"1","d":"1"},
-        "tolerance": {"n":"0","d":"1"}, "policy": "inclusive", "mode": "newton"
+fn decode_bits(bits: &str) -> Result<f64, Failure> {
+    if bits.len() != 16 || !bits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(invalid("invalid_config"));
+    }
+    u64::from_str_radix(bits, 16)
+        .map(f64::from_bits)
+        .map_err(|_| invalid("invalid_config"))
+}
+
+fn candidate(value: f64, site: OperationSite<'_>, meter: &WorkMeter) -> Result<Exact, Failure> {
+    // Charge inspection and decimal extraction even for zero and malformed inputs.
+    meter.charge(1).ok_or_else(|| site.limit())?;
+    convert_f64(value, meter).map_err(|kind| {
+        if kind == "resource_limit" {
+            Failure::Eval(site.limit())
+        } else {
+            Failure::Invalid(kind, Some(site.node))
+        }
     })
 }
 
-fn solve_fixture(request: Value) -> Value {
-    response(serde_json::from_value(request).unwrap())
+impl Amount {
+    fn read(&self, site: OperationSite<'_>, meter: &WorkMeter) -> Result<Exact, Failure> {
+        match self {
+            Self::F64 { bits } => candidate(decode_bits(bits)?, site, meter),
+            Self::Ratio(ratio) => Exact::from_ratio(ratio, meter).map_err(|error| match error {
+                NumberError::Limit => Failure::Eval(site.limit()),
+                NumberError::Invalid => Failure::Invalid("invalid_scalar", Some(site.node)),
+            }),
+        }
+    }
 }
 
-#[test]
-fn exact_solver_ordered_sum_replays_negative_zero() {
-    let result = solve_fixture(fixture());
-    assert_eq!(result["error"], Value::Null);
-    assert_eq!(
-        result["result"],
-        json!({
-            "bits": "8000000000000000", "coordinate":{"n":"0","d":"1"},
-            "residual":{"n":"0","d":"1"}
+impl Solver<'_, '_> {
+    fn site(&self, node: NodeId) -> OperationSite<'_> {
+        OperationSite {
+            node,
+            meter: Some(&self.meter),
+        }
+    }
+
+    fn preflight(&self) -> Result<Problem, Failure> {
+        if self.outputs.is_empty() || self.axes.is_empty() || self.config.max_trials == 0 {
+            return Err(invalid("invalid_config"));
+        }
+        let graph = &self.runtime.graph.data;
+        for &id in self.outputs {
+            self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
+            if !graph.nodes.contains_key(&id) {
+                return Err(Failure::Invalid("node_not_found", Some(id)));
+            }
+        }
+        let mut seen = HashSet::new();
+        for &id in self.axes {
+            self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
+            if !matches!(graph.nodes.get(&id).map(|node| &node.op), Some(Op::Input)) {
+                return Err(Failure::Invalid("invalid_axis", Some(id)));
+            }
+            if !seen.insert(id) {
+                return Err(Failure::Invalid("duplicate_axis", Some(id)));
+            }
+        }
+
+        let site = self.site(self.outputs[0]);
+        let target = self.config.target.read(site, &self.meter)?;
+        let tolerance = self.config.tolerance.read(site, &self.meter)?;
+        if tolerance.lt(&Exact::zero(), site)? {
+            return Err(invalid("invalid_config"));
+        }
+        let normalize = |value| candidate(value, site, &self.meter);
+        let lower = self.config.lower.map(normalize).transpose()?;
+        let upper = self.config.upper.map(normalize).transpose()?;
+        if let (Some(lower), Some(upper)) = (&lower, &upper) {
+            if lower.gt(upper, site)? {
+                return Err(invalid("invalid_config"));
+            }
+        }
+        if matches!(self.config.mode, Mode::Bisection) && (lower.is_none() || upper.is_none()) {
+            return Err(invalid("invalid_config"));
+        }
+        let problem = Problem {
+            target,
+            tolerance,
+            lower,
+            upper,
+        };
+        if !self.config.seed.is_finite() {
+            return Err(Failure::Invalid("nonfinite_input", Some(site.node)));
+        }
+        Ok(problem)
+    }
+
+    fn trial_runtime(&self, coordinate: &Exact) -> Result<ExactRuntime<'_>, Failure> {
+        // Charge every clone before allocating a trial snapshot.
+        for (&id, value) in &self.runtime.inputs {
+            self.meter
+                .charge_estimate(value.bits())
+                .ok_or_else(|| self.site(id).limit())?;
+        }
+        for &id in self.axes {
+            self.meter
+                .charge_estimate(coordinate.bits())
+                .ok_or_else(|| self.site(id).limit())?;
+        }
+        Ok(ExactRuntime {
+            graph: self.runtime.graph,
+            status: self.runtime.status,
+            limits: self.runtime.limits,
+            inputs: self
+                .runtime
+                .inputs
+                .iter()
+                .map(|(&id, value)| (id, value.clone()))
+                .chain(self.axes.iter().map(|&id| (id, coordinate.clone())))
+                .collect(),
         })
-    );
-    assert_eq!(result["replays"], 1);
+    }
+
+    fn evaluate(&self, value: f64, problem: &Problem) -> Result<Trial, Failure> {
+        let site = self.site(self.outputs[0]);
+        let coordinate = candidate(value, site, &self.meter)?;
+        if let Some(lower) = &problem.lower {
+            if coordinate.lt(lower, site)? {
+                return Err(invalid("invalid_config"));
+            }
+        }
+        if let Some(upper) = &problem.upper {
+            if coordinate.gt(upper, site)? {
+                return Err(invalid("invalid_config"));
+            }
+        }
+        let snapshot = self.trial_runtime(&coordinate)?;
+        let mut point = Runtime::with_inputs(
+            &snapshot.graph.data,
+            snapshot.status,
+            snapshot.inputs,
+            &self.meter,
+        );
+        let mut sum = Exact::zero();
+        for &output in self.outputs {
+            sum = sum.add(&point.resolve(output)?, self.site(output))?;
+        }
+        let residual = sum.sub(&problem.target, site)?;
+        let sign = residual
+            .compare(&Exact::zero(), site)?
+            .expect("exact numbers are ordered");
+        let magnitude;
+        let absolute = if sign.is_lt() {
+            magnitude = residual.neg(site)?;
+            &magnitude
+        } else {
+            &residual
+        };
+        let comparison = absolute
+            .compare(&problem.tolerance, site)?
+            .expect("exact numbers are ordered");
+        let accepted = match self.config.policy {
+            Policy::Strict => comparison.is_lt(),
+            Policy::Inclusive => comparison.is_le(),
+        };
+        Ok(Trial {
+            bits: value.to_bits(),
+            coordinate,
+            residual,
+            sign,
+            accepted,
+        })
+    }
+
+    fn trial(&mut self, value: f64, problem: &Problem) -> Result<Trial, Failure> {
+        if self.stats.trials >= self.config.max_trials {
+            return Err(invalid("iteration_limit"));
+        }
+        self.stats.trials += 1;
+        self.evaluate(value, problem)
+    }
+
+    fn replay(&mut self, trial: Trial, problem: &Problem) -> Result<Trial, Failure> {
+        self.stats.work_before_replay = Some(self.meter.spent());
+        self.stats.replays = 1;
+        let replay = self.evaluate(trial.candidate(), problem)?;
+        if !replay.accepted {
+            return Err(invalid("replay_mismatch"));
+        }
+        // Reserve output copying/serialization work before returning it.
+        self.meter
+            .charge_estimate(replay.coordinate.bits())
+            .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+        self.meter
+            .charge_estimate(replay.residual.bits())
+            .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+        Ok(replay)
+    }
+
+    fn newton_proposal(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
+        let snapshot = self.trial_runtime(&trial.coordinate)?;
+        // Directional traversal owns a second snapshot copy.
+        for (&id, value) in &snapshot.inputs {
+            self.meter
+                .charge_estimate(value.bits())
+                .ok_or_else(|| self.site(id).limit())?;
+        }
+        let reply = directional::query_batch_with_meter(
+            &snapshot,
+            self.outputs,
+            &[self.axes],
+            DirectionalMode::Planning,
+            false,
+            true,
+            &self.meter,
+        );
+        let results = match reply.result {
+            Ok(results) => results,
+            Err(QueryError::ShapeResourceLimit) => {
+                return Err(self.site(self.outputs[0]).limit().into())
+            }
+            Err(QueryError::Point(error)) => return Err(error.into()),
+            Err(QueryError::Direction(
+                DirectionError::UnresolvedSide { .. } | DirectionError::UnresolvedLimit { .. },
+            )) => return Ok(None),
+            Err(QueryError::Direction(error)) => return Err(Failure::Direction(error)),
+        };
+        let [group] = results.as_slice() else {
+            unreachable!("one requested axis group");
+        };
+        assert_eq!(group.len(), self.outputs.len());
+        let mut slope = Exact::zero();
+        for (&output, cell) in self.outputs.iter().zip(group) {
+            let Some(tangent) = &cell.tangent else {
+                return Ok(None);
+            };
+            slope = slope.add(tangent, self.site(output))?;
+        }
+        let site = self.site(self.outputs[0]);
+        if slope.eqv(&Exact::zero(), site)? {
+            return Ok(None);
+        }
+        let delta = trial.residual.quotient(&slope, site)?;
+        let delta = match delta.to_f64(&self.meter) {
+            Ok(delta) => delta,
+            Err("float_overflow") => return Ok(None),
+            Err(_) => return Err(site.limit().into()),
+        };
+        let mut next = trial.candidate() - delta;
+        if !next.is_finite() {
+            return Ok(None);
+        }
+        if let Some(lower) = self.config.lower {
+            next = next.max(lower);
+        }
+        if let Some(upper) = self.config.upper {
+            next = next.min(upper);
+        }
+        Ok(Some(next))
+    }
+
+    fn run(&mut self) -> Result<Trial, Failure> {
+        let problem = self.preflight()?;
+        if matches!(self.config.mode, Mode::Bisection) {
+            return self.configured_bracket(&problem, "no_bracket");
+        }
+
+        let mut value = self.config.seed;
+        let mut previous: Option<Trial> = None;
+        loop {
+            self.meter
+                .charge(1)
+                .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+            // Shortest round-trip coordinates are injective for nonzero finite
+            // binary64. The two signed zeros share a coordinate.
+            let identity = if value == 0.0 { 0 } else { value.to_bits() };
+            if !self.visited.insert(identity) {
+                return self.configured_bracket(&problem, "no_progress");
+            }
+
+            let trial = self.trial(value, &problem)?;
+            if trial.accepted {
+                return self.replay(trial, &problem);
+            }
+            if let Some(prior) = previous {
+                if opposite(&prior, &trial) {
+                    return self.bisect(prior, trial, &problem);
+                }
+            }
+            let Some(proposal) = self.newton_proposal(&trial)? else {
+                return self.configured_bracket(&problem, "no_progress");
+            };
+            previous = Some(trial);
+            value = proposal;
+        }
+    }
+
+    fn configured_bracket(
+        &mut self,
+        problem: &Problem,
+        error: &'static str,
+    ) -> Result<Trial, Failure> {
+        let (Some(lower), Some(upper)) = (self.config.lower, self.config.upper) else {
+            return Err(invalid(error));
+        };
+        let low = self.trial(lower, problem)?;
+        if low.accepted {
+            return self.replay(low, problem);
+        }
+        if low.candidate() == upper {
+            return Err(invalid(error));
+        }
+        let high = self.trial(upper, problem)?;
+        if high.accepted {
+            return self.replay(high, problem);
+        }
+        if !opposite(&low, &high) {
+            return Err(invalid("no_bracket"));
+        }
+        self.bisect(low, high, problem)
+    }
+
+    fn bisect(
+        &mut self,
+        mut low: Trial,
+        mut high: Trial,
+        problem: &Problem,
+    ) -> Result<Trial, Failure> {
+        if low
+            .coordinate
+            .gt(&high.coordinate, self.site(self.outputs[0]))?
+        {
+            std::mem::swap(&mut low, &mut high);
+        }
+        loop {
+            self.meter
+                .charge(1)
+                .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+            let lower = low.candidate();
+            let upper = high.candidate();
+            let adjacent = lower.next_up();
+            if adjacent >= upper {
+                for endpoint in [&low, &high] {
+                    for value in [&endpoint.coordinate, &endpoint.residual] {
+                        self.meter
+                            .charge_estimate(value.bits())
+                            .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+                    }
+                }
+                return Err(Failure::BracketExhausted(Box::new([low, high])));
+            }
+            let midpoint = lower.midpoint(upper);
+            let value = if midpoint > lower && midpoint < upper {
+                midpoint
+            } else {
+                adjacent
+            };
+            let trial = self.trial(value, problem)?;
+            if trial.accepted {
+                return self.replay(trial, problem);
+            }
+            if trial.sign == low.sign {
+                low = trial;
+            } else if trial.sign == high.sign {
+                high = trial;
+            } else {
+                // Strict zero tolerance refuses even an exactly zero residual;
+                // leave the proved opposite-sign bracket intact.
+                return Err(invalid("no_progress"));
+            }
+        }
+    }
 }
 
-#[test]
-fn exact_solver_rejects_duplicate_axes_before_trials() {
-    let mut request = fixture();
-    request["axes"] = json!([0, 0]);
-    let result = solve_fixture(request);
-    assert_eq!(result["error"]["kind"], "duplicate_axis");
-    assert_eq!(result["trials"], 0);
-}
-
-#[test]
-fn exact_solver_charges_replay_to_the_same_ledger() {
-    let mut request = fixture();
-    let sufficient = solve_fixture(request.clone());
-    assert_eq!(sufficient["error"], Value::Null);
-    request["work"] = sufficient["work_before_replay"].clone();
-    let limited = solve_fixture(request);
-    assert_eq!(limited["error"]["kind"], "resource_limit");
-    assert_eq!(limited["trials"], 1);
-    assert_eq!(limited["replays"], 1);
-}
-
-#[test]
-fn exact_solver_tolerance_boundary_is_explicit() {
-    let mut request = fixture();
-    request["target"]["n"] = json!("0");
-    request["tolerance"]["n"] = json!("1");
-    let inclusive = solve_fixture(request.clone());
-    assert_eq!(inclusive["result"]["residual"], json!({"n":"1","d":"1"}));
-    request["policy"] = json!("strict");
-    assert_eq!(solve_fixture(request)["error"]["kind"], "no_progress");
+fn opposite(a: &Trial, b: &Trial) -> bool {
+    matches!(
+        (a.sign, b.sign),
+        (Ordering::Less, Ordering::Greater) | (Ordering::Greater, Ordering::Less)
+    )
 }

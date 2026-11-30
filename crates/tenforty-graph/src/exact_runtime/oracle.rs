@@ -132,7 +132,7 @@ fn load(graph: &Value, limits: ExactLimits) -> Result<ExactGraph, Value> {
     })
 }
 
-fn eval_error(err: EvalError) -> Value {
+pub(super) fn eval_error(err: EvalError) -> Value {
     let (kind, node, name) = match err {
         EvalError::InputNotSet(name) => ("unknown_input", None, Some(name)),
         EvalError::NonFiniteInput { name, .. } => ("nonfinite_input", None, Some(name)),
