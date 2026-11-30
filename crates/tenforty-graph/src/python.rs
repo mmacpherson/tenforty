@@ -12,7 +12,7 @@ use crate::fact::{ComparisonOp, FactSpec, FactUnit};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver, viz};
 
-#[pyclass]
+#[pyclass(from_py_object)]
 #[derive(Clone)]
 pub struct FilingStatus(RsFilingStatus);
 
@@ -98,6 +98,11 @@ pub struct Graph {
     inner: Arc<RsGraph>,
 }
 
+type ScenarioColumns = (
+    Vec<String>,
+    HashMap<String, Vec<f64>>,
+    HashMap<String, Vec<f64>>,
+);
 type ScenarioInputs = Result<HashMap<String, f64>, EvalError>;
 type ScenarioRow = (usize, RsFilingStatus, ScenarioInputs);
 type ColumnValue = Result<Option<f64>, EvalError>;
@@ -295,11 +300,7 @@ impl Graph {
         scenarios: Vec<ScenarioRow>,
         input_names: &[&String],
         outputs: &[String],
-    ) -> PyResult<(
-        Vec<String>,
-        HashMap<String, Vec<f64>>,
-        HashMap<String, Vec<f64>>,
-    )> {
+    ) -> PyResult<ScenarioColumns> {
         let results = {
             let row_count = scenarios.len();
             let evaluated = self
@@ -425,11 +426,7 @@ impl Graph {
         inputs: Bound<'_, PyDict>,
         statuses: Vec<String>,
         outputs: Vec<String>,
-    ) -> PyResult<(
-        Vec<String>,
-        HashMap<String, Vec<f64>>,
-        HashMap<String, Vec<f64>>,
-    )> {
+    ) -> PyResult<ScenarioColumns> {
         // Extract inputs dict to HashMap
         let inputs = self.read_input_columns(inputs)?;
 
@@ -486,11 +483,7 @@ impl Graph {
         inputs: Bound<'_, PyDict>,
         statuses: Vec<String>,
         outputs: Vec<String>,
-    ) -> PyResult<(
-        Vec<String>,
-        HashMap<String, Vec<f64>>,
-        HashMap<String, Vec<f64>>,
-    )> {
+    ) -> PyResult<ScenarioColumns> {
         let n = statuses.len();
 
         // Extract and validate inputs

@@ -447,17 +447,19 @@ fn run_case(case: &Case) {
             for direction in [-1.0, 1.0] {
                 let mut probe = Runtime::new(&graph, case.status);
                 for (&id, &value) in &inputs {
-                    probe.set_by_id(id, value);
+                    probe.set_by_id(id, value).unwrap();
                 }
                 let mut multiplicities = BTreeMap::<u32, usize>::new();
                 for &id in &g.inputs {
                     *multiplicities.entry(id).or_default() += 1;
                 }
                 for (id, count) in multiplicities {
-                    probe.set_by_id(
-                        id,
-                        inputs.get(&id).copied().unwrap_or(0.0) + direction * h * count as f64,
-                    );
+                    probe
+                        .set_by_id(
+                            id,
+                            inputs.get(&id).copied().unwrap_or(0.0) + direction * h * count as f64,
+                        )
+                        .unwrap();
                 }
                 values.push(probe.eval_node(output).unwrap());
             }
