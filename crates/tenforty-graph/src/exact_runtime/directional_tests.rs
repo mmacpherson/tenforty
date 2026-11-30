@@ -179,3 +179,29 @@ fn signed_raw_bracket_threshold_can_jump_at_the_origin() {
     assert_eq!(result["kind"], "unresolved_side");
     assert_eq!(result["node"], 4);
 }
+
+#[test]
+fn raw_brackets_keep_sequential_threshold_selection() {
+    let bracket = |income| json!({"type":"bracket_tax","income":income,"table":"raw"});
+    let ops = [
+        json!({"type":"input"}),
+        lit(10),
+        bin("add", 0, 1),
+        bracket(2),
+    ];
+    for (second_threshold, expected_limit) in [(5, json!({"n":"3","d":"2"})), (10, integer(1))] {
+        let table = crate::graph::ByStatus::uniform(json!([
+            {"threshold":integer(10),"rate":{"n":"1","d":"10"}},
+            {"threshold":integer(second_threshold),"rate":{"n":"1","d":"5"}},
+            {"threshold":null,"rate":{"n":"3","d":"10"}}
+        ]));
+        let result =
+            query_with_tables(&ops, "true", None, false, json!({"raw":{"brackets":table}}));
+        // At 10 the first band contributes 1. Immediately above 10,
+        // the second band contributes (threshold - 10) / 5 and the
+        // final band contributes (10 - threshold) * 3/10 to the limit.
+        assert_eq!(result["point"], integer(1));
+        assert_eq!(result["limit"], expected_limit);
+        assert_eq!(result["tangent"], json!({"n":"3","d":"10"}));
+    }
+}
