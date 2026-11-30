@@ -80,7 +80,9 @@ session cannot contribute cached partial progress to a retry.
 
 A lazy conditional or status branch resolves only the selected value. Active
 domain errors remain typed. Exhaustion reports `ResourceLimit(node)` at the
-request or arithmetic operation that could not continue. Exact evaluation
+request or arithmetic operation that could not continue. A depleted meter
+can refuse the divisor comparison before it can report division by zero.
+Exact evaluation
 does not reduce precision on resource failure.
 
 ## Verification and measurement
