@@ -52,16 +52,19 @@ fn run_request(request: Request) -> Result<Outcome, Failure> {
             graph.data.nodes.get(&node).map(|node| &node.op),
             Some(Op::Input)
         ) {
-            return Err(Failure::Invalid("invalid_axis", Some(node)));
+            return Err(Failure::Invalid("invalid_axis", Some(node))
+                .at_stage(crate::structured_error::ErrorStage::Prepare));
         }
         let meter = WorkMeter::new(limits, limits.set_work);
-        let normalized = Amount::Ratio(value).read(
-            OperationSite {
-                node,
-                meter: Some(&meter),
-            },
-            &meter,
-        )?;
+        let normalized = Amount::Ratio(value)
+            .read(
+                OperationSite {
+                    node,
+                    meter: Some(&meter),
+                },
+                &meter,
+            )
+            .map_err(|error| error.at_stage(crate::structured_error::ErrorStage::Prepare))?;
         runtime.inputs.insert(node, normalized);
     }
     let config = Config {
