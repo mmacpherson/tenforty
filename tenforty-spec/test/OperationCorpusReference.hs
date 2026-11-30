@@ -1,6 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 
-module OperationCorpusReference (checkCorpus) where
+module OperationCorpusReference (checkCorpus, Graph (..), Node (..), Op (..), jet, rawJet) where
 
 import Control.Monad (forM, unless)
 import Data.Aeson (FromJSON (parseJSON), Value (..), eitherDecode, withArray, withObject, (.:), (.:?))
