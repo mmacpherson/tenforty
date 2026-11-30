@@ -265,3 +265,47 @@ def test_raw_wide_invariant_comparison_is_json_safe():
     with pytest.raises(ValueError) as failure:
         runtime.check_invariants(["wide"])
     assert failure.value.details == {"left": str(2**53 + 3), "right": 0, "op": "le"}
+
+
+def test_wide_invariant_facade_restores_integer_details_and_cause(monkeypatch):
+    """Keep the public invariant error contract for wide raw comparison details."""
+    from types import SimpleNamespace
+
+    from tenforty.backends import graph
+
+    raw = ValueError("wide comparison")
+    raw.code = "invariant_failed"
+    raw.identifier = "wide"
+    raw.details = {"left": "9007199254740995", "right": "-9007199254740995", "op": "le"}
+
+    class Runtime:
+        def check_invariants(self, ids):
+            assert ids == ["wide"]
+            raise raw
+
+    form = {
+        "facts": [],
+        "invariants": [
+            {"id": "wide", "statuses": ["single"], "message": "guard failed"}
+        ],
+    }
+    monkeypatch.setattr(graph, "_form_for", lambda state, year: form)
+    monkeypatch.setattr(graph, "concept_fields", lambda year: {})
+    monkeypatch.setattr(graph, "_input_runtime", lambda tax_input: (Runtime(), None))
+    tax_input = SimpleNamespace(
+        state=None,
+        year=SimpleNamespace(value=2025),
+        filing_status=SimpleNamespace(value="single"),
+    )
+    with pytest.raises(UnsupportedInputError) as failure:
+        graph._require_declared_invariants(tax_input)
+    assert failure.value.code == "invariant_failed"
+    assert failure.value.identifier == "wide"
+    assert failure.value.details == {
+        "left": 9007199254740995,
+        "right": -9007199254740995,
+        "op": "le",
+    }
+    assert type(failure.value.details["left"]) is int
+    assert type(failure.value.details["right"]) is int
+    assert failure.value.__cause__ is raw
