@@ -136,7 +136,11 @@ def test_compiled_form_graphs_policy_and_integrity() -> None:
 
 def test_resolved_tax_graph_integrity() -> None:
     """The resolved per-year graph (us_tax_graph_<year>) has no imports, no dangling edges."""
-    paths = sorted(glob.glob(os.path.join(_forms_dir(), "us_tax_graph_*.json")))
+    paths = sorted(
+        path
+        for path in glob.glob(os.path.join(_forms_dir(), "us_tax_graph_*.json"))
+        if not path.endswith(".manifest.json")
+    )
     assert paths, "Expected resolved per-year graphs (us_tax_graph_<year>.json)"
 
     for path in paths:
