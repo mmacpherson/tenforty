@@ -184,10 +184,18 @@ fn exact_solver_charges_replay_to_the_same_ledger() {
     let sufficient = solve_fixture(request.clone());
     assert_eq!(sufficient["error"], Value::Null);
     request["work"] = sufficient["work_before_replay"].clone();
-    let limited = solve_fixture(request);
+    let limited = solve_fixture(request.clone());
     assert_eq!(limited["error"]["kind"], "resource_limit");
     assert_eq!(limited["trials"], 1);
     assert_eq!(limited["replays"], 1);
+
+    // After the accepted trial, enough work for output serialization alone
+    // still cannot replace an actual fresh evaluation.
+    // Each 0/1 output has one value bit and costs 8×(1+1)×(1+1)^2.
+    request["work"] = json!(sufficient["work_before_replay"].as_u64().unwrap() + 128);
+    let serialization_only = solve_fixture(request);
+    assert_eq!(serialization_only["error"]["kind"], "resource_limit");
+    assert_eq!(serialization_only["replays"], 1);
 }
 
 #[test]
