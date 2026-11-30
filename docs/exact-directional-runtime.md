@@ -5,7 +5,7 @@ positive scalar tends to zero. Repeating an ID increases its increment.
 For each requested output the runtime computes its point value, its exact
 right limit, and the derivative relative to that limit when the derivative is
 known. The point and limit can differ at a jump. A tangent-only query can
-share reverse work on strictly smooth paths.
+use reverse accumulation on strictly smooth paths.
 
 The planning tangent propagates surrogate motions anchored at the true
 right limits. For example, a tax-table quantizer passes the input's planning
