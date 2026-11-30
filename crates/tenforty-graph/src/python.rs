@@ -795,6 +795,9 @@ mod structured_error_qa {
         };
         error.node = node;
         error.operand = operand;
+        if kind == ErrorKind::InvariantFailed {
+            error.set_invariant_comparison(9_007_199_254_740_993, 9_007_199_254_740_992, "<=");
+        }
         Err(to_py_err(py, &error)?)
     }
 

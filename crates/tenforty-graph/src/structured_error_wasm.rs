@@ -12,7 +12,15 @@ fn to_js(value: &Value, freeze: bool) -> Result<JsValue, JsValue> {
     Ok(match value {
         Value::Null => JsValue::NULL,
         Value::Bool(value) => JsValue::from_bool(*value),
-        Value::Number(value) => JsValue::from_f64(value.as_f64().expect("finite JSON number")),
+        Value::Number(value) => {
+            let value = value.as_f64().expect("finite JSON number");
+            if value.abs() > 9_007_199_254_740_991.0 {
+                return Err(JsValue::from_str(
+                    "wide detail numbers must use decimal strings",
+                ));
+            }
+            JsValue::from_f64(value)
+        }
         Value::String(value) => JsValue::from_str(value),
         Value::Array(values) => {
             let array = Array::new();
@@ -130,6 +138,9 @@ pub fn qa_structured_error(
     };
     error.node = node;
     error.operand = operand;
+    if kind == ErrorKind::InvariantFailed {
+        error.set_invariant_comparison(9_007_199_254_740_993, 9_007_199_254_740_992, "<=");
+    }
     if kind == ErrorKind::BracketExhausted {
         error.details.insert("endpoints".into(), json!([
             {"bits":"3fefffffffffffff","coordinate":{"n":"9999999999999999","d":"10000000000000000"},"residual":{"n":"-1","d":"2"}},

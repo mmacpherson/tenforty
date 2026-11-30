@@ -58,9 +58,15 @@ def _freeze(value):
         return MappingProxyType({key: _freeze(item) for key, item in value.items()})
     if isinstance(value, (list, tuple)):
         return tuple(_freeze(item) for item in value)
-    if value is None or isinstance(value, (str, bool, int)):
+    if value is None or isinstance(value, (str, bool)):
+        return value
+    if isinstance(value, int):
+        if abs(value) > (1 << 53) - 1:
+            raise TypeError("wide error detail integers must use decimal strings")
         return value
     if isinstance(value, float) and math.isfinite(value):
+        if abs(value) > (1 << 53) - 1:
+            raise TypeError("wide error detail numbers must use decimal strings")
         return value
     raise TypeError("error details must contain JSON-safe values")
 

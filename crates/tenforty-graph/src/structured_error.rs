@@ -132,6 +132,13 @@ impl StructuredError {
             "details": self.details, "message": self.message,
         })
     }
+    /// Preserve i128 comparisons on every consumer, including JavaScript.
+    pub(crate) fn set_invariant_comparison(&mut self, left: i128, right: i128, op: &str) {
+        self.details.insert("left".into(), json!(left.to_string()));
+        self.details
+            .insert("right".into(), json!(right.to_string()));
+        self.details.insert("op".into(), json!(op));
+    }
     pub(crate) fn shape_limit() -> Self {
         Self::new(
             ErrorKind::ResourceLimit,
