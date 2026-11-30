@@ -749,12 +749,6 @@ impl<S: Scalar> Certified<S> for PhaseOut<'_, S> {
             return Ok(Germ::constant(self.base.clone()));
         }
         if income.limit.eqv(threshold, site)? && income.motion == Motion::Unknown {
-            if self.base.lt(&S::zero(), site)? {
-                return Err(DirectionError::UnresolvedSide {
-                    node: site.node,
-                    operand: self.agi,
-                });
-            }
             if self.rate.eqv(&S::zero(), site)? {
                 return Ok(Germ::constant(self.base.clone()));
             }

@@ -420,3 +420,14 @@ def test_signed_zero_bounds_do_not_invent_opposite_sign_bracket(tmp_path):
     assert newton["result"] is None and newton["error"]["kind"] == "no_progress", newton
     assert bisection["error"]["kind"] != "bracket_exhausted"
     assert newton["error"]["kind"] != "bracket_exhausted"
+
+
+def test_solver_refuses_negative_phase_out_base_before_trials(tmp_path):
+    """The solver shares the PhaseOut load domain, even for an unused node."""
+    from .fixtures.directional_witnesses import invalid_phase_out_witness
+
+    graph, node = invalid_phase_out_witness()
+    (result,) = invoke([request(graph=graph)], tmp_path)
+    assert result["result"] is None
+    assert result["error"] == {"kind": "invalid_phase_out", "node": node}
+    assert result["trials"] == 0

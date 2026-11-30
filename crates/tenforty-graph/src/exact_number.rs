@@ -115,6 +115,10 @@ impl Exact {
         }
     }
 
+    pub fn is_negative(&self) -> bool {
+        self.0.numer().sign() == num_bigint::Sign::Minus
+    }
+
     pub fn valid_quantizer_step(&self) -> bool {
         self.0.is_integer() && self.0.numer().sign() == num_bigint::Sign::Plus
     }

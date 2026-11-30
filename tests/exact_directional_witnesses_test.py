@@ -96,23 +96,17 @@ def test_unresolved_probe_candidates_are_inactive_in_point_values():
             assert result.value == t
 
 
-def test_negative_base_phase_out_and_bracket_sides():
-    """Verify signed-base jumps and progressive bracket arithmetic."""
+def test_phase_out_and_bracket_sides_and_floor_jump():
+    """Verify the nonnegative phase-out and a signed floor jump."""
     from .fixtures.directional_witnesses import piecewise_witnesses
 
     graph, cases = piecewise_witnesses()
     for name, output, (point, limit, tangent, _) in cases:
         for t in (Fraction(0), Fraction(1, 4)):
             expected = point if t == 0 else limit + tangent * t
-            if name.startswith("negative-base-"):
-                agi = 4 + t if name.endswith("above") else 4 - t
-                actual = (
-                    Fraction(-2) if agi <= 4 else max(Fraction(0), -2 - (agi - 4) / 2)
-                )
-            else:
-                actual = evaluate(
-                    {**graph, "outputs": [output]},
-                    "single",
-                    [{"name": "n0", "value": ratio(t)}],
-                ).value
+            actual = evaluate(
+                {**graph, "outputs": [output]},
+                "single",
+                [{"name": "n0", "value": ratio(t)}],
+            ).value
             assert actual == expected, (name, t)

@@ -181,9 +181,8 @@ def test_exact_to_binary64_overflow_midpoint():
         nearest_binary64_bits(Fraction(2**1024 - 2**970))
 
 
-@pytest.mark.parametrize(("income", "expected"), [(3, -2), (4, -2), (5, 0)])
-def test_negative_base_phase_out_respects_threshold(income, expected):
-    """The raw operation returns its base through the threshold, then clamps."""
+def test_negative_base_phase_out_is_rejected_by_reference():
+    """Reject a negative base even when the output does not reference it."""
     graph = {
         "nodes": {
             "0": {"id": 0, "name": "income", "op": {"type": "input"}},
@@ -200,7 +199,12 @@ def test_negative_base_phase_out_respects_threshold(income, expected):
             },
         },
         "inputs": [0],
-        "outputs": [1],
+        "outputs": [0],
     }
-    sets = [{"name": "income", "value": {"n": str(income), "d": "1"}}]
-    assert evaluate(graph, "single", sets).value == Fraction(expected)
+    with pytest.raises(OracleError) as failure:
+        evaluate(graph, "single", [])
+    assert (failure.value.stage, failure.value.kind, failure.value.node) == (
+        "load",
+        "invalid_phase_out",
+        1,
+    )
