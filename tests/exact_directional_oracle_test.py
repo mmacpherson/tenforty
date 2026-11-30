@@ -320,3 +320,33 @@ def test_repeated_seed_multiplicity_and_invalid_source(tmp_path):
     assert results["duplicate"]["tangent"] == ratio(2)
     assert not results["invalid"]["ok"], results["invalid"]
     assert results["invalid"]["kind"] == "invalid_seed", results["invalid"]
+
+
+def test_batch_groups_share_one_meter_and_results_are_atomic(tmp_path):
+    """Check output/group order, duplicate multiplicity and a total budget."""
+    graph, cases = witnesses()
+    outputs = [
+        0,
+        next(output for name, output, _ in cases if name == "large-cancellation"),
+        next(output for name, output, _ in cases if name == "square"),
+    ]
+    single = _request("single", graph, outputs[1], [0], "true")
+    batch = _request("batch", graph, outputs[1], [0], "true")
+    batch.pop("output")
+    batch.pop("group")
+    batch.update(action="directional_batch", outputs=outputs, groups=[[0], [0, 0]])
+    base = invoke([single, batch], tmp_path)
+    assert base["single"]["ok"] and base["batch"]["ok"], base
+    matrix = base["batch"]["results"]
+    assert len(matrix) == 2 and all(len(row) == 3 for row in matrix)
+    for row, tangents in zip(matrix, ((1, 1, 0), (2, 2, 0)), strict=True):
+        for result, tangent in zip(row, tangents, strict=True):
+            assert result["point"] == ratio(0)
+            assert result["limit"] == ratio(0)
+            assert result["tangent"] == ratio(tangent)
+    budget = base["single"]["trace"]["work"]
+    assert base["batch"]["trace"]["work"] > budget
+    tight = {**batch, "id": "tight-batch", "limits": {"eval_work": budget}}
+    result = invoke([tight], tmp_path)["tight-batch"]
+    assert not result["ok"] and result["kind"] == "resource_limit", result
+    assert "results" not in result
