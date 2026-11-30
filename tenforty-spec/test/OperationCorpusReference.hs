@@ -1,6 +1,6 @@
 {-# LANGUAGE LambdaCase #-}
 
-module OperationCorpusReference (checkCorpus, Graph (..), Node (..), Op (..), jet, rawJet) where
+module OperationCorpusReference (checkCorpus, checkCorpusQueries, Graph (..), Node (..), Op (..), jet, rawJet) where
 
 import Control.Monad (forM, unless)
 import Data.Aeson (FromJSON (parseJSON), Value (..), eitherDecode, withArray, withObject, (.:), (.:?))
@@ -8,6 +8,7 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Lazy qualified as BL
+import Data.List (elemIndex)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Ratio (denominator, (%))
@@ -285,10 +286,11 @@ jet g status inputs seeds planning active i
       Max a b -> binary max a b
       Min a b -> binary min a b
       Neg a -> unary jetNeg a
-      Floor a -> unary jetFloor a
+      Floor a -> jetFloor <$> jet g status inputs seeds False (Set.insert i active) a
       Quantize a step offset mode -> do
-        original@(_, dx) <- visit a
-        let shifted = jetAdd (jetMul original (constant (1 / step))) (constant (if mode == "round" then 1 % 2 else 0))
+        (_, dx) <- visit a
+        trueMotion <- jet g status inputs seeds False (Set.insert i active) a
+        let shifted = jetAdd (jetMul trueMotion (constant (1 / step))) (constant (if mode == "round" then 1 % 2 else 0))
             (band, _) = jetFloor shifted
         pure (step * band + offset, if planning then dx else 0)
       Bracket table a -> do
@@ -305,7 +307,7 @@ jet g status inputs seeds planning active i
           else do
             legal <- visit no
             probe <- visit cond
-            if planning && fst c == 0 && snd probe > 0
+            if planning && fst c == 0 && snd c == 0 && snd probe > 0
               then case visit yes of
                 Right candidate | fst candidate == fst legal -> pure candidate
                 Right _ -> pure legal
@@ -370,7 +372,25 @@ checkSmooth g status inputs output = withObject "gradient" $ \o -> do
     Nothing -> pure []
     Just value -> do
       want <- withObject "smooth true" (\v -> v .: "value" >>= scalar) value
-      pure (compareTangent "true" want)
+      bound <- maybe (pure 0) scalar =<< o .:? "fd_truncation_bound"
+      let h = 1 % 1024
+          move sign =
+            foldl
+              ( \acc (i, delta) -> do
+                  moved <- acc
+                  Node name _ <- maybe (Left (Error "eval" "node_not_found" (Just i) Nothing)) Right (Map.lookup i (nodes g))
+                  pure (Map.insertWith (+) name (sign * h * delta) moved)
+              )
+              (Right inputs)
+              (Map.toList seeds)
+          sample sign = do
+            shifted <- move sign
+            fst <$> eval g status shifted Set.empty Map.empty output
+          difference = (\plus minus -> (plus - minus) / (2 * h)) <$> sample 1 <*> sample (-1)
+          fdErrors = case difference of
+            Left err -> ["finite difference: " <> show err]
+            Right actual -> ["finite difference: expected " <> show want <> ", got " <> show actual | abs (actual - want) > bound]
+      pure (compareTangent "true" want <> fdErrors)
   planningWant <- withObject "planning" (\v -> v .: "value" >>= scalar) planning
   reverseWant <- o .: "reverse" >>= withObject "reverse" (\v -> v .: "value" >>= scalar)
   let reverseActual = snd <$> rawJet g status inputs seeds Set.empty output
@@ -438,12 +458,11 @@ rawJet g status inputs seeds active i
       Max a b -> binary (\x y -> if fst x >= fst y then x else y) a b
       Min a b -> binary (\x y -> if fst x <= fst y then x else y) a b
       Neg a -> unary jetNeg a
-      Floor a -> unary jetFloor a
+      Floor a -> unary (\(x, _) -> (fromInteger (floor x), 0)) a
       Quantize a step offset mode -> do
-        original@(_, dx) <- visit a
-        let shifted = jetAdd (jetMul original (constant (1 / step))) (constant (if mode == "round" then 1 % 2 else 0))
-            (band, _) = jetFloor shifted
-        pure (step * band + offset, dx)
+        (x, dx) <- visit a
+        let band = floor (x / step + if mode == "round" then 1 % 2 else 0)
+        pure (step * fromInteger band + offset, dx)
       Bracket table a -> do
         schedule <- maybe (Left (Error "directional" "table_not_found" Nothing (Just table))) Right (Map.lookup table (tables g) >>= Map.lookup status)
         unary (bracketRaw schedule) a
@@ -463,3 +482,115 @@ bracketRaw schedule (income, dx) = (bracketTax schedule income, slope schedule i
     slope [] _ = 0
     slope [(_, rate)] _ = rate
     slope ((upper, rate) : rest) x = if x <= upper then rate else slope rest x
+
+-- This resolver is deliberately scoped to the corpus probe query. Every request,
+-- including cache hits and failed speculative work, consumes budget and is traced.
+data ProbeState = ProbeState {remaining :: Maybe Int, requests :: [Int], probeCache :: Cache} deriving (Show)
+
+resolveProbe :: Graph -> Text -> Map.Map Text Rational -> Set.Set Int -> Int -> ProbeState -> (Either Error Rational, ProbeState)
+resolveProbe g status inputs active i state
+  | Just 0 <- remaining state = (Left (Error "directional" "resource_limit" Nothing Nothing), state)
+  | otherwise =
+      let next = state {remaining = subtract 1 <$> remaining state, requests = requests state <> [i]}
+       in case Map.lookup i (probeCache next) of
+            Just x -> (Right x, next)
+            Nothing
+              | Set.member i active -> (Left (Error "directional" "cycle" Nothing Nothing), next)
+              | otherwise -> case Map.lookup i (nodes g) of
+                  Nothing -> (Left (Error "directional" "node_not_found" (Just i) Nothing), next)
+                  Just (Node name op) -> save next name op
+  where
+    visit = resolveProbe g status inputs (Set.insert i active)
+    save current name op =
+      let (result, after) = run current name op
+       in (result, case result of Right x -> after {probeCache = Map.insert i x (probeCache after)}; Left _ -> after)
+    run current name = \case
+      Input -> (Right (Map.findWithDefault 0 name inputs), current)
+      Import -> (Right (Map.findWithDefault 0 name inputs), current)
+      Literal x -> (Right x, current)
+      Quantize a step offset mode ->
+        let (x, after) = visit a current
+         in (fmap (\v -> step * fromInteger (floor (v / step + if mode == "round" then 1 % 2 else 0)) + offset) x, after)
+      Bracket table a -> case Map.lookup table (tables g) >>= Map.lookup status of
+        Nothing -> (Left (Error "directional" "table_not_found" Nothing (Just table)), current)
+        Just schedule -> let (x, after) = visit a current in (bracketTax schedule <$> x, after)
+      _ -> (Left (Error "directional" "unsupported_probe_operation" (Just i) Nothing), current)
+
+runProbe :: Graph -> Text -> Map.Map Text Rational -> Map.Map Int Rational -> Int -> Maybe Int -> (Either Error (Text, Maybe Text), ProbeState)
+runProbe g status inputs seeds output budget =
+  let initial = ProbeState budget [] Map.empty
+   in case Map.lookup output (nodes g) of
+        Just (Node _ (Conditional cond yes no)) ->
+          let (condition, s1) = resolveProbe g status inputs Set.empty cond initial
+           in case condition of
+                Left err -> (Left err, s1)
+                Right x
+                  | x /= 0 -> (Left (Error "directional" "unexpected_probe_condition" (Just cond) Nothing), s1)
+                  | otherwise ->
+                      let (legal, s2) = resolveProbe g status inputs Set.empty no s1
+                       in case legal of
+                            Left err -> (Left err, s2)
+                            Right ordinary -> case jet g status inputs seeds True Set.empty cond of
+                              Left err -> (Left err, s2)
+                              Right (_, movement)
+                                | movement <= 0 -> (Left (Error "directional" "probe_not_triggered" (Just cond) Nothing), s2)
+                                | otherwise ->
+                                    let (candidate, s3) = resolveProbe g status inputs Set.empty yes s2
+                                     in case candidate of
+                                          Left err | kind err `elem` ["division_by_zero", "table_not_found"] -> (Right ("reject_domain_error", Just (kind err)), s3)
+                                          Left err -> (Left err, s3)
+                                          Right v -> (Right (if v == ordinary then "adopt" else "reject_unequal", Nothing), s3)
+        _ -> (Left (Error "directional" "unsupported_probe_root" (Just output) Nothing), initial)
+
+checkCorpusQueries :: FilePath -> IO [String]
+checkCorpusQueries path = do
+  bytes <- BL.readFile path
+  pure $ case eitherDecode bytes >>= parseEither (withObject "corpus" (\o -> (o .: "cases" :: Parser [Value]) >>= fmap concat . traverse checkCaseQueries)) of
+    Left err -> [err]
+    Right errors -> errors
+
+checkCaseQueries :: Value -> Parser [String]
+checkCaseQueries = withObject "case" $ \o -> do
+  ident <- o .: "id"
+  g <- o .: "graph" >>= parseGraph
+  status <- o .: "status"
+  sets <- o .: "sets" >>= parseSets
+  expected <- o .: "expected"
+  withObject
+    "expected"
+    ( \e -> do
+        queries <- e .:? "queries" .!= []
+        if null queries
+          then pure []
+          else do
+            inputValues <- either (fail . show) pure sets
+            output <- case outputs g of [i] -> pure i; _ -> fail "probe needs one output"
+            groups <- e .: "gradients"
+            group <- case groups of [v] -> withObject "gradient" (.: "inputs") v; _ -> fail "probe needs one gradient"
+            let seeds = Map.fromListWith (+) [(i, 1) | i <- group]
+            concat <$> traverse (checkQuery ident g status inputValues seeds output) queries
+    )
+    expected
+
+checkQuery :: Text -> Graph -> Text -> Map.Map Text Rational -> Map.Map Int Rational -> Int -> Value -> Parser [String]
+checkQuery ident g status inputs seeds output = withObject "query" $ \q -> do
+  query <- q .: "query" :: Parser Text
+  requirement <- q .: "requires" :: Parser Text
+  budget <- q .:? "budget"
+  (expectedOutcome, expectedKind) <- q .: "expected" >>= withObject "query expectation" (\e -> (,) <$> e .: "outcome" <*> e .: "error_kind")
+  unless (query == "speculative_planning" && requirement `elem` ["resolver_trace", "resource_budget"]) $ fail "unsupported corpus query"
+  let (actual, state) = runProbe g status inputs seeds output budget
+      candidate = case Map.lookup output (nodes g) of Just (Node _ (Conditional _ yes _)) -> Just yes; _ -> Nothing
+      (_, fullTrace) = runProbe g status inputs seeds output Nothing
+      probeBudgetResult = do
+        node <- candidate
+        prefix <- elemIndex node (requests fullTrace)
+        pure (fst (runProbe g status inputs seeds output (Just prefix)))
+      problem = case (expectedOutcome :: Text, actual) of
+        ("reject_domain_error", Right (actualOutcome, observedKind)) ->
+          ["domain rejection or candidate request mismatch" | actualOutcome /= "reject_domain_error" || observedKind /= Just expectedKind || maybe True (`notElem` requests state) candidate]
+        ("propagate_error", Left err) ->
+          ["wrong propagated error: " <> show err | kind err /= expectedKind]
+            <> ["resource error was swallowed during speculative work: " <> show probeBudgetResult | fmap (either kind (const "no error")) probeBudgetResult /= Just "resource_limit"]
+        _ -> ["unexpected probe outcome: " <> show actual]
+  pure [T.unpack ident <> ": " <> p | p <- problem]

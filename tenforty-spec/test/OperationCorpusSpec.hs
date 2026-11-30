@@ -24,7 +24,7 @@ spec = describe "shared operation corpus: exact Haskell reference" $ do
     fmap snd (rawJet graph "single" (Map.singleton "x" 0) (Map.singleton 0 (-1)) Set.empty 5) `shouldBe` Right (-1)
   it "uses true motion to select floor and quantizer bands" $ do
     let graph = Graph (Map.fromList [(0, Node "x" Input), (1, Node "q1" (Quantize 0 1 0 "floor")), (2, Node "q2" (Quantize 1 1 0 "floor")), (3, Node "floor" (Floor 1))]) [2] Map.empty
-        run i = jet graph "single" (Map.singleton "x" (1 % 4)) (Map.singleton 0 (-1)) True Set.empty i
+        run = jet graph "single" (Map.singleton "x" (1 % 4)) (Map.singleton 0 (-1)) True Set.empty
     run 2 `shouldBe` Right (0, -1)
     run 3 `shouldBe` Right (0, 0)
   it "does not adopt a planning probe against negative true condition motion" $ do
