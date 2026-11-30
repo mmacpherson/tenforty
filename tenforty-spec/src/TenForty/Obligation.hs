@@ -1,0 +1,98 @@
+module TenForty.Obligation
+  ( FactUnit (..),
+    unitName,
+    FactKind (..),
+    Absence (..),
+    Surface (..),
+    Fact (..),
+    Stub (..),
+    Rejection (..),
+    Planning (..),
+    IntegerQuantity (..),
+    Comparison (..),
+    Invariant (..),
+    Ignored (..),
+    Obligation (..),
+  )
+where
+
+import Data.Text (Text)
+import TenForty.Types
+
+data FactUnit u where
+  DollarsUnit :: FactUnit Dollars
+  CountUnit :: FactUnit Count
+  BoolUnit :: FactUnit Truth
+
+unitName :: FactUnit u -> Text
+unitName DollarsUnit = "Dollars"
+unitName CountUnit = "Count"
+unitName BoolUnit = "Bool"
+
+data FactKind = Bound Text | StateFact Text | RawFact
+  deriving stock (Eq, Show)
+
+data Absence
+  = ZeroIfAbsent
+  | Required
+  | Baseline Bool Text
+  | SilentBaseline Bool Text Text
+  deriving stock (Eq, Show)
+
+data Surface = Python | Browser | Raw
+  deriving stock (Eq, Show)
+
+data Fact = Fact
+  { factLine :: LineId,
+    factKind :: FactKind,
+    factUnit :: Text,
+    factSupply :: [Surface],
+    factPolicies :: [(FilingStatus, Absence)],
+    factWholeDollars :: Bool,
+    factSource :: Text,
+    factCompatibilitySelector :: Maybe LineId
+  }
+  deriving stock (Eq, Show)
+
+data Stub = Stub LineId Text Text
+  deriving stock (Eq, Show)
+
+data Rejection = WhenNonzero Text [Text] Text
+  deriving stock (Eq, Show)
+
+data Planning = PlanningNeedsOwner Text [FilingStatus] [Text] Text
+  deriving stock (Eq, Show)
+
+data IntegerQuantity
+  = IntegerLiteral Integer
+  | IntegerLine LineId
+  | IntegerSum [IntegerQuantity]
+  | IntegerDifference IntegerQuantity IntegerQuantity
+  deriving stock (Eq, Show)
+
+data Comparison = LessEqual IntegerQuantity IntegerQuantity | Less IntegerQuantity IntegerQuantity | Equal IntegerQuantity IntegerQuantity
+  deriving stock (Eq, Show)
+
+data Invariant = Require
+  { requireId :: Text,
+    requireStatuses :: [FilingStatus],
+    requirePresent :: [LineId],
+    requireTrue :: [LineId],
+    requirePredicates :: [Comparison],
+    requireMessage :: Text
+  }
+  deriving stock (Eq, Show)
+
+data Ignored = IgnoredByLaw Text Text [LineId]
+  deriving stock (Eq, Show)
+
+data Obligation
+  = DeclaredFact Fact
+  | DeclaredStub Stub
+  | DeclaredRejection Rejection
+  | DeclaredPlanning Planning
+  | DeclaredInvariant Invariant
+  | DeclaredIgnored Ignored
+  | PublicOutput Text LineId
+  | CompatibilityControl LineId
+  deriving stock (Eq, Show)
