@@ -61,9 +61,10 @@ def invoke(requests, tempdir):
         "--ignored",
         "--exact",
     ]
+    runtime_root = Path(os.environ.get("TENFORTY_EXACT_ORACLE_ROOT", ROOT))
     subprocess.run(
         command,
-        cwd=ROOT,
+        cwd=runtime_root,
         env=env,
         check=True,
         timeout=300,

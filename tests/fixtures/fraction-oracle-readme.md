@@ -31,7 +31,9 @@ TENFORTY_RUN_EXACT_ORACLE=1 uv run pytest tests/exact_fraction_oracle_test.py -q
 The bridge invokes `cargo test -p tenforty-graph --lib
 exact_runtime::oracle::jsonl -- --ignored --exact` and exchanges separate
 request/response JSONL files via `TENFORTY_EXACT_ORACLE_IN` and
-`TENFORTY_EXACT_ORACLE_OUT`. Each input carries an ID and each output must
+`TENFORTY_EXACT_ORACLE_OUT`. Set `TENFORTY_EXACT_ORACLE_ROOT` to the runtime checkout to test a separate
+worktree without modifying it; the default is this checkout. Each input carries
+an ID and each output must
 return exactly one matching ID. The tests cover corpus values, error identities,
 cache and request laziness, exact graph serialization, binary64 decimal ingress,
 threshold branches, signed quantizer boundaries, and bounded load/set/eval
