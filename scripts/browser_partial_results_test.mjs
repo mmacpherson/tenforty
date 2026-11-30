@@ -57,7 +57,7 @@ function element(id) {
   if (!elements.has(id)) elements.set(id, { textContent: "old", hidden: false, attrs: {}, children: ["old"], classList: { add() {}, remove() {}, toggle() {} }, setAttribute(k, v) { this.attrs[k] = v; }, closest() { return this; }, replaceChildren(...nodes) { this.children = nodes; } });
   return elements.get(id);
 }
-let analysisMode = "good", curveFailure = null, graphPromise = null, renderedPoints = [];
+let analysisMode = "good", gradientCode = "unresolved_side", curveFailure = null, graphPromise = null, renderedPoints = [];
 const ctx = vm.createContext({
   contract: { state_slopes: { summary: "State slope withheld by scope." } },
   byId: element,
@@ -68,7 +68,7 @@ const ctx = vm.createContext({
   graphlib: {}, performance: { now: () => 0 }, updateAddressBar() {},
   analyzeScenario() {
     if (analysisMode === "point-error") throw new Error("point failed");
-    if (analysisMode === "gradient-error") return { results: { total_tax: 123 }, gradients: null, gradientError: Object.assign(new Error("refused"), { code: "unresolved_side" }) };
+    if (analysisMode === "gradient-error") return { results: { total_tax: 123 }, gradients: null, gradientError: Object.assign(new Error("refused"), { code: gradientCode }) };
     return { results: { total_tax: analysisMode === "newer" ? 456 : 123 }, gradients: { w2_income: { federal: 0.1, state: 0.05, total: 0.15 } }, gradientError: null };
   },
   sweepScenario() { if (curveFailure) throw curveFailure; return [{ input: 0, total: 0 }, { input: 1, total: 1 }]; },
@@ -88,14 +88,24 @@ await vm.runInContext("calculate()", ctx);
 assert.equal(element("total-tax").textContent, "123");
 assert.match(element("derivative-interpretation").textContent, /unavailable/i);
 assert.equal(element("next-dollar-total").textContent, "—");
+assert.equal(element("next-dollar-cents").textContent, "unavailable");
 assert.deepEqual(element("sensitivity-list").children, []);
+for (const [code, explanation] of [["unresolved_limit", /unavailable/i], ["resource_limit", /limit/i], ["division_by_zero", /undefined/i]]) {
+  gradientCode = code;
+  await vm.runInContext("calculate()", ctx);
+  assert.equal(element("total-tax").textContent, "123");
+  assert.match(element("derivative-interpretation").textContent, explanation);
+  assert.equal(element("next-dollar-total").textContent, "—");
+}
 analysisMode = "good";
 curveFailure = new Error("curve failed");
 await vm.runInContext("calculate()", ctx);
 assert.equal(element("total-tax").textContent, "123");
 assert.equal(element("next-dollar-cents").textContent, "15.0");
-assert.equal(element("tax-curve").hidden, true);
+assert.equal(element("tax-curve").attrs.visibility, "hidden");
 assert.match(element("curve-summary").textContent, /unavailable/i);
+assert.equal(element("curve-error").hidden, false);
+assert.match(element("curve-error").textContent, /unavailable/i);
 curveFailure = null;
 analysisMode = "point-error";
 await vm.runInContext("calculate()", ctx);
