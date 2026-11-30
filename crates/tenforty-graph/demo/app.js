@@ -487,19 +487,28 @@ function renderAnalysis(analysis, curvePoints, inputName) {
     "next-dollar-total",
     withheld ? "—" : formatPercent(gradient.total * 100),
   );
+  const slopeMessage = unavailable
+    ? analysis.gradientError.code === "resource_limit"
+      ? "Slope unavailable: the calculation limit was reached."
+      : analysis.gradientError.code === "division_by_zero"
+        ? "Slope unavailable: the calculation is undefined on the selected side."
+        : analysis.gradientError.code === "unresolved_side"
+          ? "Slope unavailable: the selected side could not be determined."
+          : analysis.gradientError.code === "unresolved_limit"
+            ? "Slope unavailable: the right-hand limit could not be determined."
+            : "Slope unavailable for this return."
+    : withheld
+      ? contract.state_slopes.summary
+      : metadata.reclassification
+        ? "This reclassifies an existing ordinary-dividend dollar; it is not the cost of earning another dollar."
+        : "This is the composed right-hand effect at the current return—not your effective rate.";
+  const scopeWithheld =
+    scenario.jurisdiction !== "US" && !contract.state_slopes.available;
   setText(
     "derivative-interpretation",
-    unavailable
-      ? analysis.gradientError.code === "resource_limit"
-        ? "Slope unavailable: the calculation limit was reached."
-        : analysis.gradientError.code === "division_by_zero"
-          ? "Slope unavailable: the calculation is undefined on the selected side."
-          : "Slope unavailable for this return."
-      : withheld
-        ? contract.state_slopes.summary
-        : metadata.reclassification
-          ? "This reclassifies an existing ordinary-dividend dollar; it is not the cost of earning another dollar."
-          : "This is the composed right-hand effect at the current return—not your effective rate.",
+    unavailable && scopeWithheld
+      ? `${slopeMessage} ${contract.state_slopes.summary}`
+      : slopeMessage,
   );
   if (curvePoints === null) {
     byId("tax-curve").setAttribute("visibility", "hidden");
@@ -509,8 +518,18 @@ function renderAnalysis(analysis, curvePoints, inputName) {
     byId("curve-tangent").setAttribute("visibility", "hidden");
     byId("curve-grid").replaceChildren();
     byId("curve-labels").replaceChildren();
-    setText("curve-summary", "The tax curve is unavailable for this return.");
-    setText("curve-error", "The tax curve is unavailable for this return.");
+    const curveMessage =
+      analysis.curveError?.code === "resource_limit"
+        ? "The tax curve is unavailable: the calculation limit was reached."
+        : analysis.curveError?.code === "division_by_zero"
+          ? "The tax curve is unavailable: the calculation is undefined for a sampled point."
+          : analysis.curveError?.code === "unresolved_side"
+            ? "The tax curve is unavailable: the selected side could not be determined."
+            : analysis.curveError?.code === "unresolved_limit"
+              ? "The tax curve is unavailable: the right-hand limit could not be determined."
+              : "The tax curve is unavailable for this return.";
+    setText("curve-summary", curveMessage);
+    setText("curve-error", curveMessage);
     byId("curve-error").hidden = false;
   } else {
     byId("tax-curve").setAttribute("visibility", "visible");
@@ -778,6 +797,7 @@ async function calculate() {
     const startedAt = performance.now();
     const analysis = analyzeScenario(graphlib, graph, contract, scenario);
     let curvePoints;
+    analysis.curveError = null;
     try {
       curvePoints = sweepScenario(
         graphlib,
@@ -786,7 +806,8 @@ async function calculate() {
         scenario,
         selectedCurveInput,
       );
-    } catch {
+    } catch (curveError) {
+      analysis.curveError = curveError;
       curvePoints = null;
     }
     if (sequence !== calculationSequence) return;
