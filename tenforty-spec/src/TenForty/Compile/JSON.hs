@@ -6,6 +6,8 @@ module TenForty.Compile.JSON
     compileFormToJSON,
     resolveForms,
     unresolvedImports,
+    graphSchemaVersion,
+    verboseLineId,
 
     -- * Graph Types
     ComputationGraph (..),
@@ -604,6 +606,10 @@ ensureOutputNamed ln nid = do
 compileExpr :: Maybe Text -> Expr u -> Compile Int
 compileExpr mname = \case
   Lit (Amount v) -> emitNode mname (OpLiteral v)
+  CountValue x -> compileExpr mname x
+  TruthValue x -> compileExpr mname x
+  E.CountLine lid -> compileExpr mname (E.Line lid)
+  E.TruthLine lid -> compileExpr mname (E.Line lid)
   E.Line lid -> do
     mNid <- lookupLineId lid
     case mNid of

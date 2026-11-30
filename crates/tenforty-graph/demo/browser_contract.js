@@ -166,6 +166,77 @@ export async function loadBrowserContract(url = "browser_contract.json") {
   return response.json();
 }
 
+async function sha256(bytes) {
+  const digest = new Uint8Array(
+    await globalThis.crypto.subtle.digest("SHA-256", bytes),
+  );
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+}
+
+export async function verifyGraphArtifact(
+  contract,
+  year,
+  graphBytes,
+  manifestBytes,
+) {
+  try {
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    const graphText = decoder.decode(graphBytes);
+    const { meta } = JSON.parse(graphText);
+    const manifest = JSON.parse(decoder.decode(manifestBytes));
+    const expected = contract.graph.metadata[requireYear(contract, year)];
+    const [graphHash, manifestHash] = await Promise.all([
+      sha256(graphBytes),
+      sha256(manifestBytes),
+    ]);
+    if (
+      manifest.manifest_version !== 1 ||
+      manifest.year !== year ||
+      manifest.schema_version !== meta.schema_version ||
+      meta.schema_version !== expected.schema_version ||
+      meta.schema_version !== 2 ||
+      meta.year !== year ||
+      manifest.graph_sha256 !== graphHash ||
+      expected.sha256 !== graphHash ||
+      expected.manifest_sha256 !== manifestHash
+    ) {
+      throw new Error("metadata does not match graph bytes");
+    }
+    return graphText;
+  } catch (error) {
+    throw new BrowserContractError(
+      `${year} graph/manifest identity check failed`,
+      {
+        detail: String(error),
+      },
+    );
+  }
+}
+
+export async function loadVerifiedGraph(contract, year) {
+  const load = async (template) => {
+    const response = await fetch(template.replace("{year}", String(year)));
+    if (!response.ok) {
+      throw new BrowserContractError(
+        `Failed to load the ${year} graph artifact (${response.status})`,
+      );
+    }
+    return response;
+  };
+  const [graph, manifest] = await Promise.all([
+    load(contract.graph.path_template),
+    load(contract.graph.manifest_path_template),
+  ]);
+  return verifyGraphArtifact(
+    contract,
+    year,
+    await graph.arrayBuffer(),
+    await manifest.arrayBuffer(),
+  );
+}
+
 export function validateBrowserContract(contract, graph, year) {
   if (
     contract.schema_version !== 1 ||
@@ -299,6 +370,13 @@ export class BrowserTaxRuntime {
       throw new BrowserContractError(refusal.message, {
         detail: refusal.detail,
       });
+    }
+    const limited = jurisdictionSpec.limited_outputs?.[yearKey]?.[filingStatus];
+    if (limited) {
+      const reasons = [...new Set(Object.values(limited).flat())];
+      throw new BrowserContractError(
+        `Some ${jurisdiction} outputs are limited: ${reasons.join(", ")}`,
+      );
     }
     if (!requireBooleanOption("allowUnvalidated", allowUnvalidated)) {
       requireValidatedJurisdiction(contract, jurisdiction, year);

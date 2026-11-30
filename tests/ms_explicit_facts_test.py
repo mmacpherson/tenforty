@@ -305,18 +305,17 @@ def test_both_column_facts_and_qss_qualification_project_in_one_batch(
 ):
     """Reuse independent joint/QSS/Single outcomes without leaking facts across statuses."""
     calls = []
-    for name in (
-        "taxpayer_adjusted_gross_income",
-        "spouse_adjusted_gross_income",
-        "head_of_family_eligible",
-    ):
-        original = graph_backend.FACT_LOWERINGS[("MS", name)]
+    lower_facts = graph_backend._fact_node_values
 
-        def capture(tax_input, value, *, name=name, original=original):
-            calls.append((name, tax_input.filing_status.value, value))
-            return original(tax_input, value)
+    def capture(tax_input):
+        nodes = lower_facts(tax_input)
+        calls.extend(
+            (node, tax_input.filing_status.value, value)
+            for node, value in nodes.items()
+        )
+        return nodes
 
-        monkeypatch.setitem(graph_backend.FACT_LOWERINGS, ("MS", name), capture)
+    monkeypatch.setattr(graph_backend, "_fact_node_values", capture)
 
     def call():
         return evaluate_returns(
@@ -340,9 +339,11 @@ def test_both_column_facts_and_qss_qualification_project_in_one_batch(
     frame = call()
     assert frame["state_total_tax"].to_list() == [1100, 1395, 1395]
     assert set(calls) == {
-        ("taxpayer_adjusted_gross_income", "Married/Joint", 41611),
-        ("spouse_adjusted_gross_income", "Married/Joint", 20000),
-        ("head_of_family_eligible", "Widow(er)", False),
+        ("ms_80105_TaxpayerAGI", "Married/Joint", 41611),
+        ("ms_80105_UseAGIFacts", "Married/Joint", 1),
+        ("ms_80105_SpouseAGI", "Married/Joint", 20000),
+        ("ms_80105_HeadOfFamilyEligible", "Widow(er)", False),
+        ("ms_80105_UseHeadOfFamilyFact", "Widow(er)", 1),
     }
     echoes = frame["state_facts"].to_list()
     assert len(set(echoes)) == 1

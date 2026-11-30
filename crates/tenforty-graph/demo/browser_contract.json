@@ -4,6 +4,7 @@
   "supported_years": [2024, 2025],
   "graph": {
     "path_template": "forms/us_tax_graph_{year}.json",
+    "manifest_path_template": "forms/us_tax_graph_{year}.manifest.json",
     "engine": "Haskell tax specification compiled to a resolved JSON graph and evaluated by the Rust WebAssembly runtime",
     "metadata": {
       "2024": {
@@ -11,14 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 2,
         "year": 2024,
-        "sha256": "d423ad59efbbcce7b73c99979681aa8faa21e9ac8b20e28bc9756fe7eec88c34"
+        "sha256": "d423ad59efbbcce7b73c99979681aa8faa21e9ac8b20e28bc9756fe7eec88c34",
+        "manifest_sha256": "55d14b468bd1b1b4a3ead5e862aec09c50a892b03d866c610fc6a2a562ea35a6"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 2,
         "year": 2025,
-        "sha256": "00c02c69e33a946dd5640b4b1155b0a50f25861387e9e9d3d1cad5bfb8c20026"
+        "sha256": "00c02c69e33a946dd5640b4b1155b0a50f25861387e9e9d3d1cad5bfb8c20026",
+        "manifest_sha256": "63764687fa9f4545a2e038c5e821f621c155307df40264f3e983254864b842aa"
       }
     }
   },
@@ -1389,29 +1392,29 @@
       "refused_statuses": {
         "2024": {
           "married_joint": {
-            "message": "Mississippi joint and widow(er) returns need each spouse's income, which this calculator doesn't collect yet. Single works; the Python library supports these returns with state facts.",
+            "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
             "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
           },
           "head_of_household": {
-            "message": "Mississippi head-of-household returns need a dependent, which this calculator doesn't collect yet. Single works; the Python library supports these returns with num_dependents.",
+            "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
             "detail": "MS Head of Family requires num_dependents >= 1"
           },
           "qualifying_widow": {
-            "message": "Mississippi joint and widow(er) returns need each spouse's income, which this calculator doesn't collect yet. Single works; the Python library supports these returns with state facts.",
+            "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
             "detail": "MS Widow(er) returns on the graph backend need head_of_family_eligible, which has no default: pass state_facts=tenforty.state_facts.MS(head_of_family_eligible=True) or =False. For federal Head_of_House or qualifying surviving spouse (Widow(er)), True asserts all Mississippi Head of Family conditions: maintaining the household and an actual federally qualifying dependent residing there for the required year. True selects MS Head of Family and requires num_dependents >= 1. False computes MS Single amounts; it does not certify lawful Single status. Still-married federal HoH filers may need an MS married return and prepared state handling instead. MS married HoF requires living apart from the spouse all year, not only the federal last-six-month test. Head_of_House has the documented resident-dependent baseline True when this fact is absent; a parent living elsewhere is a special circumstance supplied as False. No assumption is recorded for that baseline. Federal QSS or a positive dependent count alone never establishes QSS qualification. None is missing and refused for QSS. No dependent is synthesized."
           }
         },
         "2025": {
           "married_joint": {
-            "message": "Mississippi joint and widow(er) returns need each spouse's income, which this calculator doesn't collect yet. Single works; the Python library supports these returns with state facts.",
+            "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
             "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
           },
           "head_of_household": {
-            "message": "Mississippi head-of-household returns need a dependent, which this calculator doesn't collect yet. Single works; the Python library supports these returns with num_dependents.",
+            "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
             "detail": "MS Head of Family requires num_dependents >= 1"
           },
           "qualifying_widow": {
-            "message": "Mississippi joint and widow(er) returns need each spouse's income, which this calculator doesn't collect yet. Single works; the Python library supports these returns with state facts.",
+            "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
             "detail": "MS Widow(er) returns on the graph backend need head_of_family_eligible, which has no default: pass state_facts=tenforty.state_facts.MS(head_of_family_eligible=True) or =False. For federal Head_of_House or qualifying surviving spouse (Widow(er)), True asserts all Mississippi Head of Family conditions: maintaining the household and an actual federally qualifying dependent residing there for the required year. True selects MS Head of Family and requires num_dependents >= 1. False computes MS Single amounts; it does not certify lawful Single status. Still-married federal HoH filers may need an MS married return and prepared state handling instead. MS married HoF requires living apart from the spouse all year, not only the federal last-six-month test. Head_of_House has the documented resident-dependent baseline True when this fact is absent; a parent living elsewhere is a special circumstance supplied as False. No assumption is recorded for that baseline. Federal QSS or a positive dependent count alone never establishes QSS qualification. None is missing and refused for QSS. No dependent is synthesized."
           }
         }
@@ -1423,6 +1426,54 @@
       "exclusion_reasons": {
         "2024": [],
         "2025": ["tenforty-s48h.77"]
+      },
+      "limited_outputs": {
+        "2024": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.MS.taxpayer_adjusted_gross_income",
+              "state_facts.MS.spouse_adjusted_gross_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.MS.taxpayer_adjusted_gross_income",
+              "state_facts.MS.spouse_adjusted_gross_income"
+            ],
+            "state_total_tax": [
+              "state_facts.MS.taxpayer_adjusted_gross_income",
+              "state_facts.MS.spouse_adjusted_gross_income"
+            ]
+          },
+          "qualifying_widow": {
+            "state_adjusted_gross_income": [
+              "state_facts.MS.head_of_family_eligible"
+            ],
+            "state_taxable_income": ["state_facts.MS.head_of_family_eligible"],
+            "state_total_tax": ["state_facts.MS.head_of_family_eligible"]
+          }
+        },
+        "2025": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.MS.taxpayer_adjusted_gross_income",
+              "state_facts.MS.spouse_adjusted_gross_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.MS.taxpayer_adjusted_gross_income",
+              "state_facts.MS.spouse_adjusted_gross_income"
+            ],
+            "state_total_tax": [
+              "state_facts.MS.taxpayer_adjusted_gross_income",
+              "state_facts.MS.spouse_adjusted_gross_income"
+            ]
+          },
+          "qualifying_widow": {
+            "state_adjusted_gross_income": [
+              "state_facts.MS.head_of_family_eligible"
+            ],
+            "state_taxable_income": ["state_facts.MS.head_of_family_eligible"],
+            "state_total_tax": ["state_facts.MS.head_of_family_eligible"]
+          }
+        }
       }
     },
     "MT": {
