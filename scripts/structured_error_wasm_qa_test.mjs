@@ -15,6 +15,7 @@ for (const [code, stage, node, operand, name, category] of [
   ["nonfinite_input", "set", null, null, "GraphInputError", "input"],
   ["replay_mismatch", "replay", null, null, "GraphSolverError", "solver"],
   ["bracket_exhausted", "solve", null, null, "GraphSolverError", "solver"],
+  ["invariant_failed", "invariant", null, null, "GraphInputError", "input"],
 ]) {
   const error = wasm.qa_structured_error(code, stage, node, operand);
   assert.ok(error instanceof Error);
@@ -34,6 +35,9 @@ for (const [code, stage, node, operand, name, category] of [
   const first = error.toJSON();
   assert.deepEqual(JSON.parse(JSON.stringify(error)), first);
   assert.deepEqual(Object.keys(first).sort(), ["category", "code", "details", "field", "identifier", "message", "name", "node", "operand", "row", "stage"].sort());
+  if (code === "invariant_failed") {
+    assert.deepEqual(error.toJSON().details, {left:"9007199254740993", right:"9007199254740992", op:"<="});
+  }
   if (code === "bracket_exhausted") {
     assert.equal(error.details.endpoints.length, 2);
     assert.ok(Object.isFrozen(error.details.endpoints));

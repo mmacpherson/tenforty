@@ -257,3 +257,51 @@ def test_qa_module_exports_shared_class_objects_and_nonfinite_is_json_safe():
     assert caught.value.name == "qa"
     assert caught.value.as_dict()["details"] == {}
     assert json.loads(json.dumps(caught.value.as_dict())) == caught.value.as_dict()
+
+
+def test_invariant_i128_details_roundtrip_as_exact_decimal_strings():
+    """Wide comparisons use strings shared with JS, never rounded numbers."""
+    errors = importlib.import_module("tenforty.errors")
+    error = errors._from_record(
+        {
+            "code": "invariant_failed",
+            "stage": "invariant",
+            "identifier": "ms.example",
+            "details": {
+                "left": "9007199254740993",
+                "right": "9007199254740992",
+                "op": "<=",
+            },
+            "message": "predicate failed",
+        }
+    )
+    assert error.as_dict()["details"] == {
+        "left": "9007199254740993",
+        "right": "9007199254740992",
+        "op": "<=",
+    }
+    with pytest.raises(TypeError):
+        errors.GraphInputError(
+            "unsafe",
+            code="invariant_failed",
+            stage="invariant",
+            details={"left": 9007199254740993},
+        )
+
+
+@pytest.mark.skipif(
+    __import__("os").environ.get("TENFORTY_STRUCTURED_ERROR_QA") != "1",
+    reason="requires a QA-only graph extension",
+)
+def test_qa_native_invariant_wide_integer_details_are_exact_strings():
+    """The Rust-to-Python adapter retains i128 comparison operands exactly."""
+    import tenforty
+    from tenforty.graphlib import graphlib as native
+
+    with pytest.raises(tenforty.GraphInputError) as caught:
+        native._qa_raise_structured("invariant_failed", "invariant", None, None)
+    assert caught.value.as_dict()["details"] == {
+        "left": "9007199254740993",
+        "right": "9007199254740992",
+        "op": "<=",
+    }
