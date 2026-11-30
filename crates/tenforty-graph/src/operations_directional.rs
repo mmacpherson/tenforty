@@ -496,15 +496,13 @@ impl<S: Scalar> Certified<S> for Status<'_> {
     }
 }
 
-impl<S: Scalar> Certified<S> for IfPositive {
-    fn true_germ(
-        self,
+impl IfPositive {
+    fn true_arm<S: Scalar>(
+        &self,
+        guard: &Germ<S>,
         site: OperationSite<'_>,
-        _: Context<'_, impl Tables<S>>,
-        r: &mut impl TrueResolver<S>,
-    ) -> DirectionResult<Germ<S>> {
-        let guard = r.germ(self.condition)?;
-        let selected = match sign(&guard.limit, site)? {
+    ) -> DirectionResult<NodeId> {
+        Ok(match sign(&guard.limit, site)? {
             Ordering::Greater => self.then,
             Ordering::Less => self.otherwise,
             Ordering::Equal => match guard.motion {
@@ -517,7 +515,38 @@ impl<S: Scalar> Certified<S> for IfPositive {
                     })
                 }
             },
-        };
+        })
+    }
+
+    fn planning_guard(&self, selected: NodeId) -> Option<NodeId> {
+        (selected == self.otherwise && self.then != self.otherwise).then_some(self.condition)
+    }
+
+    fn probe_guard<S: Scalar>(guard: &Germ<S>, site: OperationSite<'_>) -> DirectionResult<bool> {
+        Ok(guard.motion == Motion::Const && guard.limit.eqv(&S::zero(), site)?)
+    }
+
+    fn probe_candidate<S: Scalar>(
+        &self,
+        motion: Option<S>,
+        site: OperationSite<'_>,
+    ) -> DirectionResult<Option<NodeId>> {
+        match motion {
+            Some(motion) if motion.gt(&S::zero(), site)? => Ok(Some(self.then)),
+            _ => Ok(None),
+        }
+    }
+}
+
+impl<S: Scalar> Certified<S> for IfPositive {
+    fn true_germ(
+        self,
+        site: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        r: &mut impl TrueResolver<S>,
+    ) -> DirectionResult<Germ<S>> {
+        let guard = r.germ(self.condition)?;
+        let selected = self.true_arm(&guard, site)?;
         Ok(r.germ(selected)?.through(selected))
     }
 
@@ -530,14 +559,12 @@ impl<S: Scalar> Certified<S> for IfPositive {
     ) -> DirectionResult<Option<S>> {
         let selected = germ.selected.expect("certified conditional arm");
         let legal = r.tangent(selected)?;
-        if selected == self.otherwise && self.then != self.otherwise {
-            let guard = r.germ(self.condition)?;
-            if guard.motion == Motion::Const && guard.limit.eqv(&S::zero(), site)? {
-                if let Some(motion) = r.tangent(self.condition)? {
-                    if motion.gt(&S::zero(), site)? {
-                        if let Some(candidate) = r.probe(self.then, &germ.limit, site)? {
-                            return Ok(Some(candidate));
-                        }
+        if let Some(guard_node) = self.planning_guard(selected) {
+            let guard = r.germ(guard_node)?;
+            if Self::probe_guard(&guard, site)? {
+                if let Some(candidate) = self.probe_candidate(r.tangent(guard_node)?, site)? {
+                    if let Some(tangent) = r.probe(candidate, &germ.limit, site)? {
+                        return Ok(Some(tangent));
                     }
                 }
             }
@@ -615,6 +642,41 @@ impl<S: Scalar> Certified<S> for Quantize<'_, S> {
     }
 }
 
+impl<const MAX: bool> Extremum<MAX> {
+    fn planning_arm<S: Scalar>(
+        &self,
+        left: &Germ<S>,
+        right: &Germ<S>,
+        site: OperationSite<'_>,
+    ) -> DirectionResult<Option<NodeId>> {
+        if self.0 == self.1 || !left.limit.eqv(&right.limit, site)? {
+            let selected = if Self::choose_left(&left.limit, &right.limit, site)? {
+                self.0
+            } else {
+                self.1
+            };
+            Ok(Some(selected))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn planning_tie<S: Scalar>(
+        left: Option<S>,
+        right: Option<S>,
+        site: OperationSite<'_>,
+    ) -> DirectionResult<Option<S>> {
+        let (Some(left), Some(right)) = (left, right) else {
+            return Ok(None);
+        };
+        Ok(Some(if Self::choose_left(&left, &right, site)? {
+            left
+        } else {
+            right
+        }))
+    }
+}
+
 impl<S: Scalar, const MAX: bool> Certified<S> for Extremum<MAX> {
     fn true_germ(
         self,
@@ -666,21 +728,10 @@ impl<S: Scalar, const MAX: bool> Certified<S> for Extremum<MAX> {
     ) -> DirectionResult<Option<S>> {
         let left = r.germ(self.0)?;
         let right = r.germ(self.1)?;
-        if self.0 == self.1 || !left.limit.eqv(&right.limit, site)? {
-            return r.tangent(if Self::choose_left(&left.limit, &right.limit, site)? {
-                self.0
-            } else {
-                self.1
-            });
+        if let Some(selected) = self.planning_arm(&left, &right, site)? {
+            return r.tangent(selected);
         }
-        let (Some(a), Some(b)) = (r.tangent(self.0)?, r.tangent(self.1)?) else {
-            return Ok(None);
-        };
-        Ok(Some(if Self::choose_left(&a, &b, site)? {
-            a
-        } else {
-            b
-        }))
+        Self::planning_tie(r.tangent(self.0)?, r.tangent(self.1)?, site)
     }
 }
 
@@ -696,6 +747,60 @@ fn continuous_unknown<S: Scalar>(
     Germ::shaped(limit, tangent, Motion::Unknown, None, site)
 }
 
+fn bracket_true<S: Scalar>(
+    operand: NodeId,
+    income: Germ<S>,
+    brackets: &[impl BracketView<S>],
+    site: OperationSite<'_>,
+) -> DirectionResult<Germ<S>> {
+    let origin = sign(&income.limit, site)?;
+    if origin == Ordering::Less {
+        return Ok(Germ::constant(S::zero()));
+    }
+    let limit = match income.motion {
+        Motion::Above => positive_income_tax(site, brackets, &income.limit, false)?,
+        Motion::Unknown => {
+            let ordinary = progressive_tax(site, brackets, &income.limit)?;
+            let above = positive_income_tax(site, brackets, &income.limit, false)?;
+            if !ordinary.eqv(&above, site)? {
+                return Err(DirectionError::UnresolvedSide {
+                    node: site.node,
+                    operand,
+                });
+            }
+            ordinary
+        }
+        Motion::Const | Motion::Below => progressive_tax(site, brackets, &income.limit)?,
+    };
+    let rate = match income.motion {
+        Motion::Const => return Ok(Germ::constant(limit)),
+        Motion::Above => bracket_rate(site, brackets, &income.limit, Some(&S::one()))?,
+        Motion::Below => bracket_rate(site, brackets, &income.limit, None)?,
+        Motion::Unknown => {
+            let lower = bracket_rate(site, brackets, &income.limit, None)?;
+            let upper = bracket_rate(site, brackets, &income.limit, Some(&S::one()))?;
+            if !lower.eqv(&upper, site)? {
+                return Ok(continuous_unknown(limit, &income, site)?);
+            }
+            lower
+        }
+    };
+    Ok(income.scaled(limit, &rate, site)?)
+}
+
+fn bracket_planning<S: Scalar>(
+    income: Germ<S>,
+    motion: Option<S>,
+    brackets: &[impl BracketView<S>],
+    site: OperationSite<'_>,
+) -> DirectionResult<Option<S>> {
+    let Some(motion) = motion else {
+        return Ok(None);
+    };
+    let rate = bracket_rate(site, brackets, &income.limit, Some(&motion))?;
+    Ok(Some(rate.mul(&motion, site)?))
+}
+
 impl<S: Scalar> Certified<S> for BracketTax<'_> {
     fn true_germ(
         self,
@@ -703,44 +808,8 @@ impl<S: Scalar> Certified<S> for BracketTax<'_> {
         context: Context<'_, impl Tables<S>>,
         r: &mut impl TrueResolver<S>,
     ) -> DirectionResult<Germ<S>> {
-        let brackets = context
-            .graph
-            .brackets(context.status, self.0)
-            .ok_or_else(|| EvalError::TableNotFound(self.0.clone()))?;
-        let income = r.germ(self.1)?;
-        let origin = sign(&income.limit, site)?;
-        if origin == Ordering::Less {
-            return Ok(Germ::constant(S::zero()));
-        }
-        let limit = match income.motion {
-            Motion::Above => positive_income_tax(site, brackets, &income.limit, false)?,
-            Motion::Unknown => {
-                let ordinary = progressive_tax(site, brackets, &income.limit)?;
-                let above = positive_income_tax(site, brackets, &income.limit, false)?;
-                if !ordinary.eqv(&above, site)? {
-                    return Err(DirectionError::UnresolvedSide {
-                        node: site.node,
-                        operand: self.1,
-                    });
-                }
-                ordinary
-            }
-            Motion::Const | Motion::Below => progressive_tax(site, brackets, &income.limit)?,
-        };
-        let rate = match income.motion {
-            Motion::Const => return Ok(Germ::constant(limit)),
-            Motion::Above => bracket_rate(site, brackets, &income.limit, Some(&S::one()))?,
-            Motion::Below => bracket_rate(site, brackets, &income.limit, None)?,
-            Motion::Unknown => {
-                let lower = bracket_rate(site, brackets, &income.limit, None)?;
-                let upper = bracket_rate(site, brackets, &income.limit, Some(&S::one()))?;
-                if !lower.eqv(&upper, site)? {
-                    return Ok(continuous_unknown(limit, &income, site)?);
-                }
-                lower
-            }
-        };
-        Ok(income.scaled(limit, &rate, site)?)
+        let brackets = bracket_rows(&context, self.0)?;
+        bracket_true(self.1, r.germ(self.1)?, brackets, site)
     }
 
     fn planning(
@@ -750,16 +819,8 @@ impl<S: Scalar> Certified<S> for BracketTax<'_> {
         _: &Germ<S>,
         r: &mut impl PlanningResolver<S>,
     ) -> DirectionResult<Option<S>> {
-        let brackets = context
-            .graph
-            .brackets(context.status, self.0)
-            .ok_or_else(|| EvalError::TableNotFound(self.0.clone()))?;
-        let income = r.germ(self.1)?;
-        let Some(motion) = r.tangent(self.1)? else {
-            return Ok(None);
-        };
-        let rate = bracket_rate(site, brackets, &income.limit, Some(&motion))?;
-        Ok(Some(rate.mul(&motion, site)?))
+        let brackets = bracket_rows(&context, self.0)?;
+        bracket_planning(r.germ(self.1)?, r.tangent(self.1)?, brackets, site)
     }
 }
 
@@ -817,3 +878,6 @@ impl<S: Scalar> Certified<S> for PhaseOut<'_, S> {
         Ok(Some(planning))
     }
 }
+
+#[path = "operations_directional_continuation.rs"]
+pub(crate) mod continuation;

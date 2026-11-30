@@ -735,8 +735,8 @@ fn whole_dollar_round_values(v: f64) -> (u64, u64, u64, u64) {
     ]);
     let mut floor_runtime = Runtime::new(&floor_of_half_up, FilingStatus::Single);
     let mut quantize_runtime = Runtime::new(&quantized, FilingStatus::Single);
-    floor_runtime.set_by_id(0, v);
-    quantize_runtime.set_by_id(0, v);
+    floor_runtime.set_by_id(0, v).unwrap();
+    quantize_runtime.set_by_id(0, v).unwrap();
     (
         (v + 0.5).floor().to_bits(),
         graphlib::primitives::tax_table_quantize(v, 1.0, 0.0, TaxTableQuantizeMode::Round)

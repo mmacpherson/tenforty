@@ -181,7 +181,10 @@ impl Solver<'_, '_> {
         let mut seen = HashSet::new();
         for &id in self.axes {
             self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
-            if !matches!(graph.nodes.get(&id).map(|node| &node.op), Some(Op::Input)) {
+            let op = graph.nodes.get(&id).map(|node| &node.op);
+            if !matches!(op, Some(Op::Input))
+                && !matches!(op, Some(Op::Fact { spec }) if !spec.discrete())
+            {
                 return Err(Failure::Invalid("invalid_axis", Some(id)));
             }
             if !seen.insert(id) {

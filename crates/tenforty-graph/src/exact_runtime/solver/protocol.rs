@@ -52,7 +52,7 @@ fn run_request(request: Request) -> Result<Outcome, Failure> {
     for Assignment { node, value } in request.inputs {
         if !matches!(
             graph.data.nodes.get(&node).map(|node| &node.op),
-            Some(Op::Input)
+            Some(Op::Input | Op::Fact { .. })
         ) {
             return Err(Failure::Invalid("invalid_axis", Some(node)));
         }
@@ -64,6 +64,10 @@ fn run_request(request: Request) -> Result<Outcome, Failure> {
             },
             &meter,
         )?;
+        graph
+            .data
+            .validate_set(node, &normalized)
+            .map_err(|_| Failure::Invalid("fact_value_domain", Some(node)))?;
         runtime.inputs.insert(node, normalized);
     }
     let config = Config {

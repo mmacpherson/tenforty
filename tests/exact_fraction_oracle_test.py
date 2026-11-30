@@ -31,7 +31,7 @@ pytestmark = pytest.mark.skipif(
 
 def _graph(graph):
     graph = copy.deepcopy(graph)
-    graph.setdefault("meta", {})["schema_version"] = 2
+    graph.setdefault("meta", {}).setdefault("schema_version", 2)
     return graph
 
 
