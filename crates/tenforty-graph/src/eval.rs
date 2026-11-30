@@ -1,5 +1,5 @@
-use crate::graph::{FilingStatus, Graph, GraphError, NodeId, Op};
-use crate::primitives;
+use crate::graph::{FilingStatus, Graph, GraphError, NodeId};
+use crate::operations::{self, Context, ValueResolver};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -20,6 +20,8 @@ pub enum EvalError {
     TableNotFound(String),
     #[error("Division by zero at node {0}")]
     DivisionByZero(NodeId),
+    #[error("Operation work limit exceeded at node {0}")]
+    ResourceLimit(NodeId),
     #[error("Cycle detected: {0:?}")]
     CycleDetected(Vec<String>),
     #[error(transparent)]
@@ -115,131 +117,21 @@ impl<'g> Runtime<'g> {
             .get(&node_id)
             .ok_or(EvalError::NodeNotFound(node_id))?;
 
-        let result = self.eval_op(&node.op, node_id);
+        let result = operations::value(
+            &node.op,
+            node_id,
+            Context {
+                graph: self.graph,
+                status: self.filing_status,
+            },
+            self,
+        );
         self.stack.pop();
         self.visiting.remove(&node_id);
 
         let value = result?;
         self.cache.insert(node_id, value);
         Ok(value)
-    }
-
-    fn eval_op(&mut self, op: &Op, node_id: NodeId) -> Result<f64, EvalError> {
-        op.validate(node_id)?;
-        match op {
-            // An input that was never set reads as 0. The resolved per-year
-            // graph carries every state's inputs (~800); a given return only
-            // provides a handful, and the rest are genuinely zero. Erroring
-            // here would force callers to zero all inputs up front, which costs
-            // ~800 writes per eval for no benefit. Mapping typos are still
-            // caught at `set()`, where an unknown input *name* is rejected.
-            Op::Input | Op::Import { .. } => Ok(self.inputs.get(&node_id).copied().unwrap_or(0.0)),
-
-            Op::Literal { value } => Ok(*value),
-
-            Op::Add { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l + r)
-            }
-
-            Op::Sub { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l - r)
-            }
-
-            Op::Mul { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l * r)
-            }
-
-            Op::Div { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                if r == 0.0 {
-                    return Err(EvalError::DivisionByZero(node_id));
-                }
-                Ok(l / r)
-            }
-
-            Op::Max { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l.max(r))
-            }
-
-            Op::Min { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l.min(r))
-            }
-
-            Op::Floor { arg } => {
-                let v = self.eval_node(*arg)?;
-                Ok(v.floor())
-            }
-            Op::TaxTableQuantize {
-                arg,
-                step,
-                output_offset,
-                mode,
-            } => {
-                let value = self.eval_node(*arg)?;
-                Ok(primitives::tax_table_quantize(
-                    value,
-                    *step,
-                    *output_offset,
-                    *mode,
-                ))
-            }
-
-            Op::Neg { arg } => {
-                let v = self.eval_node(*arg)?;
-                Ok(-v)
-            }
-
-            Op::BracketTax { table, income } => {
-                let table = self
-                    .graph
-                    .tables
-                    .get(table)
-                    .ok_or_else(|| EvalError::TableNotFound(table.clone()))?;
-                let brackets = table.brackets.get(self.filing_status);
-                let inc = self.eval_node(*income)?;
-                Ok(primitives::bracket_tax(brackets, inc))
-            }
-
-            Op::PhaseOut {
-                base,
-                threshold,
-                rate,
-                agi,
-            } => {
-                let thresh = *threshold.get(self.filing_status);
-                let agi_val = self.eval_node(*agi)?;
-                Ok(primitives::phase_out(*base, thresh, *rate, agi_val))
-            }
-
-            Op::ByStatus { values } => {
-                let node_id = *values.get(self.filing_status);
-                self.eval_node(node_id)
-            }
-
-            Op::IfPositive {
-                cond,
-                then,
-                otherwise,
-            } => {
-                let c = self.eval_node(*cond)?;
-                if c > 0.0 {
-                    self.eval_node(*then)
-                } else {
-                    self.eval_node(*otherwise)
-                }
-            }
-        }
     }
 
     pub fn get_all_values(&self) -> &HashMap<NodeId, f64> {
@@ -254,8 +146,20 @@ impl<'g> Runtime<'g> {
         self.filing_status
     }
 
-    pub fn graph(&self) -> &Graph {
+    pub fn graph(&self) -> &'g Graph {
         self.graph
+    }
+}
+
+impl ValueResolver for Runtime<'_> {
+    fn value(&mut self, id: NodeId) -> Result<f64, EvalError> {
+        self.eval_node(id)
+    }
+
+    fn input(&mut self, id: NodeId) -> f64 {
+        // Resolved graphs include inputs for every state. Each return sets
+        // only the inputs it uses and leaves the others at zero.
+        self.input_value(id).unwrap_or(0.0)
     }
 }
 
@@ -357,6 +261,7 @@ pub fn eval_batch_named(
 mod tests {
     use super::*;
     use crate::graph::Node;
+    use crate::graph::Op;
 
     fn simple_graph() -> Graph {
         let mut nodes = HashMap::new();
