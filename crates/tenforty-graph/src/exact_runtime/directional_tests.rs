@@ -26,6 +26,16 @@ fn query(ops: &[Value], mode: &str, work: Option<u64>) -> Value {
 }
 
 fn query_with_route(ops: &[Value], mode: &str, work: Option<u64>, tangent_only: bool) -> Value {
+    query_with_tables(ops, mode, work, tangent_only, json!({}))
+}
+
+fn query_with_tables(
+    ops: &[Value],
+    mode: &str,
+    work: Option<u64>,
+    tangent_only: bool,
+    tables: Value,
+) -> Value {
     let nodes: serde_json::Map<String, Value> = ops
         .iter()
         .enumerate()
@@ -34,7 +44,7 @@ fn query_with_route(ops: &[Value], mode: &str, work: Option<u64>, tangent_only: 
     let output = ops.len() - 1;
     let mut request = json!({
         "id": 1, "action":"directional",
-        "graph":{"meta":{"schema_version":2},"nodes":nodes,"inputs":[0],"outputs":[output]},
+        "graph":{"meta":{"schema_version":2},"nodes":nodes,"inputs":[0],"outputs":[output],"tables":tables},
         "filing_status":"single","output":output,"group":[0],"mode":mode,"trace":true,
         "tangent_only":tangent_only
     });
@@ -142,4 +152,30 @@ fn tangent_only_admits_smooth_reverse_but_routes_masked_jumps_to_composition() {
     let result = query_with_route(&masked, "true", None, true);
     assert_eq!(result["tangent"], integer(1));
     assert_eq!(result["trace"]["route"], "composed");
+}
+
+#[test]
+fn signed_raw_bracket_threshold_can_jump_at_the_origin() {
+    let table = crate::graph::ByStatus::uniform(json!([
+        {"threshold":integer(-1),"rate":{"n":"1","d":"2"}},
+        {"threshold":null,"rate":integer(1)}
+    ]));
+    let tables = json!({"raw":{"brackets":table}});
+    let bracket = |income| json!({"type":"bracket_tax","income":income,"table":"raw"});
+    let ops = [json!({"type":"input"}), bracket(0)];
+    let result = query_with_tables(&ops, "true", None, false, tables.clone());
+    assert_eq!(result["point"], integer(0));
+    assert_eq!(result["limit"], json!({"n":"1","d":"2"}));
+    assert_eq!(result["tangent"], integer(1));
+
+    let ops = [
+        json!({"type":"input"}),
+        bin("mul", 0, 0),
+        bin("mul", 0, 0),
+        bin("sub", 1, 2),
+        bracket(3),
+    ];
+    let result = query_with_tables(&ops, "true", None, false, tables);
+    assert_eq!(result["kind"], "unresolved_side");
+    assert_eq!(result["node"], 4);
 }
