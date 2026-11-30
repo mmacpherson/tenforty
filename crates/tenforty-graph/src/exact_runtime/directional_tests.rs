@@ -235,3 +235,289 @@ fn directional_batch_charges_shape_before_allocating_results() {
     assert_eq!(result["results"], json!([[], [], []]));
     assert_eq!(result["trace"]["work"], 4);
 }
+
+// These are behavioral-preservation tests for an iterative resolver refactor.
+// The mock exposes demand order that the current graph corpus cannot create
+// reliably for absent planning tangents.
+mod continuation_preservation {
+    use crate::eval::EvalError;
+    use crate::exact_limits::OperationSite;
+    use crate::graph::{FilingStatus, Graph, NodeId, Op};
+    use crate::operations::{
+        certified::{self, DirectionError, Germ, PlanningResolver, TrueResolver},
+        Context,
+    };
+    use serde_json::json;
+
+    #[derive(Default)]
+    struct NoTrue;
+
+    impl TrueResolver<f64> for NoTrue {
+        fn germ(&mut self, _: NodeId) -> Result<Germ<f64>, DirectionError> {
+            unreachable!("literal germ has no child")
+        }
+        fn source(&mut self, _: NodeId) -> Result<(f64, f64), DirectionError> {
+            unreachable!("literal germ has no source")
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    enum TangentResult {
+        Absent,
+        Error,
+        Value(f64),
+    }
+
+    struct Mock {
+        germ: Germ<f64>,
+        events: Vec<(char, NodeId)>,
+        first: TangentResult,
+        second: TangentResult,
+        probe: Option<f64>,
+    }
+
+    impl TrueResolver<f64> for Mock {
+        fn germ(&mut self, node: NodeId) -> Result<Germ<f64>, DirectionError> {
+            self.events.push(('T', node));
+            Ok(self.germ.clone())
+        }
+        fn source(&mut self, _: NodeId) -> Result<(f64, f64), DirectionError> {
+            unreachable!("mock true demands return cached germs")
+        }
+    }
+
+    impl PlanningResolver<f64> for Mock {
+        fn germ(&mut self, node: NodeId) -> Result<Germ<f64>, DirectionError> {
+            self.events.push(('T', node));
+            Ok(self.germ.clone())
+        }
+        fn tangent(&mut self, node: NodeId) -> Result<Option<f64>, DirectionError> {
+            self.events.push(('P', node));
+            match if node == 1 { self.first } else { self.second } {
+                TangentResult::Absent => Ok(None),
+                TangentResult::Error => Err(EvalError::DivisionByZero(node).into()),
+                TangentResult::Value(value) => Ok(Some(value)),
+            }
+        }
+        fn source_tangent(&mut self, _: NodeId) -> Result<f64, DirectionError> {
+            unreachable!("mock child requests do not resolve sources")
+        }
+        fn probe(
+            &mut self,
+            node: NodeId,
+            _: &f64,
+            _: OperationSite<'_>,
+        ) -> Result<Option<f64>, DirectionError> {
+            self.events.push(('Q', node));
+            Ok(self.probe)
+        }
+    }
+
+    fn fixture() -> (Graph, Germ<f64>) {
+        let graph: Graph = serde_json::from_value(json!({"nodes":{},"outputs":[]})).unwrap();
+        let germ = certified::true_germ(
+            &Op::Literal { value: 0.0 },
+            OperationSite::unmetered(99),
+            Context {
+                graph: &graph,
+                status: FilingStatus::Single,
+            },
+            &mut NoTrue,
+        )
+        .unwrap();
+        (graph, germ)
+    }
+
+    #[test]
+    fn binary_and_extremum_absence_still_demands_right_but_error_stops_it() {
+        let (graph, germ) = fixture();
+        for op in [
+            Op::Add { left: 1, right: 2 },
+            Op::Max { left: 1, right: 2 },
+            Op::Min { left: 1, right: 2 },
+        ] {
+            for (first, second, want_error, expected) in [
+                (
+                    TangentResult::Absent,
+                    TangentResult::Value(2.0),
+                    false,
+                    vec![('T', 1), ('T', 2), ('P', 1), ('P', 2)],
+                ),
+                (
+                    TangentResult::Absent,
+                    TangentResult::Error,
+                    true,
+                    vec![('T', 1), ('T', 2), ('P', 1), ('P', 2)],
+                ),
+                (
+                    TangentResult::Error,
+                    TangentResult::Value(2.0),
+                    true,
+                    vec![('T', 1), ('T', 2), ('P', 1)],
+                ),
+            ] {
+                let mut mock = Mock {
+                    germ: germ.clone(),
+                    events: Vec::new(),
+                    first,
+                    second,
+                    probe: None,
+                };
+                let result = certified::planning(
+                    &op,
+                    OperationSite::unmetered(99),
+                    Context {
+                        graph: &graph,
+                        status: FilingStatus::Single,
+                    },
+                    &germ,
+                    &mut mock,
+                );
+                assert_eq!(mock.events, expected);
+                if want_error {
+                    assert!(matches!(
+                        result,
+                        Err(DirectionError::Evaluation(EvalError::DivisionByZero(_)))
+                    ));
+                } else {
+                    assert!(matches!(result, Ok(None)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_operands_remain_two_ordered_demands() {
+        let (graph, germ) = fixture();
+        let mut mock = Mock {
+            germ: germ.clone(),
+            events: Vec::new(),
+            first: TangentResult::Value(1.0),
+            second: TangentResult::Value(2.0),
+            probe: None,
+        };
+        let add = Op::Add { left: 1, right: 1 };
+        let result = certified::true_germ(
+            &add,
+            OperationSite::unmetered(99),
+            Context {
+                graph: &graph,
+                status: FilingStatus::Single,
+            },
+            &mut mock,
+        )
+        .unwrap();
+        assert_eq!(mock.events, [('T', 1), ('T', 1)]);
+        mock.events.clear();
+        assert!(matches!(
+            certified::planning(
+                &add,
+                OperationSite::unmetered(99),
+                Context {
+                    graph: &graph,
+                    status: FilingStatus::Single
+                },
+                &result,
+                &mut mock
+            ),
+            Ok(Some(2.0))
+        ));
+        assert_eq!(mock.events, [('T', 1), ('T', 1), ('P', 1), ('P', 1)]);
+        mock.events.clear();
+        let subtract = Op::Sub { left: 1, right: 1 };
+        assert!(matches!(
+            certified::planning(
+                &subtract,
+                OperationSite::unmetered(99),
+                Context {
+                    graph: &graph,
+                    status: FilingStatus::Single
+                },
+                &germ,
+                &mut mock
+            ),
+            Ok(Some(0.0))
+        ));
+        assert_eq!(mock.events, [('T', 1), ('T', 1)]);
+    }
+
+    #[test]
+    fn conditional_absent_legal_tangent_can_be_replaced_by_probe() {
+        let (graph, germ) = fixture();
+        let mut mock = Mock {
+            germ,
+            events: Vec::new(),
+            first: TangentResult::Value(1.0),
+            second: TangentResult::Absent,
+            probe: Some(7.0),
+        };
+        let op = Op::IfPositive {
+            cond: 1,
+            then: 2,
+            otherwise: 3,
+        };
+        let selected = certified::true_germ(
+            &op,
+            OperationSite::unmetered(99),
+            Context {
+                graph: &graph,
+                status: FilingStatus::Single,
+            },
+            &mut mock,
+        )
+        .unwrap();
+        assert_eq!(mock.events, [('T', 1), ('T', 3)]);
+        mock.events.clear();
+        assert!(matches!(
+            certified::planning(
+                &op,
+                OperationSite::unmetered(99),
+                Context {
+                    graph: &graph,
+                    status: FilingStatus::Single
+                },
+                &selected,
+                &mut mock
+            ),
+            Ok(Some(7.0))
+        ));
+        assert_eq!(mock.events, [('P', 3), ('T', 1), ('P', 1), ('Q', 2)]);
+    }
+}
+
+#[test]
+fn nested_successful_probe_is_rolled_back_if_outer_probe_exhausts() {
+    // Outer candidate (6) contains an inner eligible probe of candidate (3).
+    // The final addition after the inner success provides a later charged step.
+    let ops = [
+        json!({"type":"input"}),
+        quantize(0),
+        lit(0),
+        bin("add", 0, 0),
+        conditional(1, 3, 2),
+        lit(0),
+        bin("add", 4, 5),
+        conditional(1, 6, 2),
+    ];
+    let success = query(&ops, "planning", None);
+    assert_eq!(success["tangent"], integer(2));
+    assert_eq!(success["trace"]["probe_requests"], json!([6, 3]));
+    let spent = success["trace"]["work"].as_u64().unwrap();
+    let exhausted = query(&ops, "planning", Some(spent - 1));
+    assert_eq!(exhausted["kind"], "resource_limit", "{exhausted}");
+    assert_eq!(exhausted["trace"]["probe_requests"], json!([6, 3]));
+    // Node 5's planning demand occurs only after the inner probe returned.
+    assert!(
+        exhausted["trace"]["planning_requests"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(5)),
+        "{exhausted}"
+    );
+    for cache in ["true_cache", "planning_cache"] {
+        let keys = exhausted["trace"][cache].as_array().unwrap();
+        for speculative in [3, 4, 5, 6] {
+            assert!(!keys.contains(&json!(speculative)), "{cache}: {exhausted}");
+        }
+    }
+}
