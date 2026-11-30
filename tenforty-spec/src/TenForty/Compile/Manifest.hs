@@ -13,7 +13,7 @@ import TenForty.Types
 compileManifest :: Int -> Text -> [Form] -> Value
 compileManifest year digest forms =
   object
-    [ "manifest_version" .= (1 :: Int),
+    [ "manifest_version" .= (2 :: Int),
       "schema_version" .= graphSchemaVersion,
       "graph_sha256" .= digest,
       "year" .= year,
@@ -47,8 +47,7 @@ formEntry form =
       "invariants" .= [invariantEntry r | DeclaredInvariant r <- obligations],
       "planning" .= [planningEntry p | DeclaredPlanning p <- obligations],
       "ignored_by_law" .= [ignoredEntry i | DeclaredIgnored i <- obligations],
-      "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations],
-      "compatibility_controls" .= [node lid | CompatibilityControl lid <- obligations]
+      "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations]
     ]
   where
     obligations = formObligations form
@@ -65,8 +64,7 @@ formEntry form =
           "policies" .= map policyEntry (factPolicies f),
           "whole_dollars" .= factWholeDollars f,
           "description" .= lineDescription (lineFor (factLine f)),
-          "source" .= factSource f,
-          "compatibility_selector" .= fmap node (factCompatibilitySelector f)
+          "source" .= factSource f
         ]
           ++ case factKind f of
             Bound concept -> ["kind" .= ("bound" :: Text), "concept" .= concept]
@@ -135,9 +133,8 @@ inventory form =
       "stubs" .= length [() | DeclaredStub _ <- obligations],
       "ignored_by_law" .= length [() | DeclaredIgnored _ <- obligations],
       "rejected" .= sum [length cs | DeclaredRejection (WhenNonzero _ cs _) <- obligations],
-      "compatibility_controls" .= length [() | CompatibilityControl _ <- obligations],
       "unclassified" .= [verboseLineId line' | line' <- formInputs form, lineId line' `notElem` classified]
     ]
   where
     obligations = formObligations form
-    classified = [factLine f | DeclaredFact f <- obligations] ++ [lid | CompatibilityControl lid <- obligations]
+    classified = [factLine f | DeclaredFact f <- obligations]

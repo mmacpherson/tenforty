@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from functools import cache
 from pathlib import Path
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
 
 FORMS_DIR = Path(__file__).with_name("forms")
-MANIFEST_VERSION = 1
-GRAPH_SCHEMA_VERSION = 2
+MANIFEST_VERSION = 2
+GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
 
 
@@ -114,6 +115,15 @@ def limitation_reasons(
     return tuple(stubs + unavailable)
 
 
+def _fact_value_details(value: object, unit: str) -> dict:
+    details = {"unit": unit}
+    if isinstance(value, (int, bool)) or (
+        isinstance(value, float) and math.isfinite(value)
+    ):
+        details["value"] = value
+    return details
+
+
 def require_writable_node(
     declarations: dict, node: str, value: object, *, validate_discrete: bool = False
 ) -> None:
@@ -131,12 +141,9 @@ def require_writable_node(
     if not validate_discrete:
         return
     fact = next((fact for fact in declarations["facts"] if fact["node"] == node), None)
-    if node in declarations.get("compatibility_controls", ()):
-        unit = "Bool"
-    elif fact is not None:
-        unit = fact["unit"]
-    else:
+    if fact is None:
         return
+    unit = fact["unit"]
     if unit == "Count" and (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -147,14 +154,14 @@ def require_writable_node(
             f"{node} must be a nonnegative integer below 2^53",
             code="fact_value_domain",
             identifier=node,
-            details={"value": value, "unit": "Count"},
+            details=_fact_value_details(value, "Count"),
         )
     if unit == "Bool" and value not in (0, 1):
         raise UnsupportedInputError(
             f"{node} must be Boolean (0 or 1)",
             code="fact_value_domain",
             identifier=node,
-            details={"value": value, "unit": "Bool"},
+            details=_fact_value_details(value, "Bool"),
         )
 
     if (
@@ -171,5 +178,5 @@ def require_writable_node(
             f"{node} must be a whole-dollar amount in the exact integer range",
             code="fact_value_domain",
             identifier=node,
-            details={"value": value, "unit": "Dollars"},
+            details=_fact_value_details(value, "Dollars"),
         )

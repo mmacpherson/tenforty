@@ -10,18 +10,18 @@
       "2024": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2024,
-        "sha256": "d423ad59efbbcce7b73c99979681aa8faa21e9ac8b20e28bc9756fe7eec88c34",
-        "manifest_sha256": "d049c6af3a9ef2e2662c9971608a4fa43007b9443c7a87bdc3bc200982384def"
+        "sha256": "c74def58712df76aea341b9a9bcb6a229dc78cda20d375d91719292b5fbfaf7c",
+        "manifest_sha256": "acec8c4b82f0a538abb33edb7e27026a3814f625f932095cc2b696029a13874c"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2025,
-        "sha256": "00c02c69e33a946dd5640b4b1155b0a50f25861387e9e9d3d1cad5bfb8c20026",
-        "manifest_sha256": "99e5bc9d123278e2f78a532e53916aa3bc2004bc7833cc0e5831780bd0d1d1df"
+        "sha256": "d98e0cc2c38a6b2dbe12d6d606710cac396036c482767fc3081e9429dac18383",
+        "manifest_sha256": "ae3639303e0dd056c537d7c26cbd9e0f1838db1bb0082051634cca61ea5833d1"
       }
     }
   },

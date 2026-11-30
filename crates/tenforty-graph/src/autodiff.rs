@@ -86,6 +86,9 @@ fn gradient_slices(
     output: NodeId,
     input_groups: &[&[NodeId]],
 ) -> Result<Vec<f64>, EvalError> {
+    for &input in input_groups.iter().flat_map(|group| group.iter()) {
+        runtime.graph().require_continuous_axis(input)?;
+    }
     let (adjoints, order) = adjoints_with_order(runtime, output, Mode::Planning)?;
     let mut table_paths = HashSet::new();
     for &id in &order {
@@ -180,6 +183,10 @@ impl<S: Fn(NodeId) -> f64> DirectionResolver for DirectionPass<'_, '_, S> {
 
     fn input(&mut self, id: NodeId) -> Result<f64, EvalError> {
         self.runtime.eval_node(id)
+    }
+
+    fn present(&self, id: NodeId) -> bool {
+        self.runtime.input_value(id).is_some()
     }
 
     #[cfg(test)]
@@ -344,27 +351,35 @@ fn forward_gradient(
 ) -> Result<f64, EvalError> {
     let originals: Vec<_> = inputs
         .iter()
-        .map(|input| (*input, original_value(runtime, *input)))
+        .map(|input| {
+            (
+                *input,
+                runtime.input_value(*input),
+                original_value(runtime, *input),
+            )
+        })
         .collect();
     let scale = originals
         .iter()
-        .map(|(_, value)| value.abs())
+        .map(|(_, _, value)| value.abs())
         .fold(1.0, f64::max);
     let epsilon = (scale * f64::EPSILON.sqrt()).max(1e-4);
-
-    for (input, original) in &originals {
-        runtime.set_by_id(*input, original + epsilon);
-    }
-    let f_plus = runtime.eval_node(output);
-
-    for (input, original) in &originals {
-        runtime.set_by_id(*input, *original);
+    let f_plus = (|| {
+        for (input, _, original) in &originals {
+            runtime.set_by_id(*input, original + epsilon)?;
+        }
+        runtime.eval_node(output)
+    })();
+    for (input, supplied, original) in originals {
+        let restore = if runtime.graph().has_fact_schema() {
+            supplied
+        } else {
+            Some(original)
+        };
+        runtime.restore_input(input, restore);
     }
     let f_original = runtime.eval_node(output);
-
-    let f_plus = f_plus?;
-    let f_original = f_original?;
-    Ok((f_plus - f_original) / epsilon)
+    Ok((f_plus? - f_original?) / epsilon)
 }
 
 fn original_value(runtime: &Runtime, node_id: NodeId) -> f64 {
@@ -448,19 +463,26 @@ pub fn numerical_gradient(
     input: NodeId,
     epsilon: f64,
 ) -> Result<f64, EvalError> {
+    runtime.graph().require_continuous_axis(input)?;
     runtime.eval_node(output)?;
     let original = original_value(runtime, input);
-
-    runtime.set_by_id(input, original + epsilon);
-    let f_plus = runtime.eval_node(output)?;
-
-    runtime.set_by_id(input, original - epsilon);
-    let f_minus = runtime.eval_node(output)?;
-
-    runtime.set_by_id(input, original);
+    let supplied = runtime.input_value(input);
+    let values = (|| {
+        runtime.set_by_id(input, original + epsilon)?;
+        let plus = runtime.eval_node(output)?;
+        runtime.set_by_id(input, original - epsilon)?;
+        let minus = runtime.eval_node(output)?;
+        Ok::<_, EvalError>((plus, minus))
+    })();
+    let restore = if runtime.graph().has_fact_schema() {
+        supplied
+    } else {
+        Some(original)
+    };
+    runtime.restore_input(input, restore);
+    let (plus, minus) = values?;
     runtime.eval_node(output)?;
-
-    Ok((f_plus - f_minus) / (2.0 * epsilon))
+    Ok((plus - minus) / (2.0 * epsilon))
 }
 
 #[cfg(test)]
@@ -755,7 +777,7 @@ mod tests {
     fn test_gradient_multiply() {
         let graph = simple_arithmetic_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 5.0);
+        runtime.set_by_id(0, 5.0).unwrap();
 
         let grad = gradient(&mut runtime, 2, 0).unwrap();
         assert_eq!(grad, 2.0);
@@ -765,7 +787,7 @@ mod tests {
     fn test_gradient_sum_outputs() {
         let graph = simple_arithmetic_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 5.0);
+        runtime.set_by_id(0, 5.0).unwrap();
 
         let grad = gradient_sum_outputs(&mut runtime, &[0, 2], &[0]).unwrap();
         assert_eq!(grad, 3.0);
@@ -775,8 +797,8 @@ mod tests {
     fn test_gradient_sum_outputs_preserves_inputs_outside_each_output_path() {
         let graph = disjoint_fanout_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
-        runtime.set_by_id(1, 50.0);
+        runtime.set_by_id(0, 0.0).unwrap();
+        runtime.set_by_id(1, 50.0).unwrap();
 
         let grad = gradient_sum_outputs(&mut runtime, &[3, 6], &[0, 1]).unwrap();
 
@@ -790,8 +812,8 @@ mod tests {
     fn test_grouped_gradients_preserve_inputs_and_kink_semantics() {
         let graph = disjoint_fanout_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
-        runtime.set_by_id(1, 50.0);
+        runtime.set_by_id(0, 0.0).unwrap();
+        runtime.set_by_id(1, 50.0).unwrap();
 
         let gradients =
             gradient_sums_outputs(&mut runtime, &[3, 6], &[vec![0, 1], vec![0], vec![1]]).unwrap();
@@ -806,7 +828,7 @@ mod tests {
     fn test_grouped_gradient_matches_scalar_at_coincident_max_ties() {
         let graph = coincident_max_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
+        runtime.set_by_id(0, 0.0).unwrap();
 
         let gradients = gradient_sums(&mut runtime, 8, &[vec![0]]).unwrap();
 
@@ -836,8 +858,8 @@ mod tests {
         graph.outputs = vec![10];
 
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
-        runtime.set_by_id(9, 5.0);
+        runtime.set_by_id(0, 0.0).unwrap();
+        runtime.set_by_id(9, 5.0).unwrap();
 
         let gradients = gradient_sums(&mut runtime, 10, &[vec![9], vec![0]]).unwrap();
 
@@ -849,7 +871,7 @@ mod tests {
     fn test_gradient_vs_numerical() {
         let graph = simple_arithmetic_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 5.0);
+        runtime.set_by_id(0, 5.0).unwrap();
 
         let analytical = gradient(&mut runtime, 2, 0).unwrap();
         let numerical = numerical_gradient(&mut runtime, 2, 0, 1e-6).unwrap();
@@ -860,7 +882,7 @@ mod tests {
     fn test_numerical_gradient_restores_an_uncached_input() {
         let graph = simple_arithmetic_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 5.0);
+        runtime.set_by_id(0, 5.0).unwrap();
 
         let numerical = numerical_gradient(&mut runtime, 2, 0, 1e-6).unwrap();
 
@@ -873,7 +895,7 @@ mod tests {
     fn test_gradient_uses_composed_right_derivative_at_a_max_kink() {
         let graph = coincident_max_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
+        runtime.set_by_id(0, 0.0).unwrap();
 
         let grad = gradient(&mut runtime, 3, 0).unwrap();
         assert_eq!(grad, 1.0);
@@ -883,7 +905,7 @@ mod tests {
     fn test_gradient_uses_composed_right_derivative_at_a_min_kink() {
         let graph = minimum_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
+        runtime.set_by_id(0, 0.0).unwrap();
 
         let grad = gradient(&mut runtime, 2, 0).unwrap();
         assert_eq!(grad, 0.0);
@@ -893,7 +915,7 @@ mod tests {
     fn test_gradient_survives_coincident_max_ties() {
         let graph = coincident_max_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
+        runtime.set_by_id(0, 0.0).unwrap();
 
         let analytical = gradient(&mut runtime, 8, 0).unwrap();
         let numerical = numerical_gradient(&mut runtime, 8, 0, 1e-6).unwrap();
@@ -905,7 +927,7 @@ mod tests {
     fn test_gradient_does_not_leak_through_limited_max_tie() {
         let graph = limited_max_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        runtime.set_by_id(0, 0.0);
+        runtime.set_by_id(0, 0.0).unwrap();
 
         let analytical = gradient(&mut runtime, 6, 0).unwrap();
         let numerical = numerical_gradient(&mut runtime, 6, 0, 1e-6).unwrap();
@@ -918,15 +940,15 @@ mod tests {
         let graph = tax_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
 
-        runtime.set_by_id(0, 5000.0);
+        runtime.set_by_id(0, 5000.0).unwrap();
         let grad = gradient(&mut runtime, 1, 0).unwrap();
         assert_eq!(grad, 0.10);
 
-        runtime.set_by_id(0, 25000.0);
+        runtime.set_by_id(0, 25000.0).unwrap();
         let grad = gradient(&mut runtime, 1, 0).unwrap();
         assert_eq!(grad, 0.20);
 
-        runtime.set_by_id(0, 50000.0);
+        runtime.set_by_id(0, 50000.0).unwrap();
         let grad = gradient(&mut runtime, 1, 0).unwrap();
         assert_eq!(grad, 0.30);
     }
@@ -936,7 +958,7 @@ mod tests {
         let graph = tax_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
 
-        runtime.set_by_id(0, 0.0);
+        runtime.set_by_id(0, 0.0).unwrap();
         let grad = gradient(&mut runtime, 1, 0).unwrap();
         assert!((grad - 0.10).abs() < 1e-9, "grad at 0 = {grad}");
         assert_eq!(runtime.input_value(0), Some(0.0));
@@ -945,7 +967,7 @@ mod tests {
         let grouped = gradient_sums(&mut runtime, 1, &[vec![0]]).unwrap();
         assert_eq!(grouped, vec![grad]);
 
-        runtime.set_by_id(0, -5000.0);
+        runtime.set_by_id(0, -5000.0).unwrap();
         let grad = gradient(&mut runtime, 1, 0).unwrap();
         assert_eq!(grad, 0.0);
     }
@@ -955,7 +977,7 @@ mod tests {
         let graph = tax_graph();
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
 
-        runtime.set_by_id(0, 10000.0);
+        runtime.set_by_id(0, 10000.0).unwrap();
         let grad = gradient(&mut runtime, 1, 0).unwrap();
         assert!((grad - 0.20).abs() < 1e-9, "grad at 10k = {grad}");
     }
@@ -1058,7 +1080,7 @@ mod tests {
             );
             let graph = fanout_graph();
             let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-            runtime.set_by_id(0, income);
+            runtime.set_by_id(0, income).unwrap();
 
             let analytical = gradient(&mut runtime, 4, 0).unwrap();
             let numerical = numerical_gradient(&mut runtime, 4, 0, 1.0).unwrap();

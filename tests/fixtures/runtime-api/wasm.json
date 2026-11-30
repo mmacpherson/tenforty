@@ -32,12 +32,15 @@
     "static": [],
     "methods": [
       "__destroy_into_raw",
+      "checkInvariants",
       "eval",
       "free",
       "gradient",
       "gradientVector",
       "set",
-      "solve"
+      "setFilingStatus",
+      "solve",
+      "unset"
     ]
   },
   "default": null,

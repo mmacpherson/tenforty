@@ -15,12 +15,14 @@ pub(crate) type Jet<V = f64, T = V> = (Value<V>, Tangent<T>);
 
 pub(crate) trait ValueResolver<S = f64> {
     fn value(&mut self, id: NodeId) -> Result<Value<S>, EvalError>;
-    fn input(&mut self, id: NodeId) -> Value<S>;
+    fn input(&mut self, id: NodeId) -> Result<Value<S>, EvalError>;
+    fn present(&self, id: NodeId) -> bool;
 }
 
 pub(crate) trait DirectionResolver<S = f64> {
     fn jet(&mut self, id: NodeId, mode: Mode) -> Result<Jet<S>, EvalError>;
     fn input(&mut self, id: NodeId) -> Result<Value<S>, EvalError>;
+    fn present(&self, id: NodeId) -> bool;
     fn probe(&mut self, id: NodeId, mode: Mode) -> Result<Jet<S>, EvalError> {
         self.jet(id, mode)
     }
@@ -115,6 +117,7 @@ pub(crate) struct Context<'g, G = Graph> {
 #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 pub(crate) enum PointStart<'g, S, B> {
     Input,
+    Present(NodeId),
     Immediate(S),
     Unary(NodeId),
     Binary(NodeId, NodeId),
@@ -165,7 +168,9 @@ trait Definition<S: Scalar> {
 macro_rules! dispatch {
     ($variant:ident, $op:expr, $method:ident($($args:expr),*)) => {
         match $op {
-            $variant::Input => Source.$method($($args),*),
+            $variant::Input | $variant::Fact { .. } => Source.$method($($args),*),
+            $variant::Unimplemented { .. } => ReadState(None).$method($($args),*),
+            $variant::Present { fact } => ReadState(Some(*fact)).$method($($args),*),
             $variant::Import { .. } => Source.$method($($args),*),
             $variant::Literal { value } => Literal(value).$method($($args),*),
             $variant::Add { left, right } => Add(*left, *right).$method($($args),*),
@@ -299,7 +304,7 @@ impl<S: Scalar> Definition<S> for Source {
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<Value<S>, EvalError> {
-        Ok(resolver.input(id.node))
+        resolver.input(id.node)
     }
 
     fn partials(
@@ -330,6 +335,72 @@ impl<S: Scalar> Definition<S> for Source {
         resolver: &mut impl DirectionResolver<S>,
     ) -> Result<Jet<S>, EvalError> {
         Ok((resolver.input(id.node)?, Tangent(S::zero())))
+    }
+}
+
+struct ReadState(Option<NodeId>);
+
+pub(crate) fn presence_value<S: Scalar>(present: bool) -> S {
+    if present {
+        S::one()
+    } else {
+        S::zero()
+    }
+}
+
+impl<S: Scalar> Definition<S> for ReadState {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(self
+            .0
+            .map_or_else(|| PointStart::Immediate(S::zero()), PointStart::Present))
+    }
+
+    fn value(
+        self,
+        _: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        resolver: &mut impl ValueResolver<S>,
+    ) -> Result<Value<S>, EvalError> {
+        Ok(presence_value(
+            self.0.is_some_and(|id| resolver.present(id)),
+        ))
+    }
+
+    fn partials(
+        self,
+        _: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        _: Mode,
+        _: impl FnMut(NodeId) -> Value<S>,
+        _: impl FnMut(NodeId, LocalPartial<S>) -> Result<(), EvalError>,
+    ) -> Result<(), EvalError> {
+        Ok(())
+    }
+
+    fn boundary(
+        self,
+        _: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        _: impl FnMut(NodeId) -> Value<S>,
+    ) -> Result<Boundary, EvalError> {
+        Ok(Smooth)
+    }
+
+    fn direction(
+        self,
+        _: OperationSite<'_>,
+        _: Context<'_, impl Tables<S>>,
+        _: Mode,
+        resolver: &mut impl DirectionResolver<S>,
+    ) -> Result<Jet<S>, EvalError> {
+        Ok((
+            presence_value(self.0.is_some_and(|id| resolver.present(id))),
+            Tangent(S::zero()),
+        ))
     }
 }
 

@@ -98,7 +98,7 @@ def test_authored_corpus_positive_seed_concrete_directional_contracts(tmp_path):
             if not all(seed["delta"] == ratio(1) for seed in direction["seeds"]):
                 continue
             graph = copy.deepcopy(case["graph"])
-            graph.setdefault("meta", {})["schema_version"] = 2
+            graph.setdefault("meta", {}).setdefault("schema_version", 2)
             for mode in ("true", "planning"):
                 jet = direction[mode]
                 if "limit" not in jet or "tangent" not in jet:
@@ -215,7 +215,7 @@ def test_authored_corpus_negative_directions_via_negated_axis(tmp_path):
             }
             old["op"] = {"type": "add", "left": literal_id, "right": negative_id}
             graph["inputs"] = [i for i in graph["inputs"] if i != original] + [input_id]
-            graph.setdefault("meta", {})["schema_version"] = 2
+            graph.setdefault("meta", {}).setdefault("schema_version", 2)
             remaining = [
                 {"name": entry["name"], "exact": entry["value"]}
                 for entry in sets
@@ -249,7 +249,7 @@ def test_authored_corpus_selected_side_domain_error(tmp_path):
     direction = case["expected"]["directions"][0]
     assert direction["true"]["error"]["kind"] == "division_by_zero"
     graph = copy.deepcopy(case["graph"])
-    graph.setdefault("meta", {})["schema_version"] = 2
+    graph.setdefault("meta", {}).setdefault("schema_version", 2)
     request = _request(
         "corpus-domain",
         graph,

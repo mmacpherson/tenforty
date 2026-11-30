@@ -46,9 +46,15 @@ pub(crate) trait Scalar: Clone {
         Ok(self.compare(other, site)?.is_some_and(Ordering::is_ge))
     }
     fn is_finite(&self) -> bool;
+    fn safe_integer(&self) -> Option<i128>;
 }
 
 impl Scalar for f64 {
+    fn safe_integer(&self) -> Option<i128> {
+        let limit = crate::fact::INTEGER_LIMIT as f64;
+        (*self > -limit && *self < limit && self.fract() == 0.0).then_some(*self as i128)
+    }
+
     fn zero() -> Self {
         0.0
     }

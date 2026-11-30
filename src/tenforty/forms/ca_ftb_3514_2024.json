@@ -12,10 +12,11 @@
         2,
         3
     ],
+    "invariants": [],
     "meta": {
         "form_id": "ca_ftb_3514",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2024
     },
     "nodes": {

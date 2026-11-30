@@ -57,7 +57,7 @@ fn joint_small_targets_bisect_the_newton_bracket_into_the_table_row() {
             let income = solve_multi_output(&mut runtime, &[total_tax], target, &wages, 50_000.0)
                 .unwrap_or_else(|err| panic!("{year} ${target}: {err}"));
             for &wage in &wages {
-                runtime.set_by_id(wage, income);
+                runtime.set_by_id(wage, income).unwrap();
             }
             assert_eq!(runtime.eval_node(total_tax).unwrap(), target);
             let taxable_income = runtime.eval("us_1040_L15_taxable_income").unwrap();

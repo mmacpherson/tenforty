@@ -174,7 +174,75 @@ impl StructuredError {
     }
     pub(crate) fn from_eval(stage: ErrorStage, error: EvalError) -> Self {
         let message = error.to_string();
+        let fact = match &error {
+            EvalError::RequiredFact(name) => Some((ErrorKind::RequiredFact, name.clone())),
+            EvalError::NonWritableNode(name) => Some((ErrorKind::NonWritableNode, name.clone())),
+            EvalError::DiscreteAxis(name) => Some((ErrorKind::DiscreteAxis, name.clone())),
+            EvalError::StubWrite { name, .. } => Some((ErrorKind::StubWrite, name.clone())),
+            EvalError::FactValueDomain { name, .. } => {
+                Some((ErrorKind::FactValueDomain, name.clone()))
+            }
+            EvalError::UnknownInvariant(id) => Some((ErrorKind::UnknownInvariant, id.clone())),
+            EvalError::InvariantFailed { id, .. } => Some((ErrorKind::InvariantFailed, id.clone())),
+            EvalError::InvariantIntegerDomain { id, .. } => {
+                Some((ErrorKind::InvariantIntegerDomain, id.clone()))
+            }
+            EvalError::InvariantResourceLimit(id) => Some((ErrorKind::ResourceLimit, id.clone())),
+            _ => None,
+        };
+        if let Some((kind, identifier)) = fact {
+            let invariant = matches!(&error, EvalError::InvariantResourceLimit(_));
+            let mut result = Self::new(
+                kind,
+                if invariant {
+                    ErrorStage::Invariant
+                } else {
+                    stage
+                },
+                message,
+            );
+            result.identifier = Some(identifier);
+            match error {
+                EvalError::StubWrite { name, bead } => {
+                    result.name = Some(name);
+                    result.details.insert("bead".into(), json!(bead));
+                }
+                EvalError::FactValueDomain { name, domain } => {
+                    result.name = Some(name);
+                    result.details.insert("unit".into(), json!(domain));
+                }
+                EvalError::RequiredFact(name)
+                | EvalError::NonWritableNode(name)
+                | EvalError::DiscreteAxis(name) => result.name = Some(name),
+                EvalError::InvariantFailed {
+                    left, right, op, ..
+                } => {
+                    use crate::fact::ComparisonOp;
+                    result.set_invariant_comparison(
+                        left,
+                        right,
+                        match op {
+                            ComparisonOp::Le => "le",
+                            ComparisonOp::Lt => "lt",
+                            ComparisonOp::Eq => "eq",
+                        },
+                    );
+                }
+                EvalError::InvariantIntegerDomain { node, .. } => result.node = node,
+                _ => {}
+            }
+            return result;
+        }
         let (kind, node, name, cycle) = match error {
+            EvalError::RequiredFact(_)
+            | EvalError::NonWritableNode(_)
+            | EvalError::DiscreteAxis(_)
+            | EvalError::StubWrite { .. }
+            | EvalError::FactValueDomain { .. }
+            | EvalError::UnknownInvariant(_)
+            | EvalError::InvariantFailed { .. }
+            | EvalError::InvariantIntegerDomain { .. }
+            | EvalError::InvariantResourceLimit(_) => unreachable!("fact errors handled above"),
             EvalError::InputNotSet(name) => (ErrorKind::UnknownInput, None, Some(name), None),
             EvalError::NonFiniteInput { name, .. } => {
                 (ErrorKind::NonfiniteInput, None, Some(name), None)

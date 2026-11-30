@@ -238,7 +238,9 @@ impl<'g> Session<'_, 'g> {
                 .charge(1)
                 .ok_or_else(|| QueryError::Direction(site.limit().into()))?;
             let op = self.runtime.graph.data.nodes.get(&node).map(|n| &n.op);
-            if !matches!(op, Some(Op::Input | Op::Import { .. })) {
+            if !matches!(op, Some(Op::Input | Op::Import { .. }))
+                && !matches!(op, Some(Op::Fact { spec }) if !spec.discrete())
+            {
                 return Err(QueryError::Direction(DirectionError::InvalidSeed(node)));
             }
             let previous = seeds.get(&node).cloned().unwrap_or_else(Exact::zero);
@@ -315,7 +317,12 @@ impl<'g> Session<'_, 'g> {
             let op = &graph.nodes.get(&id).ok_or(EvalError::NodeNotFound(id))?.op;
             pending.push((id, true));
             match *op {
-                Op::Input | Op::Import { .. } | Op::Literal { .. } => {}
+                Op::Input
+                | Op::Import { .. }
+                | Op::Literal { .. }
+                | Op::Fact { .. }
+                | Op::Present { .. }
+                | Op::Unimplemented { .. } => {}
                 Op::Neg { arg } => pending.push((arg, false)),
                 Op::Add { left, right }
                 | Op::Sub { left, right }
@@ -478,16 +485,20 @@ impl<'g> Session<'_, 'g> {
                     .ok_or(EvalError::NodeNotFound(node))?
                     .op;
                 self.enter(node, kind)?;
-                let step = continuation::start_true(op, self.site(node), context, || {
-                    (
-                        self.runtime
-                            .inputs
-                            .get(&node)
-                            .cloned()
-                            .unwrap_or_else(Exact::zero),
-                        self.seed(node),
-                    )
-                });
+                let step = continuation::start_true(
+                    op,
+                    self.site(node),
+                    context,
+                    || {
+                        let value = self.runtime.graph.data.source_value(
+                            &self.runtime.inputs,
+                            self.runtime.status,
+                            node,
+                        )?;
+                        Ok((value, self.seed(node)))
+                    },
+                    |fact| self.runtime.inputs.contains_key(&fact),
+                );
                 Ok(self.apply_step(node, kind, step, frames))
             }
             QueryKind::Planning => {

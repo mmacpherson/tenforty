@@ -161,10 +161,24 @@ Generating and syncing graphs:
 - `make forms-sync` syncs those graphs into `src/tenforty/forms/`.
 - These Haskell checks are local-dev only; CI remains agnostic to `tenforty-spec/`.
 
-Graph JSON is schema version 2 (`meta.schema_version`). Every value scalar is
-an exact `{"n": "<integer>", "d": "<positive integer>"}` written from the spec's
-`Rational` literals, and an unbounded top bracket has a `null` threshold. Tests
-that build graph JSON by hand use `tests/fixtures/graph_json.py`.
+The compiler emits graph JSON schema 3 (`meta.schema_version`). Current readers
+also accept schema 2 and retain its legacy input behavior. Both versions carry
+value scalars as exact `{"n": "<integer>", "d": "<positive integer>"}` from
+the spec's `Rational` literals. An unbounded top bracket has a `null` threshold.
+
+Schema 3 represents a declared fact as a writable input with a unit and
+per-status absence policies. The runtime records whether each fact was supplied,
+including zero and False. A read-only `present` operation observes that record.
+An absent fact is zero, applies its declared Boolean baseline, or raises a
+required-fact error when demanded. An unimplemented computation reads as zero
+and rejects writes. Legacy undeclared inputs remain available.
+
+Named `Require` rules check filing status, presence and Boolean guards in order
+before reading the predicate. Raw reads can request checks explicitly. Public
+return evaluation checks the selected form's applicable rules before producing
+results. Predicate literals are canonical decimal strings with magnitude below
+`2**53`. Predicates check each operand's integer domain and use checked
+128-bit integer arithmetic for sums and differences.
 
 ### Logging
 

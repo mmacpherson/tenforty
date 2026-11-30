@@ -38,6 +38,7 @@ import Data.Text qualified as T
 import TenForty.Expr hiding (Line)
 import TenForty.Expr qualified as E
 import TenForty.Form
+import TenForty.Obligation
 import TenForty.Table qualified as T
 import TenForty.Types
 
@@ -57,6 +58,7 @@ data ComputationGraph = ComputationGraph
     cgTables :: Map Text BracketTable,
     cgInputs :: [Int],
     cgOutputs :: [Int],
+    cgInvariants :: [RuntimeInvariant],
     cgImports :: [(Text, Text, Int)] -- [(form_id, line_id, year)]
   }
   deriving stock (Show)
@@ -77,6 +79,9 @@ data Node = Node
 
 data Op
   = OpInput
+  | OpFact Fact
+  | OpUnimplemented Text Text
+  | OpPresent Int
   | OpImport Text Text Int -- (form_id, line_id, year)
   | OpLiteral Rational
   | OpAdd Int Int
@@ -92,6 +97,19 @@ data Op
   | OpBracketTax Text Int
   | OpPhaseOut Rational StatusValues Rational Int
   | OpByStatus StatusNodeIds
+  deriving stock (Show)
+
+data RuntimeInvariant = RuntimeInvariant Invariant Text [Int] [Int] [RuntimeComparison]
+  deriving stock (Show)
+
+data RuntimeComparison = RuntimeComparison Text RuntimeInteger RuntimeInteger
+  deriving stock (Show)
+
+data RuntimeInteger
+  = RuntimeLiteral Integer
+  | RuntimeNode Int
+  | RuntimeSum [RuntimeInteger]
+  | RuntimeDifference RuntimeInteger RuntimeInteger
   deriving stock (Show)
 
 data StatusValues = StatusValues
@@ -142,7 +160,8 @@ instance ToJSON ComputationGraph where
         "tables" .= cgTables,
         "inputs" .= cgInputs,
         "outputs" .= cgOutputs,
-        "imports" .= map importToJSON cgImports
+        "imports" .= map importToJSON cgImports,
+        "invariants" .= cgInvariants
       ]
     where
       nodeMapToObject :: Map Int Node -> Value
@@ -156,10 +175,11 @@ instance ToJSON ComputationGraph where
       importToJSON :: (Text, Text, Int) -> Value
       importToJSON (fid, lid, yr) = object ["form" .= fid, "line" .= lid, "year" .= yr]
 
--- | Graph JSON schema version. Version 2 (tenforty-yxun.3) encodes every value
+-- | Schema 3 adds facts, read-only presence, stubs and named invariants.
+-- Version 2 (tenforty-yxun.3) introduced encoding every value
 -- scalar exactly as integer strings and the top bracket as a null threshold.
 graphSchemaVersion :: Int
-graphSchemaVersion = 2
+graphSchemaVersion = 3
 
 -- | An exact scalar: {"n": "<signed integer>", "d": "<positive integer>"}.
 -- 'Rational' is always in lowest terms with a positive denominator.
@@ -188,6 +208,15 @@ instance ToJSON Node where
 instance ToJSON Op where
   toJSON = \case
     OpInput -> object ["type" .= ("input" :: Text)]
+    OpFact fact ->
+      object
+        [ "type" .= ("fact" :: Text),
+          "unit" .= factUnit fact,
+          "whole_dollars" .= factWholeDollars fact,
+          "policies" .= map runtimePolicy (factPolicies fact)
+        ]
+    OpUnimplemented bead reason -> object ["type" .= ("unimplemented" :: Text), "bead" .= bead, "reason" .= reason]
+    OpPresent fact -> object ["type" .= ("present" :: Text), "fact" .= fact]
     OpImport fid lid yr -> object ["type" .= ("import" :: Text), "form" .= fid, "line" .= lid, "year" .= yr]
     OpLiteral v -> object ["type" .= ("literal" :: Text), "value" .= exactScalar v]
     OpAdd a b -> object ["type" .= ("add" :: Text), "left" .= a, "right" .= b]
@@ -268,6 +297,46 @@ data CompileState = CompileState
     csYear :: Int,
     csFormId :: FormId
   }
+
+runtimeStatus :: FilingStatus -> Text
+runtimeStatus Single = "single"
+runtimeStatus MarriedJoint = "married_joint"
+runtimeStatus MarriedSeparate = "married_separate"
+runtimeStatus HeadOfHousehold = "head_of_household"
+runtimeStatus QualifyingWidow = "qualifying_widow"
+
+runtimePolicy :: (FilingStatus, Absence) -> Value
+runtimePolicy (status, absence) = object (("status" .= runtimeStatus status) : policy)
+  where
+    policy = case absence of
+      ZeroIfAbsent -> ["absence" .= ("zero" :: Text)]
+      Required -> ["absence" .= ("required" :: Text)]
+      Baseline value _ -> baseline value
+      SilentBaseline value _ _ -> baseline value
+    baseline value = ["absence" .= ("baseline" :: Text), "value" .= value]
+
+instance ToJSON RuntimeInvariant where
+  toJSON (RuntimeInvariant req owner presentFacts trueFacts comparisons) =
+    object
+      [ "type" .= ("require" :: Text),
+        "id" .= requireId req,
+        "owner" .= owner,
+        "statuses" .= map runtimeStatus (requireStatuses req),
+        "when_present" .= presentFacts,
+        "when_true" .= trueFacts,
+        "predicates" .= comparisons,
+        "message" .= requireMessage req
+      ]
+
+instance ToJSON RuntimeComparison where
+  toJSON (RuntimeComparison operator left right) = object ["op" .= operator, "left" .= left, "right" .= right]
+
+instance ToJSON RuntimeInteger where
+  toJSON quantity = case quantity of
+    RuntimeLiteral value -> object ["type" .= ("integer" :: Text), "value" .= show value]
+    RuntimeNode node -> object ["type" .= ("node" :: Text), "node" .= node]
+    RuntimeSum terms -> object ["type" .= ("sum" :: Text), "terms" .= terms]
+    RuntimeDifference left right -> object ["type" .= ("subtract" :: Text), "left" .= left, "right" .= right]
 
 newtype Compile a = Compile {unCompile :: State CompileState a}
   deriving newtype (Functor, Applicative, Monad, MonadState CompileState)
@@ -372,7 +441,7 @@ lookupTableMessage (TableId tid) =
 
 compileSupportedForm :: Form -> ComputationGraph
 compileSupportedForm frm =
-  let (outputIds, nodes, inputIds, imports) = runCompile frm (compileLines frm)
+  let ((outputIds, checks), nodes, inputIds, imports) = runCompile frm $ (,) <$> compileLines frm <*> compileInvariants frm
       tables = Map.fromList [(getTableId tbl, compileTable tbl) | tbl <- formTables frm]
    in ComputationGraph
         { cgMeta =
@@ -385,6 +454,7 @@ compileSupportedForm frm =
           cgTables = tables,
           cgInputs = inputIds,
           cgOutputs = outputIds,
+          cgInvariants = checks,
           cgImports = imports
         }
 
@@ -429,7 +499,7 @@ unresolvedImports cgs =
 -- The result carries no imports: the runtime just loads and evaluates it, with
 -- no linker and no positional-id coupling.
 resolveForms :: [ComputationGraph] -> ComputationGraph
-resolveForms [] = ComputationGraph (GraphMeta "resolved" 0 "resolveForms") Map.empty Map.empty [] [] []
+resolveForms [] = ComputationGraph (GraphMeta "resolved" 0 "resolveForms") Map.empty Map.empty [] [] [] []
 resolveForms cgs@(cg0 : _) =
   ComputationGraph
     { cgMeta = GraphMeta "resolved" (gmYear (cgMeta cg0)) "resolveForms",
@@ -437,6 +507,7 @@ resolveForms cgs@(cg0 : _) =
       cgTables = mergedTables,
       cgInputs = mergedInputs,
       cgOutputs = mergedOutputs,
+      cgInvariants = [remapInvariant (ref (formOf cg)) check | cg <- cgs, check <- cgInvariants cg],
       cgImports = []
     }
   where
@@ -509,6 +580,9 @@ resolveForms cgs@(cg0 : _) =
     remapOp :: Text -> Op -> Op
     remapOp f op = case op of
       OpInput -> OpInput
+      OpFact fact -> OpFact fact
+      OpUnimplemented bead reason -> OpUnimplemented bead reason
+      OpPresent fact -> OpPresent (ref f fact)
       OpLiteral d -> OpLiteral d
       OpImport {} -> op
       OpAdd a b -> OpAdd (ref f a) (ref f b)
@@ -556,7 +630,8 @@ resolveForms cgs@(cg0 : _) =
 compileLines :: Form -> Compile [Int]
 compileLines frm = do
   forM_ (formInputs frm) $ \ln -> do
-    nid <- emitNamedNode (verboseLineId ln) OpInput
+    let op = maybe OpInput OpFact (Map.lookup (lineId ln) facts)
+    nid <- emitNamedNode (verboseLineId ln) op
     registerLine (lineId ln) nid
     registerInput nid
 
@@ -564,7 +639,9 @@ compileLines frm = do
     case lineType ln of
       LineInput -> pure ()
       LineComputed expr -> do
-        nid <- compileExpr (Just $ verboseLineId ln) expr
+        nid <- case Map.lookup (lineId ln) stubs of
+          Nothing -> compileExpr (Just $ verboseLineId ln) expr
+          Just (bead, reason) -> emitNamedNode (verboseLineId ln) (OpUnimplemented bead reason)
         registerLine (lineId ln) nid
       LineWorksheet _ steps -> do
         forM_ steps $ \step -> do
@@ -589,6 +666,40 @@ compileLines frm = do
             <> " -> "
             <> T.unpack (unLineId (lineId ln))
     ensureOutputNamed ln nid
+  where
+    facts = Map.fromList [(factLine fact, fact) | DeclaredFact fact <- formObligations frm]
+    stubs = Map.fromList [(lid, (bead, reason)) | DeclaredStub (Stub lid bead reason) <- formObligations frm]
+
+compileInvariants :: Form -> Compile [RuntimeInvariant]
+compileInvariants form = traverse compile [req | DeclaredInvariant req <- formObligations form]
+  where
+    compile req =
+      RuntimeInvariant req (unFormId (formId form))
+        <$> traverse lineNode (requirePresent req)
+        <*> traverse lineNode (requireTrue req)
+        <*> traverse comparison (requirePredicates req)
+    lineNode lid = compileExpr Nothing (E.Line lid)
+    comparison predicate = case predicate of
+      LessEqual left right -> operands "le" left right
+      Less left right -> operands "lt" left right
+      Equal left right -> operands "eq" left right
+    operands operator left right = RuntimeComparison operator <$> quantity left <*> quantity right
+    quantity expression = case expression of
+      IntegerLiteral value -> pure (RuntimeLiteral value)
+      IntegerLine lid -> RuntimeNode <$> lineNode lid
+      IntegerSum terms -> RuntimeSum <$> traverse quantity terms
+      IntegerDifference left right -> RuntimeDifference <$> quantity left <*> quantity right
+
+remapInvariant :: (Int -> Int) -> RuntimeInvariant -> RuntimeInvariant
+remapInvariant ref (RuntimeInvariant req owner presentFacts trueFacts comparisons) =
+  RuntimeInvariant req owner (map ref presentFacts) (map ref trueFacts) (map comparison comparisons)
+  where
+    comparison (RuntimeComparison operator left right) = RuntimeComparison operator (quantity left) (quantity right)
+    quantity expression = case expression of
+      RuntimeLiteral value -> RuntimeLiteral value
+      RuntimeNode node -> RuntimeNode (ref node)
+      RuntimeSum terms -> RuntimeSum (map quantity terms)
+      RuntimeDifference left right -> RuntimeDifference (quantity left) (quantity right)
 
 ensureOutputNamed :: Line -> Int -> Compile Int
 ensureOutputNamed ln nid = do
@@ -610,6 +721,12 @@ compileExpr mname = \case
   TruthValue x -> compileExpr mname x
   E.CountLine lid -> compileExpr mname (E.Line lid)
   E.TruthLine lid -> compileExpr mname (E.Line lid)
+  E.Present lid -> do
+    fact <- compileExpr Nothing (E.Line lid)
+    nodes <- gets csNodes
+    case nodeOp <$> Map.lookup fact nodes of
+      Just (OpFact _) -> emitNode mname (OpPresent fact)
+      _ -> error ("Presence requires a declared fact: " <> T.unpack (unLineId lid))
   E.Line lid -> do
     mNid <- lookupLineId lid
     case mNid of

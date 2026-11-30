@@ -194,3 +194,63 @@ fn invariant_i128_details_remain_exact_decimal_strings() {
     assert_eq!(record["details"]["right"], "9007199254740992");
     assert_eq!(record["details"]["op"], "<=");
 }
+
+#[test]
+fn fact_and_invariant_errors_keep_identity_and_wide_details() {
+    use crate::fact::{ComparisonOp, FactUnit};
+    let cases = [
+        (EvalError::RequiredFact("x".into()), "required_fact"),
+        (EvalError::NonWritableNode("x".into()), "non_writable_node"),
+        (EvalError::DiscreteAxis("x".into()), "discrete_axis"),
+        (EvalError::UnknownInvariant("x".into()), "unknown_invariant"),
+        (
+            EvalError::StubWrite {
+                name: "x".into(),
+                bead: "b".into(),
+            },
+            "stub_write",
+        ),
+        (
+            EvalError::FactValueDomain {
+                name: "x".into(),
+                domain: FactUnit::Count,
+            },
+            "fact_value_domain",
+        ),
+        (
+            EvalError::InvariantIntegerDomain {
+                id: "x".into(),
+                node: Some(7),
+            },
+            "invariant_integer_domain",
+        ),
+        (
+            EvalError::InvariantResourceLimit("x".into()),
+            "resource_limit",
+        ),
+        (
+            EvalError::InvariantFailed {
+                id: "x".into(),
+                message: "bad".into(),
+                left: i128::MAX,
+                right: i128::MIN,
+                op: ComparisonOp::Le,
+            },
+            "invariant_failed",
+        ),
+    ];
+    for (error, code) in cases {
+        let record = StructuredError::from_eval(ErrorStage::Point, error);
+        assert_eq!(record.code(), code);
+        assert_eq!(record.identifier.as_deref(), Some("x"));
+        if code == "invariant_failed" {
+            assert_eq!(record.details["left"], i128::MAX.to_string());
+            assert_eq!(record.details["right"], i128::MIN.to_string());
+            assert_eq!(record.details["op"], "le");
+        }
+        if code == "resource_limit" {
+            assert_eq!(record.stage, ErrorStage::Invariant);
+            assert_eq!(record.node, None);
+        }
+    }
+}

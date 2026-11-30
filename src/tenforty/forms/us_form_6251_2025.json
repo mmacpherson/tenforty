@@ -70,10 +70,11 @@
         20,
         21
     ],
+    "invariants": [],
     "meta": {
         "form_id": "us_form_6251",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2025
     },
     "nodes": {

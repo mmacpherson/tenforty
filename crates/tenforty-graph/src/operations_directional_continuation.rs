@@ -127,7 +127,8 @@ pub(crate) fn start_true<'g>(
     op: &Op<Exact>,
     site: OperationSite<'_>,
     context: ContextAt<'g>,
-    source: impl FnOnce() -> (Exact, Exact),
+    source: impl FnOnce() -> DirectionResult<(Exact, Exact)>,
+    present: impl FnOnce(NodeId) -> bool,
 ) -> DirectionResult<Step<'g>> {
     use Kind::True;
     Ok(
@@ -139,8 +140,11 @@ pub(crate) fn start_true<'g>(
             },
         )? {
             PointStart::Input => {
-                let (point, seed) = source();
+                let (point, seed) = source()?;
                 Step::Done(Reply::True(Germ::affine(point, seed, site)?))
+            }
+            PointStart::Present(fact) => {
+                Step::Done(Reply::True(Germ::constant(presence_value(present(fact)))))
             }
             PointStart::Immediate(value) => Step::Done(Reply::True(Germ::constant(value))),
             PointStart::Unary(arg) => ordered([Child(arg, True)], Finish::True),
@@ -166,8 +170,10 @@ pub(crate) fn start_planning<'g>(
 ) -> DirectionResult<Step<'g>> {
     use Kind::{Planning, True};
     Ok(match op {
-        Op::Input | Op::Import { .. } => Step::planning(Some(source())),
-        Op::Literal { .. } | Op::Floor { .. } => Step::planning(Some(Exact::zero())),
+        Op::Input | Op::Import { .. } | Op::Fact { .. } => Step::planning(Some(source())),
+        Op::Literal { .. } | Op::Floor { .. } | Op::Present { .. } | Op::Unimplemented { .. } => {
+            Step::planning(Some(Exact::zero()))
+        }
         Op::Neg { arg } => ordered([Child(*arg, Planning)], Finish::Planning(germ)),
         Op::ByStatus { values } => {
             Step::await_node(*values.get(context.status), Planning, State::Forward)
@@ -380,6 +386,10 @@ impl TrueResolver<Exact> for Ready {
 
     fn source(&mut self, _: NodeId) -> DirectionResult<(Exact, Exact)> {
         unreachable!("a ready-only operation cannot demand a source")
+    }
+
+    fn present(&self, _: NodeId) -> bool {
+        unreachable!("a ready-only operation cannot demand presence")
     }
 }
 

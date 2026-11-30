@@ -49,8 +49,7 @@ data Fact = Fact
     factSupply :: [Surface],
     factPolicies :: [(FilingStatus, Absence)],
     factWholeDollars :: Bool,
-    factSource :: Text,
-    factCompatibilitySelector :: Maybe LineId
+    factSource :: Text
   }
   deriving stock (Eq, Show)
 
@@ -94,5 +93,4 @@ data Obligation
   | DeclaredInvariant Invariant
   | DeclaredIgnored Ignored
   | PublicOutput Text LineId
-  | CompatibilityControl LineId
   deriving stock (Eq, Show)

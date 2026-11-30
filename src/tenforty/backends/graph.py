@@ -5,14 +5,12 @@ from __future__ import annotations
 import itertools
 import json
 import logging
-import operator
 import pathlib
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 
 from .. import state_facts as _facts
 from ..form_manifest import (
-    INTEGER_SAFE_BOUND,
     by_jurisdiction,
     concept_fields,
     jurisdiction_form,
@@ -370,15 +368,11 @@ def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
         if policy is None:
             continue
         value = supplied.get(fact["field"])
-        if value is None and policy["absence"] == "baseline":
-            value = policy["value"]
         if value is None:
             continue
         node = fact["node"]
         require_writable_node(form, node, value, validate_discrete=True)
         values[node] = float(value)
-        if selector := fact["compatibility_selector"]:
-            values[selector] = 1.0
     return values
 
 
@@ -432,81 +426,33 @@ def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
     if form is None:
         return
     status = tax_input.filing_status.value
-    invariants = [rule for rule in form["invariants"] if status in rule["statuses"]]
-    if not invariants:
-        return
-    supplied = tax_input._state_facts
-    values = {}
-    present = set()
     concepts = concept_fields(tax_input.year.value)
     for fact in form["facts"]:
-        policy = next(
-            (policy for policy in fact["policies"] if policy["status"] == status),
-            None,
+        if fact["kind"] != "bound" or not any(
+            policy["status"] == status for policy in fact["policies"]
+        ):
+            continue
+        value = getattr(tax_input, concepts[fact["concept"]][0])
+        if value is not None:
+            require_writable_node(form, fact["node"], value, validate_discrete=True)
+    ids = [rule["id"] for rule in form["invariants"] if status in rule["statuses"]]
+    if not ids:
+        return
+    evaluator, _ = _input_runtime(tax_input)
+    try:
+        evaluator.check_invariants(ids)
+    except ValueError as error:
+        if getattr(error, "code", None) != "invariant_failed":
+            raise
+        rule = next(
+            rule for rule in form["invariants"] if rule["id"] == error.identifier
         )
-        if policy is None:
-            continue
-        node = fact["node"]
-        if fact["kind"] == "bound":
-            field = concepts[fact["concept"]][0]
-            values[node] = getattr(tax_input, field)
-            if field in tax_input.model_fields_set and values[node] is not None:
-                present.add(node)
-        elif fact["kind"] == "state":
-            value = supplied.get(fact["field"])
-            default = 0 if policy["absence"] == "zero" else policy.get("value")
-            values[node] = value if value is not None else default
-            if value is not None:
-                present.add(node)
-        if fact["unit"] == "Bool" and isinstance(values.get(node), bool):
-            values[node] = int(values[node])
-
-    evaluator = None
-
-    def read(node: str) -> int:
-        nonlocal evaluator
-        if node not in values:
-            if evaluator is None:
-                evaluator, _ = _input_runtime(tax_input, include_facts=False)
-            values[node] = evaluator.eval(node)
-        value = values[node]
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
-            or int(value) != value
-        ):
-            raise ValueError(
-                f"Graph invariant node {node} is outside the exact integer domain"
-            )
-        return int(value)
-
-    def quantity(expression: dict) -> int:
-        if "integer" in expression:
-            return expression["integer"]
-        if "node" in expression:
-            return read(expression["node"])
-        if "sum" in expression:
-            return sum(map(quantity, expression["sum"]))
-        left, right = expression["subtract"]
-        return quantity(left) - quantity(right)
-
-    comparisons = {"le": operator.le, "lt": operator.lt, "eq": operator.eq}
-    for invariant in invariants:
-        if not present.issuperset(invariant["when_present"]) or not all(
-            values.get(node) for node in invariant["when_true"]
-        ):
-            continue
-        for predicate in invariant["predicates"]:
-            left = quantity(predicate["left"])
-            right = quantity(predicate["right"])
-            if not comparisons[predicate["op"]](left, right):
-                raise UnsupportedInputError(
-                    invariant["message"],
-                    code="invariant_failed",
-                    identifier=invariant["id"],
-                    details={"left": left, "right": right, "op": predicate["op"]},
-                )
+        raise UnsupportedInputError(
+            rule["message"],
+            code=error.code,
+            identifier=error.identifier,
+            details=error.details,
+        ) from error
 
 
 def _require_declared_outputs(
@@ -533,7 +479,6 @@ def _require_declared_outputs(
 def _require_declared_axes(year: int, inputs: list[str]) -> None:
     discrete = set()
     for form in by_jurisdiction(year).values():
-        discrete.update(form["compatibility_controls"])
         discrete.update(
             fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
         )
@@ -662,8 +607,8 @@ def _load_resolved_graph(year: int):
     return graph
 
 
-def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
-    """Populate a runtime for tax evaluation or the independent validity reference."""
+def _input_runtime(tax_input: TaxReturnInput):
+    """Populate a runtime from the normalized natural inputs and supplied facts."""
     from ..graphlib import FilingStatus, Runtime
 
     inputs_dict = _natural_values(tax_input)
@@ -673,26 +618,34 @@ def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
     )
     evaluator = Runtime(graph, filing_status)
 
-    # Unset inputs default to 0 in eval; only the provided values are set
-    # below. Zeroing all ~800 country-wide inputs here cost ~1.9 ms/return.
-    natural_values = inputs_dict
-
     year = tax_input.year.value
-    for natural_name, value in natural_values.items():
+    form = _form_for(tax_input.state, year)
+    bound_facts = (
+        {fact["node"]: fact for fact in form["facts"] if fact["kind"] == "bound"}
+        if form
+        else {}
+    )
+    for natural_name, value in inputs_dict.items():
         node_names = _lowered_input_nodes(natural_name, tax_input.state, year)
         _require_input_nodes(natural_name, node_names, tax_input.state, year)
-        if value == 0 or value is None:
+        if value is None:
             continue
         for node_name in node_names:
-            evaluator.set(node_name, float(value))
-    if include_facts:
-        for node_name, value in _fact_node_values(tax_input).items():
-            evaluator.set(node_name, value)
+            if fact := bound_facts.get(node_name):
+                if not any(
+                    policy["status"] == tax_input.filing_status.value
+                    for policy in fact["policies"]
+                ):
+                    continue
+            if value != 0 or (fact and natural_name in tax_input.model_fields_set):
+                evaluator.set(node_name, value)
+    for node_name, value in _fact_node_values(tax_input).items():
+        evaluator.set(node_name, value)
 
     return evaluator, graph
 
 
-_OPERAND_KEYS = ("left", "right", "arg", "cond", "then", "otherwise", "income")
+_OPERAND_KEYS = ("left", "right", "arg", "cond", "then", "otherwise", "income", "fact")
 
 
 def nodes_depending_on(year: int, target: str) -> frozenset[str]:
@@ -973,15 +926,31 @@ class GraphBackend:
         graph = _load_resolved_graph(year)
 
         graph_inputs = {}
+        form = _form_for(state, year)
+        bound_facts = (
+            {fact["node"]: fact for fact in form["facts"] if fact["kind"] == "bound"}
+            if form
+            else {}
+        )
         for natural_name, values in inputs.items():
             node_names = _lowered_input_nodes(natural_name, state, year)
             _require_input_nodes(natural_name, node_names, state, year)
             for node_name in node_names:
-                graph_inputs[node_name] = values
+                if fact := bound_facts.get(node_name):
+                    applicable = {policy["status"] for policy in fact["policies"]}
+                    graph_inputs[node_name] = [
+                        value
+                        if row.filing_status.value in applicable
+                        and (value != 0 or natural_name in row.model_fields_set)
+                        else None
+                        for value, row in zip(values, tax_inputs, strict=True)
+                    ]
+                else:
+                    graph_inputs[node_name] = values
         for node_name in sorted({node for row in fact_rows for node in row}):
             if node_name in graph_inputs:
                 raise RuntimeError(f"A state fact and an input both set {node_name!r}")
-            graph_inputs[node_name] = [row.get(node_name, 0.0) for row in fact_rows]
+            graph_inputs[node_name] = [row.get(node_name) for row in fact_rows]
 
         # Output contract as (node, field) pairs — the same federal node->field
         # map the single path uses (so federal_amt is actually requested, not

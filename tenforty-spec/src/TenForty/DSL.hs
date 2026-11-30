@@ -14,7 +14,7 @@ module TenForty.DSL
     planningNeedsOwner,
     ignoredByLaw,
     publicOutput,
-    compatibilityControl,
+    present,
     ifTrue,
     asDollars,
     truth,
@@ -126,9 +126,9 @@ fact unit lid name concept = factFor unit lid name concept allFilingStatuses [Py
 
 factFor :: FactUnit u -> LineId -> Text -> Text -> [FilingStatus] -> [Surface] -> Text -> FormBuilder (Expr u)
 factFor unit lid name concept statuses surfaces desc =
-  declareFact unit lid name desc (Bound concept) surfaces (map (,ZeroIfAbsent) statuses) False "" Nothing
+  declareFact unit lid name desc (Bound concept) surfaces (map (,ZeroIfAbsent) statuses) False ""
 
-stateFact :: FactUnit u -> LineId -> Text -> Text -> [(FilingStatus, Absence)] -> Bool -> Text -> Maybe LineId -> FormBuilder (Expr u)
+stateFact :: FactUnit u -> LineId -> Text -> Text -> [(FilingStatus, Absence)] -> Bool -> Text -> FormBuilder (Expr u)
 stateFact unit lid field desc =
   declareFact unit lid field desc (StateFact field) [Python, Raw]
 
@@ -138,12 +138,12 @@ rawFact unit lid name =
 
 rawFactWithPolicies :: FactUnit u -> LineId -> Text -> [(FilingStatus, Absence)] -> Text -> FormBuilder (Expr u)
 rawFactWithPolicies unit lid name policies desc =
-  declareFact unit lid name desc RawFact [Raw] policies False "" Nothing
+  declareFact unit lid name desc RawFact [Raw] policies False ""
 
-declareFact :: FactUnit u -> LineId -> Text -> Text -> FactKind -> [Surface] -> [(FilingStatus, Absence)] -> Bool -> Text -> Maybe LineId -> FormBuilder (Expr u)
-declareFact unit lid name desc kind surfaces policies whole source selector = do
+declareFact :: FactUnit u -> LineId -> Text -> Text -> FactKind -> [Surface] -> [(FilingStatus, Absence)] -> Bool -> Text -> FormBuilder (Expr u)
+declareFact unit lid name desc kind surfaces policies whole source = do
   _ <- keyInput lid name desc
-  declare (DeclaredFact (Fact lid kind (unitName unit) surfaces policies whole source selector))
+  declare (DeclaredFact (Fact lid kind (unitName unit) surfaces policies whole source))
   pure $ case unit of
     DollarsUnit -> E.Line lid
     CountUnit -> E.CountLine lid
@@ -169,8 +169,8 @@ ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw con
 publicOutput :: Text -> LineId -> FormBuilder ()
 publicOutput field lid = declare (PublicOutput field lid) >> setOutput lid
 
-compatibilityControl :: LineId -> Text -> Text -> FormBuilder (Expr Dollars)
-compatibilityControl lid name desc = declare (CompatibilityControl lid) >> keyInput lid name desc
+present :: LineId -> Expr Truth
+present = E.Present
 
 ifTrue :: Expr Truth -> Expr u -> Expr u -> Expr u
 ifTrue predicate = ifPos (TruthValue predicate)

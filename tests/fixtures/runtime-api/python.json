@@ -19,14 +19,17 @@
     "to_json"
   ],
   "Runtime": [
+    "check_invariants",
     "eval",
     "gradient",
     "gradient_multi",
     "gradient_multi_output",
     "gradients_multi_output",
     "set",
+    "set_filing_status",
     "solve",
     "solve_multi",
-    "solve_multi_output"
+    "solve_multi_output",
+    "unset"
   ]
 }

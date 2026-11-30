@@ -12,10 +12,11 @@
         2,
         3
     ],
+    "invariants": [],
     "meta": {
         "form_id": "la_it540",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2025
     },
     "nodes": {

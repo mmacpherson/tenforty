@@ -8,13 +8,12 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "d049c6af3a9ef2e2662c9971608a4fa43007b9443c7a87bdc3bc200982384def",
+    "manifest_sha256": "acec8c4b82f0a538abb33edb7e27026a3814f625f932095cc2b696029a13874c",
     "forms": {
       "MS": {
         "form": "ms_80105",
         "state_facts": [
           {
-            "compatibility_selector": "ms_80105_UseAGIFacts",
             "description": "Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "taxpayer_adjusted_gross_income",
             "kind": "state",
@@ -34,7 +33,6 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": true
           },
           {
-            "compatibility_selector": null,
             "description": "Spouse Column B. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "spouse_adjusted_gross_income",
             "kind": "state",
@@ -54,7 +52,6 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": true
           },
           {
-            "compatibility_selector": "ms_80105_UseHeadOfFamilyFact",
             "description": "For federal Head_of_House or qualifying surviving spouse (Widow(er)), True asserts all Mississippi Head of Family conditions: maintaining the household and an actual federally qualifying dependent residing there for the required year. True selects MS Head of Family and requires num_dependents >= 1. False computes MS Single amounts; it does not certify lawful Single status. Still-married federal HoH filers may need an MS married return and prepared state handling instead. MS married HoF requires living apart from the spouse all year, not only the federal last-six-month test. Head_of_House has the documented resident-dependent baseline True when this fact is absent; a parent living elsewhere is a special circumstance supplied as False. No assumption is recorded for that baseline. Federal QSS or a positive dependent count alone never establishes QSS qualification. None is missing and refused for QSS. No dependent is synthesized.",
             "field": "head_of_family_eligible",
             "kind": "state",
@@ -85,13 +82,12 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "99e5bc9d123278e2f78a532e53916aa3bc2004bc7833cc0e5831780bd0d1d1df",
+    "manifest_sha256": "ae3639303e0dd056c537d7c26cbd9e0f1838db1bb0082051634cca61ea5833d1",
     "forms": {
       "MS": {
         "form": "ms_80105",
         "state_facts": [
           {
-            "compatibility_selector": "ms_80105_UseAGIFacts",
             "description": "Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "taxpayer_adjusted_gross_income",
             "kind": "state",
@@ -111,7 +107,6 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": true
           },
           {
-            "compatibility_selector": null,
             "description": "Spouse Column B. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "spouse_adjusted_gross_income",
             "kind": "state",
@@ -131,7 +126,6 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": true
           },
           {
-            "compatibility_selector": "ms_80105_UseHeadOfFamilyFact",
             "description": "For federal Head_of_House or qualifying surviving spouse (Widow(er)), True asserts all Mississippi Head of Family conditions: maintaining the household and an actual federally qualifying dependent residing there for the required year. True selects MS Head of Family and requires num_dependents >= 1. False computes MS Single amounts; it does not certify lawful Single status. Still-married federal HoH filers may need an MS married return and prepared state handling instead. MS married HoF requires living apart from the spouse all year, not only the federal last-six-month test. Head_of_House has the documented resident-dependent baseline True when this fact is absent; a parent living elsewhere is a special circumstance supplied as False. No assumption is recorded for that baseline. Federal QSS or a positive dependent count alone never establishes QSS qualification. None is missing and refused for QSS. No dependent is synthesized.",
             "field": "head_of_family_eligible",
             "kind": "state",

@@ -3,9 +3,71 @@ use wasm_bindgen::prelude::*;
 
 use ouroboros::self_referencing;
 
-use crate::eval::Runtime as RsRuntime;
+use crate::eval::{EvalError, Runtime as RsRuntime};
+use crate::fact::{ComparisonOp, FactUnit, INTEGER_LIMIT};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver};
+
+fn eval_error_to_js(error: EvalError) -> JsValue {
+    let exception = js_sys::Error::new(&error.to_string());
+    let (code, identifier) = match &error {
+        EvalError::RequiredFact(name) => ("required_fact", name),
+        EvalError::StubWrite { name, .. } => ("stub_write", name),
+        EvalError::FactValueDomain { name, .. } => ("fact_value_domain", name),
+        EvalError::NonWritableNode(name) => ("non_writable_node", name),
+        EvalError::DiscreteAxis(name) => ("discrete_axis", name),
+        EvalError::UnknownInvariant(id) => ("unknown_invariant", id),
+        EvalError::InvariantFailed { id, .. } => ("invariant_failed", id),
+        EvalError::InvariantIntegerDomain { id, .. } => ("invariant_integer_domain", id),
+        EvalError::InvariantResourceLimit(id) => ("resource_limit", id),
+        _ => return exception.into(),
+    };
+    let set = |object: &JsValue, name, value: JsValue| {
+        let _ = js_sys::Reflect::set(object, &JsValue::from_str(name), &value);
+    };
+    let integer = |value: i128| {
+        if (-INTEGER_LIMIT + 1..INTEGER_LIMIT).contains(&value) {
+            JsValue::from_f64(value as f64)
+        } else {
+            // Decimal text preserves wide comparison details across JavaScript engines.
+            JsValue::from_str(&value.to_string())
+        }
+    };
+    set(exception.as_ref(), "code", JsValue::from_str(code));
+    set(
+        exception.as_ref(),
+        "identifier",
+        JsValue::from_str(identifier),
+    );
+    let details = js_sys::Object::new();
+    if let EvalError::InvariantFailed {
+        left, right, op, ..
+    } = error
+    {
+        let operation = match op {
+            ComparisonOp::Le => "le",
+            ComparisonOp::Lt => "lt",
+            ComparisonOp::Eq => "eq",
+        };
+        set(details.as_ref(), "left", integer(left));
+        set(details.as_ref(), "right", integer(right));
+        set(details.as_ref(), "op", JsValue::from_str(operation));
+    }
+    set(exception.as_ref(), "details", details.into());
+    exception.into()
+}
+
+#[wasm_bindgen(inline_js = "export function coerceRuntimeNumber(value) { return +value; }")]
+extern "C" {
+    #[wasm_bindgen(catch, js_name = coerceRuntimeNumber)]
+    fn coerce_runtime_number(value: &JsValue) -> Result<f64, JsValue>;
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(typescript_type = "number")]
+    pub type RuntimeNumber;
+}
 
 #[wasm_bindgen]
 #[derive(Clone, Copy)]
@@ -131,16 +193,60 @@ impl Runtime {
         }
     }
 
-    pub fn set(&mut self, name: &str, value: f64) -> Result<(), JsError> {
+    pub fn set(&mut self, name: &str, value: &RuntimeNumber) -> Result<(), JsValue> {
         self.inner.with_runtime_mut(|rt| {
-            rt.set(name, value)
-                .map_err(|e| JsError::new(&format!("{}", e)))
+            let value: &JsValue = value.as_ref();
+            let id = rt
+                .graph()
+                .node_id_by_name(name)
+                .ok_or_else(|| eval_error_to_js(EvalError::InputNotSet(name.to_owned())))?;
+            let amount =
+                if let Some(spec) = rt.graph().writable_fact(id).map_err(eval_error_to_js)? {
+                    value
+                        .as_f64()
+                        .or_else(|| {
+                            (spec.unit == FactUnit::Bool)
+                                .then(|| {
+                                    value
+                                        .as_bool()
+                                        .map(|boolean| if boolean { 1.0 } else { 0.0 })
+                                })
+                                .flatten()
+                        })
+                        .ok_or_else(|| {
+                            eval_error_to_js(EvalError::FactValueDomain {
+                                name: name.to_owned(),
+                                domain: spec.unit,
+                            })
+                        })?
+                } else {
+                    coerce_runtime_number(value)?
+                };
+            rt.set(name, amount).map_err(eval_error_to_js)
         })
     }
 
-    pub fn eval(&mut self, name: &str) -> Result<f64, JsError> {
+    pub fn unset(&mut self, name: &str) -> Result<(), JsValue> {
         self.inner
-            .with_runtime_mut(|rt| rt.eval(name).map_err(|e| JsError::new(&format!("{}", e))))
+            .with_runtime_mut(|rt| rt.unset(name).map_err(eval_error_to_js))
+    }
+
+    #[wasm_bindgen(js_name = setFilingStatus)]
+    pub fn set_filing_status(&mut self, status: &FilingStatus) {
+        self.inner
+            .with_runtime_mut(|rt| rt.set_filing_status(status.0));
+    }
+
+    #[wasm_bindgen(js_name = checkInvariants)]
+    pub fn check_invariants(&mut self, ids: Vec<String>) -> Result<(), JsValue> {
+        let ids: Vec<_> = ids.iter().map(String::as_str).collect();
+        self.inner
+            .with_runtime_mut(|rt| rt.check_invariants(&ids).map_err(eval_error_to_js))
+    }
+
+    pub fn eval(&mut self, name: &str) -> Result<f64, JsValue> {
+        self.inner
+            .with_runtime_mut(|rt| rt.eval(name).map_err(eval_error_to_js))
     }
 
     pub fn gradient(&mut self, output: &str, input: &str) -> Result<f64, JsError> {

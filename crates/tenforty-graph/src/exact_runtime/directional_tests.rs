@@ -253,6 +253,9 @@ mod continuation_preservation {
     struct NoTrue;
 
     impl TrueResolver<f64> for NoTrue {
+        fn present(&self, _: NodeId) -> bool {
+            unreachable!("fixture has no presence reads")
+        }
         fn germ(&mut self, _: NodeId) -> Result<Germ<f64>, DirectionError> {
             unreachable!("literal germ has no child")
         }
@@ -277,6 +280,9 @@ mod continuation_preservation {
     }
 
     impl TrueResolver<f64> for Mock {
+        fn present(&self, _: NodeId) -> bool {
+            unreachable!("fixture has no presence reads")
+        }
         fn germ(&mut self, node: NodeId) -> Result<Germ<f64>, DirectionError> {
             self.events.push(('T', node));
             Ok(self.germ.clone())

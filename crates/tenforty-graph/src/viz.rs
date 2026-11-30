@@ -52,6 +52,9 @@ fn node_label(node: &crate::graph::Node) -> String {
 
     let op_part = match &node.op {
         Op::Input => "INPUT".to_string(),
+        Op::Fact { .. } => "FACT".into(),
+        Op::Unimplemented { .. } => "UNIMPLEMENTED".into(),
+        Op::Present { .. } => "PRESENT".into(),
         Op::Literal { value } => format!("{}", value),
         Op::Add { .. } => "+".to_string(),
         Op::Sub { .. } => "-".to_string(),
@@ -104,6 +107,9 @@ pub fn to_debug_json(graph: &Graph) -> serde_json::Value {
 
 fn op_type_name(op: &Op) -> &'static str {
     match op {
+        Op::Fact { .. } => "fact",
+        Op::Unimplemented { .. } => "unimplemented",
+        Op::Present { .. } => "present",
         Op::Input => "input",
         Op::Literal { .. } => "literal",
         Op::Add { .. } => "add",

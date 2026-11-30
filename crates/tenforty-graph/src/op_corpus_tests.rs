@@ -300,6 +300,9 @@ fn arithmetic_bound(expected: f64) -> f64 {
 fn op_name(op: &Op) -> &'static str {
     match op {
         Op::Input => "input",
+        Op::Fact { .. } => "fact",
+        Op::Unimplemented { .. } => "unimplemented",
+        Op::Present { .. } => "present",
         Op::Import { .. } => "import",
         Op::Literal { .. } => "literal",
         Op::Add { .. } => "add",
@@ -444,17 +447,19 @@ fn run_case(case: &Case) {
             for direction in [-1.0, 1.0] {
                 let mut probe = Runtime::new(&graph, case.status);
                 for (&id, &value) in &inputs {
-                    probe.set_by_id(id, value);
+                    probe.set_by_id(id, value).unwrap();
                 }
                 let mut multiplicities = BTreeMap::<u32, usize>::new();
                 for &id in &g.inputs {
                     *multiplicities.entry(id).or_default() += 1;
                 }
                 for (id, count) in multiplicities {
-                    probe.set_by_id(
-                        id,
-                        inputs.get(&id).copied().unwrap_or(0.0) + direction * h * count as f64,
-                    );
+                    probe
+                        .set_by_id(
+                            id,
+                            inputs.get(&id).copied().unwrap_or(0.0) + direction * h * count as f64,
+                        )
+                        .unwrap();
                 }
                 values.push(probe.eval_node(output).unwrap());
             }
@@ -483,8 +488,11 @@ impl ValueResolver for ValueTrace<'_, '_> {
         self.runtime.eval_node(id)
     }
 
-    fn input(&mut self, id: u32) -> f64 {
-        self.runtime.input_value(id).unwrap_or(0.0)
+    fn input(&mut self, id: u32) -> Result<f64, EvalError> {
+        self.runtime.eval_node(id)
+    }
+    fn present(&self, id: u32) -> bool {
+        self.runtime.input_value(id).is_some()
     }
 }
 
@@ -784,7 +792,7 @@ fn speculative_planning_requests_equal_and_unequal_candidates_but_adopts_only_eq
         graph.nodes.get_mut(&2).unwrap().op = Op::Sub { left: 4, right: 0 };
         let mut runtime = Runtime::new(&graph, case.status);
         let output = graph.outputs[0];
-        runtime.set_by_id(0, 0.25);
+        runtime.set_by_id(0, 0.25).unwrap();
         assert_eq!(runtime.eval_node(output).unwrap(), 0.0);
         assert!(!runtime.get_all_values().contains_key(&2));
         let mut trace = DirectionTrace::default();

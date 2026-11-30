@@ -5,7 +5,6 @@ use crate::exact_limits::{OperationSite, WorkMeter};
 use crate::operation_math::Scalar;
 use num_bigint::BigInt;
 use num_rational::BigRational;
-#[cfg(test)]
 use num_traits::ToPrimitive;
 use num_traits::{One, Zero};
 use serde::Serializer;
@@ -177,6 +176,15 @@ impl ScalarEncode for Exact {
 }
 
 impl Scalar for Exact {
+    fn safe_integer(&self) -> Option<i128> {
+        let limit = crate::fact::INTEGER_LIMIT;
+        self.0
+            .is_integer()
+            .then(|| self.0.numer().to_i128())
+            .flatten()
+            .filter(|integer| (-limit + 1..limit).contains(integer))
+    }
+
     fn zero() -> Self {
         Self(BigRational::zero())
     }
