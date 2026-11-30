@@ -122,8 +122,10 @@ def test_inconsistent_columns_refuse_the_whole_batch_before_results(
     if ms_auto_refuses(backend, 2025):
         assert_ms_scope_refusal(call, 2025)
         return
-    with pytest.raises(UnsupportedInputError, match="rounding"):
+    with pytest.raises(UnsupportedInputError, match="rounding") as caught:
         call()
+    assert caught.value.code == "invariant_failed"
+    assert caught.value.identifier == "ms_agi_fact_consistency"
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph"])
@@ -254,8 +256,10 @@ def test_scalar_inconsistent_columns_are_never_masked(backend, on_error):
     if ms_auto_refuses(backend, 2025):
         assert_ms_scope_refusal(call, 2025)
         return
-    with pytest.raises(UnsupportedInputError, match="rounding"):
+    with pytest.raises(UnsupportedInputError, match="rounding") as caught:
         call()
+    assert caught.value.code == "invariant_failed"
+    assert caught.value.identifier == "ms_agi_fact_consistency"
 
 
 @pytest.mark.parametrize("operation", ["gradient", "gradients", "solve"])
@@ -506,3 +510,24 @@ def test_federal_only_wage_aliases_remain_supported(alias, operation):
                 **args, target_tax=target, for_input=alias, allow_unvalidated=True
             )
         )
+
+
+def test_resolved_graph_rejects_manifest_identity_mismatch(tmp_path, monkeypatch):
+    """Valid graph JSON with different bytes must not use an old sidecar."""
+    source = graph_backend._forms_dir()
+    graph_path = source / "us_tax_graph_2025.json"
+    manifest_path = graph_path.with_suffix(".manifest.json")
+    if manifest_path.exists():
+        (tmp_path / manifest_path.name).write_bytes(manifest_path.read_bytes())
+    else:
+        (tmp_path / manifest_path.name).write_text(
+            json.dumps({"graph_sha256": "0" * 64}), encoding="utf-8"
+        )
+    (tmp_path / graph_path.name).write_bytes(graph_path.read_bytes() + b"\n")
+    monkeypatch.setattr(graph_backend, "_forms_dir", lambda: tmp_path)
+    _load_resolved_graph.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="graph/manifest identity"):
+            _load_resolved_graph(2025)
+    finally:
+        _load_resolved_graph.cache_clear()
