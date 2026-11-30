@@ -2,7 +2,10 @@ use super::*;
 use crate::exact_limits::OperationSite;
 use crate::operation_math::Scalar;
 use crate::operations::{
-    certified::{self, DirectionError, Germ, PlanningResolver, TrueResolver},
+    certified::{
+        continuation::{self, Continuation, Demand, Kind as QueryKind, Reply, Step},
+        DirectionError, Germ,
+    },
     partials_typed, Context, Mode,
 };
 use serde::Serialize;
@@ -104,10 +107,30 @@ pub(super) fn query_batch_with_meter(
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum QueryKind {
-    True,
-    Planning,
+// Only one transition is in flight. Keep its reply inline to avoid allocating
+// on every cache hit, including the repeated true-before-planning hit.
+#[allow(clippy::large_enum_variant)]
+enum Advance {
+    Request(NodeId, QueryKind),
+    Reply(Result<Reply, DirectionError>),
+}
+
+enum ProbeStage {
+    Compare {
+        caller: NodeId,
+        candidate: NodeId,
+        limit: Exact,
+    },
+    Candidate,
+}
+
+enum Frame<'g> {
+    BeforePlanning(NodeId),
+    Operation(NodeId, QueryKind, Continuation<'g>),
+    Probe {
+        checkpoint: usize,
+        stage: ProbeStage,
+    },
 }
 
 struct Session<'a, 'g> {
@@ -122,7 +145,7 @@ struct Session<'a, 'g> {
     trace: Option<Trace>,
 }
 
-impl Session<'_, '_> {
+impl<'g> Session<'_, 'g> {
     fn run(
         &mut self,
         outputs: &[NodeId],
@@ -380,81 +403,215 @@ impl Session<'_, '_> {
     }
 
     fn resolve_true(&mut self, node: NodeId) -> Result<Germ<Exact>, DirectionError> {
-        if let Some(trace) = &mut self.trace {
-            trace.true_requests.push(node);
-        }
-        self.meter.charge(1).ok_or(EvalError::ResourceLimit(node))?;
-        if let Some(cached) = self.true_cache.get(&node) {
-            return Ok(cached.clone());
-        }
-        let runtime = self.runtime;
-        let graph = &runtime.graph.data;
-        let op = &graph
-            .nodes
-            .get(&node)
-            .ok_or(EvalError::NodeNotFound(node))?
-            .op;
-        self.enter(node, QueryKind::True)?;
-        let site = OperationSite {
-            node,
-            meter: Some(self.meter),
-        };
-        let result = certified::true_germ(
-            op,
-            site,
-            Context {
-                graph,
-                status: runtime.status,
-            },
-            self,
-        );
-        self.stack.pop();
-        let result = result?;
-        self.true_cache.insert(node, result.clone());
-        if self.probe_depth != 0 {
-            self.journal.push((node, QueryKind::True));
-        }
-        Ok(result)
+        self.resolve_proof(node, QueryKind::True).map(Reply::germ)
     }
 
     fn resolve_planning(&mut self, node: NodeId) -> Result<Option<Exact>, DirectionError> {
+        self.resolve_proof(node, QueryKind::Planning)
+            .map(Reply::tangent)
+    }
+
+    fn proof_context(&self) -> Context<'g, ExactGraphData> {
+        Context {
+            graph: &self.runtime.graph.data,
+            status: self.runtime.status,
+        }
+    }
+
+    fn resolve_proof(&mut self, root: NodeId, kind: QueryKind) -> Result<Reply, DirectionError> {
+        let mut frames = Vec::new();
+        let mut advance = Advance::Request(root, kind);
+        loop {
+            advance = match advance {
+                Advance::Request(node, kind) => match self.request_proof(node, kind, &mut frames) {
+                    Ok(next) => next,
+                    Err(error) => Advance::Reply(Err(error)),
+                },
+                Advance::Reply(result) => match frames.pop() {
+                    None => return result,
+                    Some(Frame::BeforePlanning(node)) => match result {
+                        Ok(reply) => match self.start_planning(node, reply.germ(), &mut frames) {
+                            Ok(next) => next,
+                            Err(error) => Advance::Reply(Err(error)),
+                        },
+                        Err(error) => Advance::Reply(Err(error)),
+                    },
+                    Some(Frame::Operation(node, kind, continuation)) => {
+                        let step = result.and_then(|reply| {
+                            let context = self.proof_context();
+                            let op = &context.graph.nodes[&node].op;
+                            continuation.resume(op, self.site(node), context, reply)
+                        });
+                        self.apply_step(node, kind, step, &mut frames)
+                    }
+                    Some(Frame::Probe { checkpoint, stage }) => {
+                        self.resume_probe(checkpoint, stage, result, &mut frames)
+                    }
+                },
+            };
+        }
+    }
+
+    fn request_proof(
+        &mut self,
+        node: NodeId,
+        kind: QueryKind,
+        frames: &mut Vec<Frame<'g>>,
+    ) -> Result<Advance, DirectionError> {
         if let Some(trace) = &mut self.trace {
-            trace.planning_requests.push(node);
+            match kind {
+                QueryKind::True => trace.true_requests.push(node),
+                QueryKind::Planning => trace.planning_requests.push(node),
+            }
         }
         self.meter.charge(1).ok_or(EvalError::ResourceLimit(node))?;
-        if let Some(cached) = self.planning_cache.get(&node) {
-            return Ok(cached.clone());
+        match kind {
+            QueryKind::True => {
+                if let Some(cached) = self.true_cache.get(&node) {
+                    return Ok(Advance::Reply(Ok(Reply::True(cached.clone()))));
+                }
+                let context = self.proof_context();
+                let op = &context
+                    .graph
+                    .nodes
+                    .get(&node)
+                    .ok_or(EvalError::NodeNotFound(node))?
+                    .op;
+                self.enter(node, kind)?;
+                let step = continuation::start_true(op, self.site(node), context, || {
+                    (
+                        self.runtime
+                            .inputs
+                            .get(&node)
+                            .cloned()
+                            .unwrap_or_else(Exact::zero),
+                        self.seed(node),
+                    )
+                });
+                Ok(self.apply_step(node, kind, step, frames))
+            }
+            QueryKind::Planning => {
+                if let Some(cached) = self.planning_cache.get(&node) {
+                    return Ok(Advance::Reply(Ok(Reply::Planning(cached.clone()))));
+                }
+                // This continuation is not an active planning frame yet.
+                frames.push(Frame::BeforePlanning(node));
+                Ok(Advance::Request(node, QueryKind::True))
+            }
         }
-        let germ = self.resolve_true(node)?;
-        let runtime = self.runtime;
-        let graph = &runtime.graph.data;
-        let op = &graph
+    }
+
+    fn start_planning(
+        &mut self,
+        node: NodeId,
+        germ: Germ<Exact>,
+        frames: &mut Vec<Frame<'g>>,
+    ) -> Result<Advance, DirectionError> {
+        let context = self.proof_context();
+        let op = &context
+            .graph
             .nodes
             .get(&node)
             .ok_or(EvalError::NodeNotFound(node))?
             .op;
         self.enter(node, QueryKind::Planning)?;
-        let site = OperationSite {
-            node,
-            meter: Some(self.meter),
-        };
-        let result = certified::planning(
-            op,
-            site,
-            Context {
-                graph,
-                status: runtime.status,
-            },
-            &germ,
-            self,
-        );
-        self.stack.pop();
-        let result = result?;
-        self.planning_cache.insert(node, result.clone());
-        if self.probe_depth != 0 {
-            self.journal.push((node, QueryKind::Planning));
+        let step = continuation::start_planning(op, context, germ, || self.seed(node));
+        Ok(self.apply_step(node, QueryKind::Planning, step, frames))
+    }
+
+    fn apply_step(
+        &mut self,
+        node: NodeId,
+        kind: QueryKind,
+        step: Result<Step<'g>, DirectionError>,
+        frames: &mut Vec<Frame<'g>>,
+    ) -> Advance {
+        match step {
+            Ok(Step::Await(demand, continuation)) => {
+                frames.push(Frame::Operation(node, kind, continuation));
+                match demand {
+                    Demand::Node(child, mode) => Advance::Request(child, mode),
+                    Demand::Probe(candidate, limit) => {
+                        if let Some(trace) = &mut self.trace {
+                            trace.probe_requests.push(candidate);
+                            trace.probe_work.push(self.meter.spent());
+                        }
+                        self.probe_depth += 1;
+                        frames.push(Frame::Probe {
+                            checkpoint: self.journal.len(),
+                            stage: ProbeStage::Compare {
+                                caller: node,
+                                candidate,
+                                limit,
+                            },
+                        });
+                        Advance::Request(candidate, QueryKind::True)
+                    }
+                }
+            }
+            Ok(Step::Done(reply)) => {
+                self.stack.pop();
+                match &reply {
+                    Reply::True(germ) => {
+                        self.true_cache.insert(node, germ.clone());
+                    }
+                    Reply::Planning(tangent) => {
+                        self.planning_cache.insert(node, tangent.clone());
+                    }
+                };
+                if self.probe_depth != 0 {
+                    self.journal.push((node, kind));
+                }
+                Advance::Reply(Ok(reply))
+            }
+            Err(error) => {
+                self.stack.pop();
+                Advance::Reply(Err(error))
+            }
         }
-        Ok(result)
+    }
+
+    fn resume_probe(
+        &mut self,
+        checkpoint: usize,
+        stage: ProbeStage,
+        result: Result<Reply, DirectionError>,
+        frames: &mut Vec<Frame<'g>>,
+    ) -> Advance {
+        let outcome = match (stage, result) {
+            (_, Err(error)) => Err(error),
+            (ProbeStage::Candidate, Ok(reply)) => Ok(reply.tangent()),
+            (
+                ProbeStage::Compare {
+                    caller,
+                    candidate,
+                    limit,
+                },
+                Ok(reply),
+            ) => match reply.germ().limit.eqv(&limit, self.site(caller)) {
+                Ok(true) => {
+                    frames.push(Frame::Probe {
+                        checkpoint,
+                        stage: ProbeStage::Candidate,
+                    });
+                    return Advance::Request(candidate, QueryKind::Planning);
+                }
+                Ok(false) => Ok(None),
+                Err(error) => Err(error.into()),
+            },
+        };
+        self.probe_depth -= 1;
+        if !matches!(outcome, Ok(Some(_))) {
+            self.rollback(checkpoint);
+        }
+        if self.probe_depth == 0 {
+            self.journal.clear();
+        }
+        let outcome = match outcome {
+            Err(ref error) if error.recoverable_probe() => Ok(None),
+            other => other,
+        };
+        Advance::Reply(outcome.map(Reply::Planning))
     }
 
     fn seed(&self, node: NodeId) -> Exact {
@@ -471,69 +628,6 @@ impl Session<'_, '_> {
                     self.planning_cache.remove(&node);
                 }
             }
-        }
-    }
-}
-
-impl TrueResolver<Exact> for Session<'_, '_> {
-    fn germ(&mut self, node: NodeId) -> Result<Germ<Exact>, DirectionError> {
-        self.resolve_true(node)
-    }
-
-    fn source(&mut self, node: NodeId) -> Result<(Exact, Exact), DirectionError> {
-        Ok((
-            self.runtime
-                .inputs
-                .get(&node)
-                .cloned()
-                .unwrap_or_else(Exact::zero),
-            self.seed(node),
-        ))
-    }
-}
-
-impl PlanningResolver<Exact> for Session<'_, '_> {
-    fn germ(&mut self, node: NodeId) -> Result<Germ<Exact>, DirectionError> {
-        self.resolve_true(node)
-    }
-
-    fn tangent(&mut self, node: NodeId) -> Result<Option<Exact>, DirectionError> {
-        self.resolve_planning(node)
-    }
-
-    fn source_tangent(&mut self, node: NodeId) -> Result<Exact, DirectionError> {
-        Ok(self.seed(node))
-    }
-
-    fn probe(
-        &mut self,
-        node: NodeId,
-        limit: &Exact,
-        site: OperationSite<'_>,
-    ) -> Result<Option<Exact>, DirectionError> {
-        if let Some(trace) = &mut self.trace {
-            trace.probe_requests.push(node);
-            trace.probe_work.push(self.meter.spent());
-        }
-        let checkpoint = self.journal.len();
-        self.probe_depth += 1;
-        let result = (|| {
-            let germ = self.resolve_true(node)?;
-            if !germ.limit.eqv(limit, site)? {
-                return Ok(None);
-            }
-            self.resolve_planning(node)
-        })();
-        self.probe_depth -= 1;
-        if !matches!(result, Ok(Some(_))) {
-            self.rollback(checkpoint);
-        }
-        if self.probe_depth == 0 {
-            self.journal.clear();
-        }
-        match result {
-            Err(ref error) if error.recoverable_probe() => Ok(None),
-            other => other,
         }
     }
 }

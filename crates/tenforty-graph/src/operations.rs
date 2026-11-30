@@ -509,6 +509,7 @@ binary!(
     ))
 );
 
+#[derive(Clone, Copy)]
 struct Extremum<const MAX: bool>(NodeId, NodeId);
 
 impl<const MAX: bool> Extremum<MAX> {
