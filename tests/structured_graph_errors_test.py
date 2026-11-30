@@ -209,3 +209,33 @@ def test_error_details_must_be_json_safe_mapping(details):
         errors.GraphDomainError(
             "bad", code="division_by_zero", stage="point", details=details
         )
+
+
+@pytest.mark.skipif(
+    __import__("os").environ.get("TENFORTY_STRUCTURED_ERROR_QA") != "1",
+    reason="requires a QA-only graph extension",
+)
+@pytest.mark.parametrize(
+    ("code", "stage", "node", "operand", "class_name"),
+    [
+        ("unresolved_side", "directional", 7, 4, "GraphDirectionalError"),
+        ("unresolved_limit", "directional", 8, 5, "GraphDirectionalError"),
+        ("division_by_zero", "point", 3, None, "GraphDomainError"),
+        ("resource_limit", "directional", None, None, "GraphResourceError"),
+        ("nonfinite_input", "set", None, None, "GraphInputError"),
+        ("replay_mismatch", "replay", None, None, "GraphSolverError"),
+    ],
+)
+def test_qa_native_python_adapter_preserves_structured_identity(
+    code, stage, node, operand, class_name
+):
+    """QA-only native records raise the same always-importable error classes."""
+    from tenforty.graphlib import graphlib as native
+
+    errors = importlib.import_module("tenforty.errors")
+    with pytest.raises(getattr(errors, class_name)) as caught:
+        native._qa_raise_structured(code, stage, node, operand)
+    error = caught.value
+    assert error.code == code and error.stage == stage
+    assert error.node == node and error.operand == operand
+    assert json.loads(json.dumps(error.as_dict())) == error.as_dict()
