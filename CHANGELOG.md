@@ -6,10 +6,10 @@
   now come from the tax spec. The Python and browser calculator loaders verify
   each packaged graph against its generated manifest.
 - Python's resolved raw runtime validates Mississippi's discrete inputs before
-  conversion. Negative or fractional counts, counts at or above `2**53`, and
-  Boolean values outside 0 and 1 are refused through this wrapper. Planning
-  requests cannot vary the migrated form's discrete nodes or its compatibility
-  controls.
+  conversion. The wrapper refuses negative or fractional counts, counts at
+  or above `2**53`, Boolean inputs for numeric facts, and Boolean fact values
+  outside 0 and 1. Planning requests cannot vary the migrated form's discrete
+  nodes or its compatibility controls.
 
 ### Added (validation)
 - **Official-value fixtures for 23 more graph states, 2024 and 2025**

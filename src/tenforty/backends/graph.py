@@ -457,6 +457,8 @@ def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
             values[node] = value if value is not None else default
             if value is not None:
                 present.add(node)
+        if fact["unit"] == "Bool" and isinstance(values.get(node), bool):
+            values[node] = int(values[node])
 
     evaluator = None
 
@@ -468,7 +470,8 @@ def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
             values[node] = evaluator.eval(node)
         value = values[node]
         if (
-            not isinstance(value, (int, float))
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
             or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
             or int(value) != value
         ):

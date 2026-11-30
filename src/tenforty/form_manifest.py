@@ -132,7 +132,8 @@ def require_writable_node(
     if fact is None:
         return
     if fact["unit"] == "Count" and (
-        not isinstance(value, (int, float))
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
         or not 0 <= value < INTEGER_SAFE_BOUND
         or int(value) != value
     ):
@@ -151,7 +152,8 @@ def require_writable_node(
         )
 
     if fact["whole_dollars"] and (
-        not isinstance(value, (int, float))
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
         or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
         or int(value) != value
     ):
