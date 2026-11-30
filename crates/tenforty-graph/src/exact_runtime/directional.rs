@@ -18,7 +18,7 @@ pub(super) struct Trace {
     true_cache: Vec<NodeId>,
     planning_cache: Vec<NodeId>,
     work: u64,
-    peak_cached_bits: u64,
+    max_retained_cached_bits: u64,
     route: Option<&'static str>,
 }
 
@@ -168,6 +168,8 @@ impl Session<'_, '_> {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             if let Some(trace) = self.trace.as_mut() {
+                // Sample retained records at completed group boundaries, without
+                // counting retired speculative entries or arithmetic intermediates.
                 let peak = self
                     .true_cache
                     .values()
@@ -185,7 +187,7 @@ impl Session<'_, '_> {
                     .map(Exact::bits)
                     .max()
                     .unwrap_or(0);
-                trace.peak_cached_bits = trace.peak_cached_bits.max(peak);
+                trace.max_retained_cached_bits = trace.max_retained_cached_bits.max(peak);
             }
             results.push(row);
         }

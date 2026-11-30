@@ -26,7 +26,7 @@ const INTEREST: &str = "us_1040_L2b_taxable_interest";
 const NIIT_INTEREST: &str = "us_form_8960_L1_taxable_interest";
 const PA_INTEREST: &str = "pa_40_L2_interest_income";
 
-fn benchmark(source: &str, n: usize, now: impl Fn() -> f64) -> Value {
+fn benchmark(source: &str, n: usize, exact_first: bool, now: impl Fn() -> f64) -> Value {
     assert!(n > 0);
     let legacy = Graph::from_json(source).expect("load f64 graph");
     let exact = ExactGraph::load(source, ExactLimits::default()).expect("load exact graph");
@@ -81,10 +81,11 @@ fn benchmark(source: &str, n: usize, now: impl Fn() -> f64) -> Value {
     let rows: Vec<_> = fixtures
         .iter()
         .flat_map(|fixture| {
-            [Mode::True, Mode::Planning].map(|mode| run(&legacy, &exact, fixture, mode, n, &now))
+            [Mode::True, Mode::Planning]
+                .map(|mode| run(&legacy, &exact, fixture, mode, n, exact_first, &now))
         })
         .collect();
-    json!({"year": year, "rows": rows})
+    json!({"year": year, "exact_first": exact_first, "rows": rows})
 }
 
 fn run(
@@ -93,6 +94,7 @@ fn run(
     fixture: &Fixture<'_>,
     mode: Mode,
     n: usize,
+    exact_first: bool,
     now: &impl Fn() -> f64,
 ) -> Value {
     let id = |name: &str| {
@@ -126,28 +128,43 @@ fn run(
             fixture.tangent_only,
         )
     };
-    let paired = time(n, now, |_| {
-        set_f64(&mut legacy_runtime);
-        let _ = black_box(benchmark_directional(
-            &mut legacy_runtime,
-            &outputs,
-            &groups,
-            mode,
-        ));
-    });
-    let baseline = if mode == Mode::Planning {
-        Some(time(n, now, |_| {
-            set_f64(&mut legacy_runtime);
-            for &output in &outputs {
-                let _ = black_box(gradient_sums(&mut legacy_runtime, output, &groups));
-            }
-        }))
-    } else {
-        None
+    let measure_paired = |legacy_runtime: &mut Runtime<'_>| {
+        time(n, now, |_| {
+            set_f64(legacy_runtime);
+            let _ = black_box(benchmark_directional(
+                legacy_runtime,
+                &outputs,
+                &groups,
+                mode,
+            ));
+        })
     };
-    let exact_time = time(n, now, |_| {
-        let _ = black_box(exact_row(false));
-    });
+    let measure_baseline = |legacy_runtime: &mut Runtime<'_>| {
+        (mode == Mode::Planning).then(|| {
+            time(n, now, |_| {
+                set_f64(legacy_runtime);
+                for &output in &outputs {
+                    let _ = black_box(gradient_sums(legacy_runtime, output, &groups));
+                }
+            })
+        })
+    };
+    let mut measure_exact = || {
+        time(n, now, |_| {
+            let _ = black_box(exact_row(false));
+        })
+    };
+    let (paired, baseline, exact_time) = if exact_first {
+        let exact = measure_exact();
+        let paired = measure_paired(&mut legacy_runtime);
+        let baseline = measure_baseline(&mut legacy_runtime);
+        (paired, baseline, exact)
+    } else {
+        let baseline = measure_baseline(&mut legacy_runtime);
+        let paired = measure_paired(&mut legacy_runtime);
+        let exact = measure_exact();
+        (paired, baseline, exact)
+    };
     set_f64(&mut legacy_runtime);
     let legacy_values = benchmark_directional(&mut legacy_runtime, &outputs, &groups, mode)
         .map(|values| {
@@ -207,7 +224,10 @@ fn native() {
         .map_or(512, |n| n.parse().expect("iteration count"));
     let data = std::fs::read_to_string(source).expect("read graph file");
     let start = std::time::Instant::now();
-    let result = benchmark(&data, n, || start.elapsed().as_secs_f64() * 1000.0);
+    let exact_first = std::env::var("TENFORTY_EXACT_BENCH_EXACT_FIRST").as_deref() == Ok("1");
+    let result = benchmark(&data, n, exact_first, || {
+        start.elapsed().as_secs_f64() * 1000.0
+    });
     std::fs::write(target, serde_json::to_vec_pretty(&result).unwrap()).expect("write result");
 }
 
@@ -223,7 +243,11 @@ mod wasm {
     }
 
     #[wasm_bindgen]
-    pub fn exact_directional_benchmark(graph: &str, repetitions: usize) -> String {
-        benchmark(graph, repetitions, now).to_string()
+    pub fn exact_directional_benchmark(
+        graph: &str,
+        repetitions: usize,
+        exact_first: bool,
+    ) -> String {
+        benchmark(graph, repetitions, exact_first, now).to_string()
     }
 }
