@@ -429,5 +429,10 @@ def test_solver_refuses_negative_phase_out_base_before_trials(tmp_path):
     graph, node = invalid_phase_out_witness()
     (result,) = invoke([request(graph=graph)], tmp_path)
     assert result["result"] is None
-    assert result["error"] == {"kind": "invalid_phase_out", "node": node}
+    assert result["error"] == {
+        "kind": "invalid_phase_out",
+        "node": node,
+        "field": "base",
+        "stage": "load",
+    }
     assert result["trials"] == 0
