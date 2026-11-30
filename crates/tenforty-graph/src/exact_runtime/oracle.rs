@@ -28,6 +28,17 @@ enum Action {
         #[serde(default)]
         trace: bool,
     },
+    Directional {
+        graph: Value,
+        filing_status: FilingStatus,
+        #[serde(default)]
+        sets: Vec<Assignment>,
+        output: NodeId,
+        group: Vec<NodeId>,
+        mode: DirectionalMode,
+        #[serde(default)]
+        trace: bool,
+    },
     RoundtripGraph {
         graph: Value,
     },
@@ -63,6 +74,13 @@ struct Assignment {
 enum Input {
     Exact(RatioText),
     F64Bits(String),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DirectionalMode {
+    True,
+    Planning,
 }
 
 fn decode_bits(bits: &str) -> f64 {
@@ -155,6 +173,21 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
             }
             Ok(response)
         }
+        Action::Directional {
+            graph,
+            filing_status,
+            sets,
+            output,
+            group,
+            mode,
+            trace,
+        } => {
+            let graph = load(&graph, limits)?;
+            let mut runtime = ExactRuntime::new(&graph, filing_status);
+            set_inputs(&mut runtime, sets)?;
+            let _ = (runtime, output, group, mode, trace);
+            todo!("exact directional session")
+        }
         Action::EvalBatch { graph, rows } => {
             let graph = load(&graph, limits)?;
             let mut ids = HashSet::new();
@@ -242,3 +275,6 @@ fn jsonl() {
     }
     output.flush().expect("flush oracle responses");
 }
+
+#[path = "directional_tests.rs"]
+mod directional_tests;
