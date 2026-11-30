@@ -31,6 +31,7 @@ _ARGUMENT_PREFIX = "planning_twin_argument_"
 class Quantizer:
     """One replaced quantizer: its argument node, offset input and legal rule."""
 
+    node_id: int
     argument: str
     offset: str
     mode: str
@@ -51,10 +52,27 @@ class Twin:
     legal_graph: object
     quantizers: tuple[Quantizer, ...]
 
-    def offsets(self, legal_evaluator: object) -> dict[str, float]:
-        """Freeze ``quantized(a) - a`` from a legal-graph evaluator at the base point."""
+    dependencies: dict[int, tuple[int, ...]]
+    names: dict[str, int]
+
+    def offsets(
+        self, legal_evaluator: object, outputs: list[str] | None = None
+    ) -> dict[str, float]:
+        """Freeze offsets for quantizers upstream of the requested outputs."""
+        quantizers = self.quantizers
+        if outputs is not None:
+            reachable = set()
+            pending = [self.names[output] for output in outputs]
+            while pending:
+                node = pending.pop()
+                if node not in reachable:
+                    reachable.add(node)
+                    pending.extend(self.dependencies[node])
+            quantizers = [
+                quantizer for quantizer in quantizers if quantizer.node_id in reachable
+            ]
         offsets = {}
-        for quantizer in self.quantizers:
+        for quantizer in quantizers:
             argument = legal_evaluator.eval(quantizer.argument)
             offsets[quantizer.offset] = quantizer.legal(argument) - argument
         return offsets
@@ -65,12 +83,21 @@ def _as_float(value) -> float:
     return float(scalar(value)) if isinstance(value, dict) else float(value)
 
 
+def _operands(op: dict) -> tuple[int, ...]:
+    if op["type"] == "by_status":
+        return tuple(op["values"].values())
+    return tuple(
+        op[key] for key in graph_backend._OPERAND_KEYS if isinstance(op.get(key), int)
+    )
+
+
 def build_twin(spec: dict) -> Twin:
     """Replace every ``tax_table_quantize`` node of a graph spec by ``arg + c``."""
     from tenforty.graphlib import Graph
 
     spec = json.loads(json.dumps(spec))
     nodes = spec["nodes"]
+    dependencies = {node["id"]: _operands(node["op"]) for node in nodes.values()}
     for node in nodes.values():
         if node["op"]["type"] == "tax_table_quantize":
             argument = nodes[str(node["op"]["arg"])]
@@ -89,6 +116,7 @@ def build_twin(spec: dict) -> Twin:
         node["op"] = {"type": "add", "left": op["arg"], "right": next_id}
         quantizers.append(
             Quantizer(
+                node["id"],
                 argument["name"],
                 offset,
                 op["mode"],
@@ -97,7 +125,14 @@ def build_twin(spec: dict) -> Twin:
             )
         )
         next_id += 1
-    return Twin(Graph.from_json(upgraded_dumps(spec)), legal_graph, tuple(quantizers))
+    names = {node["name"]: node["id"] for node in nodes.values() if node.get("name")}
+    return Twin(
+        Graph.from_json(upgraded_dumps(spec)),
+        legal_graph,
+        tuple(quantizers),
+        dependencies,
+        names,
+    )
 
 
 @cache
@@ -121,10 +156,11 @@ def _case_evaluator(case: dict, graph):
     return evaluator
 
 
-def row_offsets(case: dict) -> dict[str, float]:
-    """Frozen quantizer offsets from the legal evaluation of a public return."""
+def row_offsets(case: dict, output: str = "total_tax") -> dict[str, float]:
+    """Freeze the quantizer offsets of the public output under test."""
     twin = resolved_twin(case["year"])
-    return twin.offsets(_case_evaluator(case, twin.legal_graph))
+    outputs = graph_backend.GraphBackend()._output_nodes(TaxReturnInput(**case), output)
+    return twin.offsets(_case_evaluator(case, twin.legal_graph), outputs)
 
 
 def twin_output(case: dict, output: str, offsets: dict[str, float]) -> float:
@@ -166,7 +202,7 @@ def linear_path_slope(
     deltas = (-step, -SMALL_STEP, 0.0, SMALL_STEP, step)
     probes = [{**case, wrt: value + delta} for delta in deltas]
     if federal_tax_table_applies(probes):
-        offsets = row_offsets(case)
+        offsets = row_offsets(case, output)
         values = [twin_output(p, output, offsets) for p in probes]
     else:
         values = [evaluate(p) for p in probes]
