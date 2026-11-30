@@ -147,6 +147,27 @@ def test_canonical_graph_serialization_keeps_exact_source_ratios(tmp_path):
         "inputs": [],
         "outputs": [0, 1, 2],
     }
+    graph["nodes"]["3"] = {
+        "id": 3,
+        "name": "unbounded",
+        "op": {"type": "bracket_tax", "table": "rates", "income": 1},
+    }
+    graph["outputs"].append(3)
+    statuses = (
+        "single",
+        "married_joint",
+        "married_separate",
+        "head_of_household",
+        "qualifying_widow",
+    )
+    graph["tables"] = {
+        "rates": {
+            "brackets": {
+                status: [{"threshold": None, "rate": {"n": "11", "d": "250"}}]
+                for status in statuses
+            }
+        }
+    }
     response = invoke(
         [{"id": "graph", "action": "roundtrip_graph", "graph": graph}], tmp_path
     )["graph"]
@@ -155,6 +176,10 @@ def test_canonical_graph_serialization_keeps_exact_source_ratios(tmp_path):
     assert nodes["0"]["op"]["value"] == {"n": "11", "d": "250"}
     assert nodes["1"]["op"]["value"] == {"n": "1", "d": "3"}
     assert nodes["2"]["op"]["value"] == {"n": "0", "d": "1"}
+    for status in statuses:
+        bracket = response["graph"]["tables"]["rates"]["brackets"][status][0]
+        assert bracket["threshold"] is None
+        assert bracket["rate"] == {"n": "11", "d": "250"}
 
 
 def _wire(value):
@@ -475,3 +500,53 @@ def test_load_size_checks_precede_normalization_and_comparisons_are_metered(tmp_
     assert results["comparison-ok"]["ok"] and results["comparison-ok"][
         "value"
     ] == _wire(255)
+
+
+def test_float_ingress_expands_finite_extremes_with_default_budget(tmp_path):
+    """Default exact input limits admit extreme finite binary64 decimals."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {"0": {"id": 0, "name": "x", "op": {"type": "input"}}},
+        "inputs": [0],
+        "outputs": [0],
+    }
+    patterns = [
+        "0000000000000001",
+        "8000000000000001",
+        "01a56e1fc2f8f359",
+        "7e37e43c8800759c",
+        "7fefffffffffffff",
+    ]
+    requests = [
+        {
+            "id": bits,
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "f64_bits": bits}],
+            "output": 0,
+        }
+        for bits in patterns
+    ]
+    requests.append(
+        {
+            "id": "tight",
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "f64_bits": "01a56e1fc2f8f359"}],
+            "output": 0,
+            "limits": {"value_bits": 64},
+        }
+    )
+    responses = invoke(requests, tmp_path)
+    for bits in patterns:
+        assert responses[bits]["ok"] and responses[bits]["value"] == encode_ratio(
+            shortest_decimal(bits)
+        ), (bits, responses[bits])
+    assert (
+        not responses["tight"]["ok"]
+        and responses["tight"]["stage"] == "set"
+        and responses["tight"]["kind"] == "resource_limit"
+        and responses["tight"]["node"] == 0
+    )
