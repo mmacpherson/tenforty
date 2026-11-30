@@ -327,3 +327,29 @@ def test_selected_division_domain_error_is_not_fallback(tmp_path):
         response["result"] is None and response["error"]["kind"] == "division_by_zero"
     ), response
     assert response["error"]["node"] == 6
+
+
+def test_newton_sums_all_output_tangents_in_order(tmp_path):
+    """One Newton step solves x+2x=3 and -x+2x=1 exactly."""
+    spec = graph()
+    spec["nodes"]["5"] = {
+        "id": 5,
+        "name": "twice",
+        "op": {"type": "add", "left": 0, "right": 0},
+    }
+    spec["outputs"] = [0, 4, 5]
+    cases = [([0, 5], 3), ([4, 5], 1)]
+    responses = invoke(
+        [
+            request(
+                graph=spec, outputs=outputs, target=encode_ratio(target), max_trials=2
+            )
+            for outputs, target in cases
+        ],
+        tmp_path,
+    )
+    for response in responses:
+        assert response["error"] is None, response
+        assert response["result"]["bits"] == "3ff0000000000000"
+        assert decode_ratio(response["result"]["residual"]) == 0
+        assert response["trials"] == 2
