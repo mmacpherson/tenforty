@@ -51,3 +51,26 @@ def test_eic_dependency_check_uses_the_loaded_verified_snapshot(
     finally:
         graph.nodes_depending_on.cache_clear()
         graph._load_resolved_graph_snapshot.cache_clear()
+
+
+def test_eic_dependency_cache_tracks_the_verified_source(monkeypatch):
+    """A new snapshot for one year owns a different dependency closure."""
+    nodes = {
+        "0": {"name": "test_credit", "op": {"type": "input"}},
+        "1": {
+            "name": "test_total",
+            "op": {"type": "add", "left": 0, "right": 0},
+        },
+    }
+    source = json.dumps({"nodes": nodes})
+    monkeypatch.setattr(
+        graph, "_load_resolved_graph_snapshot", lambda year: (None, source)
+    )
+    assert graph.nodes_depending_on(2024, "test_credit") == {
+        "test_credit",
+        "test_total",
+    }
+
+    nodes["1"]["op"] = {"type": "literal", "value": {"n": "0", "d": "1"}}
+    source = json.dumps({"nodes": nodes})
+    assert graph.nodes_depending_on(2024, "test_credit") == {"test_credit"}
