@@ -149,3 +149,6 @@ fn convert_f64(value: f64, meter: &WorkMeter) -> Result<Exact, &'static str> {
 mod oracle;
 
 mod benchmark;
+
+#[cfg(test)]
+mod directional;

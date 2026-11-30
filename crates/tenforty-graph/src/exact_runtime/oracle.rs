@@ -1,6 +1,7 @@
 use super::*;
 use crate::eval::EvalError;
 use crate::graph::GraphError;
+use crate::operations::{certified::DirectionError, Mode};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -38,6 +39,8 @@ enum Action {
         mode: DirectionalMode,
         #[serde(default)]
         trace: bool,
+        #[serde(default)]
+        tangent_only: bool,
     },
     RoundtripGraph {
         graph: Value,
@@ -137,6 +140,28 @@ fn eval_error(err: EvalError) -> Value {
     error("eval", kind, node, name)
 }
 
+fn directional_error(err: DirectionError) -> Value {
+    let (kind, node, operand) = match err {
+        DirectionError::Evaluation(eval) => {
+            let mut result = eval_error(eval);
+            result["stage"] = json!("directional");
+            return result;
+        }
+        DirectionError::UnresolvedSide { node, operand } => {
+            ("unresolved_side", node, Some(operand))
+        }
+        DirectionError::UnresolvedLimit { node, operand } => {
+            ("unresolved_limit", node, Some(operand))
+        }
+        DirectionError::InvalidSeed(node) => ("invalid_seed", node, None),
+    };
+    let mut result = error("directional", kind, Some(node), None);
+    if let Some(operand) = operand {
+        result["operand"] = json!(operand);
+    }
+    result
+}
+
 fn set_inputs(runtime: &mut ExactRuntime<'_>, sets: Vec<Assignment>) -> Result<(), Value> {
     for set in sets {
         match set.value {
@@ -181,12 +206,38 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
             group,
             mode,
             trace,
+            tangent_only,
         } => {
             let graph = load(&graph, limits)?;
             let mut runtime = ExactRuntime::new(&graph, filing_status);
             set_inputs(&mut runtime, sets)?;
-            let _ = (runtime, output, group, mode, trace);
-            todo!("exact directional session")
+            let mode = match mode {
+                DirectionalMode::True => Mode::True,
+                DirectionalMode::Planning => Mode::Planning,
+            };
+            let response =
+                super::directional::query(&runtime, output, &group, mode, trace, tangent_only);
+            let mut output = match response.result {
+                Ok(value) => {
+                    let mut result = json!({
+                        "ok": true,
+                        "point": value.point.wire(),
+                        "tangent": value.tangent.as_ref().map(Exact::wire),
+                    });
+                    if let Some(germ) = value.germ {
+                        result["limit"] = json!(germ.limit.wire());
+                        result["motion"] = json!(germ.motion.label());
+                        result["affine_slope"] = json!(germ.affine.as_ref().map(Exact::wire));
+                    }
+                    result
+                }
+                Err(super::directional::QueryError::Point(err)) => eval_error(err),
+                Err(super::directional::QueryError::Direction(err)) => directional_error(err),
+            };
+            if let Some(trace) = response.trace {
+                output["trace"] = json!(trace);
+            }
+            Ok(output)
         }
         Action::EvalBatch { graph, rows } => {
             let graph = load(&graph, limits)?;

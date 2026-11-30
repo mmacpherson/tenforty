@@ -54,7 +54,15 @@ pub(crate) enum LocalPartial<V = f64, P = V> {
 
 impl<S: Scalar> LocalPartial<S> {
     pub(crate) fn accumulate(self, node: NodeId, adjoint: &S, current: &S) -> Result<S, EvalError> {
-        let node = OperationSite::unmetered(node);
+        self.accumulate_at(OperationSite::unmetered(node), adjoint, current)
+    }
+
+    pub(crate) fn accumulate_at(
+        self,
+        node: OperationSite<'_>,
+        adjoint: &S,
+        current: &S,
+    ) -> Result<S, EvalError> {
         match self {
             Self::Unit => current.add(adjoint, node),
             Self::NegativeUnit => current.sub(adjoint, node),
@@ -206,6 +214,17 @@ pub(crate) fn partials(
             }
         )
     )
+}
+
+#[cfg(test)]
+pub(crate) fn partials_typed<S: Scalar>(
+    op: &Op<S>,
+    site: OperationSite<'_>,
+    context: Context<'_, impl Tables<S>>,
+    value: impl FnMut(NodeId) -> S,
+    emit: impl FnMut(NodeId, LocalPartial<S>) -> Result<(), EvalError>,
+) -> Result<(), EvalError> {
+    dispatch!(Op, op, partials(site, context, Mode::True, value, emit))
 }
 
 pub(crate) fn boundary(
@@ -1192,3 +1211,7 @@ pub(crate) fn count_derivative_record() {
 #[cfg(test)]
 #[path = "op_corpus_tests.rs"]
 mod corpus;
+
+#[cfg(test)]
+#[path = "operations_directional.rs"]
+pub(crate) mod certified;

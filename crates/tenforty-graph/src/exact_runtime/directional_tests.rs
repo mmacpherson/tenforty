@@ -22,6 +22,10 @@ fn quantize(arg: u32) -> Value {
 }
 
 fn query(ops: &[Value], mode: &str, work: Option<u64>) -> Value {
+    query_with_route(ops, mode, work, false)
+}
+
+fn query_with_route(ops: &[Value], mode: &str, work: Option<u64>, tangent_only: bool) -> Value {
     let nodes: serde_json::Map<String, Value> = ops
         .iter()
         .enumerate()
@@ -31,7 +35,8 @@ fn query(ops: &[Value], mode: &str, work: Option<u64>) -> Value {
     let mut request = json!({
         "id": 1, "action":"directional",
         "graph":{"meta":{"schema_version":2},"nodes":nodes,"inputs":[0],"outputs":[output]},
-        "filing_status":"single","output":output,"group":[0],"mode":mode,"trace":true
+        "filing_status":"single","output":output,"group":[0],"mode":mode,"trace":true,
+        "tangent_only":tangent_only
     });
     if let Some(work) = work {
         request["limits"] = json!({"eval_work": work});
@@ -103,8 +108,38 @@ fn optional_probe_errors_leave_the_legal_tangent_and_resource_limit_is_fatal() {
         let result = query(&ops, "planning", None);
         assert_eq!(result["tangent"], integer(2));
         assert_eq!(result["trace"]["probe_requests"], json!([6, 6]));
-        let work = result["trace"]["work"].as_u64().unwrap();
-        let exhausted = query(&ops, "planning", Some(work - 1));
+        for cache in ["true_cache", "planning_cache"] {
+            let keys = result["trace"][cache].as_array().unwrap();
+            for rejected in 2..=6 {
+                assert!(!keys.contains(&json!(rejected)), "{cache}: {result}");
+            }
+        }
+        let before_probe = result["trace"]["probe_work"][0].as_u64().unwrap();
+        let exhausted = query(&ops, "planning", Some(before_probe));
+        assert_eq!(exhausted["stage"], "directional");
         assert_eq!(exhausted["kind"], "resource_limit");
+        assert_eq!(exhausted["node"], 6);
+        assert_eq!(exhausted["trace"]["probe_requests"], json!([6]));
     }
+}
+
+#[test]
+fn tangent_only_admits_smooth_reverse_but_routes_masked_jumps_to_composition() {
+    let smooth = [json!({"type":"input"}), lit(3), bin("mul", 1, 0)];
+    let result = query_with_route(&smooth, "true", None, true);
+    assert_eq!(result["tangent"], integer(3));
+    assert_eq!(result["trace"]["route"], "smooth");
+    assert_eq!(result["trace"]["true_requests"], json!([]));
+    assert_eq!(result["tangent"], query(&smooth, "true", None)["tangent"]);
+
+    let masked = [
+        json!({"type":"input"}),
+        lit(1),
+        lit(0),
+        conditional(0, 1, 2),
+        bin("mul", 0, 3),
+    ];
+    let result = query_with_route(&masked, "true", None, true);
+    assert_eq!(result["tangent"], integer(1));
+    assert_eq!(result["trace"]["route"], "composed");
 }

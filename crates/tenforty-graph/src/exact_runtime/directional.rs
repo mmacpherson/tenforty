@@ -1,0 +1,430 @@
+use super::*;
+use crate::exact_limits::OperationSite;
+use crate::operation_math::Scalar;
+use crate::operations::{
+    certified::{self, DirectionError, Germ, PlanningResolver, TrueResolver},
+    partials_typed, Context, Mode,
+};
+use serde::Serialize;
+use std::collections::{BTreeMap, HashSet};
+
+#[derive(Default, Serialize)]
+pub(super) struct Trace {
+    point_requests: Vec<NodeId>,
+    true_requests: Vec<NodeId>,
+    planning_requests: Vec<NodeId>,
+    probe_requests: Vec<NodeId>,
+    probe_work: Vec<u64>,
+    true_cache: Vec<NodeId>,
+    planning_cache: Vec<NodeId>,
+    work: u64,
+    route: Option<&'static str>,
+}
+
+pub(super) struct Response {
+    pub result: Result<DirectionalValue, QueryError>,
+    pub trace: Option<Trace>,
+}
+
+pub(super) enum QueryError {
+    Point(EvalError),
+    Direction(DirectionError),
+}
+
+pub(super) struct DirectionalValue {
+    pub point: Exact,
+    pub germ: Option<Germ<Exact>>,
+    pub tangent: Option<Exact>,
+}
+
+pub(super) fn query(
+    runtime: &ExactRuntime<'_>,
+    output: NodeId,
+    group: &[NodeId],
+    mode: Mode,
+    trace: bool,
+    tangent_only: bool,
+) -> Response {
+    let meter = WorkMeter::new(runtime.limits, runtime.limits.eval_work);
+    let mut session = Session {
+        runtime,
+        meter: &meter,
+        seeds: BTreeMap::new(),
+        true_cache: HashMap::new(),
+        planning_cache: HashMap::new(),
+        stack: Vec::new(),
+        probe_depth: 0,
+        journal: Vec::new(),
+        trace: trace.then(Trace::default),
+    };
+    let result = session.run(output, group, mode, tangent_only);
+    if let Some(trace) = session.trace.as_mut() {
+        trace.work = meter.spent();
+        trace.true_cache.extend(session.true_cache.keys().copied());
+        trace.true_cache.sort_unstable();
+        trace
+            .planning_cache
+            .extend(session.planning_cache.keys().copied());
+        trace.planning_cache.sort_unstable();
+    }
+    Response {
+        result,
+        trace: session.trace,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QueryKind {
+    True,
+    Planning,
+}
+
+struct Session<'a, 'g> {
+    runtime: &'a ExactRuntime<'g>,
+    meter: &'a WorkMeter,
+    seeds: BTreeMap<NodeId, Exact>,
+    true_cache: HashMap<NodeId, Germ<Exact>>,
+    planning_cache: HashMap<NodeId, Option<Exact>>,
+    stack: Vec<(NodeId, QueryKind)>,
+    probe_depth: usize,
+    journal: Vec<(NodeId, QueryKind)>,
+    trace: Option<Trace>,
+}
+
+impl Session<'_, '_> {
+    fn run(
+        &mut self,
+        output: NodeId,
+        group: &[NodeId],
+        mode: Mode,
+        tangent_only: bool,
+    ) -> Result<DirectionalValue, QueryError> {
+        for &node in group {
+            let site = self.site(node);
+            self.meter
+                .charge(1)
+                .ok_or_else(|| QueryError::Direction(site.limit().into()))?;
+            let op = self.runtime.graph.data.nodes.get(&node).map(|n| &n.op);
+            if !matches!(op, Some(Op::Input | Op::Import { .. })) {
+                return Err(QueryError::Direction(DirectionError::InvalidSeed(node)));
+            }
+            let previous = self.seeds.get(&node).cloned().unwrap_or_else(Exact::zero);
+            let seed = previous
+                .add(&Exact::one(), site)
+                .map_err(|e| QueryError::Direction(e.into()))?;
+            self.seeds.insert(node, seed);
+        }
+        let mut point = Runtime::with_inputs(
+            &self.runtime.graph.data,
+            self.runtime.status,
+            self.runtime.inputs.clone(),
+            self.meter,
+        );
+        point.requests = self.trace.as_ref().map(|_| Vec::new());
+        let value = point.resolve(output);
+        if let (Some(trace), Some(requests)) = (&mut self.trace, point.requests.take()) {
+            trace.point_requests = requests;
+        }
+        let value = value.map_err(QueryError::Point)?;
+        if tangent_only {
+            let smooth = self
+                .smooth_tangent(output, point.point_cache())
+                .map_err(|error| QueryError::Direction(error.into()))?;
+            if let Some(tangent) = smooth {
+                if let Some(trace) = &mut self.trace {
+                    trace.route = Some("smooth");
+                }
+                return Ok(DirectionalValue {
+                    point: value,
+                    germ: None,
+                    tangent: Some(tangent),
+                });
+            }
+        }
+        if let Some(trace) = &mut self.trace {
+            trace.route = Some("composed");
+        }
+        let germ = self.resolve_true(output).map_err(QueryError::Direction)?;
+        let tangent = match mode {
+            Mode::True => germ.tangent.clone(),
+            Mode::Planning => self
+                .resolve_planning(output)
+                .map_err(QueryError::Direction)?,
+        };
+        Ok(DirectionalValue {
+            point: value,
+            germ: Some(germ),
+            tangent,
+        })
+    }
+
+    /// Admit only strict smooth algebra and the selected status branch.
+    /// A potentially jumping op routes the query to composition even when
+    /// its ordinary point adjoint would be zero.
+    fn smooth_tangent(
+        &self,
+        output: NodeId,
+        point: &HashMap<NodeId, Exact>,
+    ) -> Result<Option<Exact>, EvalError> {
+        let graph = &self.runtime.graph.data;
+        let status = self.runtime.status;
+        let mut visited = HashSet::new();
+        let mut order = Vec::new();
+        let mut pending = vec![(output, false)];
+        while let Some((id, exit)) = pending.pop() {
+            self.meter.charge(1).ok_or(EvalError::ResourceLimit(id))?;
+            if exit {
+                order.push(id);
+                continue;
+            }
+            if !visited.insert(id) {
+                continue;
+            }
+            let op = &graph.nodes.get(&id).ok_or(EvalError::NodeNotFound(id))?.op;
+            pending.push((id, true));
+            match *op {
+                Op::Input | Op::Import { .. } | Op::Literal { .. } => {}
+                Op::Neg { arg } => pending.push((arg, false)),
+                Op::Add { left, right }
+                | Op::Sub { left, right }
+                | Op::Mul { left, right }
+                | Op::Div { left, right } => {
+                    pending.push((right, false));
+                    pending.push((left, false));
+                }
+                Op::ByStatus { ref values } => pending.push((*values.get(status), false)),
+                _ => return Ok(None),
+            }
+        }
+        let mut adjoints = HashMap::from([(output, Exact::one())]);
+        for id in order.into_iter().rev() {
+            self.meter.charge(1).ok_or(EvalError::ResourceLimit(id))?;
+            let Some(adjoint) = adjoints.get(&id).cloned() else {
+                continue;
+            };
+            let op = &graph.nodes[&id].op;
+            let site = self.site(id);
+            if adjoint.eqv(&Exact::zero(), site)? {
+                continue;
+            }
+            // Only the binary local partials inspect point operands in this cone.
+            if matches!(op, Op::Mul { .. } | Op::Div { .. }) {
+                self.meter.charge(2).ok_or_else(|| site.limit())?;
+            }
+            partials_typed(
+                op,
+                site,
+                Context { graph, status },
+                |child| point[&child].clone(),
+                |child, partial| {
+                    self.meter
+                        .charge(1)
+                        .ok_or(EvalError::ResourceLimit(child))?;
+                    let current = adjoints.get(&child).cloned().unwrap_or_else(Exact::zero);
+                    let sum = partial.accumulate_at(site, &adjoint, &current)?;
+                    adjoints.insert(child, sum);
+                    Ok(())
+                },
+            )?;
+        }
+        let site = self.site(output);
+        let mut total = Exact::zero();
+        for (node, seed) in &self.seeds {
+            self.meter.charge(1).ok_or_else(|| site.limit())?;
+            if let Some(adjoint) = adjoints.get(node) {
+                total = total.add(&adjoint.mul(seed, site)?, site)?;
+            }
+        }
+        Ok(Some(total))
+    }
+
+    fn site(&self, node: NodeId) -> OperationSite<'_> {
+        OperationSite {
+            node,
+            meter: Some(self.meter),
+        }
+    }
+
+    fn enter(&mut self, node: NodeId, kind: QueryKind) -> Result<(), EvalError> {
+        if self.stack.len() >= self.meter.limits.depth {
+            return Err(EvalError::ResourceLimit(node));
+        }
+        if let Some(start) = self.stack.iter().position(|entry| *entry == (node, kind)) {
+            let cycle = self.stack[start..]
+                .iter()
+                .map(|(id, _)| *id)
+                .chain([node])
+                .map(|id| {
+                    self.runtime
+                        .graph
+                        .data
+                        .nodes
+                        .get(&id)
+                        .and_then(|n| n.name.clone())
+                        .unwrap_or_else(|| format!("node_{id}"))
+                })
+                .collect();
+            return Err(EvalError::CycleDetected(cycle));
+        }
+        self.stack.push((node, kind));
+        Ok(())
+    }
+
+    fn resolve_true(&mut self, node: NodeId) -> Result<Germ<Exact>, DirectionError> {
+        if let Some(trace) = &mut self.trace {
+            trace.true_requests.push(node);
+        }
+        self.meter.charge(1).ok_or(EvalError::ResourceLimit(node))?;
+        if let Some(cached) = self.true_cache.get(&node) {
+            return Ok(cached.clone());
+        }
+        let runtime = self.runtime;
+        let graph = &runtime.graph.data;
+        let op = &graph
+            .nodes
+            .get(&node)
+            .ok_or(EvalError::NodeNotFound(node))?
+            .op;
+        self.enter(node, QueryKind::True)?;
+        let site = OperationSite {
+            node,
+            meter: Some(self.meter),
+        };
+        let result = certified::true_germ(
+            op,
+            site,
+            Context {
+                graph,
+                status: runtime.status,
+            },
+            self,
+        );
+        self.stack.pop();
+        let result = result?;
+        self.true_cache.insert(node, result.clone());
+        if self.probe_depth != 0 {
+            self.journal.push((node, QueryKind::True));
+        }
+        Ok(result)
+    }
+
+    fn resolve_planning(&mut self, node: NodeId) -> Result<Option<Exact>, DirectionError> {
+        if let Some(trace) = &mut self.trace {
+            trace.planning_requests.push(node);
+        }
+        self.meter.charge(1).ok_or(EvalError::ResourceLimit(node))?;
+        if let Some(cached) = self.planning_cache.get(&node) {
+            return Ok(cached.clone());
+        }
+        let germ = self.resolve_true(node)?;
+        let runtime = self.runtime;
+        let graph = &runtime.graph.data;
+        let op = &graph
+            .nodes
+            .get(&node)
+            .ok_or(EvalError::NodeNotFound(node))?
+            .op;
+        self.enter(node, QueryKind::Planning)?;
+        let site = OperationSite {
+            node,
+            meter: Some(self.meter),
+        };
+        let result = certified::planning(
+            op,
+            site,
+            Context {
+                graph,
+                status: runtime.status,
+            },
+            &germ,
+            self,
+        );
+        self.stack.pop();
+        let result = result?;
+        self.planning_cache.insert(node, result.clone());
+        if self.probe_depth != 0 {
+            self.journal.push((node, QueryKind::Planning));
+        }
+        Ok(result)
+    }
+
+    fn seed(&self, node: NodeId) -> Exact {
+        self.seeds.get(&node).cloned().unwrap_or_else(Exact::zero)
+    }
+
+    fn rollback(&mut self, checkpoint: usize) {
+        for (node, mode) in self.journal.drain(checkpoint..) {
+            match mode {
+                QueryKind::True => {
+                    self.true_cache.remove(&node);
+                }
+                QueryKind::Planning => {
+                    self.planning_cache.remove(&node);
+                }
+            }
+        }
+    }
+}
+
+impl TrueResolver<Exact> for Session<'_, '_> {
+    fn germ(&mut self, node: NodeId) -> Result<Germ<Exact>, DirectionError> {
+        self.resolve_true(node)
+    }
+
+    fn source(&mut self, node: NodeId) -> Result<(Exact, Exact), DirectionError> {
+        Ok((
+            self.runtime
+                .inputs
+                .get(&node)
+                .cloned()
+                .unwrap_or_else(Exact::zero),
+            self.seed(node),
+        ))
+    }
+}
+
+impl PlanningResolver<Exact> for Session<'_, '_> {
+    fn germ(&mut self, node: NodeId) -> Result<Germ<Exact>, DirectionError> {
+        self.resolve_true(node)
+    }
+
+    fn tangent(&mut self, node: NodeId) -> Result<Option<Exact>, DirectionError> {
+        self.resolve_planning(node)
+    }
+
+    fn source_tangent(&mut self, node: NodeId) -> Result<Exact, DirectionError> {
+        Ok(self.seed(node))
+    }
+
+    fn probe(
+        &mut self,
+        node: NodeId,
+        limit: &Exact,
+        site: OperationSite<'_>,
+    ) -> Result<Option<Exact>, DirectionError> {
+        if let Some(trace) = &mut self.trace {
+            trace.probe_requests.push(node);
+            trace.probe_work.push(self.meter.spent());
+        }
+        let checkpoint = self.journal.len();
+        self.probe_depth += 1;
+        let result = (|| {
+            let germ = self.resolve_true(node)?;
+            if !germ.limit.eqv(limit, site)? {
+                return Ok(None);
+            }
+            self.resolve_planning(node)
+        })();
+        self.probe_depth -= 1;
+        if !matches!(result, Ok(Some(_))) {
+            self.rollback(checkpoint);
+        }
+        if self.probe_depth == 0 {
+            self.journal.clear();
+        }
+        match result {
+            Err(ref error) if error.recoverable_probe() => Ok(None),
+            other => other,
+        }
+    }
+}
