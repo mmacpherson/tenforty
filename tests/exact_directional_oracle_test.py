@@ -446,3 +446,33 @@ def test_empty_batch_shapes_and_preallocation_budget(tmp_path):
     assert not failure["ok"] and failure["kind"] == "resource_limit", failure
     assert failure["stage"] == "directional" and "node" not in failure
     assert "results" not in failure and failure["trace"]["point_requests"] == []
+
+
+def test_directional_depth_at_configured_maximum(tmp_path):
+    """Exercise true and planning through the ordinary bounded endpoint."""
+    for count in (512, 513):
+        graph = {
+            "meta": {"schema_version": 2},
+            "nodes": {
+                "0": {"id": 0, "op": {"type": "input"}},
+                **{
+                    str(i): {"id": i, "op": {"type": "neg", "arg": i - 1}}
+                    for i in range(1, count)
+                },
+            },
+            "inputs": [0],
+            "outputs": [count - 1],
+        }
+        requests = [
+            _request(mode, graph, count - 1, [0], mode) for mode in ("true", "planning")
+        ]
+        results = invoke(requests, tmp_path)
+        if count == 512:
+            for result in results.values():
+                assert result["ok"], result
+                assert result["point"] == result["limit"] == ratio(0)
+                assert result["tangent"] == ratio(-1)
+        else:
+            for result in results.values():
+                assert result["stage"] == "eval"
+                assert result["kind"] == "resource_limit" and result["node"] == 0
