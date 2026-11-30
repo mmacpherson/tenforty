@@ -1,7 +1,7 @@
 use ouroboros::self_referencing;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyInt};
+use pyo3::types::{PyBool, PyDict, PyFloat, PyInt};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -120,14 +120,21 @@ fn python_input_number(
         name: name.to_owned(),
         domain: spec.unit,
     };
-    let invalid_boolean = value.is_instance_of::<PyBool>() && spec.unit != FactUnit::Bool;
-    let invalid_integer = spec.requires_integer()
-        && value.is_instance_of::<PyInt>()
-        && !value
-            .extract::<i128>()
-            .is_ok_and(|integer| spec.accepts_integer(integer));
-    if invalid_boolean || invalid_integer {
+    if value.is_instance_of::<PyBool>() && spec.unit != FactUnit::Bool {
         return Ok(Err(invalid()));
+    }
+    if spec.requires_integer() && !value.is_instance_of::<PyFloat>() {
+        let integer = value.extract::<i128>().ok().or_else(|| {
+            let whole = value.py().get_type::<PyInt>().call1((value,)).ok()?;
+            if !value.eq(&whole).ok()? {
+                return None;
+            }
+            whole.extract().ok()
+        });
+        return Ok(integer
+            .filter(|integer| spec.accepts_integer(*integer))
+            .map(|integer| integer as f64)
+            .ok_or_else(invalid));
     }
     Ok(value.extract::<f64>().map_err(|_| invalid()))
 }
