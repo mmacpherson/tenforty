@@ -449,6 +449,8 @@ test-suite tenforty-spec-test
     OHIT1040_2025
     OK511_2024
     OK511_2025
+    OperationCorpusReference
+    OperationCorpusSpec
     ORForm40_2024
     ORForm40_2025
     PA40_2024

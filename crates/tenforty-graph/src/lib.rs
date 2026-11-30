@@ -2,6 +2,8 @@ pub mod autodiff;
 pub mod eval;
 pub mod exact;
 pub mod graph;
+mod operation_math;
+mod operations;
 pub mod primitives;
 pub mod solver;
 pub mod viz;

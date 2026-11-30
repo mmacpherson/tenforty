@@ -804,3 +804,49 @@ proptest::proptest! {
         assert_round_lowering_is_value_identical(n as f64 + 0.5);
     }
 }
+
+#[test]
+fn compiled_illinois_round_has_planning_slope_at_a_half_dollar_tie() {
+    let graph = Graph::from_json(include_str!(
+        "../../../src/tenforty/forms/il_1040_2024.json"
+    ))
+    .unwrap();
+    let imported_agi = graph
+        .nodes
+        .iter()
+        .find_map(|(&id, node)| {
+            matches!(&node.op, Op::Import { form, line, year }
+                if form == "us_1040" && line == "L11" && *year == 2024)
+            .then_some(id)
+        })
+        .unwrap();
+    let rounded_agi = graph.node_id_by_name("L1_federal_agi").unwrap();
+    let mut runtime = Runtime::new(&graph, FilingStatus::Single);
+    for (income, rounded) in [(1.5, 2.0), (-1.5, -1.0), (1.25, 1.0)] {
+        runtime.set_by_id(imported_agi, income);
+        assert_eq!(runtime.eval_node(rounded_agi).unwrap(), rounded);
+        assert_eq!(
+            gradient_sum(&mut runtime, rounded_agi, &[imported_agi]).unwrap(),
+            1.0,
+            "planning slope at {income}"
+        );
+    }
+}
+
+#[test]
+fn reverse_division_applies_adjoint_before_rounding_the_coefficient() {
+    let graph = graph(vec![
+        Op::Input,
+        Op::Literal { value: 5.0 },
+        Op::Div { left: 0, right: 1 },
+        Op::Literal { value: 3.0 },
+        Op::Mul { left: 2, right: 3 },
+    ]);
+    let mut runtime = Runtime::new(&graph, FilingStatus::Single);
+    runtime.set_by_id(0, 1.0);
+    // IEEE rounding of 3/5 is the double immediately below 3 * round(1/5).
+    assert_eq!(
+        adjoints(&mut runtime, 4).unwrap()[&0].to_bits(),
+        0x3fe3333333333333
+    );
+}

@@ -1,8 +1,8 @@
 # Shared operation corpus, version 2
 
-This is shared **data**, initially consumed by Rust's `tests/op_corpus.rs`.
-It covers the 16 operations after tenforty-yxun.8. This preparation changes tests
-only. Run `cargo test --test op_corpus`. The exhaustive Rust `Op` match includes
+This is shared **data** covering the 16 operations after tenforty-yxun.8.
+Run `cargo test -p tenforty-graph --lib operations::corpus` for the production
+f64 and bounded rational Rust consumers. The exhaustive Rust `Op` match includes
 Input, Import, Literal, Add, Sub and Neg as well as the piecewise operations.
 
 These are synthetic arithmetic contracts, not tax-law examples or snapshots.
@@ -41,8 +41,9 @@ Each numeric expectation has a `category`:
 - `legacy`: a convention preserved deliberately, including raw reverse tie
   selection, identity quantizer planning partials, and default-zero absence.
   The last is under redesign in tenforty-tj2.1.
-- `exact-only`: a declared contract for an API not yet executable by this
-  consumer. It must never silently become a passed runtime query.
+- `exact-only`: a declared internal directional, classification or resource
+  contract. The Rust consumers execute concrete jets in the arithmetic they
+  support. Exact comparisons use the rational consumer.
 
 Errors carry the same category; cache expectations have `cache_category`.
 Directions carry a category for their boundary classification as well as each
@@ -85,7 +86,8 @@ it is not the true plateau derivative0. `planning` is today's public
 `gradient_sum`, with `planning_via: symbolic` or `numerical_fallback` per query.
 Only the latter receives the quotient roundoff bound. `smooth_true` is a separately
 stated true derivative, checked by centered differences on a smooth neighborhood.
-These are not yet a test of a true-local-partials API.
+The f64 consumer also runs reverse accumulation with true local partials and
+compares their composed result with the same independent smooth expectation.
 
 Ordinary f64 value/reverse/symbolic-planning comparisons allow
 32*EPS*max(1,abs(expected)) for the few well-conditioned arithmetic operations.
@@ -118,26 +120,25 @@ inactive branch. The inactive division-by-zero case declares a directional error
 for positive motion and success for negative motion, with classification deferred.
 
 Per-query `queries` distinguish an established speculative domain error (reject
-the candidate and keep the legal path) from a future resource-budget failure
-(propagate `resource_limit`; never swallow it). These are explicit
-`resolver_trace` and `resource_budget` requirements, not interchangeable errors.
-Value errors separately name load/set/eval stage, kind and node/name identity.
-`uncached_after_value` checks value-cache laziness before derivative queries;
-it is weaker than a resolver request trace.
+the candidate and keep the legal path) from resource exhaustion (propagate
+`resource_limit`). The Rust consumer executes both with a traced resolver, which
+charges each speculative request including a cache hit, and checks that the
+speculative values stay out of the ordinary value cache. Value errors separately
+name load/set/eval stage, kind and node/name identity.
 
-`capabilities.executed` lists value, reverse, public_planning, smooth_fd and
-value_cache. `declared_only` lists true_directional, planning_directional,
-boundary_classification, resolver_trace and resource_budget. A named Rust test
-validates their format/obligations; it **does not execute those future APIs**.
-There are no ignored runtime queries disguised as successes or xfails. This
-preparation cannot serve as the complete tj2.12 preservation gate until those
-capabilities have real consumers and their metadata moves to executed.
+`capabilities.executed` lists the f64 consumer's value, reverse, public planning,
+smooth finite differences, value cache, true local partials, both directional
+contracts, boundary classification, resolver traces and resource budget. The
+f64 work budget is supplied by the test resolver. A deferred planning jet has
+no numeric expectation. The test-only rational resolver checks arithmetic
+values, typed evaluation errors, true and planning adjoints, and concrete
+signed jets without float conversion. Its bounded arithmetic demonstrates
+node-labelled failure and exact cancellation. It consumes the corpus's valid
+scalar payloads. The production f64 loader and setters cover raw malformed
+payloads and nonfinite setters.
 
-Remaining acceptance work includes independent Haskell ReferenceEvaluator and
-test-only rational consumers, Python/WASM adapter consumers, true local-partial
-and directional APIs, resolver traces/allocation counters, and mutation witnesses
-for branch/partial/origin/planning rules. The Haskell reference remains an
-independent second statement of semantics. The compiler-to-runtime Round tie and
-pv0 witnesses remain necessary: a runtime corpus cannot catch incorrect lowering.
-Keep global solver/fan-out tests. JIT coverage is retired by PR#469. This fixture
-does not settle overflow, public jump derivatives, solver or adapter policies.
+The Haskell reference is an independent second statement of semantics. The
+compiler-to-runtime Round tie and pv0 witnesses remain necessary: a runtime
+corpus cannot catch incorrect lowering. Global solver and fan-out tests check
+composed behavior. Public jump derivatives, solver proposals and adapter
+policies have their own contracts.
