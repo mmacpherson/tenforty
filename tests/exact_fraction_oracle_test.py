@@ -550,3 +550,42 @@ def test_float_ingress_expands_finite_extremes_with_default_budget(tmp_path):
         and responses["tight"]["kind"] == "resource_limit"
         and responses["tight"]["node"] == 0
     )
+
+
+def test_eval_work_exact_boundary_counts_requests_and_addition(tmp_path):
+    """Three requests plus the documented charge for adding 1/1 consume 131."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": _literal(0, 1),
+            "1": _literal(1, 1),
+            "2": {"id": 2, "name": "sum", "op": {"type": "add", "left": 0, "right": 1}},
+        },
+        "inputs": [],
+        "outputs": [2],
+    }
+    # Three resolver requests; predicted add width B=3, L=ceil(B/64)=1.
+    # Cost is 3 + 8*(B+1)*(L+1)^2 = 131 units under the provisional policy.
+    required = 3 + 8 * (3 + 1) * (1 + 1) ** 2
+    requests = [
+        {
+            "id": ident,
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [],
+            "output": 2,
+            "trace": True,
+            "limits": {"eval_work": budget},
+        }
+        for ident, budget in (("enough", required), ("short", required - 1))
+    ]
+    result = invoke(requests, tmp_path)
+    assert result["enough"]["ok"] and result["enough"]["value"] == _wire(2)
+    assert result["enough"]["work"] == required
+    assert (
+        not result["short"]["ok"]
+        and result["short"]["stage"] == "eval"
+        and result["short"]["kind"] == "resource_limit"
+        and result["short"]["node"] == 2
+    )
