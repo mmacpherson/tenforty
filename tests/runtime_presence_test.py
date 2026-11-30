@@ -213,3 +213,55 @@ def test_prepared_spouse_value_only_overrides_the_prepared_path():
     runtime.unset(SPOUSE_AGI)
     with pytest.raises(ValueError, match=SPOUSE_AGI):
         runtime.eval(spouse_column)
+
+
+def test_raw_wide_invariant_comparison_is_json_safe():
+    """Preserve wide comparison details without rounding in raw Python errors."""
+    from tenforty.graphlib import FilingStatus, Graph, Runtime
+
+    graph = {
+        "meta": {"schema_version": 3},
+        "nodes": {
+            "0": {
+                "id": 0,
+                "name": "x",
+                "op": {
+                    "type": "fact",
+                    "unit": "Count",
+                    "whole_dollars": False,
+                    "policies": [{"status": "single", "absence": "zero"}],
+                },
+            }
+        },
+        "inputs": [0],
+        "outputs": [0],
+        "invariants": [
+            {
+                "type": "require",
+                "id": "wide",
+                "owner": "fixture",
+                "statuses": ["single"],
+                "when_present": [],
+                "when_true": [],
+                "message": "wide",
+                "predicates": [
+                    {
+                        "op": "le",
+                        "left": {
+                            "type": "sum",
+                            "terms": [
+                                {"type": "node", "node": 0},
+                                {"type": "integer", "value": "4"},
+                            ],
+                        },
+                        "right": {"type": "integer", "value": "0"},
+                    }
+                ],
+            }
+        ],
+    }
+    runtime = Runtime(Graph.from_json(json.dumps(graph)), FilingStatus.single())
+    runtime.set("x", 2**53 - 1)
+    with pytest.raises(ValueError) as failure:
+        runtime.check_invariants(["wide"])
+    assert failure.value.details == {"left": str(2**53 + 3), "right": 0, "op": "le"}

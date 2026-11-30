@@ -191,7 +191,13 @@ impl StructuredError {
             _ => None,
         };
         if let Some((kind, identifier)) = fact {
-            let invariant = matches!(&error, EvalError::InvariantResourceLimit(_));
+            let invariant = matches!(
+                &error,
+                EvalError::UnknownInvariant(_)
+                    | EvalError::InvariantFailed { .. }
+                    | EvalError::InvariantIntegerDomain { .. }
+                    | EvalError::InvariantResourceLimit(_)
+            );
             let mut result = Self::new(
                 kind,
                 if invariant {

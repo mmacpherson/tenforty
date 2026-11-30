@@ -248,8 +248,16 @@ fn fact_and_invariant_errors_keep_identity_and_wide_details() {
             assert_eq!(record.details["right"], i128::MIN.to_string());
             assert_eq!(record.details["op"], "le");
         }
-        if code == "resource_limit" {
+        if matches!(
+            code,
+            "unknown_invariant"
+                | "invariant_failed"
+                | "invariant_integer_domain"
+                | "resource_limit"
+        ) {
             assert_eq!(record.stage, ErrorStage::Invariant);
+        }
+        if code == "resource_limit" {
             assert_eq!(record.node, None);
         }
     }

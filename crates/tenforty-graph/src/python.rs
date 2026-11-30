@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::eval::{eval_named_scenario, BatchRowError, EvalError, Runtime as RsRuntime};
-use crate::fact::{ComparisonOp, FactSpec, FactUnit};
+use crate::fact::{ComparisonOp, FactSpec, FactUnit, INTEGER_LIMIT};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver, viz};
 
@@ -176,8 +176,13 @@ fn fact_error_to_py(py: Python<'_>, error: EvalError) -> PyErr {
             ComparisonOp::Lt => "lt",
             ComparisonOp::Eq => "eq",
         };
-        let _ = details.set_item("left", left);
-        let _ = details.set_item("right", right);
+        for (name, value) in [("left", left), ("right", right)] {
+            if (-INTEGER_LIMIT + 1..INTEGER_LIMIT).contains(&value) {
+                let _ = details.set_item(name, value);
+            } else {
+                let _ = details.set_item(name, value.to_string());
+            }
+        }
         let _ = details.set_item("op", operation);
     }
     let _ = exception.setattr("code", code);
