@@ -63,3 +63,18 @@ def test_domain_and_bounded_refusal_have_distinct_mathematical_witnesses():
         assert error.value.kind == "division_by_zero"
         assert evaluate({**graph, "outputs": [8]}, "single", sets).value == 0
         assert evaluate({**graph, "outputs": [10]}, "single", sets).value == 1 / t
+
+
+def test_nonunit_quantizer_offsets_and_signed_ties():
+    """Check exact point and right-hand band values independently."""
+    from .fixtures.directional_witnesses import quantizer_witnesses
+
+    graph, cases = quantizer_witnesses()
+    for name, output, (point, limit, _, _) in cases:
+        for t, expected in ((Fraction(0), point), (Fraction(1, 4), limit)):
+            result = evaluate(
+                {**graph, "outputs": [output]},
+                "single",
+                [{"name": "n0", "value": ratio(t)}],
+            )
+            assert result.value == expected, (name, t)

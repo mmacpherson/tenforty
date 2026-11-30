@@ -162,3 +162,51 @@ def refusal_witnesses():
         "inputs": [0],
         "outputs": [4, 8, 10],
     }
+
+
+def quantizer_witnesses():
+    """Quantizer side selection with nonunit bands, offset and signed ties."""
+    nodes = {}
+
+    def node(op):
+        i = len(nodes)
+        nodes[str(i)] = {"id": i, "name": f"n{i}", "op": op}
+        return i
+
+    def binary(kind, left, right):
+        return node({"type": kind, "left": left, "right": right})
+
+    def quant(arg, mode):
+        return node(
+            {
+                "type": "tax_table_quantize",
+                "arg": arg,
+                "step": ratio(2),
+                "output_offset": ratio(-2),
+                "mode": mode,
+            }
+        )
+
+    x = node({"type": "input"})
+    square = binary("mul", x, x)
+    two = node({"type": "literal", "value": ratio(2)})
+    negative_one = node({"type": "literal", "value": ratio(-1)})
+    one = node({"type": "literal", "value": ratio(1)})
+    floor_below = quant(binary("sub", two, square), "floor")
+    round_below = quant(binary("sub", negative_one, square), "round")
+    round_above = quant(binary("add", one, x), "round")
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": nodes,
+        "inputs": [x],
+        "outputs": [floor_below, round_below, round_above],
+    }
+    # floor: 2*floor((2-t²)/2)-2 = -2 on the right, versus 0 at t=0.
+    # round: 2*floor((-1-t²)/2+1/2)-2 = -4, versus -2 at t=0.
+    # round: 2*floor((1+t)/2+1/2)-2 = 0 for 0<=t<2.
+    answers = [
+        ("nonunit-floor-below", floor_below, (0, -2, 0, 0)),
+        ("negative-round-tie-below", round_below, (-2, -4, 0, 0)),
+        ("positive-round-tie-above", round_above, (0, 0, 0, 1)),
+    ]
+    return graph, answers

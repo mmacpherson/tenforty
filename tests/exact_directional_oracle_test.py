@@ -123,3 +123,49 @@ def test_authored_corpus_positive_seed_concrete_directional_contracts(tmp_path):
         assert actual["ok"], (ident, actual)
         assert actual["limit"] == limit, (ident, actual)
         assert actual["tangent"] == tangent, (ident, actual)
+
+
+def test_nonunit_quantizer_offsets_and_signed_ties(tmp_path):
+    """A jump uses true approach side even when planning passes a tangent."""
+    from .fixtures.directional_witnesses import quantizer_witnesses
+
+    graph, cases = quantizer_witnesses()
+    requests = [
+        _request(f"{name}:{mode}", graph, output, [0], mode)
+        for name, output, _ in cases
+        for mode in ("true", "planning")
+    ]
+    results = invoke(requests, tmp_path)
+    for name, _, (point, limit, true, planning) in cases:
+        for mode, tangent in (("true", true), ("planning", planning)):
+            result = results[f"{name}:{mode}"]
+            assert result["ok"], (name, mode, result)
+            assert result["point"] == ratio(point), (name, mode, result)
+            assert result["limit"] == ratio(limit), (name, mode, result)
+            assert result["tangent"] == ratio(tangent), (name, mode, result)
+
+
+def test_probe_budget_failure_is_fatal_and_true_mode_does_not_probe(tmp_path):
+    """Exhaustion at the first optional request cannot masquerade as rejection."""
+    graph, cases = witnesses()
+    output = next(output for name, output, _ in cases if name == "equal-probe")
+    planning = _request("planning", graph, output, [0], "planning")
+    true = _request("true", graph, output, [0], "true")
+    baseline = invoke([planning, true], tmp_path)
+    assert baseline["planning"]["ok"] and baseline["true"]["ok"]
+    assert baseline["planning"]["trace"]["probe_requests"]
+    assert baseline["true"]["trace"]["probe_requests"] == []
+    spent = baseline["planning"]["trace"]["probe_work"][0]
+    candidate = baseline["planning"]["trace"]["probe_requests"][0]
+    tight = {**planning, "id": "tight", "limits": {"eval_work": spent}}
+    exact = {
+        **planning,
+        "id": "exact",
+        "limits": {"eval_work": baseline["planning"]["trace"]["work"]},
+    }
+    results = invoke([tight, exact], tmp_path)
+    assert results["exact"]["ok"], results["exact"]
+    assert results["exact"]["tangent"] == ratio(2)
+    assert not results["tight"]["ok"], results["tight"]
+    assert results["tight"]["kind"] == "resource_limit", results["tight"]
+    assert candidate in results["tight"]["trace"]["probe_requests"]
