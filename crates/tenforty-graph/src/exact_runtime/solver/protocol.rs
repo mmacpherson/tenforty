@@ -340,3 +340,21 @@ fn solver_tagged_errors_convert_without_text_matching() {
     assert_eq!(error.code(), "replay_mismatch");
     assert_eq!(error.stage, ErrorStage::Replay);
 }
+
+#[test]
+fn solver_initial_assignment_failures_are_preparation_errors() {
+    let mut invalid = fixture();
+    invalid["inputs"] = json!([{"node": 0, "value": {"n": "1", "d": "0"}}]);
+    let result = solve_fixture(invalid);
+    assert_eq!(result["error"]["kind"], "invalid_scalar");
+    assert_eq!(result["error"]["node"], 0);
+    assert_eq!(result["error"]["stage"], "prepare");
+    assert_eq!(result["trials"], 0);
+    let mut bad_node = fixture();
+    bad_node["inputs"] = json!([{"node": 99, "value": {"n": "1", "d": "1"}}]);
+    let result = solve_fixture(bad_node);
+    assert_eq!(result["error"]["kind"], "invalid_axis");
+    assert_eq!(result["error"]["node"], 99);
+    assert_eq!(result["error"]["stage"], "prepare");
+    assert_eq!(result["trials"], 0);
+}
