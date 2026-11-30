@@ -705,7 +705,7 @@ def test_exact_to_f64_bits_matches_independent_midpoint_oracle(tmp_path):
         ), result[ident]
 
 
-def _raw_phase_out(base):
+def _raw_phase_out(base, rate=Fraction(1, 2)):
     threshold = encode_ratio(Fraction(4))
     return _graph(
         {
@@ -726,7 +726,7 @@ def _raw_phase_out(base):
                                 "qualifying_widow",
                             )
                         },
-                        "rate": encode_ratio(Fraction(1, 2)),
+                        "rate": encode_ratio(rate),
                         "agi": 0,
                     },
                 },
@@ -761,21 +761,26 @@ def test_exact_loader_refuses_negative_phase_out_base_even_if_unused(tmp_path):
 
 def test_exact_phase_out_allows_nonnegative_bases_at_threshold(tmp_path):
     """The exact equation agrees on either side of a nonnegative base."""
+    cases = (
+        ("zero-base", 0, Fraction(1, 2), (0, 0, 0)),
+        ("zero-base-signed-rate", 0, Fraction(-1, 2), (0, 0, Fraction(1, 2))),
+        ("positive-base", 2, Fraction(1, 2), (2, 2, Fraction(3, 2))),
+    )
     requests = [
         {
-            "id": f"{base}:{income}",
+            "id": f"{name}:{income}",
             "action": "eval",
-            "graph": _raw_phase_out(Fraction(base)),
+            "graph": _raw_phase_out(Fraction(base), rate),
             "filing_status": "single",
             "output": 1,
             "sets": [{"name": "income", "exact": encode_ratio(Fraction(income))}],
         }
-        for base in (0, 2)
+        for name, base, rate, _ in cases
         for income in (3, 4, 5)
     ]
     results = invoke(requests, tmp_path)
-    for base, answers in [(0, (0, 0, 0)), (2, (2, 2, Fraction(3, 2)))]:
+    for name, _, _, answers in cases:
         for income, expected in zip((3, 4, 5), answers, strict=True):
-            result = results[f"{base}:{income}"]
+            result = results[f"{name}:{income}"]
             assert result["ok"], result
             assert result["value"] == encode_ratio(Fraction(expected))

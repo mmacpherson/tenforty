@@ -285,6 +285,8 @@ def piecewise_witnesses():
     opening_above = phase(above, 2, Fraction(1, 2))
     opening_below = phase(below, 2, Fraction(1, 2))
     zero_base = phase(above, 0, Fraction(1, 2))
+    zero_base_rising = phase(above, 0, Fraction(-1, 2))
+    zero_base_stationary = phase(below, 0, Fraction(-1, 2))
     floor_jump = node({"type": "floor", "arg": origin_below})
     zero_rate = phase(above, 4, 0)
     bracket_below = node(
@@ -317,6 +319,8 @@ def piecewise_witnesses():
             opening_above,
             opening_below,
             zero_base,
+            zero_base_rising,
+            zero_base_stationary,
             floor_jump,
             zero_rate,
             bracket_below,
@@ -336,12 +340,19 @@ def piecewise_witnesses():
         },
     }
     # Above the threshold the positive base falls at half the AGI increment.
-    # The zero base stays clamped. For 0 < x < 1, floor(-x) = -1.
+    # With zero base a positive rate clamps, while rate -1/2 gives x/2 above
+    # the threshold. For 0 < x < 1, floor(-x) = -1.
     # The progressive bracket is 0 below zero and income/4 below 10.
     answers = [
         ("opening-from-above", opening_above, (2, 2, Fraction(-1, 2), Fraction(-1, 2))),
         ("opening-from-below", opening_below, (2, 2, 0, 0)),
         ("zero-base", zero_base, (0, 0, 0, 0)),
+        (
+            "zero-base-signed-rate-from-above",
+            zero_base_rising,
+            (0, 0, Fraction(1, 2), Fraction(1, 2)),
+        ),
+        ("zero-base-signed-rate-from-below", zero_base_stationary, (0, 0, 0, 0)),
         ("signed-floor-jump", floor_jump, (0, -1, 0, 0)),
         ("zero-rate", zero_rate, (4, 4, 0, 0)),
         (

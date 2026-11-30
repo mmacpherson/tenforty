@@ -620,9 +620,9 @@ spec n = do
       evaluate (BL.length (compileFormToJSON (unvalidated (ifPos (dollars 1) literalPhaseOut negativeBase))))
         `shouldThrow` errorCall "PhaseOut base must be nonnegative (tenforty-yxun.4.4): phaseout_probe"
 
-    forM_ [(0, [0, 0, 0]), (2, [2, 2, 1.5])] $ \(base, expected) ->
-      it ("compiles PhaseOut around the threshold with base " <> show base) $
-        case probeForm (PhaseOut (dollars base) (dollars 4) (rate 0.5) (line income)) of
+    forM_ [(0, 0.5, [0, 0, 0]), (0, -0.5, [0, 0, 0.5]), (2, 0.5, [2, 2, 1.5])] $ \(base, slope, expected) ->
+      it ("compiles PhaseOut around the threshold with base and rate " <> show (base, slope)) $
+        case probeForm (PhaseOut (dollars base) (dollars 4) (rate slope) (line income)) of
           Left err -> expectationFailure (show err)
           Right frm ->
             map (\agi -> evalGraphNode (compileForm frm) Single agi "L2_Credit") [3, 4, 5]
