@@ -27,6 +27,7 @@ pub(super) struct Response<T> {
 }
 
 pub(super) enum QueryError {
+    ShapeResourceLimit,
     Point(EvalError),
     Direction(DirectionError),
 }
@@ -114,6 +115,19 @@ impl Session<'_, '_> {
         mode: Mode,
         tangent_only: bool,
     ) -> Result<Vec<Vec<DirectionalValue>>, QueryError> {
+        // Account for the query, point records, group records and result cells
+        // before allocating any of them, including queries with an empty axis.
+        let charge_shape = || {
+            let outputs = u64::try_from(outputs.len()).ok()?;
+            let groups = u64::try_from(groups.len()).ok()?;
+            let records = outputs
+                .checked_mul(groups)?
+                .checked_add(outputs)?
+                .checked_add(groups)?
+                .checked_add(1)?;
+            self.meter.charge(records)
+        };
+        charge_shape().ok_or(QueryError::ShapeResourceLimit)?;
         let seeds = groups
             .iter()
             .map(|group| self.normalize_group(group.as_ref()))

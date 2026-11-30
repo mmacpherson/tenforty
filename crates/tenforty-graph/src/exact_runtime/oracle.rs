@@ -246,6 +246,9 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
                 super::directional::query(&runtime, output, &group, mode, trace, tangent_only);
             let mut output = match response.result {
                 Ok(value) => directional_value(value),
+                Err(super::directional::QueryError::ShapeResourceLimit) => {
+                    error("directional", "resource_limit", None, None)
+                }
                 Err(super::directional::QueryError::Point(err)) => eval_error(err),
                 Err(super::directional::QueryError::Direction(err)) => directional_error(err),
             };
@@ -286,6 +289,9 @@ fn action(action: Action, limits: ExactLimits) -> Result<Value, Value> {
                         .map(|row| row.into_iter().map(directional_value).collect())
                         .collect();
                     json!({"ok": true, "results": results})
+                }
+                Err(super::directional::QueryError::ShapeResourceLimit) => {
+                    error("directional", "resource_limit", None, None)
                 }
                 Err(super::directional::QueryError::Point(err)) => eval_error(err),
                 Err(super::directional::QueryError::Direction(err)) => directional_error(err),
