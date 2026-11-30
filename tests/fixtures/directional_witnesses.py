@@ -1,0 +1,164 @@
+"""Independent exact right-hand directional examples; synthetic, not tax evidence.
+
+Each expression has x(0)=0 and x(t)=t for 0<t<1. The four numbers are
+(point value, right limit, true tangent, planning tangent). A planning tangent
+is a declared surrogate, not a mathematical derivative.
+"""
+
+from fractions import Fraction
+
+
+def ratio(value):
+    """Encode a rational scalar canonically."""
+    value = Fraction(value)
+    return {"n": str(value.numerator), "d": str(value.denominator)}
+
+
+def witnesses():
+    """Produce graph cases with expectations fixed by the algebra below."""
+    nodes = {}
+
+    def node(op):
+        number = len(nodes)
+        nodes[str(number)] = {"id": number, "name": f"n{number}", "op": op}
+        return number
+
+    def binary(kind, left, right):
+        return node({"type": kind, "left": left, "right": right})
+
+    def conditional(guard, positive, otherwise):
+        return node(
+            {
+                "type": "if_positive",
+                "cond": guard,
+                "then": positive,
+                "otherwise": otherwise,
+            }
+        )
+
+    x = node({"type": "input"})
+    zero = node({"type": "literal", "value": ratio(0)})
+    one = node({"type": "literal", "value": ratio(1)})
+    half = node({"type": "literal", "value": ratio(Fraction(1, 2))})
+    square = binary("mul", x, x)
+    twice = binary("add", x, x)
+    half_x = binary("mul", half, x)
+    quant = node(
+        {
+            "type": "tax_table_quantize",
+            "arg": x,
+            "step": ratio(1),
+            "output_offset": ratio(0),
+            "mode": "floor",
+        }
+    )
+    max_quant = binary("max", quant, half_x)
+    min_quant = binary("min", quant, half_x)
+    probe = conditional(quant, twice, x)
+    below = binary("sub", quant, square)
+    above = binary("add", quant, square)
+    below_guard = conditional(below, twice, x)
+    above_guard = conditional(above, twice, x)
+    unequal_guard = conditional(quant, binary("add", one, twice), x)
+    quotient = binary("div", x, x)
+    removable = conditional(x, quotient, zero)
+    cancellation = binary(
+        "sub",
+        binary("add", node({"type": "literal", "value": ratio(2**40)}), x),
+        node({"type": "literal", "value": ratio(2**40)}),
+    )
+    linear_quadratic = binary("add", x, square)
+    negative_floor = node(
+        {"type": "floor", "arg": node({"type": "neg", "arg": square})}
+    )
+    masked_jump = binary("mul", x, negative_floor)
+    invalid = binary("div", one, zero)
+    failed_probe = conditional(quant, invalid, x)
+    tiny = node({"type": "literal", "value": ratio(Fraction(1, 2**54))})
+    tiny_guard = binary("sub", binary("add", one, tiny), one)
+    exact_tie = conditional(tiny_guard, twice, x)
+    outputs = [
+        max_quant,
+        min_quant,
+        probe,
+        below_guard,
+        above_guard,
+        unequal_guard,
+        removable,
+        cancellation,
+        linear_quadratic,
+        square,
+        negative_floor,
+        masked_jump,
+        failed_probe,
+        exact_tie,
+    ]
+    # Q(t)=0, Q's planning slope=1. The below/above guards are -t²/+t².
+    # The point of IfPositive(x,x/x,0) is 0; its positive side is 1.
+    # floor(-t²) is -1 for every 0<t<1, although its point is 0.
+    answers = [
+        ("quant-max", 0, 0, Fraction(1, 2), 1),
+        ("quant-min", 0, 0, 0, Fraction(1, 2)),
+        ("equal-probe", 0, 0, 1, 2),
+        ("below-flat-guard", 0, 0, 1, 1),
+        ("above-flat-guard", 0, 0, 2, 2),
+        ("unequal-probe", 0, 0, 1, 1),
+        ("removable-selected-quotient", 0, 1, 0, 0),
+        ("large-cancellation", 0, 0, 1, 1),
+        ("linear-plus-square", 0, 0, 1, 1),
+        ("square", 0, 0, 0, 0),
+        ("negative-flat-floor", 0, -1, 0, 0),
+        ("masked-jump", 0, 0, -1, -1),
+        ("nonfatal-invalid-probe", 0, 0, 1, 1),
+        ("sub-ulp-positive-guard", 0, 0, 2, 2),
+    ]
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": nodes,
+        "inputs": [x],
+        "outputs": outputs,
+    }
+    return graph, [
+        (name, output, tuple(map(Fraction, values)))
+        for output, (name, *values) in zip(outputs, answers, strict=True)
+    ]
+
+
+def refusal_witnesses():
+    """Separate selected-side domain failure from an unproved finite side."""
+    nodes = {
+        "0": {"id": 0, "name": "n0", "op": {"type": "input"}},
+        "1": {"id": 1, "name": "n1", "op": {"type": "literal", "value": ratio(0)}},
+        "2": {"id": 2, "name": "n2", "op": {"type": "literal", "value": ratio(1)}},
+        "3": {"id": 3, "name": "n3", "op": {"type": "div", "left": 2, "right": 1}},
+        "4": {
+            "id": 4,
+            "name": "n4",
+            "op": {"type": "if_positive", "cond": 0, "then": 3, "otherwise": 1},
+        },
+        "5": {"id": 5, "name": "n5", "op": {"type": "mul", "left": 0, "right": 0}},
+        "6": {"id": 6, "name": "n6", "op": {"type": "mul", "left": 0, "right": 0}},
+        "7": {"id": 7, "name": "n7", "op": {"type": "sub", "left": 5, "right": 6}},
+        "8": {
+            "id": 8,
+            "name": "n8",
+            "op": {"type": "if_positive", "cond": 7, "then": 2, "otherwise": 1},
+        },
+        "9": {"id": 9, "name": "n9", "op": {"type": "div", "left": 0, "right": 5}},
+        "10": {
+            "id": 10,
+            "name": "n10",
+            "op": {"type": "if_positive", "cond": 0, "then": 9, "otherwise": 1},
+        },
+    }
+    # n4: selected side has 1/0 (domain error); ordinary point is zero.
+    # n8: x²-x² is identically zero mathematically, but distinct-node
+    # cancellation is deliberately beyond the initial bounded certificate.
+    # n10: x/x² = 1/x diverges; the contract conservatively refuses a finite
+    # limit for this non-identical zero-limit denominator.
+    return {
+        "meta": {"schema_version": 2},
+        "nodes": nodes,
+        "inputs": [0],
+        "outputs": [4, 8, 10],
+    }
