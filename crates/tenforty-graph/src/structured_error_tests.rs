@@ -99,3 +99,38 @@ fn native_mapping_is_exhaustive_for_eval_variants() {
         );
     }
 }
+
+#[test]
+fn nonfinite_input_record_omits_non_json_numeric_value() {
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let record = StructuredError::from_eval(
+            ErrorStage::Set,
+            EvalError::NonFiniteInput {
+                name: "x".into(),
+                value,
+            },
+        )
+        .as_record();
+        assert_eq!(record["code"], "nonfinite_input");
+        assert_eq!(record["name"], "x");
+        assert_eq!(record["details"], json!({}));
+        let serialized = serde_json::to_string(&record).unwrap();
+        assert!(serde_json::from_str::<serde_json::Value>(&serialized).is_ok());
+    }
+}
+
+#[test]
+fn unrelated_known_kind_is_not_accepted_as_a_load_error() {
+    let load = LoadError {
+        kind: "no_bracket",
+        node: None,
+        name: None,
+        status: None,
+        bracket: None,
+        field: None,
+    };
+    assert_eq!(
+        StructuredError::from_load(load).unwrap_err().0,
+        "no_bracket"
+    );
+}
