@@ -179,3 +179,18 @@ fn batch_failure_selection_uses_original_expanded_row_not_finish_order() {
     }
     assert!(earliest_row(Vec::new()).is_none());
 }
+
+#[test]
+fn invariant_i128_details_remain_exact_decimal_strings() {
+    use crate::structured_error::ErrorKind;
+    let mut error = StructuredError::new(
+        ErrorKind::InvariantFailed,
+        ErrorStage::Invariant,
+        "predicate failed".into(),
+    );
+    error.set_invariant_comparison(9_007_199_254_740_993, 9_007_199_254_740_992, "<=");
+    let record = error.as_record();
+    assert_eq!(record["details"]["left"], "9007199254740993");
+    assert_eq!(record["details"]["right"], "9007199254740992");
+    assert_eq!(record["details"]["op"], "<=");
+}

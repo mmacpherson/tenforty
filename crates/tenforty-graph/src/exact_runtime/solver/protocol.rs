@@ -1,5 +1,4 @@
 use super::*;
-use crate::exact_runtime::oracle::eval_error;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::fs::File;
@@ -46,8 +45,7 @@ fn response(request: Request) -> Value {
 
 fn run_request(request: Request) -> Result<Outcome, Failure> {
     let limits = ExactLimits::default();
-    let graph = ExactGraph::load(&request.graph.to_string(), limits)
-        .map_err(|error| Failure::Invalid(error.kind, error.node))?;
+    let graph = ExactGraph::load(&request.graph.to_string(), limits).map_err(Failure::Load)?;
     let mut runtime = ExactRuntime::new(&graph, request.status);
     for Assignment { node, value } in request.inputs {
         if !matches!(
@@ -89,30 +87,31 @@ fn trial_json(trial: &Trial) -> Value {
 }
 
 fn failure_json(error: Failure) -> Value {
-    match error {
-        Failure::Invalid(kind, node) => {
-            let mut error = json!({"kind": kind});
-            if let Some(node) = node {
-                error["node"] = json!(node);
-            }
-            error
-        }
-        Failure::Eval(error) | Failure::Direction(DirectionError::Evaluation(error)) => {
-            eval_error(error)
-        }
-        Failure::Direction(DirectionError::UnresolvedSide { node, operand }) => {
-            json!({"kind": "unresolved_side", "node": node, "guard": operand})
-        }
-        Failure::Direction(DirectionError::UnresolvedLimit { node, operand }) => {
-            json!({"kind": "unresolved_limit", "node": node, "guard": operand})
-        }
-        Failure::Direction(DirectionError::InvalidSeed(node)) => {
-            json!({"kind": "invalid_axis", "node": node})
-        }
-        Failure::BracketExhausted(endpoints) => {
-            json!({"kind": "bracket_exhausted", "endpoints": endpoints.iter().map(trial_json).collect::<Vec<_>>()})
+    let record = error
+        .into_structured()
+        .expect("unmapped native solver failure");
+    let mut response = json!({"kind": record.code(), "stage": record.stage});
+    if let Some(node) = record.node {
+        response["node"] = json!(node);
+    }
+    if let Some(operand) = record.operand {
+        response["guard"] = json!(operand);
+    }
+    if let Some(name) = record.name {
+        response["name"] = json!(name);
+    }
+    if let Some(field) = record.field {
+        response["field"] = json!(field);
+    }
+    for key in ["status", "bracket"] {
+        if let Some(value) = record.details.get(key) {
+            response[key] = value.clone();
         }
     }
+    if let Some(endpoints) = record.details.get("endpoints") {
+        response["endpoints"] = endpoints.clone();
+    }
+    response
 }
 
 fn report(result: Value, error: Value, stats: Stats, work: u64) -> Value {
@@ -193,9 +192,17 @@ fn exact_solver_charges_replay_to_the_same_ledger() {
     // still cannot replace an actual fresh evaluation.
     // Each 0/1 output has one value bit and costs 8×(1+1)×(1+1)^2.
     request["work"] = json!(sufficient["work_before_replay"].as_u64().unwrap() + 128);
-    let serialization_only = solve_fixture(request);
+    let serialization_only = solve_fixture(request.clone());
     assert_eq!(serialization_only["error"]["kind"], "resource_limit");
+    assert_eq!(serialization_only["error"]["stage"], "replay");
     assert_eq!(serialization_only["replays"], 1);
+
+    // The last charged unit fails during mandatory replay output reservation.
+    request["work"] = json!(sufficient["work"].as_u64().unwrap() - 1);
+    let last_unit = solve_fixture(request);
+    assert_eq!(last_unit["error"]["kind"], "resource_limit");
+    assert_eq!(last_unit["error"]["stage"], "replay");
+    assert_eq!(last_unit["result"], Value::Null);
 }
 
 #[test]
@@ -264,10 +271,15 @@ fn exact_solver_trial_overrides_do_not_change_snapshot() {
         &[0],
         config(outcome.stats.work_before_replay.unwrap()),
     );
-    assert!(matches!(
-        failed.result,
-        Err(Failure::Eval(EvalError::ResourceLimit(0)))
-    ));
+    let failure = failed
+        .result
+        .err()
+        .expect("replay exhausts")
+        .into_structured()
+        .unwrap();
+    assert_eq!(failure.code(), "resource_limit");
+    assert_eq!(failure.stage, crate::structured_error::ErrorStage::Replay);
+    assert_eq!(failure.node, Some(0));
     assert_eq!(
         runtime.evaluate(&[0], false).result.unwrap()[0].wire().n,
         "7"

@@ -56,10 +56,63 @@ impl Trial {
 }
 
 enum Failure {
+    AtStage(crate::structured_error::ErrorStage, Box<Failure>),
+    Load(crate::exact_graph::LoadError),
     Invalid(&'static str, Option<NodeId>),
     Eval(EvalError),
     Direction(DirectionError),
     BracketExhausted(Box<[Trial; 2]>),
+}
+
+impl Failure {
+    fn at_stage(self, stage: crate::structured_error::ErrorStage) -> Self {
+        match self {
+            Self::AtStage(..) => self,
+            _ => Self::AtStage(stage, Box::new(self)),
+        }
+    }
+
+    fn override_stage(self, stage: crate::structured_error::ErrorStage) -> Self {
+        Self::AtStage(stage, Box::new(self))
+    }
+
+    fn into_structured(self) -> Result<crate::structured_error::StructuredError, &'static str> {
+        use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
+        match self {
+            Self::AtStage(stage, source) => {
+                let mut record = source.into_structured()?;
+                record.stage = stage;
+                Ok(record)
+            }
+            Self::Load(error) => StructuredError::from_load(error).map_err(|error| error.0),
+            Self::Invalid(kind, node) => {
+                let kind = ErrorKind::from_code(kind).ok_or(kind)?;
+                let mut record = StructuredError::new(
+                    kind,
+                    ErrorStage::Solve,
+                    format!("Solver failed: {}", kind.code()),
+                );
+                record.node = node;
+                Ok(record)
+            }
+            Self::Eval(error) => Ok(StructuredError::from_eval(ErrorStage::Solve, error)),
+            Self::Direction(error) => Ok(StructuredError::from_direction(error)),
+            Self::BracketExhausted(endpoints) => {
+                let mut record = StructuredError::new(
+                    ErrorKind::BracketExhausted,
+                    ErrorStage::Solve,
+                    "No acceptable value exists in the local bracket.".into(),
+                );
+                let endpoints: Vec<_> = endpoints.iter().map(|trial| serde_json::json!({
+                    "bits": format!("{:016x}", trial.bits), "coordinate": trial.coordinate.wire(), "residual": trial.residual.wire(),
+                })).collect();
+                record
+                    .details
+                    .insert("endpoints".into(), serde_json::json!(endpoints));
+                Ok(record)
+            }
+        }
+    }
 }
 
 impl From<EvalError> for Failure {
@@ -245,54 +298,62 @@ impl Solver<'_, '_> {
     }
 
     fn evaluate(&self, value: f64, problem: &Problem) -> Result<Trial, Failure> {
+        use crate::structured_error::ErrorStage;
         let site = self.site(self.outputs[0]);
-        let coordinate = candidate(value, site, &self.meter)?;
-        if let Some(lower) = &problem.lower {
-            if coordinate.lt(lower, site)? {
-                return Err(invalid("invalid_config"));
+        let (coordinate, snapshot) = (|| -> Result<_, Failure> {
+            let coordinate = candidate(value, site, &self.meter)?;
+            if let Some(lower) = &problem.lower {
+                if coordinate.lt(lower, site)? {
+                    return Err(invalid("invalid_config"));
+                }
             }
-        }
-        if let Some(upper) = &problem.upper {
-            if coordinate.gt(upper, site)? {
-                return Err(invalid("invalid_config"));
+            if let Some(upper) = &problem.upper {
+                if coordinate.gt(upper, site)? {
+                    return Err(invalid("invalid_config"));
+                }
             }
-        }
-        let snapshot = self.trial_runtime(&coordinate)?;
-        let mut point = Runtime::with_inputs(
-            &snapshot.graph.data,
-            snapshot.status,
-            snapshot.inputs,
-            &self.meter,
-        );
-        let mut sum = Exact::zero();
-        for &output in self.outputs {
-            sum = sum.add(&point.resolve(output)?, self.site(output))?;
-        }
-        let residual = sum.sub(&problem.target, site)?;
-        let sign = residual
-            .compare(&Exact::zero(), site)?
-            .expect("exact numbers are ordered");
-        let magnitude;
-        let absolute = if sign.is_lt() {
-            magnitude = residual.neg(site)?;
-            &magnitude
-        } else {
-            &residual
-        };
-        let comparison = absolute
-            .compare(&problem.tolerance, site)?
-            .expect("exact numbers are ordered");
-        let accepted = match self.config.policy {
-            Policy::Strict => comparison.is_lt(),
-            Policy::Inclusive => comparison.is_le(),
-        };
-        Ok(Trial {
-            bits: value.to_bits(),
-            coordinate,
-            residual,
-            sign,
-            accepted,
-        })
+            let snapshot = self.trial_runtime(&coordinate)?;
+            Ok((coordinate, snapshot))
+        })()
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
+        (|| -> Result<Trial, Failure> {
+            let mut point = Runtime::with_inputs(
+                &snapshot.graph.data,
+                snapshot.status,
+                snapshot.inputs,
+                &self.meter,
+            );
+            let mut sum = Exact::zero();
+            for &output in self.outputs {
+                sum = sum.add(&point.resolve(output)?, self.site(output))?;
+            }
+            let residual = sum.sub(&problem.target, site)?;
+            let sign = residual
+                .compare(&Exact::zero(), site)?
+                .expect("exact numbers are ordered");
+            let magnitude;
+            let absolute = if sign.is_lt() {
+                magnitude = residual.neg(site)?;
+                &magnitude
+            } else {
+                &residual
+            };
+            let comparison = absolute
+                .compare(&problem.tolerance, site)?
+                .expect("exact numbers are ordered");
+            let accepted = match self.config.policy {
+                Policy::Strict => comparison.is_lt(),
+                Policy::Inclusive => comparison.is_le(),
+            };
+            Ok(Trial {
+                bits: value.to_bits(),
+                coordinate,
+                residual,
+                sign,
+                accepted,
+            })
+        })()
+        .map_err(|error| error.at_stage(ErrorStage::Point))
     }
 
     fn trial(&mut self, value: f64, problem: &Problem) -> Result<Trial, Failure> {
@@ -304,29 +365,42 @@ impl Solver<'_, '_> {
     }
 
     fn replay(&mut self, trial: Trial, problem: &Problem) -> Result<Trial, Failure> {
+        use crate::structured_error::ErrorStage;
         self.stats.work_before_replay = Some(self.meter.spent());
         self.stats.replays = 1;
-        let replay = self.evaluate(trial.candidate(), problem)?;
-        if !replay.accepted {
-            return Err(invalid("replay_mismatch"));
-        }
-        // Reserve output copying/serialization work before returning it.
-        self.meter
-            .charge_estimate(replay.coordinate.bits())
-            .ok_or_else(|| self.site(self.outputs[0]).limit())?;
-        self.meter
-            .charge_estimate(replay.residual.bits())
-            .ok_or_else(|| self.site(self.outputs[0]).limit())?;
-        Ok(replay)
+        (|| -> Result<Trial, Failure> {
+            let replay = self.evaluate(trial.candidate(), problem)?;
+            if !replay.accepted {
+                return Err(invalid("replay_mismatch"));
+            }
+            // Reserve output copying/serialization work before returning it.
+            self.meter
+                .charge_estimate(replay.coordinate.bits())
+                .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+            self.meter
+                .charge_estimate(replay.residual.bits())
+                .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+            Ok(replay)
+        })()
+        .map_err(|error| error.override_stage(ErrorStage::Replay))
     }
 
     fn newton_proposal(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
-        let snapshot = self.trial_runtime(&trial.coordinate)?;
+        use crate::structured_error::ErrorStage;
+        self.newton_proposal_inner(trial)
+            .map_err(|error| error.at_stage(ErrorStage::Directional))
+    }
+
+    fn newton_proposal_inner(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
+        use crate::structured_error::ErrorStage;
+        let snapshot = self
+            .trial_runtime(&trial.coordinate)
+            .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         // Directional traversal owns a second snapshot copy.
         for (&id, value) in &snapshot.inputs {
-            self.meter
-                .charge_estimate(value.bits())
-                .ok_or_else(|| self.site(id).limit())?;
+            self.meter.charge_estimate(value.bits()).ok_or_else(|| {
+                Failure::from(self.site(id).limit()).at_stage(ErrorStage::Prepare)
+            })?;
         }
         let reply = directional::query_batch_with_meter(
             &snapshot,
@@ -342,7 +416,9 @@ impl Solver<'_, '_> {
             Err(QueryError::ShapeResourceLimit) => {
                 return Err(self.site(self.outputs[0]).limit().into())
             }
-            Err(QueryError::Point(error)) => return Err(error.into()),
+            Err(QueryError::Point(error)) => {
+                return Err(Failure::from(error).at_stage(ErrorStage::Point))
+            }
             Err(QueryError::Direction(
                 DirectionError::UnresolvedSide { .. } | DirectionError::UnresolvedLimit { .. },
             )) => return Ok(None),
