@@ -116,7 +116,7 @@ def test_authored_corpus_positive_seed_concrete_directional_contracts(tmp_path):
                 request["filing_status"] = case["status"]
                 requests.append(request)
                 expected[ident] = (jet["limit"]["value"], jet["tangent"]["value"])
-    assert requests
+    assert len(requests) == 90
     results = invoke(requests, tmp_path)
     for ident, (limit, tangent) in expected.items():
         actual = results[ident]
@@ -230,7 +230,7 @@ def test_authored_corpus_negative_directions_via_negated_axis(tmp_path):
                 request["filing_status"] = case["status"]
                 requests.append(request)
                 expected[ident] = (jet["limit"]["value"], jet["tangent"]["value"])
-    assert requests
+    assert len(requests) == 91
     results = invoke(requests, tmp_path)
     for ident, (limit, tangent) in expected.items():
         result = results[ident]
