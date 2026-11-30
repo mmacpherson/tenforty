@@ -266,3 +266,64 @@ def test_adjacent_bracket_exhaustion_is_local_not_global_infeasibility(tmp_path)
         Fraction(-1, 2),
         Fraction(1, 2),
     ]
+
+
+def test_tagged_float_targets_and_accepted_bound(tmp_path):
+    """A tagged float target uses the same canonical decimal rule as the seed."""
+    bits = "3fb999999999999a"
+    cases = [
+        request(seed_bits=bits, target={"bits": bits}),
+        request(
+            target=encode_ratio(1),
+            mode="bisection",
+            lower_bits="0000000000000000",
+            upper_bits="3ff0000000000000",
+        ),
+    ]
+    responses = invoke(cases, tmp_path)
+    assert responses[0]["error"] is None, responses[0]
+    assert decode_ratio(responses[0]["result"]["coordinate"]) == Fraction(1, 10)
+    assert decode_ratio(responses[0]["result"]["residual"]) == 0
+    assert responses[1]["error"] is None, responses[1]
+    assert responses[1]["result"]["bits"] == "3ff0000000000000"
+    assert responses[1]["replays"] == 1
+
+
+def test_cumulative_trial_budget_cannot_refill_between_candidates(tmp_path):
+    """Budget spent across bracket endpoints and midpoint is solve-wide."""
+    solve = request(
+        target=encode_ratio(Fraction(1, 2)),
+        mode="bisection",
+        lower_bits="0000000000000000",
+        upper_bits="3ff0000000000000",
+    )
+    baseline = invoke([solve], tmp_path)[0]
+    assert baseline["error"] is None and baseline["trials"] >= 3, baseline
+    before_replay = baseline["work_before_replay"]
+    limited = invoke([{**solve, "work": before_replay - 1}], tmp_path)[0]
+    assert limited["result"] is None and limited["error"]["kind"] == "resource_limit", (
+        limited
+    )
+    assert limited["work_before_replay"] is None, limited
+    assert limited["trials"] >= 2, limited
+
+
+def test_selected_division_domain_error_is_not_fallback(tmp_path):
+    """A demanded division by zero remains a typed failure."""
+    spec = graph()
+    spec["nodes"]["5"] = {
+        "id": 5,
+        "name": "zero",
+        "op": {"type": "literal", "value": encode_ratio(0)},
+    }
+    spec["nodes"]["6"] = {
+        "id": 6,
+        "name": "bad",
+        "op": {"type": "div", "left": 2, "right": 5},
+    }
+    spec["outputs"] = [6]
+    response = invoke([request(graph=spec, outputs=[6])], tmp_path)[0]
+    assert (
+        response["result"] is None and response["error"]["kind"] == "division_by_zero"
+    ), response
+    assert response["error"]["node"] == 6
