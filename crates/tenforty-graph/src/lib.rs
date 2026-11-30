@@ -1,4 +1,6 @@
 pub mod autodiff;
+#[cfg(test)]
+mod canonical_float;
 pub mod eval;
 pub mod exact;
 pub mod graph;
