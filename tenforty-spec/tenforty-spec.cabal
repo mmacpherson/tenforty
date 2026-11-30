@@ -30,9 +30,12 @@ library
   exposed-modules:
     TenForty
     TenForty.Compile.JSON
+    TenForty.Compile.Manifest
+    TenForty.Concepts
     TenForty.DSL
     TenForty.Expr
     TenForty.Form
+    TenForty.Obligation
     TenForty.PhaseOut
     TenForty.Table
     TenForty.TaxTable
@@ -123,6 +126,7 @@ executable tenforty-compile
     MOForm1040_2025
     MS80105_2024
     MS80105_2025
+    MSObligations
     MTForm2_2024
     MTForm2_2025
     NCChildDeduction
@@ -318,7 +322,9 @@ executable tenforty-compile
     aeson-pretty >=0.8,
     base,
     bytestring,
+    cryptohash-sha256 >=0.11,
     directory >=1.3,
+    filepath,
     optparse-applicative >=0.16,
     tenforty-spec,
     text,
@@ -418,6 +424,7 @@ test-suite tenforty-spec-test
     MOForm1040_2025
     MS80105_2024
     MS80105_2025
+    MSObligations
     MTForm2_2024
     MTForm2_2025
     NCChildDeduction

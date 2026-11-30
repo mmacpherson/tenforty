@@ -1,0 +1,82 @@
+module TenForty.Concepts
+  ( Concept (..),
+    Unit (..),
+    Ownership (..),
+    Meaning (..),
+    concepts,
+    contextFields,
+    derivedFields,
+  )
+where
+
+import Data.Text (Text)
+
+data Unit = Money | NumberOfPeople | Boolean
+  deriving stock (Eq, Show)
+
+data Ownership = Household | Person
+  deriving stock (Eq, Show)
+
+data Meaning = Gross | Net | Amount | Indicator | Population | Derived
+  deriving stock (Eq, Show)
+
+data Concept = Concept
+  { conceptId :: Text,
+    conceptField :: Text,
+    conceptUnit :: Unit,
+    conceptOwnership :: Ownership,
+    conceptMeaning :: Meaning,
+    conceptAliases :: [Text]
+  }
+  deriving stock (Eq, Show)
+
+contextFields :: [Text]
+contextFields = ["year", "state", "filing_status", "standard_or_itemized"]
+
+derivedFields :: [Text]
+derivedFields =
+  [ "ma_contribution_deduction",
+    "schedule_se_ss_wages",
+    "schedule_8812_qualifying_children",
+    "schedule_eic_qualifying_children",
+    "schedule_eic_eligible",
+    "schedule_8812_other_dependents",
+    "schedule_a_other_deductions",
+    "schedule_a_other_itemized",
+    "schedule_a_state_and_local_taxes"
+  ]
+
+concepts :: [Concept]
+concepts =
+  [ household "dependent-count" "num_dependents" NumberOfPeople Population,
+    household "ctc-dependent-count" "num_ctc_dependents" NumberOfPeople Population,
+    household "eitc-child-count" "num_eitc_children" NumberOfPeople Population,
+    household "eitc-eligibility" "eitc_eligible" Boolean Indicator,
+    money "wages" "w2_income" Gross,
+    money "taxable-interest" "taxable_interest" Gross,
+    money "tax-exempt-interest" "tax_exempt_interest" Gross,
+    money "qualified-dividends" "qualified_dividends" Gross,
+    money "ordinary-dividends" "ordinary_dividends" Gross,
+    money "short-term-gain" "short_term_capital_gains" Net,
+    money "long-term-gain" "long_term_capital_gains" Net,
+    money "business-income" "self_employment_income" Net,
+    money "qbi-wages" "qbi_w2_wages" Gross,
+    money "qbi-ubia" "qbi_ubia" Amount,
+    household "qbi-sstb" "qbi_is_sstb" Boolean Indicator,
+    money "rental-income" "rental_income" Net,
+    money "other-schedule-1-income" "schedule_1_income" Net,
+    money "itemized-deductions" "itemized_deductions" Amount,
+    (money "federal-itemized" "federal_itemized" Derived) {conceptAliases = ["itemized_amt_difference"]},
+    money "state-and-local-taxes" "state_and_local_taxes" Amount,
+    money "qualified-tips" "qualified_tips" Gross,
+    money "qualified-overtime" "qualified_overtime" Gross,
+    money "vehicle-loan-interest" "vehicle_loan_interest" Amount,
+    Concept "filer-age-65" "filer_65_or_older" Boolean Person Indicator [],
+    Concept "spouse-age-65" "spouse_65_or_older" Boolean Person Indicator [],
+    money "state-adjustment" "state_adjustment" Net,
+    money "incentive-stock-option-gain" "incentive_stock_option_gains" Net,
+    money "dependent-exemption-amount" "dependent_exemptions" Amount
+  ]
+  where
+    household ident field unit meaning = Concept ident field unit Household meaning []
+    money ident field = household ident field Money

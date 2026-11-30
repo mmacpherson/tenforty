@@ -3,6 +3,22 @@ module TenForty.DSL
     form,
     defineTable,
     outputs,
+    fact,
+    factFor,
+    rawFactWithPolicies,
+    stateFact,
+    rawFact,
+    stub,
+    rejects,
+    requireThat,
+    planningNeedsOwner,
+    ignoredByLaw,
+    publicOutput,
+    compatibilityControl,
+    ifTrue,
+    asDollars,
+    truth,
+    module TenForty.Obligation,
 
     -- * Line Definition (Full API)
     input,
@@ -78,8 +94,10 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import TenForty.Expr
+import TenForty.Expr qualified as E
 import TenForty.Form hiding (compute, input, worksheet)
 import TenForty.Form qualified as F
+import TenForty.Obligation
 import TenForty.PhaseOut
 import TenForty.Table hiding (TableLookup)
 import TenForty.TaxTable
@@ -99,6 +117,70 @@ outputs lids = modify' $ \s ->
   s
     { bsOutputs = Set.union (Set.fromList lids) (bsOutputs s)
     }
+
+declare :: Obligation -> FormBuilder ()
+declare obligation = modify' $ \state -> state {bsObligations = obligation : bsObligations state}
+
+fact :: FactUnit u -> LineId -> Text -> Text -> Text -> FormBuilder (Expr u)
+fact unit lid name concept = factFor unit lid name concept allFilingStatuses [Python, Browser, Raw]
+
+factFor :: FactUnit u -> LineId -> Text -> Text -> [FilingStatus] -> [Surface] -> Text -> FormBuilder (Expr u)
+factFor unit lid name concept statuses surfaces desc =
+  declareFact unit lid name desc (Bound concept) surfaces (map (,ZeroIfAbsent) statuses) False "" Nothing
+
+stateFact :: FactUnit u -> LineId -> Text -> Text -> [(FilingStatus, Absence)] -> Bool -> Text -> Maybe LineId -> FormBuilder (Expr u)
+stateFact unit lid field desc =
+  declareFact unit lid field desc (StateFact field) [Python, Raw]
+
+rawFact :: FactUnit u -> LineId -> Text -> Text -> FormBuilder (Expr u)
+rawFact unit lid name =
+  rawFactWithPolicies unit lid name (map (,ZeroIfAbsent) allFilingStatuses)
+
+rawFactWithPolicies :: FactUnit u -> LineId -> Text -> [(FilingStatus, Absence)] -> Text -> FormBuilder (Expr u)
+rawFactWithPolicies unit lid name policies desc =
+  declareFact unit lid name desc RawFact [Raw] policies False "" Nothing
+
+declareFact :: FactUnit u -> LineId -> Text -> Text -> FactKind -> [Surface] -> [(FilingStatus, Absence)] -> Bool -> Text -> Maybe LineId -> FormBuilder (Expr u)
+declareFact unit lid name desc kind surfaces policies whole source selector = do
+  _ <- keyInput lid name desc
+  declare (DeclaredFact (Fact lid kind (unitName unit) surfaces policies whole source selector))
+  pure $ case unit of
+    DollarsUnit -> E.Line lid
+    CountUnit -> E.CountLine lid
+    BoolUnit -> E.TruthLine lid
+
+stub :: LineId -> Text -> Text -> Text -> FormBuilder (Expr Dollars)
+stub lid name bead reason = do
+  declare (DeclaredStub (Stub lid bead reason))
+  compute lid name reason Interior (dollars 0)
+
+rejects :: Text -> [Text] -> Text -> FormBuilder ()
+rejects ident concepts reason = declare (DeclaredRejection (WhenNonzero ident concepts reason))
+
+requireThat :: Invariant -> FormBuilder ()
+requireThat = declare . DeclaredInvariant
+
+planningNeedsOwner :: Text -> [FilingStatus] -> [Text] -> Text -> FormBuilder ()
+planningNeedsOwner ident statuses concepts reason = declare (DeclaredPlanning (PlanningNeedsOwner ident statuses concepts reason))
+
+ignoredByLaw :: Text -> Text -> [LineId] -> FormBuilder ()
+ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw concept citation scope))
+
+publicOutput :: Text -> LineId -> FormBuilder ()
+publicOutput field lid = declare (PublicOutput field lid) >> setOutput lid
+
+compatibilityControl :: LineId -> Text -> Text -> FormBuilder (Expr Dollars)
+compatibilityControl lid name desc = declare (CompatibilityControl lid) >> keyInput lid name desc
+
+ifTrue :: Expr Truth -> Expr u -> Expr u -> Expr u
+ifTrue predicate = ifPos (TruthValue predicate)
+
+truth :: Bool -> Expr Truth
+truth value = lit (Amount (if value then 1 else 0))
+
+-- Legacy v2 encodes a discrete count numerically.
+asDollars :: Expr Count -> Expr Dollars
+asDollars = CountValue
 
 -- | Full API: define an input with all metadata
 input :: LineId -> Text -> Text -> LineImportance -> FormBuilder (Expr Dollars)
