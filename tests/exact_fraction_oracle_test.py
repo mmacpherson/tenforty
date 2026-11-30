@@ -8,6 +8,7 @@ import copy
 import json
 import os
 import random
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -702,3 +703,79 @@ def test_exact_to_f64_bits_matches_independent_midpoint_oracle(tmp_path):
             and result[ident]["stage"] == "output"
             and result[ident]["kind"] == "float_overflow"
         ), result[ident]
+
+
+def _raw_phase_out(base):
+    threshold = encode_ratio(Fraction(4))
+    return _graph(
+        {
+            "nodes": {
+                "0": {"id": 0, "name": "income", "op": {"type": "input"}},
+                "1": {
+                    "id": 1,
+                    "op": {
+                        "type": "phase_out",
+                        "base": encode_ratio(base),
+                        "threshold": {
+                            status: threshold
+                            for status in (
+                                "single",
+                                "married_joint",
+                                "married_separate",
+                                "head_of_household",
+                                "qualifying_widow",
+                            )
+                        },
+                        "rate": encode_ratio(Fraction(1, 2)),
+                        "agi": 0,
+                    },
+                },
+            },
+            "inputs": [0],
+            "outputs": [1],
+        }
+    )
+
+
+def test_exact_loader_refuses_negative_phase_out_base_even_if_unused(tmp_path):
+    """Reject a negative base before demand-driven evaluation starts."""
+    graph = _raw_phase_out(Fraction(-1, 2))
+    graph["outputs"] = [0]
+    request = {
+        "id": "negative-base",
+        "action": "eval",
+        "graph": graph,
+        "filing_status": "single",
+        "output": 0,
+    }
+    result = invoke([request], tmp_path)["negative-base"]
+    assert result == {
+        "id": "negative-base",
+        "ok": False,
+        "stage": "load",
+        "kind": "invalid_phase_out",
+        "node": 1,
+        "field": "base",
+    }
+
+
+def test_exact_phase_out_allows_nonnegative_bases_at_threshold(tmp_path):
+    """The exact equation agrees on either side of a nonnegative base."""
+    requests = [
+        {
+            "id": f"{base}:{income}",
+            "action": "eval",
+            "graph": _raw_phase_out(Fraction(base)),
+            "filing_status": "single",
+            "output": 1,
+            "sets": [{"name": "income", "exact": encode_ratio(Fraction(income))}],
+        }
+        for base in (0, 2)
+        for income in (3, 4, 5)
+    ]
+    results = invoke(requests, tmp_path)
+    for base, answers in [(0, (0, 0, 0)), (2, (2, 2, Fraction(3, 2)))]:
+        for income, expected in zip((3, 4, 5), answers, strict=True):
+            result = results[f"{base}:{income}"]
+            assert result["ok"], result
+            assert result["value"] == encode_ratio(Fraction(expected))

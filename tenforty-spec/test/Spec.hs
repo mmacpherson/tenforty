@@ -615,6 +615,19 @@ spec n = do
       )
         `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutThreshold)
 
+    it "rejects a negative literal PhaseOut base even in an inactive branch" $ do
+      let negativeBase = PhaseOut (dollars (-0.5)) (dollars 4) (rate 0.5) (line income)
+      evaluate (BL.length (compileFormToJSON (unvalidated (ifPos (dollars 1) literalPhaseOut negativeBase))))
+        `shouldThrow` errorCall "PhaseOut base must be nonnegative (tenforty-yxun.4.4): phaseout_probe"
+
+    forM_ [(0, [0, 0, 0]), (2, [2, 2, 1.5])] $ \(base, expected) ->
+      it ("compiles PhaseOut around the threshold with base " <> show base) $
+        case probeForm (PhaseOut (dollars base) (dollars 4) (rate 0.5) (line income)) of
+          Left err -> expectationFailure (show err)
+          Right frm ->
+            map (\agi -> evalGraphNode (compileForm frm) Single agi "L2_Credit") [3, 4, 5]
+              `shouldBe` expected
+
     it "preserves literal and status-literal parameters for all statuses" $
       case probeForm literalPhaseOut of
         Left err -> expectationFailure (show err)
