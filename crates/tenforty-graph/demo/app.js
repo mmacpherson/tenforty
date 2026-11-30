@@ -4,6 +4,7 @@ import {
   UnvalidatedJurisdictionError,
   isValidatedJurisdiction,
   loadBrowserContract,
+  loadVerifiedGraph,
 } from "./browser_contract.js";
 import {
   CURVE_INPUTS,
@@ -562,16 +563,9 @@ function updateUnsupportedInputs(year, jurisdiction) {
 
 async function loadGraph(year) {
   if (!graphCache.has(year)) {
-    const graphPromise = (async () => {
-      const path = contract.graph.path_template.replace("{year}", String(year));
-      const response = await fetch(path);
-      if (!response.ok) {
-        throw new BrowserContractError(
-          `Failed to load the ${year} tax graph (${response.status})`,
-        );
-      }
-      return graphlib.Graph.fromJson(await response.text());
-    })();
+    const graphPromise = loadVerifiedGraph(contract, year).then((graph) =>
+      graphlib.Graph.fromJson(graph),
+    );
     graphCache.set(year, graphPromise);
   }
   return graphCache.get(year);

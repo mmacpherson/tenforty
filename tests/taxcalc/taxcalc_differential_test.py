@@ -19,7 +19,8 @@ Structural choices:
   run exercises them deterministically regardless of search luck.
 - **MFJ attribution bounds.** taxcalc requires per-spouse wages; tenforty's
   w2_income is a household aggregate. MFJ cases run taxcalc under both
-  attributions and assert tenforty falls within the bounds. Bounds can
+  attributions, apply each reference's own signatures and tolerance, and
+  assert tenforty falls within their combined bounds. Bounds can
   false-pass attribution-sensitive quantities — a known limit of the method,
   not a guarantee.
 
@@ -44,13 +45,11 @@ from hypothesis import HealthCheck, example, given, settings, target  # noqa: E4
 from hypothesis import strategies as st  # noqa: E402
 
 from .taxcalc_policy import (  # noqa: E402
-    ZERO_DELTA,
+    comparison_bounds,
     election_violations,
     evaluate_components,
-    modeled_deltas,
     taxcalc_obbba_fields,
     taxcalc_schedule_a_fields,
-    tolerance,
     zero_taxable_income_drift,
 )
 
@@ -366,27 +365,21 @@ def _assert_components_match_taxcalc(backend, cases):
     for case, exp, exp_alt in zip(cases, expected, expected_alt, strict=True):
         ours = tenforty_components(case, backend)
         failures.extend(election_violations(case, backend, ours))
-        failures.extend(zero_taxable_income_drift(backend, case, exp, ours))
-        deltas = modeled_deltas(backend, case, exp)
+        failures.extend(zero_taxable_income_drift(backend, case, exp, ours, exp_alt))
+        bounds = comparison_bounds(backend, case, exp, exp_alt)
         for quantity in QUANTITIES:
-            lo = min(exp[quantity], exp_alt[quantity])
-            hi = max(exp[quantity], exp_alt[quantity])
-            tol = tolerance(backend, quantity, exp["taxable_income"], case)
-            delta = deltas.get(quantity, ZERO_DELTA)
-            allowed_lo = lo + delta.minimum - tol
-            allowed_hi = hi + delta.maximum + tol
+            bound = bounds[quantity]
             residual = max(
-                allowed_lo - ours[quantity],
-                ours[quantity] - allowed_hi,
+                bound.minimum - ours[quantity],
+                ours[quantity] - bound.maximum,
                 0.0,
             )
             worst_excess[quantity] = max(worst_excess[quantity], residual)
             if residual > 0.0:
                 failures.append(
                     f"{case}: {quantity} got={ours[quantity]:,.2f} "
-                    f"expected=[{lo:,.2f}, {hi:,.2f}] + "
-                    f"delta=[{delta.minimum:,.2f}, {delta.maximum:,.2f}] "
-                    f"+/- {tol} (residual {residual:,.2f})"
+                    f"adjusted reference bounds=[{bound.minimum:,.2f}, "
+                    f"{bound.maximum:,.2f}] (residual {residual:,.2f})"
                 )
     # target() accepts one observation per label per example, so feed it the
     # batch maximum beyond tolerance: harmless OTS rounding has a zero gradient.
@@ -413,6 +406,19 @@ def _assert_components_match_taxcalc(backend, cases):
 @example(cases=[{**ANCHOR_FORCED_STANDARD_LTCG, "std_or_item": "Standard"}])
 @example(cases=[{**ANCHOR_FORCED_STANDARD_DIVIDENDS, "std_or_item": "Standard"}])
 @example(cases=[ANCHOR_K3NS_LONG_TERM_GAIN])
+@example(
+    cases=[
+        _anchor(
+            year=2024,
+            status="Married/Joint",
+            w2=176_100.0,
+            se=200_000.0,
+            ltcg=16_919.0,
+            iso=200_000.0,
+            itemized=214.0,
+        )
+    ]
+)
 @pytest.mark.parametrize("backend", ["ots", "graph"])
 def test_components_match_taxcalc(backend, cases):
     """Every quantity falls within its modeled TaxCalc range and tolerance."""
