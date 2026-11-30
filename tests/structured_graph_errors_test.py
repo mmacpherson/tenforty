@@ -305,3 +305,19 @@ def test_qa_native_invariant_wide_integer_details_are_exact_strings():
         "right": "9007199254740992",
         "op": "<=",
     }
+
+
+def test_wide_float_detail_is_also_rejected_before_js_rounding():
+    """Both adapters bound JSON numbers to the same interoperable magnitude."""
+    errors = importlib.import_module("tenforty.errors")
+    with pytest.raises(TypeError):
+        errors.GraphInputError(
+            "unsafe",
+            code="fact_value_domain",
+            stage="set",
+            details={"value": float(1 << 53)},
+        )
+    accepted = errors.GraphInputError(
+        "ok", code="fact_value_domain", stage="set", details={"value": -1.5}
+    )
+    assert accepted.as_dict()["details"]["value"] == -1.5
