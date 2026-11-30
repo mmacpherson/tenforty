@@ -85,3 +85,45 @@ def test_single_reference_keeps_its_own_adjustment(comparison):
     assert comparison(90, reference, None) == []
     assert comparison(79, reference, None)
     assert comparison(91, reference, None)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mirror_guard_checks_signatures_from_either_reference(monkeypatch, reverse):
+    """An alternative attribution cannot bypass the zero-income domain guard."""
+    monkeypatch.setattr(
+        policy,
+        "_ZERO_TAXABLE_INCOME_SIGNATURES",
+        {"test_signature": lambda backend, case, reference: reference["fires"]},
+    )
+    references = [{"fires": False}, {"fires": True}]
+    if reverse:
+        references.reverse()
+    assert (
+        len(
+            policy.zero_taxable_income_drift(
+                "ots", {}, references[0], {"taxable_income": 1}, references[1]
+            )
+        )
+        == 1
+    )
+    assert (
+        policy.zero_taxable_income_drift(
+            "ots", {}, references[0], {"taxable_income": 0}, references[1]
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_adjustments_can_reverse_the_endpoint_order(comparison, reverse):
+    """The lower raw reference may supply the upper adjusted endpoint."""
+    references = [
+        {"taxable_income": 100, "adjustment": (200, 210)},
+        {"taxable_income": 200, "adjustment": (-150, -140)},
+    ]
+    if reverse:
+        references.reverse()
+    for observed in (50, 60, 300, 310):
+        assert comparison(observed, *references) == []
+    for observed in (49, 311):
+        assert comparison(observed, *references)
