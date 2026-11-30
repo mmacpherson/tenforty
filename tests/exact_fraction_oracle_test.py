@@ -868,3 +868,26 @@ def test_point_guard_is_charged_once_before_the_selected_cache_hit(tmp_path):
     assert result["98"]["work"] == 98
     assert result["99"]["ok"] and result["99"]["value"] == _wire(1)
     assert result["99"]["work"] == 99
+
+
+def test_point_cycle_precedes_depth_and_binary_aliases_remain_requests(tmp_path):
+    """Active cycles outrank depth; both slots of a binary op are requested."""
+    cycle = [{"type": "neg", "arg": 0}]
+    aliased = [
+        {"type": "literal", "value": _wire(1)},
+        {"type": "add", "left": 0, "right": 0},
+    ]
+    result = invoke(
+        [
+            _point_request("cycle", cycle, depth=1),
+            _point_request("alias", aliased, depth=2, work=131),
+        ],
+        tmp_path,
+    )
+    assert result["cycle"]["kind"] == "cycle"
+    assert result["cycle"]["requests"] == [0, 0]
+    assert result["cycle"]["cache"] == []
+    assert result["cycle"]["work"] == 2
+    assert result["alias"]["ok"] and result["alias"]["value"] == _wire(2)
+    assert result["alias"]["requests"] == [1, 0, 0]
+    assert result["alias"]["work"] == 131
