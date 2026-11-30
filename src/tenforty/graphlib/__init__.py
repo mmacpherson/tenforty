@@ -1,5 +1,6 @@
 """Python bindings for tenforty-graph Rust library."""
 
+from ..form_manifest import by_jurisdiction, require_writable_node
 from . import graphlib as _graphlib
 from .graphlib import (
     FilingStatus,
@@ -7,6 +8,28 @@ from .graphlib import (
     Runtime,
 )
 
-__all__ = ["FilingStatus", "Graph", "Runtime"]
+__all__ = ["FilingStatus", "Graph", "ResolvedRuntime", "Runtime"]
+
+
+class ResolvedRuntime:
+    """Python raw-node access to a packaged graph with its declared setters."""
+
+    def __init__(self, year: int, filing_status: FilingStatus) -> None:
+        """Open the verified graph for one packaged year and filing status."""
+        from ..backends.graph import _load_resolved_graph
+
+        self._runtime = Runtime(_load_resolved_graph(year), filing_status)
+        self._declarations = tuple(by_jurisdiction(year).values())
+
+    def set(self, node: str, value: int | float | bool) -> None:
+        """Set a raw input after checking the resolved graph's declarations."""
+        for form in self._declarations:
+            require_writable_node(form, node, value, validate_discrete=True)
+        self._runtime.set(node, float(value))
+
+    def eval(self, node: str) -> float:
+        """Evaluate a named raw node in the selected filing status."""
+        return self._runtime.eval(node)
+
 
 __doc__ = _graphlib.__doc__ or __doc__

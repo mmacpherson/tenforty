@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,7 +14,9 @@ const {
   BrowserContractError,
   BrowserTaxRuntime,
   isValidatedJurisdiction,
+  loadVerifiedGraph,
   validateBrowserContract,
+  verifyGraphArtifact,
 } = await import(pathToFileURL(contractModulePath));
 const {
   INPUT_GROUPS,
@@ -60,9 +61,39 @@ for (const year of contract.supported_years) {
     "forms",
     `us_tax_graph_${year}.json`,
   );
-  const graphJson = await readFile(graphPath, "utf8");
-  const graphHash = createHash("sha256").update(graphJson).digest("hex");
-  assert.equal(graphHash, contract.graph.metadata[String(year)].sha256);
+  const graphBytes = await readFile(graphPath);
+  const manifestBytes = await readFile(graphPath.replace(/\.json$/, ".manifest.json"));
+  const manifest = JSON.parse(manifestBytes);
+  const graphJson = await verifyGraphArtifact(contract, year, graphBytes, manifestBytes);
+  await assert.rejects(
+    verifyGraphArtifact(contract, year, Buffer.concat([graphBytes, Buffer.from("\n")]), manifestBytes),
+    /graph\/manifest identity/,
+  );
+  for (const modified of [
+    { ...manifest, year: year + 1 },
+    { ...manifest, schema_version: 1 },
+    { ...manifest, forms: [] },
+  ]) {
+    await assert.rejects(
+      verifyGraphArtifact(contract, year, graphBytes, Buffer.from(JSON.stringify(modified))),
+      /graph\/manifest identity/,
+    );
+  }
+  const fetchOriginal = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      const asset = path.join(siteDirectory, url);
+      return new Response(await readFile(asset));
+    };
+    assert.equal(await loadVerifiedGraph(contract, year), graphJson);
+    globalThis.fetch = async (url) =>
+      url.endsWith(".manifest.json")
+        ? new Response(null, { status: 404 })
+        : new Response(graphBytes);
+    await assert.rejects(loadVerifiedGraph(contract, year), /graph artifact \(404\)/);
+  } finally {
+    globalThis.fetch = fetchOriginal;
+  }
   const graph = graphlib.Graph.fromJson(graphJson);
   validateBrowserContract(contract, graph, year);
   graphs.set(year, graph);
