@@ -81,6 +81,7 @@ def test_nonfinite_bits_are_rejected(bits):
         {"n": "1", "d": "-2"},
         {"n": "1", "d": "2", "x": "0"},
         {"n": " 1", "d": "2"},
+        {"n": "-0", "d": "1"},
     ],
 )
 def test_invalid_wire_ratios_are_rejected(ratio):
@@ -94,7 +95,7 @@ def test_exact_ratio_reduces_and_rejects_negative_denominator():
     from .fixtures.fraction_oracle import encode_ratio
 
     assert encode_ratio(decode_ratio({"n": "6", "d": "8"})) == {"n": "3", "d": "4"}
-    assert encode_ratio(decode_ratio({"n": "-0", "d": "97"})) == {"n": "0", "d": "1"}
+    assert encode_ratio(decode_ratio({"n": "0", "d": "97"})) == {"n": "0", "d": "1"}
 
 
 def test_dyadic_interval_tie_is_between_two_shortest_decimals():
