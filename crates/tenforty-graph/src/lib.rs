@@ -39,3 +39,6 @@ mod qa_alloc;
 
 #[cfg(test)]
 mod structured_error_tests;
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod structured_error;

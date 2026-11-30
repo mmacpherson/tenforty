@@ -4,6 +4,7 @@ use crate::exact_graph::LoadError;
 use crate::graph::FilingStatus;
 use crate::operations::certified::DirectionError;
 use crate::structured_error::{ErrorCategory, ErrorStage, StructuredError};
+use serde_json::json;
 
 #[test]
 fn native_eval_and_direction_keep_kind_stage_and_node() {
@@ -133,4 +134,23 @@ fn unrelated_known_kind_is_not_accepted_as_a_load_error() {
         StructuredError::from_load(load).unwrap_err().0,
         "no_bracket"
     );
+}
+
+#[test]
+fn public_stage_vocabulary_is_explicit() {
+    for name in [
+        "load",
+        "set",
+        "prepare",
+        "point",
+        "directional",
+        "invariant",
+        "solve",
+        "replay",
+        "output",
+        "internal",
+    ] {
+        assert!(ErrorStage::from_name(name).is_some(), "{name}");
+    }
+    assert!(ErrorStage::from_name("eval").is_none());
 }
