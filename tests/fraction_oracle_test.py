@@ -179,3 +179,28 @@ def test_exact_to_binary64_overflow_midpoint():
 
     with pytest.raises(OverflowError):
         nearest_binary64_bits(Fraction(2**1024 - 2**970))
+
+
+@pytest.mark.parametrize(("income", "expected"), [(3, -2), (4, -2), (5, 0)])
+def test_negative_base_phase_out_respects_threshold(income, expected):
+    """The raw operation returns its base through the threshold, then clamps."""
+    graph = {
+        "nodes": {
+            "0": {"id": 0, "name": "income", "op": {"type": "input"}},
+            "1": {
+                "id": 1,
+                "name": "phase",
+                "op": {
+                    "type": "phase_out",
+                    "agi": 0,
+                    "base": {"n": "-2", "d": "1"},
+                    "threshold": {"single": {"n": "4", "d": "1"}},
+                    "rate": {"n": "1", "d": "2"},
+                },
+            },
+        },
+        "inputs": [0],
+        "outputs": [1],
+    }
+    sets = [{"name": "income", "value": {"n": str(income), "d": "1"}}]
+    assert evaluate(graph, "single", sets).value == Fraction(expected)

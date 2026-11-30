@@ -228,9 +228,11 @@ def evaluate(graph, status, sets):
                 decode_ratio(op["threshold"][status]),
                 decode_ratio(op["rate"]),
             )
-            value = max(
-                Fraction(0),
-                base - max(Fraction(0), resolve(op["agi"]) - threshold) * rate,
+            income = resolve(op["agi"])
+            value = (
+                base
+                if income <= threshold
+                else max(Fraction(0), base - (income - threshold) * rate)
             )
         elif kind == "bracket_tax":
             table = graph.get("tables", {}).get(op["table"])
