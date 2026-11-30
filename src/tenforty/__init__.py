@@ -8,6 +8,14 @@ from .core import (  # noqa: F401
     marginal_rates,
     solve_for_income,
 )
+from .errors import (  # noqa: F401
+    GraphDirectionalError,
+    GraphDomainError,
+    GraphInputError,
+    GraphResourceError,
+    GraphRuntimeError,
+    GraphSolverError,
+)
 from .models import (  # noqa: F401
     Assumption,
     BackendUnavailableError,
