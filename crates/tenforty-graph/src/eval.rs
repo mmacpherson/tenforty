@@ -53,6 +53,32 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     stack: Vec<NodeId>,
 }
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+enum PointContinuation<'g, S, B> {
+    Forward,
+    Select(operations::IfPositive),
+    Unary,
+    Left(NodeId),
+    Right(NodeId, S),
+    Bracket(&'g [B]),
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+struct ReadyOperands<S>(std::array::IntoIter<Option<(NodeId, S)>, 2>);
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+impl<S> ValueResolver<S> for ReadyOperands<S> {
+    fn value(&mut self, id: NodeId) -> Result<S, EvalError> {
+        let (expected, value) = self.0.next().flatten().expect("missing ready operand");
+        assert_eq!(id, expected, "point plan did not match operation demand");
+        Ok(value)
+    }
+
+    fn input(&mut self, _: NodeId) -> S {
+        unreachable!("a strict point operation does not directly read input")
+    }
+}
+
 impl<'g> Runtime<'g> {
     pub fn new(graph: &'g Graph, filing_status: FilingStatus) -> Self {
         Self::with_inputs(graph, filing_status, HashMap::new(), ())
@@ -166,6 +192,10 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         Graph<S, T>: EvaluationGraph<S>,
     {
         #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+        if Graph::<S, T>::METERED {
+            return self.resolve_iterative(node_id);
+        }
+        #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
         if let Some(requests) = &mut self.requests {
             requests.push(node_id);
         }
@@ -234,6 +264,130 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         let value = result?;
         self.cache.insert(node_id, value.clone());
         Ok(value)
+    }
+
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn resolve_iterative(&mut self, root: NodeId) -> Result<S, EvalError>
+    where
+        S: Scalar,
+        M: EvaluationMeter<'g>,
+        Graph<S, T>: EvaluationGraph<S>,
+    {
+        use operations::PointStart;
+
+        let graph = self.graph;
+        let status = self.filing_status;
+        let context = || Context { graph, status };
+        let meter = self.meter.meter();
+        let mut frames = Vec::new();
+        let mut visiting = HashSet::new();
+        let mut requested = root;
+
+        'request: loop {
+            if let Some(requests) = &mut self.requests {
+                requests.push(requested);
+            }
+            let site = OperationSite {
+                node: requested,
+                meter,
+            };
+            let metered = meter
+                .filter(|meter| meter.charge(1).is_some())
+                .ok_or_else(|| site.limit())?;
+            let mut value = if let Some(cached) = self.cache.get(&requested) {
+                cached.clone()
+            } else {
+                if visiting.contains(&requested) {
+                    let cycle = frames
+                        .iter()
+                        .map(|&(id, _)| id)
+                        .skip_while(|&id| id != requested)
+                        .chain(std::iter::once(requested))
+                        .map(|id| {
+                            graph
+                                .nodes
+                                .get(&id)
+                                .and_then(|node| node.name.clone())
+                                .unwrap_or_else(|| format!("node_{id}"))
+                        })
+                        .collect();
+                    return Err(EvalError::CycleDetected(cycle));
+                }
+                if frames.len() >= metered.limits.depth {
+                    return Err(site.limit());
+                }
+                let node = graph
+                    .nodes
+                    .get(&requested)
+                    .ok_or(EvalError::NodeNotFound(requested))?;
+                Graph::<S, T>::validate_active(&node.op, requested)?;
+                let demand = match operations::point_start(&node.op, context())? {
+                    PointStart::Input => Ok(self.input(requested)),
+                    PointStart::Immediate(value) => Ok(value),
+                    PointStart::Unary(arg) => Err((arg, PointContinuation::Unary)),
+                    PointStart::Binary(left, right) => Err((left, PointContinuation::Left(right))),
+                    PointStart::Forward(child) => Err((child, PointContinuation::Forward)),
+                    PointStart::Select(selector) => {
+                        Err((selector.condition, PointContinuation::Select(selector)))
+                    }
+                    PointStart::BracketIncome(child, rows) => {
+                        Err((child, PointContinuation::Bracket(rows)))
+                    }
+                };
+                match demand {
+                    Ok(value) => {
+                        self.cache.insert(requested, value.clone());
+                        value
+                    }
+                    Err((child, continuation)) => {
+                        visiting.insert(requested);
+                        frames.push((requested, continuation));
+                        requested = child;
+                        continue 'request;
+                    }
+                }
+            };
+
+            let mut completed = requested;
+            while let Some((parent, continuation)) = frames.pop() {
+                let site = OperationSite {
+                    node: parent,
+                    meter,
+                };
+                let finish = |ready: [Option<(NodeId, S)>; 2]| {
+                    operations::value_typed(
+                        &graph.nodes[&parent].op,
+                        site,
+                        context(),
+                        &mut ReadyOperands(ready.into_iter()),
+                    )
+                };
+                value = match continuation {
+                    PointContinuation::Select(selector) => {
+                        requested = selector.selected(&value, site)?;
+                        frames.push((parent, PointContinuation::Forward));
+                        continue 'request;
+                    }
+                    PointContinuation::Left(right) => {
+                        frames.push((parent, PointContinuation::Right(completed, value)));
+                        requested = right;
+                        continue 'request;
+                    }
+                    PointContinuation::Unary => finish([Some((completed, value)), None])?,
+                    PointContinuation::Right(left, first) => {
+                        finish([Some((left, first)), Some((completed, value))])?
+                    }
+                    PointContinuation::Bracket(rows) => {
+                        operations::progressive_tax(site, rows, &value)?
+                    }
+                    PointContinuation::Forward => value,
+                };
+                visiting.remove(&parent);
+                self.cache.insert(parent, value.clone());
+                completed = parent;
+            }
+            return Ok(value);
+        }
     }
 }
 
