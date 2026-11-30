@@ -150,5 +150,8 @@ mod oracle;
 
 mod benchmark;
 
-#[cfg(test)]
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 mod directional;
+
+#[path = "exact_runtime/directional_benchmark.rs"]
+mod directional_benchmark;

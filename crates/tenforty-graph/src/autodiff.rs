@@ -210,6 +210,26 @@ fn table_directional(
     .jet(id, mode)
 }
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+pub(crate) fn benchmark_directional(
+    runtime: &mut Runtime,
+    outputs: &[NodeId],
+    groups: &[Vec<NodeId>],
+    mode: Mode,
+) -> Result<Vec<Jet>, EvalError> {
+    for &output in outputs {
+        runtime.eval_node(output)?;
+    }
+    let mut jets = Vec::new();
+    for group in groups {
+        let mut cache = HashMap::new();
+        for &output in outputs {
+            jets.push(table_directional(runtime, output, group, mode, &mut cache)?);
+        }
+    }
+    Ok(jets)
+}
+
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct DirectionTrace {

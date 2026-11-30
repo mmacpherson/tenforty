@@ -15,7 +15,7 @@ const WAGES: &str = "us_1040_L1a_wages";
 const INTEREST: &str = "us_1040_L2b_taxable_interest";
 const BATCH_SIZE: usize = 64;
 
-fn time(n: usize, clock: &impl Fn() -> f64, mut run: impl FnMut(usize)) -> Value {
+pub(super) fn time(n: usize, clock: &impl Fn() -> f64, mut run: impl FnMut(usize)) -> Value {
     run(0);
     let start = clock();
     for index in 0..n {

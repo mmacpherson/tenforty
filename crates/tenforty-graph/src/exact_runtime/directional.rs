@@ -18,6 +18,7 @@ pub(super) struct Trace {
     true_cache: Vec<NodeId>,
     planning_cache: Vec<NodeId>,
     work: u64,
+    peak_cached_bits: u64,
     route: Option<&'static str>,
 }
 
@@ -38,6 +39,7 @@ pub(super) struct DirectionalValue {
     pub tangent: Option<Exact>,
 }
 
+#[cfg(test)]
 pub(super) fn query(
     runtime: &ExactRuntime<'_>,
     output: NodeId,
@@ -165,6 +167,26 @@ impl Session<'_, '_> {
                     )
                 })
                 .collect::<Result<Vec<_>, _>>()?;
+            if let Some(trace) = self.trace.as_mut() {
+                let peak = self
+                    .true_cache
+                    .values()
+                    .flat_map(|germ| {
+                        [
+                            Some(&germ.limit),
+                            germ.tangent.as_ref(),
+                            germ.affine.as_ref(),
+                        ]
+                    })
+                    .flatten()
+                    .chain(self.planning_cache.values().filter_map(Option::as_ref))
+                    .chain(point.point_cache().values())
+                    .chain(row.iter().filter_map(|value| value.tangent.as_ref()))
+                    .map(Exact::bits)
+                    .max()
+                    .unwrap_or(0);
+                trace.peak_cached_bits = trace.peak_cached_bits.max(peak);
+            }
             results.push(row);
         }
         Ok(results)

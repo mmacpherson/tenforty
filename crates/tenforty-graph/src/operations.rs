@@ -216,7 +216,7 @@ pub(crate) fn partials(
     )
 }
 
-#[cfg(test)]
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 pub(crate) fn partials_typed<S: Scalar>(
     op: &Op<S>,
     site: OperationSite<'_>,
@@ -1229,6 +1229,6 @@ pub(crate) fn count_derivative_record() {
 #[path = "op_corpus_tests.rs"]
 mod corpus;
 
-#[cfg(test)]
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 #[path = "operations_directional.rs"]
 pub(crate) mod certified;
