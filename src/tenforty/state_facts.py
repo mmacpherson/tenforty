@@ -34,7 +34,8 @@ from pydantic import (
     field_validator,
 )
 
-from .form_manifest import by_jurisdiction, jurisdiction_form, manifest_years
+from .form_declarations_generated import DECLARATIONS_BY_YEAR
+from .form_manifest import jurisdiction_form
 from .graph_scope import graph_state_in_scope
 from .models import (
     Assumption,
@@ -115,11 +116,10 @@ if TYPE_CHECKING:
 
 def _declared_state_facts() -> dict[tuple[str, str], list[tuple[int, dict]]]:
     fields: dict[tuple[str, str], list[tuple[int, dict]]] = {}
-    for year in manifest_years():
-        for state, form in by_jurisdiction(year).items():
-            for fact in form["facts"]:
-                if fact["kind"] == "state":
-                    fields.setdefault((state, fact["field"]), []).append((year, fact))
+    for year, declaration in sorted(DECLARATIONS_BY_YEAR.items()):
+        for state, form in declaration["forms"].items():
+            for fact in form["state_facts"]:
+                fields.setdefault((state, fact["field"]), []).append((year, fact))
     return fields
 
 
@@ -776,8 +776,8 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
     points, so a direct backend call cannot compute a return without a fact the
     public API requires.
     """
-    form = jurisdiction_form(row.year, row.state)
-    if form is not None and row.engine == "graph":
+    form = jurisdiction_form(row.year, row.state) if row.engine == "graph" else None
+    if form is not None:
         for fact in form["facts"]:
             if fact["kind"] != "state":
                 continue
