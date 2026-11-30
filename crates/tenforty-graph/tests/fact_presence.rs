@@ -128,3 +128,27 @@ fn invariant_literal_wire_is_lossless_and_bounded() {
             .contains("canonical decimal"));
     }
 }
+
+#[test]
+fn whole_dollar_setters_preserve_smooth_dollar_planning() {
+    let graph = Graph::from_json(
+        r#"{
+        "meta": {"schema_version": 3},
+        "nodes": {
+            "0": {"id": 0, "name": "amount", "op": {
+                "type": "fact", "unit": "Dollars", "whole_dollars": true,
+                "policies": [{"status": "single", "absence": "zero"}]
+            }},
+            "1": {"id": 1, "name": "sum", "op": {"type": "add", "left": 0, "right": 0}}
+        },
+        "inputs": [0],
+        "outputs": [1]
+    }"#,
+    )
+    .unwrap();
+    let mut runtime = Runtime::new(&graph, FilingStatus::Single);
+    runtime.set("amount", 7.0).unwrap();
+    assert_eq!(gradient(&mut runtime, 1, 0).unwrap(), 2.0);
+    assert!(runtime.set("amount", 7.5).is_err());
+    assert_eq!(runtime.eval("amount").unwrap(), 7.0);
+}

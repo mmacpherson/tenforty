@@ -1044,3 +1044,80 @@ mod tests {
         assert_eq!(err.to_string(), "batch row 7: Division by zero at node 2");
     }
 }
+
+#[cfg(test)]
+mod require_meter_tests {
+    use super::*;
+    use crate::exact_graph::ExactGraph;
+    use crate::exact_limits::ExactLimits;
+    use crate::qa_alloc;
+    use serde_json::json;
+
+    fn invariant_graph(rule_count: usize, sum_width: usize) -> String {
+        let rules: Vec<_> = (0..rule_count)
+            .map(|index| {
+                json!({
+                    "type": "require",
+                    "id": format!("rule_{index}"),
+                    "owner": "fixture",
+                    "statuses": ["single"],
+                    "when_present": [],
+                    "when_true": [],
+                    "predicates": [{
+                        "op": "eq",
+                        "left": {
+                            "type": "sum",
+                            "terms": vec![json!({"type": "integer", "value": "0"}); sum_width],
+                        },
+                        "right": {"type": "integer", "value": "0"}
+                    }],
+                    "message": "bounded work fixture"
+                })
+            })
+            .collect();
+        json!({"meta": {"schema_version": 3}, "nodes": {}, "outputs": [], "invariants": rules})
+            .to_string()
+    }
+
+    #[test]
+    fn require_selection_is_metered() {
+        let limits = ExactLimits::default();
+        let graph = ExactGraph::load(&invariant_graph(64, 0), limits).unwrap();
+        let meter = WorkMeter::new(limits, 8);
+        let mut runtime =
+            Runtime::with_inputs(&graph.data, FilingStatus::Single, HashMap::new(), &meter);
+        assert!(matches!(
+            runtime.check_require(&["rule_63"]),
+            Err(EvalError::InvariantResourceLimit(id)) if id == "rule_63"
+        ));
+    }
+
+    #[test]
+    fn require_flat_sum_does_not_allocate_for_unvisited_operands() {
+        let limits = ExactLimits::default();
+        let graph = ExactGraph::load(&invariant_graph(1, 4096), limits).unwrap();
+        let meter = WorkMeter::new(limits, 8);
+        let mut runtime =
+            Runtime::with_inputs(&graph.data, FilingStatus::Single, HashMap::new(), &meter);
+        let (result, allocations) = qa_alloc::measure(|| runtime.check_require(&["rule_0"]));
+        assert!(matches!(
+            result,
+            Err(EvalError::InvariantResourceLimit(id)) if id == "rule_0"
+        ));
+        assert!(
+            allocations.requested_bytes < 4096,
+            "allocated {} bytes",
+            allocations.requested_bytes
+        );
+    }
+
+    #[test]
+    fn version_three_schema_validation_uses_load_budget() {
+        let limits = ExactLimits {
+            load_work: 1,
+            ..ExactLimits::default()
+        };
+        let error = ExactGraph::load(&invariant_graph(1, 64), limits).unwrap_err();
+        assert_eq!(error.kind, "resource_limit");
+    }
+}
