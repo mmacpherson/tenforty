@@ -68,6 +68,8 @@ def test_independent_composed_true_and_planning_witnesses(tmp_path):
     )
     probe_result = results["nonfatal-invalid-probe:planning"]
     assert invalid not in probe_result["trace"]["point_requests"]
+    assert invalid not in probe_result["trace"]["true_cache"]
+    assert invalid not in probe_result["trace"]["planning_cache"]
 
 
 def test_selected_domain_and_bounded_proof_refusals(tmp_path):
@@ -278,6 +280,11 @@ def test_unresolved_probe_candidates_leave_ordinary_cache_untouched(tmp_path):
         assert result["tangent"] == ratio(1)
         assert candidate in result["trace"]["probe_requests"]
         assert candidate not in result["trace"]["point_requests"]
+        assert candidate not in result["trace"]["true_cache"]
+        assert candidate not in result["trace"]["planning_cache"]
+        for descendant in (5, 6, 7) if candidate == 8 else (5, 9):
+            assert descendant not in result["trace"]["true_cache"]
+            assert descendant not in result["trace"]["planning_cache"]
 
 
 def test_negative_base_phase_out_and_bracket_sides(tmp_path):
