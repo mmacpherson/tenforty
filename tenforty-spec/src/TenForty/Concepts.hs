@@ -36,6 +36,7 @@ contextFields = ["year", "state", "filing_status", "standard_or_itemized"]
 derivedFields :: [Text]
 derivedFields =
   [ "ma_contribution_deduction",
+    "ma_interest_and_dividends",
     "oh_exemption_count",
     "schedule_se_ss_wages",
     "schedule_8812_qualifying_children",
