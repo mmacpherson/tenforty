@@ -185,7 +185,7 @@ def test_qss_needs_qualification_even_with_a_positive_dependent_count(
 @pytest.mark.parametrize("dependents", [-1, 0])
 def test_head_of_family_true_requires_an_actual_dependent(dependents):
     """A supplied qualification cannot synthesize a dependency exemption."""
-    with pytest.raises(UnsupportedInputError, match="num_dependents"):
+    with pytest.raises(UnsupportedInputError) as failure:
         evaluate_return(
             year=2025,
             state="MS",
@@ -195,6 +195,13 @@ def test_head_of_family_true_requires_an_actual_dependent(dependents):
             state_facts=state_facts.MS(head_of_family_eligible=True),
             **ms_kwargs("graph"),
         )
+    if dependents < 0:
+        assert failure.value.code == "fact_value_domain"
+        assert failure.value.identifier == "ms_80105_Dependents"
+    else:
+        assert failure.value.code == "invariant_failed"
+        assert failure.value.identifier == "ms_head_of_family_dependent"
+        assert "num_dependents" in str(failure.value)
 
 
 @pytest.mark.parametrize(
@@ -340,10 +347,8 @@ def test_both_column_facts_and_qss_qualification_project_in_one_batch(
     assert frame["state_total_tax"].to_list() == [1100, 1395, 1395]
     assert set(calls) == {
         ("ms_80105_TaxpayerAGI", "Married/Joint", 41611),
-        ("ms_80105_UseAGIFacts", "Married/Joint", 1),
         ("ms_80105_SpouseAGI", "Married/Joint", 20000),
         ("ms_80105_HeadOfFamilyEligible", "Widow(er)", False),
-        ("ms_80105_UseHeadOfFamilyFact", "Widow(er)", 1),
     }
     echoes = frame["state_facts"].to_list()
     assert len(set(echoes)) == 1

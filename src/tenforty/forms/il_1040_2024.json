@@ -19,10 +19,11 @@
         9,
         10
     ],
+    "invariants": [],
     "meta": {
         "form_id": "il_1040",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2024
     },
     "nodes": {

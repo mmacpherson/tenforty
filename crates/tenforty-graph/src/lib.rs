@@ -10,6 +10,7 @@ mod exact_limits;
 mod exact_number;
 #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 mod exact_runtime;
+pub mod fact;
 pub mod graph;
 mod operation_math;
 mod operations;

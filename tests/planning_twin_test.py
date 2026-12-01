@@ -10,7 +10,7 @@ from tenforty.backends.graph import _load_resolved_graph
 from tenforty.graphlib import FilingStatus, Graph, Runtime
 
 from .fixtures.graph_json import upgraded_dumps
-from .fixtures.planning_twin import build_twin, resolved_twin
+from .fixtures.planning_twin import build_twin, resolved_twin, row_offsets
 
 _STEP = 0.01
 _WAGES = ("us_1040_L1a_wages", "us_form_8959_L1_medicare_wages")
@@ -123,3 +123,9 @@ def test_rounded_line_16_keeps_the_credit_limit_branch_of_line_24():
     slope = _twin_slope(resolved_twin(2024), prepare, total_tax, 25_000.0)
     assert planning == pytest.approx(0.1, abs=1e-12)
     assert slope == pytest.approx(planning, abs=1e-9)
+
+
+def test_federal_offsets_do_not_demand_an_unrelated_state_fact():
+    """The resolved graph includes MS, while federal QSS has no MS obligations."""
+    case = dict(year=2024, filing_status="Widow(er)", w2_income=41_000)
+    assert row_offsets(case, "federal_total_tax")

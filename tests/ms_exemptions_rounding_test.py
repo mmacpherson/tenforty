@@ -539,7 +539,7 @@ def _component_runtime(year, status, agi, spouse=0):
     )
     runtime.set("ms_80105_UsePreparedAGI", 1)
     runtime.set("ms_80105_PreparedHouseholdAGI", agi)
-    runtime.set("ms_80105_SpouseAGI", spouse)
+    runtime.set("ms_80105_PreparedSpouseAGI", spouse)
     return runtime
 
 

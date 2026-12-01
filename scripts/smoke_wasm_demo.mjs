@@ -99,6 +99,75 @@ for (const year of contract.supported_years) {
   graphs.set(year, graph);
 }
 
+// Exercise the low-level browser runtime separately from the interview.
+const eligibility = "ms_80105_HeadOfFamilyEligible";
+const dependents = "ms_80105_Dependents";
+const dependentRule = "ms_head_of_family_dependent";
+const rawStatus = graphlib.FilingStatus.head_of_household();
+const rawMS = new graphlib.Runtime(graphs.get(2024), rawStatus);
+assert.equal(rawMS.eval(eligibility), 1);
+assert.throws(
+  () => rawMS.checkInvariants([dependentRule]),
+  (error) => error.code === "invariant_failed" && error.identifier === dependentRule &&
+    error.details.left === 1 && error.details.right === 0,
+);
+rawMS.set(dependents, 1);
+rawMS.checkInvariants([dependentRule]);
+assert.throws(() => rawMS.set(dependents, -1), { code: "fact_value_domain" });
+assert.throws(() => rawMS.set(dependents, Number.MAX_SAFE_INTEGER + 1), { code: "fact_value_domain" });
+assert.throws(() => rawMS.set(dependents, false), { code: "fact_value_domain" });
+assert.throws(() => rawMS.set("ms_80105_TaxpayerAGI", true), { code: "fact_value_domain" });
+assert.equal(rawMS.eval(dependents), 1);
+rawMS.set(dependents, 0);
+rawMS.set(eligibility, 0);
+rawMS.checkInvariants([dependentRule]);
+rawMS.unset(eligibility);
+rawMS.setFilingStatus(graphlib.FilingStatus.qualifying_widow());
+assert.throws(() => rawMS.eval(eligibility), { code: "required_fact" });
+rawMS.set(eligibility, 0);
+rawMS.checkInvariants([dependentRule]);
+
+const rawJoint = new graphlib.Runtime(graphs.get(2024), graphlib.FilingStatus.married_joint());
+const spouseColumn = "ms_80105_L13B_spouse_ms_agi";
+rawJoint.set("ms_80105_UsePreparedAGI", 1);
+rawJoint.set("ms_80105_PreparedHouseholdAGI", 50000);
+rawJoint.set("ms_80105_SpouseAGI", 20000);
+assert.equal(rawJoint.eval(spouseColumn), 20000);
+rawJoint.set("ms_80105_PreparedSpouseAGI", 0);
+assert.equal(rawJoint.eval(spouseColumn), 0);
+rawJoint.set("ms_80105_TaxpayerAGI", 0);
+assert.equal(rawJoint.eval(spouseColumn), 20000);
+rawJoint.unset("ms_80105_SpouseAGI");
+assert.throws(() => rawJoint.eval(spouseColumn), { code: "required_fact" });
+
+const legacyGraph = graphlib.Graph.fromJson(JSON.stringify({
+  meta: { schema_version: 2 },
+  nodes: { 0: { id: 0, name: "legacy", op: { type: "input" } } },
+  inputs: [0],
+  outputs: [0],
+}));
+const legacyRaw = new graphlib.Runtime(legacyGraph, rawStatus);
+legacyRaw.set("legacy", true);
+assert.equal(legacyRaw.eval("legacy"), 1);
+
+const fixture = JSON.parse(graphs.get(2024).toJson());
+const stubId = Object.keys(fixture.nodes).length + 1000;
+fixture.nodes[stubId] = {
+  id: stubId,
+  name: "fixture_gap",
+  op: { type: "unimplemented", bead: "toy", reason: "WASM contract fixture" },
+};
+const [rule] = fixture.invariants;
+const literal = rule.predicates[0].left;
+literal.value = "9007199254740991";
+const roundTrip = graphlib.Graph.fromJson(JSON.stringify(fixture));
+assert.equal(JSON.parse(roundTrip.toJson()).invariants[0].predicates[0].left.value, literal.value);
+const rawFixture = new graphlib.Runtime(roundTrip, rawStatus);
+assert.equal(rawFixture.eval("fixture_gap"), 0);
+assert.throws(() => rawFixture.set("fixture_gap", 1), { code: "stub_write" });
+literal.value = "9007199254740992";
+assert.throws(() => graphlib.Graph.fromJson(JSON.stringify(fixture)), /canonical decimal/);
+
 for (const testCase of contract.parity_cases) {
   const scenario = scenarioFromParityCase(contract, testCase);
   const validated = isValidatedJurisdiction(

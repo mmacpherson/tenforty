@@ -50,6 +50,9 @@ evaluateGraph graph status wages =
             Just nm
               | nm == "L1a" || "L1a_" `T.isPrefixOf` nm -> wages
             _ -> 0
+        OpFact {} -> error "Reference evaluator expects a legacy federal graph"
+        OpPresent {} -> error "Reference evaluator expects a legacy federal graph"
+        OpUnimplemented {} -> 0
         OpImport {} -> 0 -- Imports from other forms treated as 0 in tests
         OpLiteral v -> f64 v
         OpAdd l r -> lkp l + lkp r

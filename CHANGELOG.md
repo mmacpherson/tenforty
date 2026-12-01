@@ -11,6 +11,20 @@
   outside 0 and 1. Planning requests cannot vary the migrated form's discrete
   nodes or its compatibility controls.
 
+### Changed (graph runtime)
+
+- Schema 3 gives Mississippi fact inputs runtime-owned presence, typed setters
+  and explicit unset. Older v2 graphs remain readable. Use actual AGI and Head
+  of Family fact inputs in place of the former `UseAGIFacts` and
+  `UseHeadOfFamilyFact` controls. The prepared AGI and allocation controls
+  continue to accept 0 and 1. Use `PreparedSpouseAGI` for a fractional raw
+  prepared spouse column and `SpouseAGI` for the actual whole-dollar fact.
+- Raw schema 3 setters refuse computed nodes, negative and fractional counts,
+  Boolean values supplied to numeric facts, and counts or whole-dollar amounts
+  outside their safe integer range. A negative Mississippi dependent count now
+  raises `UnsupportedInputError` with `fact_value_domain`. Zero dependents still
+  fails the Head of Family rule when eligibility applies.
+
 ### Fixed
 - **OTS Massachusetts 2024 and 2025 now carries interest, dividends,
   self-employment income and rental income** (tenforty-r91.14). The MA_1 map

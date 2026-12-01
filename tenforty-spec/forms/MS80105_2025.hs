@@ -48,15 +48,18 @@ ms80105_2025 = form "ms_80105" 2025 $ do
   -- at most one dollar. This validates facts; it never chooses either AGI.
   _ <- interior "AGIConsistencyBound" "agi_consistency_bound" (dollars (fromIntegral (length naturalIncomeEntries + length [l61])))
 
-  usePreparedAgi <- compatibilityControl "UsePreparedAGI" "use_prepared_agi" "Use prepared raw household MS AGI instead of the page-2 inputs"
+  usePreparedAgi <- rawFact BoolUnit "UsePreparedAGI" "use_prepared_agi" "Use prepared raw household MS AGI instead of the page-2 inputs"
   preparedAgi <- rawFact DollarsUnit "PreparedHouseholdAGI" "prepared_household_agi" "Prepared total MS AGI before entry rounding"
-  useAgiFacts <- compatibilityControl "UseAGIFacts" "use_agi_facts" "Use both actual whole-dollar line-13 AGI columns"
-  taxpayerAgiFact <- stateFact DollarsUnit "TaxpayerAGI" "taxpayer_adjusted_gross_income" taxpayerAgiDescription [(MarriedJoint, Required)] True agiSource (Just "UseAGIFacts")
-  spouseAgi <- stateFact DollarsUnit "SpouseAGI" "spouse_adjusted_gross_income" spouseAgiDescription [(MarriedJoint, Required)] True agiSource Nothing
-  let householdAgi = ifPos usePreparedAgi preparedAgi page2Agi
+  preparedSpouse <- rawFact DollarsUnit "PreparedSpouseAGI" "prepared_spouse_agi" "Prepared column B AGI before rounding, used on the prepared path when supplied"
+  taxpayerAgiFact <- stateFactFor [Python] DollarsUnit "TaxpayerAGI" "taxpayer_adjusted_gross_income" taxpayerAgiDescription [(MarriedJoint, Required)] True agiSource
+  spouseAgi <- stateFactFor [Python] DollarsUnit "SpouseAGI" "spouse_adjusted_gross_income" spouseAgiDescription [(MarriedJoint, Required)] True agiSource
+  let householdAgi = ifTrue usePreparedAgi preparedAgi page2Agi
       jointOnly value = byStatusE (byStatus (dollars 0) value (dollars 0) (dollars 0) (dollars 0))
-  taxpayerAgi <- interior "L13A" "taxpayer_ms_agi" (ifPos (jointOnly useAgiFacts) taxpayerAgiFact (roundE (householdAgi .-. jointOnly spouseAgi)))
-  spouseColumnAgi <- interior "L13B" "spouse_ms_agi" (jointOnly (ifPos useAgiFacts spouseAgi (roundE spouseAgi)))
+      actualColumns = byStatusE (byStatus (truth False) (present "TaxpayerAGI") (truth False) (truth False) (truth False))
+      wholeDollarSpouse = ifTrue (present "SpouseAGI") spouseAgi (dollars 0)
+      preparedSpouseAgi = ifTrue (present "PreparedSpouseAGI") preparedSpouse wholeDollarSpouse
+  taxpayerAgi <- interior "L13A" "taxpayer_ms_agi" (ifTrue actualColumns taxpayerAgiFact (roundE (householdAgi .-. jointOnly preparedSpouseAgi)))
+  spouseColumnAgi <- interior "L13B" "spouse_ms_agi" (jointOnly (ifTrue actualColumns spouseAgi (roundE preparedSpouseAgi)))
   l13 <- keyOutput "L13" "ms_agi" "Mississippi adjusted gross income" (taxpayerAgi .+. spouseColumnAgi)
 
   dependents <- factFor CountUnit "Dependents" "dependents" "dependent-count" allFilingStatuses [Python, Raw] "Total federally claimed dependents"
@@ -67,17 +70,14 @@ ms80105_2025 = form "ms_80105" 2025 $ do
       additionalCount = sumOf [max0 (roundE (asDollars dependents)), ifTrue filer65 (dollars 1) (dollars 0), spouseAgeCount]
       computedAdditional = lit msAdditionalExemption2025 .*. (additionalCount ./. dollars 1)
   additionalExemptions <- interior "L10Effective" "additional_exemption_amount" (greaterOf computedAdditional (roundE l10))
-  headOfFamilyEligible <- stateFact BoolUnit "HeadOfFamilyEligible" "head_of_family_eligible" headOfFamilyDescription [(HeadOfHousehold, SilentBaseline headOfFamilyBaseline headOfFamilySource uncommonHeadOfFamily), (QualifyingWidow, Required)] False headOfFamilySource (Just "UseHeadOfFamilyFact")
-  useHeadOfFamilyFact <- compatibilityControl "UseHeadOfFamilyFact" "use_head_of_family_fact" "Use the explicit eligibility fact instead of the HoH resident-dependent baseline"
-  let residentDependentBaseline = byStatusE (byStatus (truth False) (truth False) (truth False) (truth headOfFamilyBaseline) (truth False))
-      effectiveHeadEligibility = ifPos useHeadOfFamilyFact headOfFamilyEligible residentDependentBaseline
-  let exemptionByStatus = (fmap lit msExemption2025) {bsHeadOfHousehold = ifTrue effectiveHeadEligibility (lit (bsHeadOfHousehold msExemption2025)) (lit (bsSingle msExemption2025)), bsQualifyingWidow = ifTrue effectiveHeadEligibility (lit (bsHeadOfHousehold msExemption2025)) (lit (bsSingle msExemption2025))}
+  headOfFamilyEligible <- stateFact BoolUnit "HeadOfFamilyEligible" "head_of_family_eligible" headOfFamilyDescription [(HeadOfHousehold, SilentBaseline headOfFamilyBaseline headOfFamilySource uncommonHeadOfFamily), (QualifyingWidow, Required)] False headOfFamilySource
+  let exemptionByStatus = (fmap lit msExemption2025) {bsHeadOfHousehold = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msExemption2025)) (lit (bsSingle msExemption2025)), bsQualifyingWidow = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msExemption2025)) (lit (bsSingle msExemption2025))}
   l11 <- interior "L11" "filing_status_exemption" (byStatusE exemptionByStatus)
   l12 <- interior "L12" "total_exemptions" (l11 .+. additionalExemptions)
   l15 <- interior "L15" "exemption_allowance" (l12 .*. byStatusE (fmap rate (byStatus 1 1 0.5 1 1)))
 
   l14a <- rawFact DollarsUnit "L14a" "itemized_deductions" "Prepared Mississippi itemized deductions"
-  let deductionByStatus = (fmap lit msStandardDeduction2025) {bsHeadOfHousehold = ifTrue effectiveHeadEligibility (lit (bsHeadOfHousehold msStandardDeduction2025)) (lit (bsSingle msStandardDeduction2025)), bsQualifyingWidow = ifTrue effectiveHeadEligibility (lit (bsHeadOfHousehold msStandardDeduction2025)) (lit (bsSingle msStandardDeduction2025))}
+  let deductionByStatus = (fmap lit msStandardDeduction2025) {bsHeadOfHousehold = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msStandardDeduction2025)) (lit (bsSingle msStandardDeduction2025)), bsQualifyingWidow = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msStandardDeduction2025)) (lit (bsSingle msStandardDeduction2025))}
   standardDeduction <- interior "L14b_std" "standard_deduction" (byStatusE deductionByStatus)
   deductions <- interior "L14b" "deductions" (greaterOf (roundE l14a) standardDeduction)
   allowances <- interior "Allowances" "exemptions_and_deductions" (l15 .+. deductions)
@@ -90,7 +90,7 @@ ms80105_2025 = form "ms_80105" 2025 $ do
       zeroRateCapacity = minE threshold (max0 taxpayerAgi) .+. minE threshold (max0 spouseColumnAgi)
       minimumBalance = l16 `subtractNotBelowZero` zeroRateCapacity
 
-  usePrepared <- compatibilityControl "UsePreparedAllocation" "use_prepared_allocation" "Use raw prepared spouse deduction/exemption allocation instead of the lawful minimum"
+  usePrepared <- rawFact BoolUnit "UsePreparedAllocation" "use_prepared_allocation" "Use raw prepared spouse deduction/exemption allocation instead of the lawful minimum"
   spouseDeduction <- rawFact DollarsUnit "PreparedSpouseDeduction" "prepared_spouse_deduction" "Column B deduction from a prepared joint return"
   spouseExemption <- rawFact DollarsUnit "PreparedSpouseExemption" "prepared_spouse_exemption" "Column B exemption from a prepared joint return"
   let preparedTaxpayer = taxpayerAgi .-. (deductions .-. roundE spouseDeduction) .-. (l15 .-. roundE spouseExemption)
@@ -98,7 +98,7 @@ ms80105_2025 = form "ms_80105" 2025 $ do
       combinedBalance = (preparedTaxpayer .+. preparedSpouse) `subtractNotBelowZero` threshold
       separateBalance = (preparedTaxpayer `subtractNotBelowZero` threshold) .+. (preparedSpouse `subtractNotBelowZero` threshold)
       preparedBalance = ifPos preparedTaxpayer (ifPos preparedSpouse separateBalance combinedBalance) combinedBalance
-      preparedChoice = ifPos usePrepared preparedBalance minimumBalance
+      preparedChoice = ifTrue usePrepared preparedBalance minimumBalance
       chosenBalance = byStatusE (byStatus minimumBalance preparedChoice minimumBalance minimumBalance minimumBalance)
   taxedBalance <- interior "TaxedBalance" "taxed_balance" chosenBalance
   l17 <- keyOutput "L17" "ms_computed_tax" "Computed whole-dollar tax" (roundE (taxedBalance .*. rate msTaxRate2025))

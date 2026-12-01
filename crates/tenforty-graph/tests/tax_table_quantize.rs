@@ -70,7 +70,7 @@ fn exact_values_half_up_and_identity_planning_gradient() {
         let g = Graph::from_json(&json).unwrap();
         let mut rt = Runtime::new(&g, FilingStatus::Single);
         for (input, expected) in values {
-            rt.set_by_id(0, input);
+            rt.set_by_id(0, input).unwrap();
             assert_eq!(rt.eval_node(1).unwrap(), expected);
             assert_eq!(gradient_sum(&mut rt, 1, &[0]).unwrap(), 1.0);
             assert_eq!(adjoints(&mut rt, 1).unwrap()[&0], 1.0);
@@ -100,7 +100,7 @@ fn invalid_parameters_fail_at_json_and_direct_runtime_boundaries() {
             .reachable_topological_order(&[1], FilingStatus::Single)
             .is_err());
         let mut rt = Runtime::new(&g, FilingStatus::Single);
-        rt.set_by_id(0, 1.0);
+        rt.set_by_id(0, 1.0).unwrap();
         assert!(rt.eval_node(1).is_err());
         if step.is_finite() && offset.is_finite() {
             assert!(Graph::from_json(&g.to_json().unwrap()).is_err());
@@ -119,7 +119,7 @@ fn ordinary_floor_keeps_zero_slope_in_mixed_table_output() {
         Op::Add { left: 1, right: 2 },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 1.2);
+    rt.set_by_id(0, 1.2).unwrap();
     assert_eq!(gradient_sum(&mut rt, 2, &[0]).unwrap(), 0.0);
     assert_eq!(gradient_sum(&mut rt, 3, &[0]).unwrap(), 1.0);
 }
@@ -133,7 +133,7 @@ fn table_planning_partials_seed_requested_intermediate_nodes() {
         band(2),
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 1.2);
+    rt.set_by_id(0, 1.2).unwrap();
     assert_eq!(gradient_sum(&mut rt, 3, &[2]).unwrap(), 1.0);
     assert_eq!(gradient_sum(&mut rt, 3, &[0, 2]).unwrap(), 3.0);
     assert_eq!(gradient_sum(&mut rt, 3, &[3]).unwrap(), 1.0);
@@ -156,7 +156,7 @@ fn composed_branch_ties_follow_incoming_direction() {
         },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     assert_eq!(gradient_sum(&mut rt, 6, &[0]).unwrap(), 2.0);
     assert_eq!(rt.eval_node(6).unwrap(), 0.0);
 }
@@ -176,8 +176,8 @@ fn grouped_inputs_and_cancellation_compose_without_numeric_probes() {
         },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.2);
-    rt.set_by_id(1, 0.3);
+    rt.set_by_id(0, 0.2).unwrap();
+    rt.set_by_id(1, 0.3).unwrap();
     assert_eq!(gradient_sum(&mut rt, 3, &[0, 1]).unwrap(), 2.0);
     assert_eq!(gradient_sum(&mut rt, 4, &[0, 1]).unwrap(), 0.0);
     assert_eq!(gradient_sum(&mut rt, 5, &[0, 1]).unwrap(), 1.0);
@@ -198,7 +198,7 @@ fn mixed_ordinary_step_uses_one_rule_across_equivalent_topologies() {
         Op::Add { left: 1, right: 4 },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     let ordinary = gradient_sum(&mut rt, 4, &[0]).unwrap();
     assert_eq!(ordinary, 500_000.0);
     assert_eq!(gradient_sum(&mut rt, 5, &[0]).unwrap(), 1.0);
@@ -214,7 +214,7 @@ fn mixed_ordinary_step_uses_one_rule_across_equivalent_topologies() {
         },
     ]);
     let mut rt = Runtime::new(&rewritten, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     assert_eq!(gradient_sum(&mut rt, 4, &[0]).unwrap(), 1.0);
 }
 
@@ -256,7 +256,7 @@ fn quantized_conditional_plateau_keeps_legal_values_and_branch() {
     );
     let mut rt = Runtime::new(&g, FilingStatus::Single);
     for x in [50.0, 60.0, 75.0, 99.0] {
-        rt.set_by_id(0, x);
+        rt.set_by_id(0, x).unwrap();
         let value = rt.eval_node(9).unwrap();
         assert!((value - x * 0.01).abs() < 1e-12);
         assert!((gradient_sum(&mut rt, 9, &[0]).unwrap() - 0.01).abs() < 1e-12);
@@ -297,7 +297,7 @@ fn ordinary_conditional_right_limit_selects_downstream_rate_without_changing_val
         },
     );
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     assert_eq!(rt.eval_node(5).unwrap(), 0.0);
     assert_eq!(gradient_sum(&mut rt, 5, &[0]).unwrap(), 0.5);
     assert_eq!(rt.eval_node(4).unwrap(), 0.0);
@@ -349,7 +349,7 @@ fn point_switch_uses_one_right_limit_through_bracket_tax_and_max() {
         },
     );
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 100.0);
+    rt.set_by_id(0, 100.0).unwrap();
     assert_eq!(rt.eval_node(12).unwrap(), 10.0);
     assert_eq!(rt.eval_node(14).unwrap(), 500.0);
     assert_eq!(gradient_sum(&mut rt, 12, &[0]).unwrap(), 1.5);
@@ -409,7 +409,7 @@ fn continuous_whole_band_ties_agree_across_equivalent_forms() {
     );
     let mut rt = Runtime::new(&g, FilingStatus::Single);
     for x in [50.0, 60.0, 75.0, 99.0] {
-        rt.set_by_id(0, x);
+        rt.set_by_id(0, x).unwrap();
         for output in [5, 6, 7, 11, 12] {
             assert_eq!(rt.eval_node(output).unwrap(), 0.0);
             assert_eq!(gradient_sum(&mut rt, output, &[0]).unwrap(), 1.0);
@@ -469,7 +469,7 @@ fn downward_quantizer_edges_select_the_right_limit_without_changing_values() {
                     },
                 ]);
                 let mut rt = Runtime::new(&g, FilingStatus::Single);
-                rt.set_by_id(0, step);
+                rt.set_by_id(0, step).unwrap();
                 let legal = rt.eval_node(10).unwrap();
                 assert_eq!(legal, 0.1 * step);
                 assert_eq!(rt.eval_node(3).unwrap(), step + offset);
@@ -477,9 +477,9 @@ fn downward_quantizer_edges_select_the_right_limit_without_changing_values() {
                 assert_eq!(rt.eval_node(10).unwrap(), legal);
                 assert_eq!(rt.eval_node(3).unwrap(), step + offset);
                 let h = step * 1e-5;
-                rt.set_by_id(0, step + h);
+                rt.set_by_id(0, step + h).unwrap();
                 let right = rt.eval_node(10).unwrap();
-                rt.set_by_id(0, step + 2.0 * h);
+                rt.set_by_id(0, step + 2.0 * h).unwrap();
                 let farther_right = rt.eval_node(10).unwrap();
                 assert!(((farther_right - right) / h - 10.0).abs() < 1e-6);
             }
@@ -513,7 +513,7 @@ fn directional_continuity_requires_exact_floating_point_equality() {
         },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 75.0);
+    rt.set_by_id(0, 75.0).unwrap();
     assert!(rt.eval_node(8).unwrap() > 0.0);
     assert_eq!(gradient_sum(&mut rt, 11, &[0]).unwrap(), 0.0);
     assert_eq!(gradient_sum(&mut rt, 12, &[0]).unwrap(), 1.0);
@@ -535,7 +535,7 @@ fn a_right_limit_error_does_not_change_the_valid_reported_value() {
         Op::Add { left: 4, right: 7 },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     assert_eq!(rt.eval_node(8).unwrap(), 1.0);
     assert!(matches!(
         gradient_sum(&mut rt, 8, &[0]),
@@ -561,11 +561,11 @@ fn whole_band_continuity_probe_does_not_raise_an_inactive_branch_error() {
         },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 75.0);
+    rt.set_by_id(0, 75.0).unwrap();
     assert_eq!(rt.eval_node(7).unwrap(), 75.0);
     assert_eq!(gradient_sum(&mut rt, 7, &[0]).unwrap(), 1.0);
     assert_eq!(rt.eval_node(7).unwrap(), 75.0);
-    rt.set_by_id(0, 100.0);
+    rt.set_by_id(0, 100.0).unwrap();
     assert!(rt.eval_node(7).is_err());
     assert!(gradient_sum(&mut rt, 7, &[0]).is_err());
 }
@@ -589,7 +589,7 @@ fn ordinary_floor_right_limit_matches_its_local_conditional_rewrite() {
         Op::Add { left: 8, right: 6 },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     for output in [7, 9] {
         assert_eq!(rt.eval_node(output).unwrap(), 0.0);
         assert_eq!(gradient_sum(&mut rt, output, &[0]).unwrap(), -1.0);
@@ -612,7 +612,7 @@ fn directional_pass_keeps_inactive_branch_lazy() {
         },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.25);
+    rt.set_by_id(0, 0.25).unwrap();
     assert_eq!(gradient_sum(&mut rt, 5, &[0]).unwrap(), 1.0);
     assert_eq!(rt.eval_node(5).unwrap(), 0.0);
 }
@@ -643,7 +643,7 @@ fn bracket_and_phaseout_edges_use_incoming_table_direction() {
         },
     );
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     assert_eq!(gradient_sum(&mut rt, 2, &[0]).unwrap(), 0.2);
     let g = graph(vec![
         Op::Input,
@@ -656,9 +656,9 @@ fn bracket_and_phaseout_edges_use_incoming_table_direction() {
         },
     ]);
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 0.0);
+    rt.set_by_id(0, 0.0).unwrap();
     assert_eq!(gradient_sum(&mut rt, 2, &[0]).unwrap(), -1.0);
-    rt.set_by_id(0, 10.0);
+    rt.set_by_id(0, 10.0).unwrap();
     assert_eq!(gradient_sum(&mut rt, 2, &[0]).unwrap(), 0.0);
 }
 
@@ -689,10 +689,10 @@ fn midpoint_rate_and_final_rounding_compose() {
         },
     );
     let mut rt = Runtime::new(&g, FilingStatus::Single);
-    rt.set_by_id(0, 49.0);
+    rt.set_by_id(0, 49.0).unwrap();
     assert_eq!(rt.eval_node(3).unwrap(), 3.0);
     assert_eq!(gradient_sum(&mut rt, 3, &[0]).unwrap(), 0.1);
-    rt.set_by_id(0, 50.0);
+    rt.set_by_id(0, 50.0).unwrap();
     assert_eq!(rt.eval_node(3).unwrap(), 11.0);
     assert_eq!(gradient_sum(&mut rt, 3, &[0]).unwrap(), 0.2);
 }
@@ -735,8 +735,8 @@ fn whole_dollar_round_values(v: f64) -> (u64, u64, u64, u64) {
     ]);
     let mut floor_runtime = Runtime::new(&floor_of_half_up, FilingStatus::Single);
     let mut quantize_runtime = Runtime::new(&quantized, FilingStatus::Single);
-    floor_runtime.set_by_id(0, v);
-    quantize_runtime.set_by_id(0, v);
+    floor_runtime.set_by_id(0, v).unwrap();
+    quantize_runtime.set_by_id(0, v).unwrap();
     (
         (v + 0.5).floor().to_bits(),
         graphlib::primitives::tax_table_quantize(v, 1.0, 0.0, TaxTableQuantizeMode::Round)
@@ -823,7 +823,7 @@ fn compiled_illinois_round_has_planning_slope_at_a_half_dollar_tie() {
     let rounded_agi = graph.node_id_by_name("L1_federal_agi").unwrap();
     let mut runtime = Runtime::new(&graph, FilingStatus::Single);
     for (income, rounded) in [(1.5, 2.0), (-1.5, -1.0), (1.25, 1.0)] {
-        runtime.set_by_id(imported_agi, income);
+        runtime.set_by_id(imported_agi, income).unwrap();
         assert_eq!(runtime.eval_node(rounded_agi).unwrap(), rounded);
         assert_eq!(
             gradient_sum(&mut runtime, rounded_agi, &[imported_agi]).unwrap(),
@@ -843,7 +843,7 @@ fn reverse_division_applies_adjoint_before_rounding_the_coefficient() {
         Op::Mul { left: 2, right: 3 },
     ]);
     let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-    runtime.set_by_id(0, 1.0);
+    runtime.set_by_id(0, 1.0).unwrap();
     // IEEE rounding of 3/5 is the double immediately below 3 * round(1/5).
     assert_eq!(
         adjoints(&mut runtime, 4).unwrap()[&0].to_bits(),

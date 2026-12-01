@@ -43,10 +43,11 @@
         33,
         34
     ],
+    "invariants": [],
     "meta": {
         "form_id": "md_502",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2024
     },
     "nodes": {

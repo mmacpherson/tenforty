@@ -146,7 +146,7 @@ fn bracket_graph(top_threshold: &str, extra: &str) -> String {
 fn an_unbounded_top_bracket_is_explicit_and_only_last() {
     let graph = Graph::from_json(&bracket_graph("null", "")).unwrap();
     let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-    runtime.set_by_id(0, 1e15);
+    runtime.set_by_id(0, 1e15).unwrap();
     let expected: f64 = 10.0 * 0.1 + (1e15 - 10.0) * 0.2;
     assert_eq!(runtime.eval_node(1).unwrap().to_bits(), expected.to_bits());
 

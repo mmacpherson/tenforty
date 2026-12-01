@@ -78,10 +78,11 @@
         18,
         19
     ],
+    "invariants": [],
     "meta": {
         "form_id": "ma_1",
         "generated_by": "tenforty-dsl",
-        "schema_version": 2,
+        "schema_version": 3,
         "year": 2024
     },
     "nodes": {

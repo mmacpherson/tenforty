@@ -51,6 +51,7 @@ data Expr u where
   Line :: LineId -> Expr Dollars
   CountLine :: LineId -> Expr Count
   TruthLine :: LineId -> Expr Truth
+  Present :: LineId -> Expr Truth
   CountValue :: Expr Count -> Expr Dollars
   TruthValue :: Expr Truth -> Expr Dollars
   Import :: FormId -> LineId -> Expr u
@@ -106,6 +107,7 @@ unsupportedPhaseOutParameters = go
       Line _ -> []
       CountLine _ -> []
       TruthLine _ -> []
+      Present _ -> []
       CountValue x -> go x
       TruthValue x -> go x
       Import _ _ -> []
@@ -203,6 +205,7 @@ extractLineRefs = \case
   Line lid -> Set.singleton lid
   CountLine lid -> Set.singleton lid
   TruthLine lid -> Set.singleton lid
+  Present lid -> Set.singleton lid
   CountValue x -> extractLineRefs x
   TruthValue x -> extractLineRefs x
   Import _ _ -> Set.empty
@@ -238,6 +241,7 @@ extractImports = \case
   Line _ -> Set.empty
   CountLine _ -> Set.empty
   TruthLine _ -> Set.empty
+  Present _ -> Set.empty
   CountValue x -> extractImports x
   TruthValue x -> extractImports x
   Import fid lid -> Set.singleton (fid, lid)
@@ -273,6 +277,7 @@ extractTableRefs = \case
   Line _ -> Set.empty
   CountLine _ -> Set.empty
   TruthLine _ -> Set.empty
+  Present _ -> Set.empty
   CountValue x -> extractTableRefs x
   TruthValue x -> extractTableRefs x
   Import _ _ -> Set.empty
@@ -308,6 +313,7 @@ extractTableLookups = \case
   Line _ -> Set.empty
   CountLine _ -> Set.empty
   TruthLine _ -> Set.empty
+  Present _ -> Set.empty
   CountValue x -> extractTableLookups x
   TruthValue x -> extractTableLookups x
   Import _ _ -> Set.empty
@@ -346,6 +352,7 @@ mapExprs f = go
       Line lid -> Line lid
       CountLine lid -> CountLine lid
       TruthLine lid -> TruthLine lid
+      Present lid -> Present lid
       CountValue x -> CountValue (go x)
       TruthValue x -> TruthValue (go x)
       Import fid lid -> Import fid lid

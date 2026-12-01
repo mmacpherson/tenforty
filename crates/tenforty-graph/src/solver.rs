@@ -97,6 +97,32 @@ pub fn solve_multi_output_with_config(
     initial_guess: f64,
     config: &SolverConfig,
 ) -> Result<f64, SolveError> {
+    for &input in inputs {
+        runtime.graph().require_continuous_axis(input)?;
+    }
+    let originals = runtime.graph().has_fact_schema().then(|| {
+        inputs
+            .iter()
+            .map(|&input| (input, runtime.input_value(input)))
+            .collect::<Vec<_>>()
+    });
+    let result = solve_current(runtime, outputs, target, inputs, initial_guess, config);
+    if result.is_err() {
+        for (input, value) in originals.into_iter().flatten() {
+            runtime.restore_input(input, value);
+        }
+    }
+    result
+}
+
+fn solve_current(
+    runtime: &mut Runtime,
+    outputs: &[NodeId],
+    target: f64,
+    inputs: &[NodeId],
+    initial_guess: f64,
+    config: &SolverConfig,
+) -> Result<f64, SolveError> {
     let mut x = initial_guess;
     let mut visited = std::collections::HashSet::new();
     let mut below_target: Option<f64> = None;
@@ -126,7 +152,7 @@ pub fn solve_multi_output_with_config(
         }
 
         for &input in inputs {
-            runtime.set_by_id(input, x);
+            runtime.set_by_id(input, x)?;
         }
         let grad = gradient_sum_outputs(runtime, outputs, inputs)?;
 
@@ -165,7 +191,7 @@ fn residual(
     x: f64,
 ) -> Result<f64, SolveError> {
     for &input in inputs {
-        runtime.set_by_id(input, x);
+        runtime.set_by_id(input, x)?;
     }
     let y = outputs.iter().try_fold(0.0, |sum, output| {
         runtime.eval_node(*output).map(|value| sum + value)
@@ -230,13 +256,42 @@ pub fn solve_bisection(
     output: NodeId,
     target: f64,
     input: NodeId,
+    low: f64,
+    high: f64,
+    tolerance: f64,
+    max_iterations: u32,
+) -> Result<f64, SolveError> {
+    runtime.graph().require_continuous_axis(input)?;
+    let supplied = runtime.input_value(input);
+    let result = bisect_current(
+        runtime,
+        output,
+        target,
+        input,
+        low,
+        high,
+        tolerance,
+        max_iterations,
+    );
+    if result.is_err() && runtime.graph().has_fact_schema() {
+        runtime.restore_input(input, supplied);
+    }
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bisect_current(
+    runtime: &mut Runtime,
+    output: NodeId,
+    target: f64,
+    input: NodeId,
     mut low: f64,
     mut high: f64,
     tolerance: f64,
     max_iterations: u32,
 ) -> Result<f64, SolveError> {
     for endpoint in [low, high] {
-        runtime.set_by_id(input, endpoint);
+        runtime.set_by_id(input, endpoint)?;
         if (runtime.eval_node(output)? - target).abs() < tolerance {
             return Ok(endpoint);
         }
@@ -244,7 +299,7 @@ pub fn solve_bisection(
     for _ in 0..max_iterations {
         let mid = (low + high) / 2.0;
 
-        runtime.set_by_id(input, mid);
+        runtime.set_by_id(input, mid)?;
         let y = runtime.eval_node(output)?;
         if (y - target).abs() < tolerance {
             return Ok(mid);
@@ -253,7 +308,7 @@ pub fn solve_bisection(
             return Err(SolveError::UnattainableTarget);
         }
 
-        runtime.set_by_id(input, low);
+        runtime.set_by_id(input, low)?;
         let y_low = runtime.eval_node(output)?;
         if (y_low - target).abs() < tolerance {
             return Ok(low);

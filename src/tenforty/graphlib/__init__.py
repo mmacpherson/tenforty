@@ -27,6 +27,14 @@ class ResolvedRuntime:
             require_writable_node(form, node, value, validate_discrete=True)
         self._runtime.set(node, float(value))
 
+    def unset(self, node: str) -> None:
+        """Remove a supplied raw input value."""
+        self._runtime.unset(node)
+
+    def check_invariants(self, ids: list[str]) -> None:
+        """Check the requested invariant IDs in the current scenario."""
+        self._runtime.check_invariants(ids)
+
     def eval(self, node: str) -> float:
         """Evaluate a named raw node in the selected filing status."""
         return self._runtime.eval(node)

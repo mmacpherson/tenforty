@@ -52,7 +52,7 @@ fn run_request(request: Request) -> Result<Outcome, Failure> {
     for Assignment { node, value } in request.inputs {
         if !matches!(
             graph.data.nodes.get(&node).map(|node| &node.op),
-            Some(Op::Input)
+            Some(Op::Input | Op::Fact { .. })
         ) {
             return Err(Failure::Invalid("invalid_axis", Some(node)));
         }
@@ -64,6 +64,10 @@ fn run_request(request: Request) -> Result<Outcome, Failure> {
             },
             &meter,
         )?;
+        graph
+            .data
+            .validate_set(node, &normalized)
+            .map_err(|_| Failure::Invalid("fact_value_domain", Some(node)))?;
         runtime.inputs.insert(node, normalized);
     }
     let config = Config {
@@ -334,4 +338,33 @@ fn exact_solver_newton_sums_all_output_tangents() {
     let reply = solve_fixture(request);
     assert_eq!(reply["result"]["bits"], "3ff0000000000000");
     assert_eq!(reply["trials"], 2);
+}
+
+#[test]
+fn exact_solver_candidates_obey_whole_dollar_setter_domain() {
+    for (coordinate, numer, denom, allowed) in [
+        (2.0_f64, "2", "1", true),
+        (1.5, "3", "2", false),
+        ((1_u64 << 53) as f64, "9007199254740992", "1", false),
+    ] {
+        let mut request = fixture();
+        request["graph"]["meta"]["schema_version"] = json!(3);
+        request["graph"]["inputs"] = json!([0]);
+        request["graph"]["nodes"]["0"]["op"] = json!({
+            "type": "fact", "unit": "Dollars", "whole_dollars": true,
+            "policies": [{"status": "single", "absence": "zero"}]
+        });
+        request["outputs"] = json!([0]);
+        request["seed_bits"] = json!(format!("{:016x}", coordinate.to_bits()));
+        request["target"] = json!({"n": numer, "d": denom});
+        let result = solve_fixture(request);
+        if allowed {
+            assert_eq!(result["error"], Value::Null);
+            assert_eq!(result["replays"], 1);
+        } else {
+            assert_eq!(result["error"]["kind"], "fact_value_domain");
+            assert_eq!(result["result"], Value::Null);
+            assert_eq!(result["replays"], 0);
+        }
+    }
 }
