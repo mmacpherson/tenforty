@@ -1,0 +1,18 @@
+# Mississippi 2025 private exact arithmetic witnesses
+
+These are arithmetic and synthetic-operation witnesses, not public activation or state admission. Independent derivation, 2026-11-30; no tenforty output was used to establish the expected values. The [Mississippi DOR 2025 instructions](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf), pp. 22 and 27, state that monetary amounts are entered to whole dollars with 50 cents and over rounded up and the excess over the first $10,000 is taxed at 4.4%. The balance below means that excess, not total taxable income.
+
+For whole-dollar balance `n`, the raw product is `44*n/1000`. It is an exact half dollar exactly when `n ≡ 125 (mod 250)`; the whole-dollar result is `(44*n+500)//1000`. On the declared inclusive balance range $0–$100,000 there are 400 ties, $125 through $99,875. For balance `c` in cents, the tax is `11*c/25000`, the half-dollar congruence is `c ≡ 12500 (mod 25000)`, and the independently rounded tax is `(11*c+12500)//25000`. Thus the cent lattice has the same 400 ties. The private tests check each tie and its ±$1 and ±$0.01 balance neighbors. For example $2,875 produces $126.50, rounded to $127; its lower cent and dollar neighbors round to $126 and its upper neighbors to $127. Cent-valued balance inputs here are synthetic arithmetic stress, not a claim that a filed Mississippi form accepts cents. Natural wage inputs may be rounded before becoming a balance, so their cent neighbors cannot inherit these expected balance-neighbor results.
+
+A separate **synthetic**, non-return expression exercises a composition shaped like an imported self-employment deduction. Let `E = 1847*x/2000` with `E ≥ 400`, and
+
+```text
+H(x) = ((31/250) * min(E, 176100) + (29/1000) * E) / 2
+Q(x) = floor(H(x) + 1/2)
+```
+
+With no intermediate rounding, the uncapped expression is `282591*x/4000000` and the capped expression is `10918.2 + 53563*x/4000000`. Their whole-dollar half-tie residues are `x ≡ 2000000 (mod 4000000)` and `x ≡ 400000 (mod 4000000)`, respectively; the former does not occur within the uncapped branch. On $0–$1,000,000 there is exactly one admissible whole-dollar tie, $400,000. The cents lattice has the same one tie: capped `x` in cents is `40000000 (mod 400000000)`. At $400,000, `H=32549/2` and `Q=16275`; at both $399,999 and $399,999.99, `Q=16274`, and at both $400,000.01 and $400,001, `Q=16275`. Tests also cover both sides and exact rational points of the adjusted-income threshold and cap. This expression does **not** claim to be a legally filed Schedule SE calculation or establish federal intermediate-rounding policy.
+
+For synthetic prepared dollar values, the tested round operator is `floor(x+1/2)` with unit step and zero offset. For example `−1.50→−1`, `−0.50→0`, `0.50→1`, with one-cent neighbors on either side. Re-rounding an already rounded integer is idempotent. All five status labels are exercised across **two** deliberately different selected branch results; this verifies the chosen groups and re-rounding, not five distinct status-specific legal deductions. Negative values and status offsets are synthetic operation contracts, not filing guidance.
+
+The archived independent review identity is `2026-11-30-yxun7-ms-tie-evidence.md` (canonical 400-row JSON SHA-256 `395b1186bca47846e07c0aa3d3426d5bd8cd558cae702619cde4bc2b20811f9e`) and `2026-11-30-yxun7-ms-l61-composite-proof.py` (SHA-256 `7911c53008fb0deffa6fe67616465a614ebba4ca408f3ce6093122f65df013e9`). The companion test invokes the private exact JSONL route only. It does not prove the public natural-input path, validate all statuses under tax law, authorize scope readmission, or flip the existing Mississippi xfail.

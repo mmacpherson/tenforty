@@ -182,3 +182,7 @@ mod directional_benchmark;
 
 #[cfg(any(test, feature = "natural-solve-qa"))]
 pub(crate) mod solver;
+
+#[cfg(test)]
+#[path = "exact_runtime/ms_exact_require_tests.rs"]
+mod ms_exact_require_tests;
