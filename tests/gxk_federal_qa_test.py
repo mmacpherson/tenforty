@@ -1,0 +1,89 @@
+"""Private Python-to-Rust federal natural-input replay."""
+
+import importlib.util
+import os
+import struct
+from pathlib import Path
+
+import pytest
+
+from tenforty.errors import GraphInputError, GraphResourceError
+from tenforty.models import TaxReturnInput
+
+pytestmark = pytest.mark.skipif(
+    "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
+    reason="requires the private natural-solve QA extension",
+)
+
+
+@pytest.fixture
+def qa(monkeypatch):
+    """Load the opt-in extension only for the private transport."""
+    from tenforty import _exact_federal_qa
+
+    library = Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
+    spec = importlib.util.spec_from_file_location("graphlib", library)
+    native = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(native)
+    monkeypatch.setattr(
+        _exact_federal_qa, "_native", lambda: native._qa_natural_federal
+    )
+    return _exact_federal_qa.run
+
+
+def test_python_raw_se_activation_and_replay_budget(qa):
+    """Use a shipped raw carrier to witness activation without tax snapshots."""
+    se_wages = ("us_schedule_se_L5_w2_ss_wages",)
+    options = dict(year=2024, w2_income=10.0, qa_outputs=se_wages)
+    assert qa(10.0, **options)["point"] == {"n": "0", "d": "1"}
+    assert qa(10.0, self_employment_income=2.0, **options)["point"] == {
+        "n": "10",
+        "d": "1",
+    }
+    bounds = (0.0, 4.0)
+    result = qa(10.0, qa_bounds=bounds, for_input="self_employment_income", **options)
+    assert result["result"]["bits"] == struct.pack(">d", 4.0).hex()
+    assert result["replays"] == 1
+    assert result["supplied"] == ["w2_income", "year"]
+    with pytest.raises(GraphResourceError) as error:
+        qa(
+            10.0,
+            qa_bounds=bounds,
+            qa_work=result["work_before_replay"],
+            for_input="self_employment_income",
+            **options,
+        )
+    assert error.value.stage == "replay"
+
+
+def test_python_keeps_pre_lift_ordinary_and_model_acknowledgment(qa):
+    """The qualified-axis overlay must start from the original ordinary amount."""
+    outputs = ("us_1040_L3b_ordinary_dividends", "us_form_8960_L2_ordinary_dividends")
+    options = dict(
+        year=2025,
+        for_input="qualified_dividends",
+        qa_bounds=(-0.0, 4.0),
+        qa_outputs=outputs,
+    )
+    answer = qa(4.0, qualified_dividends=10.0, ordinary_dividends=2.0, **options)
+    assert answer["result"]["bits"] == "8000000000000000"
+    assert answer["provenance"] == "raw_arguments"
+    model = TaxReturnInput(qualified_dividends=10.0, ordinary_dividends=2.0)
+    assert model.ordinary_dividends == 10.0
+    with pytest.raises(ValueError, match="provenance"):
+        qa(4.0, qa_model=model, **options)
+    accepted = qa(20.0, qa_model=model, qa_acknowledge_normalized=True, **options)
+    assert accepted["provenance"] == "normalized_model"
+    assert model.ordinary_dividends == 10.0
+
+
+def test_python_qa_validation_and_graph_input_refusals(qa):
+    """Preserve input model domains and fail closed outside federal scope."""
+    with pytest.raises(ValueError):
+        qa(0.0, qualified_dividends=4.0, ordinary_dividends=float("-inf"))
+    with pytest.raises(ValueError, match="federal"):
+        qa(0.0, state="MS")
+    with pytest.raises(GraphInputError) as error:
+        qa(0.0, qa_outputs=("us_schedule_eic_EITC",))
+    assert error.value.code == "required_fact"
+    assert error.value.identifier == "eitc_eligible"
