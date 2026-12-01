@@ -13,6 +13,7 @@ module TenForty.Form
     BuilderState (..),
     runFormBuilder,
     buildForm,
+    reachesLine,
 
     -- * Line Operations
     input,
@@ -41,11 +42,15 @@ import Control.Monad.State.Strict
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Ratio (denominator)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as Text
+import TenForty.Concepts (Concept (..), Unit (..), concepts)
 import TenForty.Expr hiding (Line)
 import TenForty.Expr qualified as E
+import TenForty.Obligation
 import TenForty.Table
 import TenForty.Table qualified as Table
 import TenForty.Types
@@ -56,6 +61,7 @@ data Form = Form
     formLineMap :: Map LineId Line,
     formLineOrder :: [LineId],
     formOutputIds :: Set LineId,
+    formObligations :: [Obligation],
     formTableMap :: Map TableId Table
   }
   deriving stock (Show)
@@ -95,6 +101,7 @@ data BuilderState = BuilderState
   { bsLines :: Map LineId Line,
     bsOutputs :: Set LineId,
     bsTables :: Map TableId Table,
+    bsObligations :: [Obligation],
     bsLineOrder :: [LineId]
   }
 
@@ -104,6 +111,7 @@ emptyBuilderState =
     { bsLines = Map.empty,
       bsOutputs = Set.empty,
       bsTables = Map.empty,
+      bsObligations = [],
       bsLineOrder = []
     }
 
@@ -123,6 +131,7 @@ buildForm fid year builder =
             formLineMap = bsLines st,
             formLineOrder = bsLineOrder st,
             formOutputIds = bsOutputs st,
+            formObligations = reverse (bsObligations st),
             formTableMap = bsTables st
           }
    in case validateForm form of
@@ -231,6 +240,7 @@ data FormError
     -- (tenforty-tj2.7).
     UnsupportedLookupTable TableId
   | UnsupportedPhaseOutParameter LineId PhaseOutParameter
+  | InvalidObligation Text
   deriving stock (Show, Eq)
 
 validateForm :: Form -> [FormError]
@@ -241,6 +251,121 @@ validateForm form =
     ++ checkUndefinedTables form
     ++ checkUnsupportedLookups form
     ++ checkUnsupportedPhaseOuts form
+    ++ checkObligations form
+
+checkObligations :: Form -> [FormError]
+checkObligations form =
+  concatMap check (formObligations form)
+    ++ [InvalidObligation "Multiple declarations for a fact or stub" | duplicate (map factLine facts ++ stubLines)]
+    ++ [InvalidObligation "Duplicate state fact field" | duplicate stateFields]
+    ++ [InvalidObligation "Duplicate public output field" | duplicate publicFields]
+    ++ [InvalidObligation "Duplicate concept binding" | duplicate bound]
+    ++ [InvalidObligation "Migrated form has an unclassified input" | not (null facts), any (\ln -> lineId ln `notElem` classified) (formInputs form)]
+    ++ [InvalidObligation "Form both binds and rejects a concept" | any (`elem` forbidden) bound]
+  where
+    facts = [f | DeclaredFact f <- formObligations form]
+    stubLines = [lid | DeclaredStub (Stub lid _ _) <- formObligations form]
+    controls = [lid | CompatibilityControl lid <- formObligations form]
+    publicIds = [lid | PublicOutput _ lid <- formObligations form]
+    publicFields = [field | PublicOutput field _ <- formObligations form]
+    stateFields = [field | Fact {factKind = StateFact field} <- facts]
+    classified = map factLine facts ++ controls
+    bound = [concept | Fact {factKind = Bound concept} <- facts]
+    forbidden = concat [cs | DeclaredRejection (WhenNonzero _ cs _) <- formObligations form]
+    inputs = Set.fromList (map lineId (formInputs form))
+    supportedUnits = [unitName DollarsUnit, unitName CountUnit, unitName BoolUnit]
+    hasContent = not . Text.null . Text.strip
+    catalogue = Map.fromList [(conceptId c, c) | c <- concepts]
+    duplicate xs = Set.size (Set.fromList xs) /= length xs
+    complain message checks = [InvalidObligation message | not (and checks)]
+    check obligation = case obligation of
+      DeclaredFact f ->
+        complain
+          "Invalid fact declaration"
+          [ Set.member (factLine f) inputs,
+            factUnit f `elem` supportedUnits,
+            not (null (factPolicies f)),
+            not (duplicate (map fst (factPolicies f))),
+            all (validPolicy f . snd) (factPolicies f),
+            maybe True (`elem` controls) (factCompatibilitySelector f),
+            not (factWholeDollars f) || factUnit f == "Dollars",
+            validBinding f
+          ]
+      DeclaredStub (Stub lid bead reason) ->
+        complain "Invalid stub declaration" [hasContent bead, hasContent reason, Map.member lid (formLineMap form), not (Set.member lid inputs)]
+      DeclaredRejection (WhenNonzero ident cs message) ->
+        complain "Invalid rejection declaration" [hasContent ident, hasContent message, not (null cs), all (`Map.member` catalogue) cs]
+      DeclaredPlanning (PlanningNeedsOwner ident statuses cs message) ->
+        complain "Invalid planning declaration" [hasContent ident, hasContent message, not (null statuses), all (`Map.member` catalogue) cs]
+      DeclaredInvariant req ->
+        complain
+          "Invalid invariant or non-integral predicate"
+          [ hasContent (requireId req),
+            hasContent (requireMessage req),
+            not (null (requireStatuses req)),
+            not (null (requirePredicates req)),
+            all (`elem` map factLine facts) (requirePresent req),
+            all (\lid -> any (\f -> factLine f == lid && factUnit f == "Bool") facts) (requireTrue req),
+            all integralComparison (requirePredicates req)
+          ]
+      DeclaredIgnored (IgnoredByLaw concept citation scope) ->
+        complain
+          "Invalid ignored-by-law declaration"
+          [ Map.member concept catalogue,
+            hasContent citation,
+            not (null scope),
+            all (`Map.member` formLineMap form) scope,
+            not (or [reachesLine form (factLine f) target | f <- facts, factKind f == Bound concept, target <- scope])
+          ]
+      PublicOutput field lid ->
+        complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
+      CompatibilityControl lid ->
+        complain "Invalid compatibility control" [Set.member lid inputs]
+    validBinding f = case factKind f of
+      Bound c ->
+        maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)
+          && any (reachesLine form (factLine f)) publicIds
+      StateFact field -> hasContent field
+      RawFact -> True
+    unitLabel Money = "Dollars"
+    unitLabel NumberOfPeople = "Count"
+    unitLabel Boolean = "Bool"
+    validPolicy f policy = case policy of
+      ZeroIfAbsent -> True
+      Required -> not (null (factSupply f))
+      Baseline _ citation -> factUnit f == "Bool" && hasContent citation
+      SilentBaseline _ citation uncommon ->
+        factUnit f == "Bool" && hasContent citation && hasContent uncommon && not (null (factSupply f))
+    integralComparison comparison = case comparison of
+      LessEqual a b -> integral a && integral b
+      Less a b -> integral a && integral b
+      Equal a b -> integral a && integral b
+    integral quantity = case quantity of
+      IntegerLiteral value -> abs value < 9007199254740992
+      IntegerLine lid -> integralLine Set.empty lid
+      IntegerSum quantities -> all integral quantities
+      IntegerDifference a b -> integral a && integral b
+    integralLine seen lid
+      | Set.member lid seen = False
+      | otherwise = case lookupLine form lid of
+          Just ln -> case lineType ln of
+            LineComputed expression -> integralExpression (Set.insert lid seen) expression
+            LineInput -> any (\f -> factLine f == lid && (factUnit f /= "Dollars" || factWholeDollars f)) facts
+            LineWorksheet _ _ -> False
+          Nothing -> False
+    integralExpression :: Set LineId -> Expr u -> Bool
+    integralExpression seen expression = case expression of
+      E.Lit (Amount value) -> denominator value == 1
+      E.Line lid -> integralLine seen lid
+      E.CountLine lid -> integralLine seen lid
+      E.TruthLine lid -> integralLine seen lid
+      E.CountValue x -> integralExpression seen x
+      E.TruthValue x -> integralExpression seen x
+      E.Add a b -> integralExpression seen a && integralExpression seen b
+      E.Sub a b -> integralExpression seen a && integralExpression seen b
+      E.Round _ -> True
+      E.Floor _ -> True
+      _ -> False
 
 checkUndefinedLines :: Form -> [FormError]
 checkUndefinedLines form =
@@ -269,6 +394,15 @@ lineDepMap form =
     [ (lineId ln, lineRefs ln)
     | ln <- formLines form
     ]
+
+reachesLine :: Form -> LineId -> LineId -> Bool
+reachesLine form source = visit Set.empty
+  where
+    visit seen candidate
+      | candidate == source = True
+      | Set.member candidate seen = False
+      | otherwise =
+          maybe False (any (visit (Set.insert candidate seen)) . lineRefs) (lookupLine form candidate)
 
 detectCycle :: Set LineId -> Map LineId (Set LineId) -> Maybe [LineId]
 detectCycle nodes deps = go Set.empty Set.empty (Set.toList nodes)
