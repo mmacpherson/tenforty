@@ -284,6 +284,45 @@ impl<'a> FederalRow<'a> {
     }
 
     #[cfg(test)]
+    pub(super) fn with_prepared_direction<R>(
+        &self,
+        outputs: &[NodeId],
+        axis: &str,
+        direction: super::natural_direction::Direction,
+        meter: &WorkMeter,
+        consume: impl FnOnce(super::natural_direction::NaturalDirection<'_>) -> R,
+    ) -> Result<R, Failure> {
+        let bound = self.bind(outputs, meter)?;
+        let natural = self.natural(&bound);
+        if let Some(ms) = self
+            .ms
+            .as_ref()
+            .filter(|_| self.status == FilingStatus::MarriedJoint)
+        {
+            natural.validate(None, meter)?;
+            let point = natural.prepare(None, meter)?;
+            super::natural_direction::check_point_require(&point, self.require, meter)?;
+            let state_output = outputs.iter().any(|node| {
+                self.graph.data.nodes[node]
+                    .name
+                    .as_deref()
+                    .is_some_and(|name| name.starts_with("ms_80105_"))
+            });
+            return Err(ms.refuse_mfj_solve(state_output, axis));
+        }
+        let node = match axis {
+            "w2_income" => bound.bindings.wages,
+            "self_employment_income" => bound.bindings.self_employment,
+            "qualified_dividends" => bound.bindings.qualified_dividends,
+            "ordinary_dividends" => bound.bindings.ordinary_dividends,
+            _ => return Err(invalid("invalid_axis")),
+        };
+        natural
+            .prepare_direction(node, direction, meter)
+            .map(consume)
+    }
+
+    #[cfg(test)]
     pub(super) fn point(&self, outputs: &[NodeId], work: u64) -> Result<Exact, Failure> {
         let limits = self.graph.limits;
         let meter = WorkMeter::new(limits, work.min(limits.eval_work));
@@ -371,6 +410,11 @@ impl<'a> FederalRow<'a> {
 }
 
 impl BoundFederal<'_> {
+    #[cfg(test)]
+    pub(super) fn copy_routes(&self) -> &[(NodeId, NodeId)] {
+        &self.copies
+    }
+
     pub(super) fn populate_raw(
         &self,
         values: &mut HashMap<NodeId, Exact>,
