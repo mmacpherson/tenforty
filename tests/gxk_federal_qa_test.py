@@ -154,3 +154,10 @@ def test_private_native_payload_cap_precedes_graph_load(native_qa):
         native_qa._qa_natural_federal("", " " * (64 * 1024 + 1))
     assert error.value.stage == "prepare"
     assert error.value.node is None
+
+
+def test_acknowledged_model_refuses_state_only_dependents(qa):
+    """Acknowledgment preserves provenance limits without admitting state fields."""
+    model = TaxReturnInput(dependent_exemptions=1)
+    with pytest.raises(ValueError, match="federal"):
+        qa(0.0, qa_model=model, qa_acknowledge_normalized=True)
