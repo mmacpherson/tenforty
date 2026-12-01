@@ -136,6 +136,7 @@ def run(
         raise ValueError("Private natural solve accepts only 2024/2025 federal inputs")
     if (
         model.state_adjustment
+        or model.dependent_exemptions
         or model._state_facts
         or (qa_model and qa_model._state_facts)
     ):
