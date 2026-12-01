@@ -31,6 +31,12 @@ constant guard. Division by zero or an unresolved side or limit rolls back
 entries created by the declined probe. Resource exhaustion aborts the whole
 query, and probe work remains charged even after rollback.
 
+True and planning demands use a bounded stack of pending operations. A
+planning miss obtains its true certificate before it enters the active
+planning stack. Ordered operand slots retain each completed demand until
+the shared arithmetic runs. Probe continuations own their cache checkpoints
+until the optional work completes or unwinds.
+
 The [exact value work policy](exact-value-runtime.md#limits-and-accounting)
 also governs directional arithmetic and resolver work. One meter covers all
 groups and outputs, including point work and planning probes. The runtime

@@ -446,3 +446,60 @@ def test_empty_batch_shapes_and_preallocation_budget(tmp_path):
     assert not failure["ok"] and failure["kind"] == "resource_limit", failure
     assert failure["stage"] == "directional" and "node" not in failure
     assert "results" not in failure and failure["trace"]["point_requests"] == []
+
+
+def test_directional_depth_at_configured_maximum(tmp_path):
+    """Exercise true and planning through the ordinary bounded endpoint."""
+    for count in (512, 513):
+        graph = {
+            "meta": {"schema_version": 2},
+            "nodes": {
+                "0": {"id": 0, "op": {"type": "input"}},
+                **{
+                    str(i): {"id": i, "op": {"type": "neg", "arg": i - 1}}
+                    for i in range(1, count)
+                },
+            },
+            "inputs": [0],
+            "outputs": [count - 1],
+        }
+        requests = [
+            _request(mode, graph, count - 1, [0], mode) for mode in ("true", "planning")
+        ]
+        results = invoke(requests, tmp_path)
+        if count == 512:
+            for result in results.values():
+                assert result["ok"], result
+                assert result["point"] == result["limit"] == ratio(0)
+                assert result["tangent"] == ratio(-1)
+        else:
+            for result in results.values():
+                assert result["stage"] == "eval"
+                assert result["kind"] == "resource_limit" and result["node"] == 0
+
+
+def test_proof_depth_can_refuse_after_a_shallow_point(tmp_path):
+    """An opening guard demands a deep branch only in the true proof."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": {"id": 0, "op": {"type": "input"}},
+            "1": {"id": 1, "op": {"type": "literal", "value": ratio(0)}},
+            **{
+                str(i): {"id": i, "op": {"type": "neg", "arg": 0 if i == 2 else i - 1}}
+                for i in range(2, 514)
+            },
+            "514": {
+                "id": 514,
+                "op": {"type": "if_positive", "cond": 0, "then": 513, "otherwise": 1},
+            },
+        },
+        "inputs": [0],
+        "outputs": [514],
+    }
+    result = invoke([_request("true", graph, 514, [0], "true")], tmp_path)["true"]
+    assert result["stage"] == "directional"
+    assert result["kind"] == "resource_limit" and result["node"] == 2
+    assert result["trace"]["point_requests"] == [514, 0, 1]
+    assert result["trace"]["true_requests"] == [514, 0, *reversed(range(2, 514))]
+    assert result["trace"]["true_cache"] == [0]

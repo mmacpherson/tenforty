@@ -112,7 +112,24 @@ pub(crate) struct Context<'g, G = Graph> {
     pub status: FilingStatus,
 }
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+pub(crate) enum PointStart<'g, S, B> {
+    Input,
+    Immediate(S),
+    Unary(NodeId),
+    Binary(NodeId, NodeId),
+    Forward(NodeId),
+    Select(IfPositive),
+    BracketIncome(NodeId, &'g [B]),
+}
+
 trait Definition<S: Scalar> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        context: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError>;
+
     fn value(
         self,
         site: OperationSite<'_>,
@@ -180,6 +197,14 @@ pub(crate) fn value(
 ) -> Result<Value, EvalError> {
     op.validate(id)?;
     value_typed(op, OperationSite::unmetered(id), context, resolver)
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+pub(crate) fn point_start<'g, S: Scalar, G: Tables<S>>(
+    op: &Op<S>,
+    context: Context<'g, G>,
+) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+    dispatch!(Op, op, point_start(context))
 }
 
 pub(crate) fn value_typed<S: Scalar>(
@@ -260,6 +285,14 @@ use LocalPartial::{NegativeQuotient, NegativeUnit, Reciprocal, Scale, Unit, Zero
 struct Source;
 
 impl<S: Scalar> Definition<S> for Source {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Input)
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
@@ -303,6 +336,14 @@ impl<S: Scalar> Definition<S> for Source {
 struct Literal<'a, S>(&'a S);
 
 impl<S: Scalar> Definition<S> for Literal<'_, S> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Immediate(self.0.clone()))
+    }
+
     fn value(
         self,
         _: OperationSite<'_>,
@@ -350,6 +391,14 @@ macro_rules! binary {
         struct $name(NodeId, NodeId);
 
         impl<$scalar: Scalar> Definition<$scalar> for $name {
+            #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+            fn point_start<'g, G: Tables<$scalar>>(
+                self,
+                _: Context<'g, G>,
+            ) -> Result<PointStart<'g, $scalar, G::Bracket>, EvalError> {
+                Ok(PointStart::Binary(self.0, self.1))
+            }
+
             fn value(
                 self,
                 id: OperationSite<'_>,
@@ -460,6 +509,7 @@ binary!(
     ))
 );
 
+#[derive(Clone, Copy)]
 struct Extremum<const MAX: bool>(NodeId, NodeId);
 
 impl<const MAX: bool> Extremum<MAX> {
@@ -477,6 +527,14 @@ impl<const MAX: bool> Extremum<MAX> {
 }
 
 impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Binary(self.0, self.1))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
@@ -549,6 +607,14 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
 struct Neg(NodeId);
 
 impl<S: Scalar> Definition<S> for Neg {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Unary(self.0))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
@@ -617,6 +683,14 @@ fn band_boundary<S: Scalar>(id: OperationSite<'_>, position: &S) -> Result<Bound
 struct Floor(NodeId);
 
 impl<S: Scalar> Definition<S> for Floor {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Unary(self.0))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
@@ -697,6 +771,14 @@ pub fn tax_table_quantize(arg: f64, step: f64, offset: f64, mode: TaxTableQuanti
 }
 
 impl<S: Scalar> Definition<S> for Quantize<'_, S> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Unary(self.arg))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
@@ -760,7 +842,7 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
     }
 }
 
-fn progressive_tax<S: Scalar>(
+pub(crate) fn progressive_tax<S: Scalar>(
     id: OperationSite<'_>,
     brackets: &[impl BracketView<S>],
     income: &S,
@@ -856,19 +938,37 @@ pub fn marginal_rate(brackets: &[Bracket], income: f64) -> f64 {
     bracket_rate(OperationSite::unmetered(0), brackets, &income, None).unwrap()
 }
 
+fn bracket_rows<'g, S, G: Tables<S>>(
+    context: &Context<'g, G>,
+    table: &TableId,
+) -> Result<&'g [G::Bracket], EvalError> {
+    context
+        .graph
+        .brackets(context.status, table)
+        .ok_or_else(|| EvalError::TableNotFound(table.clone()))
+}
+
 struct BracketTax<'a>(&'a TableId, NodeId);
 
 impl<S: Scalar> Definition<S> for BracketTax<'_> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        context: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::BracketIncome(
+            self.1,
+            bracket_rows(&context, self.0)?,
+        ))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
-        let brackets = context
-            .graph
-            .brackets(context.status, self.0)
-            .ok_or_else(|| EvalError::TableNotFound(self.0.clone()))?;
+        let brackets = bracket_rows(&context, self.0)?;
         progressive_tax(id, brackets, &resolver.value(self.1)?)
     }
 
@@ -998,6 +1098,14 @@ struct PhaseOut<'a, S> {
 }
 
 impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Unary(self.agi))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,
@@ -1089,6 +1197,14 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
 struct Status<'a>(&'a ByStatus<NodeId>);
 
 impl<S: Scalar> Definition<S> for Status<'_> {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        context: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Forward(*self.0.get(context.status)))
+    }
+
     fn value(
         self,
         _: OperationSite<'_>,
@@ -1130,14 +1246,14 @@ impl<S: Scalar> Definition<S> for Status<'_> {
     }
 }
 
-struct IfPositive {
-    condition: NodeId,
+pub(crate) struct IfPositive {
+    pub(crate) condition: NodeId,
     then: NodeId,
     otherwise: NodeId,
 }
 
 impl IfPositive {
-    fn selected<S: Scalar>(
+    pub(crate) fn selected<S: Scalar>(
         &self,
         condition: &S,
         id: OperationSite<'_>,
@@ -1151,6 +1267,14 @@ impl IfPositive {
 }
 
 impl<S: Scalar> Definition<S> for IfPositive {
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    fn point_start<'g, G: Tables<S>>(
+        self,
+        _: Context<'g, G>,
+    ) -> Result<PointStart<'g, S, G::Bracket>, EvalError> {
+        Ok(PointStart::Select(self))
+    }
+
     fn value(
         self,
         id: OperationSite<'_>,

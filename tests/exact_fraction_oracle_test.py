@@ -784,3 +784,129 @@ def test_exact_phase_out_allows_nonnegative_bases_at_threshold(tmp_path):
             result = results[f"{name}:{income}"]
             assert result["ok"], result
             assert result["value"] == encode_ratio(Fraction(expected))
+
+
+def _point_request(identifier, ops, *, depth=512, work=2**32):
+    output = len(ops) - 1
+    return {
+        "id": identifier,
+        "action": "eval",
+        "graph": {
+            "meta": {"schema_version": 2},
+            "nodes": {str(i): {"id": i, "op": op} for i, op in enumerate(ops)},
+            "inputs": [],
+            "outputs": [output],
+        },
+        "filing_status": "single",
+        "output": output,
+        "trace": True,
+        "limits": {"depth": depth, "eval_work": work},
+    }
+
+
+def test_point_demand_preserves_first_error_and_completed_cache(tmp_path):
+    """A missing table wins over its income, while an earlier child stays cached."""
+    ops = [
+        {"type": "literal", "value": _wire(1)},
+        {"type": "bracket_tax", "table": "absent", "income": 99},
+        {"type": "add", "left": 0, "right": 1},
+    ]
+    left_error = [
+        {"type": "neg", "arg": 99},
+        {"type": "literal", "value": _wire(1)},
+        {"type": "div", "left": 0, "right": 1},
+    ]
+    requests = [_point_request("table", ops), _point_request("left", left_error)]
+    result = invoke(requests, tmp_path)
+    assert result["table"]["kind"] == "table_not_found"
+    assert result["table"]["requests"] == [2, 0, 1]
+    assert result["table"]["cache"] == [0]
+    assert result["table"]["work"] == 3
+    assert result["left"]["kind"] == "node_not_found"
+    assert result["left"]["node"] == 99
+    assert result["left"]["requests"] == [2, 0, 99]
+    assert result["left"]["cache"] == []
+
+
+def test_point_demand_keeps_forward_parents_at_the_depth_boundary(tmp_path):
+    """A selected status/conditional path adds logical frames until completion."""
+    statuses = (
+        "single",
+        "married_joint",
+        "married_separate",
+        "head_of_household",
+        "qualifying_widow",
+    )
+    ops = [
+        {"type": "literal", "value": _wire(1)},
+        {"type": "neg", "arg": 0},
+        {"type": "by_status", "values": dict.fromkeys(statuses, 1)},
+        {"type": "if_positive", "cond": 0, "then": 2, "otherwise": 3},
+    ]
+    # Positive guard skips a cycle. The terminal cache hit for node 0 fits even
+    # though three frames are active when it is requested.
+    requests = [_point_request(str(depth), ops, depth=depth) for depth in (2, 3)]
+    result = invoke(requests, tmp_path)
+    assert result["2"]["kind"] == "resource_limit"
+    assert result["2"]["node"] == 1
+    assert result["2"]["requests"] == [3, 0, 2, 1]
+    assert result["2"]["cache"] == [0]
+    assert result["3"]["ok"] and result["3"]["value"] == _wire(-1)
+    assert result["3"]["requests"] == [3, 0, 2, 1, 0]
+
+
+def test_point_guard_is_charged_once_before_the_selected_cache_hit(tmp_path):
+    """Three requests and one width-two comparison consume 99 units."""
+    ops = [
+        {"type": "literal", "value": _wire(1)},
+        {"type": "if_positive", "cond": 0, "then": 0, "otherwise": 99},
+    ]
+    requests = [_point_request(str(work), ops, work=work) for work in (98, 99)]
+    result = invoke(requests, tmp_path)
+    assert result["98"]["kind"] == "resource_limit" and result["98"]["node"] == 0
+    assert result["98"]["requests"] == [1, 0, 0]
+    assert result["98"]["work"] == 98
+    assert result["99"]["ok"] and result["99"]["value"] == _wire(1)
+    assert result["99"]["work"] == 99
+
+
+def test_point_cycle_precedes_depth_and_binary_aliases_remain_requests(tmp_path):
+    """Active cycles outrank depth; both slots of a binary op are requested."""
+    cycle = [{"type": "neg", "arg": 0}]
+    aliased = [
+        {"type": "literal", "value": _wire(1)},
+        {"type": "add", "left": 0, "right": 0},
+    ]
+    result = invoke(
+        [
+            _point_request("cycle", cycle, depth=1),
+            _point_request("alias", aliased, depth=2, work=131),
+        ],
+        tmp_path,
+    )
+    assert result["cycle"]["kind"] == "cycle"
+    assert result["cycle"]["requests"] == [0, 0]
+    assert result["cycle"]["cache"] == []
+    assert result["cycle"]["work"] == 2
+    assert result["alias"]["ok"] and result["alias"]["value"] == _wire(2)
+    assert result["alias"]["requests"] == [1, 0, 0]
+    assert result["alias"]["work"] == 131
+
+
+def test_point_depth_at_configured_maximum(tmp_path):
+    """Exercise the ordinary exact point endpoint at the logical frame cap."""
+    leaf = {"type": "literal", "value": _wire(1)}
+    ops = [leaf, *({"type": "neg", "arg": i} for i in range(512))]
+    result = invoke(
+        [
+            _point_request("at-cap", ops[:-1]),
+            _point_request("above-cap", ops),
+        ],
+        tmp_path,
+    )
+    assert result["at-cap"]["ok"] and result["at-cap"]["value"] == _wire(-1)
+    assert result["at-cap"]["requests"] == list(reversed(range(512)))
+    assert result["above-cap"]["kind"] == "resource_limit"
+    assert result["above-cap"]["node"] == 0
+    assert result["above-cap"]["requests"] == list(reversed(range(513)))
+    assert result["above-cap"]["cache"] == []

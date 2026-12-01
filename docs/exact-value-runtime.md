@@ -85,6 +85,10 @@ evaluation session covers all requested outputs and memoizes their exact point
 values. Every new query or retry starts with a fresh memo and meter. A failed
 session cannot contribute cached partial progress to a retry.
 
+Exact point evaluation uses a bounded stack of pending node requests.
+A selected branch keeps its parent active until the child finishes. Cache
+hits consume a request charge and need no additional active frame.
+
 A lazy conditional or status branch resolves only the selected value. Active
 domain errors remain typed. Exhaustion reports `ResourceLimit(node)` at the
 request or arithmetic operation that could not continue. A depleted meter
