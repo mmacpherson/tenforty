@@ -2,18 +2,23 @@ module Main (main) where
 
 import AllForms (allForms)
 import Control.Monad (forM_, unless)
+import Crypto.Hash.SHA256 qualified as SHA256
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encode.Pretty qualified as AP
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Lazy.Char8 qualified as BL8
 import Data.Either (rights)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Numeric (showHex)
 import Options.Applicative
 import System.Directory (createDirectoryIfMissing)
 import System.Exit (exitFailure)
+import System.FilePath (replaceExtension)
 import System.IO (hPutStrLn, stderr)
 import TenForty
+import TenForty.Compile.Manifest (compileManifest)
 
 data Options = Options
   { optForm :: Text,
@@ -105,7 +110,12 @@ main = do
               exitFailure
             createDirectoryIfMissing True "dist"
             -- compact: this is a machine-loaded artifact, not read by humans
-            BL.writeFile outPath (Aeson.encode (resolveForms cgs) <> BL8.pack "\n")
+            let graph = Aeson.encode (resolveForms cgs) <> BL8.pack "\n"
+                digest = T.pack (concatMap hexByte (BS.unpack (SHA256.hashlazy graph)))
+                manifest = compileManifest (read (T.unpack yr)) digest forms
+                hexByte byte = let hexadecimal = showHex byte "" in if byte < 16 then '0' : hexadecimal else hexadecimal
+            BL.writeFile outPath graph
+            BL.writeFile (replaceExtension outPath "manifest.json") (Aeson.encode manifest <> BL8.pack "\n")
             putStrLn $
               "Wrote " ++ outPath ++ " (" ++ show (length forms) ++ " forms -> one resolved graph)"
           [] -> hPutStrLn stderr "resolve: missing year" >> exitFailure

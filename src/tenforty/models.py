@@ -92,6 +92,19 @@ class UnsupportedReturnError(ValueError):
     not a failed computation.
     """
 
+    def __init__(
+        self,
+        *args: object,
+        code: str | None = None,
+        identifier: str | None = None,
+        details: dict[str, object] | None = None,
+    ) -> None:
+        """Carry stable identifiers for generated obligation refusals."""
+        super().__init__(*args)
+        self.code = code
+        self.identifier = identifier
+        self.details = details if details is not None else {}
+
 
 class UnsupportedInputError(UnsupportedReturnError, NotImplementedError):
     """Raised when a backend does not compute a nonzero input it was given."""
@@ -645,7 +658,17 @@ class TaxReturnInput(BaseModel):
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
     qbi_ubia: float = Field(default=0.0, ge=0.0)
     qbi_is_sstb: bool = False
-    rental_income: float = 0.0
+    rental_income: float = Field(
+        default=0.0,
+        description=(
+            "Net rental, royalty, patent and copyright income or loss. OTS PA "
+            "enters it on PA-40 line 6: a line 6 loss is reported and offsets "
+            "no other income, and on a joint return the household total is "
+            "taken, so one spouse's loss is netted against the other's income, "
+            "which PA does not allow (reported as "
+            "pa.pa_40.joint_class_household_totals)."
+        ),
+    )
     schedule_1_income: float = 0.0
     itemized_deductions: float = Field(
         default=0.0,
@@ -917,6 +940,15 @@ class TaxReturnInput(BaseModel):
     def schedule_8812_other_dependents(self) -> int:
         """Dependents who get the credit for other dependents, Schedule 8812 line 6."""
         return self.num_dependents - self.schedule_8812_qualifying_children
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def oh_exemption_count(self) -> int:
+        """Ohio IT 1040 line 4 exemptions: filer and spouse by status, plus dependents."""
+        taxpayer_and_spouse = (
+            2 if self.filing_status == OTSFilingStatus.MARRIED_JOINT else 1
+        )
+        return taxpayer_and_spouse + self.num_dependents
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1417,6 +1449,7 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "L4",
             "short_term_capital_gains": _PA_PROPERTY_GAINS,
             "long_term_capital_gains": _PA_PROPERTY_GAINS,
+            "rental_income": "L6",
         },
         "output_map": {
             "L9": "adjusted_gross_income",
@@ -1438,7 +1471,7 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2024,
         "form_id": "OH_IT1040",
-        "input_map": {},
+        "input_map": {"oh_exemption_count": "Exemptions"},
         "fed_import_map": {"L11": "L1"},
         "output_map": {
             "L3": "adjusted_gross_income",
@@ -1602,6 +1635,7 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "L4",
             "short_term_capital_gains": _PA_PROPERTY_GAINS,
             "long_term_capital_gains": _PA_PROPERTY_GAINS,
+            "rental_income": "L6",
         },
         "output_map": {
             "L9": "adjusted_gross_income",
@@ -1623,7 +1657,7 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2025,
         "form_id": "OH_IT1040",
-        "input_map": {},
+        "input_map": {"oh_exemption_count": "Exemptions"},
         "fed_import_map": {"L11b": "L1"},
         "output_map": {
             "L3": "adjusted_gross_income",
@@ -1773,6 +1807,7 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "L4",
             "short_term_capital_gains": _PA_PROPERTY_GAINS,
             "long_term_capital_gains": _PA_PROPERTY_GAINS,
+            "rental_income": "L6",
         },
         "output_map": {
             "L9": "adjusted_gross_income",

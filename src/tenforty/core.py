@@ -1357,6 +1357,7 @@ def recorded_assumptions(
     row: _facts.FactRow,
     itemizes: bool | None,
     inputs: Mapping[str, object],
+    state_facts: Mapping[str, object],
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1366,7 +1367,7 @@ def recorded_assumptions(
     return's natural inputs, for conventions that apply only when an amount is
     present.
     """
-    records = list(_facts.recorded_assumptions(row))
+    records = list(_facts.recorded_assumptions(row, state_facts))
     pa_joint_classes = _facts.pa_joint_class_assumption(row, inputs)
     if pa_joint_classes is not None:
         records.append(pa_joint_classes)
@@ -1424,6 +1425,7 @@ def _evaluate_with_engine(
                     row,
                     itemizes,
                     tax_input.model_dump(include=set(_facts.PA_CLASS_INPUTS)),
+                    tax_input._state_facts,
                 )
             }
         )
@@ -1941,15 +1943,11 @@ def evaluate_returns(
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
         if engine == "graph":
-            outputs = _graph_batch_outputs(
-                *group,
-                rows,
-                policy,
-                [
-                    _facts.active_facts(models.get(row.state or ""), row)
-                    for row in row_facts
-                ],
-            )
+            active_facts = [
+                _facts.active_facts(models.get(row.state or ""), row)
+                for row in row_facts
+            ]
+            outputs = _graph_batch_outputs(*group, rows, policy, active_facts)
             if outputs is not None:
                 evaluated = [
                     params
@@ -1963,11 +1961,12 @@ def evaluate_returns(
                                 row,
                                 output[FEDERAL_ITEMIZES],
                                 params,
+                                facts,
                             )
                         ]
                     }
-                    for params, output, row in zip(
-                        rows, outputs, row_facts, strict=True
+                    for params, output, row, facts in zip(
+                        rows, outputs, row_facts, active_facts, strict=True
                     )
                 ]
         if evaluated is None:

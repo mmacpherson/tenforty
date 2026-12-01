@@ -10,6 +10,8 @@ on:
     - crates/tenforty-graph/Cargo.toml
     - crates/tenforty-graph/demo/**
     - scripts/smoke_wasm_demo.mjs
+    - scripts/browser_ui_test.mjs
+    - scripts/browser_partial_results_test.mjs
     - scripts/check_runtime_wasm.py
     - tests/fixtures/runtime-api/wasm.json
     - src/tenforty/forms/**
@@ -22,6 +24,8 @@ on:
     - crates/tenforty-graph/Cargo.toml
     - crates/tenforty-graph/demo/**
     - scripts/smoke_wasm_demo.mjs
+    - scripts/browser_ui_test.mjs
+    - scripts/browser_partial_results_test.mjs
     - scripts/check_runtime_wasm.py
     - tests/fixtures/runtime-api/wasm.json
     - src/tenforty/forms/**
@@ -109,7 +113,7 @@ jobs:
       run: |
         smoke_dir=$(mktemp -d)
         mkdir -p "$smoke_dir/pkg" "$smoke_dir/forms"
-        for asset in index.html app.js browser_contract.js browser_contract.json calculator.js style.css pkg/graphlib.js pkg/graphlib_bg.wasm forms/us_tax_graph_2024.json forms/us_tax_graph_2025.json; do
+        for asset in index.html app.js browser_contract.js browser_contract.json calculator.js style.css pkg/graphlib.js pkg/graphlib_bg.wasm forms/us_tax_graph_2024.json forms/us_tax_graph_2025.json forms/us_tax_graph_2024.manifest.json forms/us_tax_graph_2025.manifest.json; do
           curl --fail --location --retry 12 --retry-all-errors --retry-delay 5 \
             "${PAGE_URL%/}/$asset" --output "$smoke_dir/$asset"
         done

@@ -248,10 +248,16 @@ export function analyzeScenario(
     ...options,
   });
   calculator.setInputs(scenario.inputs);
-  return {
-    results: calculator.evaluate(),
-    gradients: calculator.gradientVectors(),
-  };
+  const results = calculator.evaluate();
+  try {
+    return {
+      results,
+      gradients: calculator.gradientVectors(),
+      gradientError: null,
+    };
+  } catch (gradientError) {
+    return { results, gradients: null, gradientError };
+  }
 }
 
 export function sweepScenario(

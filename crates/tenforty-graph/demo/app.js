@@ -4,6 +4,7 @@ import {
   UnvalidatedJurisdictionError,
   isValidatedJurisdiction,
   loadBrowserContract,
+  loadVerifiedGraph,
 } from "./browser_contract.js";
 import {
   CURVE_INPUTS,
@@ -260,7 +261,13 @@ function curvePath(points, valueName, xScale, yScale) {
     .join(" ");
 }
 
-function renderCurve(points, results, gradient, inputName) {
+function renderCurve(
+  points,
+  results,
+  gradient,
+  inputName,
+  gradientError = null,
+) {
   const width = 680;
   const height = 320;
   const margin = { top: 22, right: 18, bottom: 40, left: 58 };
@@ -344,13 +351,16 @@ function renderCurve(points, results, gradient, inputName) {
   const tangentStart = Math.max(minimumInput, currentInput - tangentRadius);
   const tangentEnd = Math.min(maximumInput, currentInput + tangentRadius);
   const tangent = byId("curve-tangent");
-  tangent.hidden = gradient.total === null;
+  tangent.setAttribute(
+    "visibility",
+    gradient.total === null ? "hidden" : "visible",
+  );
   if (gradient.total === null) {
     const shortLabel = SENSITIVITY_INPUTS[inputName].shortLabel.toLowerCase();
     setText("curve-title", `as ${shortLabel} changes`);
     setText(
       "curve-summary",
-      `Modeled total tax as ${shortLabel} ranges from ${formatCurrency(minimumInput)} to ${formatCurrency(maximumInput)}. This return is at ${formatCurrency(currentInput)} with ${formatCurrency(currentTax)} of modeled total tax. ${contract.state_slopes.summary}`,
+      `Modeled total tax as ${shortLabel} ranges from ${formatCurrency(minimumInput)} to ${formatCurrency(maximumInput)}. This return is at ${formatCurrency(currentInput)} with ${formatCurrency(currentTax)} of modeled total tax. ${gradientError ? "The slope is unavailable for this return." : contract.state_slopes.summary}`,
     );
     return;
   }
@@ -444,39 +454,100 @@ function renderSensitivities(gradients) {
 
 function renderAnalysis(analysis, curvePoints, inputName) {
   const metadata = SENSITIVITY_INPUTS[inputName];
-  const gradient = analysis.gradients[inputName];
+  const unavailable = analysis.gradientError != null;
+  const gradient = unavailable
+    ? { federal: null, state: null, total: null }
+    : analysis.gradients[inputName];
   const jurisdiction = selectedJurisdiction();
   const withheld = gradient.total === null;
   setText("analysis-action", metadata.action);
   setText(
     "next-dollar-cents",
-    withheld ? "withheld" : (gradient.total * 100).toFixed(1),
+    unavailable
+      ? "unavailable"
+      : withheld
+        ? "withheld"
+        : (gradient.total * 100).toFixed(1),
   );
   byId("next-dollar-cents").classList.toggle("is-withheld", withheld);
   byId("next-dollar-unit").hidden = withheld;
-  setText("next-dollar-federal", formatCents(gradient.federal));
+  setText(
+    "next-dollar-federal",
+    unavailable ? "—" : formatCents(gradient.federal),
+  );
   setText(
     "next-dollar-state-label",
     scenario.jurisdiction === "US" ? "No state selected" : jurisdiction.name,
   );
   setText(
     "next-dollar-state",
-    withheld ? "withheld" : formatCents(gradient.state),
+    unavailable ? "—" : withheld ? "withheld" : formatCents(gradient.state),
   );
   setText(
     "next-dollar-total",
     withheld ? "—" : formatPercent(gradient.total * 100),
   );
-  setText(
-    "derivative-interpretation",
-    withheld
+  const slopeMessage = unavailable
+    ? analysis.gradientError.code === "resource_limit"
+      ? "Slope unavailable: the calculation limit was reached."
+      : analysis.gradientError.code === "division_by_zero"
+        ? "Slope unavailable: the calculation is undefined on the selected side."
+        : analysis.gradientError.code === "unresolved_side"
+          ? "Slope unavailable: the selected side could not be determined."
+          : analysis.gradientError.code === "unresolved_limit"
+            ? "Slope unavailable: the right-hand limit could not be determined."
+            : "Slope unavailable for this return."
+    : withheld
       ? contract.state_slopes.summary
       : metadata.reclassification
         ? "This reclassifies an existing ordinary-dividend dollar; it is not the cost of earning another dollar."
-        : "This is the composed right-hand effect at the current return—not your effective rate.",
+        : "This is the composed right-hand effect at the current return—not your effective rate.";
+  const scopeWithheld =
+    scenario.jurisdiction !== "US" && !contract.state_slopes.available;
+  setText(
+    "derivative-interpretation",
+    unavailable && scopeWithheld
+      ? `${slopeMessage} ${contract.state_slopes.summary}`
+      : slopeMessage,
   );
-  renderCurve(curvePoints, analysis.results, gradient, inputName);
-  renderSensitivities(analysis.gradients);
+  if (curvePoints === null) {
+    byId("tax-curve").setAttribute("visibility", "hidden");
+    for (const id of ["curve-total", "curve-federal", "curve-state"]) {
+      byId(id).setAttribute("d", "");
+    }
+    byId("curve-tangent").setAttribute("visibility", "hidden");
+    byId("curve-grid").replaceChildren();
+    byId("curve-labels").replaceChildren();
+    const curveMessage =
+      analysis.curveError?.code === "resource_limit"
+        ? "The tax curve is unavailable: the calculation limit was reached."
+        : analysis.curveError?.code === "division_by_zero"
+          ? "The tax curve is unavailable: the calculation is undefined for a sampled point."
+          : analysis.curveError?.code === "unresolved_side"
+            ? "The tax curve is unavailable: the selected side could not be determined."
+            : analysis.curveError?.code === "unresolved_limit"
+              ? "The tax curve is unavailable: the right-hand limit could not be determined."
+              : "The tax curve is unavailable for this return.";
+    setText("curve-summary", curveMessage);
+    setText("curve-error", curveMessage);
+    byId("curve-error").hidden = false;
+  } else {
+    byId("tax-curve").setAttribute("visibility", "visible");
+    byId("curve-error").hidden = true;
+    setText("curve-error", "");
+    renderCurve(
+      curvePoints,
+      analysis.results,
+      gradient,
+      inputName,
+      analysis.gradientError,
+    );
+  }
+  if (unavailable) {
+    byId("sensitivity-list").replaceChildren();
+  } else {
+    renderSensitivities(analysis.gradients);
+  }
   byId("analysis-lab").hidden = false;
   byId("analysis-lab").setAttribute("aria-busy", "false");
 }
@@ -562,16 +633,9 @@ function updateUnsupportedInputs(year, jurisdiction) {
 
 async function loadGraph(year) {
   if (!graphCache.has(year)) {
-    const graphPromise = (async () => {
-      const path = contract.graph.path_template.replace("{year}", String(year));
-      const response = await fetch(path);
-      if (!response.ok) {
-        throw new BrowserContractError(
-          `Failed to load the ${year} tax graph (${response.status})`,
-        );
-      }
-      return graphlib.Graph.fromJson(await response.text());
-    })();
+    const graphPromise = loadVerifiedGraph(contract, year).then((graph) =>
+      graphlib.Graph.fromJson(graph),
+    );
     graphCache.set(year, graphPromise);
   }
   return graphCache.get(year);
@@ -732,13 +796,20 @@ async function calculate() {
     const graph = await loadGraph(scenario.year);
     const startedAt = performance.now();
     const analysis = analyzeScenario(graphlib, graph, contract, scenario);
-    const curvePoints = sweepScenario(
-      graphlib,
-      graph,
-      contract,
-      scenario,
-      selectedCurveInput,
-    );
+    let curvePoints;
+    analysis.curveError = null;
+    try {
+      curvePoints = sweepScenario(
+        graphlib,
+        graph,
+        contract,
+        scenario,
+        selectedCurveInput,
+      );
+    } catch (curveError) {
+      analysis.curveError = curveError;
+      curvePoints = null;
+    }
     if (sequence !== calculationSequence) return;
     renderResults(analysis.results, performance.now() - startedAt);
     renderAnalysis(analysis, curvePoints, selectedCurveInput);
