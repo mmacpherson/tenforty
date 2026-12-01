@@ -102,3 +102,8 @@ exercises Maine worksheet ratios of exactly one half. The records distinguish
 the state precredit tax line from credits and Maryland local tax. MD 2025
 remains outside auto scope for Form 502CG (`tenforty-jusn`); NC MFS is
 unavailable because its spouse election is not representable (`tenforty-nbkr`).
+
+The NC [mixed wage/gain supplement](../derivations/nc-mixed-gain-status-2024-2025.md)
+adds jointly filing taxpayers, qualifying surviving spouses and heads of household.
+Together with the archived Single case it exercises ordinary mixed income in
+each filing status admitted on the natural graph surface.

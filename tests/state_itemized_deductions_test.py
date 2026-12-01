@@ -345,3 +345,33 @@ def test_me_ordinary_gain_by_filing_status(year, status, taxable, tax):
     runtime.set("us_1040_DeductionChoice", -1)
     assert runtime.eval("me_1040me_L22_me_taxable_income") == taxable
     assert runtime.eval("me_1040me_L24_me_bracket_tax") == tax
+
+
+@pytest.mark.parametrize(
+    ("year", "status", "dependents", "taxable", "tax"),
+    [
+        (2024, "Married/Joint", 0, 104_515, 4_703),
+        (2024, "Widow(er)", 1, 104_515, 4_703),
+        (2024, "Head_of_House", 1, 110_890, 4_990),
+        (2025, "Married/Joint", 0, 104_515, 4_442),
+        (2025, "Widow(er)", 1, 104_515, 4_442),
+        (2025, "Head_of_House", 1, 110_890, 4_713),
+    ],
+)
+def test_nc_ordinary_gain_by_filing_status(year, status, dependents, taxable, tax):
+    """Exercise ordinary mixed income under the admitted dependent statuses."""
+    # Independent derivation, Terra, 2026-11-30:
+    # docs/validation/derivations/nc-mixed-gain-status-2024-2025.md
+    result = evaluate_return(
+        year=year,
+        state="NC",
+        filing_status=status,
+        w2_income=100_000,
+        long_term_capital_gains=30_015,
+        num_dependents=dependents,
+        num_ctc_dependents=0,
+        standard_or_itemized="Standard",
+        backend="auto",
+    )
+    assert result.state_taxable_income == taxable
+    assert result.state_total_tax == tax
