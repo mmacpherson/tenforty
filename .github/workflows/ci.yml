@@ -34,18 +34,22 @@ env:
   UV_LOCKED: 1
 
 jobs:
-  # What a pull request runs follows from the files it changes, in three tiers:
-  # - packaging, the native backends, dependencies or CI (the Rust crates'
-  #   sources and Cargo files, ots/, the compiled OTS sources in
+  # What a pull request runs follows from the files it changes, in four tiers:
+  # - packaging, dependencies, the OTS C++ sources or CI (the crates' Cargo
+  #   files and build scripts, ots/, the compiled OTS sources in
   #   src/tenforty/otslib/, setup.py, pyproject.toml, uv.lock,
-  #   build_commands.py, MANIFEST.in, .github/workflows/; the browser demo's
-  #   generated data under crates/ is not a build input): Linux at the oldest and newest Python, macOS and
-  #   Windows at the newest, the newest dependencies, and wheels and sdists
-  #   built and installed on Linux, macOS and Windows;
-  # - Markdown only: one Linux validate at the newest Python, since tests read
-  #   the derivation records and tables under docs/;
-  # - anything else: Linux at the oldest and newest Python, the graph-only
-  #   install, the taxcalc adapter and the notebook check.
+  #   build_commands.py, MANIFEST.in, .github/workflows/): escalated, which
+  #   adds macOS, the newest dependencies, and wheels and sdists built and
+  #   installed on Linux, macOS and Windows;
+  # - the Rust sources under crates/ (src, tests, benches): code, which adds
+  #   Windows and a wheel built and installed on Linux and Windows. The Rust
+  #   is portable, so a second compiler and OS stand in for macOS, whose
+  #   runners queue longest; main runs macOS on every merge;
+  # - Markdown only: docs, one Linux validate at the newest Python, since
+  #   tests read the derivation records and tables under docs/;
+  # - anything else (the browser demo's generated data under crates/
+  #   included): routine, Linux at the oldest and newest Python, the
+  #   graph-only install, the taxcalc adapter and the notebook check.
   # main, release tags, the weekly schedule and dispatches run everything:
   # every Python on Linux and macOS, every wheel platform, every sdist mode,
   # and the release wheels.
@@ -72,7 +76,8 @@ jobs:
       run: |
         tier=full
         if [ "$EVENT" = pull_request ]; then
-          builds='^(crates/[^/]+/(src|tests|benches)/|crates/[^/]+/(Cargo\.toml|build\.rs)$|Cargo\.(toml|lock)$|ots/|src/tenforty/otslib/|setup\.py$|pyproject\.toml$|uv\.lock$|build_commands\.py$|MANIFEST\.in$|\.github/workflows/)'
+          builds='^(crates/[^/]+/(Cargo\.toml|build\.rs)$|Cargo\.(toml|lock)$|ots/|src/tenforty/otslib/|setup\.py$|pyproject\.toml$|uv\.lock$|build_commands\.py$|MANIFEST\.in$|\.github/workflows/)'
+          rust='^crates/[^/]+/(src|tests|benches)/'
           # --no-renames lists a renamed or deleted file's old path too. If
           # the diff fails, coverage stays full rather than reading as
           # "nothing changed".
@@ -81,12 +86,15 @@ jobs:
           elif changed=$(grep -E "$builds" <<<"$files"); then
             tier=escalated
             echo "escalated: build-related changes:"; echo "$changed"
+          elif changed=$(grep -E "$rust" <<<"$files"); then
+            tier=code
+            echo "code: Rust source changes:"; echo "$changed"
           elif [ -n "$files" ] && ! grep -qvE '\.md$' <<<"$files"; then
             tier=docs
             echo "docs: only Markdown changed"
           else
             tier=routine
-            echo "routine: no build-related changes"
+            echo "routine: no build-related or Rust source changes"
           fi
         fi
         # Windows builds graph only (OTS crashes there; see
@@ -110,6 +118,12 @@ jobs:
               {"os": "macos-latest", "python-version": "3.15"},
               {"os": "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]'
             wheel_os='["ubuntu-latest", "macos-latest", "windows-latest"]' ;;
+          code)
+            validate='[
+              {"os": "ubuntu-latest", "python-version": "3.10"},
+              {"os": "ubuntu-latest", "python-version": "3.15"},
+              {"os": "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]'
+            wheel_os='["ubuntu-latest", "windows-latest"]' ;;
           routine)
             validate='[
               {"os": "ubuntu-latest", "python-version": "3.10"},
@@ -232,8 +246,8 @@ jobs:
 
   # Installs the built wheel (not an editable build) and checks both native
   # backends load from it, on the newest Python: on every platform a wheel
-  # ships for in a full run, and on Linux, macOS and Windows when a pull
-  # request touches packaging.
+  # ships for in a full run, on Linux, macOS and Windows when a pull request
+  # touches packaging, and on Linux and Windows when it changes Rust sources.
   wheel-install:
     name: installed wheel, Python 3.15 (${{ matrix.os }})
     needs: scope
@@ -625,12 +639,13 @@ jobs:
         jq -e --arg tier "$TIER" '
           ($tier == "full") as $full
           | ($tier == "full" or $tier == "escalated") as $build
+          | ($tier == "full" or $tier == "escalated" or $tier == "code") as $wheel
           | ($tier != "docs") as $code
           | {scope: true, validate: true, "validate-graph-only": $code,
-             "latest-deps": $build, "wheel-install": $build, "sdist-install": $build,
+             "latest-deps": $build, "wheel-install": $wheel, "sdist-install": $build,
              "taxcalc-adapter": $code, notebooks: $code,
              "build-wheels": $full, "build-sdist": $full} as $enabled
-          | ($tier | IN("full", "escalated", "routine", "docs"))
+          | ($tier | IN("full", "escalated", "code", "routine", "docs"))
             and (keys == ($enabled | keys))
             and all(to_entries[]; .value.result == (if $enabled[.key] then "success" else "skipped" end))
         ' <<<"$RESULTS" >/dev/null
