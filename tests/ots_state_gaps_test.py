@@ -18,6 +18,7 @@ from tenforty import (
     FederalItemized,
     UnsupportedInputError,
     UnsupportedReturnError,
+    core,
     ots_state_gaps,
     routing,
 )
@@ -62,6 +63,12 @@ GAP_CASES = [
 ]
 
 
+def _refused_for_schedule_se_first(gap, year) -> bool:
+    """Whether the nt4h refusal (SE income, OTS 2018-2023) precedes this gap."""
+    name_years = core._OTS_REFUSED_INCOMPLETE_YEARS.get(gap.name)
+    return name_years is not None and year in name_years[0]
+
+
 def _base(gap) -> dict:
     return JOINT if gap.name == "spouse_65_or_older" else SINGLE
 
@@ -85,10 +92,13 @@ def test_every_gap_names_a_bead_and_a_form_line():
 
 @pytest.mark.parametrize("state", ["MA"])
 def test_qualified_dividends_alone_are_refused_as_ordinary_dividends(state):
-    """Qualified dividends lift ordinary_dividends, which the MA gap refuses."""
+    """Qualified dividends lift ordinary_dividends, which MA 2023 still refuses.
+
+    MA 2024 and 2025 map interest and dividends (tenforty-r91.14); 2023 does not.
+    """
     with pytest.raises(UnsupportedInputError, match="ordinary_dividends="):
         tenforty.evaluate_return(
-            year=2025, state=state, qualified_dividends=5_000.0, **SINGLE
+            year=2023, state=state, qualified_dividends=5_000.0, **SINGLE
         )
 
 
@@ -116,6 +126,10 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         assert refusal.value.details["input"] == gap.name
         return
     message = str(refusal.value)
+    if _refused_for_schedule_se_first(gap, year):
+        assert "tenforty-nt4h" in message
+        assert f"{gap.name}=" in message
+        return
     assert f"{gap.name}=" in message
     assert f"for {_state(gap)} on OTS ({gap.form_id} {year})" in message
     assert gap.bead in message
@@ -209,6 +223,7 @@ def test_each_gap_still_drops_its_input(monkeypatch, gap, year):
     fix is done.
     """
     monkeypatch.setattr(ots_state_gaps, "OTS_STATE_INPUT_GAPS", ())
+    monkeypatch.setattr(core, "_OTS_REFUSED_INCOMPLETE_YEARS", {})
     before_call = dict(_base(gap))
     after_call = _with(gap, NONZERO[gap.name])
     if gap.name == "state_and_local_taxes":
