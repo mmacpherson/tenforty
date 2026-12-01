@@ -271,3 +271,17 @@ def test_public_backend_invariant_refuses_bool_for_numeric_operands(value, fact)
         graph.GraphBackend().evaluate(inputs)
     assert failure.value.code == "fact_value_domain"
     assert failure.value.identifier == node
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "output", ["state_adjusted_gross_income", "state_taxable_income", "state_total_tax"]
+)
+def test_ms_raw_joint_columns_are_disclosed_as_limited(year, output):
+    """Raw lazy reads do not enforce the public two-column requirement."""
+    assert limitation_reasons(year, "MS", "Married/Joint", "Raw", output) == (
+        "state_facts.MS.taxpayer_adjusted_gross_income",
+        "state_facts.MS.spouse_adjusted_gross_income",
+    )
+    assert limitation_reasons(year, "MS", "Married/Joint", "Python", output) == ()
+    assert limitation_reasons(year, "MS", "Single", "Raw", output) == ()

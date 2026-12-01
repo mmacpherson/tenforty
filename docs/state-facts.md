@@ -187,6 +187,12 @@ Raw prepared-AGI callers can supply `UsePreparedAGI` and
 `PreparedHouseholdAGI` with `SpouseAGI` for direct form-entry rounding checks.
 Those graph controls do not replace or default a missing natural MS fact.
 
+The raw runtime enforces `Required` when an expression reads the fact. Its
+prepared Mississippi path can bypass the actual AGI columns, so the manifest
+marks joint raw outputs as limited by both AGI facts. The public Python surface
+requires both columns before evaluation. Use that surface for the validated
+joint-return contract.
+
 ## Rules
 
 - **Models.** Models are frozen and strict. Booleans are not coerced from `1`

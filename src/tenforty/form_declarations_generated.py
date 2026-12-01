@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "588b0fad4a5e647666a6396fdd0dc8fb80ffd8271cd140c6cf6024276219f431",
+    "manifest_sha256": "6b96fda8d1e0f4cbdd0460200ad9e31a322225f93cda18e4902677ed962b7e80",
     "forms": {
       "MD": {
         "form": "md_502",
@@ -132,8 +132,7 @@ DECLARATIONS_BY_YEAR = {
             ],
             "source": "Mississippi Form 80-105 page 2 and Form 80-100 instructions pp. 5-7, 2024 and 2025; docs/validation/derivations/ms-pr447-review-independent.md",
             "surfaces": [
-              "Python",
-              "Raw"
+              "Python"
             ],
             "unit": "Dollars",
             "whole_dollars": true
@@ -151,8 +150,7 @@ DECLARATIONS_BY_YEAR = {
             ],
             "source": "Mississippi Form 80-105 page 2 and Form 80-100 instructions pp. 5-7, 2024 and 2025; docs/validation/derivations/ms-pr447-review-independent.md",
             "surfaces": [
-              "Python",
-              "Raw"
+              "Python"
             ],
             "unit": "Dollars",
             "whole_dollars": true
@@ -241,7 +239,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "a85f3ba9a3d05e3f2473242255c38bffc5e216dc90784802f8f4fbb5593af21c",
+    "manifest_sha256": "fa126ad766afbda932d56a9a7e123532f726c49f147eb805793f27e45f8daa57",
     "forms": {
       "MD": {
         "form": "md_502",
@@ -365,8 +363,7 @@ DECLARATIONS_BY_YEAR = {
             ],
             "source": "Mississippi Form 80-105 page 2 and Form 80-100 instructions pp. 5-7, 2024 and 2025; docs/validation/derivations/ms-pr447-review-independent.md",
             "surfaces": [
-              "Python",
-              "Raw"
+              "Python"
             ],
             "unit": "Dollars",
             "whole_dollars": true
@@ -384,8 +381,7 @@ DECLARATIONS_BY_YEAR = {
             ],
             "source": "Mississippi Form 80-105 page 2 and Form 80-100 instructions pp. 5-7, 2024 and 2025; docs/validation/derivations/ms-pr447-review-independent.md",
             "surfaces": [
-              "Python",
-              "Raw"
+              "Python"
             ],
             "unit": "Dollars",
             "whole_dollars": true

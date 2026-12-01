@@ -8,6 +8,7 @@ module TenForty.DSL
     rawFactWithPolicies,
     stateFact,
     declare,
+    stateFactFor,
     rawFact,
     stub,
     rejects,
@@ -131,8 +132,11 @@ factFor unit lid name concept statuses surfaces desc =
   declareFact unit lid name desc (Bound concept) surfaces (map (,ZeroIfAbsent) statuses) False ""
 
 stateFact :: FactUnit u -> LineId -> Text -> Text -> [(FilingStatus, Absence)] -> Bool -> Text -> FormBuilder (Expr u)
-stateFact unit lid field desc =
-  declareFact unit lid field desc (StateFact field) [Python, Raw]
+stateFact = stateFactFor [Python, Raw]
+
+stateFactFor :: [Surface] -> FactUnit u -> LineId -> Text -> Text -> [(FilingStatus, Absence)] -> Bool -> Text -> FormBuilder (Expr u)
+stateFactFor surfaces unit lid field desc =
+  declareFact unit lid field desc (StateFact field) surfaces
 
 rawFact :: FactUnit u -> LineId -> Text -> Text -> FormBuilder (Expr u)
 rawFact unit lid name =
