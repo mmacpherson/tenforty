@@ -375,3 +375,19 @@ def test_nc_ordinary_gain_by_filing_status(year, status, dependents, taxable, ta
     )
     assert result.state_taxable_income == taxable
     assert result.state_total_tax == tax
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("value", [-1, 1.5])
+def test_nc_raw_child_count_rejects_non_counts(year, value):
+    """The declared count admits nonnegative integers and preserves them on a refusal."""
+    from tenforty.graphlib import FilingStatus, ResolvedRuntime
+
+    node = "nc_d400_QualifyingChildren"
+    runtime = ResolvedRuntime(year, FilingStatus.married_joint())
+    runtime.set(node, 1)
+    with pytest.raises(UnsupportedInputError, match="nonnegative integer") as failure:
+        runtime.set(node, value)
+    assert failure.value.code == "fact_value_domain"
+    assert failure.value.identifier == node
+    assert runtime.eval(node) == 1

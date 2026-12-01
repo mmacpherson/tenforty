@@ -154,7 +154,8 @@ represent the spouse's NC election and federal standard eligibility
 (`tenforty-nbkr`). Prepared amounts are held fixed during derivatives and solves.
 The browser cannot enter these facts and refuses requests that require one.
 Raw graph runtimes accept prepared form-line inputs directly, with omission
-defaulting to zero. The expense-based checks are part of the public request
+defaulting to zero. NC's raw `nc_d400_QualifyingChildren` is a typed count.
+Fractional and negative values fail at assignment. The expense-based checks are part of the public request
 contract.
 
 
