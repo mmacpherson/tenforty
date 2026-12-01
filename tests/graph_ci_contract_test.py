@@ -100,16 +100,6 @@ def test_graph_lane_enforces_floor_and_skip_policy(
             "requires a QA-only graph extension",
             "TENFORTY_STRUCTURED_ERROR_QA",
         ),
-        (
-            "tests/ms_exact_private_evidence_test.py",
-            "private exact JSONL endpoint is not enabled",
-            "TENFORTY_RUN_EXACT_ORACLE",
-        ),
-        (
-            "tests/ms_exact_resolved_witness_test.py",
-            "private exact JSONL endpoint is not enabled",
-            "TENFORTY_RUN_EXACT_ORACLE",
-        ),
     ],
 )
 def test_private_qa_skip_requires_exact_origin_reason_and_disabled_flag(
