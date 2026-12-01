@@ -98,3 +98,5 @@ def test_accepted_candidate_replays_nontrivial_ms_require_on_shared_meter(qa):
     with pytest.raises(GraphResourceError) as exhausted:
         qa(10.0, qa_work=answer["work_before_replay_require"], **args)
     assert exhausted.value.stage == "replay"
+    assert exhausted.value.identifier == "ms_head_of_family_dependent"
+    assert exhausted.value.node is None
