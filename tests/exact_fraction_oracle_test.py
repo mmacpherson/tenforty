@@ -1,0 +1,704 @@
+"""Internal exact lane against an independent Fraction/interval oracle.
+
+Run with TENFORTY_RUN_EXACT_ORACLE=1 after the Rust test-only JSONL endpoint
+is present. This does not test .5 gradients or .6 public adapters/solver.
+"""
+
+import copy
+import json
+import os
+import random
+from pathlib import Path
+
+import pytest
+
+from .fixtures.fraction_oracle import (
+    OracleError,
+    decode_ratio,
+    encode_ratio,
+    evaluate,
+    shortest_decimal,
+)
+from .fixtures.fraction_oracle_protocol import invoke
+
+CORPUS = json.loads((Path(__file__).parent / "fixtures/op-corpus/v2.json").read_text())
+pytestmark = pytest.mark.skipif(
+    os.environ.get("TENFORTY_RUN_EXACT_ORACLE") != "1",
+    reason="set TENFORTY_RUN_EXACT_ORACLE=1 to run the internal Rust JSONL test endpoint",
+)
+
+
+def _graph(graph):
+    graph = copy.deepcopy(graph)
+    graph.setdefault("meta", {})["schema_version"] = 2
+    return graph
+
+
+def _sets(entries):
+    bits = {
+        "NaN": "7ff8000000000000",
+        "inf": "7ff0000000000000",
+        "-inf": "fff0000000000000",
+    }
+    return [
+        {"name": item["name"], "f64_bits": bits[item["nonfinite"]]}
+        if "nonfinite" in item
+        else {"name": item["name"], "exact": item["value"]}
+        for item in entries
+    ]
+
+
+def _requests():
+    return [
+        {
+            "id": case["id"],
+            "action": "eval",
+            "graph": _graph(case["graph"]),
+            "filing_status": case["status"],
+            "sets": _sets(case["sets"]),
+            "output": case["graph"]["outputs"][0],
+            "trace": True,
+        }
+        for case in CORPUS["cases"]
+    ]
+
+
+def test_all_corpus_values_errors_and_lazy_cache_against_fraction(tmp_path):
+    """Execute all 95 named value/error cases; leave derivative entries to .5."""
+    responses = invoke(_requests(), tmp_path)
+    for case in CORPUS["cases"]:
+        ident, expected, actual = case["id"], case["expected"], responses[case["id"]]
+        if "error" in expected:
+            with pytest.raises(OracleError) as reference:
+                evaluate(case["graph"], case["status"], case["sets"])
+            assert not actual["ok"], (ident, actual)
+            for key in ("stage", "kind", "node", "name"):
+                if key in expected["error"]:
+                    assert actual.get(key) == expected["error"][key], (
+                        ident,
+                        key,
+                        actual,
+                    )
+                    assert getattr(reference.value, key) == expected["error"][key]
+        else:
+            reference = evaluate(case["graph"], case["status"], case["sets"])
+            expected_value = decode_ratio(expected["value"]["value"])
+            assert reference.value == expected_value, ident
+            assert actual["ok"], (ident, actual)
+            assert actual["value"] == encode_ratio(expected_value), (ident, actual)
+            forbidden = set(expected.get("uncached_after_value", []))
+            assert not forbidden.intersection(actual["cache"]), (ident, actual)
+            assert not forbidden.intersection(actual["requests"]), (ident, actual)
+
+
+def test_binary64_ingress_uses_independent_shortest_decimal(tmp_path):
+    """Compare exact ratios for fixed bit patterns, including a decimal tie."""
+    patterns = [
+        "0000000000000000",
+        "8000000000000000",
+        "3fb9999999999999",
+        "3fb999999999999a",
+        "3fb999999999999b",
+        "3fd3333333333334",
+        "426d1a94a2000100",
+        "0000000000000001",
+        "8000000000000001",
+        "000fffffffffffff",
+        "0010000000000000",
+        "7fefffffffffffff",
+    ]
+    rng = random.Random(0x5948554E)
+    while len(patterns) < 268:
+        bits = rng.getrandbits(64)
+        if (bits >> 52) & 0x7FF != 0x7FF:
+            candidate = f"{bits:016x}"
+            if candidate not in patterns:
+                patterns.append(candidate)
+    requests = [
+        {"id": bits, "action": "convert_f64", "f64_bits": bits} for bits in patterns
+    ]
+    responses = invoke(requests, tmp_path)
+    for bits in patterns:
+        assert responses[bits]["ok"], (bits, responses[bits])
+        assert responses[bits]["value"] == encode_ratio(shortest_decimal(bits)), bits
+
+
+def test_canonical_graph_serialization_keeps_exact_source_ratios(tmp_path):
+    """Graph serialization normalizes exact values without a binary64 detour."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": {
+                "id": 0,
+                "name": "rate",
+                "op": {"type": "literal", "value": {"n": "11", "d": "250"}},
+            },
+            "1": {
+                "id": 1,
+                "name": "third",
+                "op": {"type": "literal", "value": {"n": "2", "d": "6"}},
+            },
+            "2": {
+                "id": 2,
+                "name": "zero",
+                "op": {"type": "literal", "value": {"n": "0", "d": "9"}},
+            },
+        },
+        "inputs": [],
+        "outputs": [0, 1, 2],
+    }
+    graph["nodes"]["3"] = {
+        "id": 3,
+        "name": "unbounded",
+        "op": {"type": "bracket_tax", "table": "rates", "income": 1},
+    }
+    graph["outputs"].append(3)
+    statuses = (
+        "single",
+        "married_joint",
+        "married_separate",
+        "head_of_household",
+        "qualifying_widow",
+    )
+    graph["tables"] = {
+        "rates": {
+            "brackets": {
+                status: [{"threshold": None, "rate": {"n": "11", "d": "250"}}]
+                for status in statuses
+            }
+        }
+    }
+    response = invoke(
+        [{"id": "graph", "action": "roundtrip_graph", "graph": graph}], tmp_path
+    )["graph"]
+    assert response["ok"], response
+    nodes = response["graph"]["nodes"]
+    assert nodes["0"]["op"]["value"] == {"n": "11", "d": "250"}
+    assert nodes["1"]["op"]["value"] == {"n": "1", "d": "3"}
+    assert nodes["2"]["op"]["value"] == {"n": "0", "d": "1"}
+    for status in statuses:
+        bracket = response["graph"]["tables"]["rates"]["brackets"][status][0]
+        assert bracket["threshold"] is None
+        assert bracket["rate"] == {"n": "11", "d": "250"}
+
+
+def _wire(value):
+    return {"n": str(value), "d": "1"}
+
+
+def _literal(node_id, value):
+    return {
+        "id": node_id,
+        "name": f"n{node_id}",
+        "op": {"type": "literal", "value": _wire(value)},
+    }
+
+
+def test_limits_are_structured_and_inactive_work_is_not_requested(tmp_path):
+    """Load, set, eval and active intermediate limits name the relevant node."""
+    input_graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {"0": {"id": 0, "name": "x", "op": {"type": "input"}}},
+        "inputs": [0],
+        "outputs": [0],
+    }
+    literal_graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {"0": _literal(0, 256)},
+        "inputs": [],
+        "outputs": [0],
+    }
+    branch_graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": {"id": 0, "name": "x", "op": {"type": "input"}},
+            "1": _literal(1, 255),
+            "2": {"id": 2, "name": "big", "op": {"type": "mul", "left": 1, "right": 1}},
+            "3": _literal(3, 7),
+            "4": {
+                "id": 4,
+                "name": "out",
+                "op": {"type": "if_positive", "cond": 0, "then": 2, "otherwise": 3},
+            },
+        },
+        "inputs": [0],
+        "outputs": [4],
+    }
+
+    def request(ident, graph, *, sets=(), limits=None, output=0):
+        return {
+            "id": ident,
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": list(sets),
+            "output": output,
+            "trace": True,
+            "limits": limits or {},
+        }
+
+    request_data = [
+        request("load", literal_graph, limits={"value_bits": 8}),
+        request(
+            "set",
+            input_graph,
+            sets=[{"name": "x", "exact": _wire(1)}],
+            limits={"set_work": 0},
+        ),
+        request("eval", input_graph, limits={"eval_work": 0}),
+        request(
+            "inactive",
+            branch_graph,
+            sets=[{"name": "x", "exact": _wire(0)}],
+            limits={"intermediate_bits": 8},
+            output=4,
+        ),
+        request(
+            "active",
+            branch_graph,
+            sets=[{"name": "x", "exact": _wire(1)}],
+            limits={"intermediate_bits": 8},
+            output=4,
+        ),
+        request(
+            "retry",
+            branch_graph,
+            sets=[{"name": "x", "exact": _wire(1)}],
+            limits={"intermediate_bits": 32},
+            output=4,
+        ),
+    ]
+    responses = invoke(request_data, tmp_path)
+    for ident, stage, node in (
+        ("load", "load", 0),
+        ("set", "set", 0),
+        ("eval", "eval", 0),
+        ("active", "eval", 2),
+    ):
+        result = responses[ident]
+        assert (
+            not result["ok"]
+            and result["stage"] == stage
+            and result["kind"] == "resource_limit"
+            and result["node"] == node
+        ), (ident, result)
+    assert responses["inactive"]["ok"] and responses["inactive"]["value"] == _wire(7)
+    assert 2 not in responses["inactive"]["requests"]
+    assert responses["retry"]["ok"] and responses["retry"]["value"] == _wire(255 * 255)
+
+
+def test_float_and_exact_inputs_select_correct_tenth_threshold_branch(tmp_path):
+    """Decimal-facing binary64 inputs and explicit dyadics keep their meanings."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": {"id": 0, "name": "x", "op": {"type": "input"}},
+            "1": {
+                "id": 1,
+                "name": "tenth",
+                "op": {"type": "literal", "value": {"n": "1", "d": "10"}},
+            },
+            "2": {
+                "id": 2,
+                "name": "difference",
+                "op": {"type": "sub", "left": 0, "right": 1},
+            },
+            "3": _literal(3, 1),
+            "4": _literal(4, 0),
+            "5": {
+                "id": 5,
+                "name": "out",
+                "op": {"type": "if_positive", "cond": 2, "then": 3, "otherwise": 4},
+            },
+        },
+        "inputs": [0],
+        "outputs": [5],
+    }
+    assignments = [
+        ("below", {"f64_bits": "3fb9999999999999"}, 0),
+        ("center", {"f64_bits": "3fb999999999999a"}, 0),
+        ("above", {"f64_bits": "3fb999999999999b"}, 1),
+        (
+            "binary-dyadic",
+            {"exact": {"n": "3602879701896397", "d": "36028797018963968"}},
+            1,
+        ),
+        ("exact-below", {"exact": {"n": str(10**29 - 1), "d": str(10**30)}}, 0),
+        ("exact-above", {"exact": {"n": str(10**29 + 1), "d": str(10**30)}}, 1),
+    ]
+    requests = [
+        {
+            "id": ident,
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", **assignment}],
+            "output": 5,
+            "trace": True,
+        }
+        for ident, assignment, _ in assignments
+    ]
+    responses = invoke(requests, tmp_path)
+    for ident, _, expected in assignments:
+        assert responses[ident]["ok"] and responses[ident]["value"] == _wire(
+            expected
+        ), (ident, responses[ident])
+
+
+def test_signed_floor_and_round_boundaries_are_exact(tmp_path):
+    """Floor and floor(x + 1/2) use rational comparisons around signed ties."""
+    from fractions import Fraction
+
+    values = [
+        Fraction(-3, 2),
+        Fraction(-1),
+        Fraction(-1, 2),
+        Fraction(0),
+        Fraction(1, 2),
+        Fraction(3, 2),
+    ]
+    values += [
+        Fraction(-1, 2) - Fraction(1, 10**20),
+        Fraction(-1, 2) + Fraction(1, 10**20),
+        Fraction(1, 2) - Fraction(1, 10**20),
+        Fraction(1, 2) + Fraction(1, 10**20),
+    ]
+    requests, expectations = [], {}
+    for index, value in enumerate(values):
+        for mode in ("floor", "round"):
+            ident = f"{index}-{mode}"
+            graph = {
+                "meta": {"schema_version": 2},
+                "nodes": {
+                    "0": {"id": 0, "name": "x", "op": {"type": "input"}},
+                    "1": {
+                        "id": 1,
+                        "name": "out",
+                        "op": {
+                            "type": "tax_table_quantize",
+                            "arg": 0,
+                            "step": _wire(1),
+                            "output_offset": _wire(0),
+                            "mode": mode,
+                        },
+                    },
+                },
+                "inputs": [0],
+                "outputs": [1],
+            }
+            requests.append(
+                {
+                    "id": ident,
+                    "action": "eval",
+                    "graph": graph,
+                    "filing_status": "single",
+                    "sets": [{"name": "x", "exact": encode_ratio(value)}],
+                    "output": 1,
+                }
+            )
+            expectations[ident] = (
+                value + (Fraction(1, 2) if mode == "round" else 0)
+            ).__floor__()
+    responses = invoke(requests, tmp_path)
+    for ident, expected in expectations.items():
+        assert responses[ident]["ok"] and responses[ident]["value"] == _wire(
+            expected
+        ), (ident, responses[ident])
+
+
+def test_load_size_checks_precede_normalization_and_comparisons_are_metered(tmp_path):
+    """Reduced results cannot hide oversized wire values or cross-products."""
+    raw_graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": {
+                "id": 0,
+                "name": "raw",
+                "op": {"type": "literal", "value": {"n": "256", "d": "256"}},
+            }
+        },
+        "inputs": [],
+        "outputs": [0],
+    }
+    graph_bytes = copy.deepcopy(raw_graph)
+    graph_bytes["nodes"]["0"]["op"]["value"] = _wire(1)
+    comparison = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": _literal(0, 255),
+            "1": {
+                "id": 1,
+                "name": "fraction",
+                "op": {"type": "literal", "value": {"n": "1", "d": "255"}},
+            },
+            "2": {"id": 2, "name": "out", "op": {"type": "max", "left": 0, "right": 1}},
+        },
+        "inputs": [],
+        "outputs": [2],
+    }
+    requests = [
+        {
+            "id": "raw",
+            "action": "eval",
+            "graph": raw_graph,
+            "filing_status": "single",
+            "sets": [],
+            "output": 0,
+            "limits": {"value_bits": 8},
+        },
+        {
+            "id": "raw-ok",
+            "action": "eval",
+            "graph": raw_graph,
+            "filing_status": "single",
+            "sets": [],
+            "output": 0,
+            "limits": {"value_bits": 9},
+        },
+        {
+            "id": "bytes",
+            "action": "eval",
+            "graph": graph_bytes,
+            "filing_status": "single",
+            "sets": [],
+            "output": 0,
+            "limits": {"graph_bytes": 1},
+        },
+        {
+            "id": "comparison",
+            "action": "eval",
+            "graph": comparison,
+            "filing_status": "single",
+            "sets": [],
+            "output": 2,
+            "limits": {"intermediate_bits": 8},
+        },
+        {
+            "id": "comparison-ok",
+            "action": "eval",
+            "graph": comparison,
+            "filing_status": "single",
+            "sets": [],
+            "output": 2,
+            "limits": {"intermediate_bits": 32},
+        },
+    ]
+    results = invoke(requests, tmp_path)
+    for ident, stage, node in (
+        ("raw", "load", 0),
+        ("bytes", "load", None),
+        ("comparison", "eval", 2),
+    ):
+        result = results[ident]
+        assert (
+            not result["ok"]
+            and result["stage"] == stage
+            and result["kind"] == "resource_limit"
+            and result.get("node") == node
+        ), (ident, result)
+    assert results["raw-ok"]["ok"] and results["raw-ok"]["value"] == _wire(1)
+    assert results["comparison-ok"]["ok"] and results["comparison-ok"][
+        "value"
+    ] == _wire(255)
+
+
+def test_float_ingress_expands_finite_extremes_with_default_budget(tmp_path):
+    """Default exact input limits admit extreme finite binary64 decimals."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {"0": {"id": 0, "name": "x", "op": {"type": "input"}}},
+        "inputs": [0],
+        "outputs": [0],
+    }
+    patterns = [
+        "0000000000000001",
+        "8000000000000001",
+        "01a56e1fc2f8f359",
+        "7e37e43c8800759c",
+        "7fefffffffffffff",
+    ]
+    requests = [
+        {
+            "id": bits,
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "f64_bits": bits}],
+            "output": 0,
+        }
+        for bits in patterns
+    ]
+    requests.append(
+        {
+            "id": "tight",
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "f64_bits": "01a56e1fc2f8f359"}],
+            "output": 0,
+            "limits": {"value_bits": 64},
+        }
+    )
+    responses = invoke(requests, tmp_path)
+    for bits in patterns:
+        assert responses[bits]["ok"] and responses[bits]["value"] == encode_ratio(
+            shortest_decimal(bits)
+        ), (bits, responses[bits])
+    assert (
+        not responses["tight"]["ok"]
+        and responses["tight"]["stage"] == "set"
+        and responses["tight"]["kind"] == "resource_limit"
+        and responses["tight"]["node"] == 0
+    )
+
+
+def test_eval_work_exact_boundary_counts_requests_and_addition(tmp_path):
+    """Three requests plus the documented charge for adding 1/1 consume 131."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {
+            "0": _literal(0, 1),
+            "1": _literal(1, 1),
+            "2": {"id": 2, "name": "sum", "op": {"type": "add", "left": 0, "right": 1}},
+        },
+        "inputs": [],
+        "outputs": [2],
+    }
+    # Three resolver requests; predicted add width B=3, L=ceil(B/64)=1.
+    # Cost is 3 + 8*(B+1)*(L+1)^2 = 131 units under the provisional policy.
+    required = 3 + 8 * (3 + 1) * (1 + 1) ** 2
+    requests = [
+        {
+            "id": ident,
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [],
+            "output": 2,
+            "trace": True,
+            "limits": {"eval_work": budget},
+        }
+        for ident, budget in (("enough", required), ("short", required - 1))
+    ]
+    result = invoke(requests, tmp_path)
+    assert result["enough"]["ok"] and result["enough"]["value"] == _wire(2)
+    assert result["enough"]["work"] == required
+    assert (
+        not result["short"]["ok"]
+        and result["short"]["stage"] == "eval"
+        and result["short"]["kind"] == "resource_limit"
+        and result["short"]["node"] == 2
+    )
+
+
+def test_negative_zero_wire_is_invalid_but_negative_float_zero_is_canonical(tmp_path):
+    """Schema wire syntax rejects -0; finite binary64 ingress normalizes it."""
+    graph = {
+        "meta": {"schema_version": 2},
+        "nodes": {"0": {"id": 0, "name": "x", "op": {"type": "input"}}},
+        "inputs": [0],
+        "outputs": [0],
+    }
+    invalid_graph = copy.deepcopy(graph)
+    invalid_graph["nodes"]["0"] = {
+        "id": 0,
+        "name": "x",
+        "op": {"type": "literal", "value": {"n": "-0", "d": "1"}},
+    }
+    requests = [
+        {
+            "id": "literal",
+            "action": "eval",
+            "graph": invalid_graph,
+            "filing_status": "single",
+            "sets": [],
+            "output": 0,
+        },
+        {
+            "id": "setter",
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "exact": {"n": "-0", "d": "1"}}],
+            "output": 0,
+        },
+        {
+            "id": "negative-float-zero",
+            "action": "eval",
+            "graph": graph,
+            "filing_status": "single",
+            "sets": [{"name": "x", "f64_bits": "8000000000000000"}],
+            "output": 0,
+        },
+    ]
+    result = invoke(requests, tmp_path)
+    for ident, stage in (("literal", "load"), ("setter", "set")):
+        assert (
+            not result[ident]["ok"]
+            and result[ident]["stage"] == stage
+            and result[ident]["kind"] == "invalid_scalar"
+            and result[ident]["node"] == 0
+        ), (ident, result[ident])
+    assert result["setter"]["name"] == "x"
+    assert result["negative-float-zero"]["ok"] and result["negative-float-zero"][
+        "value"
+    ] == _wire(0)
+
+
+def test_exact_to_f64_bits_matches_independent_midpoint_oracle(tmp_path):
+    """Internal output helper follows nearest-even without public API claims."""
+    from fractions import Fraction
+
+    from .fixtures.fraction_oracle import nearest_binary64_bits
+
+    normal_midpoint = Fraction(1) + Fraction(1, 2**53)
+    upper_midpoint = Fraction(1) + Fraction(3, 2**53)
+    epsilon = Fraction(1, 2**120)
+    subnormal_midpoint = Fraction(1, 2**1075)
+    normal_boundary = Fraction(2**53 - 1, 2**1075)
+    overflow_midpoint = Fraction(2**1024 - 2**970)
+    values = [
+        Fraction(0),
+        normal_midpoint - epsilon,
+        normal_midpoint,
+        normal_midpoint + epsilon,
+        upper_midpoint,
+        -normal_midpoint,
+        subnormal_midpoint - Fraction(1, 2**1100),
+        subnormal_midpoint,
+        subnormal_midpoint + Fraction(1, 2**1100),
+        -subnormal_midpoint,
+        Fraction(3, 2**1075),
+        normal_boundary - Fraction(1, 2**1100),
+        normal_boundary,
+        normal_boundary + Fraction(1, 2**1100),
+        Fraction(2**1024 - 2**971),
+        overflow_midpoint - 1,
+    ]
+    requests = [
+        {"id": str(i), "action": "exact_to_f64_bits", "exact": encode_ratio(value)}
+        for i, value in enumerate(values)
+    ]
+    requests += [
+        {
+            "id": "overflow",
+            "action": "exact_to_f64_bits",
+            "exact": encode_ratio(overflow_midpoint),
+        },
+        {
+            "id": "negative-overflow",
+            "action": "exact_to_f64_bits",
+            "exact": encode_ratio(-overflow_midpoint),
+        },
+    ]
+    result = invoke(requests, tmp_path)
+    for i, value in enumerate(values):
+        assert result[str(i)]["ok"] and result[str(i)][
+            "f64_bits"
+        ] == nearest_binary64_bits(value), (i, result[str(i)])
+    for ident in ("overflow", "negative-overflow"):
+        assert (
+            not result[ident]["ok"]
+            and result[ident]["stage"] == "output"
+            and result[ident]["kind"] == "float_overflow"
+        ), result[ident]

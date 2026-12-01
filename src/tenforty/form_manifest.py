@@ -7,6 +7,8 @@ import json
 from functools import cache
 from pathlib import Path
 
+from .form_declarations_generated import DECLARATIONS_BY_YEAR
+
 FORMS_DIR = Path(__file__).with_name("forms")
 MANIFEST_VERSION = 1
 GRAPH_SCHEMA_VERSION = 2
@@ -17,9 +19,15 @@ INTEGER_SAFE_BOUND = 2**53
 def verify_graph_artifact(directory: Path, year: int) -> tuple[str, dict]:
     """Read exactly the graph bytes identified by the matching manifest."""
     graph_path = directory / f"us_tax_graph_{year}.json"
-    graph = graph_path.read_bytes()
     try:
-        manifest = json.loads(graph_path.with_suffix(".manifest.json").read_bytes())
+        graph = graph_path.read_bytes()
+        manifest_bytes = graph_path.with_suffix(".manifest.json").read_bytes()
+        if (
+            hashlib.sha256(manifest_bytes).hexdigest()
+            != DECLARATIONS_BY_YEAR[year]["manifest_sha256"]
+        ):
+            raise ValueError("manifest bytes do not match generated declarations")
+        manifest = json.loads(manifest_bytes)
         identity = (
             manifest["manifest_version"],
             manifest["schema_version"],
@@ -46,7 +54,7 @@ def verify_graph_artifact(directory: Path, year: int) -> tuple[str, dict]:
 @cache
 def manifest_for(year: int) -> dict | None:
     """Return generated manifest data for shipped graph years."""
-    if not (FORMS_DIR / f"us_tax_graph_{year}.json").is_file():
+    if year not in DECLARATIONS_BY_YEAR:
         return None
     return verify_graph_artifact(FORMS_DIR, year)[1]
 
@@ -61,14 +69,8 @@ def by_jurisdiction(year: int) -> dict[str, dict]:
 
 
 def manifest_years() -> tuple[int, ...]:
-    """List installed years from the resolved-graph filenames."""
-    return tuple(
-        sorted(
-            int(path.stem.rsplit("_", 1)[1])
-            for path in FORMS_DIR.glob("us_tax_graph_*.json")
-            if path.stem.rsplit("_", 1)[1].isdigit()
-        )
-    )
+    """List the graph years in the generated package declarations."""
+    return tuple(sorted(DECLARATIONS_BY_YEAR))
 
 
 @cache
@@ -129,9 +131,13 @@ def require_writable_node(
     if not validate_discrete:
         return
     fact = next((fact for fact in declarations["facts"] if fact["node"] == node), None)
-    if fact is None:
+    if node in declarations.get("compatibility_controls", ()):
+        unit = "Bool"
+    elif fact is not None:
+        unit = fact["unit"]
+    else:
         return
-    if fact["unit"] == "Count" and (
+    if unit == "Count" and (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
         or not 0 <= value < INTEGER_SAFE_BOUND
@@ -143,7 +149,7 @@ def require_writable_node(
             identifier=node,
             details={"value": value, "unit": "Count"},
         )
-    if fact["unit"] == "Bool" and value not in (0, 1):
+    if unit == "Bool" and value not in (0, 1):
         raise UnsupportedInputError(
             f"{node} must be Boolean (0 or 1)",
             code="fact_value_domain",
@@ -151,11 +157,15 @@ def require_writable_node(
             details={"value": value, "unit": "Bool"},
         )
 
-    if fact["whole_dollars"] and (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
-        or int(value) != value
+    if (
+        fact is not None
+        and fact["whole_dollars"]
+        and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
+            or int(value) != value
+        )
     ):
         raise UnsupportedInputError(
             f"{node} must be a whole-dollar amount in the exact integer range",

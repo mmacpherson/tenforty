@@ -7,7 +7,12 @@ from pathlib import Path
 import pytest
 
 from scripts.check_form_obligations import new_unclassified
-from scripts.generate_state_fact_types import OUTPUT, render
+from scripts.generate_state_fact_types import (
+    DECLARATIONS_OUTPUT,
+    OUTPUT,
+    render,
+    render_declarations,
+)
 from tenforty import evaluate_return, state_facts
 from tenforty.backends import graph
 from tenforty.form_manifest import (
@@ -55,6 +60,7 @@ def test_new_unclassified_input_is_detected_on_legacy_forms():
 def test_generated_state_fact_types_are_current():
     """The IDE sees the same fields as the runtime model."""
     assert OUTPUT.read_text(encoding="utf-8") == render()
+    assert DECLARATIONS_OUTPUT.read_text(encoding="utf-8") == render_declarations()
     stub = ast.parse(render()).body[-1]
     assert {
         entry.target.id for entry in stub.body if isinstance(entry, ast.AnnAssign)

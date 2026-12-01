@@ -13,6 +13,7 @@ from functools import lru_cache
 from .. import state_facts as _facts
 from ..form_manifest import (
     INTEGER_SAFE_BOUND,
+    by_jurisdiction,
     concept_fields,
     jurisdiction_form,
     limitation_reasons,
@@ -534,13 +535,13 @@ def _require_declared_outputs(
             )
 
 
-def _require_declared_axes(tax_input: TaxReturnInput, inputs: list[str]) -> None:
-    form = _form_for(tax_input.state, tax_input.year.value)
-    if form is None:
-        return
-    discrete = {
-        fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
-    } | set(form["compatibility_controls"])
+def _require_declared_axes(year: int, inputs: list[str]) -> None:
+    discrete = set()
+    for form in by_jurisdiction(year).values():
+        discrete.update(form["compatibility_controls"])
+        discrete.update(
+            fact["node"] for fact in form["facts"] if fact["unit"] in {"Count", "Bool"}
+        )
     if restricted := discrete.intersection(inputs):
         raise ValueError(
             f"Discrete graph inputs cannot be varied: {', '.join(sorted(restricted))}"
@@ -646,8 +647,8 @@ def _forms_dir() -> pathlib.Path:
 
 
 @lru_cache(maxsize=4)
-def _load_resolved_graph(year: int):
-    """Load the pre-resolved one-graph-per-year (federal + all states).
+def _load_resolved_graph_snapshot(year: int):
+    """Keep the verified graph text and evaluator together for the selected year.
 
     The Haskell compiler resolves every cross-form import at build time
     (tenforty-ovz), so there is nothing to link at runtime — just load and
@@ -657,7 +658,13 @@ def _load_resolved_graph(year: int):
     from ..graphlib import Graph
 
     graph_json, _ = verify_graph_artifact(_forms_dir(), year)
-    return Graph.from_json(graph_json)
+    return Graph.from_json(graph_json), graph_json
+
+
+def _load_resolved_graph(year: int):
+    """Return the evaluator graph from the verified year snapshot."""
+    graph, _ = _load_resolved_graph_snapshot(year)
+    return graph
 
 
 def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
@@ -693,12 +700,15 @@ def _input_runtime(tax_input: TaxReturnInput, *, include_facts: bool = True):
 _OPERAND_KEYS = ("left", "right", "arg", "cond", "then", "otherwise", "income")
 
 
-@lru_cache(maxsize=8)
 def nodes_depending_on(year: int, target: str) -> frozenset[str]:
     """Names of the resolved graph's nodes whose value depends on ``target``."""
-    nodes = json.loads(
-        (_forms_dir() / f"us_tax_graph_{year}.json").read_text(encoding="utf-8")
-    )["nodes"]
+    _, graph_json = _load_resolved_graph_snapshot(year)
+    return _nodes_depending_on(graph_json, target)
+
+
+@lru_cache(maxsize=8)
+def _nodes_depending_on(graph_json: str, target: str) -> frozenset[str]:
+    nodes = json.loads(graph_json)["nodes"]
 
     def operands(node_id: int) -> list[int]:
         op = nodes[str(node_id)]["op"]
@@ -1266,7 +1276,7 @@ class GraphBackend:
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_declared_axes(tax_input, input_nodes)
+        _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         return evaluator.gradient_multi_output(output_nodes, input_nodes)
@@ -1338,7 +1348,7 @@ class GraphBackend:
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_declared_axes(tax_input, input_nodes)
+        _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         natural_values = _natural_values(tax_input)

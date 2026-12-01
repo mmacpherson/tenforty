@@ -5,12 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .form_manifest import (
-    by_jurisdiction,
-    concept_fields,
-    jurisdiction_form,
-    manifest_years,
-)
+from .form_declarations_generated import DECLARATIONS_BY_YEAR
+from .form_manifest import concept_fields, jurisdiction_form
 from .models import STATE_TO_FORM, OTSFilingStatus, OTSState, TaxReturnInput
 
 NATURAL_TO_NODE = {
@@ -961,8 +957,8 @@ STATE_FORM_NAMES = {
     if c.form_name or STATE_TO_FORM.get(s) is not None
 } | {
     OTSState(state): form["form"]
-    for year in manifest_years()
-    for state, form in by_jurisdiction(year).items()
+    for declaration in DECLARATIONS_BY_YEAR.values()
+    for state, form in declaration["forms"].items()
 }
 
 

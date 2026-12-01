@@ -48,7 +48,7 @@ ms80105_2024 = form "ms_80105" 2024 $ do
   -- at most one dollar. This validates facts; it never chooses either AGI.
   _ <- interior "AGIConsistencyBound" "agi_consistency_bound" (dollars (fromIntegral (length naturalIncomeEntries + length [l61])))
 
-  usePreparedAgi <- rawFact DollarsUnit "UsePreparedAGI" "use_prepared_agi" "Use prepared raw household MS AGI instead of the page-2 inputs"
+  usePreparedAgi <- compatibilityControl "UsePreparedAGI" "use_prepared_agi" "Use prepared raw household MS AGI instead of the page-2 inputs"
   preparedAgi <- rawFact DollarsUnit "PreparedHouseholdAGI" "prepared_household_agi" "Prepared total MS AGI before entry rounding"
   useAgiFacts <- compatibilityControl "UseAGIFacts" "use_agi_facts" "Use both actual whole-dollar line-13 AGI columns"
   taxpayerAgiFact <- stateFact DollarsUnit "TaxpayerAGI" "taxpayer_adjusted_gross_income" taxpayerAgiDescription [(MarriedJoint, Required)] True agiSource (Just "UseAGIFacts")
@@ -90,7 +90,7 @@ ms80105_2024 = form "ms_80105" 2024 $ do
       zeroRateCapacity = minE threshold (max0 taxpayerAgi) .+. minE threshold (max0 spouseColumnAgi)
       minimumBalance = l16 `subtractNotBelowZero` zeroRateCapacity
 
-  usePrepared <- rawFact DollarsUnit "UsePreparedAllocation" "use_prepared_allocation" "Use raw prepared spouse deduction/exemption allocation instead of the lawful minimum"
+  usePrepared <- compatibilityControl "UsePreparedAllocation" "use_prepared_allocation" "Use raw prepared spouse deduction/exemption allocation instead of the lawful minimum"
   spouseDeduction <- rawFact DollarsUnit "PreparedSpouseDeduction" "prepared_spouse_deduction" "Column B deduction from a prepared joint return"
   spouseExemption <- rawFact DollarsUnit "PreparedSpouseExemption" "prepared_spouse_exemption" "Column B exemption from a prepared joint return"
   let preparedTaxpayer = taxpayerAgi .-. (deductions .-. roundE spouseDeduction) .-. (l15 .-. roundE spouseExemption)

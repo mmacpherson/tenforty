@@ -1,93 +1,11 @@
-use crate::graph::{Bracket, TaxTableQuantizeMode};
-
-pub fn tax_table_quantize(
-    arg: f64,
-    step: f64,
-    output_offset: f64,
-    mode: TaxTableQuantizeMode,
-) -> f64 {
-    let scaled = arg / step;
-    let quantized = match mode {
-        TaxTableQuantizeMode::Floor => scaled.floor(),
-        TaxTableQuantizeMode::Round => (scaled + 0.5).floor(),
-    };
-    step * quantized + output_offset
-}
-
-/// Compute progressive tax from bracket table.
-/// Brackets must be sorted by threshold in ascending order.
-/// Returns the total tax owed.
-pub fn bracket_tax(brackets: &[Bracket], income: f64) -> f64 {
-    if income <= 0.0 || brackets.is_empty() {
-        return 0.0;
-    }
-
-    let mut tax = 0.0;
-    let mut prev_threshold = 0.0;
-
-    for bracket in brackets {
-        if income <= bracket.threshold {
-            tax += (income - prev_threshold) * bracket.rate;
-            return tax;
-        }
-        tax += (bracket.threshold - prev_threshold) * bracket.rate;
-        prev_threshold = bracket.threshold;
-    }
-
-    let last = brackets.last().unwrap();
-    tax += (income - last.threshold) * last.rate;
-    tax
-}
-
-/// Compute the marginal tax rate at a given income level.
-/// Returns the rate of the bracket containing the income.
-pub fn marginal_rate(brackets: &[Bracket], income: f64) -> f64 {
-    if income <= 0.0 || brackets.is_empty() {
-        return 0.0;
-    }
-
-    for bracket in brackets {
-        if income <= bracket.threshold {
-            return bracket.rate;
-        }
-    }
-
-    brackets.last().map(|b| b.rate).unwrap_or(0.0)
-}
-
-/// Compute phase-out benefit reduction.
-/// base: starting benefit amount
-/// threshold: AGI threshold where phase-out begins
-/// rate: reduction rate (e.g., 0.05 means 5% reduction per dollar over threshold)
-/// agi: taxpayer's AGI
-/// Returns the reduced benefit (floored at 0).
-pub fn phase_out(base: f64, threshold: f64, rate: f64, agi: f64) -> f64 {
-    if agi <= threshold {
-        return base;
-    }
-
-    let reduction = (agi - threshold) * rate;
-    (base - reduction).max(0.0)
-}
-
-/// Compute the gradient of phase_out with respect to AGI.
-/// Returns 0 if below threshold, -rate if in phase-out range, 0 if fully phased out.
-pub fn phase_out_gradient(base: f64, threshold: f64, rate: f64, agi: f64) -> f64 {
-    if agi <= threshold {
-        return 0.0;
-    }
-
-    let reduction = (agi - threshold) * rate;
-    if reduction >= base {
-        0.0
-    } else {
-        -rate
-    }
-}
+pub use crate::operations::{
+    bracket_tax, marginal_rate, phase_out, phase_out_gradient, tax_table_quantize,
+};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graph::Bracket;
 
     fn federal_2024_single_brackets() -> Vec<Bracket> {
         vec![

@@ -526,9 +526,9 @@ def test_resolved_graph_rejects_manifest_identity_mismatch(tmp_path, monkeypatch
         )
     (tmp_path / graph_path.name).write_bytes(graph_path.read_bytes() + b"\n")
     monkeypatch.setattr(graph_backend, "_forms_dir", lambda: tmp_path)
-    _load_resolved_graph.cache_clear()
+    graph_backend._load_resolved_graph_snapshot.cache_clear()
     try:
         with pytest.raises(ValueError, match="graph/manifest identity"):
             _load_resolved_graph(2025)
     finally:
-        _load_resolved_graph.cache_clear()
+        graph_backend._load_resolved_graph_snapshot.cache_clear()

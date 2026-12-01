@@ -29,6 +29,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Vector qualified as V
 import ExprProperties qualified
+import OperationCorpusSpec qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
 import System.Environment (lookupEnv)
 import Tables2024
@@ -122,6 +123,7 @@ main = do
 spec :: Int -> Spec
 spec n = do
   ExprProperties.spec
+  OperationCorpusSpec.spec
 
   describe "Form obligations" $ do
     it "emits each declaration and reports only outputs reached by a stub" $ do

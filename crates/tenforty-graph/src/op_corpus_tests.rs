@@ -1,6 +1,7 @@
-use graphlib::autodiff::{adjoints, gradient_sum};
-use graphlib::eval::EvalError;
-use graphlib::{FilingStatus, Graph, Op, Runtime};
+use crate::autodiff::{adjoints, gradient_sum, traced_direction, true_adjoints, DirectionTrace};
+use crate::eval::EvalError;
+use crate::operations::{self, Boundary, Context, Mode, ValueResolver, DERIVATIVE_RECORDS};
+use crate::{FilingStatus, Graph, Op, Runtime};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -257,7 +258,7 @@ fn production_graph(value: &serde_json::Value) -> serde_json::Value {
         .expect("a corpus graph is an object")
         .insert(
             "meta".to_string(),
-            serde_json::json!({"schema_version": graphlib::exact::SCHEMA_VERSION}),
+            serde_json::json!({"schema_version": crate::exact::SCHEMA_VERSION}),
         );
     graph
 }
@@ -380,7 +381,14 @@ fn run_case(case: &Case) {
         result.unwrap_or_else(|error| panic!("{}: {error}", case.id));
         inputs.insert(graph.node_id_by_name(&assignment.name).unwrap(), value);
     }
+    DERIVATIVE_RECORDS.with(|count| count.set(0));
     let value = runtime.eval_node(output);
+    assert_eq!(
+        DERIVATIVE_RECORDS.with(|count| count.get()),
+        0,
+        "{} derivative records during value evaluation",
+        case.id
+    );
     if let Some(error) = &case.expected.error {
         assert_eq!(error.stage, "eval", "{}", case.id);
         assert_eval_error(value.expect_err(&case.id), error, &case.id);
@@ -398,6 +406,9 @@ fn run_case(case: &Case) {
     }
     for g in &case.expected.gradients {
         let reverse = adjoints(&mut runtime, output).unwrap();
+        if reverse.keys().any(|id| *id != output) {
+            assert!(DERIVATIVE_RECORDS.with(|count| count.get()) > 0);
+        }
         let actual_reverse: f64 = g
             .inputs
             .iter()
@@ -416,6 +427,18 @@ fn run_case(case: &Case) {
         g.planning
             .check(planning, tolerance, &format!("{} public/planning", case.id));
         if let Some(derivative) = &g.smooth_true {
+            let true_partials = true_adjoints(&mut runtime, output).unwrap();
+            let true_slope: f64 = g
+                .inputs
+                .iter()
+                .map(|id| true_partials.get(id).copied().unwrap_or(0.0))
+                .sum();
+            let expected_slope = derivative.value.as_f64();
+            derivative.check(
+                true_slope,
+                arithmetic_bound(expected_slope),
+                &format!("{} true partials", case.id),
+            );
             let h = 1.0 / 1024.0;
             let mut values = Vec::new();
             for direction in [-1.0, 1.0] {
@@ -446,6 +469,351 @@ fn run_case(case: &Case) {
                 &format!("{} smooth true", case.id),
             );
         }
+    }
+}
+
+struct ValueTrace<'r, 'g> {
+    runtime: &'r mut Runtime<'g>,
+    requested: Vec<u32>,
+}
+
+impl ValueResolver for ValueTrace<'_, '_> {
+    fn value(&mut self, id: u32) -> Result<f64, EvalError> {
+        self.requested.push(id);
+        self.runtime.eval_node(id)
+    }
+
+    fn input(&mut self, id: u32) -> f64 {
+        self.runtime.input_value(id).unwrap_or(0.0)
+    }
+}
+
+fn check_jet(result: Result<operations::Jet, EvalError>, jet: &Jet, context: &str) {
+    if let Some(error) = &jet.error {
+        assert_eval_error(result.expect_err(context), error, context);
+    } else if jet.deferred.is_none() {
+        let (limit, operations::Tangent(tangent)) =
+            result.unwrap_or_else(|error| panic!("{context}: {error}"));
+        let expected_limit = jet.limit.as_ref().unwrap();
+        let expected_limit = expected_limit.value.as_f64();
+        close(
+            limit,
+            expected_limit,
+            arithmetic_bound(expected_limit),
+            context,
+        );
+        let expected_tangent = jet.tangent.as_ref().unwrap();
+        let expected_tangent = expected_tangent.value.as_f64();
+        close(
+            tangent,
+            expected_tangent,
+            arithmetic_bound(expected_tangent),
+            context,
+        );
+    }
+}
+
+fn check_direction(case: &Case, graph: &Graph, direction: &Direction) {
+    let output = graph.outputs[0];
+    let op = &graph.nodes[&output].op;
+    let context = || Context {
+        graph,
+        status: case.status,
+    };
+    let mut runtime = Runtime::new(graph, case.status);
+    for assignment in &case.sets {
+        runtime
+            .set(
+                &assignment.name,
+                assignment.value.as_ref().unwrap().as_f64(),
+            )
+            .unwrap();
+    }
+    let mut values = ValueTrace {
+        runtime: &mut runtime,
+        requested: Vec::new(),
+    };
+    let output_value = operations::value(op, output, context(), &mut values).unwrap();
+    let value_requests = values.requested;
+    let mut boundary_requests = Vec::new();
+    let boundary = operations::boundary(op, output, context(), |id| {
+        boundary_requests.push(id);
+        runtime.get_all_values()[&id]
+    })
+    .unwrap();
+
+    if let Op::ByStatus { values: by_status } = op {
+        assert_eq!(value_requests, [*by_status.get(case.status)]);
+        assert!(boundary_requests.is_empty());
+    }
+    let seeds: Vec<_> = direction
+        .seeds
+        .iter()
+        .map(|seed| (seed.input, seed.delta.as_f64()))
+        .collect();
+    let mut true_trace = DirectionTrace::default();
+    let true_jet = traced_direction(&mut runtime, output, &seeds, Mode::True, &mut true_trace);
+    let mut planning_trace = DirectionTrace::default();
+    let planning_jet = traced_direction(
+        &mut runtime,
+        output,
+        &seeds,
+        Mode::Planning,
+        &mut planning_trace,
+    );
+    let context = format!("{} {:?}", case.id, seeds);
+
+    if let Op::IfPositive {
+        cond,
+        then,
+        otherwise,
+    } = op
+    {
+        let condition = runtime.get_all_values()[cond];
+        let legal = if condition > 0.0 { *then } else { *otherwise };
+        assert_eq!(value_requests, [*cond, legal], "{context}");
+        assert_eq!(boundary_requests, [*cond], "{context}");
+        if condition == 0.0 {
+            assert_eq!(boundary, Boundary::Deferred(*cond), "{context}");
+            let cond_motion: f64 = seeds
+                .iter()
+                .filter(|(id, _)| id == cond)
+                .map(|(_, delta)| *delta)
+                .sum();
+            let chosen = if cond_motion > 0.0 { *then } else { *otherwise };
+            for (mode, trace) in [(Mode::True, &true_trace), (Mode::Planning, &planning_trace)] {
+                assert_eq!(
+                    trace.requests[..4],
+                    [
+                        (output, mode, false),
+                        (*cond, Mode::True, false),
+                        (*cond, mode, false),
+                        (chosen, mode, false),
+                    ],
+                    "{context}"
+                );
+            }
+            match direction.classification {
+                Classification::Jump | Classification::ContinuousTie => {
+                    if cond_motion > 0.0 {
+                        assert_eq!(
+                            true_jet.as_ref().unwrap().0 == output_value,
+                            matches!(direction.classification, Classification::ContinuousTie),
+                            "{context}"
+                        );
+                    }
+                }
+                Classification::Deferred => {}
+                Classification::Smooth => panic!("{context}: zero condition must be deferred"),
+            }
+        } else {
+            assert_eq!(boundary, Boundary::Smooth, "{context}");
+        }
+    } else {
+        let expected = match direction.classification {
+            Classification::Smooth => Boundary::Smooth,
+            Classification::ContinuousTie => Boundary::ContinuousTie,
+            Classification::Jump => Boundary::Jump,
+            Classification::Deferred => panic!("{context}: only a conditional boundary defers"),
+        };
+        assert_eq!(boundary, expected, "{context}");
+    }
+    check_jet(true_jet, &direction.r#true, &context);
+    check_jet(planning_jet, &direction.planning, &context);
+}
+
+fn check_query(case: &Case, graph: &Graph, query: &Query) {
+    let output = graph.outputs[0];
+    let Op::IfPositive {
+        cond,
+        then,
+        otherwise,
+    } = graph.nodes[&output].op
+    else {
+        panic!("{}: planning query requires a conditional", case.id);
+    };
+    let mut runtime = Runtime::new(graph, case.status);
+    for assignment in &case.sets {
+        runtime
+            .set(
+                &assignment.name,
+                assignment.value.as_ref().unwrap().as_f64(),
+            )
+            .unwrap();
+    }
+    let ordinary = runtime.eval_node(output).unwrap();
+    let mut trace = DirectionTrace {
+        probe_budget: query.budget,
+        ..DirectionTrace::default()
+    };
+    let result = traced_direction(
+        &mut runtime,
+        output,
+        &[(0, 1.0)],
+        Mode::Planning,
+        &mut trace,
+    );
+    let probe: Vec<_> = trace
+        .requests
+        .iter()
+        .filter(|(_, _, speculative)| *speculative)
+        .copied()
+        .collect();
+    assert_eq!(trace.requests[0], (output, Mode::Planning, false));
+    assert_eq!(trace.requests[1], (cond, Mode::True, false));
+    assert!(trace.requests.contains(&(otherwise, Mode::Planning, false)));
+    assert!(!trace.requests.contains(&(then, Mode::True, false)));
+    match query.expected.outcome.as_str() {
+        "reject_domain_error" => {
+            assert_eq!(query.expected.error_kind, "table_not_found");
+            assert!(
+                matches!(trace.errors.as_slice(), [EvalError::TableNotFound(table)] if table == "missing")
+            );
+            assert_eq!(
+                probe,
+                [(then, Mode::Planning, true), (0, Mode::Planning, true)]
+            );
+            assert_eq!(result.unwrap(), (ordinary, operations::Tangent(1.0)));
+
+            let mut trace = DirectionTrace {
+                probe_budget: Some(1),
+                ..DirectionTrace::default()
+            };
+            let result = traced_direction(
+                &mut runtime,
+                output,
+                &[(0, 1.0)],
+                Mode::Planning,
+                &mut trace,
+            );
+            assert!(
+                matches!(result, Err(EvalError::ResourceLimit(0))),
+                "{result:?}"
+            );
+            assert_eq!(trace.probe_budget, Some(0));
+        }
+        "propagate_error" => {
+            assert_eq!(query.expected.error_kind, "resource_limit");
+            assert!(matches!(result, Err(EvalError::ResourceLimit(id)) if id == then));
+            assert_eq!(probe, [(then, Mode::Planning, true)]);
+        }
+        other => panic!("{}: unknown outcome {other}", case.id),
+    }
+    assert_eq!(runtime.get_all_values()[&output], ordinary);
+    assert!(!runtime.get_all_values().contains_key(&then));
+}
+
+#[test]
+fn directional_and_resolver_queries_execute_the_shared_contracts() {
+    for case in &corpus().cases {
+        if case.expected.directions.is_empty() && case.expected.queries.is_empty() {
+            continue;
+        }
+        let graph = graph_for(case).unwrap();
+        for direction in &case.expected.directions {
+            check_direction(case, &graph, direction);
+        }
+        for query in &case.expected.queries {
+            check_query(case, &graph, query);
+        }
+    }
+}
+
+#[test]
+fn strict_operands_keep_the_first_error_and_request_order() {
+    let corpus = corpus();
+    let case = corpus
+        .cases
+        .iter()
+        .find(|case| case.id == "input-assigned")
+        .unwrap();
+    let graph = graph_for(case).unwrap();
+    let mut runtime = Runtime::new(&graph, case.status);
+    let mut trace = ValueTrace {
+        runtime: &mut runtime,
+        requested: Vec::new(),
+    };
+    let context = || Context {
+        graph: &graph,
+        status: case.status,
+    };
+    let left_missing = 100;
+    let right_missing = 101;
+    let division = Op::Div {
+        left: left_missing,
+        right: right_missing,
+    };
+    assert!(matches!(
+        operations::value(&division, 102, context(), &mut trace),
+        Err(EvalError::NodeNotFound(id)) if id == left_missing
+    ));
+    assert_eq!(trace.requested, [left_missing]);
+    trace.requested.clear();
+
+    let missing_table = Op::BracketTax {
+        table: "missing".into(),
+        income: left_missing,
+    };
+    assert!(matches!(
+        operations::value(&missing_table, 102, context(), &mut trace),
+        Err(EvalError::TableNotFound(name)) if name == "missing"
+    ));
+    assert!(trace.requested.is_empty());
+}
+
+#[test]
+fn speculative_planning_requests_equal_and_unequal_candidates_but_adopts_only_equality() {
+    let corpus = corpus();
+    let case = corpus
+        .cases
+        .iter()
+        .find(|case| case.id == "planning-domain-error-probe")
+        .unwrap();
+    for (candidate_base, expected_slope) in [(0.25, -1.0), (0.5, 1.0)] {
+        let mut graph = graph_for(case).unwrap();
+        graph.nodes.insert(
+            4,
+            crate::Node {
+                id: 4,
+                name: None,
+                op: Op::Literal {
+                    value: candidate_base,
+                },
+            },
+        );
+        graph.nodes.get_mut(&2).unwrap().op = Op::Sub { left: 4, right: 0 };
+        let mut runtime = Runtime::new(&graph, case.status);
+        let output = graph.outputs[0];
+        runtime.set_by_id(0, 0.25);
+        assert_eq!(runtime.eval_node(output).unwrap(), 0.0);
+        assert!(!runtime.get_all_values().contains_key(&2));
+        let mut trace = DirectionTrace::default();
+        assert_eq!(
+            traced_direction(
+                &mut runtime,
+                output,
+                &[(0, 1.0)],
+                Mode::Planning,
+                &mut trace
+            )
+            .unwrap(),
+            (0.0, operations::Tangent(expected_slope)),
+        );
+        assert_eq!(
+            trace
+                .requests
+                .iter()
+                .filter(|(_, _, speculative)| *speculative)
+                .copied()
+                .collect::<Vec<_>>(),
+            [
+                (2, Mode::Planning, true),
+                (4, Mode::Planning, true),
+                (0, Mode::Planning, true)
+            ],
+        );
+        assert!(!runtime.get_all_values().contains_key(&2));
+        assert!(!runtime.get_all_values().contains_key(&4));
     }
 }
 
@@ -511,7 +879,7 @@ fn every_case_conforms_to_the_shared_data() {
 }
 
 #[test]
-fn declared_directional_and_error_queries_are_explicit_capability_obligations() {
+fn corpus_lists_the_executed_capabilities_and_query_contracts() {
     let corpus = corpus();
     assert_eq!(
         corpus.capabilities.executed,
@@ -520,15 +888,8 @@ fn declared_directional_and_error_queries_are_explicit_capability_obligations() 
             "reverse",
             "public_planning",
             "smooth_fd",
-            "value_cache"
-        ]
-        .map(String::from)
-        .into_iter()
-        .collect()
-    );
-    assert_eq!(
-        corpus.capabilities.declared_only,
-        [
+            "value_cache",
+            "true_local_partials",
             "true_directional",
             "planning_directional",
             "boundary_classification",
@@ -539,6 +900,7 @@ fn declared_directional_and_error_queries_are_explicit_capability_obligations() 
         .into_iter()
         .collect()
     );
+    assert!(corpus.capabilities.declared_only.is_empty());
     let mut classifications = BTreeSet::new();
     let mut directions = 0;
     let mut errors = 0;
@@ -816,4 +1178,32 @@ fn migration_expectations_fail_when_legacy_departures_are_disallowed() {
         count += 1;
     }
     assert_eq!(count, 4);
+}
+
+#[path = "rational_op_tests.rs"]
+mod rational;
+
+#[test]
+fn value_cache_allocates_without_creating_derivative_records() {
+    let corpus = corpus();
+    let case = corpus
+        .cases
+        .iter()
+        .find(|case| case.id == "add-duplicate-edge")
+        .unwrap();
+    let graph = graph_for(case).unwrap();
+    let output = graph.outputs[0];
+    let mut runtime = Runtime::new(&graph, case.status);
+    DERIVATIVE_RECORDS.set(0);
+    let (value, value_allocations) = crate::qa_alloc::measure(|| runtime.eval_node(output));
+    assert!(value.unwrap().is_finite());
+    assert!(
+        value_allocations.calls > 0,
+        "cold value cache needs storage"
+    );
+    assert_eq!(DERIVATIVE_RECORDS.get(), 0);
+    let (_, reverse_allocations) =
+        crate::qa_alloc::measure(|| adjoints(&mut runtime, output).unwrap());
+    assert!(reverse_allocations.calls > 0);
+    assert_eq!(DERIVATIVE_RECORDS.get(), 2, "preserve both duplicate edges");
 }
