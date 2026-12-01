@@ -34,17 +34,19 @@ env:
   UV_LOCKED: 1
 
 jobs:
-  # What a pull request runs follows from the files it changes, in four tiers:
+  # What a pull request runs follows from the files it changes, in four tiers.
+  # No pull request runs macOS: its runners can queue for an hour and then be
+  # cancelled, which would hold a merge on runner availability. macOS runs on
+  # every main push, the weekly schedule, dispatches and release.yml, whose
+  # full run gates publishing, so nothing ships untested on macOS.
   # - packaging, dependencies, the OTS C++ sources or CI (the crates' Cargo
   #   files and build scripts, ots/, the compiled OTS sources in
   #   src/tenforty/otslib/, setup.py, pyproject.toml, uv.lock,
   #   build_commands.py, MANIFEST.in, .github/workflows/): escalated, which
-  #   adds macOS, the newest dependencies, and wheels and sdists built and
-  #   installed on Linux, macOS and Windows;
+  #   adds Windows, the newest dependencies, a wheel built and installed on
+  #   Linux and Windows, and every sdist mode;
   # - the Rust sources under crates/ (src, tests, benches): code, which adds
-  #   Windows and a wheel built and installed on Linux and Windows. The Rust
-  #   is portable, so a second compiler and OS stand in for macOS, whose
-  #   runners queue longest; main runs macOS on every merge;
+  #   Windows and a wheel built and installed on Linux and Windows;
   # - Markdown only: docs, one Linux validate at the newest Python, since
   #   tests read the derivation records and tables under docs/;
   # - anything else (the browser demo's generated data under crates/
@@ -115,9 +117,8 @@ jobs:
             validate='[
               {"os": "ubuntu-latest", "python-version": "3.10"},
               {"os": "ubuntu-latest", "python-version": "3.15"},
-              {"os": "macos-latest", "python-version": "3.15"},
               {"os": "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]'
-            wheel_os='["ubuntu-latest", "macos-latest", "windows-latest"]' ;;
+            wheel_os='["ubuntu-latest", "windows-latest"]' ;;
           code)
             validate='[
               {"os": "ubuntu-latest", "python-version": "3.10"},
@@ -246,8 +247,8 @@ jobs:
 
   # Installs the built wheel (not an editable build) and checks both native
   # backends load from it, on the newest Python: on every platform a wheel
-  # ships for in a full run, on Linux, macOS and Windows when a pull request
-  # touches packaging, and on Linux and Windows when it changes Rust sources.
+  # ships for in a full run, and on Linux and Windows when a pull request
+  # touches packaging or changes Rust sources.
   wheel-install:
     name: installed wheel, Python 3.15 (${{ matrix.os }})
     needs: scope
