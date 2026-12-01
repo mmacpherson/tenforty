@@ -93,3 +93,19 @@ def test_other_changes_stay_routine(builds, rust, path):
     """Ordinary code, data and docs changes keep the routine tier."""
     assert not builds.search(path)
     assert not rust.search(path)
+
+
+def test_no_pull_request_tier_runs_macos():
+    """MacOS runs only on main, the schedule, dispatches and release."""
+    workflow = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+    )
+    script = next(
+        step["run"]
+        for step in workflow["jobs"]["scope"]["steps"]
+        if step.get("id") == "choose"
+    )
+    pull_request_tiers = script.split("escalated)", 1)[1].split("esac", 1)[0]
+    assert "macos" not in pull_request_tiers
