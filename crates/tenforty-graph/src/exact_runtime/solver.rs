@@ -1,12 +1,26 @@
 use super::*;
+use crate::exact::RatioText;
 use crate::exact_limits::OperationSite;
 use crate::operation_math::Scalar;
+#[cfg(test)]
 use crate::operations::{certified::DirectionError, Mode as DirectionalMode};
+#[cfg(test)]
 use directional::QueryError;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
+mod federal;
+mod ms_natural;
+mod natural;
+#[cfg(test)]
+mod natural_direction;
+#[cfg(test)]
 mod protocol;
+#[cfg(feature = "natural-solve-qa")]
+mod qa;
+mod state_recipe;
+#[cfg(feature = "natural-solve-qa")]
+pub(crate) use qa::{run_federal, run_ms_prepared};
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -18,6 +32,7 @@ enum Policy {
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Mode {
+    #[cfg(test)]
     Newton,
     Bisection,
 }
@@ -38,6 +53,7 @@ struct Config {
     policy: Policy,
     mode: Mode,
     max_trials: u32,
+    #[cfg(test)]
     work: u64,
 }
 
@@ -57,9 +73,11 @@ impl Trial {
 
 enum Failure {
     AtStage(crate::structured_error::ErrorStage, Box<Failure>),
+    Structured(Box<crate::structured_error::StructuredError>),
     Load(crate::exact_graph::LoadError),
     Invalid(&'static str, Option<NodeId>),
     Eval(EvalError),
+    #[cfg(test)]
     Direction(DirectionError),
     BracketExhausted(Box<[Trial; 2]>),
 }
@@ -86,6 +104,7 @@ impl Failure {
                 }
                 Ok(record)
             }
+            Self::Structured(record) => Ok(*record),
             Self::Load(error) => StructuredError::from_load(error).map_err(|error| error.0),
             Self::Invalid(kind, node) => {
                 let kind = ErrorKind::from_code(kind).ok_or(kind)?;
@@ -98,6 +117,7 @@ impl Failure {
                 Ok(record)
             }
             Self::Eval(error) => Ok(StructuredError::from_eval(ErrorStage::Solve, error)),
+            #[cfg(test)]
             Self::Direction(error) => Ok(StructuredError::from_direction(error)),
             Self::BracketExhausted(endpoints) => {
                 let mut record = StructuredError::new(
@@ -128,6 +148,7 @@ struct Stats {
     trials: u32,
     replays: u32,
     work_before_replay: Option<u64>,
+    work_before_replay_require: std::cell::Cell<Option<u64>>,
 }
 
 struct Outcome {
@@ -141,9 +162,11 @@ struct Solver<'a, 'g> {
     outputs: &'a [NodeId],
     axes: &'a [NodeId],
     config: Config,
-    meter: WorkMeter,
+    meter: &'a WorkMeter,
     stats: Stats,
+    #[cfg(test)]
     visited: HashSet<u64>,
+    natural: Option<&'a natural::NaturalRow<'a>>,
 }
 
 struct Problem {
@@ -153,21 +176,46 @@ struct Problem {
     upper: Option<Exact>,
 }
 
+#[cfg(test)]
 fn solve(
     runtime: &ExactRuntime<'_>,
     outputs: &[NodeId],
     axes: &[NodeId],
     config: Config,
 ) -> Outcome {
-    let allowance = config.work.min(runtime.limits.eval_work);
+    solve_with_row(runtime, outputs, axes, config, None)
+}
+
+#[cfg(test)]
+fn solve_with_row(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+    config: Config,
+    natural: Option<&natural::NaturalRow<'_>>,
+) -> Outcome {
+    let meter = WorkMeter::new(runtime.limits, config.work.min(runtime.limits.eval_work));
+    solve_with_meter(runtime, outputs, axes, config, natural, &meter)
+}
+
+fn solve_with_meter(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+    config: Config,
+    natural: Option<&natural::NaturalRow<'_>>,
+    meter: &WorkMeter,
+) -> Outcome {
     let mut solver = Solver {
         runtime,
         outputs,
         axes,
         config,
-        meter: WorkMeter::new(runtime.limits, allowance),
+        meter,
         stats: Stats::default(),
+        #[cfg(test)]
         visited: HashSet::new(),
+        natural,
     };
     let result = solver.run();
     Outcome {
@@ -218,7 +266,7 @@ impl Solver<'_, '_> {
     fn site(&self, node: NodeId) -> OperationSite<'_> {
         OperationSite {
             node,
-            meter: Some(&self.meter),
+            meter: Some(self.meter),
         }
     }
 
@@ -227,12 +275,7 @@ impl Solver<'_, '_> {
             return Err(invalid("invalid_config"));
         }
         let graph = &self.runtime.graph.data;
-        for &id in self.outputs {
-            self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
-            if !graph.nodes.contains_key(&id) {
-                return Err(Failure::Invalid("node_not_found", Some(id)));
-            }
-        }
+        validate_outputs(self.runtime.graph, self.outputs, self.meter)?;
         let mut seen = HashSet::new();
         for &id in self.axes {
             self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
@@ -247,13 +290,24 @@ impl Solver<'_, '_> {
             }
         }
 
+        if let Some(row) = self.natural {
+            if !matches!(self.config.mode, Mode::Bisection)
+                || !matches!(self.config.policy, Policy::Inclusive)
+                || self.axes.len() != 1
+            {
+                return Err(invalid("invalid_config"));
+            }
+            row.validate(Some(self.axes[0]), self.meter)
+                .map_err(|error| error.at_stage(crate::structured_error::ErrorStage::Prepare))?;
+        }
+
         let site = self.site(self.outputs[0]);
-        let target = self.config.target.read(site, &self.meter)?;
-        let tolerance = self.config.tolerance.read(site, &self.meter)?;
+        let target = self.config.target.read(site, self.meter)?;
+        let tolerance = self.config.tolerance.read(site, self.meter)?;
         if tolerance.lt(&Exact::zero(), site)? {
             return Err(invalid("invalid_config"));
         }
-        let normalize = |value| candidate(value, site, &self.meter);
+        let normalize = |value| candidate(value, site, self.meter);
         let lower = self.config.lower.map(normalize).transpose()?;
         let upper = self.config.upper.map(normalize).transpose()?;
         if let (Some(lower), Some(upper)) = (&lower, &upper) {
@@ -277,6 +331,9 @@ impl Solver<'_, '_> {
     }
 
     fn trial_runtime(&self, coordinate: &Exact) -> Result<ExactRuntime<'_>, Failure> {
+        if let Some(row) = self.natural {
+            return row.prepare(Some((self.axes[0], coordinate)), self.meter);
+        }
         // Charge every clone before allocating a trial snapshot.
         for (&id, value) in &self.runtime.inputs {
             self.meter
@@ -311,7 +368,7 @@ impl Solver<'_, '_> {
         use crate::structured_error::ErrorStage;
         let site = self.site(self.outputs[0]);
         let (coordinate, snapshot) = (|| -> Result<_, Failure> {
-            let coordinate = candidate(value, site, &self.meter)?;
+            let coordinate = candidate(value, site, self.meter)?;
             if let Some(lower) = &problem.lower {
                 if coordinate.lt(lower, site)? {
                     return Err(invalid("invalid_config"));
@@ -327,16 +384,13 @@ impl Solver<'_, '_> {
         })()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         (|| -> Result<Trial, Failure> {
-            let mut point = Runtime::with_inputs(
-                &snapshot.graph.data,
-                snapshot.status,
-                snapshot.inputs,
-                &self.meter,
-            );
-            let mut sum = Exact::zero();
-            for &output in self.outputs {
-                sum = sum.add(&point.resolve(output)?, self.site(output))?;
+            let require = self.natural.map_or(&[][..], |row| row.require);
+            if self.stats.replays != 0 && self.natural.is_some_and(|row| row.state.is_some()) {
+                self.stats
+                    .work_before_replay_require
+                    .set(Some(self.meter.spent()));
             }
+            let sum = evaluate_prepared(snapshot, self.outputs, require, self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual
                 .compare(&Exact::zero(), site)?
@@ -395,12 +449,14 @@ impl Solver<'_, '_> {
         .map_err(|error| error.override_stage(ErrorStage::Replay))
     }
 
+    #[cfg(test)]
     fn newton_proposal(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
         use crate::structured_error::ErrorStage;
         self.newton_proposal_inner(trial)
             .map_err(|error| error.at_stage(ErrorStage::Directional))
     }
 
+    #[cfg(test)]
     fn newton_proposal_inner(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
         use crate::structured_error::ErrorStage;
         let snapshot = self
@@ -419,7 +475,7 @@ impl Solver<'_, '_> {
             DirectionalMode::Planning,
             false,
             true,
-            &self.meter,
+            self.meter,
         );
         let results = match reply.result {
             Ok(results) => results,
@@ -450,7 +506,7 @@ impl Solver<'_, '_> {
             return Ok(None);
         }
         let delta = trial.residual.quotient(&slope, site)?;
-        let delta = match delta.to_f64(&self.meter) {
+        let delta = match delta.to_f64(self.meter) {
             Ok(delta) => delta,
             Err("float_overflow") => return Ok(None),
             Err(_) => return Err(site.limit().into()),
@@ -470,10 +526,15 @@ impl Solver<'_, '_> {
 
     fn run(&mut self) -> Result<Trial, Failure> {
         let problem = self.preflight()?;
-        if matches!(self.config.mode, Mode::Bisection) {
-            return self.configured_bracket(&problem, "no_bracket");
+        #[cfg(test)]
+        if matches!(self.config.mode, Mode::Newton) {
+            return self.newton(&problem);
         }
+        self.configured_bracket(&problem, "no_bracket")
+    }
 
+    #[cfg(test)]
+    fn newton(&mut self, problem: &Problem) -> Result<Trial, Failure> {
         let mut value = self.config.seed;
         let mut previous: Option<Trial> = None;
         loop {
@@ -484,20 +545,20 @@ impl Solver<'_, '_> {
             // binary64. The two signed zeros share a coordinate.
             let identity = if value == 0.0 { 0 } else { value.to_bits() };
             if !self.visited.insert(identity) {
-                return self.configured_bracket(&problem, "no_progress");
+                return self.configured_bracket(problem, "no_progress");
             }
 
-            let trial = self.trial(value, &problem)?;
+            let trial = self.trial(value, problem)?;
             if trial.accepted {
-                return self.replay(trial, &problem);
+                return self.replay(trial, problem);
             }
             if let Some(prior) = previous {
                 if opposite(&prior, &trial) {
-                    return self.bisect(prior, trial, &problem);
+                    return self.bisect(prior, trial, problem);
                 }
             }
             let Some(proposal) = self.newton_proposal(&trial)? else {
-                return self.configured_bracket(&problem, "no_progress");
+                return self.configured_bracket(problem, "no_progress");
             };
             previous = Some(trial);
             value = proposal;
@@ -581,9 +642,63 @@ impl Solver<'_, '_> {
     }
 }
 
+fn validate_outputs(
+    graph: &ExactGraph,
+    outputs: &[NodeId],
+    meter: &WorkMeter,
+) -> Result<(), Failure> {
+    if outputs.is_empty() {
+        return Err(invalid("invalid_config"));
+    }
+    for &node in outputs {
+        meter.charge(1).ok_or_else(|| {
+            OperationSite {
+                node,
+                meter: Some(meter),
+            }
+            .limit()
+        })?;
+        if !graph.data.nodes.contains_key(&node) {
+            return Err(Failure::Invalid("node_not_found", Some(node)));
+        }
+    }
+    Ok(())
+}
+
+fn evaluate_prepared(
+    snapshot: ExactRuntime<'_>,
+    outputs: &[NodeId],
+    require: &[&str],
+    meter: &WorkMeter,
+) -> Result<Exact, Failure> {
+    use crate::structured_error::ErrorStage;
+    let mut point = Runtime::with_inputs(
+        &snapshot.graph.data,
+        snapshot.status,
+        snapshot.inputs,
+        meter,
+    );
+    point
+        .check_require(require)
+        .map_err(|error| Failure::from(error).at_stage(ErrorStage::Invariant))?;
+    let sum = outputs.iter().try_fold(Exact::zero(), |sum, &node| {
+        sum.add(
+            &point.resolve(node)?,
+            OperationSite {
+                node,
+                meter: Some(meter),
+            },
+        )
+    });
+    sum.map_err(|error| Failure::from(error).at_stage(ErrorStage::Point))
+}
+
 fn opposite(a: &Trial, b: &Trial) -> bool {
     matches!(
         (a.sign, b.sign),
         (Ordering::Less, Ordering::Greater) | (Ordering::Greater, Ordering::Less)
     )
 }
+
+#[cfg(test)]
+mod natural_tests;

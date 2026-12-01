@@ -43,3 +43,97 @@ still fail if there is insufficient work to replay it.
 
 Run the opt-in source oracle with
 `TENFORTY_RUN_EXACT_SOLVER_ORACLE=1 uv run pytest tests/exact_solver_oracle_test.py`.
+
+## Natural-input bisection pilot
+
+A crate-test-only pilot serves verified, pre-resolved mappings with five
+distinct plain graph inputs. The natural axis can be W-2 wages,
+self-employment income, qualified dividends, or ordinary dividends. The
+fifth input holds prepared Schedule SE wages. Fixed raw sources retain
+exact-ratio text or binary64 bits and suppliedness, including fixed v3 facts.
+Callers provide the selected Require IDs and a loaded graph. This narrow
+mapping applies where these two preparation rules and the declared bindings
+fully describe how the candidate changes graph inputs.
+
+Point preparation, bracket trials, and mandatory replay share the same
+preparer. It derives Schedule SE wages anew from nonzero self-employment
+income and W-2 wages, with the existing zero carrier for joint filers.
+It lifts ordinary dividends using the original ordinary amount and the
+current qualified amount. Bisection requires supplied bounds and checks
+each trial's exact residual. Replay starts from the original raw row and
+accepted candidate bits. It repeats preparation and point evaluation on
+the same cumulative solve ledger.
+
+The public mapping owner still supplies identity verification, the complete
+natural-to-carrier map, structural and model preflight, and an admitted
+return regime. The pilot has one source binding per supported natural field
+and excludes Newton. A graph with additional candidate-dependent fan-out or
+derived carriers requires a wider preparation contract before use.
+
+Each trial replaces the original axis slot before scalar ingress. Its old
+value remains in the frozen row as provenance and is never parsed or used as a
+seed by the bounded bracket. Standalone point preparation has no overlay and
+normalizes that slot normally. Fixed fields are checked on both paths.
+The natural pilot accepts an exact residual when its absolute value is at
+most the exact tolerance, including zero tolerance. Negative tolerance and
+strict acceptance mode are refused.
+
+### Federal row binding
+
+The crate-test federal binder admits 2024 and 2025 resolved graphs and named
+federal outputs. A checked fixture mirrors the existing Python federal
+destination map. Binding resolves those destinations once and charges the
+solve ledger for each route. It rejects conflicting or missing nodes and
+reads only declared raw fields. The shared preparation path normalizes each
+monetary source once per trial and copies the resulting exact carrier to
+every destination after applying the dividend lift and SE wage rule. It
+also encodes fixed counts and selectors and computes the checked difference
+between regular and AMT itemized amounts. An EIC-dependent output requires
+the inputs that determine the credit.
+
+These entrypoints take already captured raw slots and a trusted graph from
+the adapter boundary. Existing accepted finite-float values can be captured
+before the Python dividend validator runs and transported as binary64 bits.
+The test-only ratio transport also provides precision witnesses. The public dispatch remains separate from the private transport.
+
+### Python QA transport
+
+The opt-in Cargo feature `natural-solve-qa` exposes a private PyO3 transport
+for scalar federal and Mississippi point and bounded solve checks. The Python adapter binds the
+existing solve signature and preserves the supplied field set and pre-lift
+ordinary dividends. It passes finite binary64 bits, current federal routes, and
+the existing verified graph snapshot. A prebuilt model requires acknowledgment
+that only its normalized values remain. The Mississippi lane uses the shipped graph and complete authenticated state
+Require list. State context and fixed facts are checked even for federal
+outputs requested on a Mississippi row. The four natural axes reuse the
+federal preparation rules, then project the resulting values into the
+declared state carriers with original suppliedness. Each trial and replay
+runs the exact state rules on a fresh snapshot. Mississippi joint rows
+retain point checks. The private solve accepts non-joint statuses, since
+fixed actual AGI columns do not identify the owner of an income change.
+
+Python validation and bounded native request decoding precede solve work.
+Exact graph load has its own limits. The solve ledger covers named lookups,
+destination binding, candidate ingress, dependent carriers, point evaluation,
+and fresh replay. Tests invoke the QA extension directly. The default Python
+extension does not export the private transport.
+
+### Private natural directions
+
+The crate-test composition prepares a signed direction in wages,
+self-employment profit, ordinary dividends or qualified dividends from a
+frozen natural row. It retains the checked point snapshot and separately
+certifies the exact affine right-side value and presence of each changed
+carrier. The same meter covers natural preparation, point Require, the
+local-constancy proof and the composed directional traversal. Changed or
+unproven active Require dependencies refuse. Joint Mississippi rows still
+check the point and require independently established ownership to vary income.
+
+For example, take fixed wages of 10 and exactly zero self-employment profit.
+The non-joint SE wage carrier is 0 at the point. With a positive profit
+perturbation it is 10 throughout the right side, so its right limit is 10
+and its right-side slope is 0. An output summing profit and the wage carrier
+has point 0, right limit 10 and a right-side slope of 1. The tests check the
+three values separately. The jump precludes a finite directional derivative
+at the original point. A future public derivative projection needs a
+continuity check or a typed refusal before exposing this case.

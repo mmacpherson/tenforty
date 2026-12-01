@@ -4,7 +4,7 @@ use crate::operation_math::Scalar;
 use crate::operations::{
     certified::{
         continuation::{self, Continuation, Demand, Kind as QueryKind, Reply, Step},
-        DirectionError, Germ,
+        DirectionError, Germ, Motion,
     },
     partials_typed, Context, Mode,
 };
@@ -84,6 +84,7 @@ pub(super) fn query_batch_with_meter(
         runtime,
         meter,
         seeds: BTreeMap::new(),
+        prepared: None,
         true_cache: HashMap::new(),
         planning_cache: HashMap::new(),
         stack: Vec::new(),
@@ -92,6 +93,199 @@ pub(super) fn query_batch_with_meter(
         trace: trace.then(Trace::default),
     };
     let result = session.run(outputs, groups, mode, tangent_only);
+    if let Some(trace) = session.trace.as_mut() {
+        trace.work = meter.spent() - start_work;
+        trace.true_cache.extend(session.true_cache.keys().copied());
+        trace.true_cache.sort_unstable();
+        trace
+            .planning_cache
+            .extend(session.planning_cache.keys().copied());
+        trace.planning_cache.sort_unstable();
+    }
+    Response {
+        result,
+        trace: session.trace,
+    }
+}
+
+#[allow(dead_code)]
+#[derive(Clone)]
+pub(super) struct SourceSide {
+    pub limit: Exact,
+    pub true_tangent: Option<Exact>,
+    pub motion: Motion,
+    pub affine: Option<Exact>,
+    pub planning_tangent: Option<Exact>,
+    pub side_present: bool,
+}
+
+#[allow(dead_code)]
+pub(super) struct PreparedDirection(pub Vec<(NodeId, SourceSide)>);
+
+#[allow(dead_code)]
+pub(super) fn query_prepared_with_meter(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    direction: &PreparedDirection,
+    mode: Mode,
+    trace: bool,
+    tangent_only: bool,
+    meter: &WorkMeter,
+) -> Response<Vec<DirectionalValue>> {
+    let start_work = meter.spent();
+    let mut session = Session {
+        runtime,
+        meter,
+        seeds: BTreeMap::new(),
+        prepared: Some(BTreeMap::new()),
+        true_cache: HashMap::new(),
+        planning_cache: HashMap::new(),
+        stack: Vec::new(),
+        probe_depth: 0,
+        journal: Vec::new(),
+        trace: trace.then(Trace::default),
+    };
+    let result = (|| {
+        for (node, side) in &direction.0 {
+            let site = session.site(*node);
+            meter
+                .charge(1)
+                .ok_or_else(|| QueryError::Direction(site.limit().into()))?;
+            let op = runtime.graph.data.nodes.get(node).map(|entry| &entry.op);
+            if !matches!(op, Some(Op::Input | Op::Import { .. }))
+                && !matches!(op, Some(Op::Fact { .. }))
+            {
+                return Err(QueryError::Direction(DirectionError::InvalidSeed(*node)));
+            }
+            let bad = || QueryError::Direction(DirectionError::InvalidSeed(*node));
+            if !side.side_present && !matches!(op, Some(Op::Fact { .. })) {
+                return Err(bad());
+            }
+            runtime
+                .graph
+                .data
+                .validate_set(*node, &side.limit)
+                .map_err(|e| QueryError::Direction(e.into()))?;
+            for value in std::iter::once(&side.limit)
+                .chain(side.true_tangent.iter())
+                .chain(side.affine.iter())
+                .chain(side.planning_tangent.iter())
+            {
+                if value.bits() > meter.limits.value_bits {
+                    return Err(QueryError::Direction(site.limit().into()));
+                }
+                meter
+                    .charge_estimate(value.bits())
+                    .ok_or_else(|| QueryError::Direction(site.limit().into()))?;
+            }
+            if let Some(affine) = &side.affine {
+                let tangent = side.true_tangent.as_ref().ok_or_else(bad)?;
+                if !affine
+                    .eqv(tangent, site)
+                    .map_err(|e| QueryError::Direction(e.into()))?
+                {
+                    return Err(bad());
+                }
+                let sign = affine
+                    .compare(&Exact::zero(), site)
+                    .map_err(|e| QueryError::Direction(e.into()))?
+                    .ok_or_else(bad)?;
+                let expected = if sign.is_gt() {
+                    Motion::Above
+                } else if sign.is_lt() {
+                    Motion::Below
+                } else {
+                    Motion::Const
+                };
+                if side.motion != expected {
+                    return Err(bad());
+                }
+            }
+            if let Some(tangent) = &side.true_tangent {
+                let sign = tangent
+                    .compare(&Exact::zero(), site)
+                    .map_err(|e| QueryError::Direction(e.into()))?
+                    .ok_or_else(bad)?;
+                if (sign.is_gt() && side.motion != Motion::Above)
+                    || (sign.is_lt() && side.motion != Motion::Below)
+                    || (side.motion == Motion::Const && !sign.is_eq())
+                {
+                    return Err(bad());
+                }
+            } else if side.motion == Motion::Const {
+                return Err(bad());
+            }
+            if side.motion == Motion::Const {
+                let affine = side.affine.as_ref().ok_or_else(bad)?;
+                if !affine
+                    .eqv(&Exact::zero(), site)
+                    .map_err(|e| QueryError::Direction(e.into()))?
+                {
+                    return Err(bad());
+                }
+            }
+            if matches!(op, Some(Op::Fact { spec }) if spec.requires_integer())
+                && side.motion != Motion::Const
+            {
+                return Err(bad());
+            }
+            if matches!(op, Some(Op::Fact { spec }) if spec.discrete()) {
+                if side.motion != Motion::Const {
+                    return Err(bad());
+                }
+                if let Some(tangent) = &side.planning_tangent {
+                    if !tangent
+                        .eqv(&Exact::zero(), site)
+                        .map_err(|e| QueryError::Direction(e.into()))?
+                    {
+                        return Err(bad());
+                    }
+                }
+            }
+            if !side.side_present {
+                let default = runtime
+                    .graph
+                    .data
+                    .source_value(&HashMap::new(), runtime.status, *node)
+                    .map_err(|e| QueryError::Direction(e.into()))?;
+                if !side
+                    .limit
+                    .eqv(&default, site)
+                    .map_err(|e| QueryError::Direction(e.into()))?
+                    || side.motion != Motion::Const
+                {
+                    return Err(bad());
+                }
+                if let Some(tangent) = &side.planning_tangent {
+                    if !tangent
+                        .eqv(&Exact::zero(), site)
+                        .map_err(|e| QueryError::Direction(e.into()))?
+                    {
+                        return Err(bad());
+                    }
+                }
+            }
+            if session
+                .prepared
+                .as_mut()
+                .expect("prepared direction")
+                .insert(*node, side.clone())
+                .is_some()
+            {
+                return Err(bad());
+            }
+        }
+        for (&node, value) in &runtime.inputs {
+            let site = session.site(node);
+            meter
+                .charge(1)
+                .and_then(|()| meter.charge_estimate(value.bits()))
+                .ok_or_else(|| QueryError::Direction(site.limit().into()))?;
+        }
+        session
+            .run(outputs, &[&[][..]], mode, tangent_only)
+            .map(|mut rows| rows.remove(0))
+    })();
     if let Some(trace) = session.trace.as_mut() {
         trace.work = meter.spent() - start_work;
         trace.true_cache.extend(session.true_cache.keys().copied());
@@ -137,6 +331,7 @@ struct Session<'a, 'g> {
     runtime: &'a ExactRuntime<'g>,
     meter: &'a WorkMeter,
     seeds: BTreeMap<NodeId, Exact>,
+    prepared: Option<BTreeMap<NodeId, SourceSide>>,
     true_cache: HashMap<NodeId, Germ<Exact>>,
     planning_cache: HashMap<NodeId, Option<Exact>>,
     stack: Vec<(NodeId, QueryKind)>,
@@ -260,7 +455,7 @@ impl<'g> Session<'_, 'g> {
         mode: Mode,
         tangent_only: bool,
     ) -> Result<DirectionalValue, QueryError> {
-        if tangent_only {
+        if tangent_only && self.prepared.is_none() {
             let smooth = self
                 .smooth_tangent(output, point)
                 .map_err(|error| QueryError::Direction(error.into()))?;
@@ -485,6 +680,20 @@ impl<'g> Session<'_, 'g> {
                     .ok_or(EvalError::NodeNotFound(node))?
                     .op;
                 self.enter(node, kind)?;
+                if let Some(side) = self.prepared.as_ref().and_then(|sides| sides.get(&node)) {
+                    let germ = Germ::prepared(
+                        side.limit.clone(),
+                        side.true_tangent.clone(),
+                        side.motion,
+                        side.affine.clone(),
+                    );
+                    return Ok(self.apply_step(
+                        node,
+                        kind,
+                        Ok(Step::Done(Reply::True(germ))),
+                        frames,
+                    ));
+                }
                 let step = continuation::start_true(
                     op,
                     self.site(node),
@@ -497,7 +706,15 @@ impl<'g> Session<'_, 'g> {
                         )?;
                         Ok((value, self.seed(node)))
                     },
-                    |fact| self.runtime.inputs.contains_key(&fact),
+                    |fact| {
+                        self.prepared
+                            .as_ref()
+                            .and_then(|sides| sides.get(&fact))
+                            .map_or_else(
+                                || self.runtime.inputs.contains_key(&fact),
+                                |side| side.side_present,
+                            )
+                    },
                 );
                 Ok(self.apply_step(node, kind, step, frames))
             }
@@ -526,6 +743,14 @@ impl<'g> Session<'_, 'g> {
             .ok_or(EvalError::NodeNotFound(node))?
             .op;
         self.enter(node, QueryKind::Planning)?;
+        if let Some(side) = self.prepared.as_ref().and_then(|sides| sides.get(&node)) {
+            return Ok(self.apply_step(
+                node,
+                QueryKind::Planning,
+                Ok(Step::Done(Reply::Planning(side.planning_tangent.clone()))),
+                frames,
+            ));
+        }
         let step = continuation::start_planning(op, context, germ, || self.seed(node));
         Ok(self.apply_step(node, QueryKind::Planning, step, frames))
     }
@@ -642,3 +867,7 @@ impl<'g> Session<'_, 'g> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "prepared_direction_tests.rs"]
+mod prepared_direction_tests;

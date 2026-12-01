@@ -1,0 +1,259 @@
+"""Private scalar transport for federal and Mississippi exact graph QA."""
+
+from __future__ import annotations
+
+import inspect
+import json
+import math
+import struct
+
+from pydantic import ConfigDict, TypeAdapter
+
+from .backends.graph import (
+    FEDERAL_OUTPUT_NODES,
+    _forms_dir,
+    _require_supported_inputs_before_invariants,
+    _validate_declared_bound_facts,
+)
+from .core import _graph_facts, solve_for_income
+from .form_manifest import verify_graph_artifact
+from .mappings import FILING_STATUS_MAP, NATURAL_TO_NODES, federal_nodes_for
+from .models import DEDUCTION_CHOICE_ENCODING, FederalItemized, OTSState, TaxReturnInput
+
+_SIGNATURE = inspect.signature(solve_for_income)
+_MODEL_FIELDS = TaxReturnInput.model_fields
+_ORDINARY = TypeAdapter(
+    _MODEL_FIELDS["ordinary_dividends"].rebuild_annotation(),
+    config=ConfigDict(allow_inf_nan=False),
+)
+_FLOAT = TypeAdapter(float, config=ConfigDict(allow_inf_nan=False))
+_DERIVED = frozenset(
+    {
+        "schedule_8812_qualifying_children",
+        "schedule_8812_other_dependents",
+        "schedule_eic_qualifying_children",
+        "schedule_eic_eligible",
+        "schedule_se_ss_wages",
+        "itemized_amt_difference",
+    }
+)
+_FIXED = frozenset(
+    {"standard_or_itemized", "filer_65_or_older", "spouse_65_or_older", "qbi_is_sstb"}
+)
+_AMOUNTS = frozenset(NATURAL_TO_NODES) - _DERIVED - _FIXED
+_OUTPUTS = {value: key for key, value in FEDERAL_OUTPUT_NODES.items()}
+
+
+def _native():
+    from .graphlib import _graphlib
+
+    return _graphlib._qa_natural_federal
+
+
+def _bits(amount: float) -> dict[str, str]:
+    if not math.isfinite(amount):
+        raise ValueError("Private natural solve requires a finite amount")
+    return {"bits": struct.pack(">d", amount).hex()}
+
+
+def _bound_scalar(value) -> None:
+    if (isinstance(value, (str, bytes)) and len(value) > 128) or (
+        isinstance(value, int) and value.bit_length() > 1024
+    ):
+        raise ValueError("Private federal input exceeds its transport limit")
+
+
+def _copy_fields(values: dict) -> dict:
+    """Copy only the accepted structural and nested shapes."""
+    copy = values.copy()
+    for name, value in copy.items():
+        if name == "federal_itemized" and isinstance(value, FederalItemized):
+            copy[name] = {
+                "regular_tax": value.regular_tax,
+                "amt": value.amt,
+            }
+        elif isinstance(value, dict):
+            if name != "federal_itemized" or len(value) > 2:
+                raise ValueError("Unsupported private federal input shape")
+            if any(not isinstance(key, str) or len(key) > 32 for key in value):
+                raise ValueError("Unsupported private federal itemized field")
+            for scalar in value.values():
+                _bound_scalar(scalar)
+            copy[name] = value.copy()
+        else:
+            _bound_scalar(value)
+    return copy
+
+
+def run(
+    *args,
+    qa_bounds: tuple[float, float] | None = None,
+    qa_tolerance: float = 0.0,
+    qa_work: int = (1 << 32),
+    qa_outputs: tuple[str, ...] | None = None,
+    qa_model: TaxReturnInput | None = None,
+    qa_acknowledge_normalized: bool = False,
+    **kwargs,
+) -> dict:
+    """Run a checked point or bounded solve through the feature-gated adapter."""
+    if len(args) > len(_SIGNATURE.parameters) or len(kwargs) > len(
+        _SIGNATURE.parameters
+    ):
+        raise ValueError("Too many private federal inputs")
+    bound = _SIGNATURE.bind(*args, **kwargs)
+    supplied = {name for name in bound.arguments if name in _MODEL_FIELDS}
+    effect = dict(bound.arguments)
+    bound.apply_defaults()
+    options = bound.arguments
+    if qa_model is not None:
+        if (
+            not isinstance(qa_model, TaxReturnInput)
+            or qa_acknowledge_normalized is not True
+        ):
+            raise ValueError(
+                "A prebuilt model needs explicit provenance acknowledgment"
+            )
+        if supplied - {"year"} or (
+            "year" in supplied and options["year"] != qa_model.year.value
+        ):
+            raise ValueError("Model and raw row fields cannot be combined")
+        supplied = {name for name in _MODEL_FIELDS if name in qa_model.model_fields_set}
+        fields = _copy_fields({name: getattr(qa_model, name) for name in _MODEL_FIELDS})
+        provenance = "normalized_model"
+    else:
+        fields = _copy_fields(
+            {name: value for name, value in effect.items() if name in _MODEL_FIELDS}
+        )
+        provenance = "raw_arguments"
+
+    # Validate the original ordinary amount independently, even if another
+    # validated field will subsequently lift it in the copied model.
+    ordinary_default = _MODEL_FIELDS["ordinary_dividends"].get_default()
+    original_ordinary = _ORDINARY.validate_python(
+        fields.get("ordinary_dividends", ordinary_default)
+    )
+    if "ordinary_dividends" in fields:
+        fields["ordinary_dividends"] = original_ordinary
+    model = TaxReturnInput.model_validate(fields)
+    if model.state not in {OTSState.NONE, OTSState.MS} or model.year.value not in (
+        2024,
+        2025,
+    ):
+        raise ValueError(
+            "Private natural solve accepts only 2024/2025 federal or Mississippi inputs"
+        )
+    if (qa_model and qa_model._state_facts) or (
+        model.state == OTSState.NONE
+        and (
+            model.state_adjustment
+            or model.dependent_exemptions
+            or options["state_facts"] is not None
+        )
+    ):
+        raise ValueError("Private natural solve accepts only federal inputs")
+    year = model.year.value
+    graph, manifest = verify_graph_artifact(_forms_dir(), year)
+    # No federal form obligations can be skipped if one is added later.
+    if any(form["form"].startswith("us_") for form in manifest["forms"]):
+        raise ValueError("Private federal declaration preflight is unavailable")
+    ms = None
+    require = []
+    available_outputs = {field: (node,) for field, node in _OUTPUTS.items()}
+    available_outputs["total_tax"] = (_OUTPUTS["federal_total_tax"],)
+    if model.state == OTSState.MS:
+        _graph_facts(model, options["state_facts"], options["allow_unvalidated"])
+        _require_supported_inputs_before_invariants((model,))
+        form = next(item for item in manifest["forms"] if item["jurisdiction"] == "MS")
+        _validate_declared_bound_facts(model, form)
+        require = [rule["id"] for rule in form["invariants"]]
+        ms = {
+            "supplied": sorted(supplied),
+            "facts": [
+                [fact["node"], _bits(float(model._state_facts[fact["field"]]))]
+                for fact in form["facts"]
+                if fact["kind"] == "state"
+                and model._state_facts.get(fact["field"]) is not None
+            ],
+        }
+        for output in form["outputs"]:
+            available_outputs[output["field"]] = (output["node"],)
+        available_outputs["total_tax"] += available_outputs["state_total_tax"]
+
+    outputs = qa_outputs
+    if outputs is None:
+        output = options["output"]
+        if output not in available_outputs:
+            raise ValueError("Unsupported private natural output")
+        outputs = available_outputs[output]
+    if (
+        not isinstance(outputs, tuple)
+        or not 1 <= len(outputs) <= 16
+        or any(not isinstance(output, str) or len(output) > 128 for output in outputs)
+    ):
+        raise ValueError("Unsupported private federal output shape")
+    bounds = None
+    if qa_bounds is not None:
+        if not isinstance(qa_bounds, tuple) or len(qa_bounds) != 2:
+            raise ValueError("Private natural solve requires two bounds")
+        for bound_value in qa_bounds:
+            _bound_scalar(bound_value)
+        bounds = tuple(
+            _bits(_FLOAT.validate_python(bound))["bits"] for bound in qa_bounds
+        )
+    if type(qa_work) is not int or not 0 <= qa_work < 1 << 64:
+        raise ValueError("Invalid private solve work allowance")
+
+    axis = options["for_input"]
+    if not isinstance(axis, str) or len(axis) > 64:
+        raise ValueError("Unsupported private federal solve axis")
+    source_names = _AMOUNTS if qa_model is not None else supplied & _AMOUNTS
+    raw = [
+        [
+            name,
+            _bits(
+                original_ordinary
+                if name == "ordinary_dividends"
+                else getattr(model, name)
+            ),
+        ]
+        for name in sorted(source_names)
+    ]
+    itemized = model.federal_itemized
+    details = {
+        "itemized": (
+            {"regular": _bits(itemized.regular_tax), "amt": _bits(itemized.amt)}
+            if itemized is not None
+            else None
+        ),
+        "dependents": model.num_dependents,
+        "ctc_dependents": model.num_ctc_dependents,
+        "eic_children": model.num_eitc_children,
+        "eic_eligible": model.eitc_eligible,
+        "deduction_choice": int(DEDUCTION_CHOICE_ENCODING[model.standard_or_itemized]),
+        "filer_65": model.filer_65_or_older,
+        "spouse_65": model.spouse_65_or_older,
+        "sstb": model.qbi_is_sstb,
+    }
+    _bound_scalar(options["target_tax"])
+    _bound_scalar(qa_tolerance)
+    target = _bits(_FLOAT.validate_python(options["target_tax"]))
+    tolerance = _bits(_FLOAT.validate_python(qa_tolerance))
+    request = {
+        "year": year,
+        "status": FILING_STATUS_MAP[model.filing_status],
+        "raw": raw,
+        "details": details,
+        "require": require,
+        "ms": ms,
+        "routes": {name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES},
+        "outputs": outputs,
+        "bounds": bounds,
+        "axis": axis,
+        "target": target,
+        "tolerance": tolerance,
+        "work": qa_work,
+    }
+    reply = json.loads(_native()(graph, json.dumps(request, allow_nan=False)))
+    reply["supplied"] = sorted(supplied)
+    reply["provenance"] = provenance
+    return reply

@@ -822,6 +822,24 @@ impl Runtime {
     }
 }
 
+#[cfg(feature = "natural-solve-qa")]
+#[pyfunction]
+fn _qa_natural_federal(py: Python<'_>, graph: &str, request: &str) -> PyResult<String> {
+    match crate::exact_runtime::solver::run_federal(graph, request) {
+        Ok(reply) => Ok(reply),
+        Err(error) => Err(structured_error_qa::to_py_err(py, &error)?),
+    }
+}
+
+#[cfg(feature = "natural-solve-qa")]
+#[pyfunction]
+fn _qa_ms_prepared(py: Python<'_>, graph: &str, request: &str) -> PyResult<String> {
+    match crate::exact_runtime::solver::run_ms_prepared(graph, request) {
+        Ok(reply) => Ok(reply),
+        Err(error) => Err(structured_error_qa::to_py_err(py, &error)?),
+    }
+}
+
 #[pymodule]
 fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FilingStatus>()?;
@@ -829,6 +847,10 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Runtime>()?;
     #[cfg(feature = "structured-error-qa")]
     structured_error_qa::register(m)?;
+    #[cfg(feature = "natural-solve-qa")]
+    m.add_function(wrap_pyfunction!(_qa_natural_federal, m)?)?;
+    #[cfg(feature = "natural-solve-qa")]
+    m.add_function(wrap_pyfunction!(_qa_ms_prepared, m)?)?;
     Ok(())
 }
 

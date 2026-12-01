@@ -75,13 +75,21 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     inputs: HashMap<NodeId, S>,
     cache: HashMap<NodeId, S>,
     meter: M,
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub(crate) requests: Option<Vec<NodeId>>,
     visiting: HashSet<NodeId>,
     stack: Vec<NodeId>,
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 enum PointContinuation<'g, S, B> {
     Forward,
     Select(operations::IfPositive),
@@ -91,10 +99,18 @@ enum PointContinuation<'g, S, B> {
     Bracket(&'g [B]),
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 struct ReadyOperands<S>(std::array::IntoIter<Option<(NodeId, S)>, 2>);
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 impl<S> ValueResolver<S> for ReadyOperands<S> {
     fn value(&mut self, id: NodeId) -> Result<S, EvalError> {
         let (expected, value) = self.0.next().flatten().expect("missing ready operand");
@@ -217,7 +233,11 @@ impl<'g> EvaluationMeter<'g> for () {
     }
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 impl<'g> EvaluationMeter<'g> for &'g WorkMeter {
     fn meter(self) -> Option<&'g WorkMeter> {
         Some(self)
@@ -249,7 +269,11 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
             inputs,
             cache: HashMap::new(),
             meter,
-            #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+            #[cfg(any(
+                test,
+                feature = "natural-solve-qa",
+                all(target_arch = "wasm32", feature = "exact-runtime-qa")
+            ))]
             requests: None,
             visiting: HashSet::new(),
             stack: Vec::new(),
@@ -267,11 +291,19 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         M: EvaluationMeter<'g>,
         Graph<S, T>: EvaluationGraph<S>,
     {
-        #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+        #[cfg(any(
+            test,
+            feature = "natural-solve-qa",
+            all(target_arch = "wasm32", feature = "exact-runtime-qa")
+        ))]
         if Graph::<S, T>::METERED {
             return self.resolve_iterative(node_id);
         }
-        #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+        #[cfg(any(
+            test,
+            feature = "natural-solve-qa",
+            all(target_arch = "wasm32", feature = "exact-runtime-qa")
+        ))]
         if let Some(requests) = &mut self.requests {
             requests.push(node_id);
         }
@@ -342,7 +374,11 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         Ok(value)
     }
 
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn resolve_iterative(&mut self, root: NodeId) -> Result<S, EvalError>
     where
         S: Scalar,

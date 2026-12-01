@@ -37,6 +37,7 @@ impl EvaluationGraph<Exact> for ExactGraphData {
     }
 }
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 #[derive(Debug, thiserror::Error)]
 #[error("{kind} at {node:?} for {name}")]
 pub(crate) struct SetError {
@@ -52,6 +53,7 @@ pub(crate) struct ExactRuntime<'g> {
     inputs: HashMap<NodeId, Exact>,
 }
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 pub(crate) struct Evaluation {
     pub result: Result<Vec<Exact>, EvalError>,
     pub requests: Option<Vec<NodeId>>,
@@ -80,10 +82,12 @@ impl<'g> ExactRuntime<'g> {
         })
     }
 
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
     pub fn set_f64(&mut self, name: &str, value: f64) -> Result<(), SetError> {
         self.set_value(name, |meter| convert_f64(value, meter))
     }
 
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
     fn set_value(
         &mut self,
         name: &str,
@@ -122,6 +126,7 @@ impl<'g> ExactRuntime<'g> {
         Ok(())
     }
 
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
     pub fn evaluate(&self, outputs: &[NodeId], trace: bool) -> Evaluation {
         let meter = WorkMeter::new(self.limits, self.limits.eval_work);
         let mut traversal =
@@ -165,13 +170,19 @@ fn convert_f64(value: f64, meter: &WorkMeter) -> Result<Exact, &'static str> {
 #[cfg(test)]
 mod oracle;
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 mod benchmark;
 
 #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 mod directional;
 
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 #[path = "exact_runtime/directional_benchmark.rs"]
 mod directional_benchmark;
 
+#[cfg(any(test, feature = "natural-solve-qa"))]
+pub(crate) mod solver;
+
 #[cfg(test)]
-mod solver;
+#[path = "exact_runtime/ms_exact_require_tests.rs"]
+mod ms_exact_require_tests;

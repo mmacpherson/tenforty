@@ -1,0 +1,180 @@
+{
+  "2024": {
+    "filer_65_or_older": [
+      "us_1040_Filer65"
+    ],
+    "incentive_stock_option_gains": [
+      "us_form_6251_L2k_iso_adjustment"
+    ],
+    "itemized_amt_difference": [
+      "us_form_6251_ItemizedAmtDifference"
+    ],
+    "itemized_deductions": [
+      "us_schedule_a_L16_other_deductions"
+    ],
+    "long_term_capital_gains": [
+      "us_schedule_d_L8a_long_term_totals"
+    ],
+    "ordinary_dividends": [
+      "us_1040_L3b_ordinary_dividends",
+      "us_form_8960_L2_ordinary_dividends"
+    ],
+    "qbi_is_sstb": [
+      "us_form_8995_A_SSTB"
+    ],
+    "qbi_ubia": [
+      "us_form_8995_A_UBIA"
+    ],
+    "qbi_w2_wages": [
+      "us_form_8995_A_W2"
+    ],
+    "qualified_dividends": [
+      "us_1040_L3a_qualified_dividends"
+    ],
+    "qualified_overtime": [],
+    "qualified_tips": [],
+    "rental_income": [
+      "us_schedule_1_L5_rental_income",
+      "us_form_8960_L4a_rental_royalty_income"
+    ],
+    "schedule_1_income": [
+      "us_schedule_1_L8z_other_income"
+    ],
+    "schedule_8812_other_dependents": [
+      "us_form_8812_L3_num_other_dependents"
+    ],
+    "schedule_8812_qualifying_children": [
+      "us_form_8812_L1_num_qualifying_children"
+    ],
+    "schedule_eic_eligible": [
+      "us_schedule_eic_ELIGIBLE"
+    ],
+    "schedule_eic_qualifying_children": [
+      "us_schedule_eic_NUM_QC"
+    ],
+    "schedule_se_ss_wages": [
+      "us_schedule_se_L5_w2_ss_wages"
+    ],
+    "self_employment_income": [
+      "us_schedule_1_L3_business_income",
+      "us_schedule_se_L2_business_profit",
+      "us_form_8995_L1_qbi_business_1"
+    ],
+    "short_term_capital_gains": [
+      "us_schedule_d_L1a_short_term_totals"
+    ],
+    "spouse_65_or_older": [
+      "us_1040_Spouse65"
+    ],
+    "standard_or_itemized": [
+      "us_1040_DeductionChoice"
+    ],
+    "state_and_local_taxes": [
+      "us_schedule_a_L5a_state_local_income_or_sales"
+    ],
+    "tax_exempt_interest": [
+      "us_1040_L2a_tax_exempt_interest"
+    ],
+    "taxable_interest": [
+      "us_1040_L2b_taxable_interest",
+      "us_form_8960_L1_taxable_interest"
+    ],
+    "vehicle_loan_interest": [],
+    "w2_income": [
+      "us_1040_L1a_wages",
+      "us_form_8959_L1_medicare_wages"
+    ]
+  },
+  "2025": {
+    "filer_65_or_older": [
+      "us_1040_Filer65"
+    ],
+    "incentive_stock_option_gains": [
+      "us_form_6251_L2k_iso_adjustment"
+    ],
+    "itemized_amt_difference": [
+      "us_form_6251_ItemizedAmtDifference"
+    ],
+    "itemized_deductions": [
+      "us_schedule_a_L16_other_deductions"
+    ],
+    "long_term_capital_gains": [
+      "us_schedule_d_L8a_long_term_totals"
+    ],
+    "ordinary_dividends": [
+      "us_1040_L3b_ordinary_dividends",
+      "us_form_8960_L2_ordinary_dividends"
+    ],
+    "qbi_is_sstb": [
+      "us_form_8995_A_SSTB"
+    ],
+    "qbi_ubia": [
+      "us_form_8995_A_UBIA"
+    ],
+    "qbi_w2_wages": [
+      "us_form_8995_A_W2"
+    ],
+    "qualified_dividends": [
+      "us_1040_L3a_qualified_dividends"
+    ],
+    "qualified_overtime": [
+      "us_schedule_1a_L14a_qualified_overtime"
+    ],
+    "qualified_tips": [
+      "us_schedule_1a_L4a_qualified_tips"
+    ],
+    "rental_income": [
+      "us_schedule_1_L5_rental_income",
+      "us_form_8960_L4a_rental_royalty_income"
+    ],
+    "schedule_1_income": [
+      "us_schedule_1_L8z_other_income"
+    ],
+    "schedule_8812_other_dependents": [
+      "us_form_8812_L3_num_other_dependents"
+    ],
+    "schedule_8812_qualifying_children": [
+      "us_form_8812_L1_num_qualifying_children"
+    ],
+    "schedule_eic_eligible": [
+      "us_schedule_eic_ELIGIBLE"
+    ],
+    "schedule_eic_qualifying_children": [
+      "us_schedule_eic_NUM_QC"
+    ],
+    "schedule_se_ss_wages": [
+      "us_schedule_se_L5_w2_ss_wages"
+    ],
+    "self_employment_income": [
+      "us_schedule_1_L3_business_income",
+      "us_schedule_se_L2_business_profit",
+      "us_form_8995_L1_qbi_business_1"
+    ],
+    "short_term_capital_gains": [
+      "us_schedule_d_L1a_short_term_totals"
+    ],
+    "spouse_65_or_older": [
+      "us_1040_Spouse65"
+    ],
+    "standard_or_itemized": [
+      "us_1040_DeductionChoice"
+    ],
+    "state_and_local_taxes": [
+      "us_schedule_a_L5a_state_local_income_or_sales"
+    ],
+    "tax_exempt_interest": [
+      "us_1040_L2a_tax_exempt_interest"
+    ],
+    "taxable_interest": [
+      "us_1040_L2b_taxable_interest",
+      "us_form_8960_L1_taxable_interest"
+    ],
+    "vehicle_loan_interest": [
+      "us_schedule_1a_L23_qualified_car_loan_interest"
+    ],
+    "w2_income": [
+      "us_1040_L1a_wages",
+      "us_form_8959_L1_medicare_wages"
+    ]
+  }
+}

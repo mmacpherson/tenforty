@@ -16,6 +16,9 @@ _unexpected_skips: list[str] = []
 _require_graph = False
 
 _ALLOWED_GRAPH_LANE_SKIPS = {
+    "requires the private natural-solve QA extension": "tests/gxk_federal_qa_test.py",
+    "requires private MS prepared-point QA": "tests/gxk_ms_preflight_qa_test.py",
+    "requires private MS natural-solve QA": "tests/gxk_ms_natural_boundaries_test.py",
     "private directional JSONL endpoint is not enabled": "tests/exact_directional_oracle_test.py",
     "private solver JSONL endpoint is not enabled": "tests/exact_solver_oracle_test.py",
     "set TENFORTY_RUN_EXACT_ORACLE=1 to run the internal Rust JSONL test endpoint": "tests/exact_fraction_oracle_test.py",
@@ -29,6 +32,14 @@ _ALLOWED_GRAPH_LANE_SKIPS = {
 
 
 _INACTIVE_QA_SKIP_FLAGS = {
+    (
+        "tests/ms_exact_private_evidence_test.py",
+        "private exact JSONL endpoint is not enabled",
+    ): "TENFORTY_RUN_EXACT_ORACLE",
+    (
+        "tests/ms_exact_resolved_witness_test.py",
+        "private exact JSONL endpoint is not enabled",
+    ): "TENFORTY_RUN_EXACT_ORACLE",
     (
         "tests/structured_graph_errors_test.py",
         "requires a QA-only graph extension",

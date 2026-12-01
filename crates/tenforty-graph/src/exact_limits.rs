@@ -37,12 +37,20 @@ impl Default for ExactLimits {
 pub(crate) struct WorkMeter {
     pub limits: ExactLimits,
     remaining: Cell<u64>,
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     allowance: u64,
 }
 
 impl WorkMeter {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub fn new(limits: ExactLimits, allowance: u64) -> Self {
         Self {
             limits,
@@ -57,7 +65,11 @@ impl WorkMeter {
         Some(())
     }
 
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub fn charge_width(&self, bits: u64) -> Option<()> {
         if bits > self.limits.intermediate_bits {
             return None;
@@ -65,7 +77,11 @@ impl WorkMeter {
         self.charge_estimate(bits)
     }
 
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub fn charge_estimate(&self, bits: u64) -> Option<()> {
         let limbs = bits.div_ceil(64).checked_add(1)?;
         let work = 8u64
@@ -74,7 +90,11 @@ impl WorkMeter {
         self.charge(work)
     }
 
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub fn spent(&self) -> u64 {
         self.allowance - self.remaining.get()
     }
@@ -84,7 +104,11 @@ impl WorkMeter {
 pub(crate) struct OperationSite<'a> {
     pub node: NodeId,
     #[cfg_attr(
-        not(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa"))),
+        not(any(
+            test,
+            feature = "natural-solve-qa",
+            all(target_arch = "wasm32", feature = "exact-runtime-qa")
+        )),
         allow(dead_code)
     )]
     pub meter: Option<&'a WorkMeter>,
@@ -102,7 +126,11 @@ impl OperationSite<'_> {
     }
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 impl ExactLimits {
     pub fn valid(self) -> bool {
         let maximum = Self::default();
