@@ -456,3 +456,123 @@ fn pilot_rejects_negative_tolerance_strict_mode_and_aliases() {
         "invalid_axis"
     );
 }
+
+#[test]
+fn exact_federal_point_and_solve_fan_out_raw_slots() {
+    use super::federal::*;
+    for year in [2024, 2025] {
+        let graph = federal_graph(year).unwrap();
+        let id = |name| graph.data.node_id_by_name(name).unwrap();
+        let raw = [
+            ("w2_income", amount("8")),
+            ("self_employment_income", amount("2")),
+            ("ordinary_dividends", amount("3")),
+            ("qualified_dividends", amount("4")),
+        ];
+        let details = Details::default();
+        let row = FederalRow {
+            graph: &graph,
+            year,
+            status: FilingStatus::Single,
+            raw: &raw,
+            details: &details,
+            require: &[],
+        };
+        for (axis, outputs, target, original_value) in [
+            (
+                "w2_income",
+                vec![
+                    id("us_1040_L1a_wages"),
+                    id("us_form_8959_L1_medicare_wages"),
+                    id("us_schedule_se_L5_w2_ss_wages"),
+                ],
+                "18",
+                "24",
+            ),
+            (
+                "self_employment_income",
+                vec![
+                    id("us_schedule_1_L3_business_income"),
+                    id("us_schedule_se_L2_business_profit"),
+                    id("us_form_8995_L1_qbi_business_1"),
+                ],
+                "18",
+                "6",
+            ),
+            (
+                "ordinary_dividends",
+                vec![
+                    id("us_1040_L3b_ordinary_dividends"),
+                    id("us_form_8960_L2_ordinary_dividends"),
+                ],
+                "12",
+                "8",
+            ),
+            (
+                "qualified_dividends",
+                vec![
+                    id("us_1040_L3a_qualified_dividends"),
+                    id("us_1040_L3b_ordinary_dividends"),
+                    id("us_form_8960_L2_ordinary_dividends"),
+                ],
+                "18",
+                "12",
+            ),
+        ] {
+            assert_eq!(
+                row.point(&outputs, u64::MAX).ok().unwrap().wire().n,
+                original_value
+            );
+            let outcome = row.solve(&outputs, axis, config(0.0, 12.0, target, u64::MAX));
+            assert_eq!(outcome.result.ok().unwrap().candidate(), 6.0);
+            assert_eq!(outcome.stats.trials, 3);
+            assert_eq!(outcome.stats.replays, 1);
+        }
+    }
+}
+
+#[test]
+fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
+    use super::federal::*;
+    let graph = federal_graph(2024).unwrap();
+    let difference = graph
+        .data
+        .node_id_by_name("us_form_6251_ItemizedAmtDifference")
+        .unwrap();
+    let details = Details {
+        itemized: Some(Itemized {
+            regular: amount("9007199254740993"),
+            amt: amount("9007199254740992"),
+        }),
+        ..Details::default()
+    };
+    let row = FederalRow {
+        graph: &graph,
+        year: 2024,
+        status: FilingStatus::Single,
+        raw: &[],
+        details: &details,
+        require: &[],
+    };
+    assert_eq!(
+        row.point(&[difference], u64::MAX).ok().unwrap().wire().n,
+        "1"
+    );
+    assert_eq!(
+        row.solve(&[difference], "w2_income", config(0.0, 4.0, "1", u64::MAX))
+            .result
+            .ok()
+            .unwrap()
+            .candidate(),
+        0.0
+    );
+    for (raw, year) in [
+        (&[("qualified_tips", amount("1"))][..], 2024),
+        (&[("unknown", amount("0"))][..], 2024),
+        (&[][..], 2023),
+    ] {
+        assert!(FederalRow { raw, year, ..row }
+            .point(&[difference], u64::MAX)
+            .is_err());
+    }
+}
