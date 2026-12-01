@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from shutil import copyfile
 
 
 def main() -> None:
@@ -26,7 +27,7 @@ def main() -> None:
         p.unlink()
 
     for src in generated:
-        (forms_dir / src.name).write_text(src.read_text())
+        copyfile(src, forms_dir / src.name)
 
     print(f"Synced {len(generated)} graphs into {forms_dir}")
 

@@ -122,8 +122,10 @@ def test_inconsistent_columns_refuse_the_whole_batch_before_results(
     if ms_auto_refuses(backend, 2025):
         assert_ms_scope_refusal(call, 2025)
         return
-    with pytest.raises(UnsupportedInputError, match="rounding"):
+    with pytest.raises(UnsupportedInputError, match="rounding") as caught:
         call()
+    assert caught.value.code == "invariant_failed"
+    assert caught.value.identifier == "ms_agi_fact_consistency"
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph"])
@@ -254,8 +256,10 @@ def test_scalar_inconsistent_columns_are_never_masked(backend, on_error):
     if ms_auto_refuses(backend, 2025):
         assert_ms_scope_refusal(call, 2025)
         return
-    with pytest.raises(UnsupportedInputError, match="rounding"):
+    with pytest.raises(UnsupportedInputError, match="rounding") as caught:
         call()
+    assert caught.value.code == "invariant_failed"
+    assert caught.value.identifier == "ms_agi_fact_consistency"
 
 
 @pytest.mark.parametrize("operation", ["gradient", "gradients", "solve"])
@@ -301,18 +305,17 @@ def test_both_column_facts_and_qss_qualification_project_in_one_batch(
 ):
     """Reuse independent joint/QSS/Single outcomes without leaking facts across statuses."""
     calls = []
-    for name in (
-        "taxpayer_adjusted_gross_income",
-        "spouse_adjusted_gross_income",
-        "head_of_family_eligible",
-    ):
-        original = graph_backend.FACT_LOWERINGS[("MS", name)]
+    lower_facts = graph_backend._fact_node_values
 
-        def capture(tax_input, value, *, name=name, original=original):
-            calls.append((name, tax_input.filing_status.value, value))
-            return original(tax_input, value)
+    def capture(tax_input):
+        nodes = lower_facts(tax_input)
+        calls.extend(
+            (node, tax_input.filing_status.value, value)
+            for node, value in nodes.items()
+        )
+        return nodes
 
-        monkeypatch.setitem(graph_backend.FACT_LOWERINGS, ("MS", name), capture)
+    monkeypatch.setattr(graph_backend, "_fact_node_values", capture)
 
     def call():
         return evaluate_returns(
@@ -336,9 +339,11 @@ def test_both_column_facts_and_qss_qualification_project_in_one_batch(
     frame = call()
     assert frame["state_total_tax"].to_list() == [1100, 1395, 1395]
     assert set(calls) == {
-        ("taxpayer_adjusted_gross_income", "Married/Joint", 41611),
-        ("spouse_adjusted_gross_income", "Married/Joint", 20000),
-        ("head_of_family_eligible", "Widow(er)", False),
+        ("ms_80105_TaxpayerAGI", "Married/Joint", 41611),
+        ("ms_80105_UseAGIFacts", "Married/Joint", 1),
+        ("ms_80105_SpouseAGI", "Married/Joint", 20000),
+        ("ms_80105_HeadOfFamilyEligible", "Widow(er)", False),
+        ("ms_80105_UseHeadOfFamilyFact", "Widow(er)", 1),
     }
     echoes = frame["state_facts"].to_list()
     assert len(set(echoes)) == 1
@@ -506,3 +511,24 @@ def test_federal_only_wage_aliases_remain_supported(alias, operation):
                 **args, target_tax=target, for_input=alias, allow_unvalidated=True
             )
         )
+
+
+def test_resolved_graph_rejects_manifest_identity_mismatch(tmp_path, monkeypatch):
+    """Valid graph JSON with different bytes must not use an old sidecar."""
+    source = graph_backend._forms_dir()
+    graph_path = source / "us_tax_graph_2025.json"
+    manifest_path = graph_path.with_suffix(".manifest.json")
+    if manifest_path.exists():
+        (tmp_path / manifest_path.name).write_bytes(manifest_path.read_bytes())
+    else:
+        (tmp_path / manifest_path.name).write_text(
+            json.dumps({"graph_sha256": "0" * 64}), encoding="utf-8"
+        )
+    (tmp_path / graph_path.name).write_bytes(graph_path.read_bytes() + b"\n")
+    monkeypatch.setattr(graph_backend, "_forms_dir", lambda: tmp_path)
+    graph_backend._load_resolved_graph_snapshot.cache_clear()
+    try:
+        with pytest.raises(ValueError, match="graph/manifest identity"):
+            _load_resolved_graph(2025)
+    finally:
+        graph_backend._load_resolved_graph_snapshot.cache_clear()

@@ -1,0 +1,175 @@
+"""Compiler-generated public obligations for resolved tax graphs."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from functools import cache
+from pathlib import Path
+
+from .form_declarations_generated import DECLARATIONS_BY_YEAR
+
+FORMS_DIR = Path(__file__).with_name("forms")
+MANIFEST_VERSION = 1
+GRAPH_SCHEMA_VERSION = 2
+INTEGER_SAFE_BOUND = 2**53
+
+
+@cache
+def verify_graph_artifact(directory: Path, year: int) -> tuple[str, dict]:
+    """Read exactly the graph bytes identified by the matching manifest."""
+    graph_path = directory / f"us_tax_graph_{year}.json"
+    try:
+        graph = graph_path.read_bytes()
+        manifest_bytes = graph_path.with_suffix(".manifest.json").read_bytes()
+        if (
+            hashlib.sha256(manifest_bytes).hexdigest()
+            != DECLARATIONS_BY_YEAR[year]["manifest_sha256"]
+        ):
+            raise ValueError("manifest bytes do not match generated declarations")
+        manifest = json.loads(manifest_bytes)
+        identity = (
+            manifest["manifest_version"],
+            manifest["schema_version"],
+            manifest["year"],
+            manifest["graph_sha256"],
+        )
+        expected = (
+            MANIFEST_VERSION,
+            GRAPH_SCHEMA_VERSION,
+            year,
+            hashlib.sha256(graph).hexdigest(),
+        )
+        graph_meta = json.loads(graph)["meta"]
+        if identity != expected or (
+            graph_meta["schema_version"],
+            graph_meta["year"],
+        ) != (GRAPH_SCHEMA_VERSION, year):
+            raise ValueError("manifest metadata does not match graph bytes")
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"{year} graph/manifest identity check failed") from error
+    return graph.decode("utf-8"), manifest
+
+
+@cache
+def manifest_for(year: int) -> dict | None:
+    """Return generated manifest data for shipped graph years."""
+    if year not in DECLARATIONS_BY_YEAR:
+        return None
+    return verify_graph_artifact(FORMS_DIR, year)[1]
+
+
+@cache
+def by_jurisdiction(year: int) -> dict[str, dict]:
+    """Look up each migrated form by its public jurisdiction."""
+    manifest = manifest_for(year)
+    return (
+        {form["jurisdiction"]: form for form in manifest["forms"]} if manifest else {}
+    )
+
+
+def manifest_years() -> tuple[int, ...]:
+    """List the graph years in the generated package declarations."""
+    return tuple(sorted(DECLARATIONS_BY_YEAR))
+
+
+@cache
+def concept_fields(year: int) -> dict[str, tuple[str, ...]]:
+    """Map a semantic concept ID to the name and aliases used for lowering."""
+    manifest = manifest_for(year)
+    if manifest is None:
+        return {}
+    return {
+        concept["id"]: (concept["field"], *concept["aliases"])
+        for concept in manifest["concepts"]
+    }
+
+
+def jurisdiction_form(year: int, state: str | None) -> dict | None:
+    """Return declarations for a jurisdiction that has migrated."""
+    return by_jurisdiction(year).get(state)
+
+
+def limitation_reasons(
+    year: int, state: str, status: str, surface: str, output: str
+) -> tuple[str, ...]:
+    """Potential limits on a public output imposed by compiler declarations."""
+    form = jurisdiction_form(year, state)
+    if form is None:
+        return ()
+    if output not in {entry["field"] for entry in form["outputs"]}:
+        return ()
+    stubs = [stub["bead"] for stub in form["stubs"] if output in stub["outputs"]]
+    unavailable = [
+        f"state_facts.{state}.{fact['field']}"
+        if fact["kind"] == "state"
+        else fact["node"]
+        for fact in form["facts"]
+        if surface not in fact["surfaces"]
+        and any(
+            policy["status"] == status and policy["absence"] == "required"
+            for policy in fact["policies"]
+        )
+    ]
+    return tuple(stubs + unavailable)
+
+
+def require_writable_node(
+    declarations: dict, node: str, value: object, *, validate_discrete: bool = False
+) -> None:
+    """Refuse stub writes in Python and enforce applicable typed setter policies."""
+    from .models import UnsupportedInputError
+
+    for stub in declarations["stubs"]:
+        if node == stub["node"]:
+            raise UnsupportedInputError(
+                f"{node} is an unimplemented computation ({stub['bead']})",
+                code="stub_write",
+                identifier=node,
+                details={"bead": stub["bead"]},
+            )
+    if not validate_discrete:
+        return
+    fact = next((fact for fact in declarations["facts"] if fact["node"] == node), None)
+    if node in declarations.get("compatibility_controls", ()):
+        unit = "Bool"
+    elif fact is not None:
+        unit = fact["unit"]
+    else:
+        return
+    if unit == "Count" and (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not 0 <= value < INTEGER_SAFE_BOUND
+        or int(value) != value
+    ):
+        raise UnsupportedInputError(
+            f"{node} must be a nonnegative integer below 2^53",
+            code="fact_value_domain",
+            identifier=node,
+            details={"value": value, "unit": "Count"},
+        )
+    if unit == "Bool" and value not in (0, 1):
+        raise UnsupportedInputError(
+            f"{node} must be Boolean (0 or 1)",
+            code="fact_value_domain",
+            identifier=node,
+            details={"value": value, "unit": "Bool"},
+        )
+
+    if (
+        fact is not None
+        and fact["whole_dollars"]
+        and (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not -INTEGER_SAFE_BOUND < value < INTEGER_SAFE_BOUND
+            or int(value) != value
+        )
+    ):
+        raise UnsupportedInputError(
+            f"{node} must be a whole-dollar amount in the exact integer range",
+            code="fact_value_domain",
+            identifier=node,
+            details={"value": value, "unit": "Dollars"},
+        )

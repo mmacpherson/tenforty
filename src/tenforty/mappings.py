@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from .form_declarations_generated import DECLARATIONS_BY_YEAR
+from .form_manifest import concept_fields, jurisdiction_form
 from .models import STATE_TO_FORM, OTSFilingStatus, OTSState, TaxReturnInput
 
 NATURAL_TO_NODE = {
@@ -587,27 +589,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_total_tax": "L18_mi_total_tax",
         },
     ),
-    OTSState.MS: StateGraphConfig(
-        # Total dependents and each age-65 box feed the $1,500 additional
-        # exemptions; MFS takes half of the joint exemption amount. CTC
-        # eligibility does not limit MS dependents. MFJ spouse MS AGI is a
-        # required state fact; the spec minimizes over lawful allocations.
-        natural_to_node={
-            "w2_income": "ms_80105_L38_wages",
-            "self_employment_income": "ms_80105_L39_business_income",
-            "rental_income": "ms_80105_L41_rental_income",
-            "taxable_interest": "ms_80105_L43_interest_income",
-            "ordinary_dividends": "ms_80105_L44_dividend_income",
-            "num_dependents": "ms_80105_Dependents",
-            "filer_65_or_older": "ms_80105_Filer65",
-            "spouse_65_or_older": "ms_80105_Spouse65",
-        },
-        outputs={
-            "state_adjusted_gross_income": "L13_ms_agi",
-            "state_taxable_income": "L16_ms_taxable_income",
-            "state_total_tax": "L21_tax_after_credits",
-        },
-    ),
     OTSState.MN: StateGraphConfig(
         # MN Form M1 imports federal AGI and applies Minnesota-specific
         # additions/subtractions. Minnesota uses a progressive bracket system
@@ -974,16 +955,31 @@ STATE_FORM_NAMES = {
     s: c.form_name or STATE_TO_FORM[s].lower()
     for s, c in STATE_GRAPH_CONFIGS.items()
     if c.form_name or STATE_TO_FORM.get(s) is not None
+} | {
+    OTSState(state): form["form"]
+    for declaration in DECLARATIONS_BY_YEAR.values()
+    for state, form in declaration["forms"].items()
 }
 
 
 def state_natural_to_node(state: OTSState | None, year: int) -> dict[str, str]:
     """Natural input name -> state graph input node for one state and tax year."""
+    declared = jurisdiction_form(year, state.value if state else None)
+    if declared is not None:
+        concepts = concept_fields(year)
+        return {
+            concepts[fact["concept"]][0]: fact["node"]
+            for fact in declared["facts"]
+            if fact["kind"] == "bound"
+        }
     config = STATE_GRAPH_CONFIGS.get(state) if state is not None else None
     return config.natural_to_node_for(year) if config else {}
 
 
 def state_output_lines(state: OTSState, year: int) -> dict[str, str]:
     """Public result field -> graph form line for a state's return in one year."""
+    declared = jurisdiction_form(year, state.value)
+    if declared is not None:
+        return {output["field"]: output["node"] for output in declared["outputs"]}
     config = STATE_GRAPH_CONFIGS.get(state)
     return config.outputs_for(year) if config else {}

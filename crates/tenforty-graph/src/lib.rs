@@ -1,7 +1,18 @@
 pub mod autodiff;
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod canonical_float;
 pub mod eval;
 pub mod exact;
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod exact_graph;
+mod exact_limits;
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod exact_number;
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod exact_runtime;
 pub mod graph;
+mod operation_math;
+mod operations;
 pub mod primitives;
 pub mod solver;
 pub mod viz;
@@ -19,3 +30,9 @@ mod python;
 
 #[cfg(feature = "wasm")]
 mod wasm;
+
+#[cfg(test)]
+mod exact_value_tests;
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod qa_alloc;

@@ -182,7 +182,7 @@ def test_every_graph_honoured_fact_has_a_lowering():
     for descriptor in state_facts.registered_descriptors():
         if "graph" in descriptor.honoured_by:
             key = (descriptor.state, descriptor.name)
-            assert key in graph_backend.FACT_LOWERINGS, key
+            assert key in state_facts.wired_fact_lowerings(), key
 
 
 def test_every_graph_lowering_computes_every_value():

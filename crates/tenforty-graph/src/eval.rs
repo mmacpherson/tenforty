@@ -1,5 +1,7 @@
+use crate::exact_limits::{OperationSite, WorkMeter};
 use crate::graph::{FilingStatus, Graph, GraphError, NodeId, Op};
-use crate::primitives;
+use crate::operation_math::Scalar;
+use crate::operations::{self, Context, Tables, ValueResolver};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
@@ -20,6 +22,8 @@ pub enum EvalError {
     TableNotFound(String),
     #[error("Division by zero at node {0}")]
     DivisionByZero(NodeId),
+    #[error("Op work limit exceeded at node {0}")]
+    ResourceLimit(NodeId),
     #[error("Cycle detected: {0:?}")]
     CycleDetected(Vec<String>),
     #[error(transparent)]
@@ -37,25 +41,21 @@ pub(crate) fn ensure_finite(name: &str, value: f64) -> Result<(), EvalError> {
     }
 }
 
-pub struct Runtime<'g> {
-    graph: &'g Graph,
+pub struct Runtime<'g, S = f64, T = f64, M = ()> {
+    graph: &'g Graph<S, T>,
     filing_status: FilingStatus,
-    inputs: HashMap<NodeId, f64>,
-    cache: HashMap<NodeId, f64>,
+    inputs: HashMap<NodeId, S>,
+    cache: HashMap<NodeId, S>,
+    meter: M,
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    pub(crate) requests: Option<Vec<NodeId>>,
     visiting: HashSet<NodeId>,
     stack: Vec<NodeId>,
 }
 
 impl<'g> Runtime<'g> {
     pub fn new(graph: &'g Graph, filing_status: FilingStatus) -> Self {
-        Runtime {
-            graph,
-            filing_status,
-            inputs: HashMap::new(),
-            cache: HashMap::new(),
-            visiting: HashSet::new(),
-            stack: Vec::new(),
-        }
+        Self::with_inputs(graph, filing_status, HashMap::new(), ())
     }
 
     pub fn set(&mut self, name: &str, value: f64) -> Result<(), EvalError> {
@@ -85,8 +85,105 @@ impl<'g> Runtime<'g> {
     }
 
     pub fn eval_node(&mut self, node_id: NodeId) -> Result<f64, EvalError> {
-        if let Some(&cached) = self.cache.get(&node_id) {
-            return Ok(cached);
+        self.resolve(node_id)
+    }
+
+    pub fn get_all_values(&self) -> &HashMap<NodeId, f64> {
+        &self.cache
+    }
+
+    pub fn input_value(&self, node_id: NodeId) -> Option<f64> {
+        self.inputs.get(&node_id).copied()
+    }
+
+    pub fn filing_status(&self) -> FilingStatus {
+        self.filing_status
+    }
+
+    pub fn graph(&self) -> &'g Graph {
+        self.graph
+    }
+}
+
+pub(crate) trait EvaluationMeter<'g>: Copy {
+    fn meter(self) -> Option<&'g WorkMeter>;
+}
+
+impl<'g> EvaluationMeter<'g> for () {
+    fn meter(self) -> Option<&'g WorkMeter> {
+        None
+    }
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+impl<'g> EvaluationMeter<'g> for &'g WorkMeter {
+    fn meter(self) -> Option<&'g WorkMeter> {
+        Some(self)
+    }
+}
+
+pub(crate) trait EvaluationGraph<S>: Tables<S> {
+    const METERED: bool;
+    fn validate_active(op: &Op<S>, node: NodeId) -> Result<(), EvalError>;
+}
+
+impl EvaluationGraph<f64> for Graph {
+    const METERED: bool = false;
+    fn validate_active(op: &Op<f64>, node: NodeId) -> Result<(), EvalError> {
+        op.validate(node).map_err(Into::into)
+    }
+}
+
+impl<'g, S, T, M> Runtime<'g, S, T, M> {
+    pub(crate) fn with_inputs(
+        graph: &'g Graph<S, T>,
+        filing_status: FilingStatus,
+        inputs: HashMap<NodeId, S>,
+        meter: M,
+    ) -> Self {
+        Self {
+            graph,
+            filing_status,
+            inputs,
+            cache: HashMap::new(),
+            meter,
+            #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+            requests: None,
+            visiting: HashSet::new(),
+            stack: Vec::new(),
+        }
+    }
+
+    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    pub(crate) fn point_cache(&self) -> &HashMap<NodeId, S> {
+        &self.cache
+    }
+
+    pub(crate) fn resolve(&mut self, node_id: NodeId) -> Result<S, EvalError>
+    where
+        S: Scalar,
+        M: EvaluationMeter<'g>,
+        Graph<S, T>: EvaluationGraph<S>,
+    {
+        #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+        if let Some(requests) = &mut self.requests {
+            requests.push(node_id);
+        }
+        let meter = self.meter.meter();
+        let site = if Graph::<S, T>::METERED {
+            let site = OperationSite {
+                node: node_id,
+                meter,
+            };
+            meter
+                .and_then(|meter| meter.charge(1))
+                .ok_or_else(|| site.limit())?;
+            site
+        } else {
+            OperationSite::unmetered(node_id)
+        };
+        if let Some(cached) = self.cache.get(&node_id) {
+            return Ok(cached.clone());
         }
 
         if self.visiting.contains(&node_id) {
@@ -106,6 +203,11 @@ impl<'g> Runtime<'g> {
             return Err(EvalError::CycleDetected(cycle));
         }
 
+        if Graph::<S, T>::METERED
+            && meter.is_some_and(|meter| self.stack.len() >= meter.limits.depth)
+        {
+            return Err(site.limit());
+        }
         self.visiting.insert(node_id);
         self.stack.push(node_id);
 
@@ -115,147 +217,38 @@ impl<'g> Runtime<'g> {
             .get(&node_id)
             .ok_or(EvalError::NodeNotFound(node_id))?;
 
-        let result = self.eval_op(&node.op, node_id);
+        let result = Graph::<S, T>::validate_active(&node.op, node_id).and_then(|()| {
+            operations::value_typed(
+                &node.op,
+                site,
+                Context {
+                    graph: self.graph,
+                    status: self.filing_status,
+                },
+                self,
+            )
+        });
         self.stack.pop();
         self.visiting.remove(&node_id);
 
         let value = result?;
-        self.cache.insert(node_id, value);
+        self.cache.insert(node_id, value.clone());
         Ok(value)
     }
+}
 
-    fn eval_op(&mut self, op: &Op, node_id: NodeId) -> Result<f64, EvalError> {
-        op.validate(node_id)?;
-        match op {
-            // An input that was never set reads as 0. The resolved per-year
-            // graph carries every state's inputs (~800); a given return only
-            // provides a handful, and the rest are genuinely zero. Erroring
-            // here would force callers to zero all inputs up front, which costs
-            // ~800 writes per eval for no benefit. Mapping typos are still
-            // caught at `set()`, where an unknown input *name* is rejected.
-            Op::Input | Op::Import { .. } => Ok(self.inputs.get(&node_id).copied().unwrap_or(0.0)),
-
-            Op::Literal { value } => Ok(*value),
-
-            Op::Add { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l + r)
-            }
-
-            Op::Sub { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l - r)
-            }
-
-            Op::Mul { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l * r)
-            }
-
-            Op::Div { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                if r == 0.0 {
-                    return Err(EvalError::DivisionByZero(node_id));
-                }
-                Ok(l / r)
-            }
-
-            Op::Max { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l.max(r))
-            }
-
-            Op::Min { left, right } => {
-                let l = self.eval_node(*left)?;
-                let r = self.eval_node(*right)?;
-                Ok(l.min(r))
-            }
-
-            Op::Floor { arg } => {
-                let v = self.eval_node(*arg)?;
-                Ok(v.floor())
-            }
-            Op::TaxTableQuantize {
-                arg,
-                step,
-                output_offset,
-                mode,
-            } => {
-                let value = self.eval_node(*arg)?;
-                Ok(primitives::tax_table_quantize(
-                    value,
-                    *step,
-                    *output_offset,
-                    *mode,
-                ))
-            }
-
-            Op::Neg { arg } => {
-                let v = self.eval_node(*arg)?;
-                Ok(-v)
-            }
-
-            Op::BracketTax { table, income } => {
-                let table = self
-                    .graph
-                    .tables
-                    .get(table)
-                    .ok_or_else(|| EvalError::TableNotFound(table.clone()))?;
-                let brackets = table.brackets.get(self.filing_status);
-                let inc = self.eval_node(*income)?;
-                Ok(primitives::bracket_tax(brackets, inc))
-            }
-
-            Op::PhaseOut {
-                base,
-                threshold,
-                rate,
-                agi,
-            } => {
-                let thresh = *threshold.get(self.filing_status);
-                let agi_val = self.eval_node(*agi)?;
-                Ok(primitives::phase_out(*base, thresh, *rate, agi_val))
-            }
-
-            Op::ByStatus { values } => {
-                let node_id = *values.get(self.filing_status);
-                self.eval_node(node_id)
-            }
-
-            Op::IfPositive {
-                cond,
-                then,
-                otherwise,
-            } => {
-                let c = self.eval_node(*cond)?;
-                if c > 0.0 {
-                    self.eval_node(*then)
-                } else {
-                    self.eval_node(*otherwise)
-                }
-            }
-        }
+impl<'g, S: Scalar, T, M: EvaluationMeter<'g>> ValueResolver<S> for Runtime<'g, S, T, M>
+where
+    Graph<S, T>: EvaluationGraph<S>,
+{
+    fn value(&mut self, id: NodeId) -> Result<S, EvalError> {
+        self.resolve(id)
     }
 
-    pub fn get_all_values(&self) -> &HashMap<NodeId, f64> {
-        &self.cache
-    }
-
-    pub fn input_value(&self, node_id: NodeId) -> Option<f64> {
-        self.inputs.get(&node_id).copied()
-    }
-
-    pub fn filing_status(&self) -> FilingStatus {
-        self.filing_status
-    }
-
-    pub fn graph(&self) -> &Graph {
-        self.graph
+    fn input(&mut self, id: NodeId) -> S {
+        // Resolved graphs include inputs for every state. Each return sets
+        // only the inputs it uses and leaves the others at zero.
+        self.inputs.get(&id).cloned().unwrap_or_else(S::zero)
     }
 }
 
@@ -357,6 +350,7 @@ pub fn eval_batch_named(
 mod tests {
     use super::*;
     use crate::graph::Node;
+    use crate::graph::Op;
 
     fn simple_graph() -> Graph {
         let mut nodes = HashMap::new();

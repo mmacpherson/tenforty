@@ -1,0 +1,143 @@
+module TenForty.Compile.Manifest (compileManifest) where
+
+import Data.Aeson (Value, object, (.=))
+import Data.Aeson.Types (Pair)
+import Data.Text (Text)
+import Data.Text qualified as Text
+import TenForty.Compile.JSON (graphSchemaVersion, verboseLineId)
+import TenForty.Concepts
+import TenForty.Form
+import TenForty.Obligation
+import TenForty.Types
+
+compileManifest :: Int -> Text -> [Form] -> Value
+compileManifest year digest forms =
+  object
+    [ "manifest_version" .= (1 :: Int),
+      "schema_version" .= graphSchemaVersion,
+      "graph_sha256" .= digest,
+      "year" .= year,
+      "predicate_value_domain" .= ("integer_within_binary64_safe_range" :: Text),
+      "concepts" .= map conceptEntry concepts,
+      "context_fields" .= contextFields,
+      "derived_fields" .= derivedFields,
+      "forms" .= [formEntry f | f <- forms, not (null (formObligations f))],
+      "inventory" .= map inventory forms
+    ]
+
+conceptEntry :: Concept -> Value
+conceptEntry concept =
+  object
+    [ "id" .= conceptId concept,
+      "field" .= conceptField concept,
+      "unit" .= show (conceptUnit concept),
+      "ownership" .= show (conceptOwnership concept),
+      "meaning" .= show (conceptMeaning concept),
+      "aliases" .= conceptAliases concept
+    ]
+
+formEntry :: Form -> Value
+formEntry form =
+  object
+    [ "form" .= name,
+      "jurisdiction" .= Text.toUpper (Text.takeWhile (/= '_') name),
+      "facts" .= [factEntry f | DeclaredFact f <- obligations],
+      "stubs" .= [stubEntry s | DeclaredStub s <- obligations],
+      "rejections" .= [rejectionEntry r | DeclaredRejection r <- obligations],
+      "invariants" .= [invariantEntry r | DeclaredInvariant r <- obligations],
+      "planning" .= [planningEntry p | DeclaredPlanning p <- obligations],
+      "ignored_by_law" .= [ignoredEntry i | DeclaredIgnored i <- obligations],
+      "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations],
+      "compatibility_controls" .= [node lid | CompatibilityControl lid <- obligations]
+    ]
+  where
+    obligations = formObligations form
+    name = unFormId (formId form)
+    lineFor lid = case lookupLine form lid of
+      Just ln -> ln
+      Nothing -> error "Validated obligation refers to an undefined line"
+    node lid = name <> "_" <> verboseLineId (lineFor lid)
+    factEntry f =
+      object $
+        [ "node" .= node (factLine f),
+          "unit" .= factUnit f,
+          "surfaces" .= map show (factSupply f),
+          "policies" .= map policyEntry (factPolicies f),
+          "whole_dollars" .= factWholeDollars f,
+          "description" .= lineDescription (lineFor (factLine f)),
+          "source" .= factSource f,
+          "compatibility_selector" .= fmap node (factCompatibilitySelector f)
+        ]
+          ++ case factKind f of
+            Bound concept -> ["kind" .= ("bound" :: Text), "concept" .= concept]
+            StateFact field -> ["kind" .= ("state" :: Text), "field" .= field]
+            RawFact -> ["kind" .= ("raw" :: Text)]
+    stubEntry (Stub lid bead reason) =
+      object
+        [ "node" .= node lid,
+          "bead" .= bead,
+          "reason" .= reason,
+          "outputs" .= [field | PublicOutput field output <- obligations, reachesLine form lid output]
+        ]
+    rejectionEntry (WhenNonzero ident cs message) =
+      object ["id" .= ident, "concepts" .= cs, "predicate" .= ("nonzero" :: Text), "message" .= message]
+    invariantEntry req =
+      object
+        [ "id" .= requireId req,
+          "statuses" .= map statusLabel (requireStatuses req),
+          "when_present" .= map node (requirePresent req),
+          "when_true" .= map node (requireTrue req),
+          "predicates" .= map comparison (requirePredicates req),
+          "message" .= requireMessage req
+        ]
+    comparison :: Comparison -> Value
+    comparison predicate = case predicate of
+      LessEqual a b -> compareValues "le" a b
+      Less a b -> compareValues "lt" a b
+      Equal a b -> compareValues "eq" a b
+    compareValues :: Text -> IntegerQuantity -> IntegerQuantity -> Value
+    compareValues op a b = object ["op" .= op, "left" .= quantity a, "right" .= quantity b]
+    quantity x = case x of
+      IntegerLiteral value -> object ["integer" .= value]
+      IntegerLine lid -> object ["node" .= node lid]
+      IntegerSum xs -> object ["sum" .= map quantity xs]
+      IntegerDifference a b -> object ["subtract" .= [quantity a, quantity b]]
+    planningEntry (PlanningNeedsOwner ident statuses cs message) =
+      object ["id" .= ident, "statuses" .= map statusLabel statuses, "outputs" .= ("state_dependent" :: Text), "concepts" .= cs, "message" .= message]
+    ignoredEntry (IgnoredByLaw ident citation scope) =
+      object ["concept" .= ident, "citation" .= citation, "dependency_scope" .= map node scope]
+
+policyEntry :: (FilingStatus, Absence) -> Value
+policyEntry (status, policy) = object (("status" .= statusLabel status) : properties)
+  where
+    properties = case policy of
+      ZeroIfAbsent -> ["absence" .= ("zero" :: Text)]
+      Required -> ["absence" .= ("required" :: Text)]
+      Baseline value citation -> baseline "baseline" value citation
+      SilentBaseline value citation reason -> baseline "silent_baseline" value citation ++ ["uncommon_because" .= reason]
+    baseline :: Text -> Bool -> Text -> [Pair]
+    baseline kind value citation = ["absence" .= kind, "value" .= value, "citation" .= citation]
+
+statusLabel :: FilingStatus -> Text
+statusLabel Single = "Single"
+statusLabel MarriedJoint = "Married/Joint"
+statusLabel MarriedSeparate = "Married/Sep"
+statusLabel HeadOfHousehold = "Head_of_House"
+statusLabel QualifyingWidow = "Widow(er)"
+
+inventory :: Form -> Value
+inventory form =
+  object
+    [ "form" .= unFormId (formId form),
+      "bound" .= length [() | DeclaredFact Fact {factKind = Bound _} <- obligations],
+      "state" .= length [() | DeclaredFact Fact {factKind = StateFact _} <- obligations],
+      "raw" .= length [() | DeclaredFact Fact {factKind = RawFact} <- obligations],
+      "stubs" .= length [() | DeclaredStub _ <- obligations],
+      "ignored_by_law" .= length [() | DeclaredIgnored _ <- obligations],
+      "rejected" .= sum [length cs | DeclaredRejection (WhenNonzero _ cs _) <- obligations],
+      "compatibility_controls" .= length [() | CompatibilityControl _ <- obligations],
+      "unclassified" .= [verboseLineId line' | line' <- formInputs form, lineId line' `notElem` classified]
+    ]
+  where
+    obligations = formObligations form
+    classified = [factLine f | DeclaredFact f <- obligations] ++ [lid | CompatibilityControl lid <- obligations]
