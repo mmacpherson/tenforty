@@ -13,6 +13,8 @@ mod federal;
 mod ms_natural;
 mod natural;
 #[cfg(test)]
+mod natural_direction;
+#[cfg(test)]
 mod protocol;
 #[cfg(feature = "natural-solve-qa")]
 mod qa;

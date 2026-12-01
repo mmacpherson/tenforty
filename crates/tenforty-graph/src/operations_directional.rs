@@ -61,6 +61,21 @@ fn sign<S: Scalar>(value: &S, site: OperationSite<'_>) -> Result<Ordering, EvalE
 }
 
 impl<S: Scalar> Germ<S> {
+    pub(crate) fn prepared(
+        limit: S,
+        tangent: Option<S>,
+        motion: Motion,
+        affine: Option<S>,
+    ) -> Self {
+        Self {
+            limit,
+            tangent,
+            motion,
+            affine,
+            selected: None,
+        }
+    }
+
     fn constant(limit: S) -> Self {
         Self {
             limit,

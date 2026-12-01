@@ -883,3 +883,566 @@ fn ms_immutable_binding_rejects_duplicate_targets_with_absent_sources() {
     assert_eq!(error.stage, ErrorStage::Prepare);
     assert_eq!(error.node, Some(duplicate));
 }
+
+#[test]
+fn natural_direction_se_activation_has_displaced_limit_and_signed_axis() {
+    use super::natural_direction::Direction;
+
+    let graph = graph();
+    let inputs = [(0, amount("10"))];
+    let row = NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+        state: None,
+    };
+    for sign in [Direction::Positive, Direction::Negative] {
+        let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+        let result = row.prepare_direction(1, sign, &meter).ok().unwrap();
+        assert_eq!(result.point.inputs[&4].wire().n, "0");
+        assert_eq!(result.sides[&4].limit.wire().n, "10");
+        assert_eq!(result.sides[&4].slope, 0);
+        assert!(result.sides[&4].present);
+        assert!(!result.point.inputs.contains_key(&1));
+        assert_eq!(result.sides[&1].slope, sign.unit());
+    }
+
+    let inputs = [(0, amount("10")), (1, amount("2"))];
+    let active = NaturalRow {
+        inputs: &inputs,
+        ..row
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let direction = active
+        .prepare_direction(0, Direction::Positive, &meter)
+        .ok()
+        .unwrap();
+    assert_eq!(direction.sides[&4].limit.wire().n, "10");
+    assert_eq!(direction.sides[&4].slope, 1);
+
+    let joint = NaturalRow {
+        status: FilingStatus::MarriedJoint,
+        ..active
+    };
+    let direction = joint
+        .prepare_direction(0, Direction::Positive, &meter)
+        .ok()
+        .unwrap();
+    assert_eq!(direction.point.inputs[&4].wire().n, "0");
+    assert!(!direction.sides.contains_key(&4));
+}
+
+#[test]
+fn natural_direction_dividend_max_uses_the_original_values() {
+    use super::natural_direction::Direction::{Negative, Positive};
+
+    let graph = graph();
+    for (ordinary, qualified, axis, sign, expected) in [
+        ("5", "5", 3, Positive, 1),
+        ("5", "5", 3, Negative, 0),
+        ("5", "5", 2, Positive, 1),
+        ("5", "5", 2, Negative, 0),
+        ("2", "5", 3, Positive, 0),
+        ("2", "5", 2, Negative, -1),
+        ("5", "2", 2, Positive, 0),
+        ("5", "2", 3, Negative, -1),
+    ] {
+        let inputs = [(2, amount(qualified)), (3, amount(ordinary))];
+        let row = NaturalRow {
+            graph: &graph,
+            status: FilingStatus::Single,
+            inputs: &inputs,
+            bindings: bindings(),
+            require: &[],
+            federal: None,
+            state: None,
+        };
+        let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+        let result = row.prepare_direction(axis, sign, &meter).ok().unwrap();
+        assert_eq!(result.point.inputs[&3].wire().n, "5");
+        assert_eq!(result.sides.get(&3).map_or(0, |side| side.slope), expected);
+    }
+}
+
+#[test]
+fn natural_direction_routes_all_authenticated_federal_wage_copies_once() {
+    use super::federal::*;
+    use super::natural_direction::Direction;
+
+    let graph = federal_graph(2025).ok().unwrap();
+    let details = Details {
+        eic_eligible: Some(false),
+        ..Details::default()
+    };
+    let inputs = [
+        ("w2_income", amount("10")),
+        ("self_employment_income", amount("2")),
+    ];
+    let routes = fixture_routes(2025);
+    let row = FederalRow {
+        graph: &graph,
+        year: 2025,
+        status: FilingStatus::Single,
+        raw: &inputs,
+        details: &details,
+        require: &[],
+        routes,
+        ms: None,
+    };
+    let wage_routes = &routes["w2_income"];
+    assert!(wage_routes.len() > 1);
+    let outputs = wage_routes
+        .iter()
+        .map(|name| graph.data.node_id_by_name(name).unwrap())
+        .collect::<Vec<_>>();
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    row.with_prepared_direction(
+        &outputs,
+        "w2_income",
+        Direction::Positive,
+        &meter,
+        |result| {
+            for &id in &outputs {
+                assert_eq!(result.sides[&id].slope, 1);
+                assert_eq!(result.sides[&id].limit.wire().n, "10");
+            }
+            let values = result
+                .query(&outputs, DirectionalMode::True, &meter)
+                .ok()
+                .unwrap();
+            assert_eq!(values.len(), outputs.len());
+            for value in values {
+                assert_eq!(value.point.wire().n, "10");
+                let germ = value.germ.unwrap();
+                assert_eq!(germ.limit.wire().n, "10");
+                assert_eq!(germ.tangent.unwrap().wire().n, "1");
+            }
+        },
+    )
+    .ok()
+    .unwrap();
+}
+
+#[test]
+fn natural_direction_ms_presence_and_constant_require() {
+    use super::natural_direction::Direction::{Negative, Positive};
+    use super::state_recipe::{Carrier, StateRecipe};
+    use crate::fact::{Comparison, ComparisonOp, IntegerExpr};
+    use crate::graph::Invariant;
+
+    let mut graph = super::federal::federal_graph(2025).ok().unwrap();
+    let id = |name| graph.data.node_id_by_name(name).unwrap();
+    let bind = Bindings {
+        wages: id("us_1040_L1a_wages"),
+        self_employment: id("us_schedule_se_L2_business_profit"),
+        qualified_dividends: id("us_1040_L3a_qualified_dividends"),
+        ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
+        se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+    };
+    let target = id("ms_80105_L44_dividend_income");
+    let count = id("ms_80105_Dependents");
+    let head = id("ms_80105_HeadOfFamilyEligible");
+    graph.data.invariants.push(Invariant::Require {
+        id: "test_guard".into(),
+        owner: "test".into(),
+        statuses: vec![FilingStatus::Single],
+        when_present: vec![target],
+        when_true: vec![],
+        predicates: vec![Comparison {
+            op: ComparisonOp::Eq,
+            left: IntegerExpr::Node { node: target },
+            right: IntegerExpr::Integer { value: 0 },
+        }],
+        message: "Guarded point must equal zero.".into(),
+    });
+
+    graph.data.invariants.push(Invariant::Require {
+        id: "test_false_guard".into(),
+        owner: "test".into(),
+        statuses: vec![FilingStatus::Single],
+        when_present: vec![],
+        when_true: vec![head],
+        predicates: vec![Comparison {
+            op: ComparisonOp::Eq,
+            left: IntegerExpr::Node { node: target },
+            right: IntegerExpr::Integer { value: 1 },
+        }],
+        message: "This predicate must remain inactive.".into(),
+    });
+
+    let recipe = StateRecipe {
+        carriers: vec![Carrier {
+            source: bind.ordinary_dividends,
+            target,
+            supplied: false,
+        }],
+    };
+    let row = NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &[],
+        bindings: bind,
+        require: &[],
+        federal: None,
+        state: Some(&recipe),
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let right = row
+        .prepare_direction(bind.qualified_dividends, Positive, &meter)
+        .ok()
+        .unwrap();
+    assert!(!right.point.inputs.contains_key(&target));
+    assert!(right.sides[&target].present);
+    assert_eq!(right.sides[&target].limit.wire().n, "0");
+    assert_eq!(right.sides[&target].slope, 1);
+    let left = row
+        .prepare_direction(bind.qualified_dividends, Negative, &meter)
+        .ok()
+        .unwrap();
+    assert!(!left.sides.contains_key(&target));
+
+    let checked = NaturalRow {
+        require: &["test_guard"],
+        ..row
+    };
+    let error = checked
+        .prepare_direction(bind.qualified_dividends, Positive, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "unresolved_side");
+    assert_eq!(error.identifier.as_deref(), Some("test_guard"));
+    assert_eq!(error.node, Some(target));
+    assert!(checked
+        .prepare_direction(bind.qualified_dividends, Negative, &meter)
+        .is_ok());
+
+    let explicit = StateRecipe {
+        carriers: vec![Carrier {
+            supplied: true,
+            ..recipe.carriers[0]
+        }],
+    };
+    let inputs = [(bind.ordinary_dividends, amount("0"))];
+    let checked_zero = NaturalRow {
+        inputs: &inputs,
+        state: Some(&explicit),
+        ..checked
+    };
+    let stable_meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let fixed = checked_zero
+        .prepare_direction(bind.qualified_dividends, Negative, &stable_meter)
+        .ok()
+        .unwrap();
+    assert!(fixed.point.inputs.contains_key(&target));
+    assert!(!fixed.sides.contains_key(&target));
+    let tight_meter = WorkMeter::new(graph.limits, stable_meter.spent() - 1);
+    let error = checked_zero
+        .prepare_direction(bind.qualified_dividends, Negative, &tight_meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "resource_limit");
+    assert_eq!(error.stage, ErrorStage::Invariant);
+    assert_eq!(error.identifier.as_deref(), Some("test_guard"));
+
+    let error = checked_zero
+        .prepare_direction(bind.qualified_dividends, Positive, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "unresolved_side");
+    assert_eq!(error.identifier.as_deref(), Some("test_guard"));
+
+    let false_guard_inputs = [(head, amount("0"))];
+    let skipped = NaturalRow {
+        inputs: &false_guard_inputs,
+        require: &["test_false_guard"],
+        ..row
+    };
+    assert!(skipped
+        .prepare_direction(bind.qualified_dividends, Positive, &meter)
+        .is_ok());
+
+    let nonzero = [(bind.ordinary_dividends, amount("1"))];
+    let failing_point = NaturalRow {
+        inputs: &nonzero,
+        ..checked_zero
+    };
+    let error = failing_point
+        .prepare_direction(bind.ordinary_dividends, Positive, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "invariant_failed");
+    assert_eq!(error.stage, ErrorStage::Invariant);
+
+    let duplicate = StateRecipe {
+        carriers: vec![recipe.carriers[0], recipe.carriers[0]],
+    };
+    let collision = NaturalRow {
+        state: Some(&duplicate),
+        ..row
+    };
+    let error = collision
+        .prepare_direction(bind.qualified_dividends, Negative, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "invalid_config");
+    assert_eq!(error.node, Some(target));
+
+    let taxpayer_agi = graph.data.node_id_by_name("ms_80105_TaxpayerAGI").unwrap();
+    for integer_target in [count, taxpayer_agi] {
+        let integer_recipe = StateRecipe {
+            carriers: vec![Carrier {
+                target: integer_target,
+                ..recipe.carriers[0]
+            }],
+        };
+        let invalid = NaturalRow {
+            state: Some(&integer_recipe),
+            require: &[],
+            ..checked_zero
+        };
+        let error = invalid
+            .prepare_direction(bind.qualified_dividends, Positive, &meter)
+            .err()
+            .unwrap()
+            .into_structured()
+            .unwrap();
+        assert_eq!(error.code(), "unresolved_side");
+        assert_eq!(error.node, Some(integer_target));
+    }
+}
+
+#[test]
+fn natural_direction_computed_require_operand_stays_outside_constant_proof() {
+    use super::natural_direction::Direction;
+    use crate::fact::{Comparison, ComparisonOp, IntegerExpr};
+    use crate::graph::Invariant;
+
+    let mut graph = graph();
+    graph.data.invariants.push(Invariant::Require {
+        id: "computed".into(),
+        owner: "test".into(),
+        statuses: vec![FilingStatus::Single],
+        when_present: vec![],
+        when_true: vec![],
+        predicates: vec![Comparison {
+            op: ComparisonOp::Eq,
+            left: IntegerExpr::Node { node: 5 },
+            right: IntegerExpr::Integer { value: 0 },
+        }],
+        message: "Expected zero at the point.".into(),
+    });
+    let row = NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &[],
+        bindings: bindings(),
+        require: &["computed"],
+        federal: None,
+        state: None,
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let error = row
+        .prepare_direction(1, Direction::Positive, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "unresolved_side");
+    assert_eq!(error.identifier.as_deref(), Some("computed"));
+    assert_eq!(error.node, Some(5));
+}
+
+#[cfg(feature = "natural-solve-qa")]
+#[test]
+fn natural_direction_authenticated_ms_joint_checks_point_before_ownership_refusal() {
+    use super::natural_direction::Direction;
+    use super::{federal::*, ms_natural::*};
+
+    let graph = federal_graph(2025).ok().unwrap();
+    let source = include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json");
+    let form = super::qa::authenticated_ms_form(source, 2025).ok().unwrap();
+    let output = graph
+        .data
+        .node_id_by_name("ms_80105_L21_tax_after_credits")
+        .unwrap();
+    let require = form["invariants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule["id"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    let details = Details {
+        eic_eligible: Some(false),
+        ..Details::default()
+    };
+    let raw = [("w2_income", amount("10"))];
+    let f64_amount = |value: f64| Amount::F64 {
+        bits: format!("{:016x}", value.to_bits()),
+    };
+    for (taxpayer, expected, identifier) in [
+        (1.0, "invariant_failed", "ms_agi_fact_consistency"),
+        (10.0, "planning_needs_owner", "ms_perturbation_ownership"),
+    ] {
+        let inputs = MsInputs {
+            supplied: vec!["w2_income".into()],
+            facts: vec![
+                ("ms_80105_TaxpayerAGI".into(), f64_amount(taxpayer)),
+                ("ms_80105_SpouseAGI".into(), f64_amount(0.0)),
+            ],
+        };
+        let context = MsContext {
+            form: &form,
+            inputs: &inputs,
+        };
+        let row = FederalRow {
+            graph: &graph,
+            year: 2025,
+            status: FilingStatus::MarriedJoint,
+            raw: &raw,
+            details: &details,
+            require: &require,
+            routes: fixture_routes(2025),
+            ms: Some(&context),
+        };
+        let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+        let error = row
+            .with_prepared_direction(&[output], "w2_income", Direction::Positive, &meter, |_| {
+                panic!("an unowned joint perturbation must not yield a certificate")
+            })
+            .err()
+            .unwrap()
+            .into_structured()
+            .unwrap();
+        assert_eq!(error.code(), expected);
+        assert_eq!(error.identifier.as_deref(), Some(identifier));
+    }
+}
+
+#[test]
+fn natural_direction_composition_keeps_point_limit_and_right_slope_distinct() {
+    use super::natural_direction::Direction;
+
+    let graph = graph();
+    let inputs = [(0, amount("10"))];
+    let row = NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+        state: None,
+    };
+    let outputs = [4, 5];
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let prepared = row
+        .prepare_direction(1, Direction::Positive, &meter)
+        .ok()
+        .unwrap();
+    let preparation_work = meter.spent();
+    let values = prepared
+        .query(&outputs, DirectionalMode::True, &meter)
+        .ok()
+        .unwrap();
+    // SE wage carrier: 0 at the point and 10 throughout the right side.
+    // Sum with the SE axis: 0 at the point and 10+h on the right side.
+    for (value, expected_slope) in values.iter().zip(["0", "1"]) {
+        assert_eq!(value.point.wire().n, "0");
+        let germ = value.germ.as_ref().unwrap();
+        assert_eq!(germ.limit.wire().n, "10");
+        assert_eq!(germ.tangent.as_ref().unwrap().wire().n, expected_slope);
+    }
+    assert!(meter.spent() > preparation_work);
+
+    let exhausted = WorkMeter::new(graph.limits, preparation_work);
+    let prepared = row
+        .prepare_direction(1, Direction::Positive, &exhausted)
+        .ok()
+        .unwrap();
+    let error = prepared
+        .query(&outputs, DirectionalMode::True, &exhausted)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "resource_limit");
+}
+
+#[cfg(feature = "natural-solve-qa")]
+#[test]
+fn natural_direction_composes_authenticated_ms_dividend_presence() {
+    use super::natural_direction::Direction;
+    use super::{federal::*, ms_natural::*};
+
+    let graph = federal_graph(2025).ok().unwrap();
+    let source = include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json");
+    let form = super::qa::authenticated_ms_form(source, 2025).ok().unwrap();
+    let target = graph
+        .data
+        .node_id_by_name("ms_80105_L44_dividend_income")
+        .unwrap();
+    let require = form["invariants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule["id"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    let context = MsContext {
+        form: &form,
+        inputs: &MsInputs {
+            supplied: vec!["qualified_dividends".into()],
+            facts: vec![],
+        },
+    };
+    let raw = [("qualified_dividends", amount("0"))];
+    let details = Details {
+        eic_eligible: Some(false),
+        ..Details::default()
+    };
+    let row = FederalRow {
+        graph: &graph,
+        year: 2025,
+        status: FilingStatus::Single,
+        raw: &raw,
+        details: &details,
+        require: &require,
+        routes: fixture_routes(2025),
+        ms: Some(&context),
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let outputs = [target];
+    row.with_prepared_direction(
+        &outputs,
+        "qualified_dividends",
+        Direction::Positive,
+        &meter,
+        |prepared| {
+            assert!(!prepared.point.inputs.contains_key(&target));
+            assert!(prepared.sides[&target].present);
+            let values = prepared
+                .query(&outputs, DirectionalMode::True, &meter)
+                .ok()
+                .unwrap();
+            let value = &values[0];
+            assert_eq!(value.point.wire().n, "0");
+            let germ = value.germ.as_ref().unwrap();
+            assert_eq!(germ.limit.wire().n, "0");
+            assert_eq!(germ.tangent.as_ref().unwrap().wire().n, "1");
+        },
+    )
+    .ok()
+    .unwrap();
+}

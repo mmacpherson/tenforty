@@ -94,6 +94,15 @@ impl NaturalRow<'_> {
         overlay: Option<(NodeId, &Exact)>,
         meter: &WorkMeter,
     ) -> Result<ExactRuntime<'_>, Failure> {
+        let prepared = self.prepare_raw(overlay, meter)?;
+        self.finish_prepare(prepared, overlay.map(|(axis, _)| axis), meter)
+    }
+
+    pub(super) fn prepare_raw(
+        &self,
+        overlay: Option<(NodeId, &Exact)>,
+        meter: &WorkMeter,
+    ) -> Result<HashMap<NodeId, Exact>, Failure> {
         let graph = &self.graph.data;
         let mut prepared = HashMap::new();
         for (node, raw) in self.inputs {
@@ -115,24 +124,28 @@ impl NaturalRow<'_> {
             prepared.insert(axis, coordinate.clone());
         }
 
+        Ok(prepared)
+    }
+
+    pub(super) fn finish_prepare(
+        &self,
+        mut prepared: HashMap<NodeId, Exact>,
+        axis: Option<NodeId>,
+        meter: &WorkMeter,
+    ) -> Result<ExactRuntime<'_>, Failure> {
+        let graph = &self.graph.data;
         let bindings = self.bindings;
-        let se = self.source(&prepared, bindings.self_employment, meter)?;
-        let se_wages = if self.status == FilingStatus::MarriedJoint
-            || se.compare(&Exact::zero(), Self::site(bindings.self_employment, meter))?
-                == Some(Ordering::Equal)
-        {
-            Exact::zero()
-        } else {
+        let se_wages = if self.se_wage_carrier_active(&prepared, meter)? {
             self.source(&prepared, bindings.wages, meter)?
+        } else {
+            Exact::zero()
         };
         self.charge(bindings.se_wages, meter)?;
         graph.validate_set(bindings.se_wages, &se_wages)?;
         prepared.insert(bindings.se_wages, se_wages);
 
-        let qualified = self.source(&prepared, bindings.qualified_dividends, meter)?;
-        let ordinary = self.source(&prepared, bindings.ordinary_dividends, meter)?;
-        let site = Self::site(bindings.ordinary_dividends, meter);
-        if qualified.gt(&ordinary, site)? {
+        let (qualified, _, order) = self.dividend_comparison(&prepared, meter)?;
+        if order == Ordering::Greater {
             self.charge(bindings.ordinary_dividends, meter)?;
             graph.validate_set(bindings.ordinary_dividends, &qualified)?;
             prepared.insert(bindings.ordinary_dividends, qualified);
@@ -141,12 +154,7 @@ impl NaturalRow<'_> {
             federal.fanout(&mut prepared, meter)?;
         }
         if let Some(state) = self.state {
-            state.apply(
-                self.graph,
-                &mut prepared,
-                overlay.map(|(axis, _)| axis),
-                meter,
-            )?;
+            state.apply(self.graph, &mut prepared, axis, meter)?;
         }
         Ok(ExactRuntime {
             graph: self.graph,
@@ -156,7 +164,32 @@ impl NaturalRow<'_> {
         })
     }
 
-    fn source(
+    pub(super) fn se_wage_carrier_active(
+        &self,
+        raw: &HashMap<NodeId, Exact>,
+        meter: &WorkMeter,
+    ) -> Result<bool, Failure> {
+        let se_node = self.bindings.self_employment;
+        let se = self.source(raw, se_node, meter)?;
+        Ok(self.status != FilingStatus::MarriedJoint
+            && se.compare(&Exact::zero(), Self::site(se_node, meter))? != Some(Ordering::Equal))
+    }
+
+    pub(super) fn dividend_comparison(
+        &self,
+        raw: &HashMap<NodeId, Exact>,
+        meter: &WorkMeter,
+    ) -> Result<(Exact, Exact, Ordering), Failure> {
+        let ordinary_node = self.bindings.ordinary_dividends;
+        let qualified = self.source(raw, self.bindings.qualified_dividends, meter)?;
+        let ordinary = self.source(raw, ordinary_node, meter)?;
+        let order = qualified
+            .compare(&ordinary, Self::site(ordinary_node, meter))?
+            .expect("exact scalars are ordered");
+        Ok((qualified, ordinary, order))
+    }
+
+    pub(super) fn source(
         &self,
         prepared: &HashMap<NodeId, Exact>,
         node: NodeId,

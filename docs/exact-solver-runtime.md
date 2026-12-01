@@ -117,3 +117,23 @@ Exact graph load has its own limits. The solve ledger covers named lookups,
 destination binding, candidate ingress, dependent carriers, point evaluation,
 and fresh replay. Tests invoke the QA extension directly. The default Python
 extension does not export the private transport.
+
+### Private natural directions
+
+The crate-test composition prepares a signed direction in wages,
+self-employment profit, ordinary dividends or qualified dividends from a
+frozen natural row. It retains the checked point snapshot and separately
+certifies the exact affine right-side value and presence of each changed
+carrier. The same meter covers natural preparation, point Require, the
+local-constancy proof and the composed directional traversal. Changed or
+unproven active Require dependencies refuse. Joint Mississippi rows still
+check the point and require independently established ownership to vary income.
+
+For example, take fixed wages of 10 and exactly zero self-employment profit.
+The non-joint SE wage carrier is 0 at the point. With a positive profit
+perturbation it is 10 throughout the right side, so its right limit is 10
+and its right-side slope is 0. An output summing profit and the wage carrier
+has point 0, right limit 10 and a right-side slope of 1. The tests check the
+three values separately. The jump precludes a finite directional derivative
+at the original point. A future public derivative projection needs a
+continuity check or a typed refusal before exposing this case.

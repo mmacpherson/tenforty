@@ -1,11 +1,18 @@
 use super::*;
 
 /// A prepared federal carrier and its authenticated, status-active state target.
+#[derive(Clone, Copy)]
 pub(super) struct Carrier {
     pub source: NodeId,
     pub target: NodeId,
     /// The original natural field was supplied, before defaults and dividend lift.
     pub supplied: bool,
+}
+
+impl Carrier {
+    pub(super) fn explicit(&self, axis: Option<NodeId>) -> bool {
+        self.supplied || axis == Some(self.source)
+    }
 }
 
 pub(super) struct StateRecipe {
@@ -22,12 +29,8 @@ impl StateRecipe {
         axis: Option<NodeId>,
         meter: &WorkMeter,
     ) -> Result<(), Failure> {
-        for &Carrier {
-            source,
-            target,
-            supplied,
-        } in &self.carriers
-        {
+        for carrier in &self.carriers {
+            let Carrier { source, target, .. } = *carrier;
             let site = OperationSite {
                 node: target,
                 meter: Some(meter),
@@ -36,7 +39,7 @@ impl StateRecipe {
             if values.contains_key(&target) || graph.data.writable_fact(target)?.is_none() {
                 return Err(Failure::Invalid("invalid_config", Some(target)));
             }
-            let explicit = supplied || axis == Some(source);
+            let explicit = carrier.explicit(axis);
             let Some(value) = values.get(&source) else {
                 if explicit {
                     return Err(Failure::Invalid("invalid_config", Some(source)));
