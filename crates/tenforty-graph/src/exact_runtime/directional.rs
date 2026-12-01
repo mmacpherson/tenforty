@@ -642,3 +642,7 @@ impl<'g> Session<'_, 'g> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "prepared_direction_tests.rs"]
+mod prepared_direction_tests;
