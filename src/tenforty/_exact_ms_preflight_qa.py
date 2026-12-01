@@ -11,6 +11,7 @@ from .backends.graph import (
     _require_supported_inputs_before_invariants,
     _validate_declared_bound_facts,
 )
+from .core import _check_routed_facts
 from .form_manifest import verify_graph_artifact
 from .mappings import FILING_STATUS_MAP
 from .models import OTSState, TaxReturnInput
@@ -40,6 +41,7 @@ def _prepare(model, state_facts, outputs, work):
     models = facts.normalize(state_facts)
     fact_row = facts.fact_row(model.year, model.state, model.filing_status, "graph")
     facts.check_projection(models, [fact_row])
+    _check_routed_facts(models, [fact_row])
     supplied = facts.active_facts(state_facts, fact_row)
     row = model.model_copy(deep=True)
     row._state_facts = supplied
