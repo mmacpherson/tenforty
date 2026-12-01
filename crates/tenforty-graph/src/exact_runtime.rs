@@ -175,3 +175,7 @@ mod directional_benchmark;
 
 #[cfg(test)]
 mod solver;
+
+#[cfg(test)]
+#[path = "exact_runtime/ms_exact_require_tests.rs"]
+mod ms_exact_require_tests;
