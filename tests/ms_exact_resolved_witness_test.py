@@ -151,3 +151,50 @@ def test_ms_required_presence_and_require_checks_are_separate_from_exact_batch()
     with pytest.raises(ValueError) as inconsistent:
         joint.check_invariants(["ms_agi_fact_consistency"])
     assert inconsistent.value.code == "invariant_failed"
+
+
+def test_private_exact_raw_fact_presence_and_domain_fail_closed(tmp_path):
+    """Exact demand and setter enforce declared facts, separate from Require."""
+    graph, ids = graph_and_ids()
+    cases = {
+        "qss-head-missing": (
+            "qualifying_widow",
+            [],
+            "ms_80105_HeadOfFamilyEligible",
+            "eval",
+            "required_fact",
+        ),
+        "joint-spouse-missing": (
+            "married_joint",
+            [],
+            "ms_80105_SpouseAGI",
+            "eval",
+            "required_fact",
+        ),
+        "negative-dependent": (
+            "head_of_household",
+            assignments(ms_80105_Dependents=-1),
+            "ms_80105_Dependents",
+            "set",
+            "fact_value_domain",
+        ),
+    }
+    rows = [
+        {"id": name, "filing_status": status, "sets": sets, "outputs": [ids[node]]}
+        for name, (status, sets, node, _, _) in cases.items()
+    ]
+    response = invoke(
+        [{"id": "ms-facts", "action": "eval_batch", "graph": graph, "rows": rows}],
+        tmp_path,
+    )["ms-facts"]
+    assert response["ok"], response
+    observed = {row["id"]: row for row in response["rows"]}
+    assert observed.keys() == cases.keys()
+    for name, (_, _, node, stage, kind) in cases.items():
+        failure = observed[name]
+        assert not failure["ok"], (name, failure)
+        assert (failure["stage"], failure["kind"], failure["name"]) == (
+            stage,
+            kind,
+            node,
+        )
