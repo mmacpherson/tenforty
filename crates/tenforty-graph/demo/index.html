@@ -127,7 +127,12 @@
               <strong id="next-dollar-total">—</strong>
             </div>
           </div>
-          <p id="derivative-interpretation" class="derivative-interpretation">
+          <p
+            id="derivative-interpretation"
+            class="derivative-interpretation"
+            role="status"
+            aria-live="polite"
+          >
             This is a local, right-hand derivative—not your effective rate.
           </p>
         </div>
@@ -160,7 +165,13 @@
             <circle id="curve-current" class="curve-current" r="6"></circle>
             <g id="curve-labels"></g>
           </svg>
-          <p id="curve-summary" class="sr-only"></p>
+          <p
+            id="curve-summary"
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+          ></p>
+          <p id="curve-error" role="status" aria-live="polite" hidden></p>
           <p class="curve-caption">
             The dot is your return. The short gold line is the exact local
             slope; the full curve comes from evaluating nearby scenarios.
