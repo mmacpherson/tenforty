@@ -355,7 +355,7 @@ fn check_error(error: EvalError, expected: &ExpectedError, case: &str) {
 }
 
 #[test]
-fn shared_operation_corpus_matches_independent_exact_expectations() {
+fn shared_operation_corpus_matches_declared_exact_expectations() {
     for case in corpus().cases {
         if matches!(case.graph_encoding, GraphEncoding::RawJson)
             || case

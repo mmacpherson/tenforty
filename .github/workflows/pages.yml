@@ -10,6 +10,8 @@ on:
     - crates/tenforty-graph/Cargo.toml
     - crates/tenforty-graph/demo/**
     - scripts/smoke_wasm_demo.mjs
+    - scripts/browser_ui_test.mjs
+    - scripts/browser_partial_results_test.mjs
     - scripts/check_runtime_wasm.py
     - tests/fixtures/runtime-api/wasm.json
     - src/tenforty/forms/**
@@ -22,6 +24,8 @@ on:
     - crates/tenforty-graph/Cargo.toml
     - crates/tenforty-graph/demo/**
     - scripts/smoke_wasm_demo.mjs
+    - scripts/browser_ui_test.mjs
+    - scripts/browser_partial_results_test.mjs
     - scripts/check_runtime_wasm.py
     - tests/fixtures/runtime-api/wasm.json
     - src/tenforty/forms/**

@@ -188,3 +188,6 @@ console.log("Browser UI handler regressions passed (DOM stubs).");
   }
   console.log("Share links match the jurisdiction menu.");
 }
+
+// Keep the partial-result contract in the existing browser UI/CI invocation.
+await import("./browser_partial_results_test.mjs");
