@@ -153,3 +153,37 @@ fn exact_require_and_point_evaluation_share_a_fatal_budget() {
         Err(EvalError::InvariantResourceLimit(id)) if id == "ms_head_of_family_dependent"
     ));
 }
+
+#[test]
+fn head_of_household_baseline_still_requires_a_dependent() {
+    let graph = shipped();
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let wages = ("ms_80105_L38_wages", 25_775);
+    let invalid = [wages, ("ms_80105_Dependents", 0)];
+    let mut runtime = Runtime::with_inputs(
+        &graph.data,
+        FilingStatus::HeadOfHousehold,
+        prepared(&graph, &invalid),
+        &meter,
+    );
+    assert!(matches!(
+        runtime.check_require(&["ms_head_of_family_dependent"]),
+        Err(EvalError::InvariantFailed { id, .. }) if id == "ms_head_of_family_dependent"
+    ));
+    let valid = [wages, ("ms_80105_Dependents", 1)];
+    let mut runtime = Runtime::with_inputs(
+        &graph.data,
+        FilingStatus::HeadOfHousehold,
+        prepared(&graph, &valid),
+        &meter,
+    );
+    runtime
+        .check_require(&["ms_head_of_family_dependent"])
+        .unwrap();
+    let output = graph
+        .data
+        .node_id_by_name("ms_80105_L17_ms_computed_tax")
+        .unwrap();
+    let tax = runtime.resolve(output).unwrap().wire();
+    assert_eq!((tax.n.as_str(), tax.d.as_str()), ("127", "1"));
+}
