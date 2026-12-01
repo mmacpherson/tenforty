@@ -14,9 +14,9 @@ import os
 from tenforty.mappings import (
     NATURAL_TO_NODES,
     STATE_FORM_NAMES,
-    STATE_GRAPH_CONFIGS,
     federal_nodes_for,
     state_natural_to_node,
+    state_output_lines,
 )
 from tenforty.models import OTSState
 
@@ -41,6 +41,8 @@ def _forms_dir() -> str:
 def _resolved_graphs() -> list[tuple[int, dict]]:
     graphs = []
     for path in sorted(glob.glob(os.path.join(_forms_dir(), "us_tax_graph_*.json"))):
+        if path.endswith(".manifest.json"):
+            continue
         year = int(os.path.basename(path).removesuffix(".json").rsplit("_", 1)[1])
         with open(path, encoding="utf-8") as f:
             graphs.append((year, json.load(f)))
@@ -144,8 +146,8 @@ def test_state_inputs_are_not_dead_wires() -> None:
 
 def test_state_form_names_have_output_lines() -> None:
     """Any state with a graph form should also declare its output lines."""
-    for state, form in STATE_FORM_NAMES.items():
-        if form:
-            assert state in STATE_GRAPH_CONFIGS, (
-                f"{state.value}: has graph form {form} but no StateGraphConfig"
+    for year, _ in _resolved_graphs():
+        for state, form in STATE_FORM_NAMES.items():
+            assert state_output_lines(state, year), (
+                f"{year}/{state.value}: graph form {form} has no public outputs"
             )
