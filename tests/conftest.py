@@ -33,14 +33,6 @@ _INACTIVE_QA_SKIP_FLAGS = {
         "tests/structured_graph_errors_test.py",
         "requires a QA-only graph extension",
     ): "TENFORTY_STRUCTURED_ERROR_QA",
-    (
-        "tests/ms_exact_private_evidence_test.py",
-        "private exact JSONL endpoint is not enabled",
-    ): "TENFORTY_RUN_EXACT_ORACLE",
-    (
-        "tests/ms_exact_resolved_witness_test.py",
-        "private exact JSONL endpoint is not enabled",
-    ): "TENFORTY_RUN_EXACT_ORACLE",
 }
 
 

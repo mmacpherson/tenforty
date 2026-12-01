@@ -51,8 +51,8 @@ ms80105_2024 = form "ms_80105" 2024 $ do
   usePreparedAgi <- rawFact BoolUnit "UsePreparedAGI" "use_prepared_agi" "Use prepared raw household MS AGI instead of the page-2 inputs"
   preparedAgi <- rawFact DollarsUnit "PreparedHouseholdAGI" "prepared_household_agi" "Prepared total MS AGI before entry rounding"
   preparedSpouse <- rawFact DollarsUnit "PreparedSpouseAGI" "prepared_spouse_agi" "Prepared column B AGI before rounding, used on the prepared path when supplied"
-  taxpayerAgiFact <- stateFact DollarsUnit "TaxpayerAGI" "taxpayer_adjusted_gross_income" taxpayerAgiDescription [(MarriedJoint, Required)] True agiSource
-  spouseAgi <- stateFact DollarsUnit "SpouseAGI" "spouse_adjusted_gross_income" spouseAgiDescription [(MarriedJoint, Required)] True agiSource
+  taxpayerAgiFact <- stateFactFor [Python] DollarsUnit "TaxpayerAGI" "taxpayer_adjusted_gross_income" taxpayerAgiDescription [(MarriedJoint, Required)] True agiSource
+  spouseAgi <- stateFactFor [Python] DollarsUnit "SpouseAGI" "spouse_adjusted_gross_income" spouseAgiDescription [(MarriedJoint, Required)] True agiSource
   let householdAgi = ifTrue usePreparedAgi preparedAgi page2Agi
       jointOnly value = byStatusE (byStatus (dollars 0) value (dollars 0) (dollars 0) (dollars 0))
       actualColumns = byStatusE (byStatus (truth False) (present "TaxpayerAGI") (truth False) (truth False) (truth False))
