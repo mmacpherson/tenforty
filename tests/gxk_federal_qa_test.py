@@ -161,3 +161,13 @@ def test_acknowledged_model_refuses_state_only_dependents(qa):
     model = TaxReturnInput(dependent_exemptions=1)
     with pytest.raises(ValueError, match="federal"):
         qa(0.0, qa_model=model, qa_acknowledge_normalized=True)
+
+
+def test_python_bracket_bounds_preserve_binary64_bits(qa):
+    """A one-point bracket must test its original finite binary64 value."""
+    bits = "402b7d4b72f0aa68"
+    bound = struct.unpack(">d", bytes.fromhex(bits))[0]
+    answer = qa(bound, qa_bounds=(bound, bound), qa_outputs=("us_1040_L1a_wages",))
+    assert answer["result"]["bits"] == bits
+    assert answer["trials"] == 1
+    assert answer["replays"] == 1
