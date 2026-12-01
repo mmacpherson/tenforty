@@ -73,7 +73,10 @@ Only a release needs the full CI matrix to pass: pull requests and pushes to
 `main` skip macOS. Before tagging, run `make release-check` (the full matrix
 on `main`, macOS included); fix any failing configuration on a branch checked
 with `make release-check REF=<branch>`, merge it, and repeat. Tag only the
-commit the check passed. The runbook is in
+commit the check passed; tagging is Mike's step, and publishing waits for
+his approval on the `pypi` environment. Never move or delete a pushed tag: if
+the release run fails after tagging, fix it through the check loop and release
+the next version. No release-candidate tags. The runbook is in
 [docs/develop.md](docs/develop.md#runbook).
 
 ## Overview

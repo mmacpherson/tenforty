@@ -242,8 +242,9 @@ releasing on GitHub is as follows:
    release wheel builds for Linux and Windows.
 3. Before a release, `make release-check` runs the full matrix on `main`,
    macOS included, and waits for it (see below).
-4. Pushing a tag reruns the full matrix through `release.yml` and publishes to
-   PyPI only if every job passes.
+4. Pushing a tag reruns the full matrix through `release.yml`, which
+   publishes to PyPI only if every job passes and Mike approves the `pypi`
+   environment.
 
 To date we're using a kind of `CalVer` variant for versioning:
 `{tax_year}.{version_increment}`
@@ -265,16 +266,21 @@ So for example, when a new release "20XY.Z" is ready to go:
    included, waits for it, and prints `passed: tag <sha>`.
 3. If a configuration fails, fix it on a branch, check the branch with
    `make release-check REF=<branch>`, merge it, and run step 2 again.
-4. Tag only the commit the check passed:
+4. Tag only the commit the check passed, and push the tag. This is Mike's
+   step:
 
 ```{shell}
 git tag -a v20XY.Z -m "made less wrong" <sha>
 git push origin v20XY.Z
 ```
 
-`release.yml` reruns the full matrix on the tag and publishes only if it
-passes. If that run fails, nothing has been published: delete the tag, fix,
-and tag again.
+`release.yml` reruns the full matrix on the tag, then waits for Mike's
+approval on the `pypi` environment before publishing to PyPI.
+
+Never move or delete a pushed tag. If the release run fails after tagging,
+fix it through steps 2 and 3 and release the next version: an unpublished
+version number is harmless, and people may watch the tags. There are no
+release-candidate tags; `make release-check` is the rehearsal.
 
 ## Contributing
 
