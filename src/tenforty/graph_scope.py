@@ -36,6 +36,7 @@ IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
         (S.IL, 2025),
     }
     | {(state, year) for state in NO_INCOME_TAX_STATES for year in GRAPH_SCOPE_YEARS}
+    | {(state, year) for state in (S.ME, S.NC) for year in GRAPH_SCOPE_YEARS}
 )
 
 OFFICIAL_FIXTURES: frozenset[tuple[OTSState, int]] = frozenset(
@@ -108,9 +109,9 @@ def _both_years(*beads: str) -> dict[int, tuple[str, ...]]:
     return dict.fromkeys(GRAPH_SCOPE_YEARS, beads)
 
 
-# tenforty-nuc6 on a state other than MD, ME and NC: its graph form feeds the
+# tenforty-nuc6 denotes the remaining states whose graph forms feed the
 # deprecated itemized_deductions (and, for now, federal_itemized.regular_tax)
-# straight into its own itemized line, which no state's law defines that way.
+# straight into their own itemized lines.
 _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
     S.AL: _both_years("tenforty-nuc6", "tenforty-s48h.47", "tenforty-yu51"),
     S.AR: {
@@ -174,8 +175,7 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
     S.KY: _both_years("tenforty-b72.42", "tenforty-b72.68", "tenforty-b72.69"),
     S.LA: {2024: ("tenforty-tj2.20",)},
     S.MA: _both_years("tenforty-b72.40"),
-    S.MD: _both_years("tenforty-nuc6"),
-    S.ME: _both_years("tenforty-nuc6"),
+    S.MD: {2024: ("tenforty-scvq",), 2025: ("tenforty-jusn", "tenforty-scvq")},
     S.MI: _both_years("tenforty-s48h.45"),
     S.MN: _both_years(
         "tenforty-b72.42",
@@ -189,7 +189,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
     S.MS: {2025: ("tenforty-s48h.77",)},
     S.MO: _both_years("tenforty-b72.46", "tenforty-nuc6"),
     S.MT: _both_years("tenforty-b72.7", "tenforty-b72.42", "tenforty-b72.72"),
-    S.NC: _both_years("tenforty-nuc6"),
     S.ND: _both_years(
         "tenforty-b72.42", "tenforty-b72.73", "tenforty-b72.74", "tenforty-tj2.20"
     ),
@@ -253,6 +252,8 @@ UNSIGNED_DEFECT_BEADS: frozenset[str] = frozenset(
         "tenforty-b72.71",
         "tenforty-b72.86",
         "tenforty-nuc6",
+        "tenforty-jusn",
+        "tenforty-scvq",
         "tenforty-yu51",
     }
 )

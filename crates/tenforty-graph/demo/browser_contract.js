@@ -405,7 +405,21 @@ export class BrowserTaxRuntime {
 
   setInputs(suppliedInputs) {
     const values = normalizeInputs(this.contract, suppliedInputs);
-    this.values = values;
+    const requiredFacts =
+      this.jurisdictionSpec.required_facts?.[this.yearKey] ?? [];
+    for (const requirement of requiredFacts) {
+      if (
+        requirement.unless_standard &&
+        values.standard_or_itemized === "Standard"
+      ) {
+        continue;
+      }
+      if (requirement.inputs.some((name) => values[name] !== 0)) {
+        throw new BrowserContractError(
+          `${requirement.description} The browser cannot supply ${requirement.field}.`,
+        );
+      }
+    }
     const unsupported = this.jurisdictionSpec.unsupported_inputs[this.yearKey];
     for (const name of unsupported) {
       if (values[name] !== 0 && values[name] !== false) {
@@ -415,6 +429,7 @@ export class BrowserTaxRuntime {
       }
     }
 
+    this.values = values;
     for (const [name, specification] of Object.entries(this.contract.inputs)) {
       const graphValue = specification.encoding
         ? specification.encoding[values[name]]

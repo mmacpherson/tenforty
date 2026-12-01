@@ -48,12 +48,16 @@ from .models import (
 
 __all__ = [
     "DEFAULT_INVENTORY",
+    "MD",
+    "ME",
     "MS",
+    "NC",
     "OH",
     "Assumption",
     "Convention",
     "DefaultDecision",
     "FactDescriptor",
+    "RequiredCondition",
     "StateFacts",
     "available",
     "registered_descriptors",
@@ -111,7 +115,10 @@ class OH(StateFacts):
 
 
 if TYPE_CHECKING:
+    from .state_facts_generated import MD as MD
+    from .state_facts_generated import ME as ME
     from .state_facts_generated import MS as MS
+    from .state_facts_generated import NC as NC
 
 
 def _declared_state_facts() -> dict[tuple[str, str], list[tuple[int, dict]]]:
@@ -146,7 +153,7 @@ def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
         if fact["whole_dollars"]:
             constraints["multiple_of"] = 1
             whole.append(name)
-        if fact["unit"] == "Count":
+        if fact["unit"] == "Count" or fact.get("nonnegative_public_amount"):
             constraints["ge"] = 0
         fields[name] = (
             annotation | None,
@@ -180,6 +187,16 @@ globals().update(MODELS)
 
 
 @dataclass(frozen=True)
+class RequiredCondition:
+    """A condition that makes a prepared fact mandatory on an engine."""
+
+    id: str
+    description: str
+    engine: Engine
+    unless_federal_standard: bool
+
+
+@dataclass(frozen=True)
 class FactDescriptor:
     """What a fact is, where it applies, and which engines honour or need it.
 
@@ -209,6 +226,7 @@ class FactDescriptor:
     pending: str | None = None
     required_statuses: tuple[str, ...] | None = None
     baselines: tuple[tuple[str, object], ...] = ()
+    required_when: tuple[RequiredCondition, ...] = ()
 
     @property
     def input_path(self) -> str:
@@ -241,6 +259,8 @@ def _manifest_descriptor(
     constraints = ()
     if fact["unit"] == "Dollars":
         constraints = (("finite", True),)
+        if fact.get("nonnegative_public_amount"):
+            constraints += (("ge", 0),)
         if fact["whole_dollars"]:
             constraints += (("multiple_of", 1),)
     elif fact["unit"] == "Count":
@@ -258,6 +278,15 @@ def _manifest_descriptor(
         description=fact["description"],
         source=fact["source"],
         required_statuses=None if required == statuses else required,
+        required_when=tuple(
+            RequiredCondition(
+                condition["id"],
+                condition["description"],
+                "graph",
+                condition["unless_standard"],
+            )
+            for condition in fact.get("required_when", ())
+        ),
         baselines=tuple(
             (policy["status"], policy["value"])
             for policy in policies
@@ -590,7 +619,17 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
     decisions = []
     for (state, name), rows in _DECLARED_FACTS.items():
         path = f"state_facts.{state}.{name}"
-        for policy in rows[-1][1]["policies"]:
+        fact = rows[-1][1]
+        if fact.get("required_when"):
+            decisions.append(
+                DefaultDecision(
+                    path,
+                    "baseline",
+                    path,
+                    "Zero when no expense signal makes the prepared amount required.",
+                )
+            )
+        for policy in fact["policies"]:
             absence = policy["absence"]
             if absence == "required":
                 decisions.append(
@@ -933,7 +972,9 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
 
 
 def recorded_assumptions(
-    row: FactRow, supplied: Mapping[str, object]
+    row: FactRow,
+    supplied: Mapping[str, object],
+    inputs: Mapping[str, object] | None = None,
 ) -> tuple[Assumption, ...]:
     """Return the conventions and declared reported baselines used by this row."""
     records = [
@@ -945,6 +986,18 @@ def recorded_assumptions(
         and row.engine in convention.engines
     ]
     if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
+        for convention in form.get("conventions", ()):
+            value = (inputs or {}).get(convention["input"])
+            if getattr(value, "value", value) == convention["equals"]:
+                records.append(
+                    Assumption(
+                        id=convention["id"],
+                        state=row.state,
+                        input_path=convention["input"],
+                        value=convention["equals"],
+                        text=convention["message"],
+                    )
+                )
         for fact in form["facts"]:
             if fact["kind"] != "state" or supplied.get(fact["field"]) is not None:
                 continue

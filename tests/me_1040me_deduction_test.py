@@ -189,5 +189,6 @@ def test_itemized_deductions_share_the_phaseout(year):
     """Worksheet line 6 takes the standard or the itemized deduction (5125(7))."""
     threshold = {2024: 97_150, 2025: 100_000}[year]
     runtime = _runtime(year, "Single", threshold + 30_000)
+    runtime.set("us_1040_DeductionChoice", 1)
     runtime.set(f"{PREFIX}_L17_itemized", 25_000)
     assert runtime.eval(f"{PREFIX}_L19_deduction") == pytest.approx(25_000 * (1 - 0.4))

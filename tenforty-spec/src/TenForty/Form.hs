@@ -47,7 +47,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
-import TenForty.Concepts (Concept (..), Unit (..), concepts)
+import TenForty.Concepts (Concept (..), Unit (..), concepts, contextFields)
 import TenForty.Expr hiding (Line)
 import TenForty.Expr qualified as E
 import TenForty.Obligation
@@ -314,6 +314,21 @@ checkObligations form =
             not (null scope),
             all (`Map.member` formLineMap form) scope,
             not (or [reachesLine form (factLine f) target | f <- facts, factKind f == Bound concept, target <- scope])
+          ]
+      UnavailableStatus _ ident message ->
+        complain "Invalid status refusal" [hasContent ident, hasContent message]
+      ReportedConvention ident field value message ->
+        complain "Invalid reported convention" [hasContent ident, field `elem` contextFields, hasContent value, hasContent message]
+      NonnegativePublicAmount field ->
+        complain "Invalid public nonnegative amount" [any (\f -> factKind f == StateFact field && factUnit f == "Dollars") facts]
+      RequiredWhen field ident cs _ message ->
+        complain
+          "Invalid conditional fact requirement"
+          [ field `elem` stateFields,
+            ident == "state.itemized_deductions.federal_expenses",
+            Set.fromList cs == Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"],
+            not (duplicate cs),
+            hasContent message
           ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]

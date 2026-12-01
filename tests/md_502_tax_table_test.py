@@ -15,7 +15,9 @@ Taxable income is steered onto each point exactly: federal AGI is set high
 enough that the Chart 10A exemption is $0, Maryland itemized deductions of
 $10,000 exceed every standard deduction (so line 17 is exactly $10,000), and
 the Maryland "other subtraction" brings Maryland AGI to the target plus
-$10,000. Every case asserts that taxable income first.
+$10,000. The raw federal return elects itemization. In 2025, $25,000 of
+prepared Maryland itemization leaves $10,000 after Worksheet 14A reduces
+it by 7.5% of the $200,000 excess federal AGI. Every case asserts that taxable income first.
 """
 
 import csv
@@ -70,7 +72,8 @@ def _rows(year):
 def _runtime(year, status):
     runtime = Runtime(_load_resolved_graph(year), FilingStatus.from_str(status))
     runtime.set(WAGES, FEDERAL_WAGES)
-    runtime.set(ITEMIZED, ITEMIZED_DEDUCTION)
+    runtime.set("us_1040_DeductionChoice", 1)
+    runtime.set(ITEMIZED, 25_000 if year == 2025 else ITEMIZED_DEDUCTION)
     return runtime
 
 

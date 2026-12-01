@@ -37,8 +37,13 @@ takes the standard deduction never deducted these amounts.
 `FederalItemized` is a **federal** amount. It is not a state's itemized
 deduction, which each state defines by its own rules.
 
-- **North Carolina, Maryland and Maine:** this release keeps them outside
-  `backend="auto"`. Each will take its own amount through `state_facts`.
+- **North Carolina, Maryland and Maine (2024–2025 graph):** supply the
+  separately prepared `state_facts.NC`, `.MD`, or `.ME` field
+  `itemized_deductions` when either federal itemized amount, the legacy
+  itemized aggregate, or separately supplied SALT is nonzero. Use explicit
+  zero if the allowable state amount is zero. Maryland and Maine waive the
+  input requirement when federal Standard is forced. Auto still requires it
+  when there are expenses. See [State facts](state-facts.md#prepared-state-itemized-deductions).
 - **Other graph states with an itemized line:** with `backend="graph"`, the
   `regular_tax` amount still reaches the state's line the way the old aggregate
   did. Those states are outside `backend="auto"` scope for this reason

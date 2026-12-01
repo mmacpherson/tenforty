@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "2376fda85a227b18174318324ca54fd4767730c3955539675c122dd5196dbbcd",
-        "manifest_sha256": "82b458238cf36cb4c312b2dca9b79e13dcb803c8063661164515bdf7dac98bb9"
+        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
+        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "e814b91de882fe26f1c9a2b197f218c57906c3518ea9f4c2750c15394babe62c",
-        "manifest_sha256": "4bc2545638249b16cdf050a98973176e5c24158f6401b897ae8fa8f1936bae62"
+        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
+        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
       }
     }
   },
@@ -352,6 +352,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -392,6 +393,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -432,6 +434,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -486,6 +489,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -526,6 +530,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -576,6 +581,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -612,6 +618,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -648,6 +655,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -688,6 +696,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -720,6 +729,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -760,6 +770,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -800,6 +811,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -836,6 +848,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -872,6 +885,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -908,6 +922,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -944,6 +959,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -984,6 +1000,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1020,6 +1037,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1056,6 +1074,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1092,6 +1111,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1105,12 +1125,8 @@
       "name": "Maryland",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["md_502_L17_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["md_502_L17_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -1132,25 +1148,39 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.MD.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MD.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
         "2024": false,
         "2025": false
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-nuc6"],
-        "2025": ["tenforty-nuc6"]
+        "2024": ["tenforty-scvq"],
+        "2025": ["tenforty-jusn", "tenforty-scvq"]
       }
     },
     "ME": {
       "name": "Maine",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["me_1040me_L17_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["me_1040me_L17_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -1172,13 +1202,31 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.ME.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.ME.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-nuc6"],
-        "2025": ["tenforty-nuc6"]
+        "2024": [],
+        "2025": []
       }
     },
     "MI": {
@@ -1208,6 +1256,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1248,6 +1297,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1342,6 +1392,7 @@
           }
         }
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1415,6 +1466,10 @@
             "detail": "MS Widow(er) returns on the graph backend need head_of_family_eligible, which has no default: pass state_facts=tenforty.state_facts.MS(head_of_family_eligible=True) or =False. For federal Head_of_House or qualifying surviving spouse (Widow(er)), True asserts all Mississippi Head of Family conditions: maintaining the household and an actual federally qualifying dependent residing there for the required year. True selects MS Head of Family and requires num_dependents >= 1. False computes MS Single amounts; it does not certify lawful Single status. Still-married federal HoH filers may need an MS married return and prepared state handling instead. MS married HoF requires living apart from the spouse all year, not only the federal last-six-month test. Head_of_House has the documented resident-dependent baseline True when this fact is absent; a parent living elsewhere is a special circumstance supplied as False. No assumption is recorded for that baseline. Federal QSS or a positive dependent count alone never establishes QSS qualification. None is missing and refused for QSS. No dependent is synthesized."
           }
         }
+      },
+      "required_facts": {
+        "2024": [],
+        "2025": []
       },
       "validated": {
         "2024": true,
@@ -1500,6 +1555,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1513,12 +1569,8 @@
       "name": "North Carolina",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["nc_d400_L10_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["nc_d400_L10_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -1537,16 +1589,44 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "married_separate": {
+            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility.",
+            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility."
+          }
+        },
+        "2025": {
+          "married_separate": {
+            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility.",
+            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility."
+          }
+        }
+      },
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.NC.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.NC.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
       },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-nuc6"],
-        "2025": ["tenforty-nuc6"]
+        "2024": [],
+        "2025": []
       }
     },
     "ND": {
@@ -1576,6 +1656,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1622,6 +1703,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1664,6 +1746,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1700,6 +1783,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1736,6 +1820,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1768,6 +1853,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -1818,6 +1904,7 @@
           }
         }
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1876,6 +1963,7 @@
           }
         }
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1916,6 +2004,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1952,6 +2041,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -1996,6 +2086,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2032,6 +2123,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2068,6 +2160,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2106,6 +2199,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2138,6 +2232,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2170,6 +2265,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2206,6 +2302,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2246,6 +2343,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2286,6 +2384,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2330,6 +2429,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2370,6 +2470,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2406,6 +2507,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2438,6 +2540,7 @@
         "2024": {},
         "2025": {}
       },
+      "required_facts": {},
       "validated": {
         "2024": true,
         "2025": true

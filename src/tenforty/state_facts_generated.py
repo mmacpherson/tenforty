@@ -3,9 +3,27 @@
 from .state_facts import StateFacts
 
 
+class MD(StateFacts):
+    """Facts for MD returns."""
+
+    itemized_deductions: float | None = None
+
+
+class ME(StateFacts):
+    """Facts for ME returns."""
+
+    itemized_deductions: float | None = None
+
+
 class MS(StateFacts):
     """Facts for MS returns."""
 
     taxpayer_adjusted_gross_income: float | None = None
     spouse_adjusted_gross_income: float | None = None
     head_of_family_eligible: bool | None = None
+
+
+class NC(StateFacts):
+    """Facts for NC returns."""
+
+    itemized_deductions: float | None = None

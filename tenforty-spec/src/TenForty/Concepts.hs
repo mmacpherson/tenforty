@@ -77,7 +77,8 @@ concepts =
     Concept "spouse-age-65" "spouse_65_or_older" Boolean Person Indicator [],
     money "state-adjustment" "state_adjustment" Net,
     money "incentive-stock-option-gain" "incentive_stock_option_gains" Net,
-    money "dependent-exemption-amount" "dependent_exemptions" Amount
+    money "dependent-exemption-amount" "dependent_exemptions" Amount,
+    household "ctc-qualifying-children" "schedule_8812_qualifying_children" NumberOfPeople Derived
   ]
   where
     household ident field unit meaning = Concept ident field unit Household meaning []

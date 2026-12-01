@@ -38,7 +38,10 @@ def test_shipped_graph_and_concept_catalogue(year):
     fields = {concept["field"] for concept in concepts}
     assert len(fields) == len(concepts) == len({concept["id"] for concept in concepts})
     assert fields.isdisjoint(manifest["context_fields"])
-    assert fields | set(manifest["context_fields"]) == set(TaxReturnInput.model_fields)
+    natural_fields = fields - set(manifest["derived_fields"])
+    assert natural_fields | set(manifest["context_fields"]) == set(
+        TaxReturnInput.model_fields
+    )
     assert set(manifest["derived_fields"]) == set(TaxReturnInput.model_computed_fields)
     package = importlib.resources.files("tenforty.forms")
     assert package.joinpath(f"us_tax_graph_{year}.manifest.json").is_file()
@@ -61,10 +64,13 @@ def test_generated_state_fact_types_are_current():
     """The IDE sees the same fields as the runtime model."""
     assert OUTPUT.read_text(encoding="utf-8") == render()
     assert DECLARATIONS_OUTPUT.read_text(encoding="utf-8") == render_declarations()
-    stub = ast.parse(render()).body[-1]
-    assert {
-        entry.target.id for entry in stub.body if isinstance(entry, ast.AnnAssign)
-    } == set(state_facts.MS.model_fields)
+    for stub in ast.parse(render()).body:
+        if isinstance(stub, ast.ClassDef):
+            assert {
+                entry.target.id
+                for entry in stub.body
+                if isinstance(entry, ast.AnnAssign)
+            } == set(state_facts.MODELS[stub.name].model_fields)
 
 
 def test_python_state_facts_and_graph_backend_do_not_own_ms_policy():
