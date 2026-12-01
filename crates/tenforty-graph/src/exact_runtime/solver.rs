@@ -1,14 +1,22 @@
 use super::*;
+use crate::exact::RatioText;
 use crate::exact_limits::OperationSite;
 use crate::operation_math::Scalar;
+#[cfg(test)]
 use crate::operations::{certified::DirectionError, Mode as DirectionalMode};
+#[cfg(test)]
 use directional::QueryError;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
 mod federal;
 mod natural;
+#[cfg(test)]
 mod protocol;
+#[cfg(feature = "natural-solve-qa")]
+mod qa;
+#[cfg(feature = "natural-solve-qa")]
+pub(crate) use qa::run_federal;
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -20,6 +28,7 @@ enum Policy {
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Mode {
+    #[cfg(test)]
     Newton,
     Bisection,
 }
@@ -40,6 +49,7 @@ struct Config {
     policy: Policy,
     mode: Mode,
     max_trials: u32,
+    #[cfg(test)]
     work: u64,
 }
 
@@ -62,6 +72,7 @@ enum Failure {
     Load(crate::exact_graph::LoadError),
     Invalid(&'static str, Option<NodeId>),
     Eval(EvalError),
+    #[cfg(test)]
     Direction(DirectionError),
     BracketExhausted(Box<[Trial; 2]>),
 }
@@ -100,6 +111,7 @@ impl Failure {
                 Ok(record)
             }
             Self::Eval(error) => Ok(StructuredError::from_eval(ErrorStage::Solve, error)),
+            #[cfg(test)]
             Self::Direction(error) => Ok(StructuredError::from_direction(error)),
             Self::BracketExhausted(endpoints) => {
                 let mut record = StructuredError::new(
@@ -145,6 +157,7 @@ struct Solver<'a, 'g> {
     config: Config,
     meter: &'a WorkMeter,
     stats: Stats,
+    #[cfg(test)]
     visited: HashSet<u64>,
     natural: Option<&'a natural::NaturalRow<'a>>,
 }
@@ -156,6 +169,7 @@ struct Problem {
     upper: Option<Exact>,
 }
 
+#[cfg(test)]
 fn solve(
     runtime: &ExactRuntime<'_>,
     outputs: &[NodeId],
@@ -165,6 +179,7 @@ fn solve(
     solve_with_row(runtime, outputs, axes, config, None)
 }
 
+#[cfg(test)]
 fn solve_with_row(
     runtime: &ExactRuntime<'_>,
     outputs: &[NodeId],
@@ -191,6 +206,7 @@ fn solve_with_meter(
         config,
         meter,
         stats: Stats::default(),
+        #[cfg(test)]
         visited: HashSet::new(),
         natural,
     };
@@ -421,12 +437,14 @@ impl Solver<'_, '_> {
         .map_err(|error| error.override_stage(ErrorStage::Replay))
     }
 
+    #[cfg(test)]
     fn newton_proposal(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
         use crate::structured_error::ErrorStage;
         self.newton_proposal_inner(trial)
             .map_err(|error| error.at_stage(ErrorStage::Directional))
     }
 
+    #[cfg(test)]
     fn newton_proposal_inner(&self, trial: &Trial) -> Result<Option<f64>, Failure> {
         use crate::structured_error::ErrorStage;
         let snapshot = self
@@ -496,10 +514,15 @@ impl Solver<'_, '_> {
 
     fn run(&mut self) -> Result<Trial, Failure> {
         let problem = self.preflight()?;
-        if matches!(self.config.mode, Mode::Bisection) {
-            return self.configured_bracket(&problem, "no_bracket");
+        #[cfg(test)]
+        if matches!(self.config.mode, Mode::Newton) {
+            return self.newton(&problem);
         }
+        self.configured_bracket(&problem, "no_bracket")
+    }
 
+    #[cfg(test)]
+    fn newton(&mut self, problem: &Problem) -> Result<Trial, Failure> {
         let mut value = self.config.seed;
         let mut previous: Option<Trial> = None;
         loop {
@@ -510,20 +533,20 @@ impl Solver<'_, '_> {
             // binary64. The two signed zeros share a coordinate.
             let identity = if value == 0.0 { 0 } else { value.to_bits() };
             if !self.visited.insert(identity) {
-                return self.configured_bracket(&problem, "no_progress");
+                return self.configured_bracket(problem, "no_progress");
             }
 
-            let trial = self.trial(value, &problem)?;
+            let trial = self.trial(value, problem)?;
             if trial.accepted {
-                return self.replay(trial, &problem);
+                return self.replay(trial, problem);
             }
             if let Some(prior) = previous {
                 if opposite(&prior, &trial) {
-                    return self.bisect(prior, trial, &problem);
+                    return self.bisect(prior, trial, problem);
                 }
             }
             let Some(proposal) = self.newton_proposal(&trial)? else {
-                return self.configured_bracket(&problem, "no_progress");
+                return self.configured_bracket(problem, "no_progress");
             };
             previous = Some(trial);
             value = proposal;

@@ -31,6 +31,7 @@ pub(super) struct NaturalRow<'a> {
     pub federal: Option<&'a federal::BoundFederal<'a>>,
 }
 
+#[cfg(test)]
 pub(super) fn solve_natural(
     row: NaturalRow<'_>,
     outputs: &[NodeId],

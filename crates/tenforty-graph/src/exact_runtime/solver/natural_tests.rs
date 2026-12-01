@@ -485,6 +485,7 @@ fn exact_federal_point_and_solve_fan_out_raw_slots() {
         let row = FederalRow {
             graph: &graph,
             year,
+            routes: fixture_routes(year),
             status: FilingStatus::Single,
             raw: &raw,
             details: &details,
@@ -561,6 +562,7 @@ fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
     let row = FederalRow {
         graph: &graph,
         year: 2024,
+        routes: fixture_routes(2024),
         status: FilingStatus::Single,
         raw: &[],
         details: &details,
@@ -621,6 +623,7 @@ fn federal_binder_keeps_fixed_selectors_counts_and_eic_refusal() {
     let row = FederalRow {
         graph: &graph,
         year: 2025,
+        routes: fixture_routes(2025),
         status: FilingStatus::Single,
         raw: &[],
         details: &details,

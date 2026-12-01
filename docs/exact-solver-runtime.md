@@ -97,3 +97,19 @@ before the Python dividend validator runs and transported as binary64 bits.
 The test-only ratio transport also provides precision witnesses. State
 model lowering, Python raw capture, and public dispatch are separate
 integration work.
+
+### Python QA transport
+
+The opt-in Cargo feature `natural-solve-qa` exposes a private PyO3 transport
+for scalar federal point and bounded solve checks. The Python adapter binds the
+existing solve signature and preserves the supplied field set and pre-lift
+ordinary dividends. It passes finite binary64 bits, current federal routes, and
+the existing verified graph snapshot. A prebuilt model requires acknowledgment
+that only its normalized values remain. State inputs and outputs are outside
+the transport.
+
+Python validation and bounded native request decoding precede solve work.
+Exact graph load has its own limits. The solve ledger covers named lookups,
+destination binding, candidate ingress, dependent carriers, point evaluation,
+and fresh replay. Tests invoke the QA extension directly. The default Python
+extension does not export the private transport.

@@ -29,6 +29,7 @@ proptest = "1.0"
 [features]
 default = ["parallel"]
 exact-runtime-qa = ["wasm"]
+natural-solve-qa = ["structured-error-qa"]
 parallel = ["rayon"]
 python = ["pyo3", "ouroboros", "parallel"]
 structured-error-qa = ["python"]

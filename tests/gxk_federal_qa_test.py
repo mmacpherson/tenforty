@@ -87,3 +87,33 @@ def test_python_qa_validation_and_graph_input_refusals(qa):
         qa(0.0, qa_outputs=("us_schedule_eic_EITC",))
     assert error.value.code == "required_fact"
     assert error.value.identifier == "eitc_eligible"
+
+
+def test_private_graph_identity_fails_closed(qa, monkeypatch, tmp_path):
+    """Reject modified package bytes before native preparation."""
+    from tenforty import _exact_federal_qa
+
+    original_dir = _exact_federal_qa._forms_dir()
+    graph = "us_tax_graph_2025.json"
+    manifest = "us_tax_graph_2025.manifest.json"
+    (tmp_path / graph).write_bytes((original_dir / graph).read_bytes() + b"\n")
+    (tmp_path / manifest).write_bytes((original_dir / manifest).read_bytes())
+    monkeypatch.setattr(_exact_federal_qa, "_forms_dir", lambda: tmp_path)
+    with pytest.raises(ValueError, match="identity check failed"):
+        qa(0.0)
+
+
+def test_private_transport_bounds_and_exact_inclusive_policy(qa):
+    """Bound private inputs and carry the Rust configuration error."""
+    outputs = ("us_1040_L1a_wages",)
+    with pytest.raises(ValueError, match="transport limit"):
+        qa(0.0, ordinary_dividends="0" * 129, qa_outputs=outputs)
+    with pytest.raises(GraphResourceError) as limited:
+        qa(0.0, qa_outputs=outputs, qa_work=0)
+    assert limited.value.stage == "prepare"
+    assert limited.value.node is None
+    with pytest.raises(GraphInputError) as invalid:
+        qa(0.0, qa_outputs=outputs, qa_bounds=(0.0, 4.0), qa_tolerance=-1.0)
+    assert invalid.value.code == "invalid_config"
+    accepted = qa(1.0, qa_outputs=outputs, qa_bounds=(0.0, 4.0), qa_tolerance=1.0)
+    assert accepted["result"]["bits"] == "0000000000000000"

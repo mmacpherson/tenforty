@@ -1,9 +1,12 @@
 //! Test-only binding from raw federal fields to the shared natural preparer.
 use super::{natural::*, *};
 use crate::structured_error::ErrorStage;
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::sync::LazyLock;
 
-type Routes = BTreeMap<String, Vec<String>>;
+pub(super) type Routes = BTreeMap<String, Vec<String>>;
+#[cfg(test)]
 static ROUTES: LazyLock<BTreeMap<u16, Routes>> = LazyLock::new(|| {
     serde_json::from_str(include_str!(
         "../../../../../tests/fixtures/gxk_federal_mappings.json"
@@ -11,6 +14,7 @@ static ROUTES: LazyLock<BTreeMap<u16, Routes>> = LazyLock::new(|| {
     .expect("checked federal mapping fixture")
 });
 
+#[cfg(test)]
 pub(super) fn federal_graph(year: u16) -> Result<ExactGraph, Failure> {
     let source = match year {
         2024 => include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json"),
@@ -20,12 +24,15 @@ pub(super) fn federal_graph(year: u16) -> Result<ExactGraph, Failure> {
     ExactGraph::load(source, ExactLimits::default()).map_err(Failure::Load)
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Itemized {
     pub regular: Amount,
     pub amt: Amount,
 }
 
-#[derive(Default)]
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub(super) struct Details {
     pub itemized: Option<Itemized>,
     pub dependents: u32,
@@ -47,6 +54,7 @@ pub(super) struct FederalRow<'a> {
     pub raw: &'a [(&'a str, Amount)],
     pub details: &'a Details,
     pub require: &'a [&'a str],
+    pub routes: &'a Routes,
 }
 
 struct Raw<'a> {
@@ -65,9 +73,9 @@ pub(super) struct BoundFederal<'a> {
 
 impl<'a> FederalRow<'a> {
     fn bind(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<BoundFederal<'a>, Failure> {
-        let spec = ROUTES
-            .get(&self.year)
-            .ok_or_else(|| invalid("invalid_config"))?;
+        if !matches!(self.year, 2024 | 2025) {
+            return Err(invalid("invalid_config"));
+        }
         let graph = &self.graph.data;
         if !graph.meta.as_ref().is_some_and(|meta| {
             meta.year == Some(self.year) && meta.form_id.as_deref() == Some("resolved")
@@ -91,13 +99,11 @@ impl<'a> FederalRow<'a> {
         let mut primary = BTreeMap::new();
         let mut used = HashSet::new();
         let mut copies = Vec::new();
-        for (field, names) in spec {
+        for (field, names) in self.routes {
             let mut first = None;
             for name in names {
                 charge()?;
-                let node = graph
-                    .node_id_by_name(name)
-                    .ok_or_else(|| invalid("unknown_input"))?;
+                let node = lookup(self.graph, name, Some(site), meter)?;
                 if !matches!(graph.nodes[&node].op, Op::Input) || !used.insert(node) {
                     return Err(Failure::Invalid("invalid_config", Some(node)));
                 }
@@ -224,9 +230,7 @@ impl<'a> FederalRow<'a> {
             return Ok(());
         }
         let graph = &self.graph.data;
-        let eic = graph
-            .node_id_by_name("us_schedule_eic_EITC")
-            .ok_or_else(|| invalid("unknown_input"))?;
+        let eic = lookup(self.graph, "us_schedule_eic_EITC", Some(outputs[0]), meter)?;
         let mut seen = HashSet::new();
         let mut pending = Vec::new();
         for &node in outputs {
@@ -270,19 +274,39 @@ impl<'a> FederalRow<'a> {
         }
     }
 
+    #[cfg(test)]
     pub(super) fn point(&self, outputs: &[NodeId], work: u64) -> Result<Exact, Failure> {
         let limits = self.graph.limits;
         let meter = WorkMeter::new(limits, work.min(limits.eval_work));
-        let bound = self
-            .bind(outputs, &meter)
-            .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
-        self.natural(&bound).point(outputs, &meter)
+        self.point_with_meter(outputs, &meter)
     }
 
+    pub(super) fn point_with_meter(
+        &self,
+        outputs: &[NodeId],
+        meter: &WorkMeter,
+    ) -> Result<Exact, Failure> {
+        let bound = self
+            .bind(outputs, meter)
+            .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
+        self.natural(&bound).point(outputs, meter)
+    }
+
+    #[cfg(test)]
     pub(super) fn solve(&self, outputs: &[NodeId], axis: &str, config: Config) -> Outcome {
         let limits = self.graph.limits;
         let meter = WorkMeter::new(limits, config.work.min(limits.eval_work));
-        let bound = match self.bind(outputs, &meter) {
+        self.solve_with_meter(outputs, axis, config, &meter)
+    }
+
+    pub(super) fn solve_with_meter(
+        &self,
+        outputs: &[NodeId],
+        axis: &str,
+        config: Config,
+        meter: &WorkMeter,
+    ) -> Outcome {
+        let bound = match self.bind(outputs, meter) {
             Ok(bound) => bound,
             Err(error) => {
                 return Outcome {
@@ -312,7 +336,7 @@ impl<'a> FederalRow<'a> {
             &[node],
             config,
             Some(&self.natural(&bound)),
-            &meter,
+            meter,
         )
     }
 }
@@ -409,4 +433,26 @@ fn charge(node: NodeId, meter: &WorkMeter) -> Result<(), Failure> {
     meter
         .charge(1)
         .ok_or_else(|| EvalError::ResourceLimit(node).into())
+}
+
+pub(super) fn lookup(
+    graph: &ExactGraph,
+    name: &str,
+    site: Option<NodeId>,
+    meter: &WorkMeter,
+) -> Result<NodeId, Failure> {
+    // Graph's current lookup scans nodes. Reserve the worst case, independent
+    // of hash iteration or where the requested name happens to be stored.
+    meter
+        .charge(graph.data.nodes.len() as u64)
+        .ok_or(Failure::Invalid("resource_limit", site))?;
+    graph
+        .data
+        .node_id_by_name(name)
+        .ok_or_else(|| invalid("unknown_input"))
+}
+
+#[cfg(test)]
+pub(super) fn fixture_routes(year: u16) -> &'static Routes {
+    &ROUTES[&year]
 }
