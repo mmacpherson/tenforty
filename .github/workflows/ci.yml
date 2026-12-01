@@ -599,22 +599,33 @@ jobs:
         name: dist-sdist
         path: dist/*.tar.gz
 
-  # The one check to require before merging: it fails unless scope succeeded
-  # and every other job succeeded or was skipped, which happens only when
-  # scope left it out (each job's only dependency is scope). A failed or
-  # cancelled job fails it.
+  # The one check to require before merging. From scope's tier it knows
+  # which jobs should have run: each of those must have succeeded, and every
+  # other job must have been skipped, so a mistaken `if:` that silently skips
+  # a job fails here rather than passing. An unknown tier, a failed scope, or
+  # a job list that doesn't match the map below fails too.
   ci-passed:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual full CI passed' || 'CI passed' }}
     if: always()
     needs: [scope, validate, validate-graph-only, latest-deps, wheel-install, sdist-install, taxcalc-adapter, notebooks, build-wheels, build-sdist]
     runs-on: ubuntu-latest
     steps:
-    - name: Every job succeeded or was left out by scope
+    - name: Every job the tier enables succeeded, and every other job was skipped
       env:
         RESULTS: ${{ toJSON(needs) }}
         TIER: ${{ needs.scope.outputs.tier }}
       run: |
         echo "coverage: ${TIER:-unknown}"
         jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
-        jq -e '.scope.result == "success" and (to_entries | all(.[];
-          .value.result == "success" or .value.result == "skipped"))' <<<"$RESULTS" >/dev/null
+        jq -e --arg tier "$TIER" '
+          ($tier == "full") as $full
+          | ($tier == "full" or $tier == "escalated") as $build
+          | ($tier != "docs") as $code
+          | {scope: true, validate: true, "validate-graph-only": $code,
+             "latest-deps": $build, "wheel-install": $build, "sdist-install": $build,
+             "taxcalc-adapter": $code, notebooks: $code,
+             "build-wheels": $full, "build-sdist": $full} as $enabled
+          | ($tier | IN("full", "escalated", "routine", "docs"))
+            and (keys == ($enabled | keys))
+            and all(to_entries[]; .value.result == (if $enabled[.key] then "success" else "skipped" end))
+        ' <<<"$RESULTS" >/dev/null
