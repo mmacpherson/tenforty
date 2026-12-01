@@ -133,3 +133,5 @@ def test_native_refuses_missing_or_forged_ms_invariant_inventory(native_qa):
     modified = dict(payload, year=2024)
     with pytest.raises(GraphInputError):
         native_qa._qa_ms_prepared(graph, json.dumps(modified))
+    with pytest.raises(GraphInputError):
+        native_qa._qa_ms_prepared(graph + " ", json.dumps(payload))
