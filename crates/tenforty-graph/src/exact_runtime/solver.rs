@@ -587,3 +587,6 @@ fn opposite(a: &Trial, b: &Trial) -> bool {
         (Ordering::Less, Ordering::Greater) | (Ordering::Greater, Ordering::Less)
     )
 }
+
+#[cfg(test)]
+mod natural_tests;
