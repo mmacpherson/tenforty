@@ -36,7 +36,8 @@ env:
 jobs:
   # What a pull request runs follows from the files it changes, in three tiers:
   # - packaging, the native backends, dependencies or CI (the Rust crates'
-  #   sources and Cargo files, ots/, setup.py, pyproject.toml, uv.lock,
+  #   sources and Cargo files, ots/, the compiled OTS sources in
+  #   src/tenforty/otslib/, setup.py, pyproject.toml, uv.lock,
   #   build_commands.py, MANIFEST.in, .github/workflows/; the browser demo's
   #   generated data under crates/ is not a build input): Linux at the oldest and newest Python, macOS and
   #   Windows at the newest, the newest dependencies, and wheels and sdists
@@ -71,7 +72,7 @@ jobs:
       run: |
         tier=full
         if [ "$EVENT" = pull_request ]; then
-          builds='^(crates/[^/]+/(src|tests|benches)/|crates/[^/]+/(Cargo\.toml|build\.rs)$|Cargo\.(toml|lock)$|ots/|setup\.py$|pyproject\.toml$|uv\.lock$|build_commands\.py$|MANIFEST\.in$|\.github/workflows/)'
+          builds='^(crates/[^/]+/(src|tests|benches)/|crates/[^/]+/(Cargo\.toml|build\.rs)$|Cargo\.(toml|lock)$|ots/|src/tenforty/otslib/|setup\.py$|pyproject\.toml$|uv\.lock$|build_commands\.py$|MANIFEST\.in$|\.github/workflows/)'
           # --no-renames lists a renamed or deleted file's old path too. If
           # the diff fails, coverage stays full rather than reading as
           # "nothing changed".
