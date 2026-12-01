@@ -384,9 +384,13 @@ function renderCurve(
 }
 
 function sensitivityNames(gradients) {
-  const unsupported = new Set(
-    selectedJurisdiction().unsupported_inputs[String(scenario.year)],
-  );
+  const jurisdiction = selectedJurisdiction();
+  const year = String(scenario.year);
+  const required = jurisdiction.required_facts?.[year] ?? [];
+  const unsupported = new Set([
+    ...jurisdiction.unsupported_inputs[year],
+    ...required.flatMap((requirement) => requirement.inputs),
+  ]);
   const active = Object.keys(gradients).filter(
     (name) =>
       SENSITIVITY_INPUTS[name] &&

@@ -178,11 +178,12 @@ The CHANGELOG has the full wording.
 - OH stays out of auto graph scope by decision: its graph Married/Joint return
   requires the explicit `state_facts` joint-credit fact, which has no default,
   so admitting it would make auto raise for those callers. It uses OTS.
-- MD, ME and NC leave auto graph scope until their itemized-deduction contract
-  is implemented (`tenforty-nuc6`). Their graph mappings currently treat the
-  generic federal aggregate as a state itemized amount. NC therefore uses OTS;
-  MD and ME have no OTS program, and auto raises `UnsupportedReturnError` for
-  them. Explicit `backend="graph"` computes them with `allow_unvalidated=True`.
+- MD 2024 and ME and NC 2024–2025 are in auto graph scope with their
+  [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
+  MD 2025 remains out of auto scope until Form 502CG is implemented
+  (`tenforty-jusn`). NC auto now selects graph and refuses married filing
+  separately because the inputs cannot represent the spouse election
+  (`tenforty-nbkr`). Callers can still explicitly request OTS for NC.
 - A request no backend can serve raises `UnsupportedReturnError` before
   evaluation, under every `on_error` policy. `backend="graph"` for 2018–2023
   used to raise `FileNotFoundError`. A batch is checked whole before any row
@@ -196,7 +197,7 @@ dropping it. On the returns auto sends to graph that matters for these inputs:
 
 | Input | OTS today | Auto (graph-routed) |
 |---|---|---|
-| `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Refused: no state in auto's graph scope maps it. Only an explicit `backend="graph"` with `allow_unvalidated=True` accepts it, for GA, HI, IN, KS, LA 2024, MD, ME, NJ, VA, VT and WV, none of which is in graph scope |
+| `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Accepted under auto for MD 2024 and ME 2024–2025. Explicit unvalidated graph also accepts it for GA, HI, IN, KS, LA 2024, MD 2025, NJ, VA, VT and WV. |
 | `state_adjustment` | Mapped only for CA, and refused on CA 2018 and 2019 (see below); silently ignored elsewhere | Refused: no state in auto's graph scope maps it (graph maps it only for AL and CA, both outside auto scope) |
 | `incentive_stock_option_gains` | 2018 and 2019: refused (those programs never use it); 2020–2025: used | Used |
 | `self_employment_income`, `rental_income` | 2018: refused (mapped to lines the 2018 template lacks); 2019–2025: used | Used |

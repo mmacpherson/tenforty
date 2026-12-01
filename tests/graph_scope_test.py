@@ -178,7 +178,7 @@ def test_auto_routes_by_scope(year):
         assert routing.select_backend("auto", year, "MS") == "graph"
     assert routing.select_backend("auto", year, "OR") == "graph"
     assert routing.select_backend("auto", year, "IL") == "graph"
-    assert routing.select_backend("auto", year, "NC") == "ots"
+    assert routing.select_backend("auto", year, "NC") == "graph"
     assert routing.select_backend("auto", year, "TX") == "graph"
     assert routing.select_backend("auto", year, "CA") == "ots"
     assert routing.select_backend("auto", year, None) == "graph"
@@ -232,21 +232,19 @@ def test_explicit_graph_needs_the_opt_in_out_of_scope(year):
 
 
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
-@pytest.mark.parametrize("state", [OTSState.MD, OTSState.NC])
-def test_aggregate_itemized_contract_exclusion_is_explicit(year, state):
-    """nuc6 excludes auto; explicit graph needs the opt-in."""
-    assert not graph_state_in_scope(state, year)
-    assert exclusion_reasons(state, year) == ("tenforty-nuc6",)
-    with pytest.raises(UnsupportedReturnError, match="tenforty-nuc6"):
-        routing.select_backend("graph", year, state)
-    assert (
-        routing.select_backend("graph", year, state, allow_unvalidated=True) == "graph"
-    )
-    if state == OTSState.NC:
-        assert routing.select_backend("auto", year, state) == "ots"
-    else:
-        with pytest.raises(UnsupportedReturnError, match="tenforty-nuc6"):
+@pytest.mark.parametrize("state", [OTSState.MD, OTSState.ME, OTSState.NC])
+def test_prepared_itemized_contract_admission(year, state):
+    """Maryland local tax blocks admission; NC and ME are admitted."""
+    assert (state, year) in OFFICIAL_FIXTURES
+    if state == OTSState.MD:
+        assert not graph_state_in_scope(state, year)
+        assert "tenforty-scvq" in exclusion_reasons(state, year)
+        with pytest.raises(UnsupportedReturnError, match="tenforty-scvq"):
             routing.select_backend("auto", year, state)
+        return
+    assert graph_state_in_scope(state, year)
+    assert exclusion_reasons(state, year) == ()
+    assert routing.select_backend("auto", year, state) == "graph"
 
 
 def test_scope_module_is_the_predicate_routing_uses():

@@ -192,6 +192,11 @@ spec n = do
               validateForm frm {formObligations = [DeclaredFact declared {factKind = kind, factUnit = "Bogus"}]}
                 `shouldBe` [InvalidObligation "Invalid fact declaration"]
           obligations -> expectationFailure (show obligations)
+    it "rejects a conditional requirement with an unknown identifier" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""
+            declare (RequiredWhen "amount" "unknown" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Prepared amount needed")
+      lefts [toy] `shouldBe` [InvalidObligation "Invalid conditional fact requirement"]
     it "rejects repeated state fact names" $ do
       let toy = form "xy_toy" 2025 $ do
             void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True ""

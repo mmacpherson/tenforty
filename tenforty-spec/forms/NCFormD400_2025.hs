@@ -19,19 +19,19 @@ ncFormD400_2025 = form "nc_d400" 2025 $ do
       roundE federalAgi
 
   -- Line 7: Additions to federal adjusted gross income
-  l7 <- keyInput "L7" "additions" "Additions to federal adjusted gross income"
+  l7 <- rawFact DollarsUnit "L7" "additions" "Additions to federal adjusted gross income"
 
   -- Line 8: Deductions from federal adjusted gross income
-  l8 <- keyInput "L8" "deductions" "Deductions from federal adjusted gross income"
+  l8 <- rawFact DollarsUnit "L8" "deductions" "Deductions from federal adjusted gross income"
 
-  qualifyingChildren <- keyInput "QualifyingChildren" "qualifying_children" "CTC qualifying-child count (D-400 line 10a)"
+  qualifyingChildren <- factFor CountUnit "QualifyingChildren" "qualifying_children" "ctc-qualifying-children" allFilingStatuses [Python, Raw] "CTC qualifying-child count (D-400 line 10a)"
   l9 <-
     keyOutput "L9" "child_deduction" "Child deduction (D-400 line 10b)" $
-      max0 (roundE qualifyingChildren) .*. (ncChildDeductionPerChild l6 ./. dollars 1)
+      asDollars qualifyingChildren .*. (ncChildDeductionPerChild l6 ./. dollars 1)
 
   -- Line 10: NC Standard Deduction or NC Itemized Deductions
   -- Compare itemized (input) vs standard (table)
-  l10_itemized <- keyInput "L10_itemized" "itemized_deductions" "NC Itemized Deductions"
+  l10_itemized <- stateFact DollarsUnit "L10_itemized" "itemized_deductions" "Prepared D-400 line 11 itemized deductions" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open"
   l10_std <-
     interior "L10_std" "standard_deduction" $
       byStatusE (fmap lit ncStandardDeduction2025)
@@ -53,13 +53,13 @@ ncFormD400_2025 = form "nc_d400" 2025 $ do
 
   -- Payments and Credits
   -- Line 13: NC Income Tax Withheld
-  l13 <- keyInput "L13" "nc_tax_withheld" "North Carolina income tax withheld"
+  l13 <- rawFact DollarsUnit "L13" "nc_tax_withheld" "North Carolina income tax withheld"
 
   -- Line 14: Other Tax Payments (Estimated, Extension, etc.)
-  l14 <- keyInput "L14" "other_payments" "Other tax payments"
+  l14 <- rawFact DollarsUnit "L14" "other_payments" "Other tax payments"
 
   -- Line 15: Tax Credits
-  l15 <- keyInput "L15" "tax_credits" "Tax credits"
+  l15 <- rawFact DollarsUnit "L15" "tax_credits" "Tax credits"
 
   -- Line 16: Total Payments and Credits
   l16 <-
@@ -75,6 +75,13 @@ ncFormD400_2025 = form "nc_d400" 2025 $ do
   _ <-
     keyOutput "L18" "overpayment" "Overpayment" $
       l16 `excessOf` l12
+
+  declare (UnavailableStatus MarriedSeparate "tenforty-nbkr" "NC married filing separately requires the spouse’s NC deduction election and federal standard deduction eligibility.")
+  declare (NonnegativePublicAmount "itemized_deductions")
+  declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Nonzero federal itemized expenses require the separately prepared state amount.")
+  publicOutput "state_adjusted_gross_income" "L6"
+  publicOutput "state_taxable_income" "L11"
+  publicOutput "state_total_tax" "L12"
 
   outputs
     [ "L6",

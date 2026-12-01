@@ -8,8 +8,114 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "82b458238cf36cb4c312b2dca9b79e13dcb803c8063661164515bdf7dac98bb9",
+    "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2",
     "forms": {
+      "MD": {
+        "form": "md_502",
+        "state_facts": [
+          {
+            "description": "Prepared Form 502 line 17a less 17b before any AGI reduction",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "md_502_L17_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "https://www.marylandcomptroller.gov/individuals/tax-compliance/tax-forms.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "ME": {
+        "form": "me_1040me",
+        "state_facts": [
+          {
+            "description": "Prepared Maine Schedule 2 line 7 before AGI phaseout",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "me_1040me_L17_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2024",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MS": {
         "form": "ms_80105",
         "state_facts": [
@@ -76,12 +182,171 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           }
         ]
+      },
+      "NC": {
+        "form": "nc_d400",
+        "state_facts": [
+          {
+            "description": "Prepared D-400 line 11 itemized deductions",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "nc_d400_L10_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ncdor.gov/2024-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
       }
     }
   },
   "2025": {
-    "manifest_sha256": "4bc2545638249b16cdf050a98973176e5c24158f6401b897ae8fa8f1936bae62",
+    "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7",
     "forms": {
+      "MD": {
+        "form": "md_502",
+        "state_facts": [
+          {
+            "description": "Prepared Form 502 line 17a less 17b before any AGI reduction",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "md_502_L17_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "https://www.marylandcomptroller.gov/individuals/tax-compliance/tax-forms.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "ME": {
+        "form": "me_1040me",
+        "state_facts": [
+          {
+            "description": "Prepared Maine Schedule 2 line 7 before AGI phaseout",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "me_1040me_L17_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MS": {
         "form": "ms_80105",
         "state_facts": [
@@ -145,6 +410,59 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "NC": {
+        "form": "nc_d400",
+        "state_facts": [
+          {
+            "description": "Prepared D-400 line 11 itemized deductions",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "nc_d400_L10_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]

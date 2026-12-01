@@ -255,7 +255,7 @@ const offered = Object.keys(contract.jurisdictions).filter((code) =>
 );
 assert.deepEqual(
   new Set(offered),
-  new Set(["US", "IL", "OR", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
+  new Set(["US", "IL", "ME", "NC", "OR", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
   "the calculator offers exactly the validated jurisdictions",
 );
 
@@ -343,6 +343,49 @@ for (const name of ["schedule_1_income", "itemized_deductions"]) {
     new RegExp(`${name} is not supported for MS/2024`),
     `a nonzero ${name} is refused for MS, as in Python`,
   );
+}
+
+for (const year of [2024, 2025]) {
+  for (const jurisdiction of ["NC", "MD", "ME"]) {
+    const prepared = {
+      year,
+      jurisdiction,
+      filingStatus: "single",
+      inputs: { w2_income: 100_000, itemized_deductions: 1_000 },
+    };
+    const scope = { allowUnvalidated: jurisdiction === "MD" };
+    if (jurisdiction === "MD") {
+      assert.equal(isValidatedJurisdiction(contract, jurisdiction, year), false);
+      assert.throws(
+        () => calculateScenario(graphlib, graphs.get(year), contract, prepared),
+        new RegExp(`not yet validated for MD ${year}.*tenforty-scvq`),
+      );
+    }
+    const missing = new RegExp(`state_facts[.]${jurisdiction}[.]itemized_deductions`);
+    assert.throws(
+      () => calculateScenario(graphlib, graphs.get(year), contract, prepared, scope),
+      missing,
+    );
+    const standard = {
+      ...prepared,
+      inputs: { ...prepared.inputs, standard_or_itemized: "Standard" },
+    };
+    const runStandard = () =>
+      calculateScenario(graphlib, graphs.get(year), contract, standard, scope);
+    if (jurisdiction === "NC") {
+      assert.throws(runStandard, missing);
+      assert.throws(
+        () => calculateScenario(graphlib, graphs.get(year), contract, {
+          ...prepared,
+          filingStatus: "married_separate",
+          inputs: { w2_income: 100_000 },
+        }),
+        /spouse.s NC deduction election/,
+      );
+    } else {
+      assert.doesNotThrow(runStandard);
+    }
+  }
 }
 
 for (const value of ["true", 1, null]) {

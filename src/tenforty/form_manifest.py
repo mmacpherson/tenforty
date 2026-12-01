@@ -14,6 +14,47 @@ FORMS_DIR = Path(__file__).with_name("forms")
 MANIFEST_VERSION = 2
 GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
+_CONDITIONAL_FACT_CONCEPTS = {
+    "state.itemized_deductions.federal_expenses": {
+        "itemized-deductions",
+        "federal-itemized",
+        "state-and-local-taxes",
+    },
+}
+
+
+def _validate_conditional_facts(manifest: dict) -> None:
+    concepts = {concept["id"] for concept in manifest["concepts"]}
+    for form in manifest["forms"]:
+        for fact in form["facts"]:
+            if "nonnegative_public_amount" in fact and (
+                type(fact["nonnegative_public_amount"]) is not bool
+                or fact["kind"] != "state"
+                or fact["unit"] != "Dollars"
+            ):
+                raise ValueError("invalid public nonnegative amount")
+            if "required_when" not in fact:
+                continue
+            conditions = fact["required_when"]
+            if (
+                fact["kind"] != "state"
+                or not isinstance(conditions, list)
+                or not conditions
+            ):
+                raise ValueError("conditional requirements must belong to a state fact")
+            for condition in conditions:
+                if (
+                    condition["id"] not in _CONDITIONAL_FACT_CONCEPTS
+                    or not isinstance(condition["description"], str)
+                    or not condition["description"].strip()
+                    or type(condition["unless_standard"]) is not bool
+                    or not isinstance(condition["concepts"], list)
+                    or len(condition["concepts"]) != len(set(condition["concepts"]))
+                    or not set(condition["concepts"]) <= concepts
+                    or set(condition["concepts"])
+                    != _CONDITIONAL_FACT_CONCEPTS[condition["id"]]
+                ):
+                    raise ValueError("invalid conditional fact requirement")
 
 
 @cache
@@ -41,6 +82,7 @@ def verify_graph_artifact(directory: Path, year: int) -> tuple[str, dict]:
             year,
             hashlib.sha256(graph).hexdigest(),
         )
+        _validate_conditional_facts(manifest)
         graph_meta = json.loads(graph)["meta"]
         if identity != expected or (
             graph_meta["schema_version"],
