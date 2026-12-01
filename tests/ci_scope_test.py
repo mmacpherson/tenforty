@@ -109,3 +109,32 @@ def test_no_pull_request_tier_runs_macos():
     )
     pull_request_tiers = script.split("escalated)", 1)[1].split("esac", 1)[0]
     assert "macos" not in pull_request_tiers
+
+
+def _scope_run():
+    workflow = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+    )
+    return workflow, next(
+        step["run"]
+        for step in workflow["jobs"]["scope"]["steps"]
+        if step.get("id") == "choose"
+    )
+
+
+def test_main_pushes_skip_macos_but_release_runs_keep_it():
+    """MacOS waits for dispatches, the schedule and release.yml."""
+    workflow, script = _scope_run()
+    (rule,) = re.findall(r"if \[ \"\$EVENT\" = pull_request \] \|\|[^\n]*", script)
+    assert '"$EVENT" = push' in rule
+    assert '"$REF" = refs/heads/main' in rule
+    assert "macos=false" in script.split(rule, 1)[1].split("fi", 1)[0]
+    excluded = {
+        row["os"]
+        for row in workflow["jobs"]["build-wheels"]["strategy"]["matrix"]["exclude"]
+    }
+    assert all("needs.scope.outputs.macos == 'false'" in os for os in excluded)
+    assert any("'macos-latest'" in os for os in excluded)
+    assert any("'macos-15-intel'" in os for os in excluded)

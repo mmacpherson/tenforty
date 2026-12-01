@@ -38,10 +38,11 @@ env:
 
 jobs:
   # What a pull request runs follows from the files it changes, in four tiers.
-  # No pull request runs macOS: its runners can queue for an hour and then be
-  # cancelled, which would hold a merge on runner availability. macOS runs on
-  # every main push, the weekly schedule, dispatches and release.yml, whose
-  # full run gates publishing, so nothing ships untested on macOS.
+  # Neither a pull request nor a push to main runs macOS: its runners can
+  # queue for an hour and then be cancelled. The full matrix, macOS included,
+  # runs on dispatches (make release-check, before tagging), the weekly
+  # schedule and release.yml, whose full run gates publishing, so nothing
+  # ships untested on macOS.
   # - packaging, dependencies, the OTS C++ sources or CI (the crates' Cargo
   #   files and build scripts, ots/, the compiled OTS sources in
   #   src/tenforty/otslib/, setup.py, pyproject.toml, uv.lock,
@@ -55,9 +56,10 @@ jobs:
   # - anything else (the browser demo's generated data under crates/
   #   included): routine, Linux at the oldest and newest Python, the
   #   graph-only install, the taxcalc adapter and the notebook check.
-  # main, release tags, the weekly schedule and dispatches run everything:
-  # every Python on Linux and on macOS (oldest and newest only on a main
-  # push), every wheel platform, every sdist mode, and the release wheels.
+  # main, release tags, the weekly schedule and dispatches run the full tier:
+  # every Python on Linux, Windows at the oldest and newest, every wheel
+  # platform, every sdist mode, and the release wheels. macOS joins all of it
+  # except on a push to main.
   # (A small inline decision rather than a make recipe: it is CI plumbing,
   # with nothing to run locally.)
   scope:
@@ -67,6 +69,7 @@ jobs:
       tier: ${{ steps.choose.outputs.tier }}
       validate: ${{ steps.choose.outputs.validate }}
       wheel-install: ${{ steps.choose.outputs.wheel-install }}
+      macos: ${{ steps.choose.outputs.macos }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
@@ -103,18 +106,20 @@ jobs:
             echo "routine: no build-related or Rust source changes"
           fi
         fi
+        # macOS runs only in the full matrix off main: dispatches, the weekly
+        # schedule and release.yml (a tag push, event push with a tag ref).
+        macos=true
+        if [ "$EVENT" = pull_request ] || { [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; }; then
+          macos=false
+        fi
         # Windows builds graph only (OTS crashes there; see
         # docs/windows-build-research.md), so it runs with --graph-only.
         case "$tier" in
           full)
-            # Every Python on Linux. A push to main runs macOS at the oldest
-            # and newest Python only, since its runners queue longest; the
-            # weekly run, dispatches and releases run macOS at every Python.
+            # Every Python on Linux; macOS too, except on a push to main.
             all='3.10 3.11 3.12 3.13 3.14 3.15'
             macos_pythons=$all
-            if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
-              macos_pythons='3.10 3.15'
-            fi
+            if [ "$macos" = false ]; then macos_pythons=''; fi
             validate='[]'
             for py in $all; do
               validate=$(jq -c --arg py "$py" '. + [{os: "ubuntu-latest", "python-version": $py}]' <<<"$validate")
@@ -125,7 +130,10 @@ jobs:
             validate=$(jq -c '. + [
               {os: "windows-latest", "python-version": "3.10", "pytest-args": "--graph-only"},
               {os: "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]' <<<"$validate")
-            wheel_os='["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel", "windows-latest"]' ;;
+            wheel_os='["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel", "windows-latest"]'
+            if [ "$macos" = false ]; then
+              wheel_os=$(jq -c '[.[] | select(startswith("macos") | not)]' <<<"$wheel_os")
+            fi ;;
           escalated)
             validate='[
               {"os": "ubuntu-latest", "python-version": "3.10"},
@@ -154,6 +162,7 @@ jobs:
           echo "tier=$tier"
           echo "validate=$(jq -c . <<<"$validate")"
           echo "wheel-install=$wheel_install"
+          echo "macos=$macos"
         } >> "$GITHUB_OUTPUT"
 
   validate:
@@ -549,6 +558,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        # The macOS rows run only where scope allows macOS (not on a push to
+        # main); 'none' matches no row.
+        exclude:
+        - os: ${{ needs.scope.outputs.macos == 'false' && 'macos-latest' || 'none' }}
+        - os: ${{ needs.scope.outputs.macos == 'false' && 'macos-15-intel' || 'none' }}
         # Each runner builds its native architecture: ubuntu-latest x86_64,
         # ubuntu-24.04-arm aarch64, macos-latest arm64, macos-15-intel x86_64,
         # windows-latest AMD64. Linux builds one Python at a time in
