@@ -88,6 +88,10 @@ unsupportedPhaseOutParameters = go
     isLiteral (Lit _) = True
     isLiteral _ = False
 
+    isNonnegativeLiteral :: Expr v -> Bool
+    isNonnegativeLiteral (Lit (Amount value)) = value >= 0
+    isNonnegativeLiteral _ = False
+
     isLiteralThreshold :: Expr v -> Bool
     isLiteralThreshold (ByStatusE values) = all isLiteral values
     isLiteralThreshold expr = isLiteral expr
@@ -105,7 +109,7 @@ unsupportedPhaseOutParameters = go
       BracketTax _ a -> go a
       TableLookup _ a -> go a
       PhaseOut base threshold reductionRate agi ->
-        [PhaseOutBase | not (isLiteral base)]
+        [PhaseOutBase | not (isNonnegativeLiteral base)]
           <> [PhaseOutThreshold | not (isLiteralThreshold threshold)]
           <> [PhaseOutRate | not (isLiteral reductionRate)]
           <> go base

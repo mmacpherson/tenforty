@@ -589,7 +589,7 @@ spec n = do
         (formId <$> probeForm expression) `shouldBe` Left (UnsupportedPhaseOutParameter credit parameter)
       it ("rejects " <> name <> " when validation is bypassed") $
         evaluate (BL.length (compileFormToJSON (unvalidated expression)))
-          `shouldThrow` errorCall ("Non-literal PhaseOut parameter is not supported by the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> " <> show parameter)
+          `shouldThrow` errorCall ("Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> " <> show parameter)
 
     it "rejects a nested phase-out in an inactive branch" $
       (formId <$> probeForm (ifPos (dollars 1) literalPhaseOut (dollars 0 .+. PhaseOut (line income) (dollars 100) (rate 0.1) (line income))))
@@ -601,7 +601,7 @@ spec n = do
         (formId <$> probeForm nestedPhaseOut) `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutBase)
       it ("rejects a non-literal phase-out inside " <> show mode <> " when validation is bypassed") $
         evaluate (BL.length (compileFormToJSON (unvalidated nestedPhaseOut)))
-          `shouldThrow` errorCall "Non-literal PhaseOut parameter is not supported by the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> PhaseOutBase"
+          `shouldThrow` errorCall "Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> PhaseOutBase"
 
     it "rejects an invalid worksheet step" $
       ( formId
@@ -621,7 +621,7 @@ spec n = do
       (formId <$> probeForm (ifPos (dollars 1) literalPhaseOut negativeBase))
         `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutBase)
       evaluate (BL.length (compileFormToJSON (unvalidated (ifPos (dollars 1) literalPhaseOut negativeBase))))
-        `shouldThrow` errorCall "PhaseOut base must be nonnegative (tenforty-yxun.4.4): phaseout_probe"
+        `shouldThrow` errorCall "Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> PhaseOutBase"
 
     forM_ [(0, 0.5, [0, 0, 0]), (0, -0.5, [0, 0, 0.5]), (2, 0.5, [2, 2, 1.5])] $ \(base, slope, expected) ->
       it ("compiles PhaseOut around the threshold with base and rate " <> show (base, slope)) $
