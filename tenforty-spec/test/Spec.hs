@@ -555,7 +555,8 @@ spec n = do
         validThresholds = byStatusE (byStatus (dollars 100) (dollars 200) (dollars 300) (dollars 400) (dollars 500))
         literalPhaseOut = PhaseOut (dollars 1000) validThresholds (rate 0.1) (line income)
         invalidParameters =
-          [ ("computed base", PhaseOutBase, PhaseOut (dollars 500 .+. dollars 500) (dollars 100) (rate 0.1) (line income)),
+          [ ("negative base", PhaseOutBase, PhaseOut (dollars (-0.5)) (dollars 100) (rate 0.1) (line income)),
+            ("computed base", PhaseOutBase, PhaseOut (dollars 500 .+. dollars 500) (dollars 100) (rate 0.1) (line income)),
             ("line base", PhaseOutBase, PhaseOut (line income) (dollars 100) (rate 0.1) (line income)),
             ("imported base", PhaseOutBase, PhaseOut (importLine (FormId "source") income) (dollars 100) (rate 0.1) (line income)),
             ("status-dependent base", PhaseOutBase, PhaseOut validThresholds (dollars 100) (rate 0.1) (line income)),
@@ -617,6 +618,8 @@ spec n = do
 
     it "rejects a negative literal PhaseOut base even in an inactive branch" $ do
       let negativeBase = PhaseOut (dollars (-0.5)) (dollars 4) (rate 0.5) (line income)
+      (formId <$> probeForm (ifPos (dollars 1) literalPhaseOut negativeBase))
+        `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutBase)
       evaluate (BL.length (compileFormToJSON (unvalidated (ifPos (dollars 1) literalPhaseOut negativeBase))))
         `shouldThrow` errorCall "PhaseOut base must be nonnegative (tenforty-yxun.4.4): phaseout_probe"
 
