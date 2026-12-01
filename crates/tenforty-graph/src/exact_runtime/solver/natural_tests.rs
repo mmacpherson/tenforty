@@ -676,3 +676,96 @@ fn federal_binder_keeps_fixed_selectors_counts_and_eic_refusal() {
         "1"
     );
 }
+
+#[test]
+fn ms_state_recipe_uses_prepared_carrier_and_original_presence() {
+    use super::state_recipe::{Carrier, StateRecipe};
+
+    let graph = super::federal::federal_graph(2024).ok().unwrap();
+    let id = |name| graph.data.node_id_by_name(name).unwrap();
+    let source = id("us_1040_L3b_ordinary_dividends");
+    let target = id("ms_80105_L44_dividend_income");
+    let axis = id("us_1040_L3a_qualified_dividends");
+    let recipe = |supplied| {
+        StateRecipe::new(vec![Carrier {
+            source,
+            target,
+            supplied,
+        }])
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    for (prepared, supplied, varied, expected) in [
+        (None, false, None, None),
+        (Some(Exact::zero()), false, Some(axis), None),
+        (Some(Exact::one()), false, Some(axis), Some("1")),
+        (Some(Exact::zero()), true, Some(axis), Some("0")),
+        (Some(Exact::zero()), false, Some(source), Some("0")),
+    ] {
+        let mut values = HashMap::new();
+        values.extend(prepared.map(|value| (source, value)));
+        recipe(supplied)
+            .apply(&graph, &mut values, varied, &meter)
+            .ok()
+            .unwrap();
+        assert_eq!(
+            values.get(&target).map(|value| value.wire().n),
+            expected.map(str::to_owned)
+        );
+    }
+
+    let mut values = HashMap::from([(source, Exact::one())]);
+    let exhausted = WorkMeter::new(graph.limits, 0);
+    let error = recipe(false)
+        .apply(&graph, &mut values, Some(axis), &exhausted)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "resource_limit");
+    assert_eq!(error.node, Some(target));
+    assert!(!values.contains_key(&target));
+}
+
+#[test]
+fn ms_state_recipe_checks_native_setter_and_collision() {
+    use super::state_recipe::{Carrier, StateRecipe};
+
+    let graph = super::federal::federal_graph(2024).ok().unwrap();
+    let id = |name| graph.data.node_id_by_name(name).unwrap();
+    let source = id("us_1040_L3b_ordinary_dividends");
+    let target = id("ms_80105_HeadOfFamilyEligible");
+    let recipe = StateRecipe::new(vec![Carrier {
+        source,
+        target,
+        supplied: true,
+    }]);
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let two = Exact::one()
+        .add(
+            &Exact::one(),
+            OperationSite {
+                node: source,
+                meter: Some(&meter),
+            },
+        )
+        .unwrap();
+    let mut invalid = HashMap::from([(source, two)]);
+    let error = recipe
+        .apply(&graph, &mut invalid, None, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "fact_value_domain");
+    assert!(!invalid.contains_key(&target));
+
+    let mut preexisting = HashMap::from([(source, Exact::one()), (target, Exact::zero())]);
+    let error = recipe
+        .apply(&graph, &mut preexisting, None, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "invalid_config");
+    assert_eq!(preexisting[&target].wire().n, "0");
+}
