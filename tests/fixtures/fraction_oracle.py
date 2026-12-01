@@ -160,6 +160,8 @@ def evaluate(graph, status, sets):
         kind = op["type"]
         if kind not in _OPS:
             raise OracleError("load", "unknown_variant", name=kind)
+        if kind == "phase_out" and decode_ratio(op["base"]) < 0:
+            raise OracleError("load", "invalid_phase_out", node=node_id)
         if kind == "tax_table_quantize":
             step = decode_ratio(op["step"])
             if step <= 0 or step.denominator != 1:

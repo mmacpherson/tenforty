@@ -344,7 +344,7 @@ compileForm frm = case checkUnsupportedLookups frm of
 
 unsupportedPhaseOutMessage :: FormId -> Maybe LineId -> PhaseOutParameter -> String
 unsupportedPhaseOutMessage (FormId fid) lid parameter =
-  "Non-literal PhaseOut parameter is not supported by the graph compiler (tenforty-tj2.16): "
+  "Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): "
     <> T.unpack fid
     <> maybe "" ((" -> " <>) . T.unpack . unLineId) lid
     <> " -> "
@@ -690,10 +690,15 @@ compileExpr mname = \case
     error (tableLookupMessage fid tid)
   PhaseOut base threshold rateE agi -> do
     baseVal <- evalConstExpr PhaseOutBase base
-    thresholdVals <- evalStatusExpr threshold
-    rateVal <- evalConstExpr PhaseOutRate rateE
-    aid <- compileExpr Nothing agi
-    emitNode mname (OpPhaseOut baseVal thresholdVals rateVal aid)
+    if baseVal < 0
+      then do
+        FormId fid <- getFormId
+        error ("PhaseOut base must be nonnegative (tenforty-yxun.4.4): " <> T.unpack fid)
+      else do
+        thresholdVals <- evalStatusExpr threshold
+        rateVal <- evalConstExpr PhaseOutRate rateE
+        aid <- compileExpr Nothing agi
+        emitNode mname (OpPhaseOut baseVal thresholdVals rateVal aid)
   ByStatusE bs -> do
     sId <- compileExpr Nothing (bsSingle bs)
     mjId <- compileExpr Nothing (bsMarriedJoint bs)

@@ -282,8 +282,14 @@ def piecewise_witnesses():
             }
         )
 
-    negative_above = phase(above, -2, Fraction(1, 2))
-    negative_below = phase(below, -2, Fraction(1, 2))
+    opening_above = phase(above, 2, Fraction(1, 2))
+    opening_below = phase(below, 2, Fraction(1, 2))
+    zero_base = phase(above, 0, Fraction(1, 2))
+    zero_base_rising = phase(above, 0, Fraction(-1, 2))
+    zero_base_stationary = phase(below, 0, Fraction(-1, 2))
+    unknown_shift = binary("sub", binary("mul", x, x), binary("mul", x, x))
+    unknown_side = phase(binary("add", four, unknown_shift), 2, Fraction(1, 2))
+    floor_jump = node({"type": "floor", "arg": origin_below})
     zero_rate = phase(above, 4, 0)
     bracket_below = node(
         {"type": "bracket_tax", "table": "rates", "income": threshold_below}
@@ -312,8 +318,13 @@ def piecewise_witnesses():
         "nodes": nodes,
         "inputs": [x],
         "outputs": [
-            negative_above,
-            negative_below,
+            opening_above,
+            opening_below,
+            zero_base,
+            zero_base_rising,
+            zero_base_stationary,
+            unknown_side,
+            floor_jump,
             zero_rate,
             bracket_below,
             bracket_origin,
@@ -331,12 +342,22 @@ def piecewise_witnesses():
             }
         },
     }
-    # A negative base is returned at or below the opening threshold; above it,
-    # the clamp is max(-2-(agi-4)/2,0)=0. Zero rate retains a positive base.
+    # Above the threshold the positive base falls at half the AGI increment.
+    # With zero base a positive rate clamps, while rate -1/2 gives x/2 above
+    # the threshold. For 0 < x < 1, floor(-x) = -1.
     # The progressive bracket is 0 below zero and income/4 below 10.
     answers = [
-        ("negative-base-above", negative_above, (-2, 0, 0, 0)),
-        ("negative-base-below", negative_below, (-2, -2, 0, 0)),
+        ("opening-from-above", opening_above, (2, 2, Fraction(-1, 2), Fraction(-1, 2))),
+        ("opening-from-below", opening_below, (2, 2, 0, 0)),
+        ("zero-base", zero_base, (0, 0, 0, 0)),
+        (
+            "zero-base-signed-rate-from-above",
+            zero_base_rising,
+            (0, 0, Fraction(1, 2), Fraction(1, 2)),
+        ),
+        ("zero-base-signed-rate-from-below", zero_base_stationary, (0, 0, 0, 0)),
+        ("opening-unknown-motion", unknown_side, (2, 2, 0, 0)),
+        ("signed-floor-jump", floor_jump, (0, -1, 0, 0)),
         ("zero-rate", zero_rate, (4, 4, 0, 0)),
         (
             "bracket-from-below",
@@ -351,3 +372,14 @@ def piecewise_witnesses():
         ),
     ]
     return graph, answers
+
+
+def invalid_phase_out_witness():
+    """Return a negative-base node unreachable from the requested output."""
+    graph, _ = piecewise_witnesses()
+    node = next(
+        node for node in graph["nodes"].values() if node["op"]["type"] == "phase_out"
+    )
+    node["op"]["base"] = ratio(Fraction(-1, 2))
+    graph["outputs"] = [0]
+    return graph, node["id"]

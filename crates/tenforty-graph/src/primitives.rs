@@ -96,6 +96,33 @@ mod tests {
     }
 
     #[test]
+    fn legacy_raw_graph_keeps_the_signed_base_behavior() {
+        use crate::graph::{ByStatus, FilingStatus, Graph};
+        use crate::Runtime;
+        use serde_json::json;
+
+        let source = json!({
+            "meta": {"schema_version": 2},
+            "nodes": {
+                "0": {"id": 0, "name": "income", "op": {"type": "input"}},
+                "1": {"id": 1, "op": {
+                    "type": "phase_out", "agi": 0,
+                    "base": {"n": "-2", "d": "1"},
+                    "threshold": ByStatus::uniform(json!({"n": "4", "d": "1"})),
+                    "rate": {"n": "1", "d": "2"}
+                }}
+            },
+            "inputs": [0], "outputs": [1]
+        });
+        let graph = Graph::from_json(&source.to_string()).unwrap();
+        let mut runtime = Runtime::new(&graph, FilingStatus::Single);
+        for (income, expected) in [(3.0, -2.0), (4.0, -2.0), (5.0, 0.0)] {
+            runtime.set("income", income).unwrap();
+            assert_eq!(runtime.eval_node(1).unwrap(), expected);
+        }
+    }
+
+    #[test]
     fn test_phase_out_gradient() {
         assert_eq!(phase_out_gradient(2000.0, 100000.0, 0.05, 50000.0), 0.0);
         assert_eq!(phase_out_gradient(2000.0, 100000.0, 0.05, 110000.0), -0.05);

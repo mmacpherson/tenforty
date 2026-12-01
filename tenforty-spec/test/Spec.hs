@@ -644,7 +644,8 @@ spec n = do
         validThresholds = byStatusE (byStatus (dollars 100) (dollars 200) (dollars 300) (dollars 400) (dollars 500))
         literalPhaseOut = PhaseOut (dollars 1000) validThresholds (rate 0.1) (line income)
         invalidParameters =
-          [ ("computed base", PhaseOutBase, PhaseOut (dollars 500 .+. dollars 500) (dollars 100) (rate 0.1) (line income)),
+          [ ("negative base", PhaseOutBase, PhaseOut (dollars (-0.5)) (dollars 100) (rate 0.1) (line income)),
+            ("computed base", PhaseOutBase, PhaseOut (dollars 500 .+. dollars 500) (dollars 100) (rate 0.1) (line income)),
             ("line base", PhaseOutBase, PhaseOut (line income) (dollars 100) (rate 0.1) (line income)),
             ("imported base", PhaseOutBase, PhaseOut (importLine (FormId "source") income) (dollars 100) (rate 0.1) (line income)),
             ("status-dependent base", PhaseOutBase, PhaseOut validThresholds (dollars 100) (rate 0.1) (line income)),
@@ -677,7 +678,7 @@ spec n = do
         (formId <$> probeForm expression) `shouldBe` Left (UnsupportedPhaseOutParameter credit parameter)
       it ("rejects " <> name <> " when validation is bypassed") $
         evaluate (BL.length (compileFormToJSON (unvalidated expression)))
-          `shouldThrow` errorCall ("Non-literal PhaseOut parameter is not supported by the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> " <> show parameter)
+          `shouldThrow` errorCall ("Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> " <> show parameter)
 
     it "rejects a nested phase-out in an inactive branch" $
       (formId <$> probeForm (ifPos (dollars 1) literalPhaseOut (dollars 0 .+. PhaseOut (line income) (dollars 100) (rate 0.1) (line income))))
@@ -689,7 +690,7 @@ spec n = do
         (formId <$> probeForm nestedPhaseOut) `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutBase)
       it ("rejects a non-literal phase-out inside " <> show mode <> " when validation is bypassed") $
         evaluate (BL.length (compileFormToJSON (unvalidated nestedPhaseOut)))
-          `shouldThrow` errorCall "Non-literal PhaseOut parameter is not supported by the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> PhaseOutBase"
+          `shouldThrow` errorCall "Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> PhaseOutBase"
 
     it "rejects an invalid worksheet step" $
       ( formId
@@ -703,6 +704,21 @@ spec n = do
             )
       )
         `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutThreshold)
+
+    it "rejects a negative literal PhaseOut base even in an inactive branch" $ do
+      let negativeBase = PhaseOut (dollars (-0.5)) (dollars 4) (rate 0.5) (line income)
+      (formId <$> probeForm (ifPos (dollars 1) literalPhaseOut negativeBase))
+        `shouldBe` Left (UnsupportedPhaseOutParameter credit PhaseOutBase)
+      evaluate (BL.length (compileFormToJSON (unvalidated (ifPos (dollars 1) literalPhaseOut negativeBase))))
+        `shouldThrow` errorCall "Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): phaseout_probe -> L2 -> PhaseOutBase"
+
+    forM_ [(0, 0.5, [0, 0, 0]), (0, -0.5, [0, 0, 0.5]), (2, 0.5, [2, 2, 1.5])] $ \(base, slope, expected) ->
+      it ("compiles PhaseOut around the threshold with base and rate " <> show (base, slope)) $
+        case probeForm (PhaseOut (dollars base) (dollars 4) (rate slope) (line income)) of
+          Left err -> expectationFailure (show err)
+          Right frm ->
+            map (\agi -> evalGraphNode (compileForm frm) Single agi "L2_Credit") [3, 4, 5]
+              `shouldBe` expected
 
     it "preserves literal and status-literal parameters for all statuses" $
       case probeForm literalPhaseOut of

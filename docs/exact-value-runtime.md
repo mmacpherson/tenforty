@@ -12,6 +12,13 @@ to schema version 2, including zero as `{"n":"0","d":"1"}` and the last
 unbounded bracket threshold as `null`. The f64 loader still projects source
 rationals to binary64. Its serializer writes the dyadic values in memory.
 
+The Haskell graph compiler and exact loader require a nonnegative
+`PhaseOut` base. At or below the applicable threshold the result is the
+base. Above the threshold it is `max(0, base - (income - threshold) * rate)`.
+The exact loader reports `invalid_phase_out` at the node's `base` field
+even if evaluation would skip that node. The legacy f64 raw graph API
+still accepts signed bases and retains its existing behavior.
+
 ## Limits and accounting
 
 The limits below are provisional engineering defaults. Test requests can set

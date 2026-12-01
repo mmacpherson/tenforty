@@ -84,6 +84,13 @@ impl ExactGraph {
                         });
                     }
                 }
+                if matches!(&op, Op::PhaseOut { base, .. } if base.is_negative()) {
+                    return Err(LoadError {
+                        node: Some(id),
+                        field: Some("base"),
+                        ..LoadError::new("invalid_phase_out")
+                    });
+                }
                 Ok((
                     id,
                     Node {

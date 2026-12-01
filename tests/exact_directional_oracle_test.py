@@ -287,8 +287,8 @@ def test_unresolved_probe_candidates_leave_ordinary_cache_untouched(tmp_path):
             assert descendant not in result["trace"]["planning_cache"]
 
 
-def test_negative_base_phase_out_and_bracket_sides(tmp_path):
-    """Pin true branch and limit around negative-base and bracket thresholds."""
+def test_phase_out_and_bracket_sides_and_floor_jump(tmp_path):
+    """Pin valid phase-out and bracket sides and the replacement floor jump."""
     from .fixtures.directional_witnesses import piecewise_witnesses
 
     graph, cases = piecewise_witnesses()
@@ -305,6 +305,43 @@ def test_negative_base_phase_out_and_bracket_sides(tmp_path):
             assert result["point"] == ratio(point), (name, mode, result)
             assert result["limit"] == ratio(limit), (name, mode, result)
             assert result["tangent"] == ratio(tangent), (name, mode, result)
+
+
+def test_phase_out_unknown_opening_side_is_budgeted(tmp_path):
+    """Equal limits require no side probe, and exact work still has a budget."""
+    from .fixtures.directional_witnesses import piecewise_witnesses
+
+    graph, cases = piecewise_witnesses()
+    output = next(node for name, node, _ in cases if name == "opening-unknown-motion")
+    request = _request("unknown", graph, output, [0], "planning")
+    baseline = invoke([request], tmp_path)["unknown"]
+    assert baseline["ok"], baseline
+    assert baseline["limit"] == ratio(2)
+    assert baseline["tangent"] == ratio(0)
+    assert baseline["motion"] == "unknown"
+    assert output in baseline["trace"]["true_cache"]
+    assert output in baseline["trace"]["planning_cache"]
+    assert baseline["trace"]["probe_requests"] == []
+    limits = {"eval_work": baseline["trace"]["work"] - 1}
+    tight = invoke([{**request, "limits": limits}], tmp_path)["unknown"]
+    assert not tight["ok"]
+    assert tight["kind"] == "resource_limit"
+
+
+def test_directional_refuses_negative_phase_out_base(tmp_path):
+    """A directional point query shares the PhaseOut load domain."""
+    from .fixtures.directional_witnesses import invalid_phase_out_witness
+
+    graph, node = invalid_phase_out_witness()
+    requests = [_request(mode, graph, 0, [0], mode) for mode in ("true", "planning")]
+    for result in invoke(requests, tmp_path).values():
+        assert not result["ok"]
+        assert (result["stage"], result["kind"], result["node"], result["field"]) == (
+            "load",
+            "invalid_phase_out",
+            node,
+            "base",
+        )
 
 
 def test_repeated_seed_multiplicity_and_invalid_source(tmp_path):
