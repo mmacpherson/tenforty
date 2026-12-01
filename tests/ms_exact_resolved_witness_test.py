@@ -15,7 +15,7 @@ import pytest
 from .fixtures.fraction_oracle import encode_ratio
 from .fixtures.fraction_oracle_protocol import invoke
 
-pytestmark = pytest.mark.skipif(
+requires_exact_oracle = pytest.mark.skipif(
     os.environ.get("TENFORTY_RUN_EXACT_ORACLE") != "1",
     reason="private exact JSONL endpoint is not enabled",
 )
@@ -41,6 +41,7 @@ def assignments(**values):
     ]
 
 
+@requires_exact_oracle
 def test_official_ms_lines_on_private_exact_resolved_graph(tmp_path):
     """Exercise the frozen SE lines and five status-specific wage ties."""
     graph, ids = graph_and_ids()
@@ -153,6 +154,7 @@ def test_ms_required_presence_and_require_checks_are_separate_from_exact_batch()
     assert inconsistent.value.code == "invariant_failed"
 
 
+@requires_exact_oracle
 def test_private_exact_raw_fact_presence_and_domain_fail_closed(tmp_path):
     """Exact demand and setter enforce declared facts, separate from Require."""
     graph, ids = graph_and_ids()
