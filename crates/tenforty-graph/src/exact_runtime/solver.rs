@@ -6,6 +6,7 @@ use directional::QueryError;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
+mod federal;
 mod natural;
 mod protocol;
 
@@ -142,7 +143,7 @@ struct Solver<'a, 'g> {
     outputs: &'a [NodeId],
     axes: &'a [NodeId],
     config: Config,
-    meter: WorkMeter,
+    meter: &'a WorkMeter,
     stats: Stats,
     visited: HashSet<u64>,
     natural: Option<&'a natural::NaturalRow<'a>>,
@@ -171,13 +172,24 @@ fn solve_with_row(
     config: Config,
     natural: Option<&natural::NaturalRow<'_>>,
 ) -> Outcome {
-    let allowance = config.work.min(runtime.limits.eval_work);
+    let meter = WorkMeter::new(runtime.limits, config.work.min(runtime.limits.eval_work));
+    solve_with_meter(runtime, outputs, axes, config, natural, &meter)
+}
+
+fn solve_with_meter(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+    config: Config,
+    natural: Option<&natural::NaturalRow<'_>>,
+    meter: &WorkMeter,
+) -> Outcome {
     let mut solver = Solver {
         runtime,
         outputs,
         axes,
         config,
-        meter: WorkMeter::new(runtime.limits, allowance),
+        meter,
         stats: Stats::default(),
         visited: HashSet::new(),
         natural,
@@ -231,7 +243,7 @@ impl Solver<'_, '_> {
     fn site(&self, node: NodeId) -> OperationSite<'_> {
         OperationSite {
             node,
-            meter: Some(&self.meter),
+            meter: Some(self.meter),
         }
     }
 
@@ -240,7 +252,7 @@ impl Solver<'_, '_> {
             return Err(invalid("invalid_config"));
         }
         let graph = &self.runtime.graph.data;
-        validate_outputs(self.runtime.graph, self.outputs, &self.meter)?;
+        validate_outputs(self.runtime.graph, self.outputs, self.meter)?;
         let mut seen = HashSet::new();
         for &id in self.axes {
             self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
@@ -262,17 +274,17 @@ impl Solver<'_, '_> {
             {
                 return Err(invalid("invalid_config"));
             }
-            row.validate(Some(self.axes[0]), &self.meter)
+            row.validate(Some(self.axes[0]), self.meter)
                 .map_err(|error| error.at_stage(crate::structured_error::ErrorStage::Prepare))?;
         }
 
         let site = self.site(self.outputs[0]);
-        let target = self.config.target.read(site, &self.meter)?;
-        let tolerance = self.config.tolerance.read(site, &self.meter)?;
+        let target = self.config.target.read(site, self.meter)?;
+        let tolerance = self.config.tolerance.read(site, self.meter)?;
         if tolerance.lt(&Exact::zero(), site)? {
             return Err(invalid("invalid_config"));
         }
-        let normalize = |value| candidate(value, site, &self.meter);
+        let normalize = |value| candidate(value, site, self.meter);
         let lower = self.config.lower.map(normalize).transpose()?;
         let upper = self.config.upper.map(normalize).transpose()?;
         if let (Some(lower), Some(upper)) = (&lower, &upper) {
@@ -297,7 +309,7 @@ impl Solver<'_, '_> {
 
     fn trial_runtime(&self, coordinate: &Exact) -> Result<ExactRuntime<'_>, Failure> {
         if let Some(row) = self.natural {
-            return row.prepare(Some((self.axes[0], coordinate)), &self.meter);
+            return row.prepare(Some((self.axes[0], coordinate)), self.meter);
         }
         // Charge every clone before allocating a trial snapshot.
         for (&id, value) in &self.runtime.inputs {
@@ -333,7 +345,7 @@ impl Solver<'_, '_> {
         use crate::structured_error::ErrorStage;
         let site = self.site(self.outputs[0]);
         let (coordinate, snapshot) = (|| -> Result<_, Failure> {
-            let coordinate = candidate(value, site, &self.meter)?;
+            let coordinate = candidate(value, site, self.meter)?;
             if let Some(lower) = &problem.lower {
                 if coordinate.lt(lower, site)? {
                     return Err(invalid("invalid_config"));
@@ -350,7 +362,7 @@ impl Solver<'_, '_> {
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         (|| -> Result<Trial, Failure> {
             let require = self.natural.map_or(&[][..], |row| row.require);
-            let sum = evaluate_prepared(snapshot, self.outputs, require, &self.meter)?;
+            let sum = evaluate_prepared(snapshot, self.outputs, require, self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual
                 .compare(&Exact::zero(), site)?
@@ -433,7 +445,7 @@ impl Solver<'_, '_> {
             DirectionalMode::Planning,
             false,
             true,
-            &self.meter,
+            self.meter,
         );
         let results = match reply.result {
             Ok(results) => results,
@@ -464,7 +476,7 @@ impl Solver<'_, '_> {
             return Ok(None);
         }
         let delta = trial.residual.quotient(&slope, site)?;
-        let delta = match delta.to_f64(&self.meter) {
+        let delta = match delta.to_f64(self.meter) {
             Ok(delta) => delta,
             Err("float_overflow") => return Ok(None),
             Err(_) => return Err(site.limit().into()),

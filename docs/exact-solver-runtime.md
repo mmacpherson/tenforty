@@ -77,3 +77,23 @@ normalizes that slot normally. Fixed fields are checked on both paths.
 The natural pilot accepts an exact residual when its absolute value is at
 most the exact tolerance, including zero tolerance. Negative tolerance and
 strict acceptance mode are refused.
+
+### Federal row binding
+
+The crate-test federal binder admits 2024 and 2025 resolved graphs and named
+federal outputs. A checked fixture mirrors the existing Python federal
+destination map. Binding resolves those destinations once and charges the
+solve ledger for each route. It rejects conflicting or missing nodes and
+reads only declared raw fields. The shared preparation path normalizes each
+monetary source once per trial and copies the resulting exact carrier to
+every destination after applying the dividend lift and SE wage rule. It
+also encodes fixed counts and selectors and computes the checked difference
+between regular and AMT itemized amounts. An EIC-dependent output requires
+the inputs that determine the credit.
+
+These entrypoints take already captured raw slots and a trusted graph from
+the adapter boundary. Existing accepted finite-float values can be captured
+before the Python dividend validator runs and transported as binary64 bits.
+The test-only ratio transport also provides precision witnesses. State
+model lowering, Python raw capture, and public dispatch are separate
+integration work.

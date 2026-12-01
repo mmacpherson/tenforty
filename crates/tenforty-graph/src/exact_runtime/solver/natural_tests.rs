@@ -61,6 +61,7 @@ fn se_activation_reprepares_wages_and_preserves_joint_aggregate_policy() {
                 inputs: &inputs,
                 bindings: bindings(),
                 require: &[],
+                federal: None,
             },
             &[output],
             1,
@@ -93,6 +94,7 @@ fn dividend_clamp_reuses_original_ordinary_amount_on_every_trial() {
         inputs: &inputs,
         bindings: bindings(),
         require: &[],
+        federal: None,
     };
     let result = solve_natural(row, &[6], 2, config(0.0, 8.0, "4", u64::MAX));
     let trial = result.result.ok().unwrap();
@@ -114,6 +116,7 @@ fn preparation_work_accumulates_and_accepted_trial_can_fail_fresh_replay() {
                 inputs: &inputs,
                 bindings: bindings(),
                 require: &[],
+                federal: None,
             },
             &[5],
             1,
@@ -182,6 +185,7 @@ fn standalone_point_and_solve_share_validation_and_preparation() {
         inputs,
         bindings: bindings(),
         require: &require,
+        federal: None,
     };
 
     for (raw, present) in [(&inputs[..2], "0"), (&inputs[..], "1")] {
@@ -232,6 +236,7 @@ fn standalone_point_and_solve_share_validation_and_preparation() {
             inputs,
             bindings: bindings(),
             require: &[],
+            federal: None,
         };
         let meter = WorkMeter::new(required_graph.limits, required_graph.limits.eval_work);
         let point = row.point(&[7], &meter);
@@ -254,6 +259,7 @@ fn pilot_refuses_newton_and_a_derived_axis() {
         inputs: &[],
         bindings: bindings(),
         require: &[],
+        federal: None,
     };
     let run = |axis, mode| {
         let mut cfg = config(0.0, 1.0, "0", u64::MAX);
@@ -277,6 +283,7 @@ fn wage_axis_changes_only_active_se_carrier() {
             inputs: &inputs,
             bindings: bindings(),
             require: &[],
+            federal: None,
         };
         let solved = solve_natural(row, &[5], 0, config(2.0, 4.0, target, u64::MAX));
         let coordinate = if se == "0" { 2.0 } else { 3.0 };
@@ -295,6 +302,7 @@ fn ordinary_axis_can_accept_plateau_or_leave_it() {
         inputs: &inputs,
         bindings: bindings(),
         require: &[],
+        federal: None,
     };
     for (target, candidate) in [("6", 0.0), ("7", 4.0)] {
         let result = solve_natural(row(), &[6], 3, config(0.0, 8.0, target, u64::MAX));
@@ -313,6 +321,7 @@ fn frozen_wage_preparation_replays_wrong_root_at_se_activation() {
         inputs: &inputs,
         bindings: bindings(),
         require: &[],
+        federal: None,
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     let frozen_row = row();
@@ -354,6 +363,7 @@ fn shipped_federal_schedules_agree_on_fresh_and_solved_wage_carrier() {
             inputs,
             bindings,
             require: &[],
+            federal: None,
         };
         let solve = solve_natural(
             row(&inputs),
@@ -408,6 +418,7 @@ fn candidate_replaces_original_axis_before_ingress() {
         inputs: &inputs,
         bindings: bindings(),
         require: &[],
+        federal: None,
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     let malformed = row()
@@ -431,6 +442,7 @@ fn pilot_rejects_negative_tolerance_strict_mode_and_aliases() {
         inputs: &[],
         bindings: bindings(),
         require: &[],
+        federal: None,
     };
     let config = || config(0.0, 8.0, "0", u64::MAX);
     let error = |result: Outcome| {
@@ -461,7 +473,7 @@ fn pilot_rejects_negative_tolerance_strict_mode_and_aliases() {
 fn exact_federal_point_and_solve_fan_out_raw_slots() {
     use super::federal::*;
     for year in [2024, 2025] {
-        let graph = federal_graph(year).unwrap();
+        let graph = federal_graph(year).ok().unwrap();
         let id = |name| graph.data.node_id_by_name(name).unwrap();
         let raw = [
             ("w2_income", amount("8")),
@@ -534,7 +546,7 @@ fn exact_federal_point_and_solve_fan_out_raw_slots() {
 #[test]
 fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
     use super::federal::*;
-    let graph = federal_graph(2024).unwrap();
+    let graph = federal_graph(2024).ok().unwrap();
     let difference = graph
         .data
         .node_id_by_name("us_form_6251_ItemizedAmtDifference")
@@ -566,6 +578,21 @@ fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
             .candidate(),
         0.0
     );
+    let age = graph.data.node_id_by_name("us_1040_Filer65").unwrap();
+    let pre_schedule_1a_zero = [("qualified_tips", amount("0"))];
+    let old_year = FederalRow {
+        raw: &pre_schedule_1a_zero,
+        ..row
+    };
+    assert_eq!(old_year.point(&[age], u64::MAX).ok().unwrap().wire().n, "0");
+    let wage = graph.data.node_id_by_name("us_1040_L1a_wages").unwrap();
+    let outcome = row.solve(
+        &[wage, difference],
+        "w2_income",
+        config(0.0, 12.0, "7", u64::MAX),
+    );
+    assert_eq!(outcome.result.ok().unwrap().candidate(), 6.0);
+    assert_eq!(outcome.stats.replays, 1);
     for (raw, year) in [
         (&[("qualified_tips", amount("1"))][..], 2024),
         (&[("unknown", amount("0"))][..], 2024),
@@ -575,4 +602,74 @@ fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
             .point(&[difference], u64::MAX)
             .is_err());
     }
+}
+
+#[test]
+fn federal_binder_keeps_fixed_selectors_counts_and_eic_refusal() {
+    use super::federal::*;
+    let graph = federal_graph(2025).ok().unwrap();
+    let id = |name| graph.data.node_id_by_name(name).unwrap();
+    let details = Details {
+        dependents: 3,
+        ctc_dependents: Some(1),
+        eic_eligible: Some(true),
+        deduction_choice: -1,
+        filer_65: true,
+        sstb: true,
+        ..Details::default()
+    };
+    let row = FederalRow {
+        graph: &graph,
+        year: 2025,
+        status: FilingStatus::Single,
+        raw: &[],
+        details: &details,
+        require: &[],
+    };
+    for (name, value) in [
+        ("us_1040_DeductionChoice", "-1"),
+        ("us_1040_Filer65", "1"),
+        ("us_form_8995_A_SSTB", "1"),
+        ("us_form_8812_L1_num_qualifying_children", "1"),
+        ("us_form_8812_L3_num_other_dependents", "2"),
+    ] {
+        assert_eq!(
+            row.point(&[id(name)], u64::MAX).ok().unwrap().wire().n,
+            value
+        );
+    }
+    let eic = id("us_schedule_eic_EITC");
+    let refused = row.solve(&[eic], "w2_income", config(0.0, 10.0, "0", u64::MAX));
+    assert_eq!(refused.stats.trials, 0);
+    let error = refused.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(error.code(), "required_fact");
+    assert_eq!(error.identifier.as_deref(), Some("num_eitc_children"));
+
+    let supplied = Details {
+        eic_children: Some(2),
+        eic_eligible: Some(true),
+        ..Details::default()
+    };
+    let supplied = FederalRow {
+        details: &supplied,
+        ..row
+    };
+    assert_eq!(
+        supplied
+            .point(&[id("us_schedule_eic_NUM_QC")], u64::MAX)
+            .ok()
+            .unwrap()
+            .wire()
+            .n,
+        "2"
+    );
+    assert_eq!(
+        supplied
+            .point(&[id("us_schedule_eic_ELIGIBLE")], u64::MAX)
+            .ok()
+            .unwrap()
+            .wire()
+            .n,
+        "1"
+    );
 }

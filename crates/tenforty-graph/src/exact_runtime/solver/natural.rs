@@ -28,6 +28,7 @@ pub(super) struct NaturalRow<'a> {
     pub inputs: &'a [(NodeId, Amount)],
     pub bindings: Bindings,
     pub require: &'a [&'a str],
+    pub federal: Option<&'a federal::BoundFederal<'a>>,
 }
 
 pub(super) fn solve_natural(
@@ -101,6 +102,9 @@ impl NaturalRow<'_> {
                 prepared.insert(*node, value);
             }
         }
+        if let Some(federal) = self.federal {
+            federal.populate_raw(&mut prepared, overlay.map(|(axis, _)| axis), meter)?;
+        }
         if let Some((axis, coordinate)) = overlay {
             meter
                 .charge_estimate(coordinate.bits())
@@ -130,6 +134,9 @@ impl NaturalRow<'_> {
             self.charge(bindings.ordinary_dividends, meter)?;
             graph.validate_set(bindings.ordinary_dividends, &qualified)?;
             prepared.insert(bindings.ordinary_dividends, qualified);
+        }
+        if let Some(federal) = self.federal {
+            federal.fanout(&mut prepared, meter)?;
         }
         Ok(ExactRuntime {
             graph: self.graph,
