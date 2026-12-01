@@ -943,7 +943,11 @@ _ZERO_TAXABLE_INCOME_SIGNATURES = {
 
 
 def zero_taxable_income_drift(
-    backend: str, case: dict, reference: dict[str, float], ours: dict[str, float]
+    backend: str,
+    case: dict,
+    reference: dict[str, float],
+    ours: dict[str, float],
+    reference_alt: dict[str, float] | None = None,
 ) -> list[str]:
     """Report a zero-taxable-income signature that fired on a positive OTS line 15.
 
@@ -952,11 +956,12 @@ def zero_taxable_income_drift(
     """
     if backend != "ots" or ours["taxable_income"] == 0.0:
         return []
+    references = (reference,) if reference_alt is None else (reference, reference_alt)
     return [
         f"{case}: {finding_id} classified OTS line 15 as zero, but OTS reports "
         f"taxable income {ours['taxable_income']:,.2f} (OTS mirror drift)"
         for finding_id, signature in _ZERO_TAXABLE_INCOME_SIGNATURES.items()
-        if signature(backend, case, reference)
+        if any(signature(backend, case, candidate) for candidate in references)
     ]
 
 
@@ -1070,6 +1075,38 @@ QUANTITIES = (
     "income_tax",
     "total_tax",
 )
+
+
+@dataclass(frozen=True)
+class ComparisonBounds:
+    """Absolute comparison limits after adjusting each attribution separately."""
+
+    minimum: float
+    maximum: float
+    modeled: bool
+
+
+def comparison_bounds(
+    backend: str, case: dict, expected: dict, expected_alt: dict | None = None
+) -> dict[str, ComparisonBounds]:
+    """Envelope reference-specific adjustments, preserving their attribution."""
+    references = (expected,) if expected_alt is None else (expected, expected_alt)
+    bounds: dict[str, ComparisonBounds] = {}
+    for reference in references:
+        deltas = modeled_deltas(backend, case, reference)
+        for quantity in QUANTITIES:
+            delta = deltas.get(quantity, ZERO_DELTA)
+            tol = tolerance(backend, quantity, reference["taxable_income"], case)
+            minimum = reference[quantity] + delta.minimum - tol
+            maximum = reference[quantity] + delta.maximum + tol
+            modeled = quantity in deltas
+            previous = bounds.get(quantity)
+            if previous is not None:
+                minimum = min(minimum, previous.minimum)
+                maximum = max(maximum, previous.maximum)
+                modeled = modeled or previous.modeled
+            bounds[quantity] = ComparisonBounds(minimum, maximum, modeled)
+    return bounds
 
 
 def tenforty_inputs(case: dict) -> dict:
@@ -1243,23 +1280,20 @@ def unexcused_violations(
     positive OTS line 15 as mirror drift (tenforty-eero).
     """
     ours = evaluate_components(case, backend)
-    deltas = modeled_deltas(backend, case, expected)
+    bounds = comparison_bounds(backend, case, expected, expected_alt)
     violations = election_violations(case, backend, ours)
-    violations.extend(zero_taxable_income_drift(backend, case, expected, ours))
+    violations.extend(
+        zero_taxable_income_drift(backend, case, expected, ours, expected_alt)
+    )
     for quantity in QUANTITIES:
-        exp_alt = expected_alt or expected
-        lo = min(expected[quantity], exp_alt[quantity])
-        hi = max(expected[quantity], exp_alt[quantity])
-        tol = tolerance(backend, quantity, expected["taxable_income"], case)
-        delta = deltas.get(quantity, ZERO_DELTA)
-        allowed_lo = lo + delta.minimum - tol
-        allowed_hi = hi + delta.maximum + tol
-        residual = max(allowed_lo - ours[quantity], ours[quantity] - allowed_hi, 0.0)
+        bound = bounds[quantity]
+        residual = max(
+            bound.minimum - ours[quantity], ours[quantity] - bound.maximum, 0.0
+        )
         if residual > 0.0:
             violations.append(
                 f"{case}: {quantity} got={ours[quantity]:,.2f} "
-                f"expected=[{lo:,.2f}, {hi:,.2f}] + "
-                f"delta=[{delta.minimum:,.2f}, {delta.maximum:,.2f}] "
-                f"+/- {tol} (residual {residual:,.2f})"
+                f"adjusted reference bounds=[{bound.minimum:,.2f}, "
+                f"{bound.maximum:,.2f}] (residual {residual:,.2f})"
             )
     return violations
