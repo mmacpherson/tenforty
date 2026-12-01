@@ -19,8 +19,8 @@ def workflow():
     )
 
 
-def test_workflow_name_matches_concurrency_guard(workflow):
-    """Keep the caller-name guard tied to the workflow name."""
+def test_workflow_name_starts_the_concurrency_group(workflow):
+    """Prefix the concurrency group with this workflow's name."""
     assert workflow["name"] == "ci"
 
 
@@ -57,32 +57,60 @@ def _policy(workflow, event, ref, run_id, caller="ci"):
 @pytest.mark.parametrize(
     ("event", "ref", "caller", "coalesces"),
     [
-        ("push", "refs/heads/feature", "ci", True),
+        ("pull_request", "refs/pull/7/merge", "ci", True),
         ("push", "refs/heads/main", "ci", False),
-        ("push", "refs/tags/2025.15", "ci", False),
-        ("workflow_call", "refs/heads/feature", "release", False),
-        ("push", "refs/tags/2025.15", "release", False),
-        ("push", "refs/heads/feature", "release", False),
+        ("push", "refs/tags/v2025.15", "release", False),
+        ("schedule", "refs/heads/main", "ci", False),
         ("workflow_dispatch", "refs/heads/feature", "ci", False),
         ("workflow_dispatch", "refs/heads/main", "ci", False),
     ],
 )
 def test_event_policy(workflow, event, ref, caller, coalesces):
-    """Only ordinary branch pushes may cancel or replace another pending run."""
+    """Only a pull request's own pushes may cancel or replace its pending run."""
     first, cancel = _policy(workflow, event, ref, 101, caller)
     second, _ = _policy(workflow, event, ref, 102, caller)
     assert cancel is coalesces
     assert (first == second) is coalesces
-    assert first == f"{caller}-{ref}-{'branch' if coalesces else '101'}"
+    assert first == f"{caller}-{ref if coalesces else '101'}"
+
+
+def test_different_pull_requests_do_not_cancel_each_other(workflow):
+    """Each pull request has a group of its own."""
+    first, _ = _policy(workflow, "pull_request", "refs/pull/7/merge", 101)
+    second, _ = _policy(workflow, "pull_request", "refs/pull/8/merge", 102)
+    assert first != second
 
 
 @pytest.mark.parametrize(
-    "events", [("workflow_dispatch", "push"), ("push", "workflow_dispatch")]
+    ("first_event", "first_ref", "second_event", "second_ref"),
+    [
+        (
+            "workflow_dispatch",
+            "refs/heads/feature",
+            "pull_request",
+            "refs/pull/7/merge",
+        ),
+        (
+            "pull_request",
+            "refs/pull/7/merge",
+            "workflow_dispatch",
+            "refs/heads/feature",
+        ),
+        (
+            "workflow_dispatch",
+            "refs/heads/feature",
+            "workflow_dispatch",
+            "refs/heads/feature",
+        ),
+        ("push", "refs/tags/v2025.15", "push", "refs/tags/v2025.15"),
+    ],
 )
-def test_dispatch_and_push_do_not_replace_each_other(workflow, events):
-    """Protect both an explicit wheel build and an ordinary validation run."""
-    first, _ = _policy(workflow, events[0], "refs/heads/feature", 101)
-    second, _ = _policy(workflow, events[1], "refs/heads/feature", 102)
+def test_dispatch_and_release_runs_are_never_replaced(
+    workflow, first_event, first_ref, second_event, second_ref
+):
+    """Protect explicit full runs and release calls from any other run."""
+    first, _ = _policy(workflow, first_event, first_ref, 101)
+    second, _ = _policy(workflow, second_event, second_ref, 102)
     assert first != second
 
 
