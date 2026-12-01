@@ -1,0 +1,156 @@
+use super::*;
+
+#[derive(Clone, Copy)]
+pub(super) struct Bindings {
+    pub wages: NodeId,
+    pub self_employment: NodeId,
+    pub qualified_dividends: NodeId,
+    pub ordinary_dividends: NodeId,
+    pub se_wages: NodeId,
+}
+
+impl Bindings {
+    fn natural(self) -> [NodeId; 4] {
+        [
+            self.wages,
+            self.self_employment,
+            self.qualified_dividends,
+            self.ordinary_dividends,
+        ]
+    }
+}
+
+/// Fixed context and source values, before any monetary preparation.
+/// Node bindings and Require selection are supplied by the verified mapping owner.
+pub(super) struct NaturalRow<'a> {
+    pub graph: &'a ExactGraph,
+    pub status: FilingStatus,
+    pub inputs: &'a [(NodeId, Amount)],
+    pub bindings: Bindings,
+    pub require: &'a [&'a str],
+}
+
+pub(super) fn solve_natural(
+    row: NaturalRow<'_>,
+    outputs: &[NodeId],
+    axis: NodeId,
+    config: Config,
+) -> Outcome {
+    let runtime = ExactRuntime::new(row.graph, row.status);
+    solve_with_row(&runtime, outputs, &[axis], config, Some(&row))
+}
+
+impl NaturalRow<'_> {
+    pub(super) fn validate(&self, axis: Option<NodeId>, meter: &WorkMeter) -> Result<(), Failure> {
+        let natural = self.bindings.natural();
+        if let Some(axis) = axis {
+            if !natural.contains(&axis) {
+                return Err(Failure::Invalid("invalid_axis", Some(axis)));
+            }
+        }
+        let mut seen = HashSet::new();
+        for node in natural.into_iter().chain([self.bindings.se_wages]) {
+            self.charge(node, meter)?;
+            let op = self.graph.data.nodes.get(&node).map(|entry| &entry.op);
+            // The preparation-owned carriers must not be presence-bearing
+            // Facts. Lifting a carrier would falsely assert a supplied fact.
+            if !matches!(op, Some(Op::Input)) || !seen.insert(node) {
+                return Err(Failure::Invalid("invalid_axis", Some(node)));
+            }
+        }
+        seen.clear();
+        for &(node, _) in self.inputs {
+            self.charge(node, meter)?;
+            if node == self.bindings.se_wages || !seen.insert(node) {
+                return Err(Failure::Invalid("invalid_config", Some(node)));
+            }
+            self.graph.data.writable_fact(node)?;
+            if !matches!(
+                self.graph.data.nodes.get(&node).map(|entry| &entry.op),
+                Some(Op::Input | Op::Import { .. } | Op::Fact { .. })
+            ) {
+                return Err(EvalError::NonWritableNode(self.graph.data.node_label(node)).into());
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(
+        &self,
+        overlay: Option<(NodeId, &Exact)>,
+        meter: &WorkMeter,
+    ) -> Result<ExactRuntime<'_>, Failure> {
+        let graph = &self.graph.data;
+        let mut prepared = HashMap::new();
+        for (node, raw) in self.inputs {
+            self.charge(*node, meter)?;
+            if !overlay.is_some_and(|(axis, _)| *node == axis) {
+                let value = raw.read(Self::site(*node, meter), meter)?;
+                graph.validate_set(*node, &value)?;
+                prepared.insert(*node, value);
+            }
+        }
+        if let Some((axis, coordinate)) = overlay {
+            meter
+                .charge_estimate(coordinate.bits())
+                .ok_or_else(|| Self::site(axis, meter).limit())?;
+            graph.validate_set(axis, coordinate)?;
+            prepared.insert(axis, coordinate.clone());
+        }
+
+        let bindings = self.bindings;
+        let se = self.source(&prepared, bindings.self_employment, meter)?;
+        let se_wages = if self.status == FilingStatus::MarriedJoint
+            || se.compare(&Exact::zero(), Self::site(bindings.self_employment, meter))?
+                == Some(Ordering::Equal)
+        {
+            Exact::zero()
+        } else {
+            self.source(&prepared, bindings.wages, meter)?
+        };
+        self.charge(bindings.se_wages, meter)?;
+        graph.validate_set(bindings.se_wages, &se_wages)?;
+        prepared.insert(bindings.se_wages, se_wages);
+
+        let qualified = self.source(&prepared, bindings.qualified_dividends, meter)?;
+        let ordinary = self.source(&prepared, bindings.ordinary_dividends, meter)?;
+        let site = Self::site(bindings.ordinary_dividends, meter);
+        if qualified.gt(&ordinary, site)? {
+            self.charge(bindings.ordinary_dividends, meter)?;
+            graph.validate_set(bindings.ordinary_dividends, &qualified)?;
+            prepared.insert(bindings.ordinary_dividends, qualified);
+        }
+        Ok(ExactRuntime {
+            graph: self.graph,
+            status: self.status,
+            limits: meter.limits,
+            inputs: prepared,
+        })
+    }
+
+    fn source(
+        &self,
+        prepared: &HashMap<NodeId, Exact>,
+        node: NodeId,
+        meter: &WorkMeter,
+    ) -> Result<Exact, Failure> {
+        let bits = prepared.get(&node).map_or(1, Exact::bits);
+        meter
+            .charge_estimate(bits)
+            .ok_or_else(|| Self::site(node, meter).limit())?;
+        Ok(self.graph.data.source_value(prepared, self.status, node)?)
+    }
+
+    fn charge(&self, node: NodeId, meter: &WorkMeter) -> Result<(), Failure> {
+        meter
+            .charge(1)
+            .ok_or_else(|| Self::site(node, meter).limit().into())
+    }
+
+    fn site(node: NodeId, meter: &WorkMeter) -> OperationSite<'_> {
+        OperationSite {
+            node,
+            meter: Some(meter),
+        }
+    }
+}

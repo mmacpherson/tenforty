@@ -6,6 +6,7 @@ use directional::QueryError;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
+mod natural;
 mod protocol;
 
 #[derive(Clone, Copy, serde::Deserialize)]
@@ -144,6 +145,7 @@ struct Solver<'a, 'g> {
     meter: WorkMeter,
     stats: Stats,
     visited: HashSet<u64>,
+    natural: Option<&'a natural::NaturalRow<'a>>,
 }
 
 struct Problem {
@@ -159,6 +161,16 @@ fn solve(
     axes: &[NodeId],
     config: Config,
 ) -> Outcome {
+    solve_with_row(runtime, outputs, axes, config, None)
+}
+
+fn solve_with_row(
+    runtime: &ExactRuntime<'_>,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+    config: Config,
+    natural: Option<&natural::NaturalRow<'_>>,
+) -> Outcome {
     let allowance = config.work.min(runtime.limits.eval_work);
     let mut solver = Solver {
         runtime,
@@ -168,6 +180,7 @@ fn solve(
         meter: WorkMeter::new(runtime.limits, allowance),
         stats: Stats::default(),
         visited: HashSet::new(),
+        natural,
     };
     let result = solver.run();
     Outcome {
@@ -247,6 +260,14 @@ impl Solver<'_, '_> {
             }
         }
 
+        if let Some(row) = self.natural {
+            if !matches!(self.config.mode, Mode::Bisection) || self.axes.len() != 1 {
+                return Err(invalid("invalid_config"));
+            }
+            row.validate(Some(self.axes[0]), &self.meter)
+                .map_err(|error| error.at_stage(crate::structured_error::ErrorStage::Prepare))?;
+        }
+
         let site = self.site(self.outputs[0]);
         let target = self.config.target.read(site, &self.meter)?;
         let tolerance = self.config.tolerance.read(site, &self.meter)?;
@@ -277,6 +298,9 @@ impl Solver<'_, '_> {
     }
 
     fn trial_runtime(&self, coordinate: &Exact) -> Result<ExactRuntime<'_>, Failure> {
+        if let Some(row) = self.natural {
+            return row.prepare(Some((self.axes[0], coordinate)), &self.meter);
+        }
         // Charge every clone before allocating a trial snapshot.
         for (&id, value) in &self.runtime.inputs {
             self.meter
@@ -333,6 +357,11 @@ impl Solver<'_, '_> {
                 snapshot.inputs,
                 &self.meter,
             );
+            if let Some(row) = self.natural {
+                point
+                    .check_require(row.require)
+                    .map_err(|error| Failure::from(error).at_stage(ErrorStage::Invariant))?;
+            }
             let mut sum = Exact::zero();
             for &output in self.outputs {
                 sum = sum.add(&point.resolve(output)?, self.site(output))?;

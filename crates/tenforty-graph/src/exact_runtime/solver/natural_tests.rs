@@ -152,3 +152,80 @@ fn preparation_work_accumulates_and_accepted_trial_can_fail_fresh_replay() {
         "replay must re-ingest the frozen W2 amount"
     );
 }
+
+#[test]
+fn standalone_point_and_solve_share_validation_and_preparation() {
+    use serde_json::json;
+
+    let mut spec: serde_json::Value = serde_json::from_str(&graph().encode().unwrap()).unwrap();
+    spec["meta"]["schema_version"] = json!(3);
+    spec["inputs"] = json!([0, 1, 2, 3, 4, 7]);
+    spec["nodes"]["7"] = json!({
+        "id": 7, "name": "fixed_count",
+        "op": {"type":"fact", "unit":"Count", "whole_dollars": false,
+               "policies":[{"status":"single", "absence":"zero"}]}
+    });
+    spec["nodes"]["8"] = json!({"id":8,"op":{"type":"present","fact":7}});
+    spec["outputs"].as_array_mut().unwrap().push(json!(8));
+    spec["invariants"] = json!([{
+        "type":"require","id":"count_matches_prepared_wages","owner":"fixture",
+        "statuses":["single"],"when_present":[7],"when_true":[],
+        "predicates":[{"op":"eq","left":{"type":"node","node":7},"right":{"type":"node","node":4}}],
+        "message":"count must equal prepared wages"
+    }]);
+    let graph = ExactGraph::load(&spec.to_string(), ExactLimits::default()).unwrap();
+    let inputs = [(0, amount("10")), (1, amount("2")), (7, amount("0"))];
+    let require = ["count_matches_prepared_wages"];
+    let row = |inputs| NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs,
+        bindings: bindings(),
+        require: &require,
+    };
+
+    for (raw, present) in [(&inputs[..2], "0"), (&inputs[..], "1")] {
+        let row = row(raw);
+        let limits = graph.limits;
+        let meter = WorkMeter::new(limits, limits.eval_work);
+        row.validate(None, &meter).ok().unwrap();
+        let snapshot = row.prepare(None, &meter).ok().unwrap();
+        let mut point = Runtime::with_inputs(&graph.data, row.status, snapshot.inputs, &meter);
+        let check = point.check_require(row.require);
+        assert_eq!(point.resolve(8).unwrap().wire().n, present);
+        assert_eq!(point.resolve(5).unwrap().wire().n, "12");
+        assert_eq!(check.is_ok(), present == "0");
+
+        let result = solve_natural(row, &[5], 1, config(2.0, 4.0, "12", u64::MAX));
+        if present == "0" {
+            assert_eq!(result.result.ok().unwrap().candidate(), 2.0);
+            assert_eq!(result.stats.replays, 1);
+        } else {
+            let error = result.result.err().unwrap().into_structured().unwrap();
+            assert_eq!(error.code(), "invariant_failed");
+            assert_eq!(error.stage, ErrorStage::Invariant);
+            assert_eq!(error.identifier.as_deref(), Some(require[0]));
+        }
+    }
+}
+
+#[test]
+fn pilot_refuses_newton_and_a_derived_axis() {
+    let graph = graph();
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &[],
+        bindings: bindings(),
+        require: &[],
+    };
+    let run = |axis, mode| {
+        let mut cfg = config(0.0, 1.0, "0", u64::MAX);
+        cfg.mode = mode;
+        let attempt = solve_natural(row(), &[5], axis, cfg);
+        assert_eq!(attempt.stats.trials, 0);
+        attempt.result.err().unwrap().into_structured().unwrap()
+    };
+    assert_eq!(run(4, Mode::Bisection).code(), "invalid_axis");
+    assert_eq!(run(1, Mode::Newton).code(), "invalid_config");
+}

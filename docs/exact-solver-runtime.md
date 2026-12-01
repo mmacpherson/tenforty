@@ -43,3 +43,29 @@ still fail if there is insufficient work to replay it.
 
 Run the opt-in source oracle with
 `TENFORTY_RUN_EXACT_SOLVER_ORACLE=1 uv run pytest tests/exact_solver_oracle_test.py`.
+
+## Natural-input bisection pilot
+
+A crate-test-only pilot serves verified, pre-resolved mappings with five
+distinct plain graph inputs. The natural axis can be W-2 wages,
+self-employment income, qualified dividends, or ordinary dividends. The
+fifth input holds prepared Schedule SE wages. Fixed raw sources retain
+exact-ratio text or binary64 bits and suppliedness, including fixed v3 facts.
+Callers provide the selected Require IDs and a loaded graph. This narrow
+mapping applies where these two preparation rules and the declared bindings
+fully describe how the candidate changes graph inputs.
+
+Point preparation, bracket trials, and mandatory replay share the same
+preparer. It derives Schedule SE wages anew from nonzero self-employment
+income and W-2 wages, with the existing zero carrier for joint filers.
+It lifts ordinary dividends using the original ordinary amount and the
+current qualified amount. Bisection requires supplied bounds and checks
+each trial's exact residual. Replay starts from the original raw row and
+accepted candidate bits. It repeats preparation and point evaluation on
+the same cumulative solve ledger.
+
+The public mapping owner still supplies identity verification, the complete
+natural-to-carrier map, structural and model preflight, and an admitted
+return regime. The pilot has one source binding per supported natural field
+and excludes Newton. A graph with additional candidate-dependent fan-out or
+derived carriers requires a wider preparation contract before use.
