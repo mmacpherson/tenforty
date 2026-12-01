@@ -275,3 +275,31 @@ fn prepared_snapshot_clone_reserves_work_before_allocating() {
     ));
     assert!(result.trace.unwrap().point_requests.is_empty());
 }
+
+#[test]
+fn whole_dollar_fact_can_have_planning_motion_when_true_side_is_constant() {
+    let mut spec: serde_json::Value =
+        serde_json::from_str(&fact_graph().encode().unwrap()).unwrap();
+    spec["nodes"]["2"]["op"] = serde_json::json!({"type":"fact","unit":"Dollars","whole_dollars":true,"policies":[{"status":"single","absence":"zero"}]});
+    let graph = ExactGraph::load(&spec.to_string(), ExactLimits::default()).unwrap();
+    let runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let response = query_prepared_with_meter(
+        &runtime,
+        &[2],
+        &PreparedDirection(vec![(2, jumped())]),
+        Mode::Planning,
+        false,
+        false,
+        &meter,
+    );
+    assert_eq!(
+        response.result.ok().unwrap()[0]
+            .tangent
+            .as_ref()
+            .unwrap()
+            .wire()
+            .n,
+        "1"
+    );
+}

@@ -186,6 +186,20 @@ pub(super) fn query_prepared_with_meter(
                 {
                     return Err(bad());
                 }
+                let sign = affine
+                    .compare(&Exact::zero(), site)
+                    .map_err(|e| QueryError::Direction(e.into()))?
+                    .ok_or_else(bad)?;
+                let expected = if sign.is_gt() {
+                    Motion::Above
+                } else if sign.is_lt() {
+                    Motion::Below
+                } else {
+                    Motion::Const
+                };
+                if side.motion != expected {
+                    return Err(bad());
+                }
             }
             if let Some(tangent) = &side.true_tangent {
                 let sign = tangent
@@ -209,6 +223,11 @@ pub(super) fn query_prepared_with_meter(
                 {
                     return Err(bad());
                 }
+            }
+            if matches!(op, Some(Op::Fact { spec }) if spec.requires_integer())
+                && side.motion != Motion::Const
+            {
+                return Err(bad());
             }
             if matches!(op, Some(Op::Fact { spec }) if spec.discrete()) {
                 if side.motion != Motion::Const {
@@ -255,6 +274,13 @@ pub(super) fn query_prepared_with_meter(
             {
                 return Err(bad());
             }
+        }
+        for (&node, value) in &runtime.inputs {
+            let site = session.site(node);
+            meter
+                .charge(1)
+                .and_then(|()| meter.charge_estimate(value.bits()))
+                .ok_or_else(|| QueryError::Direction(site.limit().into()))?;
         }
         session
             .run(outputs, &[&[][..]], mode, tangent_only)
