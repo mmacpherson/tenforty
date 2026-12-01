@@ -229,3 +229,134 @@ fn pilot_refuses_newton_and_a_derived_axis() {
     assert_eq!(run(4, Mode::Bisection).code(), "invalid_axis");
     assert_eq!(run(1, Mode::Newton).code(), "invalid_config");
 }
+
+#[test]
+fn wage_axis_changes_only_active_se_carrier() {
+    let graph = graph();
+    for (se, target) in [("0", "0"), ("3", "6")] {
+        let inputs = [(1, amount(se))];
+        let row = NaturalRow {
+            graph: &graph,
+            status: FilingStatus::Single,
+            inputs: &inputs,
+            bindings: bindings(),
+            require: &[],
+        };
+        let solved = solve_natural(row, &[5], 0, config(2.0, 4.0, target, u64::MAX));
+        let coordinate = if se == "0" { 2.0 } else { 3.0 };
+        assert_eq!(solved.result.ok().unwrap().candidate(), coordinate);
+        assert_eq!(solved.stats.replays, 1);
+    }
+}
+
+#[test]
+fn ordinary_axis_can_accept_plateau_or_leave_it() {
+    let graph = graph();
+    let inputs = [(2, amount("3")), (3, amount("100"))];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+    };
+    for (target, candidate) in [("6", 0.0), ("7", 4.0)] {
+        let result = solve_natural(row(), &[6], 3, config(0.0, 8.0, target, u64::MAX));
+        assert_eq!(result.result.ok().unwrap().candidate(), candidate);
+        assert_eq!(result.stats.replays, 1);
+    }
+}
+
+#[test]
+fn frozen_wage_preparation_replays_wrong_root_at_se_activation() {
+    let graph = graph();
+    let inputs = [(0, amount("10")), (1, amount("0"))];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let frozen = row().prepare(None, &meter).ok().unwrap();
+    // Graph output SE + wages, where the frozen zero-SE row has zero wage carrier.
+    let old = solve(&frozen, &[5], &[1], config(0.0, 16.0, "12", u64::MAX));
+    let old = old.result.ok().unwrap();
+    assert_eq!(old.candidate(), 12.0);
+    let old_raw = [(0, amount("10")), (1, amount("12"))];
+    let old_fresh = NaturalRow {
+        inputs: &old_raw,
+        ..row()
+    }
+    .point(&[5], &meter);
+    assert_eq!(old_fresh.ok().unwrap().wire().n, "22");
+    let corrected = solve_natural(row(), &[5], 1, config(0.0, 16.0, "12", u64::MAX));
+    assert_eq!(corrected.result.ok().unwrap().candidate(), 2.0);
+}
+
+#[test]
+fn shipped_federal_schedules_agree_on_fresh_and_solved_wage_carrier() {
+    for source in [
+        include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json"),
+        include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json"),
+    ] {
+        let graph = ExactGraph::load(source, ExactLimits::default()).unwrap();
+        let id = |name| graph.data.node_id_by_name(name).unwrap();
+        let bindings = Bindings {
+            wages: id("us_1040_L1a_wages"),
+            self_employment: id("us_schedule_se_L2_business_profit"),
+            qualified_dividends: id("us_1040_L3a_qualified_dividends"),
+            ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
+            se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+        };
+        let inputs = [(bindings.self_employment, amount("40000"))];
+        let row = |inputs| NaturalRow {
+            graph: &graph,
+            status: FilingStatus::Single,
+            inputs,
+            bindings,
+            require: &[],
+        };
+        let solve = solve_natural(
+            row(&inputs),
+            &[bindings.se_wages],
+            bindings.wages,
+            config(160000.0, 164000.0, "162000", u64::MAX),
+        );
+        assert_eq!(solve.result.ok().unwrap().candidate(), 162000.0);
+        assert_eq!(solve.stats.trials, 3);
+        assert_eq!(solve.stats.replays, 1);
+
+        let raw = [
+            (bindings.self_employment, amount("40000")),
+            (bindings.wages, amount("162000")),
+        ];
+        let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+        let se_tax = id("us_schedule_se_L10_se_tax");
+        assert_eq!(
+            row(&raw)
+                .point(&[bindings.se_wages], &meter)
+                .ok()
+                .unwrap()
+                .wire()
+                .n,
+            "162000"
+        );
+        // Structural comparison of two routes through the same shipped schedule.
+        // The manually installed graph inputs express the declared carrier rule,
+        // and neither route supplies an expected tax figure to the other.
+        let mut explicit = ExactRuntime::new(&graph, FilingStatus::Single);
+        for (name, value) in [
+            ("us_1040_L1a_wages", 162000.0),
+            ("us_schedule_se_L2_business_profit", 40000.0),
+            ("us_schedule_se_L5_w2_ss_wages", 162000.0),
+        ] {
+            explicit.set_f64(name, value).unwrap();
+        }
+        let mapped = row(&raw).point(&[se_tax], &meter).ok().unwrap();
+        let expected_route = explicit.evaluate(&[se_tax], false).result.unwrap();
+        assert_eq!(mapped.wire().n, expected_route[0].wire().n);
+        assert_eq!(mapped.wire().d, expected_route[0].wire().d);
+    }
+}
