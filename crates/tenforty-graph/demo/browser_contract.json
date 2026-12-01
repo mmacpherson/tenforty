@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "d89f1dbb154899d159009845261c76494e7a9e84da078aa202db262f628a1f72",
-        "manifest_sha256": "032620d12c6b83cff6b48fb7caf347bf529d4d6f7a6b2b9f807bd132873d310f"
+        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
+        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "34362c474b051f797ef7a73c66d173d5daab809ed0e7d5f070e73a3846a7aa9c",
-        "manifest_sha256": "917d6d6a68746a0847b450a2ff7061c1d149b5dc1a5ef7e55a0a22d1ad1b51f8"
+        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
+        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
       }
     }
   },
@@ -449,7 +449,6 @@
           "tenforty-tj2.20"
         ],
         "2025": [
-          "tenforty-b72.56",
           "tenforty-b72.57",
           "tenforty-b72.58",
           "tenforty-b72.59",
@@ -663,7 +662,7 @@
       },
       "exclusion_reasons": {
         "2024": ["tenforty-b72.64", "tenforty-s48h.73", "tenforty-tj2.20"],
-        "2025": ["tenforty-b72.63", "tenforty-b72.64", "tenforty-s48h.73"]
+        "2025": ["tenforty-b72.64", "tenforty-s48h.73", "tenforty-tj2.20"]
       }
     },
     "DE": {
@@ -1306,7 +1305,6 @@
       "exclusion_reasons": {
         "2024": [
           "tenforty-b72.42",
-          "tenforty-b72.70",
           "tenforty-b72.71",
           "tenforty-nuc6",
           "tenforty-s48h.59",
@@ -1314,7 +1312,6 @@
         ],
         "2025": [
           "tenforty-b72.42",
-          "tenforty-b72.70",
           "tenforty-b72.71",
           "tenforty-nuc6",
           "tenforty-s48h.59",
@@ -2013,8 +2010,8 @@
         "2025": false
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.78", "tenforty-b72.79"],
-        "2025": ["tenforty-b72.78", "tenforty-b72.79"]
+        "2024": ["tenforty-b72.42", "tenforty-b72.78", "tenforty-tj2.20"],
+        "2025": ["tenforty-b72.42", "tenforty-b72.78", "tenforty-tj2.20"]
       }
     },
     "OR": {
@@ -2169,7 +2166,13 @@
         "2025": false
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.80", "tenforty-b72.82", "tenforty-s48h.66"],
+        "2024": [
+          "tenforty-b72.42",
+          "tenforty-b72.80",
+          "tenforty-b72.82",
+          "tenforty-s48h.66",
+          "tenforty-tj2.20"
+        ],
         "2025": ["tenforty-b72.81", "tenforty-b72.82", "tenforty-s48h.66"]
       }
     },
