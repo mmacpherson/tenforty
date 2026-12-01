@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read  # to find the pre-tag check's run
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
@@ -36,6 +37,18 @@ jobs:
           echo "::error::$GITHUB_REF_NAME isn't on main"
           exit 1
         fi
+    # Tag only a commit `make release-check` passed: a successful manual run
+    # of ci.yml (the full matrix, macOS included) at exactly this commit.
+    - name: Require a passing pre-tag check on this commit
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=workflow_dispatch&head_sha=$GITHUB_SHA&status=success&per_page=1" --jq .total_count)
+        if [ "$passed" = 0 ]; then
+          echo "::error::no passing 'make release-check' run of ci.yml at $GITHUB_SHA; run it on main and tag the commit it names"
+          exit 1
+        fi
+        echo "pre-tag check passed at $GITHUB_SHA"
 
   ci:
     needs: check-tag
