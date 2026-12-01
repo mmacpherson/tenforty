@@ -90,3 +90,63 @@ def test_graph_lane_enforces_floor_and_skip_policy(
     graph_ci.pytest_sessionfinish(session, pytest.ExitCode.OK)
 
     assert session.exitstatus == expected_exit
+
+
+@pytest.mark.parametrize(
+    ("origin", "reason", "flag"),
+    [
+        (
+            "tests/structured_graph_errors_test.py",
+            "requires a QA-only graph extension",
+            "TENFORTY_STRUCTURED_ERROR_QA",
+        ),
+        (
+            "tests/ms_exact_private_evidence_test.py",
+            "private exact JSONL endpoint is not enabled",
+            "TENFORTY_RUN_EXACT_ORACLE",
+        ),
+        (
+            "tests/ms_exact_resolved_witness_test.py",
+            "private exact JSONL endpoint is not enabled",
+            "TENFORTY_RUN_EXACT_ORACLE",
+        ),
+    ],
+)
+def test_private_qa_skip_requires_exact_origin_reason_and_disabled_flag(
+    monkeypatch, origin, reason, flag
+):
+    """Only the named inactive QA boundary may skip in an ordinary graph lane."""
+    monkeypatch.setattr(graph_ci, "_require_graph", True)
+    monkeypatch.setattr(graph_ci, "_unexpected_skips", [])
+    monkeypatch.delenv(flag, raising=False)
+    node = f"{origin}::test_witness"
+    graph_ci._check_skip_report(_skip_report(node, reason))
+    assert graph_ci._unexpected_skips == []
+
+    graph_ci._check_skip_report(_skip_report(f"{origin}.other::test_witness", reason))
+    graph_ci._check_skip_report(_skip_report(node, f"{reason}."))
+    monkeypatch.setenv(flag, "1")
+    graph_ci._check_skip_report(_skip_report(node, reason))
+    assert graph_ci._unexpected_skips == [
+        f"{origin}.other::test_witness: {reason}",
+        f"{node}: {reason}.",
+        f"{node}: {reason}",
+    ]
+
+
+def test_inactive_qa_allowance_does_not_exempt_marked_graph_skip(monkeypatch):
+    """A test marked requires_graph must still execute in the ordinary lane."""
+    monkeypatch.delenv("TENFORTY_STRUCTURED_ERROR_QA", raising=False)
+    monkeypatch.setattr(graph_ci, "_require_graph", True)
+    monkeypatch.setattr(graph_ci, "_graph_skips", 0)
+    monkeypatch.setattr(graph_ci, "_unexpected_skips", [])
+    report = _skip_report(
+        "tests/structured_graph_errors_test.py::test_witness",
+        "requires a QA-only graph extension",
+    )
+    report.keywords = {"requires_graph": True}
+    report.when = "setup"
+    report.passed = False
+    graph_ci.pytest_runtest_logreport(report)
+    assert graph_ci._unexpected_skips == []
+    assert graph_ci._graph_skips == 1
