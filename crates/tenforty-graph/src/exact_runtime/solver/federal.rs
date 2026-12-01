@@ -271,6 +271,7 @@ impl<'a> FederalRow<'a> {
             bindings: bound.bindings,
             require: self.require,
             federal: Some(bound),
+            state: None,
         }
     }
 

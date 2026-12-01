@@ -29,6 +29,7 @@ pub(super) struct NaturalRow<'a> {
     pub bindings: Bindings,
     pub require: &'a [&'a str],
     pub federal: Option<&'a federal::BoundFederal<'a>>,
+    pub state: Option<&'a state_recipe::StateRecipe>,
 }
 
 #[cfg(test)]
@@ -138,6 +139,14 @@ impl NaturalRow<'_> {
         }
         if let Some(federal) = self.federal {
             federal.fanout(&mut prepared, meter)?;
+        }
+        if let Some(state) = self.state {
+            state.apply(
+                self.graph,
+                &mut prepared,
+                overlay.map(|(axis, _)| axis),
+                meter,
+            )?;
         }
         Ok(ExactRuntime {
             graph: self.graph,

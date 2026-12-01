@@ -15,6 +15,7 @@ mod natural;
 mod protocol;
 #[cfg(feature = "natural-solve-qa")]
 mod qa;
+mod state_recipe;
 #[cfg(feature = "natural-solve-qa")]
 pub(crate) use qa::run_federal;
 

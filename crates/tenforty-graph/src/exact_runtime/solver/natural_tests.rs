@@ -62,6 +62,7 @@ fn se_activation_reprepares_wages_and_preserves_joint_aggregate_policy() {
                 bindings: bindings(),
                 require: &[],
                 federal: None,
+                state: None,
             },
             &[output],
             1,
@@ -95,6 +96,7 @@ fn dividend_clamp_reuses_original_ordinary_amount_on_every_trial() {
         bindings: bindings(),
         require: &[],
         federal: None,
+        state: None,
     };
     let result = solve_natural(row, &[6], 2, config(0.0, 8.0, "4", u64::MAX));
     let trial = result.result.ok().unwrap();
@@ -117,6 +119,7 @@ fn preparation_work_accumulates_and_accepted_trial_can_fail_fresh_replay() {
                 bindings: bindings(),
                 require: &[],
                 federal: None,
+                state: None,
             },
             &[5],
             1,
@@ -186,6 +189,7 @@ fn standalone_point_and_solve_share_validation_and_preparation() {
         bindings: bindings(),
         require: &require,
         federal: None,
+        state: None,
     };
 
     for (raw, present) in [(&inputs[..2], "0"), (&inputs[..], "1")] {
@@ -237,6 +241,7 @@ fn standalone_point_and_solve_share_validation_and_preparation() {
             bindings: bindings(),
             require: &[],
             federal: None,
+            state: None,
         };
         let meter = WorkMeter::new(required_graph.limits, required_graph.limits.eval_work);
         let point = row.point(&[7], &meter);
@@ -260,6 +265,7 @@ fn pilot_refuses_newton_and_a_derived_axis() {
         bindings: bindings(),
         require: &[],
         federal: None,
+        state: None,
     };
     let run = |axis, mode| {
         let mut cfg = config(0.0, 1.0, "0", u64::MAX);
@@ -284,6 +290,7 @@ fn wage_axis_changes_only_active_se_carrier() {
             bindings: bindings(),
             require: &[],
             federal: None,
+            state: None,
         };
         let solved = solve_natural(row, &[5], 0, config(2.0, 4.0, target, u64::MAX));
         let coordinate = if se == "0" { 2.0 } else { 3.0 };
@@ -303,6 +310,7 @@ fn ordinary_axis_can_accept_plateau_or_leave_it() {
         bindings: bindings(),
         require: &[],
         federal: None,
+        state: None,
     };
     for (target, candidate) in [("6", 0.0), ("7", 4.0)] {
         let result = solve_natural(row(), &[6], 3, config(0.0, 8.0, target, u64::MAX));
@@ -322,6 +330,7 @@ fn frozen_wage_preparation_replays_wrong_root_at_se_activation() {
         bindings: bindings(),
         require: &[],
         federal: None,
+        state: None,
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     let frozen_row = row();
@@ -364,6 +373,7 @@ fn shipped_federal_schedules_agree_on_fresh_and_solved_wage_carrier() {
             bindings,
             require: &[],
             federal: None,
+            state: None,
         };
         let solve = solve_natural(
             row(&inputs),
@@ -419,6 +429,7 @@ fn candidate_replaces_original_axis_before_ingress() {
         bindings: bindings(),
         require: &[],
         federal: None,
+        state: None,
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     let malformed = row()
@@ -443,6 +454,7 @@ fn pilot_rejects_negative_tolerance_strict_mode_and_aliases() {
         bindings: bindings(),
         require: &[],
         federal: None,
+        state: None,
     };
     let config = || config(0.0, 8.0, "0", u64::MAX);
     let error = |result: Outcome| {
@@ -686,12 +698,12 @@ fn ms_state_recipe_uses_prepared_carrier_and_original_presence() {
     let source = id("us_1040_L3b_ordinary_dividends");
     let target = id("ms_80105_L44_dividend_income");
     let axis = id("us_1040_L3a_qualified_dividends");
-    let recipe = |supplied| {
-        StateRecipe::new(vec![Carrier {
+    let recipe = |supplied| StateRecipe {
+        carriers: vec![Carrier {
             source,
             target,
             supplied,
-        }])
+        }],
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     for (prepared, supplied, varied, expected) in [
@@ -734,11 +746,13 @@ fn ms_state_recipe_checks_native_setter_and_collision() {
     let id = |name| graph.data.node_id_by_name(name).unwrap();
     let source = id("us_1040_L3b_ordinary_dividends");
     let target = id("ms_80105_HeadOfFamilyEligible");
-    let recipe = StateRecipe::new(vec![Carrier {
-        source,
-        target,
-        supplied: true,
-    }]);
+    let recipe = StateRecipe {
+        carriers: vec![Carrier {
+            source,
+            target,
+            supplied: true,
+        }],
+    };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     let two = Exact::one()
         .add(
@@ -768,4 +782,58 @@ fn ms_state_recipe_checks_native_setter_and_collision() {
         .unwrap();
     assert_eq!(error.code(), "invalid_config");
     assert_eq!(preexisting[&target].wire().n, "0");
+}
+
+#[test]
+fn ms_state_recipe_runs_in_shared_point_candidate_and_replay() {
+    use super::state_recipe::{Carrier, StateRecipe};
+
+    let graph = super::federal::federal_graph(2024).ok().unwrap();
+    let id = |name| graph.data.node_id_by_name(name).unwrap();
+    let bindings = Bindings {
+        wages: id("us_1040_L1a_wages"),
+        self_employment: id("us_schedule_se_L2_business_profit"),
+        qualified_dividends: id("us_1040_L3a_qualified_dividends"),
+        ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
+        se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+    };
+    let output = id("ms_80105_L44_dividend_income");
+    let recipe = StateRecipe {
+        carriers: vec![Carrier {
+            source: bindings.ordinary_dividends,
+            target: output,
+            supplied: true,
+        }],
+    };
+    let inputs = [
+        (bindings.ordinary_dividends, amount("2")),
+        (bindings.qualified_dividends, amount("10")),
+    ];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings,
+        require: &[],
+        federal: None,
+        state: Some(&recipe),
+    };
+
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    assert_eq!(row().point(&[output], &meter).ok().unwrap().wire().n, "10");
+    let solve = |work| {
+        solve_natural(
+            row(),
+            &[output],
+            bindings.qualified_dividends,
+            config(-0.0, 4.0, "2", work),
+        )
+    };
+    let result = solve(u64::MAX);
+    assert_eq!(result.result.ok().unwrap().bits, (-0.0f64).to_bits());
+    assert_eq!(result.stats.replays, 1);
+    let failed = solve(result.stats.work_before_replay.unwrap());
+    let error = failed.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(error.code(), "resource_limit");
+    assert_eq!(error.stage, ErrorStage::Replay);
 }
