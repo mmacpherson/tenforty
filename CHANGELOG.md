@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+### Changed (state itemized deductions)
+
+- North Carolina and Maine 2024–2025 use the graph backend under `auto`.
+  North Carolina married-filing-separately returns are refused until the spouse
+  election is supplied by a supported contract. Itemizing signals require
+  `state_facts.NC(itemized_deductions=...)` or
+  `state_facts.ME(itemized_deductions=...)`; North Carolina requires its prepared
+  amount even with the federal `Standard` election.
+- Maine `Auto` reports `me.itemized_deductions.federal_optimum` in assumptions:
+  its deduction follows the federal-only choice. Compare explicit `Standard`
+  and `Itemized` returns when choosing the combined federal/Maine election.
+- Maryland remains outside validated graph scope while its public total lacks
+  a required local-tax input (`tenforty-scvq`).
+
 ### Added (graph form obligations)
 
 - Mississippi's Graph bindings, state facts, refusal rules and planning ownership

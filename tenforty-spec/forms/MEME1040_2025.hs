@@ -12,6 +12,7 @@ import TenForty
 
 meme1040_2025 :: Either FormError Form
 meme1040_2025 = form "me_1040me" 2025 $ do
+  reportedConvention "me.itemized_deductions.federal_optimum" "standard_or_itemized" "Auto" "Auto chooses the federal deduction using federal amounts, then applies that election to Maine. It does not optimize combined federal and Maine tax. Compare explicit Standard and Itemized elections with prepared Maine itemized deductions when choosing a joint federal/state election."
   defineTable maineBracketsTable2025
 
   -- Line 1: Federal AGI (imported from US 1040)

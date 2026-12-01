@@ -92,6 +92,7 @@ data Obligation
   | DeclaredPlanning Planning
   | DeclaredInvariant Invariant
   | DeclaredIgnored Ignored
+  | ReportedConvention Text Text Text Text
   | UnavailableStatus FilingStatus Text Text
   | NonnegativePublicAmount Text
   | RequiredWhen Text Text [Text] Bool Text

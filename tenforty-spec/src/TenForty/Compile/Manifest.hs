@@ -46,6 +46,7 @@ formEntry form =
       "rejections" .= [rejectionEntry r | DeclaredRejection r <- obligations],
       "invariants" .= [invariantEntry r | DeclaredInvariant r <- obligations],
       "planning" .= [planningEntry p | DeclaredPlanning p <- obligations],
+      "conventions" .= [object ["id" .= ident, "input" .= field, "equals" .= value, "message" .= message] | ReportedConvention ident field value message <- obligations],
       "ignored_by_law" .= [ignoredEntry i | DeclaredIgnored i <- obligations],
       "unavailable_statuses" .= [object ["status" .= statusLabel status, "id" .= ident, "message" .= reason] | UnavailableStatus status ident reason <- obligations],
       "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations]

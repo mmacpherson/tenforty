@@ -873,7 +873,9 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
 
 
 def recorded_assumptions(
-    row: FactRow, supplied: Mapping[str, object]
+    row: FactRow,
+    supplied: Mapping[str, object],
+    inputs: Mapping[str, object] | None = None,
 ) -> tuple[Assumption, ...]:
     """Return the conventions and declared reported baselines used by this row."""
     records = [
@@ -885,6 +887,18 @@ def recorded_assumptions(
         and row.engine in convention.engines
     ]
     if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
+        for convention in form.get("conventions", ()):
+            value = (inputs or {}).get(convention["input"])
+            if getattr(value, "value", value) == convention["equals"]:
+                records.append(
+                    Assumption(
+                        id=convention["id"],
+                        state=row.state,
+                        input_path=convention["input"],
+                        value=convention["equals"],
+                        text=convention["message"],
+                    )
+                )
         for fact in form["facts"]:
             if fact["kind"] != "state" or supplied.get(fact["field"]) is not None:
                 continue

@@ -1362,7 +1362,7 @@ def recorded_assumptions(
     return's natural inputs, for conventions that apply only when an amount is
     present.
     """
-    records = list(_facts.recorded_assumptions(row, state_facts))
+    records = list(_facts.recorded_assumptions(row, state_facts, inputs))
     pa_joint_classes = _facts.pa_joint_class_assumption(row, inputs)
     if pa_joint_classes is not None:
         records.append(pa_joint_classes)
@@ -1419,7 +1419,7 @@ def _evaluate_with_engine(
                     engine,
                     row,
                     itemizes,
-                    tax_input.model_dump(include=set(_facts.PA_CLASS_INPUTS)),
+                    tax_input.model_dump(),
                     tax_input._state_facts,
                 )
             }

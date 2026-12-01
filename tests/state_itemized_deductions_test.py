@@ -257,7 +257,7 @@ def test_mixed_wages_and_ordinary_long_term_gain(year, state, gain, taxable, tax
         long_term_capital_gains=gain,
         standard_or_itemized="Standard",
         backend="graph",
-        allow_unvalidated=state == "MD" and year == 2025,
+        allow_unvalidated=state == "MD",
     )
     assert result.state_taxable_income == taxable
     if state == "MD":
@@ -309,7 +309,7 @@ def test_md_ordinary_gain_by_filing_status(year, status, joint_schedule, exempti
         dependent_exemptions=exemptions,
         standard_or_itemized="Standard",
         backend="graph",
-        allow_unvalidated=year == 2025,
+        allow_unvalidated=True,
     )
     assert result.state_taxable_income == taxable
     assert result.state_total_tax == pytest.approx(exact_tax, abs=0.005, rel=0)
@@ -391,3 +391,40 @@ def test_nc_raw_child_count_rejects_non_counts(year, value):
     assert failure.value.code == "fact_value_domain"
     assert failure.value.identifier == node
     assert runtime.eval(node) == 1
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("election", ["Auto", "Standard", "Itemized"])
+def test_maine_discloses_federal_only_auto_election(year, election):
+    """Only automatic elections report the federal-only choice."""
+    result = _return("ME", year, standard_or_itemized=election)
+    ids = {record.id for record in result.assumptions}
+    assert ("me.itemized_deductions.federal_optimum" in ids) == (election == "Auto")
+
+
+def test_maryland_local_tax_keeps_2024_outside_validated_scope():
+    """State-only evidence cannot admit a total missing local income tax."""
+    from tenforty.graph_scope import IN_SCOPE
+    from tenforty.models import OTSState
+
+    assert (OTSState.MD, 2024) not in IN_SCOPE
+    with pytest.raises(UnsupportedReturnError):
+        evaluate_return(year=2024, state="MD", w2_income=100_000, backend="auto")
+
+
+@pytest.mark.parametrize("mode", ["zip", "cross"])
+def test_maine_auto_disclosure_survives_batch_evaluation(mode):
+    """Each batch row carries the convention its election applies."""
+    import json
+
+    frame = evaluate_returns(
+        year=2024,
+        state="ME",
+        w2_income=100_000,
+        standard_or_itemized=["Auto", "Standard"],
+        backend="graph",
+        mode=mode,
+    )
+    ids = [{json.loads(record)["id"] for record in row} for row in frame["assumptions"]]
+    assert "me.itemized_deductions.federal_optimum" in ids[0]
+    assert "me.itemized_deductions.federal_optimum" not in ids[1]

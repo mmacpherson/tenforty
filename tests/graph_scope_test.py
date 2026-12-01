@@ -234,12 +234,12 @@ def test_explicit_graph_needs_the_opt_in_out_of_scope(year):
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 @pytest.mark.parametrize("state", [OTSState.MD, OTSState.ME, OTSState.NC])
 def test_prepared_itemized_contract_admission(year, state):
-    """The itemization fix leaves Maryland's separate 2025 gain defect open."""
+    """Maryland local tax blocks admission; NC and ME are admitted."""
     assert (state, year) in OFFICIAL_FIXTURES
-    if (state, year) == (OTSState.MD, 2025):
+    if state == OTSState.MD:
         assert not graph_state_in_scope(state, year)
-        assert exclusion_reasons(state, year) == ("tenforty-jusn",)
-        with pytest.raises(UnsupportedReturnError, match="tenforty-jusn"):
+        assert "tenforty-scvq" in exclusion_reasons(state, year)
+        with pytest.raises(UnsupportedReturnError, match="tenforty-scvq"):
             routing.select_backend("auto", year, state)
         return
     assert graph_state_in_scope(state, year)

@@ -47,7 +47,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
-import TenForty.Concepts (Concept (..), Unit (..), concepts)
+import TenForty.Concepts (Concept (..), Unit (..), concepts, contextFields)
 import TenForty.Expr hiding (Line)
 import TenForty.Expr qualified as E
 import TenForty.Obligation
@@ -317,6 +317,8 @@ checkObligations form =
           ]
       UnavailableStatus _ ident message ->
         complain "Invalid status refusal" [hasContent ident, hasContent message]
+      ReportedConvention ident field value message ->
+        complain "Invalid reported convention" [hasContent ident, field `elem` contextFields, hasContent value, hasContent message]
       NonnegativePublicAmount field ->
         complain "Invalid public nonnegative amount" [any (\f -> factKind f == StateFact field && factUnit f == "Dollars") facts]
       RequiredWhen field ident cs _ message ->

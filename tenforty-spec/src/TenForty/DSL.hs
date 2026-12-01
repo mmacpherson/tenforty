@@ -13,6 +13,7 @@ module TenForty.DSL
     rejects,
     requireThat,
     planningNeedsOwner,
+    reportedConvention,
     ignoredByLaw,
     publicOutput,
     present,
@@ -163,6 +164,9 @@ requireThat = declare . DeclaredInvariant
 
 planningNeedsOwner :: Text -> [FilingStatus] -> [Text] -> Text -> FormBuilder ()
 planningNeedsOwner ident statuses concepts reason = declare (DeclaredPlanning (PlanningNeedsOwner ident statuses concepts reason))
+
+reportedConvention :: Text -> Text -> Text -> Text -> FormBuilder ()
+reportedConvention ident field value message = declare (ReportedConvention ident field value message)
 
 ignoredByLaw :: Text -> Text -> [LineId] -> FormBuilder ()
 ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw concept citation scope))
