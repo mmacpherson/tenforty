@@ -1,5 +1,13 @@
 """Python bindings for tenforty-graph Rust library."""
 
+from ..errors import (
+    GraphDirectionalError,
+    GraphDomainError,
+    GraphInputError,
+    GraphResourceError,
+    GraphRuntimeError,
+    GraphSolverError,
+)
 from ..form_manifest import by_jurisdiction, require_writable_node
 from . import graphlib as _graphlib
 from .graphlib import (
@@ -8,7 +16,18 @@ from .graphlib import (
     Runtime,
 )
 
-__all__ = ["FilingStatus", "Graph", "ResolvedRuntime", "Runtime"]
+__all__ = [
+    "FilingStatus",
+    "Graph",
+    "GraphDirectionalError",
+    "GraphDomainError",
+    "GraphInputError",
+    "GraphResourceError",
+    "GraphRuntimeError",
+    "GraphSolverError",
+    "ResolvedRuntime",
+    "Runtime",
+]
 
 
 class ResolvedRuntime:

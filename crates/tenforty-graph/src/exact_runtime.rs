@@ -1,5 +1,6 @@
 use crate::canonical_float::canonical_f64_decimal;
 use crate::eval::{EvalError, EvaluationGraph, Runtime};
+#[cfg(test)]
 use crate::exact::RatioText;
 use crate::exact_graph::{ExactGraph, ExactGraphData};
 use crate::exact_limits::{ExactLimits, WorkMeter};
@@ -36,7 +37,8 @@ impl EvaluationGraph<Exact> for ExactGraphData {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("{kind} at {node:?} for {name}")]
 pub(crate) struct SetError {
     pub kind: &'static str,
     pub node: Option<NodeId>,
@@ -68,6 +70,7 @@ impl<'g> ExactRuntime<'g> {
         }
     }
 
+    #[cfg(test)]
     pub fn set_ratio(&mut self, name: &str, ratio: &RatioText) -> Result<(), SetError> {
         self.set_value(name, |meter| {
             Exact::from_ratio(ratio, meter).map_err(|error| match error {

@@ -37,3 +37,16 @@ mod exact_value_tests;
 
 #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 mod qa_alloc;
+
+#[cfg(test)]
+mod structured_error_tests;
+
+#[cfg(any(
+    test,
+    feature = "structured-error-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
+mod structured_error;
+
+#[cfg(all(target_arch = "wasm32", feature = "exact-runtime-qa"))]
+mod structured_error_wasm;

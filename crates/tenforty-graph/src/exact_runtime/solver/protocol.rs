@@ -1,5 +1,4 @@
 use super::*;
-use crate::exact_runtime::oracle::eval_error;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::fs::File;
@@ -46,28 +45,32 @@ fn response(request: Request) -> Value {
 
 fn run_request(request: Request) -> Result<Outcome, Failure> {
     let limits = ExactLimits::default();
-    let graph = ExactGraph::load(&request.graph.to_string(), limits)
-        .map_err(|error| Failure::Invalid(error.kind, error.node))?;
+    let graph = ExactGraph::load(&request.graph.to_string(), limits).map_err(Failure::Load)?;
     let mut runtime = ExactRuntime::new(&graph, request.status);
     for Assignment { node, value } in request.inputs {
         if !matches!(
             graph.data.nodes.get(&node).map(|node| &node.op),
             Some(Op::Input | Op::Fact { .. })
         ) {
-            return Err(Failure::Invalid("invalid_axis", Some(node)));
+            return Err(Failure::Invalid("invalid_axis", Some(node))
+                .at_stage(crate::structured_error::ErrorStage::Prepare));
         }
         let meter = WorkMeter::new(limits, limits.set_work);
-        let normalized = Amount::Ratio(value).read(
-            OperationSite {
-                node,
-                meter: Some(&meter),
-            },
-            &meter,
-        )?;
+        let normalized = Amount::Ratio(value)
+            .read(
+                OperationSite {
+                    node,
+                    meter: Some(&meter),
+                },
+                &meter,
+            )
+            .map_err(|error| error.at_stage(crate::structured_error::ErrorStage::Prepare))?;
         graph
             .data
             .validate_set(node, &normalized)
-            .map_err(|_| Failure::Invalid("fact_value_domain", Some(node)))?;
+            .map_err(|error| {
+                Failure::from(error).at_stage(crate::structured_error::ErrorStage::Prepare)
+            })?;
         runtime.inputs.insert(node, normalized);
     }
     let config = Config {
@@ -93,30 +96,38 @@ fn trial_json(trial: &Trial) -> Value {
 }
 
 fn failure_json(error: Failure) -> Value {
-    match error {
-        Failure::Invalid(kind, node) => {
-            let mut error = json!({"kind": kind});
-            if let Some(node) = node {
-                error["node"] = json!(node);
-            }
-            error
-        }
-        Failure::Eval(error) | Failure::Direction(DirectionError::Evaluation(error)) => {
-            eval_error(error)
-        }
-        Failure::Direction(DirectionError::UnresolvedSide { node, operand }) => {
-            json!({"kind": "unresolved_side", "node": node, "guard": operand})
-        }
-        Failure::Direction(DirectionError::UnresolvedLimit { node, operand }) => {
-            json!({"kind": "unresolved_limit", "node": node, "guard": operand})
-        }
-        Failure::Direction(DirectionError::InvalidSeed(node)) => {
-            json!({"kind": "invalid_axis", "node": node})
-        }
-        Failure::BracketExhausted(endpoints) => {
-            json!({"kind": "bracket_exhausted", "endpoints": endpoints.iter().map(trial_json).collect::<Vec<_>>()})
+    use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
+    let record = error.into_structured().unwrap_or_else(|code| {
+        let mut record = StructuredError::new(
+            ErrorKind::InternalError,
+            ErrorStage::Internal,
+            format!("Unmapped native solver failure: {code}"),
+        );
+        record.details.insert("unmapped_code".into(), json!(code));
+        record
+    });
+    let mut response = json!({"kind": record.code(), "stage": record.stage});
+    if let Some(node) = record.node {
+        response["node"] = json!(node);
+    }
+    if let Some(operand) = record.operand {
+        response["guard"] = json!(operand);
+    }
+    if let Some(name) = record.name {
+        response["name"] = json!(name);
+    }
+    if let Some(field) = record.field {
+        response["field"] = json!(field);
+    }
+    for key in ["status", "bracket"] {
+        if let Some(value) = record.details.get(key) {
+            response[key] = value.clone();
         }
     }
+    if let Some(endpoints) = record.details.get("endpoints") {
+        response["endpoints"] = endpoints.clone();
+    }
+    response
 }
 
 fn report(result: Value, error: Value, stats: Stats, work: u64) -> Value {
@@ -245,9 +256,17 @@ fn exact_solver_charges_replay_to_the_same_ledger() {
     // still cannot replace an actual fresh evaluation.
     // Each 0/1 output has one value bit and costs 8×(1+1)×(1+1)^2.
     request["work"] = json!(sufficient["work_before_replay"].as_u64().unwrap() + 128);
-    let serialization_only = solve_fixture(request);
+    let serialization_only = solve_fixture(request.clone());
     assert_eq!(serialization_only["error"]["kind"], "resource_limit");
+    assert_eq!(serialization_only["error"]["stage"], "replay");
     assert_eq!(serialization_only["replays"], 1);
+
+    // The last charged unit fails during mandatory replay output reservation.
+    request["work"] = json!(sufficient["work"].as_u64().unwrap() - 1);
+    let last_unit = solve_fixture(request);
+    assert_eq!(last_unit["error"]["kind"], "resource_limit");
+    assert_eq!(last_unit["error"]["stage"], "replay");
+    assert_eq!(last_unit["result"], Value::Null);
 }
 
 #[test]
@@ -316,10 +335,15 @@ fn exact_solver_trial_overrides_do_not_change_snapshot() {
         &[0],
         config(outcome.stats.work_before_replay.unwrap()),
     );
-    assert!(matches!(
-        failed.result,
-        Err(Failure::Eval(EvalError::ResourceLimit(0)))
-    ));
+    let failure = failed
+        .result
+        .err()
+        .expect("replay exhausts")
+        .into_structured()
+        .unwrap();
+    assert_eq!(failure.code(), "resource_limit");
+    assert_eq!(failure.stage, crate::structured_error::ErrorStage::Replay);
+    assert_eq!(failure.node, Some(0));
     assert_eq!(
         runtime.evaluate(&[0], false).result.unwrap()[0].wire().n,
         "7"
@@ -338,6 +362,72 @@ fn exact_solver_newton_sums_all_output_tangents() {
     let reply = solve_fixture(request);
     assert_eq!(reply["result"]["bits"], "3ff0000000000000");
     assert_eq!(reply["trials"], 2);
+}
+
+#[test]
+fn solver_failure_records_keep_actual_point_and_replay_stage() {
+    let mut domain = fixture();
+    domain["graph"]["nodes"]["4"] =
+        json!({"id":4,"op":{"type":"literal","value":{"n":"0","d":"1"}}});
+    domain["graph"]["nodes"]["5"] = json!({"id":5,"op":{"type":"div","left":2,"right":4}});
+    domain["outputs"] = json!([5]);
+    let failure = solve_fixture(domain);
+    assert_eq!(failure["error"]["kind"], "division_by_zero");
+    assert_eq!(failure["error"]["node"], 5);
+    assert_eq!(failure["error"]["stage"], "point");
+
+    let mut replay = fixture();
+    let accepted = solve_fixture(replay.clone());
+    replay["work"] = accepted["work_before_replay"].clone();
+    let exhausted = solve_fixture(replay);
+    assert_eq!(exhausted["error"]["kind"], "resource_limit");
+    assert_eq!(exhausted["error"]["stage"], "replay");
+    assert_eq!(exhausted["result"], Value::Null);
+}
+
+#[test]
+fn solver_tagged_errors_convert_without_text_matching() {
+    use crate::structured_error::{ErrorCategory, ErrorStage};
+    let error = Failure::Eval(EvalError::ResourceLimit(7))
+        .at_stage(ErrorStage::Prepare)
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.category(), ErrorCategory::Resource);
+    assert_eq!(error.code(), "resource_limit");
+    assert_eq!(error.stage, ErrorStage::Prepare);
+    assert_eq!(error.node, Some(7));
+    let error = Failure::Invalid("replay_mismatch", None)
+        .at_stage(ErrorStage::Replay)
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.category(), ErrorCategory::Solver);
+    assert_eq!(error.code(), "replay_mismatch");
+    assert_eq!(error.stage, ErrorStage::Replay);
+}
+
+#[test]
+fn solver_unmapped_failure_returns_an_internal_error() {
+    let error = failure_json(Failure::Invalid("unmapped_test_code", None));
+    assert_eq!(error["kind"], "internal_error");
+    assert_eq!(error["stage"], "internal");
+}
+
+#[test]
+fn solver_initial_assignment_failures_are_preparation_errors() {
+    let mut invalid = fixture();
+    invalid["inputs"] = json!([{"node": 0, "value": {"n": "1", "d": "0"}}]);
+    let result = solve_fixture(invalid);
+    assert_eq!(result["error"]["kind"], "invalid_scalar");
+    assert_eq!(result["error"]["node"], 0);
+    assert_eq!(result["error"]["stage"], "prepare");
+    assert_eq!(result["trials"], 0);
+    let mut bad_node = fixture();
+    bad_node["inputs"] = json!([{"node": 99, "value": {"n": "1", "d": "1"}}]);
+    let result = solve_fixture(bad_node);
+    assert_eq!(result["error"]["kind"], "invalid_axis");
+    assert_eq!(result["error"]["node"], 99);
+    assert_eq!(result["error"]["stage"], "prepare");
+    assert_eq!(result["trials"], 0);
 }
 
 #[test]

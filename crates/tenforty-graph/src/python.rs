@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::eval::{eval_named_scenario, BatchRowError, EvalError, Runtime as RsRuntime};
-use crate::fact::{ComparisonOp, FactSpec, FactUnit};
+use crate::fact::{ComparisonOp, FactSpec, FactUnit, INTEGER_LIMIT};
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver, viz};
 
@@ -183,8 +183,13 @@ fn fact_error_to_py(py: Python<'_>, error: EvalError) -> PyErr {
             ComparisonOp::Lt => "lt",
             ComparisonOp::Eq => "eq",
         };
-        let _ = details.set_item("left", left);
-        let _ = details.set_item("right", right);
+        for (name, value) in [("left", left), ("right", right)] {
+            if (-INTEGER_LIMIT + 1..INTEGER_LIMIT).contains(&value) {
+                let _ = details.set_item(name, value);
+            } else {
+                let _ = details.set_item(name, value.to_string());
+            }
+        }
         let _ = details.set_item("op", operation);
     }
     let _ = exception.setattr("code", code);
@@ -822,5 +827,98 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FilingStatus>()?;
     m.add_class::<Graph>()?;
     m.add_class::<Runtime>()?;
+    #[cfg(feature = "structured-error-qa")]
+    structured_error_qa::register(m)?;
     Ok(())
+}
+
+// QA-only conversion seam. Existing public Runtime error paths remain unchanged.
+#[cfg(feature = "structured-error-qa")]
+mod structured_error_qa {
+    use super::*;
+    use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
+    use pyo3::types::PyList;
+    use pyo3::IntoPyObjectExt;
+    use serde_json::Value;
+
+    fn json_value(py: Python<'_>, value: &Value) -> PyResult<Py<PyAny>> {
+        match value {
+            Value::Null => Ok(py.None()),
+            Value::Bool(value) => value.into_py_any(py),
+            Value::Number(value) => {
+                if let Some(value) = value.as_i64() {
+                    value.into_py_any(py)
+                } else if let Some(value) = value.as_u64() {
+                    value.into_py_any(py)
+                } else {
+                    value.as_f64().expect("finite JSON number").into_py_any(py)
+                }
+            }
+            Value::String(value) => value.into_py_any(py),
+            Value::Array(values) => {
+                let list = PyList::empty(py);
+                for value in values {
+                    list.append(json_value(py, value)?)?;
+                }
+                Ok(list.into_any().unbind())
+            }
+            Value::Object(values) => {
+                let dict = PyDict::new(py);
+                for (key, value) in values {
+                    dict.set_item(key, json_value(py, value)?)?;
+                }
+                Ok(dict.into_any().unbind())
+            }
+        }
+    }
+
+    pub(super) fn to_py_err(py: Python<'_>, error: &StructuredError) -> PyResult<PyErr> {
+        let record = json_value(py, &error.as_record())?;
+        let exception = py
+            .import("tenforty.errors")?
+            .getattr("_from_record")?
+            .call1((record,))?;
+        Ok(PyErr::from_value(exception))
+    }
+
+    #[pyfunction]
+    #[pyo3(signature = (code, stage, node=None, operand=None))]
+    fn _qa_raise_structured(
+        py: Python<'_>,
+        code: &str,
+        stage: &str,
+        node: Option<u32>,
+        operand: Option<u32>,
+    ) -> PyResult<()> {
+        let kind = ErrorKind::from_code(code)
+            .ok_or_else(|| PyValueError::new_err("unknown QA error code"))?;
+        let stage = ErrorStage::from_name(stage)
+            .ok_or_else(|| PyValueError::new_err("unknown QA error stage"))?;
+        let mut error = match (kind, stage, node) {
+            (ErrorKind::DivisionByZero, stage, Some(node)) => {
+                StructuredError::from_eval(stage, crate::eval::EvalError::DivisionByZero(node))
+            }
+            (ErrorKind::NonfiniteInput, stage, None) => StructuredError::from_eval(
+                stage,
+                crate::eval::EvalError::NonFiniteInput {
+                    name: "qa".into(),
+                    value: f64::NAN,
+                },
+            ),
+            (ErrorKind::ResourceLimit, ErrorStage::Directional, None) => {
+                StructuredError::shape_limit()
+            }
+            _ => StructuredError::new(kind, stage, "QA structured graph failure".into()),
+        };
+        error.node = node;
+        error.operand = operand;
+        if kind == ErrorKind::InvariantFailed {
+            error.set_invariant_comparison(9_007_199_254_740_993, 9_007_199_254_740_992, "<=");
+        }
+        Err(to_py_err(py, &error)?)
+    }
+
+    pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
+        module.add_function(wrap_pyfunction!(_qa_raise_structured, module)?)
+    }
 }

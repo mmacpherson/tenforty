@@ -458,7 +458,10 @@ def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
             rule["message"],
             code=error.code,
             identifier=error.identifier,
-            details=error.details,
+            details={
+                key: int(value) if key in {"left", "right"} else value
+                for key, value in error.details.items()
+            },
         ) from error
 
 

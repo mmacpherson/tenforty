@@ -31,6 +31,7 @@ default = ["parallel"]
 exact-runtime-qa = ["wasm"]
 parallel = ["rayon"]
 python = ["pyo3", "ouroboros", "parallel"]
+structured-error-qa = ["python"]
 wasm = ["wasm-bindgen", "js-sys", "ouroboros"]
 
 [lib]
