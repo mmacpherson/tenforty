@@ -17,16 +17,22 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture
-def qa(monkeypatch):
+def native_qa():
     """Load the opt-in extension only for the private transport."""
-    from tenforty import _exact_federal_qa
-
     library = Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
     spec = importlib.util.spec_from_file_location("graphlib", library)
     native = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(native)
+    return native
+
+
+@pytest.fixture
+def qa(monkeypatch, native_qa):
+    """Inject the separately built feature extension into the private adapter."""
+    from tenforty import _exact_federal_qa
+
     monkeypatch.setattr(
-        _exact_federal_qa, "_native", lambda: native._qa_natural_federal
+        _exact_federal_qa, "_native", lambda: native_qa._qa_natural_federal
     )
     return _exact_federal_qa.run
 
@@ -140,3 +146,11 @@ def test_qa_uses_current_federal_routes_and_copies_nested_input(qa, monkeypatch)
         qa(0.0, w2_income=1.0, qa_outputs=("us_1040_L1a_wages",))
     assert error.value.code == "unknown_input"
     assert error.value.stage == "prepare"
+
+
+def test_private_native_payload_cap_precedes_graph_load(native_qa):
+    """An oversized native request fails before parsing the provided graph."""
+    with pytest.raises(GraphResourceError) as error:
+        native_qa._qa_natural_federal("", " " * (64 * 1024 + 1))
+    assert error.value.stage == "prepare"
+    assert error.value.node is None
