@@ -13,7 +13,7 @@ struct Request {
     require: Vec<String>,
     routes: Routes,
     outputs: Vec<String>,
-    bounds: Option<[f64; 2]>,
+    bounds: Option<[String; 2]>,
     axis: String,
     target: Amount,
     tolerance: Amount,
@@ -98,7 +98,9 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         require: &require,
         routes: &request.routes,
     };
-    let reply = if let Some([lower, upper]) = request.bounds {
+    let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
+        let lower = decode_bits(&lower_bits)?;
+        let upper = decode_bits(&upper_bits)?;
         let outcome = row.solve_with_meter(
             &outputs,
             &request.axis,

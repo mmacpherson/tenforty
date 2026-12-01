@@ -156,12 +156,15 @@ def run(
         or any(not isinstance(output, str) or len(output) > 128 for output in outputs)
     ):
         raise ValueError("Unsupported private federal output shape")
+    bounds = None
     if qa_bounds is not None:
         if not isinstance(qa_bounds, tuple) or len(qa_bounds) != 2:
             raise ValueError("Private natural solve requires two bounds")
         for bound_value in qa_bounds:
             _bound_scalar(bound_value)
-        qa_bounds = tuple(_FLOAT.validate_python(bound) for bound in qa_bounds)
+        bounds = tuple(
+            _bits(_FLOAT.validate_python(bound))["bits"] for bound in qa_bounds
+        )
     if type(qa_work) is not int or not 0 <= qa_work < 1 << 64:
         raise ValueError("Invalid private solve work allowance")
 
@@ -214,7 +217,7 @@ def run(
         "require": [],
         "routes": {name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES},
         "outputs": outputs,
-        "bounds": qa_bounds,
+        "bounds": bounds,
         "axis": axis,
         "target": target,
         "tolerance": tolerance,
