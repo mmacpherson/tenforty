@@ -117,3 +117,26 @@ def test_private_transport_bounds_and_exact_inclusive_policy(qa):
     assert invalid.value.code == "invalid_config"
     accepted = qa(1.0, qa_outputs=outputs, qa_bounds=(0.0, 4.0), qa_tolerance=1.0)
     assert accepted["result"]["bits"] == "0000000000000000"
+
+
+def test_qa_uses_current_federal_routes_and_copies_nested_input(qa, monkeypatch):
+    """Verify mapping authority and caller-owned itemized input."""
+    from tenforty.mappings import NATURAL_TO_NODES
+
+    itemized = {"regular_tax": 12.0, "amt": 10.0}
+    answer = qa(
+        0.0,
+        federal_itemized=itemized,
+        qa_outputs=("us_form_6251_ItemizedAmtDifference",),
+    )
+    assert itemized == {"regular_tax": 12.0, "amt": 10.0}
+    assert answer["point"] == {"n": "2", "d": "1"}
+    monkeypatch.setitem(
+        NATURAL_TO_NODES,
+        "w2_income",
+        [*NATURAL_TO_NODES["w2_income"], "us_test_absent_wage_carrier"],
+    )
+    with pytest.raises(GraphInputError) as error:
+        qa(0.0, w2_income=1.0, qa_outputs=("us_1040_L1a_wages",))
+    assert error.value.code == "unknown_input"
+    assert error.value.stage == "prepare"
