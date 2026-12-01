@@ -155,3 +155,6 @@ mod directional;
 
 #[path = "exact_runtime/directional_benchmark.rs"]
 mod directional_benchmark;
+
+#[cfg(test)]
+mod solver;

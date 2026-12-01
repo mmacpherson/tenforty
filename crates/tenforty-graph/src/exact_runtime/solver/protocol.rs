@@ -1,0 +1,289 @@
+use super::*;
+use crate::exact_runtime::oracle::eval_error;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::fs::File;
+use std::io::{BufRead, BufReader, BufWriter, Write};
+
+#[derive(Deserialize)]
+struct Assignment {
+    node: NodeId,
+    value: RatioText,
+}
+
+#[derive(Deserialize)]
+struct Request {
+    graph: Value,
+    status: FilingStatus,
+    #[serde(default)]
+    inputs: Vec<Assignment>,
+    outputs: Vec<NodeId>,
+    axes: Vec<NodeId>,
+    seed_bits: String,
+    lower_bits: Option<String>,
+    upper_bits: Option<String>,
+    target: Amount,
+    tolerance: Amount,
+    policy: Policy,
+    mode: Mode,
+    max_trials: Option<u32>,
+    work: Option<u64>,
+}
+
+fn response(request: Request) -> Value {
+    match run_request(request) {
+        Ok(Outcome {
+            result,
+            stats,
+            work,
+        }) => match result {
+            Ok(trial) => report(trial_json(&trial), Value::Null, stats, work),
+            Err(error) => report(Value::Null, failure_json(error), stats, work),
+        },
+        Err(error) => report(Value::Null, failure_json(error), Stats::default(), 0),
+    }
+}
+
+fn run_request(request: Request) -> Result<Outcome, Failure> {
+    let limits = ExactLimits::default();
+    let graph = ExactGraph::load(&request.graph.to_string(), limits)
+        .map_err(|error| Failure::Invalid(error.kind, error.node))?;
+    let mut runtime = ExactRuntime::new(&graph, request.status);
+    for Assignment { node, value } in request.inputs {
+        if !matches!(
+            graph.data.nodes.get(&node).map(|node| &node.op),
+            Some(Op::Input)
+        ) {
+            return Err(Failure::Invalid("invalid_axis", Some(node)));
+        }
+        let meter = WorkMeter::new(limits, limits.set_work);
+        let normalized = Amount::Ratio(value).read(
+            OperationSite {
+                node,
+                meter: Some(&meter),
+            },
+            &meter,
+        )?;
+        runtime.inputs.insert(node, normalized);
+    }
+    let config = Config {
+        seed: decode_bits(&request.seed_bits)?,
+        lower: request.lower_bits.as_deref().map(decode_bits).transpose()?,
+        upper: request.upper_bits.as_deref().map(decode_bits).transpose()?,
+        target: request.target,
+        tolerance: request.tolerance,
+        policy: request.policy,
+        mode: request.mode,
+        max_trials: request.max_trials.unwrap_or(100),
+        work: request.work.unwrap_or(limits.eval_work),
+    };
+    Ok(solve(&runtime, &request.outputs, &request.axes, config))
+}
+
+fn trial_json(trial: &Trial) -> Value {
+    json!({
+        "bits": format!("{:016x}", trial.bits),
+        "coordinate": trial.coordinate.wire(),
+        "residual": trial.residual.wire(),
+    })
+}
+
+fn failure_json(error: Failure) -> Value {
+    match error {
+        Failure::Invalid(kind, node) => {
+            let mut error = json!({"kind": kind});
+            if let Some(node) = node {
+                error["node"] = json!(node);
+            }
+            error
+        }
+        Failure::Eval(error) | Failure::Direction(DirectionError::Evaluation(error)) => {
+            eval_error(error)
+        }
+        Failure::Direction(DirectionError::UnresolvedSide { node, operand }) => {
+            json!({"kind": "unresolved_side", "node": node, "guard": operand})
+        }
+        Failure::Direction(DirectionError::UnresolvedLimit { node, operand }) => {
+            json!({"kind": "unresolved_limit", "node": node, "guard": operand})
+        }
+        Failure::Direction(DirectionError::InvalidSeed(node)) => {
+            json!({"kind": "invalid_axis", "node": node})
+        }
+        Failure::BracketExhausted(endpoints) => {
+            json!({"kind": "bracket_exhausted", "endpoints": endpoints.iter().map(trial_json).collect::<Vec<_>>()})
+        }
+    }
+}
+
+fn report(result: Value, error: Value, stats: Stats, work: u64) -> Value {
+    json!({"result": result, "error": error, "work": work, "trials": stats.trials,
+           "replays": stats.replays, "work_before_replay": stats.work_before_replay})
+}
+
+#[test]
+#[ignore = "requires private exact solver request and response paths"]
+fn exact_solver_jsonl() {
+    let read = File::open(std::env::var_os("TENFORTY_EXACT_SOLVER_REQUESTS").unwrap()).unwrap();
+    let write = File::create(std::env::var_os("TENFORTY_EXACT_SOLVER_RESPONSES").unwrap()).unwrap();
+    let mut output = BufWriter::new(write);
+    for line in BufReader::new(read).lines() {
+        let request = serde_json::from_str(&line.unwrap()).unwrap();
+        writeln!(output, "{}", response(request)).unwrap();
+    }
+    output.flush().unwrap();
+}
+
+fn fixture() -> Value {
+    json!({
+        "graph": {
+            "meta": {"schema_version": 2},
+            "nodes": {
+                "0": {"id": 0, "name": "x", "op": {"type": "input"}},
+                "1": {"id": 1, "op": {"type": "literal", "value": {"n":"18014398509481984","d":"1"}}},
+                "2": {"id": 2, "op": {"type": "literal", "value": {"n":"1","d":"1"}}},
+                "3": {"id": 3, "op": {"type": "literal", "value": {"n":"-18014398509481984","d":"1"}}}
+            },
+            "outputs": [0, 1, 2, 3]
+        },
+        "status": "single", "outputs": [1, 2, 3], "axes": [0],
+        "seed_bits": "8000000000000000", "target": {"n":"1","d":"1"},
+        "tolerance": {"n":"0","d":"1"}, "policy": "inclusive", "mode": "newton"
+    })
+}
+
+fn solve_fixture(request: Value) -> Value {
+    response(serde_json::from_value(request).unwrap())
+}
+
+#[test]
+fn exact_solver_ordered_sum_replays_negative_zero() {
+    let result = solve_fixture(fixture());
+    assert_eq!(result["error"], Value::Null);
+    assert_eq!(
+        result["result"],
+        json!({
+            "bits": "8000000000000000", "coordinate":{"n":"0","d":"1"},
+            "residual":{"n":"0","d":"1"}
+        })
+    );
+    assert_eq!(result["replays"], 1);
+}
+
+#[test]
+fn exact_solver_rejects_duplicate_axes_before_trials() {
+    let mut request = fixture();
+    request["axes"] = json!([0, 0]);
+    let result = solve_fixture(request);
+    assert_eq!(result["error"]["kind"], "duplicate_axis");
+    assert_eq!(result["trials"], 0);
+}
+
+#[test]
+fn exact_solver_charges_replay_to_the_same_ledger() {
+    let mut request = fixture();
+    let sufficient = solve_fixture(request.clone());
+    assert_eq!(sufficient["error"], Value::Null);
+    request["work"] = sufficient["work_before_replay"].clone();
+    let limited = solve_fixture(request.clone());
+    assert_eq!(limited["error"]["kind"], "resource_limit");
+    assert_eq!(limited["trials"], 1);
+    assert_eq!(limited["replays"], 1);
+
+    // After the accepted trial, enough work for output serialization alone
+    // still cannot replace an actual fresh evaluation.
+    // Each 0/1 output has one value bit and costs 8×(1+1)×(1+1)^2.
+    request["work"] = json!(sufficient["work_before_replay"].as_u64().unwrap() + 128);
+    let serialization_only = solve_fixture(request);
+    assert_eq!(serialization_only["error"]["kind"], "resource_limit");
+    assert_eq!(serialization_only["replays"], 1);
+}
+
+#[test]
+fn exact_solver_tolerance_boundary_is_explicit() {
+    let mut request = fixture();
+    request["target"]["n"] = json!("0");
+    request["tolerance"]["n"] = json!("1");
+    let inclusive = solve_fixture(request.clone());
+    assert_eq!(inclusive["result"]["residual"], json!({"n":"1","d":"1"}));
+    request["policy"] = json!("strict");
+    assert_eq!(solve_fixture(request)["error"]["kind"], "no_progress");
+}
+
+#[test]
+fn exact_solver_extreme_bounds_preserve_midpoint_and_trial_limits() {
+    let mut request = fixture();
+    request["outputs"] = json!([0]);
+    request["mode"] = json!("bisection");
+    request["lower_bits"] = json!("ffefffffffffffff");
+    request["upper_bits"] = json!("7fefffffffffffff");
+    request["target"]["n"] = json!("0");
+    request["max_trials"] = json!(2);
+    let limited = solve_fixture(request.clone());
+    assert_eq!(limited["error"]["kind"], "iteration_limit");
+    assert_eq!(limited["trials"], 2);
+    request["max_trials"] = json!(3);
+    let accepted = solve_fixture(request);
+    assert_eq!(
+        accepted["result"]["coordinate"],
+        json!({"n": "0", "d": "1"})
+    );
+    assert_eq!(accepted["trials"], 3);
+    assert_eq!(accepted["replays"], 1);
+}
+
+#[test]
+fn exact_solver_trial_overrides_do_not_change_snapshot() {
+    let request = fixture();
+    let graph = ExactGraph::load(&request["graph"].to_string(), ExactLimits::default()).unwrap();
+    let mut runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    runtime.set_f64("x", 7.0).unwrap();
+    let config = |work| Config {
+        seed: 0.0,
+        lower: None,
+        upper: None,
+        target: Amount::Ratio(RatioText {
+            n: "3".into(),
+            d: "1".into(),
+        }),
+        tolerance: Amount::Ratio(RatioText {
+            n: "0".into(),
+            d: "1".into(),
+        }),
+        policy: Policy::Inclusive,
+        mode: Mode::Newton,
+        max_trials: 2,
+        work,
+    };
+    let outcome = solve(&runtime, &[0], &[0], config(runtime.limits.eval_work));
+    let trial = outcome.result.ok().expect("solve identity graph");
+    assert_eq!(trial.bits, 3.0f64.to_bits());
+    assert_eq!(outcome.stats.trials, 2);
+    let failed = solve(
+        &runtime,
+        &[0],
+        &[0],
+        config(outcome.stats.work_before_replay.unwrap()),
+    );
+    assert!(matches!(
+        failed.result,
+        Err(Failure::Eval(EvalError::ResourceLimit(0)))
+    ));
+    assert_eq!(
+        runtime.evaluate(&[0], false).result.unwrap()[0].wire().n,
+        "7"
+    );
+}
+
+#[test]
+fn exact_solver_newton_sums_all_output_tangents() {
+    let mut request = fixture();
+    request["graph"]["nodes"]["4"] = json!({
+        "id": 4, "op": {"type": "add", "left": 0, "right": 0}
+    });
+    request["outputs"] = json!([0, 4]);
+    request["target"]["n"] = json!("3");
+    request["max_trials"] = json!(2);
+    let reply = solve_fixture(request);
+    assert_eq!(reply["result"]["bits"], "3ff0000000000000");
+    assert_eq!(reply["trials"], 2);
+}
