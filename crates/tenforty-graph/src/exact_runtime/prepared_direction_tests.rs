@@ -204,3 +204,74 @@ fn prepared_rejects_discrete_motion_and_invalid_fact_value() {
         )))
     ));
 }
+
+#[test]
+fn zero_affine_requires_constant_motion() {
+    let graph = graph();
+    let runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    for motion in [Motion::Above, Motion::Below] {
+        let mut side = jumped();
+        side.motion = motion;
+        assert!(query_prepared_with_meter(
+            &runtime,
+            &[1],
+            &PreparedDirection(vec![(0, side)]),
+            Mode::True,
+            false,
+            false,
+            &meter
+        )
+        .result
+        .is_err());
+    }
+}
+
+#[test]
+fn whole_dollar_fact_refuses_continuous_true_motion() {
+    let mut spec: serde_json::Value =
+        serde_json::from_str(&fact_graph().encode().unwrap()).unwrap();
+    spec["nodes"]["2"]["op"] = serde_json::json!({"type":"fact","unit":"Dollars","whole_dollars":true,"policies":[{"status":"single","absence":"zero"}]});
+    let graph = ExactGraph::load(&spec.to_string(), ExactLimits::default()).unwrap();
+    let runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let mut side = jumped();
+    side.true_tangent = Some(Exact::one());
+    side.affine = Some(Exact::one());
+    side.motion = Motion::Above;
+    assert!(query_prepared_with_meter(
+        &runtime,
+        &[2],
+        &PreparedDirection(vec![(2, side)]),
+        Mode::True,
+        false,
+        false,
+        &meter
+    )
+    .result
+    .is_err());
+}
+
+#[test]
+fn prepared_snapshot_clone_reserves_work_before_allocating() {
+    let graph = graph();
+    let mut runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    runtime.inputs.insert(0, Exact::one());
+    let meter = WorkMeter::new(graph.limits, 1);
+    let result = query_prepared_with_meter(
+        &runtime,
+        &[1],
+        &PreparedDirection(vec![]),
+        Mode::True,
+        true,
+        false,
+        &meter,
+    );
+    assert!(matches!(
+        result.result,
+        Err(QueryError::Direction(DirectionError::Evaluation(
+            EvalError::ResourceLimit(0)
+        )))
+    ));
+    assert!(result.trace.unwrap().point_requests.is_empty());
+}
