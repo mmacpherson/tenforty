@@ -130,6 +130,34 @@ can use raw `UsePreparedAllocation`, `PreparedSpouseDeduction`, and
 are archived in
 [the MS derivation](validation/derivations/ms-2024-2025-exemptions-rounding.md).
 
+
+## Prepared state itemized deductions
+
+Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
+through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`, or
+`state_facts.ME(...)`. A nonzero `itemized_deductions`, either amount in
+`federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
+Explicit zero counts as supplied. With no expense signal, omission has a
+zero baseline. `available()` reports the criterion under `required_when`.
+A missing fact refuses the whole batch and identifies the expanded row.
+
+| State | Prepared amount | Graph calculation |
+| --- | --- | --- |
+| NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
+| MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
+| ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
+
+For MD and ME, forcing federal `"Standard"` waives the input requirement.
+`"Auto"` still requires the prepared amount when expenses are present. NC
+married-filing-separately graph returns are unavailable until the inputs can
+represent the spouse's NC election and federal standard eligibility
+(`tenforty-nbkr`). Prepared amounts are held fixed during derivatives and solves.
+The browser cannot enter these facts and refuses requests that require one.
+Raw graph runtimes accept prepared form-line inputs directly, with omission
+defaulting to zero. The expense-based checks are part of the public request
+contract.
+
+
 ## Mississippi income entries and limits
 
 For non-joint returns, the MS graph rounds each supported page-2 entry

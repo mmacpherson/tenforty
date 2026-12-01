@@ -26,17 +26,17 @@ mdForm502_2024 = form "md_502" 2024 $ do
           (lit mdPersonalExemption2024)
 
   -- Lines 2-12: Maryland additions to income
-  l2 <- keyInput "L2" "md_addition_state_tax_refund" "State income tax refund"
-  l3 <- keyInput "L3" "md_addition_interest" "Interest from non-MD state/local bonds"
-  l4 <- keyInput "L4" "md_addition_other_state_tax" "Other state income tax deduction"
-  l5 <- keyInput "L5" "md_addition_529_earnings" "529 earnings not rolled over"
-  l6 <- keyInput "L6" "md_addition_college_savings" "College investment plan earnings"
-  l7 <- keyInput "L7" "md_addition_pension" "Pension exclusion subtracted in prior year"
-  l8 <- keyInput "L8" "md_addition_depreciation" "Depreciation adjustment"
-  l9 <- keyInput "L9" "md_addition_business_income" "S corporation/partnership income"
-  l10 <- keyInput "L10" "md_addition_student_loan" "Student loan interest deduction"
-  l11 <- keyInput "L11" "md_addition_tuition" "Tuition and fees deduction"
-  l12 <- keyInput "L12" "md_addition_other" "Other additions"
+  l2 <- rawFact DollarsUnit "L2" "md_addition_state_tax_refund" "State income tax refund"
+  l3 <- rawFact DollarsUnit "L3" "md_addition_interest" "Interest from non-MD state/local bonds"
+  l4 <- rawFact DollarsUnit "L4" "md_addition_other_state_tax" "Other state income tax deduction"
+  l5 <- rawFact DollarsUnit "L5" "md_addition_529_earnings" "529 earnings not rolled over"
+  l6 <- rawFact DollarsUnit "L6" "md_addition_college_savings" "College investment plan earnings"
+  l7 <- rawFact DollarsUnit "L7" "md_addition_pension" "Pension exclusion subtracted in prior year"
+  l8 <- rawFact DollarsUnit "L8" "md_addition_depreciation" "Depreciation adjustment"
+  l9 <- rawFact DollarsUnit "L9" "md_addition_business_income" "S corporation/partnership income"
+  l10 <- rawFact DollarsUnit "L10" "md_addition_student_loan" "Student loan interest deduction"
+  l11 <- rawFact DollarsUnit "L11" "md_addition_tuition" "Tuition and fees deduction"
+  l12 <- rawFact DollarsUnit "L12" "md_addition_other" "Other additions"
 
   l13 <-
     interior "L13" "total_additions" $
@@ -48,18 +48,18 @@ mdForm502_2024 = form "md_502" 2024 $ do
       l1 .+. l13
 
   -- Lines 15a-15ee: Maryland subtractions from income
-  l15a <- keyInput "L15a" "md_sub_military_pay" "Military pay for nonresidents"
-  l15b <- keyInput "L15b" "md_sub_military_subtraction" "Active duty military pay"
-  l15c <- keyInput "L15c" "md_sub_social_security" "Social Security benefits"
-  l15d <- keyInput "L15d" "md_sub_railroad_benefits" "Railroad retirement benefits"
-  l15e <- keyInput "L15e" "md_sub_child_support" "Child support payments"
-  l15f <- keyInput "L15f" "md_sub_foster_care" "Foster care payments"
-  l15g <- keyInput "L15g" "md_sub_contract_proceeds" "Qualified contract proceeds"
-  l15h <- keyInput "L15h" "md_sub_529_contribution" "529 plan contribution"
-  l15i <- keyInput "L15i" "md_sub_long_term_care" "Long-term care insurance premiums"
-  l15j <- keyInput "L15j" "md_sub_pension_exclusion" "Pension exclusion"
-  l15k <- keyInput "L15k" "md_sub_two_income" "Two-income subtraction"
-  l15z <- keyInput "L15z" "md_sub_other" "Other subtractions"
+  l15a <- rawFact DollarsUnit "L15a" "md_sub_military_pay" "Military pay for nonresidents"
+  l15b <- rawFact DollarsUnit "L15b" "md_sub_military_subtraction" "Active duty military pay"
+  l15c <- rawFact DollarsUnit "L15c" "md_sub_social_security" "Social Security benefits"
+  l15d <- rawFact DollarsUnit "L15d" "md_sub_railroad_benefits" "Railroad retirement benefits"
+  l15e <- rawFact DollarsUnit "L15e" "md_sub_child_support" "Child support payments"
+  l15f <- rawFact DollarsUnit "L15f" "md_sub_foster_care" "Foster care payments"
+  l15g <- rawFact DollarsUnit "L15g" "md_sub_contract_proceeds" "Qualified contract proceeds"
+  l15h <- rawFact DollarsUnit "L15h" "md_sub_529_contribution" "529 plan contribution"
+  l15i <- rawFact DollarsUnit "L15i" "md_sub_long_term_care" "Long-term care insurance premiums"
+  l15j <- rawFact DollarsUnit "L15j" "md_sub_pension_exclusion" "Pension exclusion"
+  l15k <- rawFact DollarsUnit "L15k" "md_sub_two_income" "Two-income subtraction"
+  l15z <- rawFact DollarsUnit "L15z" "md_sub_other" "Other subtractions"
 
   l15 <-
     interior "L15" "total_subtractions" $
@@ -86,7 +86,7 @@ mdForm502_2024 = form "md_502" 2024 $ do
   -- Line 17: Deductions (itemized or standard)
   -- Standard deduction is 15% of MD AGI, bounded by status (Worksheet 16A):
   -- \$1,800-\$2,700 Single/MFS; \$3,650-\$5,450 Joint/HoH/QSS
-  itemized <- keyInput "L17_itemized" "md_itemized" "Maryland itemized deductions"
+  itemized <- stateFact DollarsUnit "L17_itemized" "itemized_deductions" "Prepared Form 502 line 17a less 17b before any AGI reduction" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.marylandcomptroller.gov/individuals/tax-compliance/tax-forms.html"
 
   stdDed15Pct <-
     interior "StdDed15Pct" "std_ded_15_percent" $
@@ -98,7 +98,7 @@ mdForm502_2024 = form "md_502" 2024 $ do
         (greaterOf stdDed15Pct (byStatusE (fmap lit mdStandardDeductionMin2024)))
         (byStatusE (fmap lit mdStandardDeductionMax2024))
 
-  l17 <- interior "L17" "deduction" $ greaterOf itemized stdDedClamped
+  l17 <- interior "L17" "deduction" $ ifPos (importForm us1040UsesItemized) (greaterOf itemized stdDedClamped) stdDedClamped
 
   -- Line 18: Maryland AGI minus deductions
   l18 <-
@@ -114,7 +114,7 @@ mdForm502_2024 = form "md_502" 2024 $ do
   -- TOTAL Line 19 dollars (dependents and age/blind included, after the
   -- chart), so it substitutes for the derived base rather than adding to it.
   -- Dependent taxpayers (status 6, $0) are not modelled.
-  exemptionTotal <- keyInput "L19" "personal_exemptions" "Total exemption dollars including taxpayer/spouse"
+  exemptionTotal <- factFor DollarsUnit "L19" "personal_exemptions" "dependent-exemption-amount" allFilingStatuses [Python, Raw] "Total exemption dollars including taxpayer/spouse"
   perExemption <-
     interior "ExemptionPerPerson" "exemption_per_person" $
       byStatusE $
@@ -162,19 +162,19 @@ mdForm502_2024 = form "md_502" 2024 $ do
         ByStatus taxSingle taxJoint taxSingle taxJoint taxJoint
 
   -- Line 21a: Local income tax (calculated separately, accept as input)
-  l21a <- keyInput "L21a" "local_tax" "Maryland local income tax"
+  l21a <- rawFact DollarsUnit "L21a" "local_tax" "Maryland local income tax"
 
   -- Line 22: State earned income credit (EIC)
-  l22 <- keyInput "L22" "state_eic" "State earned income credit"
+  l22 <- rawFact DollarsUnit "L22" "state_eic" "State earned income credit"
 
   -- Line 23: Poverty level credit
-  l23 <- keyInput "L23" "poverty_credit" "Poverty level credit"
+  l23 <- rawFact DollarsUnit "L23" "poverty_credit" "Poverty level credit"
 
   -- Lines 24-32: Other credits and adjustments
-  l24 <- keyInput "L24" "child_care_credit" "Child and dependent care expenses credit"
-  l25 <- keyInput "L25" "solar_credit" "Solar energy grant program credit"
-  l26 <- keyInput "L26" "business_credits" "Business income tax credits"
-  l27 <- keyInput "L27" "other_credits" "Other credits"
+  l24 <- rawFact DollarsUnit "L24" "child_care_credit" "Child and dependent care expenses credit"
+  l25 <- rawFact DollarsUnit "L25" "solar_credit" "Solar energy grant program credit"
+  l26 <- rawFact DollarsUnit "L26" "business_credits" "Business income tax credits"
+  l27 <- rawFact DollarsUnit "L27" "other_credits" "Other credits"
 
   l28 <-
     interior "L28" "total_credits" $
@@ -191,7 +191,7 @@ mdForm502_2024 = form "md_502" 2024 $ do
       l29 `subtractNotBelowZero` l28
 
   -- Line 31: Contributions to state programs
-  l31 <- keyInput "L31" "contributions" "Contributions to state programs"
+  l31 <- rawFact DollarsUnit "L31" "contributions" "Contributions to state programs"
 
   -- Line 32: Total Maryland tax
   _l32 <-
@@ -199,8 +199,8 @@ mdForm502_2024 = form "md_502" 2024 $ do
       l30 .+. l31
 
   -- Payments section
-  l33 <- keyInput "L33" "md_withholding" "Maryland income tax withheld"
-  l34 <- keyInput "L34" "estimated_payments" "Estimated tax payments"
+  l33 <- rawFact DollarsUnit "L33" "md_withholding" "Maryland income tax withheld"
+  l34 <- rawFact DollarsUnit "L34" "estimated_payments" "Estimated tax payments"
 
   l35 <-
     keyOutput "L35" "total_payments" "Total payments" $
@@ -214,6 +214,12 @@ mdForm502_2024 = form "md_502" 2024 $ do
   _amountOwed <-
     keyOutput "L37" "amount_owed" "Amount you owe" $
       line "L32" `subtractNotBelowZero` l35
+
+  declare (NonnegativePublicAmount "itemized_deductions")
+  declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True "Nonzero federal itemized expenses require the separately prepared state amount.")
+  publicOutput "state_adjusted_gross_income" "L16"
+  publicOutput "state_taxable_income" "L20"
+  publicOutput "state_total_tax" "L32"
 
   outputs
     [ "L1",

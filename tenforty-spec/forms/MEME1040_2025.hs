@@ -19,10 +19,10 @@ meme1040_2025 = form "me_1040me" 2025 $ do
   l1 <- keyOutput "L1" "federal_agi" "Federal adjusted gross income" federalAgi
 
   -- Lines 2-5: Maine additions to income
-  l2 <- roundE <$> keyInput "L2" "me_addition_municipal_bond_interest" "Interest on non-ME municipal bonds"
-  l3 <- roundE <$> keyInput "L3" "me_addition_529_excess" "529 plan contributions exceeding annual limit"
-  l4 <- roundE <$> keyInput "L4" "me_addition_pension_military" "Pension/military income included in federal return"
-  l5 <- roundE <$> keyInput "L5" "me_addition_other" "Other Maine additions"
+  l2 <- roundE <$> rawFact DollarsUnit "L2" "me_addition_municipal_bond_interest" "Interest on non-ME municipal bonds"
+  l3 <- roundE <$> rawFact DollarsUnit "L3" "me_addition_529_excess" "529 plan contributions exceeding annual limit"
+  l4 <- roundE <$> rawFact DollarsUnit "L4" "me_addition_pension_military" "Pension/military income included in federal return"
+  l5 <- roundE <$> rawFact DollarsUnit "L5" "me_addition_other" "Other Maine additions"
 
   l6 <-
     interior "L6" "me_total_additions" $
@@ -34,13 +34,13 @@ meme1040_2025 = form "me_1040me" 2025 $ do
       l1 .+. l6
 
   -- Lines 8-14: Maine subtractions from income
-  l8 <- roundE <$> keyInput "L8" "me_sub_pension_exclusion" "Pension income (up to $10,000)"
-  l9 <- roundE <$> keyInput "L9" "me_sub_military_pay" "Military pay and retirement"
-  l10 <- roundE <$> keyInput "L10" "me_sub_social_security" "Social security and railroad retirement benefits"
-  l11 <- roundE <$> keyInput "L11" "me_sub_state_refund" "State/local income tax refunds"
-  l12 <- roundE <$> keyInput "L12" "me_sub_529_earnings" "Maine 529 plan earnings"
-  l13 <- roundE <$> keyInput "L13" "me_sub_student_loan" "Student loan payments"
-  l14 <- roundE <$> keyInput "L14" "me_sub_other" "Other Maine subtractions"
+  l8 <- roundE <$> rawFact DollarsUnit "L8" "me_sub_pension_exclusion" "Pension income (up to $10,000)"
+  l9 <- roundE <$> rawFact DollarsUnit "L9" "me_sub_military_pay" "Military pay and retirement"
+  l10 <- roundE <$> rawFact DollarsUnit "L10" "me_sub_social_security" "Social security and railroad retirement benefits"
+  l11 <- roundE <$> rawFact DollarsUnit "L11" "me_sub_state_refund" "State/local income tax refunds"
+  l12 <- roundE <$> rawFact DollarsUnit "L12" "me_sub_529_earnings" "Maine 529 plan earnings"
+  l13 <- roundE <$> rawFact DollarsUnit "L13" "me_sub_student_loan" "Student loan payments"
+  l14 <- roundE <$> rawFact DollarsUnit "L14" "me_sub_other" "Other Maine subtractions"
 
   l15 <-
     interior "L15" "me_total_subtractions" $
@@ -53,13 +53,13 @@ meme1040_2025 = form "me_1040me" 2025 $ do
 
   -- Line 17-19: Deductions
   -- Use larger of itemized or standard deduction
-  itemized <- roundE <$> keyInput "L17_itemized" "me_itemized" "Maine itemized deductions"
+  itemized <- roundE <$> stateFact DollarsUnit "L17_itemized" "itemized_deductions" "Prepared Maine Schedule 2 line 7 before AGI phaseout" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2025"
   stdDed <-
     interior "StdDed" "me_std_deduction" $
       byStatusE (fmap lit meStandardDeduction2025)
   deductionBeforePhaseout <-
     interior "DeductionBeforePhaseout" "deduction_before_phaseout" $
-      greaterOf itemized stdDed
+      ifPos (importForm us1040UsesItemized) (greaterOf itemized stdDed) stdDed
 
   -- Line 17 phase-out worksheet (Worksheet for Standard/Itemized
   -- Deductions): four-place line 5 rounded half up, whole-dollar line 7.
@@ -86,7 +86,7 @@ meme1040_2025 = form "me_1040me" 2025 $ do
   -- or 1 on MFJ), which max() cannot express (tenforty-avr.3).
   -- 2025 Form 1040ME instructions, PDF p.5 = printed p.4 (lines 13 and 18) and
   -- PDF p.6 = printed p.5 (phase-out worksheet); 36 M.R.S. 5126-A.
-  exemptionTotal <- roundE <$> keyInput "L21" "total_exemptions" "Total exemption dollars before phase-out, including taxpayer/spouse"
+  exemptionTotal <- roundE <$> factFor DollarsUnit "L21" "total_exemptions" "dependent-exemption-amount" allFilingStatuses [Python, Raw] "Total exemption dollars before phase-out, including taxpayer/spouse"
   mandatoryExemptions <-
     interior "MandatoryExemptions" "mandatory_exemptions" $
       byStatusE (fmap lit mePersonalExemptionBase2025)
@@ -119,10 +119,10 @@ meme1040_2025 = form "me_1040me" 2025 $ do
       maineIncomeTax maineSchedule2025 "me_brackets_2025" l23
 
   -- Lines 25-28: Credits
-  l25 <- roundE <$> keyInput "L25" "me_tax_credit_property" "Property tax fairness credit"
-  l26 <- roundE <$> keyInput "L26" "me_tax_credit_seed_capital" "Seed capital investment credit"
-  l27 <- roundE <$> keyInput "L27" "me_tax_credit_child_care" "Child care credit"
-  l28 <- roundE <$> keyInput "L28" "me_tax_credit_other_nonrefundable" "Other Maine nonrefundable credits"
+  l25 <- roundE <$> rawFact DollarsUnit "L25" "me_tax_credit_property" "Property tax fairness credit"
+  l26 <- roundE <$> rawFact DollarsUnit "L26" "me_tax_credit_seed_capital" "Seed capital investment credit"
+  l27 <- roundE <$> rawFact DollarsUnit "L27" "me_tax_credit_child_care" "Child care credit"
+  l28 <- roundE <$> rawFact DollarsUnit "L28" "me_tax_credit_other_nonrefundable" "Other Maine nonrefundable credits"
 
   l29 <-
     interior "L29" "me_total_credits" $
@@ -134,7 +134,7 @@ meme1040_2025 = form "me_1040me" 2025 $ do
       l24 `subtractNotBelowZero` l29
 
   -- Line 31: Other taxes
-  l31 <- roundE <$> keyInput "L31" "me_other_taxes" "Other Maine taxes"
+  l31 <- roundE <$> rawFact DollarsUnit "L31" "me_other_taxes" "Other Maine taxes"
 
   -- Line 32: Total Maine tax
   l32 <-
@@ -142,18 +142,18 @@ meme1040_2025 = form "me_1040me" 2025 $ do
       l30 .+. l31
 
   -- Lines 33-35: Refundable credits
-  l33 <- roundE <$> keyInput "L33" "me_sales_tax_credit" "Sales tax fairness credit"
-  l34 <- roundE <$> keyInput "L34" "me_eic" "Maine earned income credit"
-  l35 <- roundE <$> keyInput "L35" "me_refundable_credit_other" "Other Maine refundable credits"
+  l33 <- roundE <$> rawFact DollarsUnit "L33" "me_sales_tax_credit" "Sales tax fairness credit"
+  l34 <- roundE <$> rawFact DollarsUnit "L34" "me_eic" "Maine earned income credit"
+  l35 <- roundE <$> rawFact DollarsUnit "L35" "me_refundable_credit_other" "Other Maine refundable credits"
 
   l36 <-
     keyOutput "L36" "me_total_refundable_credits" "Total refundable credits" $
       sumOf [l33, l34, l35]
 
   -- Lines 37-39: Payments
-  l37 <- roundE <$> keyInput "L37" "me_withholding" "Maine income tax withheld"
-  l38 <- roundE <$> keyInput "L38" "me_estimated_payments" "Estimated tax payments"
-  l39 <- roundE <$> keyInput "L39" "me_extension_payment" "Amount paid with extension"
+  l37 <- roundE <$> rawFact DollarsUnit "L37" "me_withholding" "Maine income tax withheld"
+  l38 <- roundE <$> rawFact DollarsUnit "L38" "me_estimated_payments" "Estimated tax payments"
+  l39 <- roundE <$> rawFact DollarsUnit "L39" "me_extension_payment" "Amount paid with extension"
 
   l40 <-
     keyOutput "L40" "me_total_payments" "Total Maine tax payments" $
@@ -172,6 +172,12 @@ meme1040_2025 = form "me_1040me" 2025 $ do
   _amountOwed <-
     keyOutput "L43" "me_amount_owed" "Amount you owe" $
       l32 `subtractNotBelowZero` l41
+
+  declare (NonnegativePublicAmount "itemized_deductions")
+  declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True "Nonzero federal itemized expenses require the separately prepared state amount.")
+  publicOutput "state_adjusted_gross_income" "L16"
+  publicOutput "state_taxable_income" "L22"
+  publicOutput "state_total_tax" "L32"
 
   outputs
     [ "L1",

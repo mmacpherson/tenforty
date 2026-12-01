@@ -92,5 +92,8 @@ data Obligation
   | DeclaredPlanning Planning
   | DeclaredInvariant Invariant
   | DeclaredIgnored Ignored
+  | UnavailableStatus FilingStatus Text Text
+  | NonnegativePublicAmount Text
+  | RequiredWhen Text Text [Text] Bool Text
   | PublicOutput Text LineId
   deriving stock (Eq, Show)

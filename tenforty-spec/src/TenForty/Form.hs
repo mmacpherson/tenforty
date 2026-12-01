@@ -315,6 +315,19 @@ checkObligations form =
             all (`Map.member` formLineMap form) scope,
             not (or [reachesLine form (factLine f) target | f <- facts, factKind f == Bound concept, target <- scope])
           ]
+      UnavailableStatus _ ident message ->
+        complain "Invalid status refusal" [hasContent ident, hasContent message]
+      NonnegativePublicAmount field ->
+        complain "Invalid public nonnegative amount" [any (\f -> factKind f == StateFact field && factUnit f == "Dollars") facts]
+      RequiredWhen field ident cs _ message ->
+        complain
+          "Invalid conditional fact requirement"
+          [ field `elem` stateFields,
+            ident == "state.itemized_deductions.federal_expenses",
+            Set.fromList cs == Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"],
+            not (duplicate cs),
+            hasContent message
+          ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
     validBinding f = case factKind f of

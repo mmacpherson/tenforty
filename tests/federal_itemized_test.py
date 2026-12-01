@@ -334,6 +334,10 @@ def test_legacy_numbers_equal_the_backends_reproduction_recipe(
         "backend": backend,
         "allow_unvalidated": True,
     }
+    if backend == "graph" and state in {"NC", "MD"}:
+        call["state_facts"] = getattr(tenforty.state_facts, state)(
+            itemized_deductions=30_000
+        )
     with pytest.warns(LegacyItemizedDeductionsWarning):
         legacy = evaluate_return(**call, itemized_deductions=30_000)
     new = evaluate_return(**call, federal_itemized=recipe(30_000))
@@ -743,15 +747,25 @@ def test_carrier_aliases_are_not_solve_axes(alias):
 
 
 @requires_graph
-@pytest.mark.parametrize("alias", ["nc_d400_L10_itemized", "itemized_deductions"])
-def test_forwarded_state_carrier_is_held_fixed(alias):
-    """A state line federal_itemized is forwarded to is a carrier as well."""
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize(
+    ("state", "alias"),
+    [
+        ("NC", "nc_d400_L10_itemized"),
+        ("MD", "md_502_L17_itemized"),
+        ("ME", "me_1040me_L17_itemized"),
+    ],
+)
+def test_prepared_state_amount_is_held_fixed(state, alias):
+    """Each prepared state carrier is fixed even when addressed by graph node."""
+    with pytest.raises(ValueError, match="prepared state amount"):
         tenforty.marginal_rate(
             year=2025,
-            state="NC",
+            state=state,
             w2_income=150_000,
             federal_itemized=DICT_MODEL,
+            state_facts=getattr(tenforty.state_facts, state)(
+                itemized_deductions=20_000
+            ),
             wrt=alias,
             output="state_total_tax",
             allow_unvalidated=True,

@@ -21,7 +21,7 @@ from tenforty.backends.graph import (
     GraphBackend,
     _state_output_node,
 )
-from tenforty.form_manifest import jurisdiction_form, limitation_reasons
+from tenforty.form_manifest import concept_fields, jurisdiction_form, limitation_reasons
 from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
 from tenforty.mappings import (
     NATURAL_TO_NODES,
@@ -44,7 +44,7 @@ PROBE_AMOUNT = 1_000.0
 
 
 def _browser_message(state: str | None, refusal: UnsupportedReturnError) -> str:
-    if refusal.code == "limited_output":
+    if refusal.code in {"limited_output", "unavailable_status"}:
         return str(refusal)
     where = STATE_NAMES.get(state, "These") if state else "Federal"
     return (
@@ -549,8 +549,13 @@ def _refusals(
         name
         for name, metadata in INPUTS.items()
         if metadata["type"] == "money"
-        and _python_refusal(year, state, probe_status, **{name: PROBE_AMOUNT})
+        and (
+            refusal := _python_refusal(
+                year, state, probe_status, **{name: PROBE_AMOUNT}
+            )
+        )
         is not None
+        and getattr(refusal, "code", None) != "required_fact"
     )
     return statuses, inputs
 
@@ -591,6 +596,7 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
             "output_nodes": {},
             "unsupported_inputs": {},
             "refused_statuses": {},
+            "required_facts": {},
             "validated": {
                 str(year): graph_state_in_scope(state, year) for year in years
             },
@@ -604,6 +610,22 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
             mapped_inputs = {}
             unsupported_inputs = []
             declared = jurisdiction_form(year, state_code)
+            if declared is not None:
+                fields = concept_fields(year)
+                jurisdiction["required_facts"][str(year)] = [
+                    {
+                        "field": f"state_facts.{state_code}.{fact['field']}",
+                        "description": condition["description"],
+                        "unless_standard": condition["unless_standard"],
+                        "inputs": [
+                            fields[concept][0]
+                            for concept in condition["concepts"]
+                            if fields[concept][0] in INPUTS
+                        ],
+                    }
+                    for fact in declared["facts"]
+                    for condition in fact.get("required_when", ())
+                ]
             allowed_nodes = (
                 None
                 if declared is None

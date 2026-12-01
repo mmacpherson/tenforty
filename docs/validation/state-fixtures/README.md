@@ -85,3 +85,20 @@ backend, generated graphs, or implementation tax tables. Check the independent
 answer against the implementation only after the answer has been established.
 Backend agreement and finite differences are separately useful structural tests,
 not independent value oracles. The repository policy is in `AGENTS.md`.
+
+## Prepared itemized deductions and mixed-income evidence
+
+The NC and Maine [prepared deduction derivations](../derivations/nc-me-itemized-2024-2025.md)
+cover both years, NC's independent election, and Maine's federal eligibility and
+phaseout. Maryland's 2025 Comptroller alert, examples 1 and 2 on pp. 4–5,
+provides published deduction values for single and joint filers on both sides
+of the state election. All are exercised in `tests/state_itemized_deductions_test.py`.
+
+The MD and ME [mixed-income derivation](../derivations/md-me-all-status-mixed-gain-2024-2025.md)
+covers ordinary long-term gains with wages in all five filing statuses.
+[Published Maine table rows](../derivations/me-mixed-gain-table-2024-2025.md)
+supply the second permitted outcome where applicable. The [Single supplement](../derivations/md-me-mixed-gain-2024-2025.md)
+exercises Maine worksheet ratios of exactly one half. The records distinguish
+the state precredit tax line from credits and Maryland local tax. MD 2025
+remains outside auto scope for Form 502CG (`tenforty-jusn`); NC MFS is
+unavailable because its spouse election is not representable (`tenforty-nbkr`).

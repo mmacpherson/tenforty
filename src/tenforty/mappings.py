@@ -548,7 +548,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # bracket system with two different schedules: Schedule I (Single/MFS/Dep)
         # and Schedule II (MFJ/HoH/QSS).
         natural_to_node={
-            "itemized_deductions": "md_502_L17_itemized",
             "dependent_exemptions": "md_502_L19_personal_exemptions",
         },
         outputs={
@@ -568,7 +567,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # Dependents earn a credit, not an exemption. Returns where the filer or
         # spouse can be claimed as a dependent are unsupported (tenforty-avr.3).
         natural_to_node={
-            "itemized_deductions": "me_1040me_L17_itemized",
             "dependent_exemptions": "me_1040me_L21_total_exemptions",
         },
         outputs={
@@ -637,7 +635,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # specified, otherwise num_dependents. Qualifying relatives get no NC
         # child deduction. D-401 p.13 and archived nc-2024-2025.md case8/A6.
         natural_to_node={
-            "itemized_deductions": "nc_d400_L10_itemized",
             "schedule_8812_qualifying_children": "nc_d400_QualifyingChildren",
         },
         outputs={

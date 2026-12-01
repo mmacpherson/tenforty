@@ -105,12 +105,16 @@ def test_gaps_are_unique():
 @pytest.mark.parametrize(("gap", "year"), GAP_CASES)
 @pytest.mark.parametrize("backend", ["ots", "auto", None])
 def test_a_nonzero_gap_input_is_refused(gap, year, backend):
-    """Default, explicit OTS and auto all refuse, naming input, state, year, bead."""
+    """Each route refuses unsupported inputs with its own capability reason."""
     choice = {} if backend is None else {"backend": backend}
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
+    if backend == "auto" and gap.form_id == "NC_D400" and year in (2024, 2025):
+        assert refusal.value.identifier == "state_facts.NC.itemized_deductions"
+        assert refusal.value.details["input"] == gap.name
+        return
     message = str(refusal.value)
     assert f"{gap.name}=" in message
     assert f"for {_state(gap)} on OTS ({gap.form_id} {year})" in message

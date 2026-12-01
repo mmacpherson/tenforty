@@ -104,10 +104,13 @@ Ohio is excluded by decision: its graph Married/Joint return requires the
 explicit `state_facts` joint-credit fact, which has no default, so admitting
 it would make auto raise for those callers. Ohio routes to OTS.
 
-Maryland, Maine and North Carolina are excluded while the itemized-deduction
-contract is implemented (`tenforty-nuc6`): the generic federal aggregate cannot
-supply their state deduction. North Carolina routes to OTS. Maryland and Maine
-have no OTS program, so auto raises `UnsupportedReturnError` naming that bead.
+Maryland 2024 and Maine and North Carolina 2024–2025 route to graph.
+Maryland 2025 remains outside auto scope because Form 502CG is pending
+(`tenforty-jusn`). When
+a [prepared state itemized amount](state-facts.md#prepared-state-itemized-deductions)
+is required, omission raises `UnsupportedInputError`. NC married-filing-separately
+graph returns raise `UnsupportedReturnError` because the spouse election and
+eligibility inputs are unavailable (`tenforty-nbkr`).
 
 `backend="graph"` applies scope too. A state outside graph scope raises
 `UnsupportedReturnError` before computing, naming the same reasons, unless the

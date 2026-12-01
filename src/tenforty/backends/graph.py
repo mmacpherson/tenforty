@@ -6,6 +6,7 @@ import itertools
 import json
 import logging
 import pathlib
+import sys
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 
@@ -35,7 +36,9 @@ from ..models import (
     NATURAL_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
     STATE_TO_FORM,
+    FederalItemized,
     InterpretedTaxReturn,
+    OTSDeductionType,
     OTSFilingStatus,
     OTSState,
     TaxReturnInput,
@@ -393,10 +396,73 @@ def _require_eic_facts(tax_input: TaxReturnInput) -> None:
     )
 
 
-def require_supported_inputs(tax_inputs: Iterable[TaxReturnInput]) -> None:
+def _require_declared_state_contract(
+    tax_input: TaxReturnInput, row_index: int | None
+) -> None:
+    year = tax_input.year.value
+    form = _form_for(tax_input.state, year)
+    if form is None:
+        return
+    for refusal in form.get("unavailable_statuses", ()):
+        if refusal["status"] == tax_input.filing_status.value:
+            raise UnsupportedReturnError(
+                refusal["message"],
+                code="unavailable_status",
+                identifier=refusal["id"],
+            )
+    for fact in form["facts"]:
+        conditions = fact.get("required_when", ())
+        constrained = fact.get("nonnegative_public_amount", False)
+        if not conditions and not constrained:
+            continue
+        path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
+        value = tax_input._state_facts.get(fact["field"])
+        row = "" if row_index is None else f"Row {row_index}: "
+        if value is not None:
+            if constrained and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not 0 <= value <= sys.float_info.max
+            ):
+                raise UnsupportedInputError(
+                    f"{row}{path} must be a finite nonnegative amount.",
+                    code="fact_value_domain",
+                    identifier=path,
+                    details={"row_index": row_index},
+                )
+            continue
+        for condition in conditions:
+            if (
+                condition["unless_standard"]
+                and tax_input.standard_or_itemized == OTSDeductionType.STANDARD
+            ):
+                continue
+            fields = concept_fields(year)
+            for concept in condition["concepts"]:
+                field = fields[concept][0]
+                value = getattr(tax_input, field)
+                if isinstance(value, FederalItemized):
+                    value = value.regular_tax or value.amt
+                if value:
+                    raise UnsupportedInputError(
+                        f"{row}{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                        code="required_fact",
+                        identifier=path,
+                        details={
+                            "criterion": condition["id"],
+                            "input": field,
+                            "row_index": row_index,
+                        },
+                    )
+
+
+def require_supported_inputs(
+    tax_inputs: Iterable[TaxReturnInput], *, row_indices: Iterable[int] | None = None
+) -> None:
     """Refuse unsupported natural returns and nonzero inputs the graph cannot read."""
     returns = tuple(tax_inputs)
-    for tax_input in returns:
+    indices = (None,) * len(returns) if row_indices is None else row_indices
+    for tax_input, row_index in zip(returns, indices, strict=True):
         _require_eic_facts(tax_input)
         _facts.require_facts_for(
             _facts.fact_row(
@@ -404,6 +470,7 @@ def require_supported_inputs(tax_inputs: Iterable[TaxReturnInput]) -> None:
             ),
             tax_input._state_facts,
         )
+        _require_declared_state_contract(tax_input, row_index)
         if (
             tax_input.state == OTSState.NY
             and tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
@@ -544,6 +611,16 @@ def _require_prepared_amounts_fixed(
         carriers |= set(
             _lowered_input_nodes("itemized_deductions", tax_input.state, year)
         )
+    form = _form_for(tax_input.state, year)
+    if form is not None:
+        state_carriers = {
+            fact["node"] for fact in form["facts"] if fact.get("required_when")
+        }
+        state_axes = sorted(state_carriers.intersection(inputs))
+        if state_axes:
+            raise ValueError(
+                f"{', '.join(state_axes)} carries a prepared state amount, held fixed."
+            )
     named = sorted(carriers.intersection(inputs))
     if named:
         raise ValueError(

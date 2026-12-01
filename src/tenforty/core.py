@@ -1930,7 +1930,16 @@ def evaluate_returns(
             ]
             for group, indices in zip_groups.items()
         }
-    _preflight(group_params, engines, models)
+    if mode == "cross":
+        row_indices = {}
+        offset = 0
+        for group in groups:
+            size = len(group_params[group])
+            row_indices.setdefault(group, range(offset, offset + size))
+            offset += size
+    else:
+        row_indices = zip_groups
+    _preflight(group_params, engines, models, row_indices)
 
     def evaluate_group(group: tuple) -> list[dict]:
         rows = group_params[group]
@@ -1987,6 +1996,7 @@ def _preflight(
     group_params: dict[tuple, list[dict]],
     engines: dict[tuple, Engine],
     models: dict[str, StateFacts],
+    row_indices: dict,
 ) -> None:
     """Refuse the whole batch before any return is computed.
 
@@ -2004,16 +2014,20 @@ def _preflight(
                 tax_input.year, tax_input.state, tax_input.filing_status, engines[group]
             )
             _attach_facts(tax_input, models, row)
-    graph_inputs = [
-        tax_input
-        for group, tax_inputs in validated.items()
-        if engines[group] == "graph"
-        for tax_input in tax_inputs
-    ]
-    if graph_inputs:
+    graph_rows = sorted(
+        (
+            (index, tax_input)
+            for group, tax_inputs in validated.items()
+            if engines[group] == "graph"
+            for index, tax_input in zip(row_indices[group], tax_inputs, strict=True)
+        ),
+        key=lambda row: row[0],
+    )
+    if graph_rows:
         from .backends.graph import require_supported_inputs
 
-        require_supported_inputs(graph_inputs)
+        indices, graph_inputs = zip(*graph_rows, strict=True)
+        require_supported_inputs(graph_inputs, row_indices=indices)
     for group, tax_inputs in validated.items():
         if engines[group] != "ots":
             continue

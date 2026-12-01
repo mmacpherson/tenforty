@@ -7,6 +7,7 @@ module TenForty.DSL
     factFor,
     rawFactWithPolicies,
     stateFact,
+    declare,
     rawFact,
     stub,
     rejects,
