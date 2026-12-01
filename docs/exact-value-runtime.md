@@ -3,8 +3,8 @@
 The graph crate has an internal exact value lane for tests and measurements.
 It shares graph structure, value traversal, and operation definitions with the
 f64 runtime. Python and the default WASM build use the existing f64 lane.
-Exact derivatives, solver acceptance, and public exact values are downstream
-work.
+The [internal exact directional runtime](exact-directional-runtime.md) uses
+the same point evaluation and arithmetic.
 
 The exact loader reads schema version 2 integer strings into reduced
 rationals with a positive denominator. It serializes the exact rationals back

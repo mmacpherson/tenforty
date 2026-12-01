@@ -193,12 +193,14 @@ jobs:
         uv run pytest -n auto --dist worksteal --graph-only --hypothesis-profile=ci --require-graph
         --min-graph-passes=200
 
-    - name: Verify internal exact value oracle
+    - name: Verify internal exact value and directional oracles
       env:
         TENFORTY_RUN_EXACT_ORACLE: '1'
+        TENFORTY_RUN_EXACT_DIRECTIONAL_ORACLE: '1'
       run: >-
         uv run --no-sync pytest tests/exact_fraction_oracle_test.py
-        tests/fraction_oracle_test.py tests/fraction_oracle_protocol_test.py -q
+        tests/fraction_oracle_test.py tests/fraction_oracle_protocol_test.py
+        tests/exact_directional_oracle_test.py tests/exact_directional_witnesses_test.py -q
 
   # The jobs above test against uv.lock; this one tests what a new install
   # gets today, the newest versions pyproject.toml allows.

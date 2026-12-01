@@ -149,3 +149,9 @@ fn convert_f64(value: f64, meter: &WorkMeter) -> Result<Exact, &'static str> {
 mod oracle;
 
 mod benchmark;
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+mod directional;
+
+#[path = "exact_runtime/directional_benchmark.rs"]
+mod directional_benchmark;

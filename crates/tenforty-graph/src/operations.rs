@@ -54,7 +54,15 @@ pub(crate) enum LocalPartial<V = f64, P = V> {
 
 impl<S: Scalar> LocalPartial<S> {
     pub(crate) fn accumulate(self, node: NodeId, adjoint: &S, current: &S) -> Result<S, EvalError> {
-        let node = OperationSite::unmetered(node);
+        self.accumulate_at(OperationSite::unmetered(node), adjoint, current)
+    }
+
+    pub(crate) fn accumulate_at(
+        self,
+        node: OperationSite<'_>,
+        adjoint: &S,
+        current: &S,
+    ) -> Result<S, EvalError> {
         match self {
             Self::Unit => current.add(adjoint, node),
             Self::NegativeUnit => current.sub(adjoint, node),
@@ -206,6 +214,17 @@ pub(crate) fn partials(
             }
         )
     )
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+pub(crate) fn partials_typed<S: Scalar>(
+    op: &Op<S>,
+    site: OperationSite<'_>,
+    context: Context<'_, impl Tables<S>>,
+    value: impl FnMut(NodeId) -> S,
+    emit: impl FnMut(NodeId, LocalPartial<S>) -> Result<(), EvalError>,
+) -> Result<(), EvalError> {
+    dispatch!(Op, op, partials(site, context, Mode::True, value, emit))
 }
 
 pub(crate) fn boundary(
@@ -746,9 +765,21 @@ fn progressive_tax<S: Scalar>(
     brackets: &[impl BracketView<S>],
     income: &S,
 ) -> Result<S, EvalError> {
+    if income.le(&S::zero(), id)? {
+        return Ok(S::zero());
+    }
+    positive_income_tax(id, brackets, income, true)
+}
+
+fn positive_income_tax<S: Scalar>(
+    id: OperationSite<'_>,
+    brackets: &[impl BracketView<S>],
+    income: &S,
+    include_threshold: bool,
+) -> Result<S, EvalError> {
     let mut tax = S::zero();
     let mut prev_threshold = S::zero();
-    if income.le(&S::zero(), id)? || brackets.is_empty() {
+    if brackets.is_empty() {
         return Ok(tax);
     }
 
@@ -759,7 +790,12 @@ fn progressive_tax<S: Scalar>(
                 id,
             );
         };
-        if income.le(threshold, id)? {
+        let in_band = if include_threshold {
+            income.le(threshold, id)?
+        } else {
+            income.lt(threshold, id)?
+        };
+        if in_band {
             return tax.add(
                 &income.sub(&prev_threshold, id)?.mul(bracket.rate(), id)?,
                 id,
@@ -1192,3 +1228,7 @@ pub(crate) fn count_derivative_record() {
 #[cfg(test)]
 #[path = "op_corpus_tests.rs"]
 mod corpus;
+
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[path = "operations_directional.rs"]
+pub(crate) mod certified;
