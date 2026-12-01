@@ -96,9 +96,16 @@ fn trial_json(trial: &Trial) -> Value {
 }
 
 fn failure_json(error: Failure) -> Value {
-    let record = error
-        .into_structured()
-        .expect("unmapped native solver failure");
+    use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
+    let record = error.into_structured().unwrap_or_else(|code| {
+        let mut record = StructuredError::new(
+            ErrorKind::InternalError,
+            ErrorStage::Internal,
+            format!("Unmapped native solver failure: {code}"),
+        );
+        record.details.insert("unmapped_code".into(), json!(code));
+        record
+    });
     let mut response = json!({"kind": record.code(), "stage": record.stage});
     if let Some(node) = record.node {
         response["node"] = json!(node);
@@ -348,6 +355,13 @@ fn solver_tagged_errors_convert_without_text_matching() {
     assert_eq!(error.category(), ErrorCategory::Solver);
     assert_eq!(error.code(), "replay_mismatch");
     assert_eq!(error.stage, ErrorStage::Replay);
+}
+
+#[test]
+fn solver_unmapped_failure_returns_an_internal_error() {
+    let error = failure_json(Failure::Invalid("unmapped_test_code", None));
+    assert_eq!(error["kind"], "internal_error");
+    assert_eq!(error["stage"], "internal");
 }
 
 #[test]
