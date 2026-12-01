@@ -353,7 +353,14 @@ for (const year of [2024, 2025]) {
       filingStatus: "single",
       inputs: { w2_income: 100_000, itemized_deductions: 1_000 },
     };
-    const scope = { allowUnvalidated: jurisdiction === "MD" && year === 2025 };
+    const scope = { allowUnvalidated: jurisdiction === "MD" };
+    if (jurisdiction === "MD") {
+      assert.equal(isValidatedJurisdiction(contract, jurisdiction, year), false);
+      assert.throws(
+        () => calculateScenario(graphlib, graphs.get(year), contract, prepared),
+        new RegExp(`not yet validated for MD ${year}.*tenforty-scvq`),
+      );
+    }
     const missing = new RegExp(`state_facts[.]${jurisdiction}[.]itemized_deductions`);
     assert.throws(
       () => calculateScenario(graphlib, graphs.get(year), contract, prepared, scope),
