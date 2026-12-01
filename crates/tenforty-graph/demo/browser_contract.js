@@ -1,8 +1,14 @@
 export class BrowserContractError extends Error {
-  constructor(message, { detail = null } = {}) {
+  constructor(message, { detail = null, cause = null } = {}) {
     super(message);
     this.name = "BrowserContractError";
     this.detail = detail;
+    if (cause !== null) {
+      this.cause = cause;
+      for (const field of ["code", "stage", "node", "operand"]) {
+        if (cause[field] !== undefined) this[field] = cause[field];
+      }
+    }
   }
 }
 
@@ -86,7 +92,8 @@ function setNode(runtime, node, value, context) {
     runtime.set(node, Number(value));
   } catch (error) {
     throw new BrowserContractError(
-      `Browser contract input node is missing (${context}): ${node}; ${error}`,
+      `Browser contract input failed (${context}): ${node}; ${error}`,
+      { cause: error },
     );
   }
 }
@@ -97,7 +104,8 @@ function evaluateNode(runtime, node, context) {
     value = runtime.eval(node);
   } catch (error) {
     throw new BrowserContractError(
-      `Browser contract output node is missing (${context}): ${node}; ${error}`,
+      `Browser contract output failed (${context}): ${node}; ${error}`,
+      { cause: error },
     );
   }
   if (!Number.isFinite(value)) {
@@ -119,6 +127,7 @@ function evaluateGradientVector(runtime, outputs, inputGroups, context) {
   } catch (error) {
     throw new BrowserContractError(
       `Browser contract gradient failed (${context}): ${error}`,
+      { cause: error },
     );
   }
   if (
