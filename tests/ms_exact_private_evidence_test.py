@@ -1,8 +1,8 @@
 """Frozen arithmetic witnesses for the private exact lane, not public admission.
 
-Sources and derivations: ~/.local/state/tenforty/reviews/2026-11-30-yxun7-
-ms-tie-evidence.md and ...-ms-cone-closure.md. No expected amount is derived
-from the evaluator. Synthetic graphs are not filed tax returns.
+Independent derivation: docs/validation/derivations/ms-2025-private-exact-
+arithmetic.md. No expected amount is derived from the evaluator. Synthetic
+graphs are not filed tax returns.
 """
 
 import os
