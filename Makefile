@@ -191,5 +191,9 @@ bench-zip-mode: ## Benchmark evaluate_returns(mode="zip") across backends and co
 	python scripts/bench_zip_mode.py --combine /tmp/bench_ots.json /tmp/bench_interp.json --html bench_results.html
 	@echo "Results: bench_results.html"
 
+REF ?= main
+release-check: ## Run the full CI matrix (macOS included) on REF (default main) and wait; tag only the commit it passes
+	scripts/release_check.sh $(REF)
+
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'

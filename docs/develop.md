@@ -236,12 +236,14 @@ configuration.
 The intended workflow for building and deploying the package to PyPI and
 releasing on GitHub is as follows:
 
-1. Work on feature branches, creating PRs and merging into `main`.
-2. Each merge to `main` causes wheels to be built for each of several platforms,
-   and tests their deployment to the TestPyPI test repository.
-3. When ready to issue a new release and package version, push a tag to `main`.
-   This reruns the validation and tests and builds the wheels, but now deploys
-   them to PyPI.
+1. Work on feature branches, creating PRs and merging into `main`. A pull
+   request's CI follows from the files it changes, and never runs macOS.
+2. Each merge to `main` runs the full matrix except macOS, including the
+   release wheel builds for Linux and Windows.
+3. Before a release, `make release-check` runs the full matrix on `main`,
+   macOS included, and waits for it (see below).
+4. Pushing a tag reruns the full matrix through `release.yml` and publishes to
+   PyPI only if every job passes.
 
 To date we're using a kind of `CalVer` variant for versioning:
 `{tax_year}.{version_increment}`
@@ -258,16 +260,21 @@ Update the changelog at [`CHANGELOG.md`](CHANGELOG.md).
 
 So for example, when a new release "20XY.Z" is ready to go:
 
-1. Ensure the version has been updated in `pyproject.toml` and the changelog has
-   been updated in a PR that's been merged to `main`.
-2. Confirm in the "Actions" tab of the repo to ensure that the build and deploy
-   to TestPyPI went smoothly.
-3. Trigger a new GitHub release and PyPI version by pushing a tag:
+1. Merge a PR that updates the version in `pyproject.toml` and the changelog.
+2. Run `make release-check`. It starts the full CI matrix on `main`, macOS
+   included, waits for it, and prints `passed: tag <sha>`.
+3. If a configuration fails, fix it on a branch, check the branch with
+   `make release-check REF=<branch>`, merge it, and run step 2 again.
+4. Tag only the commit the check passed:
 
 ```{shell}
-git tag -a v20XY.Z -m "made less wrong"
+git tag -a v20XY.Z -m "made less wrong" <sha>
 git push origin v20XY.Z
 ```
+
+`release.yml` reruns the full matrix on the tag and publishes only if it
+passes. If that run fails, nothing has been published: delete the tag, fix,
+and tag again.
 
 ## Contributing
 

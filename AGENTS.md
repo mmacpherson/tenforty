@@ -67,6 +67,15 @@ Two traps worth knowing:
 - Editing a generated file without a matching patch function means the next
   regeneration silently reverts you. Change `ots/amalgamate.py`, then regenerate.
 
+## Releasing
+
+Only a release needs the full CI matrix to pass: pull requests and pushes to
+`main` skip macOS. Before tagging, run `make release-check` (the full matrix
+on `main`, macOS included); fix any failing configuration on a branch checked
+with `make release-check REF=<branch>`, merge it, and repeat. Tag only the
+commit the check passed. The runbook is in
+[docs/develop.md](docs/develop.md#runbook).
+
 ## Overview
 
 Python library for US federal and state tax computation. Two backends:
