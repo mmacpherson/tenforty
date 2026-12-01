@@ -1,4 +1,5 @@
 use crate::eval::EvalError;
+use crate::exact_limits::OperationSite;
 use crate::graph::{
     Bracket, ByStatus, FilingStatus, Graph, NodeId, Op, TableId, TaxTableQuantizeMode,
 };
@@ -53,6 +54,7 @@ pub(crate) enum LocalPartial<V = f64, P = V> {
 
 impl<S: Scalar> LocalPartial<S> {
     pub(crate) fn accumulate(self, node: NodeId, adjoint: &S, current: &S) -> Result<S, EvalError> {
+        let node = OperationSite::unmetered(node);
         match self {
             Self::Unit => current.add(adjoint, node),
             Self::NegativeUnit => current.sub(adjoint, node),
@@ -70,13 +72,13 @@ impl<S: Scalar> LocalPartial<S> {
 }
 
 pub(crate) trait BracketView<S> {
-    fn threshold(&self) -> &S;
+    fn threshold(&self) -> Option<&S>;
     fn rate(&self) -> &S;
 }
 
 impl BracketView<f64> for Bracket {
-    fn threshold(&self) -> &f64 {
-        &self.threshold
+    fn threshold(&self) -> Option<&f64> {
+        Some(&self.threshold)
     }
     fn rate(&self) -> &f64 {
         &self.rate
@@ -105,14 +107,14 @@ pub(crate) struct Context<'g, G = Graph> {
 trait Definition<S: Scalar> {
     fn value(
         self,
-        id: NodeId,
+        site: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<Value<S>, EvalError>;
 
     fn partials(
         self,
-        id: NodeId,
+        site: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mode: Mode,
         value: impl FnMut(NodeId) -> Value<S>,
@@ -121,14 +123,14 @@ trait Definition<S: Scalar> {
 
     fn boundary(
         self,
-        id: NodeId,
+        site: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         value: impl FnMut(NodeId) -> Value<S>,
     ) -> Result<Boundary, EvalError>;
 
     fn direction(
         self,
-        id: NodeId,
+        site: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -161,6 +163,7 @@ macro_rules! dispatch {
     };
 }
 
+#[cfg(test)]
 pub(crate) fn value(
     op: &Op,
     id: NodeId,
@@ -168,7 +171,16 @@ pub(crate) fn value(
     resolver: &mut impl ValueResolver,
 ) -> Result<Value, EvalError> {
     op.validate(id)?;
-    dispatch!(Op, op, value(id, context, resolver))
+    value_typed(op, OperationSite::unmetered(id), context, resolver)
+}
+
+pub(crate) fn value_typed<S: Scalar>(
+    op: &Op<S>,
+    site: OperationSite<'_>,
+    context: Context<'_, impl Tables<S>>,
+    resolver: &mut impl ValueResolver<S>,
+) -> Result<S, EvalError> {
+    dispatch!(Op, op, value(site, context, resolver))
 }
 
 pub(crate) fn partials(
@@ -182,11 +194,17 @@ pub(crate) fn partials(
     dispatch!(
         Op,
         op,
-        partials(id, context, mode, value, |id, partial| {
-            #[cfg(test)]
-            count_derivative_record();
-            emit(id, partial)
-        })
+        partials(
+            OperationSite::unmetered(id),
+            context,
+            mode,
+            value,
+            |id, partial| {
+                #[cfg(test)]
+                count_derivative_record();
+                emit(id, partial)
+            }
+        )
     )
 }
 
@@ -196,7 +214,11 @@ pub(crate) fn boundary(
     context: Context<'_>,
     value: impl FnMut(NodeId) -> Value,
 ) -> Result<Boundary, EvalError> {
-    dispatch!(Op, op, boundary(id, context, value))
+    dispatch!(
+        Op,
+        op,
+        boundary(OperationSite::unmetered(id), context, value)
+    )
 }
 
 pub(crate) fn direction(
@@ -206,7 +228,11 @@ pub(crate) fn direction(
     mode: Mode,
     resolver: &mut impl DirectionResolver,
 ) -> Result<Jet, EvalError> {
-    dispatch!(Op, op, direction(id, context, mode, resolver))
+    dispatch!(
+        Op,
+        op,
+        direction(OperationSite::unmetered(id), context, mode, resolver)
+    )
 }
 
 use Boundary::{ContinuousTie, Deferred, Jump, Smooth};
@@ -217,16 +243,16 @@ struct Source;
 impl<S: Scalar> Definition<S> for Source {
     fn value(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<Value<S>, EvalError> {
-        Ok(resolver.input(id))
+        Ok(resolver.input(id.node))
     }
 
     fn partials(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         _: impl FnMut(NodeId) -> Value<S>,
@@ -237,7 +263,7 @@ impl<S: Scalar> Definition<S> for Source {
 
     fn boundary(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: impl FnMut(NodeId) -> Value<S>,
     ) -> Result<Boundary, EvalError> {
@@ -246,12 +272,12 @@ impl<S: Scalar> Definition<S> for Source {
 
     fn direction(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         resolver: &mut impl DirectionResolver<S>,
     ) -> Result<Jet<S>, EvalError> {
-        Ok((resolver.input(id)?, Tangent(S::zero())))
+        Ok((resolver.input(id.node)?, Tangent(S::zero())))
     }
 }
 
@@ -260,7 +286,7 @@ struct Literal<'a, S>(&'a S);
 impl<S: Scalar> Definition<S> for Literal<'_, S> {
     fn value(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: &mut impl ValueResolver<S>,
     ) -> Result<Value<S>, EvalError> {
@@ -269,7 +295,7 @@ impl<S: Scalar> Definition<S> for Literal<'_, S> {
 
     fn partials(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         _: impl FnMut(NodeId) -> Value<S>,
@@ -280,7 +306,7 @@ impl<S: Scalar> Definition<S> for Literal<'_, S> {
 
     fn boundary(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: impl FnMut(NodeId) -> Value<S>,
     ) -> Result<Boundary, EvalError> {
@@ -289,7 +315,7 @@ impl<S: Scalar> Definition<S> for Literal<'_, S> {
 
     fn direction(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         _: &mut impl DirectionResolver<S>,
@@ -307,7 +333,7 @@ macro_rules! binary {
         impl<$scalar: Scalar> Definition<$scalar> for $name {
             fn value(
                 self,
-                id: NodeId,
+                id: OperationSite<'_>,
                 _: Context<'_, impl Tables<$scalar>>,
                 resolver: &mut impl ValueResolver<$scalar>,
             ) -> Result<Value<$scalar>, EvalError> {
@@ -318,14 +344,14 @@ macro_rules! binary {
 
             fn partials(
                 self,
-                _: NodeId,
+                id: OperationSite<'_>,
                 _: Context<'_, impl Tables<$scalar>>,
                 _: Mode,
                 mut value: impl FnMut(NodeId) -> Value<$scalar>,
                 mut emit: impl FnMut(NodeId, LocalPartial<$scalar>) -> Result<(), EvalError>,
             ) -> Result<(), EvalError> {
                 let (left, right) = (self.0, self.1);
-                if let Some((first, second)) = ($partials)((left, right), &mut value) {
+                if let Some((first, second)) = ($partials)(id, (left, right), &mut value)? {
                     emit(left, first)?;
                     emit(right, second)?;
                 }
@@ -334,7 +360,7 @@ macro_rules! binary {
 
             fn boundary(
                 self,
-                _: NodeId,
+                _: OperationSite<'_>,
                 _: Context<'_, impl Tables<$scalar>>,
                 _: impl FnMut(NodeId) -> Value<$scalar>,
             ) -> Result<Boundary, EvalError> {
@@ -343,7 +369,7 @@ macro_rules! binary {
 
             fn direction(
                 self,
-                id: NodeId,
+                id: OperationSite<'_>,
                 _: Context<'_, impl Tables<$scalar>>,
                 mode: Mode,
                 resolver: &mut impl DirectionResolver<$scalar>,
@@ -360,7 +386,7 @@ binary!(
     Add,
     S,
     |id, left: S, right| left.add(&right, id),
-    |_, _| Some((Unit, Unit)),
+    |_, _, _| Ok::<_, EvalError>(Some((Unit, Unit))),
     |id, (l, Tangent(dl)): Jet<S>, (r, Tangent(dr))| Ok((
         l.add(&r, id)?,
         Tangent(dl.add(&dr, id)?)
@@ -371,7 +397,7 @@ binary!(
     Sub,
     S,
     |id, left: S, right| left.sub(&right, id),
-    |_, _| Some((Unit, NegativeUnit)),
+    |_, _, _| Ok::<_, EvalError>(Some((Unit, NegativeUnit))),
     |id, (l, Tangent(dl)): Jet<S>, (r, Tangent(dr))| Ok((
         l.sub(&r, id)?,
         Tangent(dl.sub(&dr, id)?)
@@ -382,10 +408,10 @@ binary!(
     Mul,
     S,
     |id, left: S, right| left.mul(&right, id),
-    |(left, right), value: &mut dyn FnMut(NodeId) -> S| {
+    |_, (left, right), value: &mut dyn FnMut(NodeId) -> S| {
         let left = value(left);
         let right = value(right);
-        Some((Scale(Partial(right)), Scale(Partial(left))))
+        Ok::<_, EvalError>(Some((Scale(Partial(right)), Scale(Partial(left)))))
     },
     |id, (l, Tangent(dl)): Jet<S>, (r, Tangent(dr))| Ok((
         l.mul(&r, id)?,
@@ -397,10 +423,13 @@ binary!(
     Div,
     S,
     |id, left: S, right| divide(id, &left, &right),
-    |(left, right), value: &mut dyn FnMut(NodeId) -> S| {
+    |id, (left, right), value: &mut dyn FnMut(NodeId) -> S| {
         let left = value(left);
         let right = value(right);
-        (right != S::zero()).then(|| (Reciprocal(right.clone()), NegativeQuotient(left, right)))
+        Ok::<_, EvalError>(
+            (!right.eqv(&S::zero(), id)?)
+                .then(|| (Reciprocal(right.clone()), NegativeQuotient(left, right))),
+        )
     },
     |id, (l, Tangent(dl)): Jet<S>, (r, Tangent(dr))| Ok((
         divide(id, &l, &r)?,
@@ -415,11 +444,15 @@ binary!(
 struct Extremum<const MAX: bool>(NodeId, NodeId);
 
 impl<const MAX: bool> Extremum<MAX> {
-    fn choose_left<S: Scalar>(left: &S, right: &S) -> bool {
+    fn choose_left<S: Scalar>(
+        left: &S,
+        right: &S,
+        id: OperationSite<'_>,
+    ) -> Result<bool, EvalError> {
         if MAX {
-            left >= right
+            left.ge(right, id)
         } else {
-            left <= right
+            left.le(right, id)
         }
     }
 }
@@ -427,22 +460,22 @@ impl<const MAX: bool> Extremum<MAX> {
 impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
     fn value(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<Value<S>, EvalError> {
         let left = resolver.value(self.0)?;
         let right = resolver.value(self.1)?;
-        Ok(if MAX {
-            left.max_value(&right)
+        if MAX {
+            left.max_value(&right, id)
         } else {
-            left.min_value(&right)
-        })
+            left.min_value(&right, id)
+        }
     }
 
     fn partials(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         mut value: impl FnMut(NodeId) -> Value<S>,
@@ -451,7 +484,7 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
         let left = value(self.0);
         let right = value(self.1);
         emit(
-            if Self::choose_left(&left, &right) {
+            if Self::choose_left(&left, &right, id)? {
                 self.0
             } else {
                 self.1
@@ -463,11 +496,11 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
 
     fn boundary(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mut value: impl FnMut(NodeId) -> Value<S>,
     ) -> Result<Boundary, EvalError> {
-        Ok(if value(self.0) == value(self.1) {
+        Ok(if value(self.0).eqv(&value(self.1), id)? {
             ContinuousTie
         } else {
             Smooth
@@ -476,7 +509,7 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
 
     fn direction(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -485,10 +518,10 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
         let right = resolver.jet(self.1, mode)?;
         let (left_value, Tangent(left_tangent)) = &left;
         let (right_value, Tangent(right_tangent)) = &right;
-        let choose_left = if left_value == right_value {
-            Self::choose_left(left_tangent, right_tangent)
+        let choose_left = if left_value.eqv(right_value, id)? {
+            Self::choose_left(left_tangent, right_tangent, id)?
         } else {
-            Self::choose_left(left_value, right_value)
+            Self::choose_left(left_value, right_value, id)?
         };
         Ok(if choose_left { left } else { right })
     }
@@ -499,7 +532,7 @@ struct Neg(NodeId);
 impl<S: Scalar> Definition<S> for Neg {
     fn value(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<Value<S>, EvalError> {
@@ -508,7 +541,7 @@ impl<S: Scalar> Definition<S> for Neg {
 
     fn partials(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         _: impl FnMut(NodeId) -> Value<S>,
@@ -520,7 +553,7 @@ impl<S: Scalar> Definition<S> for Neg {
 
     fn boundary(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: impl FnMut(NodeId) -> Value<S>,
     ) -> Result<Boundary, EvalError> {
@@ -529,7 +562,7 @@ impl<S: Scalar> Definition<S> for Neg {
 
     fn direction(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -539,18 +572,22 @@ impl<S: Scalar> Definition<S> for Neg {
     }
 }
 
-fn lower_band<S: Scalar>(id: NodeId, position: &S, true_motion: &S) -> Result<S, EvalError> {
+fn lower_band<S: Scalar>(
+    id: OperationSite<'_>,
+    position: &S,
+    true_motion: &S,
+) -> Result<S, EvalError> {
     let band = position.floor(id)?;
-    if position == &band && true_motion < &S::zero() {
+    if position.eqv(&band, id)? && true_motion.lt(&S::zero(), id)? {
         band.sub(&S::one(), id)
     } else {
         Ok(band)
     }
 }
 
-fn band_boundary<S: Scalar>(id: NodeId, position: &S) -> Result<Boundary, EvalError> {
+fn band_boundary<S: Scalar>(id: OperationSite<'_>, position: &S) -> Result<Boundary, EvalError> {
     Ok(
-        if position.is_finite() && position == &position.floor(id)? {
+        if position.is_finite() && position.eqv(&position.floor(id)?, id)? {
             Jump
         } else {
             Smooth
@@ -563,7 +600,7 @@ struct Floor(NodeId);
 impl<S: Scalar> Definition<S> for Floor {
     fn value(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
@@ -572,7 +609,7 @@ impl<S: Scalar> Definition<S> for Floor {
 
     fn partials(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         _: impl FnMut(NodeId) -> S,
@@ -584,7 +621,7 @@ impl<S: Scalar> Definition<S> for Floor {
 
     fn boundary(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mut value: impl FnMut(NodeId) -> S,
     ) -> Result<Boundary, EvalError> {
@@ -593,7 +630,7 @@ impl<S: Scalar> Definition<S> for Floor {
 
     fn direction(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -612,7 +649,7 @@ struct Quantize<'a, S> {
 }
 
 impl<S: Scalar> Quantize<'_, S> {
-    fn position(&self, id: NodeId, arg: &S) -> Result<S, EvalError> {
+    fn position(&self, id: OperationSite<'_>, arg: &S) -> Result<S, EvalError> {
         let scaled = arg.quotient(self.step, id)?;
         match self.mode {
             TaxTableQuantizeMode::Floor => Ok(scaled),
@@ -620,11 +657,11 @@ impl<S: Scalar> Quantize<'_, S> {
         }
     }
 
-    fn band_value(&self, id: NodeId, band: &S) -> Result<S, EvalError> {
+    fn band_value(&self, id: OperationSite<'_>, band: &S) -> Result<S, EvalError> {
         self.step.mul(band, id)?.add(self.offset, id)
     }
 
-    fn quantize(&self, id: NodeId, arg: &S) -> Result<S, EvalError> {
+    fn quantize(&self, id: OperationSite<'_>, arg: &S) -> Result<S, EvalError> {
         self.band_value(id, &self.position(id, arg)?.floor(id)?)
     }
 }
@@ -636,14 +673,14 @@ pub fn tax_table_quantize(arg: f64, step: f64, offset: f64, mode: TaxTableQuanti
         offset: &offset,
         mode,
     }
-    .quantize(0, &arg)
+    .quantize(OperationSite::unmetered(0), &arg)
     .unwrap()
 }
 
 impl<S: Scalar> Definition<S> for Quantize<'_, S> {
     fn value(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
@@ -652,7 +689,7 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
 
     fn partials(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mode: Mode,
         _: impl FnMut(NodeId) -> S,
@@ -664,7 +701,7 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
 
     fn boundary(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mut value: impl FnMut(NodeId) -> S,
     ) -> Result<Boundary, EvalError> {
@@ -673,7 +710,7 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
 
     fn direction(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -688,7 +725,7 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
             TaxTableQuantizeMode::Round => position.clone(),
         };
         let band = directional_position.floor(id)?;
-        let limit = if directional_position == band && true_motion < S::zero() {
+        let limit = if directional_position.eqv(&band, id)? && true_motion.lt(&S::zero(), id)? {
             self.band_value(id, &band.sub(&S::one(), id)?)?
         } else {
             self.band_value(id, &position.floor(id)?)?
@@ -705,66 +742,82 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
 }
 
 fn progressive_tax<S: Scalar>(
-    id: NodeId,
+    id: OperationSite<'_>,
     brackets: &[impl BracketView<S>],
     income: &S,
 ) -> Result<S, EvalError> {
     let mut tax = S::zero();
     let mut prev_threshold = S::zero();
-    if income <= &S::zero() || brackets.is_empty() {
+    if income.le(&S::zero(), id)? || brackets.is_empty() {
         return Ok(tax);
     }
 
     for bracket in brackets {
-        if income <= bracket.threshold() {
+        let Some(threshold) = bracket.threshold() else {
+            return tax.add(
+                &income.sub(&prev_threshold, id)?.mul(bracket.rate(), id)?,
+                id,
+            );
+        };
+        if income.le(threshold, id)? {
             return tax.add(
                 &income.sub(&prev_threshold, id)?.mul(bracket.rate(), id)?,
                 id,
             );
         }
         tax = tax.add(
-            &bracket
-                .threshold()
+            &threshold
                 .sub(&prev_threshold, id)?
                 .mul(bracket.rate(), id)?,
             id,
         )?;
-        prev_threshold = bracket.threshold().clone();
+        prev_threshold = threshold.clone();
     }
 
     let last = brackets.last().unwrap();
-    tax.add(&income.sub(last.threshold(), id)?.mul(last.rate(), id)?, id)
+    tax.add(&income.sub(&prev_threshold, id)?.mul(last.rate(), id)?, id)
 }
 
 pub fn bracket_tax(brackets: &[Bracket], income: f64) -> f64 {
-    progressive_tax(0, brackets, &income).unwrap()
+    progressive_tax(OperationSite::unmetered(0), brackets, &income).unwrap()
 }
 
 /// None denotes the legacy reverse convention, with zero local slope at
 /// the origin and the lower rate at positive thresholds.
-fn bracket_rate<S: Scalar>(brackets: &[impl BracketView<S>], income: &S, motion: Option<&S>) -> S {
+fn bracket_rate<S: Scalar>(
+    id: OperationSite<'_>,
+    brackets: &[impl BracketView<S>],
+    income: &S,
+    motion: Option<&S>,
+) -> Result<S, EvalError> {
     let zero = S::zero();
-    let left_or_stationary = motion.is_none_or(|motion| motion <= &zero);
+    let left_or_stationary = match motion {
+        Some(motion) => motion.le(&zero, id)?,
+        None => true,
+    };
     let below_origin = if motion.is_none() {
-        income <= &zero
+        income.le(&zero, id)?
     } else {
-        income < &zero || (income == &zero && left_or_stationary)
+        income.lt(&zero, id)? || (income.eqv(&zero, id)? && left_or_stationary)
     };
     if below_origin {
-        return zero;
+        return Ok(zero);
     }
-    brackets
-        .iter()
-        .find(|bracket| {
-            income < bracket.threshold() || (income == bracket.threshold() && left_or_stationary)
-        })
-        .or_else(|| brackets.last())
-        .map(|bracket| bracket.rate().clone())
-        .unwrap_or(zero)
+    for bracket in brackets {
+        let Some(threshold) = bracket.threshold() else {
+            return Ok(bracket.rate().clone());
+        };
+        if income.lt(threshold, id)? || (income.eqv(threshold, id)? && left_or_stationary) {
+            return Ok(bracket.rate().clone());
+        }
+    }
+    Ok(brackets
+        .last()
+        .map_or(zero, |bracket| bracket.rate().clone()))
 }
 
 pub fn marginal_rate(brackets: &[Bracket], income: f64) -> f64 {
-    bracket_rate(brackets, &income, None)
+    bracket_rate(OperationSite::unmetered(0), brackets, &income, None).unwrap()
 }
 
 struct BracketTax<'a>(&'a TableId, NodeId);
@@ -772,7 +825,7 @@ struct BracketTax<'a>(&'a TableId, NodeId);
 impl<S: Scalar> Definition<S> for BracketTax<'_> {
     fn value(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
@@ -785,7 +838,7 @@ impl<S: Scalar> Definition<S> for BracketTax<'_> {
 
     fn partials(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         _: Mode,
         mut value: impl FnMut(NodeId) -> S,
@@ -794,7 +847,7 @@ impl<S: Scalar> Definition<S> for BracketTax<'_> {
         if let Some(brackets) = context.graph.brackets(context.status, self.0) {
             emit(
                 self.1,
-                Scale(Partial(bracket_rate(brackets, &value(self.1), None))),
+                Scale(Partial(bracket_rate(id, brackets, &value(self.1), None)?)),
             )?;
         }
         Ok(())
@@ -802,32 +855,29 @@ impl<S: Scalar> Definition<S> for BracketTax<'_> {
 
     fn boundary(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mut value: impl FnMut(NodeId) -> S,
     ) -> Result<Boundary, EvalError> {
         let income = value(self.1);
-        Ok(
-            if context
-                .graph
-                .brackets(context.status, self.0)
-                .is_some_and(|brackets| {
-                    income == S::zero()
-                        || brackets.iter().any(|bracket| {
-                            bracket.threshold().is_finite() && &income == bracket.threshold()
-                        })
-                })
-            {
-                ContinuousTie
-            } else {
-                Smooth
-            },
-        )
+        if let Some(brackets) = context.graph.brackets(context.status, self.0) {
+            if income.eqv(&S::zero(), id)? {
+                return Ok(ContinuousTie);
+            }
+            for bracket in brackets {
+                if let Some(threshold) = bracket.threshold() {
+                    if threshold.is_finite() && income.eqv(threshold, id)? {
+                        return Ok(ContinuousTie);
+                    }
+                }
+            }
+        }
+        Ok(Smooth)
     }
 
     fn direction(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -837,7 +887,7 @@ impl<S: Scalar> Definition<S> for BracketTax<'_> {
             .graph
             .brackets(context.status, self.0)
             .ok_or_else(|| EvalError::TableNotFound(self.0.clone()))?;
-        let rate = bracket_rate(brackets, &income, Some(&motion));
+        let rate = bracket_rate(id, brackets, &income, Some(&motion))?;
         Ok((
             progressive_tax(id, brackets, &income)?,
             Tangent(rate.mul(&motion, id)?),
@@ -845,33 +895,37 @@ impl<S: Scalar> Definition<S> for BracketTax<'_> {
     }
 }
 
-fn reduction<S: Scalar>(id: NodeId, threshold: &S, rate: &S, income: &S) -> Result<S, EvalError> {
+fn reduction<S: Scalar>(
+    id: OperationSite<'_>,
+    threshold: &S,
+    rate: &S,
+    income: &S,
+) -> Result<S, EvalError> {
     income.sub(threshold, id)?.mul(rate, id)
 }
 
 fn reduced_benefit<S: Scalar>(
-    id: NodeId,
+    id: OperationSite<'_>,
     base: &S,
     threshold: &S,
     rate: &S,
     income: &S,
 ) -> Result<S, EvalError> {
-    if income <= threshold {
+    if income.le(threshold, id)? {
         return Ok(base.clone());
     }
-    Ok(base
-        .sub(&reduction(id, threshold, rate, income)?, id)?
-        .max_value(&S::zero()))
+    base.sub(&reduction(id, threshold, rate, income)?, id)?
+        .max_value(&S::zero(), id)
 }
 
 fn phase_out_slope<S: Scalar>(
-    id: NodeId,
+    id: OperationSite<'_>,
     base: &S,
     threshold: &S,
     rate: &S,
     income: &S,
 ) -> Result<S, EvalError> {
-    if income <= threshold || reduction(id, threshold, rate, income)? >= *base {
+    if income.le(threshold, id)? || reduction(id, threshold, rate, income)?.ge(base, id)? {
         Ok(S::zero())
     } else {
         rate.neg(id)
@@ -879,11 +933,25 @@ fn phase_out_slope<S: Scalar>(
 }
 
 pub fn phase_out(base: f64, threshold: f64, rate: f64, income: f64) -> f64 {
-    reduced_benefit(0, &base, &threshold, &rate, &income).unwrap()
+    reduced_benefit(
+        OperationSite::unmetered(0),
+        &base,
+        &threshold,
+        &rate,
+        &income,
+    )
+    .unwrap()
 }
 
 pub fn phase_out_gradient(base: f64, threshold: f64, rate: f64, income: f64) -> f64 {
-    phase_out_slope(0, &base, &threshold, &rate, &income).unwrap()
+    phase_out_slope(
+        OperationSite::unmetered(0),
+        &base,
+        &threshold,
+        &rate,
+        &income,
+    )
+    .unwrap()
 }
 
 struct PhaseOut<'a, S> {
@@ -896,7 +964,7 @@ struct PhaseOut<'a, S> {
 impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
     fn value(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
@@ -912,7 +980,7 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
 
     fn partials(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         _: Mode,
         mut value: impl FnMut(NodeId) -> S,
@@ -934,16 +1002,16 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
 
     fn boundary(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mut value: impl FnMut(NodeId) -> S,
     ) -> Result<Boundary, EvalError> {
         let agi = value(self.agi);
         let threshold = self.threshold.get(context.status);
         Ok(
-            if &agi == threshold
-                || (self.rate != &S::zero()
-                    && agi == threshold.add(&self.base.quotient(self.rate, id)?, id)?)
+            if agi.eqv(threshold, id)?
+                || (!self.rate.eqv(&S::zero(), id)?
+                    && agi.eqv(&threshold.add(&self.base.quotient(self.rate, id)?, id)?, id)?)
             {
                 ContinuousTie
             } else {
@@ -954,7 +1022,7 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
 
     fn direction(
         self,
-        id: NodeId,
+        id: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -962,7 +1030,7 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
         let (income, Tangent(motion)) = resolver.jet(self.agi, mode)?;
         let threshold = self.threshold.get(context.status);
         let zero = S::zero();
-        if &income < threshold || (&income == threshold && motion <= zero) {
+        if income.lt(threshold, id)? || (income.eqv(threshold, id)? && motion.le(&zero, id)?) {
             return Ok((self.base.clone(), Tangent(zero)));
         }
         let remaining = self
@@ -970,11 +1038,11 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
             .sub(&reduction(id, threshold, self.rate, &income)?, id)?;
         let slope = self.rate.neg(id)?.mul(&motion, id)?;
         Ok((
-            remaining.max_value(&zero),
-            Tangent(if remaining < zero {
+            remaining.max_value(&zero, id)?,
+            Tangent(if remaining.lt(&zero, id)? {
                 zero
-            } else if remaining == zero {
-                slope.max_value(&zero)
+            } else if remaining.eqv(&zero, id)? {
+                slope.max_value(&zero, id)?
             } else {
                 slope
             }),
@@ -987,7 +1055,7 @@ struct Status<'a>(&'a ByStatus<NodeId>);
 impl<S: Scalar> Definition<S> for Status<'_> {
     fn value(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
@@ -996,7 +1064,7 @@ impl<S: Scalar> Definition<S> for Status<'_> {
 
     fn partials(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         _: Mode,
         _: impl FnMut(NodeId) -> S,
@@ -1008,7 +1076,7 @@ impl<S: Scalar> Definition<S> for Status<'_> {
 
     fn boundary(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: impl FnMut(NodeId) -> S,
     ) -> Result<Boundary, EvalError> {
@@ -1017,7 +1085,7 @@ impl<S: Scalar> Definition<S> for Status<'_> {
 
     fn direction(
         self,
-        _: NodeId,
+        _: OperationSite<'_>,
         context: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -1033,45 +1101,49 @@ struct IfPositive {
 }
 
 impl IfPositive {
-    fn selected<S: Scalar>(&self, condition: &S) -> NodeId {
-        if condition > &S::zero() {
+    fn selected<S: Scalar>(
+        &self,
+        condition: &S,
+        id: OperationSite<'_>,
+    ) -> Result<NodeId, EvalError> {
+        Ok(if condition.gt(&S::zero(), id)? {
             self.then
         } else {
             self.otherwise
-        }
+        })
     }
 }
 
 impl<S: Scalar> Definition<S> for IfPositive {
     fn value(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         resolver: &mut impl ValueResolver<S>,
     ) -> Result<S, EvalError> {
         let condition = resolver.value(self.condition)?;
-        resolver.value(self.selected(&condition))
+        resolver.value(self.selected(&condition, id)?)
     }
 
     fn partials(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         _: Mode,
         mut value: impl FnMut(NodeId) -> S,
         mut emit: impl FnMut(NodeId, LocalPartial<S>) -> Result<(), EvalError>,
     ) -> Result<(), EvalError> {
-        emit(self.selected(&value(self.condition)), Unit)?;
+        emit(self.selected(&value(self.condition), id)?, Unit)?;
         Ok(())
     }
 
     fn boundary(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mut value: impl FnMut(NodeId) -> S,
     ) -> Result<Boundary, EvalError> {
-        Ok(if value(self.condition) == S::zero() {
+        Ok(if value(self.condition).eqv(&S::zero(), id)? {
             Deferred(self.condition)
         } else {
             Smooth
@@ -1080,7 +1152,7 @@ impl<S: Scalar> Definition<S> for IfPositive {
 
     fn direction(
         self,
-        _: NodeId,
+        id: OperationSite<'_>,
         _: Context<'_, impl Tables<S>>,
         mode: Mode,
         resolver: &mut impl DirectionResolver<S>,
@@ -1088,13 +1160,17 @@ impl<S: Scalar> Definition<S> for IfPositive {
         let (_, Tangent(true_motion)) = resolver.jet(self.condition, Mode::True)?;
         let (condition, Tangent(motion)) = resolver.jet(self.condition, mode)?;
         let zero = S::zero();
-        if condition > zero || (condition == zero && true_motion > zero) {
+        if condition.gt(&zero, id)? || (condition.eqv(&zero, id)? && true_motion.gt(&zero, id)?) {
             return resolver.jet(self.then, mode);
         }
         let legal = resolver.jet(self.otherwise, mode)?;
-        if condition == zero && true_motion == zero && mode == Mode::Planning && motion > zero {
+        if condition.eqv(&zero, id)?
+            && true_motion.eqv(&zero, id)?
+            && mode == Mode::Planning
+            && motion.gt(&zero, id)?
+        {
             match resolver.probe(self.then, mode) {
-                Ok(candidate) if candidate.0 == legal.0 => return Ok(candidate),
+                Ok(candidate) if candidate.0.eqv(&legal.0, id)? => return Ok(candidate),
                 Err(error @ EvalError::ResourceLimit(_)) => return Err(error),
                 _ => {}
             }

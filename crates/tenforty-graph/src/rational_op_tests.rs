@@ -47,39 +47,39 @@ impl Scalar for Rational {
         Self(BigRational::new(1.into(), 2.into()))
     }
 
-    fn add(&self, other: &Self, id: NodeId) -> Result<Self, EvalError> {
-        Self::bounded(&self.0 + &other.0, id)
+    fn add(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
+        Self::bounded(&self.0 + &other.0, site.node)
     }
 
-    fn sub(&self, other: &Self, id: NodeId) -> Result<Self, EvalError> {
-        Self::bounded(&self.0 - &other.0, id)
+    fn sub(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
+        Self::bounded(&self.0 - &other.0, site.node)
     }
 
-    fn mul(&self, other: &Self, id: NodeId) -> Result<Self, EvalError> {
-        Self::bounded(&self.0 * &other.0, id)
+    fn mul(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
+        Self::bounded(&self.0 * &other.0, site.node)
     }
 
-    fn quotient(&self, other: &Self, id: NodeId) -> Result<Self, EvalError> {
+    fn quotient(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
         if other.0.is_zero() {
-            return Err(EvalError::DivisionByZero(id));
+            return Err(EvalError::DivisionByZero(site.node));
         }
-        Self::bounded(&self.0 / &other.0, id)
+        Self::bounded(&self.0 / &other.0, site.node)
     }
 
-    fn neg(&self, id: NodeId) -> Result<Self, EvalError> {
-        Self::bounded(-&self.0, id)
+    fn neg(&self, site: OperationSite<'_>) -> Result<Self, EvalError> {
+        Self::bounded(-&self.0, site.node)
     }
 
-    fn floor(&self, id: NodeId) -> Result<Self, EvalError> {
-        Self::bounded(self.0.floor(), id)
+    fn floor(&self, site: OperationSite<'_>) -> Result<Self, EvalError> {
+        Self::bounded(self.0.floor(), site.node)
     }
 
-    fn min_value(&self, other: &Self) -> Self {
-        self.min(other).clone()
-    }
-
-    fn max_value(&self, other: &Self) -> Self {
-        self.max(other).clone()
+    fn compare(
+        &self,
+        other: &Self,
+        _: OperationSite<'_>,
+    ) -> Result<Option<std::cmp::Ordering>, EvalError> {
+        Ok(Some(self.cmp(other)))
     }
 
     fn is_finite(&self) -> bool {
@@ -94,8 +94,8 @@ struct ExactBracket {
 }
 
 impl BracketView<Rational> for ExactBracket {
-    fn threshold(&self) -> &Rational {
-        &self.threshold
+    fn threshold(&self) -> Option<&Rational> {
+        Some(&self.threshold)
     }
 
     fn rate(&self) -> &Rational {
@@ -257,7 +257,7 @@ impl<'g> Interpreter<'g> {
                 ExactOp,
                 op,
                 partials(
-                    id,
+                    OperationSite::unmetered(id),
                     self.context(),
                     mode,
                     |child| self.values[&child].clone(),
@@ -282,7 +282,11 @@ impl ValueResolver<Rational> for Interpreter<'_> {
             return Err(EvalError::CycleDetected(vec![id.to_string()]));
         }
         let result = match self.graph.nodes.get(&id) {
-            Some(node) => dispatch!(ExactOp, &node.op, value(id, self.context(), self)),
+            Some(node) => dispatch!(
+                ExactOp,
+                &node.op,
+                value(OperationSite::unmetered(id), self.context(), self)
+            ),
             None => Err(EvalError::NodeNotFound(id)),
         };
         self.visiting.remove(&id);
@@ -307,14 +311,18 @@ impl DirectionResolver<Rational> for Interpreter<'_> {
             .nodes
             .get(&id)
             .ok_or(EvalError::NodeNotFound(id))?;
-        let result = dispatch!(ExactOp, &node.op, direction(id, self.context(), mode, self))
-            .and_then(|(value, Tangent(tangent))| {
-                let tangent = match self.seeds.get(&id) {
-                    Some(seed) => tangent.add(seed, id)?,
-                    None => tangent,
-                };
-                Ok((value, Tangent(tangent)))
-            });
+        let result = dispatch!(
+            ExactOp,
+            &node.op,
+            direction(OperationSite::unmetered(id), self.context(), mode, self)
+        )
+        .and_then(|(value, Tangent(tangent))| {
+            let tangent = match self.seeds.get(&id) {
+                Some(seed) => tangent.add(seed, OperationSite::unmetered(id))?,
+                None => tangent,
+            };
+            Ok((value, Tangent(tangent)))
+        });
         self.jets.insert((id, mode), result.clone());
         result
     }
@@ -363,9 +371,10 @@ fn shared_operation_corpus_matches_declared_exact_expectations() {
                 let Some(expected) = expected else { continue };
                 let adjoints = runtime.adjoints(output, mode).unwrap();
                 let sum = gradient.inputs.iter().fold(Rational::zero(), |sum, input| {
-                    adjoints
-                        .get(input)
-                        .map_or_else(|| sum.clone(), |partial| sum.add(partial, output).unwrap())
+                    adjoints.get(input).map_or_else(
+                        || sum.clone(),
+                        |partial| sum.add(partial, OperationSite::unmetered(output)).unwrap(),
+                    )
                 });
                 assert_eq!(
                     sum,
@@ -384,15 +393,21 @@ fn shared_operation_corpus_matches_declared_exact_expectations() {
                     .entry(seed.input)
                     .or_insert_with(Rational::zero);
                 *accumulated = accumulated
-                    .add(&Rational::from_wire(&seed.delta), seed.input)
+                    .add(
+                        &Rational::from_wire(&seed.delta),
+                        OperationSite::unmetered(seed.input),
+                    )
                     .unwrap();
             }
             let op = &graph.nodes[&output].op;
             let boundary = dispatch!(
                 ExactOp,
                 op,
-                boundary(output, runtime.context(), |child| runtime.values[&child]
-                    .clone())
+                boundary(
+                    OperationSite::unmetered(output),
+                    runtime.context(),
+                    |child| runtime.values[&child].clone()
+                )
             )
             .unwrap();
             match direction.classification {

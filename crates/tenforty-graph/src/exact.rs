@@ -40,7 +40,7 @@ fn old_format<E: de::Error>(found: impl fmt::Display) -> E {
     ))
 }
 
-fn is_signed_integer(text: &str) -> bool {
+pub(crate) fn is_signed_integer(text: &str) -> bool {
     let digits = text.strip_prefix('-').unwrap_or(text);
     !digits.is_empty()
         && digits.bytes().all(|b| b.is_ascii_digit())
@@ -48,7 +48,7 @@ fn is_signed_integer(text: &str) -> bool {
         && text != "-0"
 }
 
-fn is_positive_integer(text: &str) -> bool {
+pub(crate) fn is_positive_integer(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit()) && !text.starts_with('0')
 }
 
@@ -91,28 +91,35 @@ pub fn f64_to_scalar(value: f64) -> Result<(String, String), String> {
     Ok((ratio.numer().to_string(), ratio.denom().to_string()))
 }
 
-struct ScalarVisitor;
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RatioText {
+    pub n: String,
+    pub d: String,
+}
 
-impl<'de> Visitor<'de> for ScalarVisitor {
-    type Value = f64;
+struct RatioVisitor;
+
+impl<'de> Visitor<'de> for RatioVisitor {
+    type Value = RatioText;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
         formatter.write_str(EXPECTING)
     }
 
-    fn visit_f64<E: de::Error>(self, value: f64) -> Result<f64, E> {
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<RatioText, E> {
         Err(old_format(value))
     }
 
-    fn visit_i64<E: de::Error>(self, value: i64) -> Result<f64, E> {
+    fn visit_i64<E: de::Error>(self, value: i64) -> Result<RatioText, E> {
         Err(old_format(value))
     }
 
-    fn visit_u64<E: de::Error>(self, value: u64) -> Result<f64, E> {
+    fn visit_u64<E: de::Error>(self, value: u64) -> Result<RatioText, E> {
         Err(old_format(value))
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<f64, A::Error> {
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<RatioText, A::Error> {
         let mut n: Option<String> = None;
         let mut d: Option<String> = None;
         while let Some(key) = map.next_key::<String>()? {
@@ -132,7 +139,7 @@ impl<'de> Visitor<'de> for ScalarVisitor {
         }
         let n = n.ok_or_else(|| de::Error::missing_field("n"))?;
         let d = d.ok_or_else(|| de::Error::missing_field("d"))?;
-        scalar_to_f64(&n, &d).map_err(de::Error::custom)
+        Ok(RatioText { n, d })
     }
 }
 
@@ -144,16 +151,104 @@ fn serialize_scalar<S: Serializer>(value: f64, serializer: S) -> Result<S::Ok, S
     map.end()
 }
 
-/// `#[serde(with = "crate::exact::scalar")]` for an f64 graph value.
+pub trait ScalarEncode {
+    fn write_scalar<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait ScalarDecode: Sized {
+    fn read_scalar<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error>;
+}
+
+impl ScalarEncode for RatioText {
+    fn write_scalar<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serde::Serialize::serialize(self, serializer)
+    }
+}
+
+impl ScalarDecode for RatioText {
+    fn read_scalar<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(RatioVisitor)
+    }
+}
+
+impl ScalarEncode for f64 {
+    fn write_scalar<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serialize_scalar(*self, serializer)
+    }
+}
+
+impl ScalarDecode for f64 {
+    fn read_scalar<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let RatioText { n, d } = RatioText::read_scalar(deserializer)?;
+        scalar_to_f64(&n, &d).map_err(de::Error::custom)
+    }
+}
+
 pub mod scalar {
     use super::*;
 
-    pub fn serialize<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
-        serialize_scalar(*value, serializer)
+    pub fn serialize<T: ScalarEncode, S: Serializer>(
+        value: &T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        value.write_scalar(serializer)
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
-        deserializer.deserialize_any(ScalarVisitor)
+    pub fn deserialize<'de, T: ScalarDecode, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<T, D::Error> {
+        T::read_scalar(deserializer)
+    }
+}
+
+pub trait ThresholdEncode {
+    fn write_threshold<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait ThresholdDecode: Sized {
+    fn read_threshold<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error>;
+}
+
+struct OptionalScalar<T>(T);
+
+impl<T: ScalarEncode> serde::Serialize for OptionalScalar<&T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.write_scalar(serializer)
+    }
+}
+
+impl<'de, T: ScalarDecode> serde::Deserialize<'de> for OptionalScalar<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        T::read_scalar(deserializer).map(Self)
+    }
+}
+
+impl<T: ScalarEncode> ThresholdEncode for Option<T> {
+    fn write_threshold<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serde::Serialize::serialize(&self.as_ref().map(OptionalScalar), serializer)
+    }
+}
+
+impl<T: ScalarDecode> ThresholdDecode for Option<T> {
+    fn read_threshold<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        serde::Deserialize::deserialize(deserializer)
+            .map(|value: Option<OptionalScalar<T>>| value.map(|value| value.0))
+    }
+}
+
+impl ThresholdEncode for f64 {
+    fn write_threshold<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if *self == f64::INFINITY {
+            serializer.serialize_unit()
+        } else {
+            self.write_scalar(serializer)
+        }
+    }
+}
+
+impl ThresholdDecode for f64 {
+    fn read_threshold<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Option::<f64>::read_threshold(deserializer).map(|value| value.unwrap_or(f64::INFINITY))
     }
 }
 
@@ -162,53 +257,17 @@ pub mod scalar {
 pub mod threshold {
     use super::*;
 
-    struct ThresholdVisitor;
-
-    impl<'de> Visitor<'de> for ThresholdVisitor {
-        type Value = f64;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-            write!(
-                formatter,
-                "{EXPECTING}, or null for the unbounded top bracket"
-            )
-        }
-
-        fn visit_unit<E: de::Error>(self) -> Result<f64, E> {
-            Ok(f64::INFINITY)
-        }
-
-        fn visit_none<E: de::Error>(self) -> Result<f64, E> {
-            Ok(f64::INFINITY)
-        }
-
-        fn visit_f64<E: de::Error>(self, value: f64) -> Result<f64, E> {
-            Err(old_format(value))
-        }
-
-        fn visit_i64<E: de::Error>(self, value: i64) -> Result<f64, E> {
-            Err(old_format(value))
-        }
-
-        fn visit_u64<E: de::Error>(self, value: u64) -> Result<f64, E> {
-            Err(old_format(value))
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<f64, A::Error> {
-            ScalarVisitor.visit_map(map)
-        }
+    pub fn serialize<T: ThresholdEncode, S: Serializer>(
+        value: &T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        value.write_threshold(serializer)
     }
 
-    pub fn serialize<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
-        if *value == f64::INFINITY {
-            serializer.serialize_unit()
-        } else {
-            serialize_scalar(*value, serializer)
-        }
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
-        deserializer.deserialize_any(ThresholdVisitor)
+    pub fn deserialize<'de, T: ThresholdDecode, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<T, D::Error> {
+        T::read_threshold(deserializer)
     }
 }
 
@@ -218,38 +277,47 @@ pub mod by_status {
     use serde::{Deserialize, Serialize};
 
     #[derive(Serialize, Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Exact {
+    #[serde(
+        deny_unknown_fields,
+        bound(serialize = "T: ScalarEncode", deserialize = "T: ScalarDecode")
+    )]
+    struct StatusScalars<T> {
         #[serde(with = "super::scalar")]
-        single: f64,
+        single: T,
         #[serde(with = "super::scalar")]
-        married_joint: f64,
+        married_joint: T,
         #[serde(with = "super::scalar")]
-        married_separate: f64,
+        married_separate: T,
         #[serde(with = "super::scalar")]
-        head_of_household: f64,
+        head_of_household: T,
         #[serde(with = "super::scalar")]
-        qualifying_widow: f64,
+        qualifying_widow: T,
     }
 
-    pub fn serialize<S: Serializer>(
-        value: &ByStatus<f64>,
+    impl<T: ScalarEncode> ScalarEncode for &T {
+        fn write_scalar<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            (*self).write_scalar(serializer)
+        }
+    }
+
+    pub fn serialize<T: ScalarEncode, S: Serializer>(
+        value: &ByStatus<T>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        Exact {
-            single: value.single,
-            married_joint: value.married_joint,
-            married_separate: value.married_separate,
-            head_of_household: value.head_of_household,
-            qualifying_widow: value.qualifying_widow,
+        StatusScalars {
+            single: &value.single,
+            married_joint: &value.married_joint,
+            married_separate: &value.married_separate,
+            head_of_household: &value.head_of_household,
+            qualifying_widow: &value.qualifying_widow,
         }
         .serialize(serializer)
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(
+    pub fn deserialize<'de, T: ScalarDecode, D: Deserializer<'de>>(
         deserializer: D,
-    ) -> Result<ByStatus<f64>, D::Error> {
-        let exact = Exact::deserialize(deserializer)?;
+    ) -> Result<ByStatus<T>, D::Error> {
+        let exact = StatusScalars::deserialize(deserializer)?;
         Ok(ByStatus {
             single: exact.single,
             married_joint: exact.married_joint,
