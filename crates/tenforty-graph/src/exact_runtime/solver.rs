@@ -16,7 +16,7 @@ mod protocol;
 #[cfg(feature = "natural-solve-qa")]
 mod qa;
 #[cfg(feature = "natural-solve-qa")]
-pub(crate) use qa::run_federal;
+pub(crate) use qa::{run_federal, run_ms_prepared};
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
