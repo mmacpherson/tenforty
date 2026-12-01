@@ -1,0 +1,176 @@
+use crate::exact::{RatioText, SCHEMA_VERSION};
+use crate::exact_limits::{ExactLimits, WorkMeter};
+use crate::exact_number::{Exact, NumberError};
+use crate::graph::{Bracket, BracketTable, FilingStatus, Graph, Invariant, Node, NodeId, Op};
+use std::collections::HashMap;
+
+pub(crate) type ExactGraphData = Graph<Exact, Option<Exact>>;
+
+#[derive(Debug)]
+pub(crate) struct ExactGraph {
+    pub data: ExactGraphData,
+    pub limits: ExactLimits,
+}
+type WireGraph = Graph<RatioText, Option<RatioText>>;
+
+#[derive(Debug)]
+pub(crate) struct LoadError {
+    pub kind: &'static str,
+    pub node: Option<NodeId>,
+    pub name: Option<String>,
+    pub status: Option<FilingStatus>,
+    pub bracket: Option<usize>,
+    pub field: Option<&'static str>,
+}
+
+impl LoadError {
+    fn new(kind: &'static str) -> Self {
+        Self {
+            kind,
+            node: None,
+            name: None,
+            status: None,
+            bracket: None,
+            field: None,
+        }
+    }
+}
+
+fn kind(error: NumberError) -> &'static str {
+    match error {
+        NumberError::Invalid => "invalid_scalar",
+        NumberError::Limit => "resource_limit",
+    }
+}
+
+impl ExactGraph {
+    pub fn load(json: &str, limits: ExactLimits) -> Result<Self, LoadError> {
+        if !limits.valid() {
+            return Err(LoadError::new("invalid_limits"));
+        }
+        if json.len() > limits.graph_bytes {
+            return Err(LoadError::new("resource_limit"));
+        }
+        let raw: WireGraph = serde_json::from_str(json).map_err(|error| {
+            let error = error.to_string();
+            let mut result = LoadError::new("invalid_json");
+            if let Some((_, variant)) = error.split_once("unknown variant `") {
+                result.kind = "unknown_variant";
+                result.name = variant.split('`').next().map(str::to_owned);
+            }
+            result
+        })?;
+        if raw.meta.as_ref().and_then(|meta| meta.schema_version) != Some(SCHEMA_VERSION) {
+            return Err(LoadError::new("schema_version"));
+        }
+        let meter = WorkMeter::new(limits, limits.load_work);
+        let mut raw_nodes: Vec<_> = raw.nodes.into_iter().collect();
+        raw_nodes.sort_unstable_by_key(|(id, _)| *id);
+        let nodes = raw_nodes
+            .into_iter()
+            .map(|(id, node)| {
+                let op = node.op.map_scalars(|field, value| {
+                    Exact::from_ratio(&value, &meter).map_err(|error| LoadError {
+                        node: Some(id),
+                        field: Some(field),
+                        ..LoadError::new(kind(error))
+                    })
+                })?;
+                if let Op::TaxTableQuantize { step, .. } = &op {
+                    if !step.valid_quantizer_step() {
+                        return Err(LoadError {
+                            node: Some(id),
+                            ..LoadError::new("invalid_quantizer")
+                        });
+                    }
+                }
+                Ok((
+                    id,
+                    Node {
+                        id: node.id,
+                        name: node.name,
+                        op,
+                    },
+                ))
+            })
+            .collect::<Result<HashMap<_, _>, _>>()?;
+        let mut raw_tables: Vec<_> = raw.tables.into_iter().collect();
+        raw_tables.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+        let tables = raw_tables
+            .into_iter()
+            .map(|(name, table)| {
+                let brackets = table.brackets.try_map(|status, rows| {
+                    let count = rows.len();
+                    rows.into_iter()
+                        .enumerate()
+                        .map(|(bracket, row)| {
+                            let context = |kind, field| LoadError {
+                                name: Some(name.clone()),
+                                status: Some(status),
+                                bracket: Some(bracket),
+                                field: Some(field),
+                                ..LoadError::new(kind)
+                            };
+                            let scalar = |field, value| {
+                                Exact::from_ratio(&value, &meter)
+                                    .map_err(|error| context(kind(error), field))
+                            };
+                            if row.threshold.is_none() && bracket + 1 != count {
+                                return Err(context("invalid_threshold", "threshold"));
+                            }
+                            Ok(Bracket {
+                                threshold: row
+                                    .threshold
+                                    .map(|threshold| scalar("threshold", threshold))
+                                    .transpose()?,
+                                rate: scalar("rate", row.rate)?,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, LoadError>>()
+                })?;
+                Ok((name, BracketTable { brackets }))
+            })
+            .collect::<Result<HashMap<_, _>, LoadError>>()?;
+        let invariants = raw
+            .invariants
+            .into_iter()
+            .map(|invariant| {
+                Ok(match invariant {
+                    Invariant::Monotonic { input, output } => {
+                        Invariant::Monotonic { input, output }
+                    }
+                    Invariant::Ordering { table, field } => Invariant::Ordering { table, field },
+                    Invariant::Bounds { node, min, max } => {
+                        let scalar = |field, value| {
+                            Exact::from_ratio(&value, &meter).map_err(|error| LoadError {
+                                name: Some(node.clone()),
+                                field: Some(field),
+                                ..LoadError::new(kind(error))
+                            })
+                        };
+                        let min = scalar("min", min)?;
+                        let max = scalar("max", max)?;
+                        Invariant::Bounds { node, min, max }
+                    }
+                })
+            })
+            .collect::<Result<_, LoadError>>()?;
+
+        Ok(Self {
+            limits,
+            data: Graph {
+                meta: raw.meta,
+                imports: raw.imports,
+                nodes,
+                tables,
+                inputs: raw.inputs,
+                outputs: raw.outputs,
+                invariants,
+            },
+        })
+    }
+
+    pub fn encode(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(&self.data)
+    }
+}

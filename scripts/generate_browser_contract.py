@@ -21,6 +21,7 @@ from tenforty.backends.graph import (
     GraphBackend,
     _state_output_node,
 )
+from tenforty.form_manifest import jurisdiction_form, limitation_reasons
 from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
 from tenforty.mappings import (
     NATURAL_TO_NODES,
@@ -41,26 +42,10 @@ BROWSER_STATUSES = {
 }
 PROBE_AMOUNT = 1_000.0
 
-_MS_SPOUSE_INCOME = (
-    "Mississippi joint and widow(er) returns need each spouse's income, which "
-    "this calculator doesn't collect yet. Single works; the Python library "
-    "supports these returns with state facts."
-)
-BROWSER_REFUSAL_MESSAGES = {
-    ("MS", "married_joint"): _MS_SPOUSE_INCOME,
-    ("MS", "qualifying_widow"): _MS_SPOUSE_INCOME,
-    ("MS", "head_of_household"): (
-        "Mississippi head-of-household returns need a dependent, which this "
-        "calculator doesn't collect yet. Single works; the Python library "
-        "supports these returns with num_dependents."
-    ),
-}
-"""User-facing text for a refused browser return; Python's message is the detail."""
 
-
-def _browser_message(state: str | None, status: str) -> str:
-    if (state, status) in BROWSER_REFUSAL_MESSAGES:
-        return BROWSER_REFUSAL_MESSAGES[(state, status)]
+def _browser_message(state: str | None, refusal: UnsupportedReturnError) -> str:
+    if refusal.code == "limited_output":
+        return str(refusal)
     where = STATE_NAMES.get(state, "These") if state else "Federal"
     return (
         f"{where} returns with this filing status need information this "
@@ -510,11 +495,16 @@ def _graph_inventory(year: int) -> tuple[set[str], set[str], dict[str, object]]:
     metadata = {
         **graph["meta"],
         "sha256": hashlib.sha256(graph_bytes).hexdigest(),
+        "manifest_sha256": hashlib.sha256(
+            graph_path.with_suffix(".manifest.json").read_bytes()
+        ).hexdigest(),
     }
     return input_names, output_names, metadata
 
 
-def _python_refusal(year: int, state: str | None, status: str, **inputs) -> str | None:
+def _python_refusal(
+    year: int, state: str | None, status: str, **inputs
+) -> UnsupportedReturnError | None:
     """Return Python's refusal message for this graph return, or None.
 
     The browser runs the raw graph, which skips the Python-side rules: required
@@ -535,7 +525,7 @@ def _python_refusal(year: int, state: str | None, status: str, **inputs) -> str 
                 **inputs,
             )
         except (UnsupportedInputError, UnsupportedReturnError) as refusal:
-            return str(refusal)
+            return refusal
     return None
 
 
@@ -548,9 +538,9 @@ def _refusals(
     probed.
     """
     statuses = {
-        status: {"message": _browser_message(state, status), "detail": detail}
+        status: {"message": _browser_message(state, refusal), "detail": str(refusal)}
         for status in BROWSER_STATUSES
-        if (detail := _python_refusal(year, state, status)) is not None
+        if (refusal := _python_refusal(year, state, status)) is not None
     }
     probe_status = next((s for s in BROWSER_STATUSES if s not in statuses), None)
     if probe_status is None:
@@ -613,8 +603,24 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
             input_names, output_names, _meta = inventories[year]
             mapped_inputs = {}
             unsupported_inputs = []
+            declared = jurisdiction_form(year, state_code)
+            allowed_nodes = (
+                None
+                if declared is None
+                else {
+                    fact["node"]
+                    for fact in declared["facts"]
+                    if fact["kind"] == "bound" and "Browser" in fact["surfaces"]
+                }
+            )
             for natural, node in state_natural_to_node(state, year).items():
+                if allowed_nodes is not None and node not in allowed_nodes:
+                    continue
                 if natural not in INPUTS:
+                    if allowed_nodes is not None:
+                        raise ValueError(
+                            f"{year}/{state_code} browser fact has no input field: {natural}"
+                        )
                     continue
                 if node not in input_names:
                     raise ValueError(
@@ -640,6 +646,25 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
                 set(unsupported_inputs) | set(refused_inputs)
             )
             jurisdiction["refused_statuses"][str(year)] = refused_statuses
+            limits_by_status = {
+                status: limits
+                for status, filing_status in BROWSER_STATUSES.items()
+                if (
+                    limits := {
+                        output: list(reasons)
+                        for output in mapped_outputs
+                        if (
+                            reasons := limitation_reasons(
+                                year, state_code, filing_status.value, "Browser", output
+                            )
+                        )
+                    }
+                )
+            }
+            if limits_by_status:
+                jurisdiction.setdefault("limited_outputs", {})[str(year)] = (
+                    limits_by_status
+                )
 
         jurisdictions[state_code] = jurisdiction
 
@@ -705,6 +730,7 @@ def build_contract() -> dict[str, object]:
         "supported_years": list(years),
         "graph": {
             "path_template": "forms/us_tax_graph_{year}.json",
+            "manifest_path_template": "forms/us_tax_graph_{year}.manifest.json",
             "engine": "Haskell tax specification compiled to a resolved JSON graph and evaluated by the Rust WebAssembly runtime",
             "metadata": {str(year): inventories[year][2] for year in years},
         },

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import (
     BaseModel,
@@ -30,9 +30,12 @@ from pydantic import (
     Field,
     FiniteFloat,
     TypeAdapter,
+    create_model,
     field_validator,
 )
 
+from .form_declarations_generated import DECLARATIONS_BY_YEAR
+from .form_manifest import jurisdiction_form
 from .graph_scope import graph_state_in_scope
 from .models import (
     Assumption,
@@ -107,66 +110,73 @@ class OH(StateFacts):
     )
 
 
-MS_COLUMN_AGI = (
-    "Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 "
-    "line-66 column, before deductions and exemptions, for a full-year joint "
-    "or combined return. Finite signed whole dollars; explicit 0 is supplied, "
-    "None is missing. Both taxpayer and spouse AGIs are required and used "
-    "exactly. Neither column is inferred from household rounding. The sum is "
-    "validated against the household entries within their source-derived "
-    "per-entry rounding bound. The computation chooses the exact minimum "
-    "lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). "
-    "No default or assumption is used."
-)
-MS_TAXPAYER_AGI = "Taxpayer Column A. " + MS_COLUMN_AGI
-MS_SPOUSE_AGI = "Spouse Column B. " + MS_COLUMN_AGI
-MS_SPOUSE_AGI_SOURCE = (
-    "Mississippi Form 80-105 page 2 and Form 80-100 instructions pp. 5-7, "
-    "2024 and 2025; docs/validation/derivations/ms-pr447-review-independent.md"
-)
-MS_HEAD_OF_FAMILY = (
-    "For federal Head_of_House or qualifying surviving spouse (Widow(er)), True asserts all "
-    "Mississippi Head of Family conditions: maintaining the household and an "
-    "actual federally qualifying dependent residing there for the required "
-    "year. True selects MS Head of Family and requires num_dependents >= 1. "
-    "False computes MS Single amounts; it does not certify lawful Single "
-    "status. Still-married federal HoH filers may need an MS married return "
-    "and prepared state handling instead. MS married HoF requires living "
-    "apart from the spouse all year, not only the federal last-six-month test. "
-    "Head_of_House has the documented "
-    "resident-dependent baseline True when this fact is absent; a parent "
-    "living elsewhere is a special circumstance supplied as False. No "
-    "assumption is recorded for that baseline. Federal QSS or a positive dependent "
-    "count alone never establishes QSS qualification. None is missing and "
-    "refused for QSS. No dependent is synthesized."
-)
+if TYPE_CHECKING:
+    from .state_facts_generated import MS as MS
 
 
-class MS(StateFacts):
-    """Facts for the Mississippi full-year resident Form 80-105."""
+def _declared_state_facts() -> dict[tuple[str, str], list[tuple[int, dict]]]:
+    fields: dict[tuple[str, str], list[tuple[int, dict]]] = {}
+    for year, declaration in sorted(DECLARATIONS_BY_YEAR.items()):
+        for state, form in declaration["forms"].items():
+            for fact in form["state_facts"]:
+                fields.setdefault((state, fact["field"]), []).append((year, fact))
+    return fields
 
-    state: ClassVar[str] = "MS"
 
-    taxpayer_adjusted_gross_income: FiniteFloat | None = Field(
-        default=None, multiple_of=1, description=MS_TAXPAYER_AGI
+_DECLARED_FACTS = _declared_state_facts()
+_VALUE_TYPES = {
+    "Dollars": ("number", FiniteFloat),
+    "Count": ("integer", int),
+    "Bool": ("boolean", bool),
+}
+
+
+def _whole_dollar_entry(value: float | None) -> float | None:
+    if value is not None and not value.is_integer():
+        raise ValueError("AGI inputs must be whole dollars")
+    return value
+
+
+def _fact_model(state: str, facts: dict[str, dict]) -> type[StateFacts]:
+    fields = {}
+    whole = []
+    for name, fact in facts.items():
+        _, annotation = _VALUE_TYPES[fact["unit"]]
+        constraints = {}
+        if fact["whole_dollars"]:
+            constraints["multiple_of"] = 1
+            whole.append(name)
+        if fact["unit"] == "Count":
+            constraints["ge"] = 0
+        fields[name] = (
+            annotation | None,
+            Field(default=None, description=fact["description"], **constraints),
+        )
+    validators = (
+        {"_require_whole_dollars": field_validator(*whole)(_whole_dollar_entry)}
+        if whole
+        else {}
     )
-    spouse_adjusted_gross_income: FiniteFloat | None = Field(
-        default=None, multiple_of=1, description=MS_SPOUSE_AGI
+    model = create_model(
+        state,
+        __base__=StateFacts,
+        __module__=__name__,
+        __validators__=validators,
+        **fields,
     )
-    head_of_family_eligible: bool | None = Field(
-        default=None, description=MS_HEAD_OF_FAMILY
-    )
-
-    @field_validator("taxpayer_adjusted_gross_income", "spouse_adjusted_gross_income")
-    @classmethod
-    def require_whole_dollar_entry(cls, value: float | None) -> float | None:
-        """Require actual rounded line-13 amounts without a float tolerance."""
-        if value is not None and not value.is_integer():
-            raise ValueError("MS line-13 AGIs must be whole dollars")
-        return value
+    model.state = state
+    return model
 
 
-MODELS: dict[str, type[StateFacts]] = {"MS": MS, "OH": OH}
+def _generated_models() -> dict[str, type[StateFacts]]:
+    by_state: dict[str, dict[str, dict]] = {}
+    for (state, name), rows in _DECLARED_FACTS.items():
+        by_state.setdefault(state, {})[name] = rows[-1][1]
+    return {state: _fact_model(state, facts) for state, facts in by_state.items()}
+
+
+MODELS: dict[str, type[StateFacts]] = {"OH": OH} | _generated_models()
+globals().update(MODELS)
 
 
 @dataclass(frozen=True)
@@ -217,48 +227,49 @@ class FactDescriptor:
         return tuple(e for e, _ in self.supported_values if self.computes(e, value))
 
 
+def _manifest_descriptor(
+    state: str, name: str, rows: list[tuple[int, dict]]
+) -> FactDescriptor:
+    fact = rows[-1][1]
+    policies = fact["policies"]
+    statuses = tuple(
+        dict.fromkeys(policy["status"] for _, row in rows for policy in row["policies"])
+    )
+    required = tuple(
+        policy["status"] for policy in policies if policy["absence"] == "required"
+    )
+    constraints = ()
+    if fact["unit"] == "Dollars":
+        constraints = (("finite", True),)
+        if fact["whole_dollars"]:
+            constraints += (("multiple_of", 1),)
+    elif fact["unit"] == "Count":
+        constraints = (("ge", 0),)
+    return FactDescriptor(
+        state=state,
+        name=name,
+        value_type=_VALUE_TYPES[fact["unit"]][0],
+        constraints=constraints,
+        statuses=statuses,
+        years=tuple(year for year, _ in rows),
+        convention=None,
+        honoured_by=("graph",),
+        required_by=("graph",) if required else (),
+        description=fact["description"],
+        source=fact["source"],
+        required_statuses=None if required == statuses else required,
+        baselines=tuple(
+            (policy["status"], policy["value"])
+            for policy in policies
+            if policy["absence"] == "silent_baseline"
+        ),
+    )
+
+
 _DESCRIPTORS: tuple[FactDescriptor, ...] = (
-    FactDescriptor(
-        state="MS",
-        name="taxpayer_adjusted_gross_income",
-        value_type="number",
-        constraints=(("finite", True), ("multiple_of", 1)),
-        statuses=("Married/Joint",),
-        years=(2024, 2025),
-        convention=None,
-        honoured_by=("graph",),
-        required_by=("graph",),
-        description=MS_TAXPAYER_AGI,
-        source=MS_SPOUSE_AGI_SOURCE,
-    ),
-    FactDescriptor(
-        state="MS",
-        name="head_of_family_eligible",
-        value_type="boolean",
-        constraints=(),
-        statuses=("Head_of_House", "Widow(er)"),
-        required_statuses=("Widow(er)",),
-        baselines=(("Head_of_House", True),),
-        years=(2024, 2025),
-        convention=None,
-        honoured_by=("graph",),
-        required_by=("graph",),
-        description=MS_HEAD_OF_FAMILY,
-        source="MS Form 80-100 pp. 5-6; IRS QSS condition 2; "
-        "docs/validation/derivations/ms-pr447-review-independent.md",
-    ),
-    FactDescriptor(
-        state="MS",
-        name="spouse_adjusted_gross_income",
-        value_type="number",
-        constraints=(("finite", True), ("multiple_of", 1)),
-        statuses=("Married/Joint",),
-        years=(2024, 2025),
-        convention=None,
-        honoured_by=("graph",),
-        required_by=("graph",),
-        description=MS_SPOUSE_AGI,
-        source=MS_SPOUSE_AGI_SOURCE,
+    *(
+        _manifest_descriptor(state, name, rows)
+        for (state, name), rows in _DECLARED_FACTS.items()
     ),
     FactDescriptor(
         state="OH",
@@ -291,7 +302,7 @@ def wired_fact_lowerings() -> dict[
     return {
         key: (FACT_LOWERING_VALUES.get(key), FACT_LOWERING_PENDING.get(key))
         for key in FACT_LOWERINGS
-    }
+    } | dict.fromkeys(_DECLARED_FACTS, (None, None))
 
 
 def _with_support(
@@ -333,9 +344,10 @@ def available(state: str, year: int) -> tuple[FactDescriptor, ...]:
     """
     state_value = _STATE.validate_python(state).value
     year_value = _YEAR.validate_python(year).value
+    wired = wired_fact_lowerings()
     return tuple(
-        descriptor
-        for descriptor in sorted(registered_descriptors(), key=lambda d: d.name)
+        _with_support(_descriptor(descriptor.state, descriptor.name, year_value), wired)
+        for descriptor in sorted(_DESCRIPTORS, key=lambda d: d.name)
         if descriptor.state == state_value and year_value in descriptor.years
     )
 
@@ -436,12 +448,14 @@ PA_CLASS_INPUTS: tuple[str, ...] = (
     "self_employment_income",
     "short_term_capital_gains",
     "long_term_capital_gains",
+    "rental_income",
 )
 _PA_JOINT_CLASSES_YEARS: tuple[int, ...] = (2023, 2024, 2025)
 _PA_JOINT_CLASSES_TEXT = (
-    "Pennsylvania PA-40 lines 4 (business income) and 5 (gains from the sale of "
-    "property) are computed from household totals: self_employment_income and "
-    "the capital gains are not split by spouse, so on this joint return one "
+    "Pennsylvania PA-40 lines 4 (business income), 5 (gains from the sale of "
+    "property) and 6 (rents, royalties, patents and copyrights) are computed "
+    "from household totals: self_employment_income, the capital gains and "
+    "rental_income are not split by spouse, so on this joint return one "
     "spouse's loss in a class is netted against the other spouse's income in "
     "that class. PA does not allow that netting; it ignores one spouse's class "
     "loss against the other's income (PA-40 instructions). If the spouses' "
@@ -454,8 +468,9 @@ def pa_joint_class_assumption(
 ) -> Assumption | None:
     """Return the PA household-totals convention where OTS applied it.
 
-    It applies to an OTS PA Married/Joint return with a nonzero business or
-    capital-gain amount: those reach PA-40 lines 4 and 5 as household totals.
+    It applies to an OTS PA Married/Joint return with a nonzero business,
+    capital-gain or rental amount: those reach PA-40 lines 4, 5 and 6 as
+    household totals.
     The graph's PA program does not read them, so it makes no such reading.
     """
     if not (
@@ -517,6 +532,43 @@ def nj_age_65_assumption(
     )
 
 
+RENTAL_QBI_ID = "federal.qbi.rental_not_qualified_ots_pre_2024"
+_RENTAL_QBI_YEARS: tuple[int, ...] = tuple(range(2018, 2024))
+_RENTAL_QBI_TEXT = (
+    "OTS before 2024 computes no QBI deduction (Form 8995 "
+    "is not orchestrated, tenforty-nt4h), so the computation excludes "
+    "rental_income from the QBI deduction, as if the rental were not a section "
+    "199A qualified trade or business. A rental that qualifies under section "
+    "199A may change the deduction and the tax (2018 Form 1040 instructions, "
+    "QBI worksheet, p. 38). backend='graph' covers 2024-2025 only, and "
+    "2024-2025 do not include rental income in QBI either (tenforty-iprv)."
+)
+
+
+def rental_qbi_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the nonqualifying-rental convention where OTS applied it.
+
+    It applies to an OTS return for 2018-2023 with a nonzero rental_income. OTS
+    2024 and later do not carry this record, but they do not include rental
+    income in QBI either (tenforty-iprv).
+    """
+    if not (
+        row.engine == "ots"
+        and row.year in _RENTAL_QBI_YEARS
+        and inputs.get("rental_income")
+    ):
+        return None
+    return Assumption(
+        id=RENTAL_QBI_ID,
+        state=None,
+        input_path=None,
+        value="not_qualified",
+        text=_RENTAL_QBI_TEXT,
+    )
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -534,7 +586,30 @@ class DefaultDecision:
     note: str
 
 
+def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
+    decisions = []
+    for (state, name), rows in _DECLARED_FACTS.items():
+        path = f"state_facts.{state}.{name}"
+        for policy in rows[-1][1]["policies"]:
+            absence = policy["absence"]
+            if absence == "required":
+                decisions.append(
+                    DefaultDecision(path, "required", None, rows[-1][1]["description"])
+                )
+            elif absence in {"baseline", "silent_baseline"}:
+                decisions.append(
+                    DefaultDecision(
+                        f"{path}:{policy['status']}",
+                        "baseline",
+                        path,
+                        f"{policy['citation']}. {policy.get('uncommon_because', '')}".strip(),
+                    )
+                )
+    return tuple(decisions)
+
+
 DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
+    *_generated_default_decisions(),
     DefaultDecision(
         "filer_65_or_older",
         "baseline",
@@ -602,32 +677,6 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "Schedule A follow-ups land.",
     ),
     DefaultDecision(
-        "state_facts.MS.taxpayer_adjusted_gross_income",
-        "required",
-        None,
-        "Mike, SOL-35: both actual MS MFJ AGI columns are required; no household subtraction.",
-    ),
-    DefaultDecision(
-        "ms.head_of_family.resident_dependent",
-        "baseline",
-        "state_facts.MS.head_of_family_eligible",
-        "Mike, SOL-36: federal HoH assumes the qualifying person lives in the home "
-        "all year. False supplies the known special circumstance; no assumption record.",
-    ),
-    DefaultDecision(
-        "state_facts.MS.head_of_family_eligible",
-        "required",
-        None,
-        "Mike, SOL-35: federal QSS does not establish MS Head of Family; require the fact.",
-    ),
-    DefaultDecision(
-        "state_facts.MS.spouse_adjusted_gross_income",
-        "required",
-        None,
-        "Mike, 2026-11-05: MS MFJ needs the actual spouse MS AGI; no inferred "
-        "split or assumption. Graph and auto refuse it when absent.",
-    ),
-    DefaultDecision(
         "state_facts.OH.spouses_both_have_qualifying_income",
         "required",
         None,
@@ -640,7 +689,7 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         None,
         "Conductor decision 2026-11-07, following Mike's MA one-earner "
         "precedent: no refusal, since household totals cannot reveal a split; "
-        "reported on OTS PA joint returns with a business or gain amount until "
+        "reported on OTS PA joint returns with a business, gain or rental amount until "
         "per-spouse PA class inputs (tenforty-s48h.75) exist.",
     ),
     DefaultDecision(
@@ -651,6 +700,14 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "since the flag carries no birth date and the January 1 case is rare; "
         "reported on OTS NJ returns where an age flag reaches line 7, until a "
         "birth-year input exists.",
+    ),
+    DefaultDecision(
+        RENTAL_QBI_ID,
+        "transition",
+        None,
+        "OTS 2018-2023 computes no QBI deduction (tenforty-nt4h), so a rental is "
+        "treated as not qualified; reported on every such return with a nonzero "
+        "rental_income until Form 8995 is orchestrated there.",
     ),
     DefaultDecision(
         "ma.form_1.line_11.one_earner",
@@ -693,7 +750,15 @@ def normalize(state_facts: object) -> dict[str, StateFacts]:
     return by_state
 
 
-def _descriptor(state: str, name: str) -> FactDescriptor:
+def _descriptor(state: str, name: str, year: int | None = None) -> FactDescriptor:
+    if year is not None and (state, name) in _DECLARED_FACTS:
+        rows = [entry for entry in _DECLARED_FACTS[state, name] if entry[0] == year]
+        if rows:
+            descriptor = _manifest_descriptor(state, name, rows)
+            return replace(
+                descriptor,
+                years=tuple(year for year, _ in _DECLARED_FACTS[state, name]),
+            )
     return next(d for d in _DESCRIPTORS if d.state == state and d.name == name)
 
 
@@ -717,7 +782,10 @@ def check_projection(models: dict[str, StateFacts], rows: Sequence[FactRow]) -> 
                     f"{', '.join(map(str, descriptor.years))}, not "
                     f"{', '.join(map(str, bad_years))}."
                 )
-            if not any(row.status in descriptor.statuses for row in matching):
+            if not any(
+                row.status in _descriptor(state, name, row.year).statuses
+                for row in matching
+            ):
                 raise UnsupportedInputError(
                     f"{descriptor.input_path} applies only to "
                     f"{', '.join(descriptor.statuses)} returns; no requested {state} "
@@ -729,9 +797,10 @@ def _active(model: StateFacts | None, row: FactRow) -> Iterable[FactDescriptor]:
     if model is None or row.state != model.state:
         return ()
     return (
-        _descriptor(model.state, name)
+        descriptor
         for name in model.supplied()
-        if row.status in _descriptor(model.state, name).statuses
+        if row.status
+        in (descriptor := _descriptor(model.state, name, row.year)).statuses
     )
 
 
@@ -806,6 +875,37 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
     points, so a direct backend call cannot compute a return without a fact the
     public API requires.
     """
+    form = jurisdiction_form(row.year, row.state) if row.engine == "graph" else None
+    if form is not None:
+        for fact in form["facts"]:
+            if fact["kind"] != "state":
+                continue
+            name = fact["field"]
+            policy = next(
+                (
+                    policy
+                    for policy in fact["policies"]
+                    if policy["status"] == row.status
+                ),
+                {},
+            )
+            if policy.get("absence") == "required" and supplied.get(name) is None:
+                path = f"state_facts.{row.state}.{name}"
+                raise UnsupportedInputError(
+                    f"{row.state} {row.status} returns on the {row.engine} backend "
+                    f"need {name}, which has no default: pass "
+                    f"state_facts=tenforty.state_facts.{row.state}({name}="
+                    + (
+                        "True) or =False. "
+                        if fact["unit"] == "Bool"
+                        else "<actual whole-dollar amount>). "
+                    )
+                    + fact["description"],
+                    code="required_fact",
+                    identifier=path,
+                    details={"status": row.status},
+                )
+        return
     for descriptor in _DESCRIPTORS:
         if (
             descriptor.state == row.state
@@ -832,16 +932,35 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
             )
 
 
-def recorded_assumptions(row: FactRow) -> tuple[Assumption, ...]:
-    """Return the conventions this row's engine uses for it, ordered by id."""
-    return tuple(
+def recorded_assumptions(
+    row: FactRow, supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the conventions and declared reported baselines used by this row."""
+    records = [
         convention.record()
-        for convention in sorted(_CONVENTIONS, key=lambda c: c.id)
+        for convention in _CONVENTIONS
         if convention.state == row.state
         and row.status in convention.statuses
         and row.year in convention.years
         and row.engine in convention.engines
-    )
+    ]
+    if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
+        for fact in form["facts"]:
+            if fact["kind"] != "state" or supplied.get(fact["field"]) is not None:
+                continue
+            for policy in fact["policies"]:
+                if policy["status"] == row.status and policy["absence"] == "baseline":
+                    path = f"state_facts.{row.state}.{fact['field']}"
+                    records.append(
+                        Assumption(
+                            id=f"{path}:{policy['status']}",
+                            state=row.state,
+                            input_path=path,
+                            value=policy["value"],
+                            text=f"{fact['description']} Source: {policy['citation']}",
+                        )
+                    )
+    return tuple(sorted(records, key=lambda record: record.id))
 
 
 def fact_row(

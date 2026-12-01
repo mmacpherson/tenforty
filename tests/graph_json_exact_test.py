@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 FORMS = Path(__file__).resolve().parents[1] / "src" / "tenforty" / "forms"
-GRAPHS = sorted(FORMS.glob("*.json"))
+GRAPHS = sorted(path for path in FORMS.glob("*.json") if path.suffixes == [".json"])
 
 INTEGER_KEYS = frozenset(
     {
