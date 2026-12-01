@@ -16,13 +16,16 @@ on:
   schedule:
   - cron: 17 6 * * 1
 
-# A new push to a pull request cancels its earlier run. main, tags, schedules
-# and dispatches run every commit, so each run gets a group of its own (a
-# shared group would still drop a pending run when a third arrived).
+# A new push to a pull request cancels its earlier run. Pushes to main share
+# one group without cancelling: one run goes on while the newest push waits,
+# and GitHub drops any push in between, so a burst of merges costs two full
+# runs and the newest commit is always tested. Release calls (a tag push
+# through release.yml), schedules and dispatches each get a group of their own.
 concurrency:
   group: >-
     ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
-    github.ref || github.run_id }}
+    github.ref || (github.event_name == 'push' && github.ref ==
+    'refs/heads/main') && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -51,8 +54,8 @@ jobs:
   #   included): routine, Linux at the oldest and newest Python, the
   #   graph-only install, the taxcalc adapter and the notebook check.
   # main, release tags, the weekly schedule and dispatches run everything:
-  # every Python on Linux and macOS, every wheel platform, every sdist mode,
-  # and the release wheels.
+  # every Python on Linux and on macOS (oldest and newest only on a main
+  # push), every wheel platform, every sdist mode, and the release wheels.
   # (A small inline decision rather than a make recipe: it is CI plumbing,
   # with nothing to run locally.)
   scope:
@@ -71,6 +74,7 @@ jobs:
       shell: bash
       env:
         EVENT: ${{ github.event_name }}
+        REF: ${{ github.ref }}
         BASE: ${{ github.event.pull_request.base.sha }}
         HEAD: ${{ github.event.pull_request.head.sha }}
       run: |
@@ -101,11 +105,20 @@ jobs:
         # docs/windows-build-research.md), so it runs with --graph-only.
         case "$tier" in
           full)
+            # Every Python on Linux. A push to main runs macOS at the oldest
+            # and newest Python only, since its runners queue longest; the
+            # weekly run, dispatches and releases run macOS at every Python.
+            all='3.10 3.11 3.12 3.13 3.14 3.15'
+            macos_pythons=$all
+            if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+              macos_pythons='3.10 3.15'
+            fi
             validate='[]'
-            for os in ubuntu-latest macos-latest; do
-              for py in 3.10 3.11 3.12 3.13 3.14 3.15; do
-                validate=$(jq -c --arg os "$os" --arg py "$py" '. + [{os: $os, "python-version": $py}]' <<<"$validate")
-              done
+            for py in $all; do
+              validate=$(jq -c --arg py "$py" '. + [{os: "ubuntu-latest", "python-version": $py}]' <<<"$validate")
+            done
+            for py in $macos_pythons; do
+              validate=$(jq -c --arg py "$py" '. + [{os: "macos-latest", "python-version": $py}]' <<<"$validate")
             done
             validate=$(jq -c '. + [
               {os: "windows-latest", "python-version": "3.10", "pytest-args": "--graph-only"},
