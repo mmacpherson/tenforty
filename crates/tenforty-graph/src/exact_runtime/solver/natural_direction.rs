@@ -1,8 +1,11 @@
 //! Locally affine source certificates for the existing natural preparation.
 use super::{natural::*, state_recipe::Carrier, *};
+use crate::exact_runtime::directional::{DirectionalValue, PreparedDirection, SourceSide};
 use crate::fact::IntegerExpr;
 use crate::graph::Invariant;
+use crate::operations::certified::Motion;
 use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy)]
 pub(super) enum Direction {
@@ -30,7 +33,7 @@ pub(super) struct SourceCertificate {
 
 pub(super) struct NaturalDirection<'g> {
     pub(super) point: ExactRuntime<'g>,
-    pub(super) sides: HashMap<NodeId, SourceCertificate>,
+    pub(super) sides: BTreeMap<NodeId, SourceCertificate>,
 }
 
 impl NaturalRow<'_> {
@@ -73,7 +76,7 @@ impl NaturalRow<'_> {
         let certificate = (|| {
             let mut certificate = NaturalDirection {
                 point,
-                sides: HashMap::new(),
+                sides: BTreeMap::new(),
             };
             if axis != bindings.ordinary_dividends {
                 certificate.record(axis, axis_limit, direction.unit(), true, meter)?;
@@ -131,6 +134,60 @@ impl NaturalRow<'_> {
 }
 
 impl NaturalDirection<'_> {
+    /// Retain the original point, side limit and side slope as distinct values.
+    pub(super) fn query(
+        self,
+        outputs: &[NodeId],
+        mode: DirectionalMode,
+        meter: &WorkMeter,
+    ) -> Result<Vec<DirectionalValue>, Failure> {
+        let shape_error =
+            || Failure::Invalid("resource_limit", None).at_stage(ErrorStage::Directional);
+        meter
+            .charge(self.sides.len() as u64)
+            .ok_or_else(shape_error)?;
+        let mut sides = Vec::with_capacity(self.sides.len());
+        for (node, side) in self.sides {
+            let site = Self::site(node, meter);
+            let slope = candidate(f64::from(side.slope), site, meter)
+                .map_err(|error| error.at_stage(ErrorStage::Directional))?;
+            meter
+                .charge_estimate(slope.bits().saturating_mul(2))
+                .ok_or_else(|| Failure::from(site.limit()).at_stage(ErrorStage::Directional))?;
+            let motion = match side.slope.cmp(&0) {
+                Ordering::Less => Motion::Below,
+                Ordering::Equal => Motion::Const,
+                Ordering::Greater => Motion::Above,
+            };
+            sides.push((
+                node,
+                SourceSide {
+                    limit: side.limit,
+                    true_tangent: Some(slope.clone()),
+                    motion,
+                    affine: Some(slope.clone()),
+                    planning_tangent: Some(slope),
+                    side_present: side.present,
+                },
+            ));
+        }
+        directional::query_prepared_with_meter(
+            &self.point,
+            outputs,
+            &PreparedDirection(sides),
+            mode,
+            false,
+            false,
+            meter,
+        )
+        .result
+        .map_err(|error| match error {
+            QueryError::ShapeResourceLimit => shape_error(),
+            QueryError::Point(error) => Failure::from(error).at_stage(ErrorStage::Point),
+            QueryError::Direction(error) => Failure::Direction(error),
+        })
+    }
+
     fn site(node: NodeId, meter: &WorkMeter) -> OperationSite<'_> {
         OperationSite {
             node,
