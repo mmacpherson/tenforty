@@ -3,6 +3,8 @@
 See tests/fixtures/scenarios.py for test data definitions.
 """
 
+import os
+
 import pytest
 from hypothesis import HealthCheck, settings
 
@@ -24,6 +26,22 @@ _ALLOWED_GRAPH_LANE_SKIPS = {
     "Graph backend has no 2023 state form specs yet": "tests/parity/backend_parity_test.py",
     "Graph backend is available": "tests/unified_api_test.py",
     "builds the vendored OTS programs with a POSIX toolchain; tenforty never builds OTS on Windows": "tests/ots_patch_behavior_test.py",
+}
+
+
+_INACTIVE_QA_SKIP_FLAGS = {
+    (
+        "tests/structured_graph_errors_test.py",
+        "requires a QA-only graph extension",
+    ): "TENFORTY_STRUCTURED_ERROR_QA",
+    (
+        "tests/ms_exact_private_evidence_test.py",
+        "private exact JSONL endpoint is not enabled",
+    ): "TENFORTY_RUN_EXACT_ORACLE",
+    (
+        "tests/ms_exact_resolved_witness_test.py",
+        "private exact JSONL endpoint is not enabled",
+    ): "TENFORTY_RUN_EXACT_ORACLE",
 }
 
 
@@ -173,8 +191,12 @@ def _check_skip_report(report):
     )
     reason = str(detail).removeprefix("Skipped: ")
     origin = report.nodeid.split("::", 1)[0]
-    if _ALLOWED_GRAPH_LANE_SKIPS.get(reason) != origin:
-        _unexpected_skips.append(f"{report.nodeid}: {reason}")
+    if _ALLOWED_GRAPH_LANE_SKIPS.get(reason) == origin:
+        return
+    qa_flag = _INACTIVE_QA_SKIP_FLAGS.get((origin, reason))
+    if qa_flag is not None and os.environ.get(qa_flag) != "1":
+        return
+    _unexpected_skips.append(f"{report.nodeid}: {reason}")
 
 
 def pytest_sessionfinish(session, exitstatus):
