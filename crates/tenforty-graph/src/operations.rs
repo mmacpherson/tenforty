@@ -114,7 +114,11 @@ pub(crate) struct Context<'g, G = Graph> {
     pub status: FilingStatus,
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 pub(crate) enum PointStart<'g, S, B> {
     Input,
     Present(NodeId),
@@ -127,7 +131,11 @@ pub(crate) enum PointStart<'g, S, B> {
 }
 
 trait Definition<S: Scalar> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         context: Context<'g, G>,
@@ -204,7 +212,11 @@ pub(crate) fn value(
     value_typed(op, OperationSite::unmetered(id), context, resolver)
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 pub(crate) fn point_start<'g, S: Scalar, G: Tables<S>>(
     op: &Op<S>,
     context: Context<'g, G>,
@@ -290,7 +302,11 @@ use LocalPartial::{NegativeQuotient, NegativeUnit, Reciprocal, Scale, Unit, Zero
 struct Source;
 
 impl<S: Scalar> Definition<S> for Source {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -349,7 +365,11 @@ pub(crate) fn presence_value<S: Scalar>(present: bool) -> S {
 }
 
 impl<S: Scalar> Definition<S> for ReadState {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -407,7 +427,11 @@ impl<S: Scalar> Definition<S> for ReadState {
 struct Literal<'a, S>(&'a S);
 
 impl<S: Scalar> Definition<S> for Literal<'_, S> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -462,7 +486,11 @@ macro_rules! binary {
         struct $name(NodeId, NodeId);
 
         impl<$scalar: Scalar> Definition<$scalar> for $name {
-            #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+            #[cfg(any(
+                test,
+                feature = "natural-solve-qa",
+                all(target_arch = "wasm32", feature = "exact-runtime-qa")
+            ))]
             fn point_start<'g, G: Tables<$scalar>>(
                 self,
                 _: Context<'g, G>,
@@ -598,7 +626,11 @@ impl<const MAX: bool> Extremum<MAX> {
 }
 
 impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -678,7 +710,11 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
 struct Neg(NodeId);
 
 impl<S: Scalar> Definition<S> for Neg {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -754,7 +790,11 @@ fn band_boundary<S: Scalar>(id: OperationSite<'_>, position: &S) -> Result<Bound
 struct Floor(NodeId);
 
 impl<S: Scalar> Definition<S> for Floor {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -842,7 +882,11 @@ pub fn tax_table_quantize(arg: f64, step: f64, offset: f64, mode: TaxTableQuanti
 }
 
 impl<S: Scalar> Definition<S> for Quantize<'_, S> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -1022,7 +1066,11 @@ fn bracket_rows<'g, S, G: Tables<S>>(
 struct BracketTax<'a>(&'a TableId, NodeId);
 
 impl<S: Scalar> Definition<S> for BracketTax<'_> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         context: Context<'g, G>,
@@ -1169,7 +1217,11 @@ struct PhaseOut<'a, S> {
 }
 
 impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,
@@ -1268,7 +1320,11 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
 struct Status<'a>(&'a ByStatus<NodeId>);
 
 impl<S: Scalar> Definition<S> for Status<'_> {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         context: Context<'g, G>,
@@ -1338,7 +1394,11 @@ impl IfPositive {
 }
 
 impl<S: Scalar> Definition<S> for IfPositive {
-    #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+    #[cfg(any(
+        test,
+        feature = "natural-solve-qa",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     fn point_start<'g, G: Tables<S>>(
         self,
         _: Context<'g, G>,

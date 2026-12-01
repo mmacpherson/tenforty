@@ -1,0 +1,173 @@
+"""Private Python-to-Rust federal natural-input replay."""
+
+import importlib.util
+import os
+import struct
+from pathlib import Path
+
+import pytest
+
+from tenforty.errors import GraphInputError, GraphResourceError
+from tenforty.models import TaxReturnInput
+
+pytestmark = pytest.mark.skipif(
+    "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
+    reason="requires the private natural-solve QA extension",
+)
+
+
+@pytest.fixture
+def native_qa():
+    """Load the opt-in extension only for the private transport."""
+    library = Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
+    spec = importlib.util.spec_from_file_location("graphlib", library)
+    native = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(native)
+    return native
+
+
+@pytest.fixture
+def qa(monkeypatch, native_qa):
+    """Inject the separately built feature extension into the private adapter."""
+    from tenforty import _exact_federal_qa
+
+    monkeypatch.setattr(
+        _exact_federal_qa, "_native", lambda: native_qa._qa_natural_federal
+    )
+    return _exact_federal_qa.run
+
+
+def test_python_raw_se_activation_and_replay_budget(qa):
+    """Use a shipped raw carrier to witness activation without tax snapshots."""
+    se_wages = ("us_schedule_se_L5_w2_ss_wages",)
+    options = dict(year=2024, w2_income=10.0, qa_outputs=se_wages)
+    assert qa(10.0, **options)["point"] == {"n": "0", "d": "1"}
+    assert qa(10.0, self_employment_income=2.0, **options)["point"] == {
+        "n": "10",
+        "d": "1",
+    }
+    bounds = (0.0, 4.0)
+    result = qa(10.0, qa_bounds=bounds, for_input="self_employment_income", **options)
+    assert result["result"]["bits"] == struct.pack(">d", 4.0).hex()
+    assert result["replays"] == 1
+    assert result["supplied"] == ["w2_income", "year"]
+    with pytest.raises(GraphResourceError) as error:
+        qa(
+            10.0,
+            qa_bounds=bounds,
+            qa_work=result["work_before_replay"],
+            for_input="self_employment_income",
+            **options,
+        )
+    assert error.value.stage == "replay"
+
+
+def test_python_keeps_pre_lift_ordinary_and_model_acknowledgment(qa):
+    """The qualified-axis overlay must start from the original ordinary amount."""
+    outputs = ("us_1040_L3b_ordinary_dividends", "us_form_8960_L2_ordinary_dividends")
+    options = dict(
+        year=2025,
+        for_input="qualified_dividends",
+        qa_bounds=(-0.0, 4.0),
+        qa_outputs=outputs,
+    )
+    answer = qa(4.0, qualified_dividends=10.0, ordinary_dividends=2.0, **options)
+    assert answer["result"]["bits"] == "8000000000000000"
+    assert answer["provenance"] == "raw_arguments"
+    model = TaxReturnInput(qualified_dividends=10.0, ordinary_dividends=2.0)
+    assert model.ordinary_dividends == 10.0
+    with pytest.raises(ValueError, match="provenance"):
+        qa(4.0, qa_model=model, **options)
+    accepted = qa(20.0, qa_model=model, qa_acknowledge_normalized=True, **options)
+    assert accepted["provenance"] == "normalized_model"
+    assert model.ordinary_dividends == 10.0
+
+
+def test_python_qa_validation_and_graph_input_refusals(qa):
+    """Preserve input model domains and fail closed outside federal scope."""
+    with pytest.raises(ValueError):
+        qa(0.0, qualified_dividends=4.0, ordinary_dividends=float("-inf"))
+    with pytest.raises(ValueError, match="federal"):
+        qa(0.0, state="MS")
+    with pytest.raises(GraphInputError) as error:
+        qa(0.0, qa_outputs=("us_schedule_eic_EITC",))
+    assert error.value.code == "required_fact"
+    assert error.value.identifier == "eitc_eligible"
+
+
+def test_private_graph_identity_fails_closed(qa, monkeypatch, tmp_path):
+    """Reject modified package bytes before native preparation."""
+    from tenforty import _exact_federal_qa
+
+    original_dir = _exact_federal_qa._forms_dir()
+    graph = "us_tax_graph_2025.json"
+    manifest = "us_tax_graph_2025.manifest.json"
+    (tmp_path / graph).write_bytes((original_dir / graph).read_bytes() + b"\n")
+    (tmp_path / manifest).write_bytes((original_dir / manifest).read_bytes())
+    monkeypatch.setattr(_exact_federal_qa, "_forms_dir", lambda: tmp_path)
+    with pytest.raises(ValueError, match="identity check failed"):
+        qa(0.0)
+
+
+def test_private_transport_bounds_and_exact_inclusive_policy(qa):
+    """Bound private inputs and carry the Rust configuration error."""
+    outputs = ("us_1040_L1a_wages",)
+    with pytest.raises(ValueError, match="transport limit"):
+        qa(0.0, ordinary_dividends="0" * 129, qa_outputs=outputs)
+    with pytest.raises(GraphResourceError) as limited:
+        qa(0.0, qa_outputs=outputs, qa_work=0)
+    assert limited.value.stage == "prepare"
+    assert limited.value.node is None
+    with pytest.raises(GraphInputError) as invalid:
+        qa(0.0, qa_outputs=outputs, qa_bounds=(0.0, 4.0), qa_tolerance=-1.0)
+    assert invalid.value.code == "invalid_config"
+    accepted = qa(1.0, qa_outputs=outputs, qa_bounds=(0.0, 4.0), qa_tolerance=1.0)
+    assert accepted["result"]["bits"] == "0000000000000000"
+
+
+def test_qa_uses_current_federal_routes_and_copies_nested_input(qa, monkeypatch):
+    """Verify mapping authority and caller-owned itemized input."""
+    from tenforty.mappings import NATURAL_TO_NODES
+
+    itemized = {"regular_tax": 12.0, "amt": 10.0}
+    answer = qa(
+        0.0,
+        federal_itemized=itemized,
+        qa_outputs=("us_form_6251_ItemizedAmtDifference",),
+    )
+    assert itemized == {"regular_tax": 12.0, "amt": 10.0}
+    assert answer["point"] == {"n": "2", "d": "1"}
+    monkeypatch.setitem(
+        NATURAL_TO_NODES,
+        "w2_income",
+        [*NATURAL_TO_NODES["w2_income"], "us_test_absent_wage_carrier"],
+    )
+    with pytest.raises(GraphInputError) as error:
+        qa(0.0, w2_income=1.0, qa_outputs=("us_1040_L1a_wages",))
+    assert error.value.code == "unknown_input"
+    assert error.value.stage == "prepare"
+
+
+def test_private_native_payload_cap_precedes_graph_load(native_qa):
+    """An oversized native request fails before parsing the provided graph."""
+    with pytest.raises(GraphResourceError) as error:
+        native_qa._qa_natural_federal("", " " * (64 * 1024 + 1))
+    assert error.value.stage == "prepare"
+    assert error.value.node is None
+
+
+def test_acknowledged_model_refuses_state_only_dependents(qa):
+    """Acknowledgment preserves provenance limits without admitting state fields."""
+    model = TaxReturnInput(dependent_exemptions=1)
+    with pytest.raises(ValueError, match="federal"):
+        qa(0.0, qa_model=model, qa_acknowledge_normalized=True)
+
+
+def test_python_bracket_bounds_preserve_binary64_bits(qa):
+    """A one-point bracket must test its original finite binary64 value."""
+    bits = "402b7d4b72f0aa68"
+    bound = struct.unpack(">d", bytes.fromhex(bits))[0]
+    answer = qa(bound, qa_bounds=(bound, bound), qa_outputs=("us_1040_L1a_wages",))
+    assert answer["result"]["bits"] == bits
+    assert answer["trials"] == 1
+    assert answer["replays"] == 1

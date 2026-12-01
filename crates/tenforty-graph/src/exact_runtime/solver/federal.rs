@@ -1,0 +1,458 @@
+//! Test-only binding from raw federal fields to the shared natural preparer.
+use super::{natural::*, *};
+use crate::structured_error::ErrorStage;
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::sync::LazyLock;
+
+pub(super) type Routes = BTreeMap<String, Vec<String>>;
+#[cfg(test)]
+static ROUTES: LazyLock<BTreeMap<u16, Routes>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../../tests/fixtures/gxk_federal_mappings.json"
+    ))
+    .expect("checked federal mapping fixture")
+});
+
+#[cfg(test)]
+pub(super) fn federal_graph(year: u16) -> Result<ExactGraph, Failure> {
+    let source = match year {
+        2024 => include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json"),
+        2025 => include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json"),
+        _ => return Err(invalid("invalid_config")),
+    };
+    ExactGraph::load(source, ExactLimits::default()).map_err(Failure::Load)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Itemized {
+    pub regular: Amount,
+    pub amt: Amount,
+}
+
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct Details {
+    pub itemized: Option<Itemized>,
+    pub dependents: u32,
+    pub ctc_dependents: Option<u32>,
+    pub eic_children: Option<u32>,
+    pub eic_eligible: Option<bool>,
+    /// Auto 0, standard -1, itemized 1.
+    pub deduction_choice: i8,
+    pub filer_65: bool,
+    pub spouse_65: bool,
+    pub sstb: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct FederalRow<'a> {
+    pub graph: &'a ExactGraph,
+    pub year: u16,
+    pub status: FilingStatus,
+    pub raw: &'a [(&'a str, Amount)],
+    pub details: &'a Details,
+    pub require: &'a [&'a str],
+    pub routes: &'a Routes,
+}
+
+struct Raw<'a> {
+    node: Option<NodeId>,
+    amount: &'a Amount,
+    nonnegative: bool,
+}
+
+pub(super) struct BoundFederal<'a> {
+    bindings: Bindings,
+    raw: Vec<Raw<'a>>,
+    copies: Vec<(NodeId, NodeId)>,
+    fixed: [(NodeId, i64); 8],
+    itemized: Option<(&'a Itemized, NodeId, NodeId)>,
+}
+
+impl<'a> FederalRow<'a> {
+    fn bind(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<BoundFederal<'a>, Failure> {
+        if !matches!(self.year, 2024 | 2025) {
+            return Err(invalid("invalid_config"));
+        }
+        let graph = &self.graph.data;
+        if !graph.meta.as_ref().is_some_and(|meta| {
+            meta.year == Some(self.year) && meta.form_id.as_deref() == Some("resolved")
+        }) {
+            return Err(invalid("invalid_config"));
+        }
+        let site = outputs.first().copied().unwrap_or(0);
+        let charge = || charge(site, meter);
+        validate_outputs(self.graph, outputs, meter)?;
+        for node in outputs {
+            charge()?;
+            if !graph.nodes[node]
+                .name
+                .as_deref()
+                .is_some_and(|name| name.starts_with("us_"))
+            {
+                return Err(Failure::Invalid("invalid_config", Some(*node)));
+            }
+        }
+        self.require_eic(outputs, meter)?;
+        let mut primary = BTreeMap::new();
+        let mut used = HashSet::new();
+        let mut copies = Vec::new();
+        for (field, names) in self.routes {
+            let mut first = None;
+            for name in names {
+                charge()?;
+                let node = lookup(self.graph, name, Some(site), meter)?;
+                if !matches!(graph.nodes[&node].op, Op::Input) || !used.insert(node) {
+                    return Err(Failure::Invalid("invalid_config", Some(node)));
+                }
+                if let Some(source) = first {
+                    copies.push((source, node));
+                } else {
+                    first = Some(node);
+                }
+            }
+            primary.insert(field.as_str(), first);
+        }
+        let id = |name| {
+            primary
+                .get(name)
+                .copied()
+                .flatten()
+                .ok_or_else(|| invalid("unknown_input"))
+        };
+        let bindings = Bindings {
+            wages: id("w2_income")?,
+            self_employment: id("self_employment_income")?,
+            qualified_dividends: id("qualified_dividends")?,
+            ordinary_dividends: id("ordinary_dividends")?,
+            se_wages: id("schedule_se_ss_wages")?,
+        };
+        let mut seen = HashSet::new();
+        let mut raw = Vec::new();
+        for (field, amount) in self.raw {
+            charge()?;
+            let nonnegative = match *field {
+                "tax_exempt_interest"
+                | "qbi_w2_wages"
+                | "qbi_ubia"
+                | "state_and_local_taxes"
+                | "qualified_tips"
+                | "qualified_overtime"
+                | "vehicle_loan_interest" => true,
+                "w2_income"
+                | "self_employment_income"
+                | "qualified_dividends"
+                | "ordinary_dividends"
+                | "taxable_interest"
+                | "short_term_capital_gains"
+                | "long_term_capital_gains"
+                | "schedule_1_income"
+                | "rental_income"
+                | "itemized_deductions"
+                | "incentive_stock_option_gains" => false,
+                _ => return Err(invalid("unknown_input")),
+            };
+            if !seen.insert(field) {
+                return Err(invalid("invalid_config"));
+            }
+            let node = primary
+                .get(*field)
+                .copied()
+                .ok_or_else(|| invalid("unknown_input"))?;
+            raw.push(Raw {
+                node,
+                amount,
+                nonnegative,
+            });
+        }
+        let itemized = self
+            .details
+            .itemized
+            .as_ref()
+            .map(|itemized| {
+                Ok::<_, Failure>((
+                    itemized,
+                    id("itemized_deductions")?,
+                    id("itemized_amt_difference")?,
+                ))
+            })
+            .transpose()?;
+        let details = self.details;
+        let ctc = details.ctc_dependents.unwrap_or(details.dependents);
+        let other = details
+            .dependents
+            .checked_sub(ctc)
+            .ok_or_else(|| invalid("invalid_config"))?;
+        if !matches!(details.deduction_choice, -1..=1)
+            || (details.spouse_65
+                && !matches!(
+                    self.status,
+                    FilingStatus::MarriedJoint | FilingStatus::MarriedSeparate
+                ))
+        {
+            return Err(invalid("invalid_config"));
+        }
+        let eic = details
+            .eic_children
+            .filter(|_| details.eic_eligible == Some(true));
+        let fixed = [
+            (
+                id("standard_or_itemized")?,
+                i64::from(details.deduction_choice),
+            ),
+            (id("schedule_8812_qualifying_children")?, i64::from(ctc)),
+            (id("schedule_8812_other_dependents")?, i64::from(other)),
+            (
+                id("schedule_eic_qualifying_children")?,
+                i64::from(eic.unwrap_or(0)),
+            ),
+            (id("schedule_eic_eligible")?, i64::from(eic.is_some())),
+            (id("filer_65_or_older")?, i64::from(details.filer_65)),
+            (id("spouse_65_or_older")?, i64::from(details.spouse_65)),
+            (id("qbi_is_sstb")?, i64::from(details.sstb)),
+        ];
+        Ok(BoundFederal {
+            bindings,
+            raw,
+            copies,
+            fixed,
+            itemized,
+        })
+    }
+
+    fn require_eic(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<(), Failure> {
+        let details = self.details;
+        if details.eic_eligible == Some(false)
+            || (details.eic_eligible == Some(true) && details.eic_children.is_some())
+        {
+            return Ok(());
+        }
+        let graph = &self.graph.data;
+        let eic = lookup(self.graph, "us_schedule_eic_EITC", Some(outputs[0]), meter)?;
+        let mut seen = HashSet::new();
+        let mut pending = Vec::new();
+        for &node in outputs {
+            charge(node, meter)?;
+            pending.push(node);
+        }
+        while let Some(node) = pending.pop() {
+            charge(node, meter)?;
+            if node == eic {
+                let missing = if details.eic_eligible == Some(true) {
+                    "num_eitc_children"
+                } else {
+                    "eitc_eligible"
+                };
+                return Err(EvalError::RequiredFact(missing.into()).into());
+            }
+            if !seen.insert(node) {
+                continue;
+            }
+            let op = &graph
+                .nodes
+                .get(&node)
+                .ok_or(EvalError::NodeNotFound(node))?
+                .op;
+            for operand in op.dependencies() {
+                charge(node, meter)?;
+                pending.push(operand);
+            }
+        }
+        Ok(())
+    }
+
+    fn natural<'b>(&'b self, bound: &'b BoundFederal<'b>) -> NaturalRow<'b> {
+        NaturalRow {
+            graph: self.graph,
+            status: self.status,
+            inputs: &[],
+            bindings: bound.bindings,
+            require: self.require,
+            federal: Some(bound),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn point(&self, outputs: &[NodeId], work: u64) -> Result<Exact, Failure> {
+        let limits = self.graph.limits;
+        let meter = WorkMeter::new(limits, work.min(limits.eval_work));
+        self.point_with_meter(outputs, &meter)
+    }
+
+    pub(super) fn point_with_meter(
+        &self,
+        outputs: &[NodeId],
+        meter: &WorkMeter,
+    ) -> Result<Exact, Failure> {
+        let bound = self
+            .bind(outputs, meter)
+            .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
+        self.natural(&bound).point(outputs, meter)
+    }
+
+    #[cfg(test)]
+    pub(super) fn solve(&self, outputs: &[NodeId], axis: &str, config: Config) -> Outcome {
+        let limits = self.graph.limits;
+        let meter = WorkMeter::new(limits, config.work.min(limits.eval_work));
+        self.solve_with_meter(outputs, axis, config, &meter)
+    }
+
+    pub(super) fn solve_with_meter(
+        &self,
+        outputs: &[NodeId],
+        axis: &str,
+        config: Config,
+        meter: &WorkMeter,
+    ) -> Outcome {
+        let bound = match self.bind(outputs, meter) {
+            Ok(bound) => bound,
+            Err(error) => {
+                return Outcome {
+                    result: Err(error.at_stage(ErrorStage::Prepare)),
+                    stats: Stats::default(),
+                    work: meter.spent(),
+                }
+            }
+        };
+        let node = match axis {
+            "w2_income" => bound.bindings.wages,
+            "self_employment_income" => bound.bindings.self_employment,
+            "qualified_dividends" => bound.bindings.qualified_dividends,
+            "ordinary_dividends" => bound.bindings.ordinary_dividends,
+            _ => {
+                return Outcome {
+                    result: Err(invalid("invalid_axis")),
+                    stats: Stats::default(),
+                    work: meter.spent(),
+                }
+            }
+        };
+        let runtime = ExactRuntime::new(self.graph, self.status);
+        solve_with_meter(
+            &runtime,
+            outputs,
+            &[node],
+            config,
+            Some(&self.natural(&bound)),
+            meter,
+        )
+    }
+}
+
+impl BoundFederal<'_> {
+    pub(super) fn populate_raw(
+        &self,
+        values: &mut HashMap<NodeId, Exact>,
+        overlay: Option<NodeId>,
+        meter: &WorkMeter,
+    ) -> Result<(), Failure> {
+        for raw in &self.raw {
+            let node = raw.node.unwrap_or(self.bindings.wages);
+            charge(node, meter)?;
+            if raw.node.is_some() && raw.node == overlay {
+                continue;
+            }
+            let site = OperationSite {
+                node,
+                meter: Some(meter),
+            };
+            let value = raw.amount.read(site, meter)?;
+            let zero = Exact::zero();
+            if raw.nonnegative && value.lt(&zero, site)? {
+                return Err(Failure::Invalid("invalid_scalar", raw.node));
+            }
+            if let Some(node) = raw.node {
+                values.insert(node, value);
+            } else if value.compare(&zero, site)? != Some(Ordering::Equal) {
+                return Err(invalid("unknown_input"));
+            }
+        }
+        for (node, value) in self.fixed {
+            charge(node, meter)?;
+            values.insert(
+                node,
+                candidate(
+                    value as f64,
+                    OperationSite {
+                        node,
+                        meter: Some(meter),
+                    },
+                    meter,
+                )?,
+            );
+        }
+        if let Some((pair, regular, difference)) = self.itemized {
+            let site = OperationSite {
+                node: regular,
+                meter: Some(meter),
+            };
+            if let Some(legacy) = values.get(&regular) {
+                if legacy.compare(&Exact::zero(), site)? != Some(Ordering::Equal) {
+                    return Err(Failure::Invalid("invalid_config", Some(regular)));
+                }
+            }
+            charge(regular, meter)?;
+            let regular_value = pair.regular.read(site, meter)?;
+            let site = OperationSite {
+                node: difference,
+                meter: Some(meter),
+            };
+            charge(difference, meter)?;
+            let amt = pair.amt.read(site, meter)?;
+            if regular_value.lt(&Exact::zero(), site)? || amt.lt(&Exact::zero(), site)? {
+                return Err(Failure::Invalid("invalid_scalar", Some(regular)));
+            }
+            let diff = regular_value.sub(&amt, site)?;
+            values.insert(regular, regular_value);
+            values.insert(difference, diff);
+        }
+        Ok::<_, Failure>(())
+    }
+
+    pub(super) fn fanout(
+        &self,
+        values: &mut HashMap<NodeId, Exact>,
+        meter: &WorkMeter,
+    ) -> Result<(), Failure> {
+        for &(from, to) in &self.copies {
+            charge(to, meter)?;
+            if let Some(value) = values.get(&from) {
+                meter
+                    .charge_estimate(value.bits())
+                    .ok_or(EvalError::ResourceLimit(to))?;
+                values.insert(to, value.clone());
+            }
+        }
+        Ok::<_, Failure>(())
+    }
+}
+
+fn charge(node: NodeId, meter: &WorkMeter) -> Result<(), Failure> {
+    meter
+        .charge(1)
+        .ok_or_else(|| EvalError::ResourceLimit(node).into())
+}
+
+pub(super) fn lookup(
+    graph: &ExactGraph,
+    name: &str,
+    site: Option<NodeId>,
+    meter: &WorkMeter,
+) -> Result<NodeId, Failure> {
+    // Graph's current lookup scans nodes. Reserve the worst case, independent
+    // of hash iteration or where the requested name happens to be stored.
+    meter
+        .charge(graph.data.nodes.len() as u64)
+        .ok_or(Failure::Invalid("resource_limit", site))?;
+    graph
+        .data
+        .node_id_by_name(name)
+        .ok_or_else(|| invalid("unknown_input"))
+}
+
+#[cfg(test)]
+pub(super) fn fixture_routes(year: u16) -> &'static Routes {
+    &ROUTES[&year]
+}

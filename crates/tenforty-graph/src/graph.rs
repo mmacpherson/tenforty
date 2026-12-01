@@ -700,7 +700,11 @@ impl Graph {
     }
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 impl<T> ByStatus<T> {
     pub(crate) fn try_map<U, E>(
         self,
@@ -716,7 +720,11 @@ impl<T> ByStatus<T> {
     }
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+#[cfg(any(
+    test,
+    feature = "natural-solve-qa",
+    all(target_arch = "wasm32", feature = "exact-runtime-qa")
+))]
 impl<S> Op<S> {
     pub(crate) fn map_scalars<U, E>(
         self,

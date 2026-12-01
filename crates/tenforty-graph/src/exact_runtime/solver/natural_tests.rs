@@ -1,0 +1,678 @@
+use super::{natural::*, *};
+use crate::structured_error::ErrorStage;
+
+fn amount(n: &str) -> Amount {
+    Amount::Ratio(RatioText {
+        n: n.into(),
+        d: "1".into(),
+    })
+}
+
+fn graph() -> ExactGraph {
+    let graph = r#"{
+      "meta": {"schema_version": 2},
+      "nodes": {
+        "0": {"id": 0, "op": {"type": "input"}},
+        "1": {"id": 1, "op": {"type": "input"}},
+        "2": {"id": 2, "op": {"type": "input"}},
+        "3": {"id": 3, "op": {"type": "input"}},
+        "4": {"id": 4, "op": {"type": "input"}},
+        "5": {"id": 5, "op": {"type": "add", "left": 1, "right": 4}},
+        "6": {"id": 6, "op": {"type": "add", "left": 2, "right": 3}}
+      },
+      "outputs": [4, 5, 6]
+    }"#;
+    ExactGraph::load(graph, ExactLimits::default()).unwrap()
+}
+
+fn bindings() -> Bindings {
+    Bindings {
+        wages: 0,
+        self_employment: 1,
+        qualified_dividends: 2,
+        ordinary_dividends: 3,
+        se_wages: 4,
+    }
+}
+
+fn config(lower: f64, upper: f64, target: &str, work: u64) -> Config {
+    Config {
+        seed: lower,
+        lower: Some(lower),
+        upper: Some(upper),
+        target: amount(target),
+        tolerance: amount("0"),
+        policy: Policy::Inclusive,
+        mode: Mode::Bisection,
+        max_trials: 64,
+        work,
+    }
+}
+
+#[test]
+fn se_activation_reprepares_wages_and_preserves_joint_aggregate_policy() {
+    let graph = graph();
+    let inputs = [(0, amount("10"))];
+    let solve = |status, output, upper, target| {
+        solve_natural(
+            NaturalRow {
+                graph: &graph,
+                status,
+                inputs: &inputs,
+                bindings: bindings(),
+                require: &[],
+                federal: None,
+            },
+            &[output],
+            1,
+            config(0.0, upper, target, u64::MAX),
+        )
+    };
+    // Synthetic result SE + prepared wages: non-joint 0 at zero, 10 + SE otherwise.
+    let active = solve(FilingStatus::Single, 5, 4.0, "12");
+    assert_eq!(active.result.ok().unwrap().candidate(), 2.0);
+    assert_eq!(active.stats.trials, 3);
+    assert_eq!(active.stats.replays, 1);
+    let joint = solve(FilingStatus::MarriedJoint, 5, 4.0, "2");
+    assert_eq!(joint.result.ok().unwrap().candidate(), 2.0);
+    // At the two adjacent coordinates straddling activation, the wage carrier
+    // takes 0 and 10. A sign bracket alone cannot attain 5.
+    let jump = solve(FilingStatus::Single, 4, 0.0f64.next_up(), "5");
+    let failure = jump.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(failure.code(), "bracket_exhausted");
+}
+
+#[test]
+fn dividend_clamp_reuses_original_ordinary_amount_on_every_trial() {
+    let graph = graph();
+    let inputs = [(2, amount("9")), (3, amount("2"))];
+    // Synthetic tax = q + max(original ordinary, q).
+    // Trials q=0,8,4,2. At the tie q=2 the exact value is 4.
+    let row = NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+    };
+    let result = solve_natural(row, &[6], 2, config(0.0, 8.0, "4", u64::MAX));
+    let trial = result.result.ok().unwrap();
+    assert_eq!(trial.candidate(), 2.0);
+    assert_eq!(trial.residual.wire().n, "0");
+    assert_eq!(result.stats.trials, 4);
+    assert_eq!(result.stats.replays, 1);
+}
+
+#[test]
+fn preparation_work_accumulates_and_accepted_trial_can_fail_fresh_replay() {
+    let graph = graph();
+    let inputs = [(0, amount("10"))];
+    let run = |work| {
+        solve_natural(
+            NaturalRow {
+                graph: &graph,
+                status: FilingStatus::Single,
+                inputs: &inputs,
+                bindings: bindings(),
+                require: &[],
+                federal: None,
+            },
+            &[5],
+            1,
+            config(0.0, 4.0, "12", work),
+        )
+    };
+    let full = run(u64::MAX);
+    assert!(full.result.is_ok());
+    let before_replay = full.stats.work_before_replay.unwrap();
+    let trial_failure = run(before_replay - 1);
+    assert_eq!(trial_failure.stats.trials, 3);
+    assert_eq!(trial_failure.stats.replays, 0);
+    assert_eq!(
+        trial_failure
+            .result
+            .err()
+            .unwrap()
+            .into_structured()
+            .unwrap()
+            .code(),
+        "resource_limit"
+    );
+
+    // Under some replay allowance we reach W2 ingress, then exhaust there.
+    // Its source node differs from the candidate/point/projection site (5).
+    let replay_wage_failure = (before_replay..full.work).any(|work| {
+        let attempt = run(work);
+        let failure = attempt.result.err().unwrap().into_structured().unwrap();
+        failure.code() == "resource_limit"
+            && failure.stage == ErrorStage::Replay
+            && failure.node == Some(0)
+            && attempt.stats.replays == 1
+    });
+    assert!(
+        replay_wage_failure,
+        "replay must re-ingest the frozen W2 amount"
+    );
+}
+
+#[test]
+fn standalone_point_and_solve_share_validation_and_preparation() {
+    use serde_json::json;
+
+    let mut spec: serde_json::Value = serde_json::from_str(&graph().encode().unwrap()).unwrap();
+    spec["meta"]["schema_version"] = json!(3);
+    spec["inputs"] = json!([0, 1, 2, 3, 4, 7]);
+    spec["nodes"]["7"] = json!({
+        "id": 7, "name": "fixed_count",
+        "op": {"type":"fact", "unit":"Count", "whole_dollars": false,
+               "policies":[{"status":"single", "absence":"zero"}]}
+    });
+    spec["nodes"]["8"] = json!({"id":8,"op":{"type":"present","fact":7}});
+    spec["outputs"].as_array_mut().unwrap().push(json!(8));
+    spec["invariants"] = json!([{
+        "type":"require","id":"count_matches_prepared_wages","owner":"fixture",
+        "statuses":["single"],"when_present":[7],"when_true":[],
+        "predicates":[{"op":"eq","left":{"type":"node","node":7},"right":{"type":"node","node":4}}],
+        "message":"count must equal prepared wages"
+    }]);
+    let graph = ExactGraph::load(&spec.to_string(), ExactLimits::default()).unwrap();
+    let inputs = [(0, amount("10")), (1, amount("2")), (7, amount("0"))];
+    let require = ["count_matches_prepared_wages"];
+    let row = |inputs| NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs,
+        bindings: bindings(),
+        require: &require,
+        federal: None,
+    };
+
+    for (raw, present) in [(&inputs[..2], "0"), (&inputs[..], "1")] {
+        let row = row(raw);
+        let limits = graph.limits;
+        let meter = WorkMeter::new(limits, limits.eval_work);
+        let unchecked = NaturalRow {
+            require: &[],
+            ..row
+        };
+        assert_eq!(
+            unchecked.point(&[8], &meter).ok().unwrap().wire().n,
+            present
+        );
+        let point = row.point(&[5], &meter);
+        if present == "0" {
+            assert_eq!(point.ok().unwrap().wire().n, "12");
+        } else {
+            let error = point.err().unwrap().into_structured().unwrap();
+            assert_eq!(error.code(), "invariant_failed");
+            assert_eq!(error.stage, ErrorStage::Invariant);
+            assert_eq!(error.identifier.as_deref(), Some(require[0]));
+        }
+
+        let result = solve_natural(row, &[5], 1, config(2.0, 4.0, "12", u64::MAX));
+        if present == "0" {
+            assert_eq!(result.result.ok().unwrap().candidate(), 2.0);
+            assert_eq!(result.stats.replays, 1);
+        } else {
+            let error = result.result.err().unwrap().into_structured().unwrap();
+            assert_eq!(error.code(), "invariant_failed");
+            assert_eq!(error.stage, ErrorStage::Invariant);
+            assert_eq!(error.identifier.as_deref(), Some(require[0]));
+        }
+    }
+    spec["nodes"]["7"]["op"]["policies"][0]["absence"] = json!("required");
+    let required_graph = ExactGraph::load(&spec.to_string(), ExactLimits::default()).unwrap();
+    let invalid = [(7, amount("-1"))];
+    let duplicate = [(7, amount("0")), (7, amount("0"))];
+    for (inputs, code, stage) in [
+        (&[][..], "required_fact", ErrorStage::Point),
+        (&invalid[..], "fact_value_domain", ErrorStage::Prepare),
+        (&duplicate[..], "invalid_config", ErrorStage::Prepare),
+    ] {
+        let row = NaturalRow {
+            graph: &required_graph,
+            status: FilingStatus::Single,
+            inputs,
+            bindings: bindings(),
+            require: &[],
+            federal: None,
+        };
+        let meter = WorkMeter::new(required_graph.limits, required_graph.limits.eval_work);
+        let point = row.point(&[7], &meter);
+        let solve = solve_natural(row, &[7], 1, config(0.0, 2.0, "0", u64::MAX));
+        for failure in [point.err().unwrap(), solve.result.err().unwrap()] {
+            let error = failure.into_structured().unwrap();
+            assert_eq!(error.code(), code);
+            assert_eq!(error.stage, stage);
+        }
+        assert_eq!(solve.stats.replays, 0);
+    }
+}
+
+#[test]
+fn pilot_refuses_newton_and_a_derived_axis() {
+    let graph = graph();
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &[],
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+    };
+    let run = |axis, mode| {
+        let mut cfg = config(0.0, 1.0, "0", u64::MAX);
+        cfg.mode = mode;
+        let attempt = solve_natural(row(), &[5], axis, cfg);
+        assert_eq!(attempt.stats.trials, 0);
+        attempt.result.err().unwrap().into_structured().unwrap()
+    };
+    assert_eq!(run(4, Mode::Bisection).code(), "invalid_axis");
+    assert_eq!(run(1, Mode::Newton).code(), "invalid_config");
+}
+
+#[test]
+fn wage_axis_changes_only_active_se_carrier() {
+    let graph = graph();
+    for (se, target) in [("0", "0"), ("3", "6")] {
+        let inputs = [(1, amount(se))];
+        let row = NaturalRow {
+            graph: &graph,
+            status: FilingStatus::Single,
+            inputs: &inputs,
+            bindings: bindings(),
+            require: &[],
+            federal: None,
+        };
+        let solved = solve_natural(row, &[5], 0, config(2.0, 4.0, target, u64::MAX));
+        let coordinate = if se == "0" { 2.0 } else { 3.0 };
+        assert_eq!(solved.result.ok().unwrap().candidate(), coordinate);
+        assert_eq!(solved.stats.replays, 1);
+    }
+}
+
+#[test]
+fn ordinary_axis_can_accept_plateau_or_leave_it() {
+    let graph = graph();
+    let inputs = [(2, amount("3")), (3, amount("100"))];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+    };
+    for (target, candidate) in [("6", 0.0), ("7", 4.0)] {
+        let result = solve_natural(row(), &[6], 3, config(0.0, 8.0, target, u64::MAX));
+        assert_eq!(result.result.ok().unwrap().candidate(), candidate);
+        assert_eq!(result.stats.replays, 1);
+    }
+}
+
+#[test]
+fn frozen_wage_preparation_replays_wrong_root_at_se_activation() {
+    let graph = graph();
+    let inputs = [(0, amount("10")), (1, amount("0"))];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let frozen_row = row();
+    let frozen = frozen_row.prepare(None, &meter).ok().unwrap();
+    // Graph output SE + wages, where the frozen zero-SE row has zero wage carrier.
+    let old = solve(&frozen, &[5], &[1], config(0.0, 16.0, "12", u64::MAX));
+    let old = old.result.ok().unwrap();
+    assert_eq!(old.candidate(), 12.0);
+    let old_raw = [(0, amount("10")), (1, amount("12"))];
+    let old_fresh = NaturalRow {
+        inputs: &old_raw,
+        ..row()
+    }
+    .point(&[5], &meter);
+    assert_eq!(old_fresh.ok().unwrap().wire().n, "22");
+    let corrected = solve_natural(row(), &[5], 1, config(0.0, 16.0, "12", u64::MAX));
+    assert_eq!(corrected.result.ok().unwrap().candidate(), 2.0);
+}
+
+#[test]
+fn shipped_federal_schedules_agree_on_fresh_and_solved_wage_carrier() {
+    for source in [
+        include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json"),
+        include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json"),
+    ] {
+        let graph = ExactGraph::load(source, ExactLimits::default()).unwrap();
+        let id = |name| graph.data.node_id_by_name(name).unwrap();
+        let bindings = Bindings {
+            wages: id("us_1040_L1a_wages"),
+            self_employment: id("us_schedule_se_L2_business_profit"),
+            qualified_dividends: id("us_1040_L3a_qualified_dividends"),
+            ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
+            se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+        };
+        let inputs = [(bindings.self_employment, amount("40000"))];
+        let row = |inputs| NaturalRow {
+            graph: &graph,
+            status: FilingStatus::Single,
+            inputs,
+            bindings,
+            require: &[],
+            federal: None,
+        };
+        let solve = solve_natural(
+            row(&inputs),
+            &[bindings.se_wages],
+            bindings.wages,
+            config(160000.0, 164000.0, "162000", u64::MAX),
+        );
+        assert_eq!(solve.result.ok().unwrap().candidate(), 162000.0);
+        assert_eq!(solve.stats.trials, 3);
+        assert_eq!(solve.stats.replays, 1);
+
+        let raw = [
+            (bindings.self_employment, amount("40000")),
+            (bindings.wages, amount("162000")),
+        ];
+        let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+        let se_tax = id("us_schedule_se_L10_se_tax");
+        assert_eq!(
+            row(&raw)
+                .point(&[bindings.se_wages], &meter)
+                .ok()
+                .unwrap()
+                .wire()
+                .n,
+            "162000"
+        );
+        // Structural comparison of two routes through the same shipped schedule.
+        // The manually installed graph inputs express the declared carrier rule,
+        // and neither route supplies an expected tax figure to the other.
+        let mut explicit = ExactRuntime::new(&graph, FilingStatus::Single);
+        for (name, value) in [
+            ("us_1040_L1a_wages", 162000.0),
+            ("us_schedule_se_L2_business_profit", 40000.0),
+            ("us_schedule_se_L5_w2_ss_wages", 162000.0),
+        ] {
+            explicit.set_f64(name, value).unwrap();
+        }
+        let mapped = row(&raw).point(&[se_tax], &meter).ok().unwrap();
+        let expected_route = explicit.evaluate(&[se_tax], false).result.unwrap();
+        assert_eq!(mapped.wire().n, expected_route[0].wire().n);
+        assert_eq!(mapped.wire().d, expected_route[0].wire().d);
+    }
+}
+
+#[test]
+fn candidate_replaces_original_axis_before_ingress() {
+    let graph = graph();
+    let inputs = [(2, amount("3")), (3, amount("not-an-integer"))];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let malformed = row()
+        .point(&[6], &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(malformed.code(), "invalid_scalar");
+    assert_eq!(malformed.node, Some(3));
+    let result = solve_natural(row(), &[6], 3, config(0.0, 8.0, "7", u64::MAX));
+    assert_eq!(result.result.ok().unwrap().candidate(), 4.0);
+}
+
+#[test]
+fn pilot_rejects_negative_tolerance_strict_mode_and_aliases() {
+    let graph = graph();
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &[],
+        bindings: bindings(),
+        require: &[],
+        federal: None,
+    };
+    let config = || config(0.0, 8.0, "0", u64::MAX);
+    let error = |result: Outcome| {
+        assert_eq!(result.stats.trials, 0);
+        result.result.err().unwrap().into_structured().unwrap()
+    };
+    let mut negative = config();
+    negative.tolerance = amount("-1");
+    assert_eq!(
+        error(solve_natural(row(), &[5], 0, negative)).code(),
+        "invalid_config"
+    );
+    let mut strict = config();
+    strict.policy = Policy::Strict;
+    assert_eq!(
+        error(solve_natural(row(), &[5], 0, strict)).code(),
+        "invalid_config"
+    );
+    let mut aliased = row();
+    aliased.bindings.wages = aliased.bindings.ordinary_dividends;
+    assert_eq!(
+        error(solve_natural(aliased, &[5], 3, config())).code(),
+        "invalid_axis"
+    );
+}
+
+#[test]
+fn exact_federal_point_and_solve_fan_out_raw_slots() {
+    use super::federal::*;
+    for year in [2024, 2025] {
+        let graph = federal_graph(year).ok().unwrap();
+        let id = |name| graph.data.node_id_by_name(name).unwrap();
+        let raw = [
+            ("w2_income", amount("8")),
+            ("self_employment_income", amount("2")),
+            ("ordinary_dividends", amount("3")),
+            ("qualified_dividends", amount("4")),
+        ];
+        let details = Details::default();
+        let row = FederalRow {
+            graph: &graph,
+            year,
+            routes: fixture_routes(year),
+            status: FilingStatus::Single,
+            raw: &raw,
+            details: &details,
+            require: &[],
+        };
+        for (axis, outputs, target, original_value) in [
+            (
+                "w2_income",
+                vec![
+                    id("us_1040_L1a_wages"),
+                    id("us_form_8959_L1_medicare_wages"),
+                    id("us_schedule_se_L5_w2_ss_wages"),
+                ],
+                "18",
+                "24",
+            ),
+            (
+                "self_employment_income",
+                vec![
+                    id("us_schedule_1_L3_business_income"),
+                    id("us_schedule_se_L2_business_profit"),
+                    id("us_form_8995_L1_qbi_business_1"),
+                ],
+                "18",
+                "6",
+            ),
+            (
+                "ordinary_dividends",
+                vec![
+                    id("us_1040_L3b_ordinary_dividends"),
+                    id("us_form_8960_L2_ordinary_dividends"),
+                ],
+                "12",
+                "8",
+            ),
+            (
+                "qualified_dividends",
+                vec![
+                    id("us_1040_L3a_qualified_dividends"),
+                    id("us_1040_L3b_ordinary_dividends"),
+                    id("us_form_8960_L2_ordinary_dividends"),
+                ],
+                "18",
+                "12",
+            ),
+        ] {
+            assert_eq!(
+                row.point(&outputs, u64::MAX).ok().unwrap().wire().n,
+                original_value
+            );
+            let outcome = row.solve(&outputs, axis, config(0.0, 12.0, target, u64::MAX));
+            assert_eq!(outcome.result.ok().unwrap().candidate(), 6.0);
+            assert_eq!(outcome.stats.trials, 3);
+            assert_eq!(outcome.stats.replays, 1);
+        }
+    }
+}
+
+#[test]
+fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
+    use super::federal::*;
+    let graph = federal_graph(2024).ok().unwrap();
+    let difference = graph
+        .data
+        .node_id_by_name("us_form_6251_ItemizedAmtDifference")
+        .unwrap();
+    let details = Details {
+        itemized: Some(Itemized {
+            regular: amount("9007199254740993"),
+            amt: amount("9007199254740992"),
+        }),
+        ..Details::default()
+    };
+    let row = FederalRow {
+        graph: &graph,
+        year: 2024,
+        routes: fixture_routes(2024),
+        status: FilingStatus::Single,
+        raw: &[],
+        details: &details,
+        require: &[],
+    };
+    assert_eq!(
+        row.point(&[difference], u64::MAX).ok().unwrap().wire().n,
+        "1"
+    );
+    assert_eq!(
+        row.solve(&[difference], "w2_income", config(0.0, 4.0, "1", u64::MAX))
+            .result
+            .ok()
+            .unwrap()
+            .candidate(),
+        0.0
+    );
+    let age = graph.data.node_id_by_name("us_1040_Filer65").unwrap();
+    let pre_schedule_1a_zero = [("qualified_tips", amount("0"))];
+    let old_year = FederalRow {
+        raw: &pre_schedule_1a_zero,
+        ..row
+    };
+    assert_eq!(old_year.point(&[age], u64::MAX).ok().unwrap().wire().n, "0");
+    let wage = graph.data.node_id_by_name("us_1040_L1a_wages").unwrap();
+    let outcome = row.solve(
+        &[wage, difference],
+        "w2_income",
+        config(0.0, 12.0, "7", u64::MAX),
+    );
+    assert_eq!(outcome.result.ok().unwrap().candidate(), 6.0);
+    assert_eq!(outcome.stats.replays, 1);
+    for (raw, year) in [
+        (&[("qualified_tips", amount("1"))][..], 2024),
+        (&[("unknown", amount("0"))][..], 2024),
+        (&[][..], 2023),
+    ] {
+        assert!(FederalRow { raw, year, ..row }
+            .point(&[difference], u64::MAX)
+            .is_err());
+    }
+}
+
+#[test]
+fn federal_binder_keeps_fixed_selectors_counts_and_eic_refusal() {
+    use super::federal::*;
+    let graph = federal_graph(2025).ok().unwrap();
+    let id = |name| graph.data.node_id_by_name(name).unwrap();
+    let details = Details {
+        dependents: 3,
+        ctc_dependents: Some(1),
+        eic_eligible: Some(true),
+        deduction_choice: -1,
+        filer_65: true,
+        sstb: true,
+        ..Details::default()
+    };
+    let row = FederalRow {
+        graph: &graph,
+        year: 2025,
+        routes: fixture_routes(2025),
+        status: FilingStatus::Single,
+        raw: &[],
+        details: &details,
+        require: &[],
+    };
+    for (name, value) in [
+        ("us_1040_DeductionChoice", "-1"),
+        ("us_1040_Filer65", "1"),
+        ("us_form_8995_A_SSTB", "1"),
+        ("us_form_8812_L1_num_qualifying_children", "1"),
+        ("us_form_8812_L3_num_other_dependents", "2"),
+    ] {
+        assert_eq!(
+            row.point(&[id(name)], u64::MAX).ok().unwrap().wire().n,
+            value
+        );
+    }
+    let eic = id("us_schedule_eic_EITC");
+    let refused = row.solve(&[eic], "w2_income", config(0.0, 10.0, "0", u64::MAX));
+    assert_eq!(refused.stats.trials, 0);
+    let error = refused.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(error.code(), "required_fact");
+    assert_eq!(error.identifier.as_deref(), Some("num_eitc_children"));
+
+    let supplied = Details {
+        eic_children: Some(2),
+        eic_eligible: Some(true),
+        ..Details::default()
+    };
+    let supplied = FederalRow {
+        details: &supplied,
+        ..row
+    };
+    assert_eq!(
+        supplied
+            .point(&[id("us_schedule_eic_NUM_QC")], u64::MAX)
+            .ok()
+            .unwrap()
+            .wire()
+            .n,
+        "2"
+    );
+    assert_eq!(
+        supplied
+            .point(&[id("us_schedule_eic_ELIGIBLE")], u64::MAX)
+            .ok()
+            .unwrap()
+            .wire()
+            .n,
+        "1"
+    );
+}
