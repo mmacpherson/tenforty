@@ -188,13 +188,23 @@ fn standalone_point_and_solve_share_validation_and_preparation() {
         let row = row(raw);
         let limits = graph.limits;
         let meter = WorkMeter::new(limits, limits.eval_work);
-        row.validate(None, &meter).ok().unwrap();
-        let snapshot = row.prepare(None, &meter).ok().unwrap();
-        let mut point = Runtime::with_inputs(&graph.data, row.status, snapshot.inputs, &meter);
-        let check = point.check_require(row.require);
-        assert_eq!(point.resolve(8).unwrap().wire().n, present);
-        assert_eq!(point.resolve(5).unwrap().wire().n, "12");
-        assert_eq!(check.is_ok(), present == "0");
+        let unchecked = NaturalRow {
+            require: &[],
+            ..row
+        };
+        assert_eq!(
+            unchecked.point(&[8], &meter).ok().unwrap().wire().n,
+            present
+        );
+        let point = row.point(&[5], &meter);
+        if present == "0" {
+            assert_eq!(point.ok().unwrap().wire().n, "12");
+        } else {
+            let error = point.err().unwrap().into_structured().unwrap();
+            assert_eq!(error.code(), "invariant_failed");
+            assert_eq!(error.stage, ErrorStage::Invariant);
+            assert_eq!(error.identifier.as_deref(), Some(require[0]));
+        }
 
         let result = solve_natural(row, &[5], 1, config(2.0, 4.0, "12", u64::MAX));
         if present == "0" {
@@ -206,6 +216,32 @@ fn standalone_point_and_solve_share_validation_and_preparation() {
             assert_eq!(error.stage, ErrorStage::Invariant);
             assert_eq!(error.identifier.as_deref(), Some(require[0]));
         }
+    }
+    spec["nodes"]["7"]["op"]["policies"][0]["absence"] = json!("required");
+    let required_graph = ExactGraph::load(&spec.to_string(), ExactLimits::default()).unwrap();
+    let invalid = [(7, amount("-1"))];
+    let duplicate = [(7, amount("0")), (7, amount("0"))];
+    for (inputs, code, stage) in [
+        (&[][..], "required_fact", ErrorStage::Point),
+        (&invalid[..], "fact_value_domain", ErrorStage::Prepare),
+        (&duplicate[..], "invalid_config", ErrorStage::Prepare),
+    ] {
+        let row = NaturalRow {
+            graph: &required_graph,
+            status: FilingStatus::Single,
+            inputs,
+            bindings: bindings(),
+            require: &[],
+        };
+        let meter = WorkMeter::new(required_graph.limits, required_graph.limits.eval_work);
+        let point = row.point(&[7], &meter);
+        let solve = solve_natural(row, &[7], 1, config(0.0, 2.0, "0", u64::MAX));
+        for failure in [point.err().unwrap(), solve.result.err().unwrap()] {
+            let error = failure.into_structured().unwrap();
+            assert_eq!(error.code(), code);
+            assert_eq!(error.stage, stage);
+        }
+        assert_eq!(solve.stats.replays, 0);
     }
 }
 
@@ -279,7 +315,8 @@ fn frozen_wage_preparation_replays_wrong_root_at_se_activation() {
         require: &[],
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
-    let frozen = row().prepare(None, &meter).ok().unwrap();
+    let frozen_row = row();
+    let frozen = frozen_row.prepare(None, &meter).ok().unwrap();
     // Graph output SE + wages, where the frozen zero-SE row has zero wage carrier.
     let old = solve(&frozen, &[5], &[1], config(0.0, 16.0, "12", u64::MAX));
     let old = old.result.ok().unwrap();
@@ -359,4 +396,63 @@ fn shipped_federal_schedules_agree_on_fresh_and_solved_wage_carrier() {
         assert_eq!(mapped.wire().n, expected_route[0].wire().n);
         assert_eq!(mapped.wire().d, expected_route[0].wire().d);
     }
+}
+
+#[test]
+fn candidate_replaces_original_axis_before_ingress() {
+    let graph = graph();
+    let inputs = [(2, amount("3")), (3, amount("not-an-integer"))];
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require: &[],
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    let malformed = row()
+        .point(&[6], &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(malformed.code(), "invalid_scalar");
+    assert_eq!(malformed.node, Some(3));
+    let result = solve_natural(row(), &[6], 3, config(0.0, 8.0, "7", u64::MAX));
+    assert_eq!(result.result.ok().unwrap().candidate(), 4.0);
+}
+
+#[test]
+fn pilot_rejects_negative_tolerance_strict_mode_and_aliases() {
+    let graph = graph();
+    let row = || NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &[],
+        bindings: bindings(),
+        require: &[],
+    };
+    let config = || config(0.0, 8.0, "0", u64::MAX);
+    let error = |result: Outcome| {
+        assert_eq!(result.stats.trials, 0);
+        result.result.err().unwrap().into_structured().unwrap()
+    };
+    let mut negative = config();
+    negative.tolerance = amount("-1");
+    assert_eq!(
+        error(solve_natural(row(), &[5], 0, negative)).code(),
+        "invalid_config"
+    );
+    let mut strict = config();
+    strict.policy = Policy::Strict;
+    assert_eq!(
+        error(solve_natural(row(), &[5], 0, strict)).code(),
+        "invalid_config"
+    );
+    let mut aliased = row();
+    aliased.bindings.wages = aliased.bindings.ordinary_dividends;
+    assert_eq!(
+        error(solve_natural(aliased, &[5], 3, config())).code(),
+        "invalid_axis"
+    );
 }

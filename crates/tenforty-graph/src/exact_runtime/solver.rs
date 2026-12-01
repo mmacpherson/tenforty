@@ -240,12 +240,7 @@ impl Solver<'_, '_> {
             return Err(invalid("invalid_config"));
         }
         let graph = &self.runtime.graph.data;
-        for &id in self.outputs {
-            self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
-            if !graph.nodes.contains_key(&id) {
-                return Err(Failure::Invalid("node_not_found", Some(id)));
-            }
-        }
+        validate_outputs(self.runtime.graph, self.outputs, &self.meter)?;
         let mut seen = HashSet::new();
         for &id in self.axes {
             self.meter.charge(1).ok_or_else(|| self.site(id).limit())?;
@@ -261,7 +256,10 @@ impl Solver<'_, '_> {
         }
 
         if let Some(row) = self.natural {
-            if !matches!(self.config.mode, Mode::Bisection) || self.axes.len() != 1 {
+            if !matches!(self.config.mode, Mode::Bisection)
+                || !matches!(self.config.policy, Policy::Inclusive)
+                || self.axes.len() != 1
+            {
                 return Err(invalid("invalid_config"));
             }
             row.validate(Some(self.axes[0]), &self.meter)
@@ -351,21 +349,8 @@ impl Solver<'_, '_> {
         })()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         (|| -> Result<Trial, Failure> {
-            let mut point = Runtime::with_inputs(
-                &snapshot.graph.data,
-                snapshot.status,
-                snapshot.inputs,
-                &self.meter,
-            );
-            if let Some(row) = self.natural {
-                point
-                    .check_require(row.require)
-                    .map_err(|error| Failure::from(error).at_stage(ErrorStage::Invariant))?;
-            }
-            let mut sum = Exact::zero();
-            for &output in self.outputs {
-                sum = sum.add(&point.resolve(output)?, self.site(output))?;
-            }
+            let require = self.natural.map_or(&[][..], |row| row.require);
+            let sum = evaluate_prepared(snapshot, self.outputs, require, &self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual
                 .compare(&Exact::zero(), site)?
@@ -608,6 +593,57 @@ impl Solver<'_, '_> {
             }
         }
     }
+}
+
+fn validate_outputs(
+    graph: &ExactGraph,
+    outputs: &[NodeId],
+    meter: &WorkMeter,
+) -> Result<(), Failure> {
+    if outputs.is_empty() {
+        return Err(invalid("invalid_config"));
+    }
+    for &node in outputs {
+        meter.charge(1).ok_or_else(|| {
+            OperationSite {
+                node,
+                meter: Some(meter),
+            }
+            .limit()
+        })?;
+        if !graph.data.nodes.contains_key(&node) {
+            return Err(Failure::Invalid("node_not_found", Some(node)));
+        }
+    }
+    Ok(())
+}
+
+fn evaluate_prepared(
+    snapshot: ExactRuntime<'_>,
+    outputs: &[NodeId],
+    require: &[&str],
+    meter: &WorkMeter,
+) -> Result<Exact, Failure> {
+    use crate::structured_error::ErrorStage;
+    let mut point = Runtime::with_inputs(
+        &snapshot.graph.data,
+        snapshot.status,
+        snapshot.inputs,
+        meter,
+    );
+    point
+        .check_require(require)
+        .map_err(|error| Failure::from(error).at_stage(ErrorStage::Invariant))?;
+    let sum = outputs.iter().try_fold(Exact::zero(), |sum, &node| {
+        sum.add(
+            &point.resolve(node)?,
+            OperationSite {
+                node,
+                meter: Some(meter),
+            },
+        )
+    });
+    sum.map_err(|error| Failure::from(error).at_stage(ErrorStage::Point))
 }
 
 fn opposite(a: &Trial, b: &Trial) -> bool {

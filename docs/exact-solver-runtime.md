@@ -69,3 +69,11 @@ natural-to-carrier map, structural and model preflight, and an admitted
 return regime. The pilot has one source binding per supported natural field
 and excludes Newton. A graph with additional candidate-dependent fan-out or
 derived carriers requires a wider preparation contract before use.
+
+Each trial replaces the original axis slot before scalar ingress. Its old
+value remains in the frozen row as provenance and is never parsed or used as a
+seed by the bounded bracket. Standalone point preparation has no overlay and
+normalizes that slot normally. Fixed fields are checked on both paths.
+The natural pilot accepts an exact residual when its absolute value is at
+most the exact tolerance, including zero tolerance. Negative tolerance and
+strict acceptance mode are refused.

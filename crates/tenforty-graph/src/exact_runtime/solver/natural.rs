@@ -41,6 +41,17 @@ pub(super) fn solve_natural(
 }
 
 impl NaturalRow<'_> {
+    pub(super) fn point(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<Exact, Failure> {
+        use crate::structured_error::ErrorStage;
+        let snapshot = (|| {
+            validate_outputs(self.graph, outputs, meter)?;
+            self.validate(None, meter)?;
+            self.prepare(None, meter)
+        })()
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
+        evaluate_prepared(snapshot, outputs, self.require, meter)
+    }
+
     pub(super) fn validate(&self, axis: Option<NodeId>, meter: &WorkMeter) -> Result<(), Failure> {
         let natural = self.bindings.natural();
         if let Some(axis) = axis {
