@@ -81,9 +81,9 @@ jobs:
       run: |
         make spec-graphs
         make forms-sync
-        if ! git diff --quiet -- src/tenforty/forms src/tenforty/state_facts_generated.py; then
+        if ! git diff --quiet -- src/tenforty/forms src/tenforty/state_facts_generated.py src/tenforty/form_declarations_generated.py; then
           echo "::error::Committed graph JSON is stale — run 'make spec-graphs && make forms-sync' and commit the result."
-          git --no-pager diff --stat -- src/tenforty/forms src/tenforty/state_facts_generated.py
+          git --no-pager diff --stat -- src/tenforty/forms src/tenforty/state_facts_generated.py src/tenforty/form_declarations_generated.py
           exit 1
         fi
 
