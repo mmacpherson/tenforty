@@ -160,6 +160,54 @@ fn solve_fixture(request: Value) -> Value {
 }
 
 #[test]
+fn exact_depth_limit_evaluates_and_solves_on_a_small_stack() {
+    std::thread::Builder::new()
+        .stack_size(128 * 1024)
+        .spawn(|| {
+            for alternating in [false, true] {
+                let mut nodes = serde_json::Map::new();
+                nodes.insert("0".into(), json!({"id": 0, "name": "x", "op": {"type": "input"}}));
+                let mut sign = 1;
+                for id in 1..512 {
+                    let op = if alternating && id % 2 == 0 {
+                        json!({"type": "if_positive", "cond": 0, "then": id - 1, "otherwise": id - 1})
+                    } else {
+                        sign = -sign;
+                        json!({"type": "neg", "arg": id - 1})
+                    };
+                    nodes.insert(id.to_string(), json!({"id": id, "op": op}));
+                }
+                let graph = ExactGraph::load(
+                    &json!({"meta": {"schema_version": 2}, "nodes": nodes, "outputs": [511]}).to_string(),
+                    ExactLimits::default(),
+                ).unwrap();
+                let mut runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+                runtime.set_f64("x", 1.0).unwrap();
+                assert_eq!(runtime.evaluate(&[511], false).result.unwrap()[0].wire().n, sign.to_string());
+                for mode in [DirectionalMode::True, DirectionalMode::Planning] {
+                    let value = directional::query(&runtime, 511, &[0], mode, false, false)
+                        .result.ok().expect("directional evaluation at depth limit");
+                    assert_eq!(value.point.wire().n, sign.to_string());
+                    assert_eq!(value.tangent.unwrap().wire().n, sign.to_string());
+                }
+                let result = solve(&runtime, &[511], &[0], Config {
+                    seed: 1.0,
+                    lower: None,
+                    upper: None,
+                    target: Amount::Ratio(RatioText { n: (sign * 3).to_string(), d: "1".into() }),
+                    tolerance: Amount::Ratio(RatioText { n: "0".into(), d: "1".into() }),
+                    policy: Policy::Inclusive,
+                    mode: Mode::Newton,
+                    max_trials: 2,
+                    work: runtime.limits.eval_work,
+                });
+                assert_eq!(result.result.ok().expect("solve at depth limit").bits, 3.0f64.to_bits());
+                assert_eq!(result.stats.replays, 1);
+            }
+        }).unwrap().join().unwrap();
+}
+
+#[test]
 fn exact_solver_ordered_sum_replays_negative_zero() {
     let result = solve_fixture(fixture());
     assert_eq!(result["error"], Value::Null);

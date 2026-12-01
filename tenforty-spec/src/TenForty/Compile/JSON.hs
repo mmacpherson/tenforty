@@ -413,7 +413,7 @@ compileForm frm = case checkUnsupportedLookups frm of
 
 unsupportedPhaseOutMessage :: FormId -> Maybe LineId -> PhaseOutParameter -> String
 unsupportedPhaseOutMessage (FormId fid) lid parameter =
-  "Non-literal PhaseOut parameter is not supported by the graph compiler (tenforty-tj2.16): "
+  "Unsupported PhaseOut parameter in the graph compiler (tenforty-tj2.16): "
     <> T.unpack fid
     <> maybe "" ((" -> " <>) . T.unpack . unLineId) lid
     <> " -> "
