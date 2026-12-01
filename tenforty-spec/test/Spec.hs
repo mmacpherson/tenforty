@@ -17,7 +17,9 @@ import Control.Monad (void)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Either (isLeft, lefts)
 import Data.Foldable (forM_, for_)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Map.Strict qualified as Map
@@ -36,6 +38,7 @@ import TablesCA2024
 import TablesCA2025
 import TenForty
 import TenForty.Compile.JSON qualified as JSON
+import TenForty.Compile.Manifest (compileManifest)
 import TenForty.Expr (Expr (Lit, PhaseOut, TaxTableQuantize), PhaseOutParameter (..), TaxTableQuantizeMode (..), extractLineRefs, extractTableRefs)
 import TenForty.Table qualified as Table
 import Test.Hspec
@@ -121,6 +124,92 @@ spec :: Int -> Spec
 spec n = do
   ExprProperties.spec
   OperationCorpusSpec.spec
+
+  describe "Form obligations" $ do
+    it "emits each declaration and reports only outputs reached by a stub" $ do
+      let toy = form "xy_toy" 2025 $ do
+            wages <- fact DollarsUnit "Wages" "wages" "wages" "Taxable wages"
+            let agePolicies = [(Single, SilentBaseline False "Toy instructions p. 1" "Special age exemption")]
+            youth <- stateFact BoolUnit "Young" "young" "Age eligibility" agePolicies False "Toy instructions p. 1" Nothing
+            prepared <- rawFact DollarsUnit "Prepared" "prepared" "Prepared amount"
+            gap <- stub "Missing" "missing" "tenforty-toy" "Missing special computation"
+            void $ keyOutput "Computed" "computed" "Affected output" (wages .+. gap .+. ifTrue youth prepared (dollars 0))
+            void $ keyOutput "Separate" "separate" "Unaffected output" wages
+            publicOutput "state_total_tax" "Computed"
+            publicOutput "state_taxable_income" "Separate"
+            rejects "toy_rejects" ["ordinary-dividends"] "Use a prepared amount"
+            ignoredByLaw "rental-income" "Toy law p. 1" ["Computed"]
+            planningNeedsOwner "toy_owner" [Single] ["wages"] "An owner is required"
+            requireThat (Require "toy_invariant" [Single] [] ["Young"] [LessEqual (IntegerLiteral 0) (IntegerLiteral 1)] "Bound failed")
+      case toy of
+        Left err -> expectationFailure (show err)
+        Right frm -> do
+          let encoded = BL.toStrict (Aeson.encode (compileManifest 2025 "test-hash" [frm]))
+          encoded `shouldSatisfy` (\bytes -> all (`BS.isInfixOf` bytes) ["silent_baseline", "toy_invariant", "toy_owner", "toy_rejects", "test-hash", "\"outputs\":[\"state_total_tax\"]"])
+    it "rejects an uncatalogued binding" $ do
+      let toy = form "xy_toy" 2025 $ do
+            amount <- fact DollarsUnit "Amount" "amount" "unknown" "Uncatalogued input"
+            void (keyOutput "Computed" "computed" "Output" amount)
+            publicOutput "state_total_tax" "Computed"
+      toy `shouldSatisfy` isLeft
+    it "rejects a bound stub" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ fact DollarsUnit "Amount" "amount" "wages" "Input"
+            value <- stub "Amount" "amount" "tenforty-toy" "Missing"
+            void $ keyOutput "Computed" "computed" "Output" value
+            publicOutput "state_total_tax" "Computed"
+      toy `shouldSatisfy` isLeft
+    it "rejects a silent baseline without a documented reason" $ do
+      let toy =
+            form "xy_toy" 2025 $
+              void $
+                stateFact BoolUnit "Choice" "choice" "Eligibility" [(Single, SilentBaseline False "Toy citation" "")] False "" Nothing
+      toy `shouldSatisfy` isLeft
+    it "accepts raw supply for a required fact and refuses a fact with no supply surface" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ rawFactWithPolicies DollarsUnit "Amount" "amount" [(Single, Required)] "Prepared amount"
+      case toy of
+        Left err -> expectationFailure (show err)
+        Right frm -> case formObligations frm of
+          [DeclaredFact declared] ->
+            validateForm frm {formObligations = [DeclaredFact declared {factSupply = []}]}
+              `shouldBe` [InvalidObligation "Invalid fact declaration"]
+          obligations -> expectationFailure (show obligations)
+    it "rejects unsupported units on raw and state fact declarations" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ rawFact DollarsUnit "Amount" "amount" "Prepared amount"
+      case toy of
+        Left err -> expectationFailure (show err)
+        Right frm -> case formObligations frm of
+          [DeclaredFact declared] ->
+            forM_ [RawFact, StateFact "prepared_amount"] $ \kind ->
+              validateForm frm {formObligations = [DeclaredFact declared {factKind = kind, factUnit = "Bogus"}]}
+                `shouldBe` [InvalidObligation "Invalid fact declaration"]
+          obligations -> expectationFailure (show obligations)
+    it "rejects repeated state fact names" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True "" Nothing
+            void $ stateFact BoolUnit "Second" "amount" "Second fact" [(Single, Required)] False "" Nothing
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate state fact field"]
+    it "rejects repeated public output names" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ keyOutput "First" "first" "First output" (dollars 0)
+            void $ keyOutput "Second" "second" "Second output" (dollars 0)
+            publicOutput "state_total_tax" "First"
+            publicOutput "state_total_tax" "Second"
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate public output field"]
+    it "rejects repeated bindings for one concept" $ do
+      let toy = form "xy_toy" 2025 $ do
+            first <- fact DollarsUnit "First" "first" "wages" "First wages"
+            second <- fact DollarsUnit "Second" "second" "wages" "Second wages"
+            void $ keyOutput "Computed" "computed" "Output" (first .+. second)
+            publicOutput "state_total_tax" "Computed"
+      lefts [toy] `shouldBe` [InvalidObligation "Duplicate concept binding"]
+    it "rejects a predicate reading an unrounded dollar input" $ do
+      let toy = form "xy_toy" 2025 $ do
+            void $ rawFact DollarsUnit "Amount" "amount" "An unrounded amount"
+            requireThat (Require "toy_invariant" [Single] [] [] [Less (IntegerLine "Amount") (IntegerLiteral 1)] "Bound failed")
+      toy `shouldSatisfy` isLeft
 
   describe "FilingStatus" $ do
     it "has exactly 5 values" $

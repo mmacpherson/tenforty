@@ -49,6 +49,10 @@ type Expr :: Type -> Type
 data Expr u where
   Lit :: Amount u -> Expr u
   Line :: LineId -> Expr Dollars
+  CountLine :: LineId -> Expr Count
+  TruthLine :: LineId -> Expr Truth
+  CountValue :: Expr Count -> Expr Dollars
+  TruthValue :: Expr Truth -> Expr Dollars
   Import :: FormId -> LineId -> Expr u
   Add :: Expr u -> Expr u -> Expr u
   Sub :: Expr u -> Expr u -> Expr u
@@ -100,6 +104,10 @@ unsupportedPhaseOutParameters = go
     go = \case
       Lit _ -> []
       Line _ -> []
+      CountLine _ -> []
+      TruthLine _ -> []
+      CountValue x -> go x
+      TruthValue x -> go x
       Import _ _ -> []
       Add a b -> go a <> go b
       Sub a b -> go a <> go b
@@ -193,6 +201,10 @@ extractLineRefs :: Expr u -> Set LineId
 extractLineRefs = \case
   Lit _ -> Set.empty
   Line lid -> Set.singleton lid
+  CountLine lid -> Set.singleton lid
+  TruthLine lid -> Set.singleton lid
+  CountValue x -> extractLineRefs x
+  TruthValue x -> extractLineRefs x
   Import _ _ -> Set.empty
   Add a b -> extractLineRefs a <> extractLineRefs b
   Sub a b -> extractLineRefs a <> extractLineRefs b
@@ -224,6 +236,10 @@ extractImports :: Expr u -> Set (FormId, LineId)
 extractImports = \case
   Lit _ -> Set.empty
   Line _ -> Set.empty
+  CountLine _ -> Set.empty
+  TruthLine _ -> Set.empty
+  CountValue x -> extractImports x
+  TruthValue x -> extractImports x
   Import fid lid -> Set.singleton (fid, lid)
   Add a b -> extractImports a <> extractImports b
   Sub a b -> extractImports a <> extractImports b
@@ -255,6 +271,10 @@ extractTableRefs :: Expr u -> Set TableId
 extractTableRefs = \case
   Lit _ -> Set.empty
   Line _ -> Set.empty
+  CountLine _ -> Set.empty
+  TruthLine _ -> Set.empty
+  CountValue x -> extractTableRefs x
+  TruthValue x -> extractTableRefs x
   Import _ _ -> Set.empty
   Add a b -> extractTableRefs a <> extractTableRefs b
   Sub a b -> extractTableRefs a <> extractTableRefs b
@@ -286,6 +306,10 @@ extractTableLookups :: Expr u -> Set TableId
 extractTableLookups = \case
   Lit _ -> Set.empty
   Line _ -> Set.empty
+  CountLine _ -> Set.empty
+  TruthLine _ -> Set.empty
+  CountValue x -> extractTableLookups x
+  TruthValue x -> extractTableLookups x
   Import _ _ -> Set.empty
   Add a b -> extractTableLookups a <> extractTableLookups b
   Sub a b -> extractTableLookups a <> extractTableLookups b
@@ -320,6 +344,10 @@ mapExprs f = go
     go expr = f $ case expr of
       Lit a -> Lit a
       Line lid -> Line lid
+      CountLine lid -> CountLine lid
+      TruthLine lid -> TruthLine lid
+      CountValue x -> CountValue (go x)
+      TruthValue x -> TruthValue (go x)
       Import fid lid -> Import fid lid
       Add a b -> Add (go a) (go b)
       Sub a b -> Sub (go a) (go b)
