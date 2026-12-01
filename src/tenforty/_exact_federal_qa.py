@@ -1,4 +1,4 @@
-"""Private scalar transport for natural-input exact graph QA."""
+"""Private scalar transport for federal and Mississippi exact graph QA."""
 
 from __future__ import annotations
 
@@ -9,8 +9,13 @@ import struct
 
 from pydantic import ConfigDict, TypeAdapter
 
-from .backends.graph import FEDERAL_OUTPUT_NODES, _forms_dir
-from .core import solve_for_income
+from .backends.graph import (
+    FEDERAL_OUTPUT_NODES,
+    _forms_dir,
+    _require_supported_inputs_before_invariants,
+    _validate_declared_bound_facts,
+)
+from .core import _graph_facts, solve_for_income
 from .form_manifest import verify_graph_artifact
 from .mappings import FILING_STATUS_MAP, NATURAL_TO_NODES, federal_nodes_for
 from .models import DEDUCTION_CHOICE_ENCODING, FederalItemized, OTSState, TaxReturnInput
@@ -100,8 +105,6 @@ def run(
     effect = dict(bound.arguments)
     bound.apply_defaults()
     options = bound.arguments
-    if options["state_facts"] is not None:
-        raise ValueError("Private natural solve accepts only federal inputs")
     if qa_model is not None:
         if (
             not isinstance(qa_model, TaxReturnInput)
@@ -132,24 +135,56 @@ def run(
     if "ordinary_dividends" in fields:
         fields["ordinary_dividends"] = original_ordinary
     model = TaxReturnInput.model_validate(fields)
-    if model.state != OTSState.NONE or model.year.value not in (2024, 2025):
-        raise ValueError("Private natural solve accepts only 2024/2025 federal inputs")
-    if (
-        model.state_adjustment
-        or model.dependent_exemptions
-        or model._state_facts
-        or (qa_model and qa_model._state_facts)
+    if model.state not in {OTSState.NONE, OTSState.MS} or model.year.value not in (
+        2024,
+        2025,
+    ):
+        raise ValueError(
+            "Private natural solve accepts only 2024/2025 federal or Mississippi inputs"
+        )
+    if (qa_model and qa_model._state_facts) or (
+        model.state == OTSState.NONE
+        and (
+            model.state_adjustment
+            or model.dependent_exemptions
+            or options["state_facts"] is not None
+        )
     ):
         raise ValueError("Private natural solve accepts only federal inputs")
+    year = model.year.value
+    graph, manifest = verify_graph_artifact(_forms_dir(), year)
+    # No federal form obligations can be skipped if one is added later.
+    if any(form["form"].startswith("us_") for form in manifest["forms"]):
+        raise ValueError("Private federal declaration preflight is unavailable")
+    ms = None
+    require = []
+    available_outputs = {field: (node,) for field, node in _OUTPUTS.items()}
+    available_outputs["total_tax"] = (_OUTPUTS["federal_total_tax"],)
+    if model.state == OTSState.MS:
+        _graph_facts(model, options["state_facts"], options["allow_unvalidated"])
+        _require_supported_inputs_before_invariants((model,))
+        form = next(item for item in manifest["forms"] if item["jurisdiction"] == "MS")
+        _validate_declared_bound_facts(model, form)
+        require = [rule["id"] for rule in form["invariants"]]
+        ms = {
+            "supplied": sorted(supplied),
+            "facts": [
+                [fact["node"], _bits(float(model._state_facts[fact["field"]]))]
+                for fact in form["facts"]
+                if fact["kind"] == "state"
+                and model._state_facts.get(fact["field"]) is not None
+            ],
+        }
+        for output in form["outputs"]:
+            available_outputs[output["field"]] = (output["node"],)
+        available_outputs["total_tax"] += available_outputs["state_total_tax"]
 
     outputs = qa_outputs
     if outputs is None:
         output = options["output"]
-        if output == "total_tax":
-            output = "federal_total_tax"
-        if output not in _OUTPUTS:
-            raise ValueError("Unsupported private federal output")
-        outputs = (_OUTPUTS[output],)
+        if output not in available_outputs:
+            raise ValueError("Unsupported private natural output")
+        outputs = available_outputs[output]
     if (
         not isinstance(outputs, tuple)
         or not 1 <= len(outputs) <= 16
@@ -203,18 +238,13 @@ def run(
     _bound_scalar(qa_tolerance)
     target = _bits(_FLOAT.validate_python(options["target_tax"]))
     tolerance = _bits(_FLOAT.validate_python(qa_tolerance))
-    year = model.year.value
-    graph, manifest = verify_graph_artifact(_forms_dir(), year)
-    # Current manifests contain only state form obligations. Fail closed if
-    # a future federal declaration needs a preflight this adapter lacks.
-    if any(form["form"].startswith("us_") for form in manifest["forms"]):
-        raise ValueError("Private federal declaration preflight is unavailable")
     request = {
         "year": year,
         "status": FILING_STATUS_MAP[model.filing_status],
         "raw": raw,
         "details": details,
-        "require": [],
+        "require": require,
+        "ms": ms,
         "routes": {name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES},
         "outputs": outputs,
         "bounds": bounds,

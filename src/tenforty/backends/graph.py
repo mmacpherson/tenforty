@@ -400,8 +400,10 @@ def _require_eic_facts(tax_input: TaxReturnInput) -> None:
     )
 
 
-def require_supported_inputs(tax_inputs: Iterable[TaxReturnInput]) -> None:
-    """Refuse unsupported natural returns and nonzero inputs the graph cannot read."""
+def _require_supported_inputs_before_invariants(
+    tax_inputs: Iterable[TaxReturnInput],
+) -> tuple[TaxReturnInput, ...]:
+    """Run shared preflight phases before the runtime invariant checker."""
     returns = tuple(tax_inputs)
     for tax_input in returns:
         _require_eic_facts(tax_input)
@@ -424,7 +426,12 @@ def require_supported_inputs(tax_inputs: Iterable[TaxReturnInput]) -> None:
         by_return.setdefault((state, year), []).append((name, value))
     for (state, year), unsupported in by_return.items():
         _raise_unsupported(unsupported, state, year)
-    for tax_input in returns:
+    return returns
+
+
+def require_supported_inputs(tax_inputs: Iterable[TaxReturnInput]) -> None:
+    """Refuse unsupported natural returns and nonzero inputs the graph cannot read."""
+    for tax_input in _require_supported_inputs_before_invariants(tax_inputs):
         _require_declared_invariants(tax_input)
 
 
@@ -432,16 +439,8 @@ def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
     form = _form_for(tax_input.state, tax_input.year.value)
     if form is None:
         return
+    _validate_declared_bound_facts(tax_input, form)
     status = tax_input.filing_status.value
-    concepts = concept_fields(tax_input.year.value)
-    for fact in form["facts"]:
-        if fact["kind"] != "bound" or not any(
-            policy["status"] == status for policy in fact["policies"]
-        ):
-            continue
-        value = getattr(tax_input, concepts[fact["concept"]][0])
-        if value is not None:
-            require_writable_node(form, fact["node"], value, validate_discrete=True)
     ids = [rule["id"] for rule in form["invariants"] if status in rule["statuses"]]
     if not ids:
         return
@@ -463,6 +462,19 @@ def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
                 for key, value in error.details.items()
             },
         ) from error
+
+
+def _validate_declared_bound_facts(tax_input: TaxReturnInput, form: dict) -> None:
+    status = tax_input.filing_status.value
+    concepts = concept_fields(tax_input.year.value)
+    for fact in form["facts"]:
+        if fact["kind"] != "bound" or not any(
+            policy["status"] == status for policy in fact["policies"]
+        ):
+            continue
+        value = getattr(tax_input, concepts[fact["concept"]][0])
+        if value is not None:
+            require_writable_node(form, fact["node"], value, validate_discrete=True)
 
 
 def _require_declared_outputs(

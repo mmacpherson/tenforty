@@ -831,6 +831,15 @@ fn _qa_natural_federal(py: Python<'_>, graph: &str, request: &str) -> PyResult<S
     }
 }
 
+#[cfg(feature = "natural-solve-qa")]
+#[pyfunction]
+fn _qa_ms_prepared(py: Python<'_>, graph: &str, request: &str) -> PyResult<String> {
+    match crate::exact_runtime::solver::run_ms_prepared(graph, request) {
+        Ok(reply) => Ok(reply),
+        Err(error) => Err(structured_error_qa::to_py_err(py, &error)?),
+    }
+}
+
 #[pymodule]
 fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FilingStatus>()?;
@@ -840,6 +849,8 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     structured_error_qa::register(m)?;
     #[cfg(feature = "natural-solve-qa")]
     m.add_function(wrap_pyfunction!(_qa_natural_federal, m)?)?;
+    #[cfg(feature = "natural-solve-qa")]
+    m.add_function(wrap_pyfunction!(_qa_ms_prepared, m)?)?;
     Ok(())
 }
 

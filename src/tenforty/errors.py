@@ -26,6 +26,7 @@ _INPUT = frozenset(
         "invalid_seed",
         "invalid_axis",
         "duplicate_axis",
+        "planning_needs_owner",
         "no_such_input",
         "required_fact",
         "invariant_failed",

@@ -10,13 +10,15 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 mod federal;
+mod ms_natural;
 mod natural;
 #[cfg(test)]
 mod protocol;
 #[cfg(feature = "natural-solve-qa")]
 mod qa;
+mod state_recipe;
 #[cfg(feature = "natural-solve-qa")]
-pub(crate) use qa::run_federal;
+pub(crate) use qa::{run_federal, run_ms_prepared};
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -69,6 +71,7 @@ impl Trial {
 
 enum Failure {
     AtStage(crate::structured_error::ErrorStage, Box<Failure>),
+    Structured(Box<crate::structured_error::StructuredError>),
     Load(crate::exact_graph::LoadError),
     Invalid(&'static str, Option<NodeId>),
     Eval(EvalError),
@@ -99,6 +102,7 @@ impl Failure {
                 }
                 Ok(record)
             }
+            Self::Structured(record) => Ok(*record),
             Self::Load(error) => StructuredError::from_load(error).map_err(|error| error.0),
             Self::Invalid(kind, node) => {
                 let kind = ErrorKind::from_code(kind).ok_or(kind)?;
@@ -142,6 +146,7 @@ struct Stats {
     trials: u32,
     replays: u32,
     work_before_replay: Option<u64>,
+    work_before_replay_require: std::cell::Cell<Option<u64>>,
 }
 
 struct Outcome {
@@ -378,6 +383,11 @@ impl Solver<'_, '_> {
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         (|| -> Result<Trial, Failure> {
             let require = self.natural.map_or(&[][..], |row| row.require);
+            if self.stats.replays != 0 && self.natural.is_some_and(|row| row.state.is_some()) {
+                self.stats
+                    .work_before_replay_require
+                    .set(Some(self.meter.spent()));
+            }
             let sum = evaluate_prepared(snapshot, self.outputs, require, self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual

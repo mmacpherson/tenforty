@@ -55,6 +55,7 @@ pub(super) struct FederalRow<'a> {
     pub details: &'a Details,
     pub require: &'a [&'a str],
     pub routes: &'a Routes,
+    pub ms: Option<&'a ms_natural::MsContext<'a>>,
 }
 
 struct Raw<'a> {
@@ -69,6 +70,7 @@ pub(super) struct BoundFederal<'a> {
     copies: Vec<(NodeId, NodeId)>,
     fixed: [(NodeId, i64); 8],
     itemized: Option<(&'a Itemized, NodeId, NodeId)>,
+    ms: Option<ms_natural::BoundMs>,
 }
 
 impl<'a> FederalRow<'a> {
@@ -87,11 +89,9 @@ impl<'a> FederalRow<'a> {
         validate_outputs(self.graph, outputs, meter)?;
         for node in outputs {
             charge()?;
-            if !graph.nodes[node]
-                .name
-                .as_deref()
-                .is_some_and(|name| name.starts_with("us_"))
-            {
+            if !graph.nodes[node].name.as_deref().is_some_and(|name| {
+                name.starts_with("us_") || (self.ms.is_some() && name.starts_with("ms_80105_"))
+            }) {
                 return Err(Failure::Invalid("invalid_config", Some(*node)));
             }
         }
@@ -213,12 +213,17 @@ impl<'a> FederalRow<'a> {
             (id("spouse_65_or_older")?, i64::from(details.spouse_65)),
             (id("qbi_is_sstb")?, i64::from(details.sstb)),
         ];
+        let ms = self
+            .ms
+            .map(|ms| ms.bind(self.graph, self.status, &primary, details, meter))
+            .transpose()?;
         Ok(BoundFederal {
             bindings,
             raw,
             copies,
             fixed,
             itemized,
+            ms,
         })
     }
 
@@ -267,10 +272,14 @@ impl<'a> FederalRow<'a> {
         NaturalRow {
             graph: self.graph,
             status: self.status,
-            inputs: &[],
+            inputs: bound
+                .ms
+                .as_ref()
+                .map_or(&[][..], |state| state.fixed.as_slice()),
             bindings: bound.bindings,
             require: self.require,
             federal: Some(bound),
+            state: bound.ms.as_ref().map(|state| &state.recipe),
         }
     }
 
@@ -316,6 +325,33 @@ impl<'a> FederalRow<'a> {
                 }
             }
         };
+        let natural = self.natural(&bound);
+        if let Some(ms) = self.ms {
+            use crate::structured_error::ErrorStage;
+            let preflight = natural
+                .validate(None, meter)
+                .and_then(|()| natural.prepare(None, meter))
+                .map_err(|error| error.at_stage(ErrorStage::Prepare))
+                .and_then(|snapshot| evaluate_prepared(snapshot, &[], self.require, meter));
+            let rejection = preflight.err().or_else(|| {
+                (self.status == FilingStatus::MarriedJoint).then(|| {
+                    let state_output = outputs.iter().any(|node| {
+                        self.graph.data.nodes[node]
+                            .name
+                            .as_deref()
+                            .is_some_and(|name| name.starts_with("ms_80105_"))
+                    });
+                    ms.refuse_mfj_solve(state_output, axis)
+                })
+            });
+            if let Some(error) = rejection {
+                return Outcome {
+                    result: Err(error),
+                    stats: Stats::default(),
+                    work: meter.spent(),
+                };
+            }
+        }
         let node = match axis {
             "w2_income" => bound.bindings.wages,
             "self_employment_income" => bound.bindings.self_employment,
@@ -330,14 +366,7 @@ impl<'a> FederalRow<'a> {
             }
         };
         let runtime = ExactRuntime::new(self.graph, self.status);
-        solve_with_meter(
-            &runtime,
-            outputs,
-            &[node],
-            config,
-            Some(&self.natural(&bound)),
-            meter,
-        )
+        solve_with_meter(&runtime, outputs, &[node], config, Some(&natural), meter)
     }
 }
 
