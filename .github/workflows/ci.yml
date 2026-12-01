@@ -2,25 +2,28 @@ name: ci
 
 on:
   push:
-    branches: ['**']  # tags run this via release.yml instead
+    branches: [main]  # tags run this via release.yml instead
+  # Coverage follows from the files a pull request changes (the scope job),
+  # so a run's coverage is fixed by its commit: no label to add, and no second
+  # run started by one.
+  pull_request:
   workflow_call:  # from release.yml, on the tagged commit
-  workflow_dispatch:  # also builds the wheels, to test packaging on a branch
+  # Full coverage, wheels included, on any branch by hand. Its summary check
+  # has a name of its own, so it never stands in for a pull request's.
+  workflow_dispatch:
+  # Weekly full run, so drift in the newest dependencies or in the runner
+  # images shows up even in a quiet week.
+  schedule:
+  - cron: 17 6 * * 1
 
-# Only branch pushes share a workflow/ref group and cancel superseded pushes.
-# Manual dispatches use unique run IDs, so pushes and requested wheel builds
-# cannot cancel or replace each other. Main, tags and reusable release calls
-# also get unique IDs: cancel-in-progress=false still replaces pending runs.
-# Reusable workflows inherit the caller's workflow name (release.yml: release).
-# Keep the ci-name guard below in sync with this workflow name.
+# A new push to a pull request cancels its earlier run. main, tags, schedules
+# and dispatches run every commit, so each run gets a group of its own (a
+# shared group would still drop a pending run when a third arrived).
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.ref }}-${{
-    (github.workflow == 'ci' && github.event_name == 'push' &&
-    github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) &&
-    'branch' || github.run_id }}
-  cancel-in-progress: >-
-    ${{ github.workflow == 'ci' && github.event_name == 'push' &&
-    github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+    github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -31,21 +34,108 @@ env:
   UV_LOCKED: 1
 
 jobs:
-  # Run validation on every push
+  # What a pull request runs follows from the files it changes, in three tiers:
+  # - packaging, the native backends, dependencies or CI (the Rust crates'
+  #   sources and Cargo files, ots/, the compiled OTS sources in
+  #   src/tenforty/otslib/, setup.py, pyproject.toml, uv.lock,
+  #   build_commands.py, MANIFEST.in, .github/workflows/; the browser demo's
+  #   generated data under crates/ is not a build input): Linux at the oldest and newest Python, macOS and
+  #   Windows at the newest, the newest dependencies, and wheels and sdists
+  #   built and installed on Linux, macOS and Windows;
+  # - Markdown only: one Linux validate at the newest Python, since tests read
+  #   the derivation records and tables under docs/;
+  # - anything else: Linux at the oldest and newest Python, the graph-only
+  #   install, the taxcalc adapter and the notebook check.
+  # main, release tags, the weekly schedule and dispatches run everything:
+  # every Python on Linux and macOS, every wheel platform, every sdist mode,
+  # and the release wheels.
+  # (A small inline decision rather than a make recipe: it is CI plumbing,
+  # with nothing to run locally.)
+  scope:
+    name: Choose coverage
+    runs-on: ubuntu-latest
+    outputs:
+      tier: ${{ steps.choose.outputs.tier }}
+      validate: ${{ steps.choose.outputs.validate }}
+      wheel-install: ${{ steps.choose.outputs.wheel-install }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - id: choose
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        HEAD: ${{ github.event.pull_request.head.sha }}
+      run: |
+        tier=full
+        if [ "$EVENT" = pull_request ]; then
+          builds='^(crates/[^/]+/(src|tests|benches)/|crates/[^/]+/(Cargo\.toml|build\.rs)$|Cargo\.(toml|lock)$|ots/|src/tenforty/otslib/|setup\.py$|pyproject\.toml$|uv\.lock$|build_commands\.py$|MANIFEST\.in$|\.github/workflows/)'
+          # --no-renames lists a renamed or deleted file's old path too. If
+          # the diff fails, coverage stays full rather than reading as
+          # "nothing changed".
+          if ! files=$(git diff --no-renames --name-only "$BASE...$HEAD"); then
+            echo "::warning::could not list the changed files; running everything"
+          elif changed=$(grep -E "$builds" <<<"$files"); then
+            tier=escalated
+            echo "escalated: build-related changes:"; echo "$changed"
+          elif [ -n "$files" ] && ! grep -qvE '\.md$' <<<"$files"; then
+            tier=docs
+            echo "docs: only Markdown changed"
+          else
+            tier=routine
+            echo "routine: no build-related changes"
+          fi
+        fi
+        # Windows builds graph only (OTS crashes there; see
+        # docs/windows-build-research.md), so it runs with --graph-only.
+        case "$tier" in
+          full)
+            validate='[]'
+            for os in ubuntu-latest macos-latest; do
+              for py in 3.10 3.11 3.12 3.13 3.14 3.15; do
+                validate=$(jq -c --arg os "$os" --arg py "$py" '. + [{os: $os, "python-version": $py}]' <<<"$validate")
+              done
+            done
+            validate=$(jq -c '. + [
+              {os: "windows-latest", "python-version": "3.10", "pytest-args": "--graph-only"},
+              {os: "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]' <<<"$validate")
+            wheel_os='["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel", "windows-latest"]' ;;
+          escalated)
+            validate='[
+              {"os": "ubuntu-latest", "python-version": "3.10"},
+              {"os": "ubuntu-latest", "python-version": "3.15"},
+              {"os": "macos-latest", "python-version": "3.15"},
+              {"os": "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]'
+            wheel_os='["ubuntu-latest", "macos-latest", "windows-latest"]' ;;
+          routine)
+            validate='[
+              {"os": "ubuntu-latest", "python-version": "3.10"},
+              {"os": "ubuntu-latest", "python-version": "3.15"}]'
+            wheel_os='[]' ;;
+          docs)
+            validate='[{"os": "ubuntu-latest", "python-version": "3.15"}]'
+            wheel_os='[]' ;;
+        esac
+        wheel_install=$(jq -c '[.[] | {os: ., "venv-python": (if . == "windows-latest" then ".venv/Scripts/python.exe" else ".venv/bin/python" end),
+          backends: (if . == "windows-latest" then "graph" else "ots graph" end),
+          "pytest-args": (if . == "windows-latest" then "--graph-only" else "" end)}]' <<<"$wheel_os")
+        {
+          echo "tier=$tier"
+          echo "validate=$(jq -c . <<<"$validate")"
+          echo "wheel-install=$wheel_install"
+        } >> "$GITHUB_OUTPUT"
+
   validate:
     name: validate (${{ matrix.os }}, ${{ matrix.python-version }})
+    needs: scope
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
-        # Windows builds graph only (OTS crashes there; see
-        # docs/windows-build-research.md), so it runs with --graph-only, at
-        # the oldest and newest supported Python.
-        include:
-        - {os: windows-latest, python-version: '3.10', pytest-args: --graph-only}
-        - {os: windows-latest, python-version: '3.15', pytest-args: --graph-only}
+        include: ${{ fromJSON(needs.scope.outputs.validate) }}
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -77,6 +167,8 @@ jobs:
   # reproduce them: TENFORTY_GRAPH_ONLY=1 uv sync, then this pytest command.
   validate-graph-only:
     name: validate (ubuntu-latest, 3.14, graph-only install)
+    needs: scope
+    if: needs.scope.outputs.tier != 'docs'
     runs-on: ubuntu-latest
     env:
       TENFORTY_GRAPH_ONLY: '1'
@@ -112,6 +204,8 @@ jobs:
   # gets today, the newest versions pyproject.toml allows.
   latest-deps:
     name: validate (ubuntu-latest, 3.14, newest dependencies)
+    needs: scope
+    if: needs.scope.outputs.tier == 'full' || needs.scope.outputs.tier == 'escalated'
     runs-on: ubuntu-latest
     env:
       UV_LOCKED: false
@@ -133,11 +227,13 @@ jobs:
       run: uv run pytest -n auto --dist worksteal --hypothesis-profile=ci --require-graph --min-graph-passes=200
 
   # Installs the built wheel (not an editable build) and checks both native
-  # backends load from it, on the newest Python, on every platform a wheel
-  # ships for, so a new platform is tested on every pull request rather than
-  # first at release.
+  # backends load from it, on the newest Python: on every platform a wheel
+  # ships for in a full run, and on Linux, macOS and Windows when a pull
+  # request touches packaging.
   wheel-install:
     name: installed wheel, Python 3.15 (${{ matrix.os }})
+    needs: scope
+    if: needs.scope.outputs.wheel-install != '[]'
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -145,12 +241,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
-        venv-python: [.venv/bin/python]
-        backends: [ots graph]
         # A Windows wheel ships the graph backend only.
-        include:
-        - {os: windows-latest, venv-python: .venv/Scripts/python.exe, backends: graph, pytest-args: --graph-only}
+        include: ${{ fromJSON(needs.scope.outputs.wheel-install) }}
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -206,6 +298,8 @@ jobs:
   # build with Rust must come out graph-only, with no variable set.
   sdist-install:
     name: install from sdist (${{ matrix.mode }}${{ matrix.os != 'ubuntu-latest' && format(', {0}', matrix.os) || '' }})
+    needs: scope
+    if: needs.scope.outputs.tier == 'full' || needs.scope.outputs.tier == 'escalated'
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -364,6 +458,8 @@ jobs:
   # the full differential sweep takes ~7 minutes and stays opt-in.
   taxcalc-adapter:
     name: taxcalc adapter conformance
+    needs: scope
+    if: needs.scope.outputs.tier != 'docs'
     runs-on: ubuntu-latest
 
     steps:
@@ -393,6 +489,8 @@ jobs:
 
   notebooks:
     name: Colab notebook matches its marimo source
+    needs: scope
+    if: needs.scope.outputs.tier != 'docs'
     runs-on: ubuntu-latest
 
     steps:
@@ -408,14 +506,14 @@ jobs:
     - name: Check the exported .ipynb is current
       run: make notebooks-check
 
-  # Build wheels and sdist on main, on release tags, and on demand. They don't
-  # wait for validation: release.yml publishes only after this whole workflow,
-  # validation included, has succeeded.
+  # Build wheels and sdist in every full run (main, release tags, the weekly
+  # schedule, dispatches), so a broken wheel shows up on main before a tag.
+  # They don't wait for validation: release.yml publishes only after this
+  # whole workflow, validation included, has succeeded.
   build-wheels:
     name: Build wheels (${{ matrix.os }}, ${{ matrix.build }})
-    if: >-
-      github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-      || github.event_name == 'workflow_dispatch'
+    needs: scope
+    if: needs.scope.outputs.tier == 'full'
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -483,9 +581,8 @@ jobs:
 
   build-sdist:
     name: Build source distribution
-    if: >-
-      github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-      || github.event_name == 'workflow_dispatch'
+    needs: scope
+    if: needs.scope.outputs.tier == 'full'
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -502,3 +599,34 @@ jobs:
       with:
         name: dist-sdist
         path: dist/*.tar.gz
+
+  # The one check to require before merging. From scope's tier it knows
+  # which jobs should have run: each of those must have succeeded, and every
+  # other job must have been skipped, so a mistaken `if:` that silently skips
+  # a job fails here rather than passing. An unknown tier, a failed scope, or
+  # a job list that doesn't match the map below fails too.
+  ci-passed:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Manual full CI passed' || 'CI passed' }}
+    if: always()
+    needs: [scope, validate, validate-graph-only, latest-deps, wheel-install, sdist-install, taxcalc-adapter, notebooks, build-wheels, build-sdist]
+    runs-on: ubuntu-latest
+    steps:
+    - name: Every job the tier enables succeeded, and every other job was skipped
+      env:
+        RESULTS: ${{ toJSON(needs) }}
+        TIER: ${{ needs.scope.outputs.tier }}
+      run: |
+        echo "coverage: ${TIER:-unknown}"
+        jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$RESULTS"
+        jq -e --arg tier "$TIER" '
+          ($tier == "full") as $full
+          | ($tier == "full" or $tier == "escalated") as $build
+          | ($tier != "docs") as $code
+          | {scope: true, validate: true, "validate-graph-only": $code,
+             "latest-deps": $build, "wheel-install": $build, "sdist-install": $build,
+             "taxcalc-adapter": $code, notebooks: $code,
+             "build-wheels": $full, "build-sdist": $full} as $enabled
+          | ($tier | IN("full", "escalated", "routine", "docs"))
+            and (keys == ($enabled | keys))
+            and all(to_entries[]; .value.result == (if $enabled[.key] then "success" else "skipped" end))
+        ' <<<"$RESULTS" >/dev/null
