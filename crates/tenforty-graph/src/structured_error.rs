@@ -76,6 +76,7 @@ error_kinds! {
     NodeNotFound => ("node_not_found", Input), TableNotFound => ("table_not_found", Input),
     NonfiniteInput => ("nonfinite_input", Input), InvalidConfig => ("invalid_config", Input),
     InvalidSeed => ("invalid_seed", Input), InvalidAxis => ("invalid_axis", Input),
+    PlanningNeedsOwner => ("planning_needs_owner", Input),
     DuplicateAxis => ("duplicate_axis", Input), NoSuchInput => ("no_such_input", Input),
     RequiredFact => ("required_fact", Input), InvariantFailed => ("invariant_failed", Input),
     FactValueDomain => ("fact_value_domain", Input), StubWrite => ("stub_write", Input),

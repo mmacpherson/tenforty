@@ -15,7 +15,7 @@ from tenforty.models import UnsupportedInputError
 
 pytestmark = pytest.mark.skipif(
     "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
-    reason="requires the private natural-solve QA extension",
+    reason="requires private MS natural-solve QA",
 )
 
 

@@ -17,7 +17,7 @@ from tenforty.models import TaxReturnInput, UnsupportedInputError
 
 pytestmark = pytest.mark.skipif(
     "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
-    reason="requires the private natural-solve QA extension",
+    reason="requires private MS prepared-point QA",
 )
 
 

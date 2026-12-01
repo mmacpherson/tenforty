@@ -498,6 +498,7 @@ fn exact_federal_point_and_solve_fan_out_raw_slots() {
             graph: &graph,
             year,
             routes: fixture_routes(year),
+            ms: None,
             status: FilingStatus::Single,
             raw: &raw,
             details: &details,
@@ -575,6 +576,7 @@ fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
         graph: &graph,
         year: 2024,
         routes: fixture_routes(2024),
+        ms: None,
         status: FilingStatus::Single,
         raw: &[],
         details: &details,
@@ -636,6 +638,7 @@ fn federal_binder_keeps_fixed_selectors_counts_and_eic_refusal() {
         graph: &graph,
         year: 2025,
         routes: fixture_routes(2025),
+        ms: None,
         status: FilingStatus::Single,
         raw: &[],
         details: &details,
@@ -836,4 +839,47 @@ fn ms_state_recipe_runs_in_shared_point_candidate_and_replay() {
     let error = failed.result.err().unwrap().into_structured().unwrap();
     assert_eq!(error.code(), "resource_limit");
     assert_eq!(error.stage, ErrorStage::Replay);
+}
+
+#[cfg(feature = "natural-solve-qa")]
+#[test]
+fn ms_immutable_binding_rejects_duplicate_targets_with_absent_sources() {
+    use super::{federal::*, ms_natural::*};
+
+    let source = include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json");
+    let graph = federal_graph(2024).ok().unwrap();
+    let mut form = super::qa::authenticated_ms_form(source, 2024).ok().unwrap();
+    let declarations = form["facts"].as_array_mut().unwrap();
+    let wages = declarations
+        .iter()
+        .find(|fact| fact["concept"] == "wages")
+        .unwrap()
+        .clone();
+    declarations.push(wages);
+    let output = graph.data.node_id_by_name("us_1040_L1a_wages").unwrap();
+    let duplicate = graph.data.node_id_by_name("ms_80105_L38_wages").unwrap();
+    let context = MsContext {
+        form: &form,
+        inputs: &MsInputs {
+            supplied: vec![],
+            facts: vec![],
+        },
+    };
+    let row = FederalRow {
+        graph: &graph,
+        year: 2024,
+        status: FilingStatus::Single,
+        raw: &[],
+        details: &Details::default(),
+        require: &[],
+        routes: fixture_routes(2024),
+        ms: Some(&context),
+    };
+
+    let outcome = row.solve(&[output], "w2_income", config(0.0, 4.0, "0", u64::MAX));
+    assert_eq!(outcome.stats.trials, 0);
+    let error = outcome.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(error.code(), "invalid_config");
+    assert_eq!(error.stage, ErrorStage::Prepare);
+    assert_eq!(error.node, Some(duplicate));
 }

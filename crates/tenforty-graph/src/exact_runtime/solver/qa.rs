@@ -11,6 +11,7 @@ struct Request {
     raw: Vec<(String, Amount)>,
     details: Details,
     require: Vec<String>,
+    ms: Option<ms_natural::MsInputs>,
     routes: Routes,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
@@ -65,6 +66,22 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     }
 
     // Verified input bytes are supplied by Python; graph load has its own cap.
+    let form = request
+        .ms
+        .as_ref()
+        .map(|_| authenticated_ms_form(graph, request.year))
+        .transpose()?;
+    let context = form
+        .as_ref()
+        .zip(request.ms.as_ref())
+        .map(|(form, inputs)| ms_natural::MsContext { form, inputs });
+    let require = if let Some(form) = &form {
+        complete_ms_require(form, &request.require)?
+    } else if request.require.is_empty() {
+        Vec::new()
+    } else {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    };
     let graph = ExactGraph::load(graph, ExactLimits::default()).map_err(Failure::Load)?;
     let meter = WorkMeter::new(graph.limits, request.work.min(graph.limits.eval_work));
     let outputs = request
@@ -84,11 +101,6 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .zip(amounts)
         .map(|(name, amount)| (name.as_str(), amount))
         .collect::<Vec<_>>();
-    let require = request
-        .require
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
     let row = FederalRow {
         graph: &graph,
         year: request.year,
@@ -97,6 +109,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         details: &request.details,
         require: &require,
         routes: &request.routes,
+        ms: context.as_ref(),
     };
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
@@ -123,7 +136,8 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
             "bits": format!("{:016x}", trial.bits),
             "coordinate": trial.coordinate.wire(), "residual": trial.residual.wire()
         }, "work": outcome.work, "trials": outcome.stats.trials,
-            "replays": outcome.stats.replays, "work_before_replay": outcome.stats.work_before_replay})
+            "replays": outcome.stats.replays, "work_before_replay": outcome.stats.work_before_replay,
+            "work_before_replay_require": outcome.stats.work_before_replay_require.get()})
     } else {
         let point = row.point_with_meter(&outputs, &meter)?;
         meter.charge_estimate(point.bits()).ok_or_else(|| {
@@ -203,22 +217,33 @@ pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_jso
     Ok(form.clone())
 }
 
-fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failure> {
-    let form = authenticated_ms_form(source, request.year)?;
-    let rules = form["invariants"]
-        .as_array()
-        .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-    let expected: HashSet<&str> = rules
+fn complete_ms_require<'a>(
+    form: &'a serde_json::Value,
+    supplied: &[String],
+) -> Result<Vec<&'a str>, Failure> {
+    let invalid = || invalid("invalid_config").at_stage(ErrorStage::Prepare);
+    let rules = form["invariants"].as_array().ok_or_else(invalid)?;
+    let ordered = rules
         .iter()
         .map(|rule| rule["id"].as_str())
-        .collect::<Option<_>>()
-        .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-    let supplied: HashSet<&str> = request.require.iter().map(String::as_str).collect();
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(invalid)?;
+    let expected: HashSet<_> = ordered.iter().copied().collect();
+    let supplied_set: HashSet<_> = supplied.iter().map(String::as_str).collect();
     if expected.is_empty()
-        || expected.len() != rules.len()
-        || supplied.len() != request.require.len()
-        || expected != supplied
-        || request.inputs.len() > 32
+        || expected.len() != ordered.len()
+        || supplied_set.len() != supplied.len()
+        || expected != supplied_set
+    {
+        return Err(invalid());
+    }
+    Ok(ordered)
+}
+
+fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failure> {
+    let form = authenticated_ms_form(source, request.year)?;
+    let require = complete_ms_require(&form, &request.require)?;
+    if request.inputs.len() > 32
         || request.outputs.len() != 1
         || !matches!(
             request.outputs[0].as_str(),
@@ -306,7 +331,6 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
                 .at_stage(ErrorStage::Prepare));
         }
     }
-    let require: Vec<&str> = request.require.iter().map(String::as_str).collect();
     let work_before_require = meter.spent();
     let result = evaluate_prepared(snapshot, &[output], &require, &meter)?;
     let work_before_projection = meter.spent();

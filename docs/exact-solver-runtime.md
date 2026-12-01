@@ -94,19 +94,23 @@ the inputs that determine the credit.
 These entrypoints take already captured raw slots and a trusted graph from
 the adapter boundary. Existing accepted finite-float values can be captured
 before the Python dividend validator runs and transported as binary64 bits.
-The test-only ratio transport also provides precision witnesses. State
-model lowering, Python raw capture, and public dispatch are separate
-integration work.
+The test-only ratio transport also provides precision witnesses. The public dispatch remains separate from the private transport.
 
 ### Python QA transport
 
 The opt-in Cargo feature `natural-solve-qa` exposes a private PyO3 transport
-for scalar federal point and bounded solve checks. The Python adapter binds the
+for scalar federal and Mississippi point and bounded solve checks. The Python adapter binds the
 existing solve signature and preserves the supplied field set and pre-lift
 ordinary dividends. It passes finite binary64 bits, current federal routes, and
 the existing verified graph snapshot. A prebuilt model requires acknowledgment
-that only its normalized values remain. State inputs and outputs are outside
-the transport.
+that only its normalized values remain. The Mississippi lane uses the shipped graph and complete authenticated state
+Require list. State context and fixed facts are checked even for federal
+outputs requested on a Mississippi row. The four natural axes reuse the
+federal preparation rules, then project the resulting values into the
+declared state carriers with original suppliedness. Each trial and replay
+runs the exact state rules on a fresh snapshot. Mississippi joint rows
+retain point checks. The private solve accepts non-joint statuses, since
+fixed actual AGI columns do not identify the owner of an income change.
 
 Python validation and bounded native request decoding precede solve work.
 Exact graph load has its own limits. The solve ledger covers named lookups,

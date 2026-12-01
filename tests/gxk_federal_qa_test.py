@@ -88,7 +88,7 @@ def test_python_qa_validation_and_graph_input_refusals(qa):
     with pytest.raises(ValueError):
         qa(0.0, qualified_dividends=4.0, ordinary_dividends=float("-inf"))
     with pytest.raises(ValueError, match="federal"):
-        qa(0.0, state="MS")
+        qa(0.0, state="CA")
     with pytest.raises(GraphInputError) as error:
         qa(0.0, qa_outputs=("us_schedule_eic_EITC",))
     assert error.value.code == "required_fact"
@@ -235,3 +235,26 @@ def test_ms_qss_qualified_axis_replays_original_ordinary_lift(qa):
     assert outcome["result"]["residual"] == {"n": "0", "d": "1"}
     assert outcome["trials"] == 1
     assert outcome["replays"] == 1
+
+
+def test_ms_joint_candidate_cannot_choose_owner_after_valid_preflight(qa):
+    """Fixed, valid actual columns do not identify who earns the candidate."""
+    from tenforty.state_facts import MS
+
+    args = dict(
+        year=2024,
+        state="MS",
+        filing_status="Married/Joint",
+        w2_income=10.0,
+        state_facts=MS(
+            taxpayer_adjusted_gross_income=10, spouse_adjusted_gross_income=0
+        ),
+        qa_bounds=(10.0, 10.0),
+    )
+    with pytest.raises(GraphInputError) as ownership:
+        qa(10.0, **args, qa_outputs=("ms_80105_L38_wages",))
+    assert ownership.value.code == "planning_needs_owner"
+    assert ownership.value.identifier == "ms_perturbation_ownership"
+    with pytest.raises(GraphInputError, match="non-joint") as limited:
+        qa(10.0, **args, qa_outputs=("us_1040_L1a_wages",))
+    assert limited.value.stage == "prepare"
