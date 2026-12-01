@@ -55,23 +55,23 @@ def _policy(workflow, event, ref, run_id, caller="ci"):
 
 
 @pytest.mark.parametrize(
-    ("event", "ref", "caller", "coalesces"),
+    ("event", "ref", "caller", "shared", "cancel"),
     [
-        ("pull_request", "refs/pull/7/merge", "ci", True),
-        ("push", "refs/heads/main", "ci", False),
-        ("push", "refs/tags/v2025.15", "release", False),
-        ("schedule", "refs/heads/main", "ci", False),
-        ("workflow_dispatch", "refs/heads/feature", "ci", False),
-        ("workflow_dispatch", "refs/heads/main", "ci", False),
+        ("pull_request", "refs/pull/7/merge", "ci", "refs/pull/7/merge", True),
+        ("push", "refs/heads/main", "ci", "main", False),
+        ("push", "refs/tags/v2025.15", "release", None, False),
+        ("schedule", "refs/heads/main", "ci", None, False),
+        ("workflow_dispatch", "refs/heads/feature", "ci", None, False),
+        ("workflow_dispatch", "refs/heads/main", "ci", None, False),
     ],
 )
-def test_event_policy(workflow, event, ref, caller, coalesces):
-    """Only a pull request's own pushes may cancel or replace its pending run."""
-    first, cancel = _policy(workflow, event, ref, 101, caller)
+def test_event_policy(workflow, event, ref, caller, shared, cancel):
+    """A PR's pushes cancel; main's pushes queue in one group; others never wait."""
+    first, cancels = _policy(workflow, event, ref, 101, caller)
     second, _ = _policy(workflow, event, ref, 102, caller)
-    assert cancel is coalesces
-    assert (first == second) is coalesces
-    assert first == f"{caller}-{ref if coalesces else '101'}"
+    assert cancels is cancel
+    assert (first == second) is (shared is not None)
+    assert first == f"{caller}-{shared or '101'}"
 
 
 def test_different_pull_requests_do_not_cancel_each_other(workflow):
@@ -103,6 +103,8 @@ def test_different_pull_requests_do_not_cancel_each_other(workflow):
             "refs/heads/feature",
         ),
         ("push", "refs/tags/v2025.15", "push", "refs/tags/v2025.15"),
+        ("push", "refs/heads/main", "schedule", "refs/heads/main"),
+        ("push", "refs/heads/main", "workflow_dispatch", "refs/heads/main"),
     ],
 )
 def test_dispatch_and_release_runs_are_never_replaced(
