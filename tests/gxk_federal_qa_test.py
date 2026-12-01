@@ -171,3 +171,67 @@ def test_python_bracket_bounds_preserve_binary64_bits(qa):
     assert answer["result"]["bits"] == bits
     assert answer["trials"] == 1
     assert answer["replays"] == 1
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ms_single_wage_candidate_fans_out_and_replays(qa, year):
+    """MS wages, Medicare wages, and activated SE wages share the candidate."""
+    outcome = qa(
+        18.0,
+        year=year,
+        state="MS",
+        allow_unvalidated=year == 2025,
+        w2_income=8.0,
+        self_employment_income=2.0,
+        qa_bounds=(0.0, 12.0),
+        qa_outputs=(
+            "ms_80105_L38_wages",
+            "us_form_8959_L1_medicare_wages",
+            "us_schedule_se_L5_w2_ss_wages",
+        ),
+    )
+    assert outcome["result"]["bits"] == struct.pack(">d", 6.0).hex()
+    assert outcome["result"]["residual"] == {"n": "0", "d": "1"}
+    assert outcome["trials"] == 3
+    assert outcome["replays"] == 1
+
+
+def test_ms_se_candidate_recomputes_wage_activation_and_replay_budget(qa):
+    """At nonzero SE, raw business income plus SE wages equals SE plus W-2."""
+    inputs = dict(
+        year=2024,
+        state="MS",
+        w2_income=10.0,
+        for_input="self_employment_income",
+        qa_bounds=(0.0, 4.0),
+        qa_outputs=("ms_80105_L39_business_income", "us_schedule_se_L5_w2_ss_wages"),
+    )
+    outcome = qa(12.0, **inputs)
+    assert outcome["result"]["bits"] == struct.pack(">d", 2.0).hex()
+    assert outcome["trials"] == 3
+    assert outcome["replays"] == 1
+    with pytest.raises(GraphResourceError) as failure:
+        qa(12.0, qa_work=outcome["work_before_replay"], **inputs)
+    assert failure.value.stage == "replay"
+
+
+def test_ms_qss_qualified_axis_replays_original_ordinary_lift(qa):
+    """False is supplied and the qualified overlay does not replace ordinary."""
+    from tenforty.state_facts import MS
+
+    outcome = qa(
+        2.0,
+        year=2024,
+        state="MS",
+        filing_status="Widow(er)",
+        state_facts=MS(head_of_family_eligible=False),
+        ordinary_dividends=2.0,
+        qualified_dividends=10.0,
+        for_input="qualified_dividends",
+        qa_bounds=(-0.0, 4.0),
+        qa_outputs=("ms_80105_L44_dividend_income",),
+    )
+    assert outcome["result"]["bits"] == "8000000000000000"
+    assert outcome["result"]["residual"] == {"n": "0", "d": "1"}
+    assert outcome["trials"] == 1
+    assert outcome["replays"] == 1
