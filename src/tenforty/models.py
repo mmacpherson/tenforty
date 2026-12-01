@@ -10,6 +10,7 @@ import json
 import math
 import warnings
 from collections.abc import Callable
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 from functools import partial
 from typing import Any
@@ -424,6 +425,9 @@ class NaturalFormMapping(BaseModel):
     # Applied to a natural output after `output_map` names it, for a quantity the
     # form defines from an OTS line rather than reporting the line itself.
     output_transforms: dict[str, Callable[[float], float]] = {}
+    # Like `output_transforms`, but computed from the form's raw OTS output lines
+    # for a quantity that no single line reports.
+    output_line_transforms: dict[str, Callable[[dict[str, Any]], float]] = {}
 
 
 class SubordinateFormConfig(BaseModel):
@@ -837,10 +841,42 @@ class TaxReturnInput(BaseModel):
         Security wage base, so the base never enters. `w2_income` is a household
         aggregate, so a joint return takes the one-earner reading (all on 11a),
         as `schedule_se_ss_wages` does and as the graph's line 11 does; a two-earner
-        couple is then at most $100 high, or $180 once the 4% surtax applies. MA_1 maps
-        no self-employment income, so its SE-tax share is not added here.
+        couple is then at most $100 high, or $180 once the 4% surtax applies.
+
+        For 2024 and 2025, self-employment tax counts toward the same $2,000 (the
+        DOR line 11 instruction, derivation ambiguity 1 in docs/validation/
+        derivations/ma-2024-2025.md): 15.3% of 92.35% of net earnings. The wage
+        base never enters, because wages or earnings past it already exceed the
+        cap. Earlier years' instructions are not verified here, and MA_1 delivers
+        no self-employment income for them, so they keep the wage-only figure.
+        The whole-dollar rounding the 2024 and 2025 return requires is likewise
+        applied to those years only.
         """
-        return min(2_000.0, 0.0765 * max(0.0, float(self.w2_income)))
+        wage_tax = 0.0765 * max(0.0, float(self.w2_income))
+        counts_self_employment_tax = (
+            self.year.value >= 2024 and self.self_employment_income * 0.9235 >= 400.0
+        )
+        self_employment_tax = (
+            0.153 * 0.9235 * float(self.self_employment_income)
+            if counts_self_employment_tax
+            else 0.0
+        )
+        deduction = min(2_000.0, wage_tax + self_employment_tax)
+        if self.year.value < 2024:
+            return deduction
+        return float(Decimal(str(deduction)).quantize(Decimal(1), ROUND_HALF_UP))
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def ma_interest_and_dividends(self) -> float:
+        """Massachusetts Form 1 line 20, the Schedule B interest and dividends.
+
+        OTS MA_1 reads line 20 as one amount and floors it at zero. Interest and
+        dividends are taxed at 5% on line 21 (M.G.L. c.62 4(a)(2)). Gains are not
+        mapped: OTS has no Schedule B or D, and its No Tax Status worksheet takes
+        line 20 but no gain.
+        """
+        return float(self.taxable_interest) + float(self.ordinary_dividends)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -904,6 +940,15 @@ class TaxReturnInput(BaseModel):
     def schedule_8812_other_dependents(self) -> int:
         """Dependents who get the credit for other dependents, Schedule 8812 line 6."""
         return self.num_dependents - self.schedule_8812_qualifying_children
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def oh_exemption_count(self) -> int:
+        """Ohio IT 1040 line 4 exemptions: filer and spouse by status, plus dependents."""
+        taxpayer_and_spouse = (
+            2 if self.filing_status == OTSFilingStatus.MARRIED_JOINT else 1
+        )
+        return taxpayer_and_spouse + self.num_dependents
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1194,6 +1239,33 @@ def _summed_line(line: str) -> Callable[[float], tuple[str, str]]:
 _NJ_DISPOSITION_GAINS = _summed_line("L19")
 
 
+# NJ-1040 lines 10 and 11 are $1,500 per dependent child and per other
+# dependent. The dependent count feeds them through the same split the federal
+# child tax credit uses: num_ctc_dependents (every dependent when unset) to
+# line 10, the remaining dependents to line 11. Both lines carry the same
+# $1,500, so the tax does not depend on the split; a child 17 or older who is
+# not a CTC child lands on line 11 though NJ calls it a child. Not modeled:
+# line 12 (a further $1,000 for each dependent under 22 in full-time school),
+# line 8 (blind/disabled) and line 9 (veteran) exemptions.
+def _nj_filer_65_box(value):
+    return ("YouOver65", "Y" if value else "N")
+
+
+def _nj_spouse_65_box(value):
+    return ("SpouseOver65", "Y" if value else "N")
+
+
+# NJ-1040 line 7 is $1,000 for the filer and, on a joint return only, for the
+# spouse; OTS ignores the spouse box for every other status, as the form does.
+#
+# Line 23 is net income from rents, royalties, patents and copyrights
+# (Schedule NJ-BUS-1 Part IV line 4). OTS adds line 23 as given, but the form
+# says a net loss is no entry and offsets no other income, so a loss is sent as
+# nothing. NJ-BUS-1 adjustments to federal Schedule E are not modeled.
+def _nj_rental_income(value: float) -> tuple[str, str]:
+    return ("L23", str(max(value, 0.0)))
+
+
 # PA-40 line 5 is net gain or loss from the sale of property: PA Schedule D
 # nets every sale with no short/long-term split, and a net loss reduces no
 # other class (PA-40 instructions, line 5). The household federal gains are
@@ -1228,17 +1300,18 @@ def _restricted_filing_status(
     return status_line
 
 
-def _ma_adjusted_gross_income(total_5_percent_income: float) -> float:
-    """MA AGI from Form 1 line 10, as the No Tax Status AGI worksheet computes it.
+def _ma_adjusted_gross_income(ots_lines: dict[str, Any]) -> float:
+    """MA AGI as the No Tax Status AGI worksheet computes it.
 
     Worksheet line 1 is Form 1 line 10 floored at zero (OTS computes it as
-    ``ws[1] = NotLessThanZero(L[10])`` in every MA_1 year). Its remaining
-    lines (Schedule Y deductions, exempt bank interest, line 20 interest and
-    dividends) are zero for every input the MA_1 input map sets, so the floored
-    line 10 is the worksheet's AGI. OTS fills the worksheet only for the
-    statuses eligible for No Tax Status, but prints line 10 for all of them.
+    ``ws[1] = NotLessThanZero(L[10])`` in every MA_1 year) and line 5 adds the
+    Schedule B interest and dividends of Form 1 line 20, which line 21 taxes.
+    Gains are left out because the OTS map refuses them (tenforty-r91.14).
+    Schedule Y deductions and exempt bank interest are zero for every input the
+    MA_1 input map sets. OTS fills the worksheet only for the statuses eligible
+    for No Tax Status, but prints lines 10 and 20 for all of them.
     """
-    return max(0.0, total_5_percent_income)
+    return max(0.0, float(ots_lines["L10"])) + float(ots_lines.get("L20", 0.0))
 
 
 # MA_1 parses Widow(er) but its exemption switch has no case for it, so the
@@ -1341,13 +1414,16 @@ _NATURAL_FORM_CONFIG = [
             "w2_income": "L3",
             "ma_contribution_deduction": "L11a",
             "num_dependents": "Dependents",
+            "self_employment_income": "L6a",
+            "rental_income": "L7",
+            "ma_interest_and_dividends": "L20",
         },
         "output_map": {
             "L21": "taxable_income",
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2024,
@@ -1382,6 +1458,11 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "L18",
             "short_term_capital_gains": _NJ_DISPOSITION_GAINS,
             "long_term_capital_gains": _NJ_DISPOSITION_GAINS,
+            "schedule_8812_qualifying_children": "L10",
+            "schedule_8812_other_dependents": "L11",
+            "filer_65_or_older": _nj_filer_65_box,
+            "spouse_65_or_older": _nj_spouse_65_box,
+            "rental_income": _nj_rental_income,
         },
         "output_map": {
             "L29": "adjusted_gross_income",
@@ -1422,7 +1503,7 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2024,
         "form_id": "OH_IT1040",
-        "input_map": {},
+        "input_map": {"oh_exemption_count": "Exemptions"},
         "fed_import_map": {"L11": "L1"},
         "output_map": {
             "L3": "adjusted_gross_income",
@@ -1524,13 +1605,16 @@ _NATURAL_FORM_CONFIG = [
             "w2_income": "L3",
             "ma_contribution_deduction": "L11a",
             "num_dependents": "Dependents",
+            "self_employment_income": "L6a",
+            "rental_income": "L7",
+            "ma_interest_and_dividends": "L20",
         },
         "output_map": {
             "L21": "taxable_income",
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2025,
@@ -1565,6 +1649,11 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "L18",
             "short_term_capital_gains": _NJ_DISPOSITION_GAINS,
             "long_term_capital_gains": _NJ_DISPOSITION_GAINS,
+            "schedule_8812_qualifying_children": "L10",
+            "schedule_8812_other_dependents": "L11",
+            "filer_65_or_older": _nj_filer_65_box,
+            "spouse_65_or_older": _nj_spouse_65_box,
+            "rental_income": _nj_rental_income,
         },
         "output_map": {
             "L29": "adjusted_gross_income",
@@ -1605,7 +1694,7 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2025,
         "form_id": "OH_IT1040",
-        "input_map": {},
+        "input_map": {"oh_exemption_count": "Exemptions"},
         "fed_import_map": {"L11b": "L1"},
         "output_map": {
             "L3": "adjusted_gross_income",
@@ -1702,7 +1791,7 @@ _NATURAL_FORM_CONFIG = [
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2023,
@@ -1737,6 +1826,11 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "L18",
             "short_term_capital_gains": _NJ_DISPOSITION_GAINS,
             "long_term_capital_gains": _NJ_DISPOSITION_GAINS,
+            "schedule_8812_qualifying_children": "L10",
+            "schedule_8812_other_dependents": "L11",
+            "filer_65_or_older": _nj_filer_65_box,
+            "spouse_65_or_older": _nj_spouse_65_box,
+            "rental_income": _nj_rental_income,
         },
         "output_map": {
             "L29": "adjusted_gross_income",
@@ -1843,7 +1937,7 @@ _NATURAL_FORM_CONFIG = [
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2022,
@@ -1913,7 +2007,7 @@ _NATURAL_FORM_CONFIG = [
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2021,
@@ -1983,7 +2077,7 @@ _NATURAL_FORM_CONFIG = [
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2020,
@@ -2052,7 +2146,7 @@ _NATURAL_FORM_CONFIG = [
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2019,
@@ -2077,8 +2171,8 @@ _NATURAL_FORM_CONFIG = [
             "ordinary_dividends": "L3b",  # Ordinary Dividends
             "short_term_capital_gains": partial(capital_gains_pre2021, "short", 2018),
             "long_term_capital_gains": partial(capital_gains_pre2021, "long", 2018),
-            "self_employment_income": "S1_3",
-            "rental_income": "S1_5",
+            "self_employment_income": "S1_12",
+            "rental_income": "S1_17",
             "schedule_1_income": "S1_21",  # Assuming 'Other income' covers Schedule 1 income types
             "schedule_a_other_deductions": "A6",
             "schedule_a_other_itemized": "A16",
@@ -2121,7 +2215,7 @@ _NATURAL_FORM_CONFIG = [
             "L10": "adjusted_gross_income",
             "L28": "total_tax",
         },
-        "output_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
+        "output_line_transforms": {"adjusted_gross_income": _ma_adjusted_gross_income},
     },
     {
         "year": 2018,

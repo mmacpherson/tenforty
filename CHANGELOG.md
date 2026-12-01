@@ -11,6 +11,62 @@
   outside 0 and 1. Planning requests cannot vary the migrated form's discrete
   nodes or its compatibility controls.
 
+### Fixed
+- **OTS Massachusetts 2024 and 2025 now carries interest, dividends,
+  self-employment income and rental income** (tenforty-r91.14). The MA_1 map
+  passed only wages, so these inputs were dropped. They now reach Form 1 lines
+  20, 6a and 7, and for 2024 and 2025 self-employment tax joins the line 11
+  deduction (whole dollars). Values are pinned to the blind Massachusetts
+  derivation (cases H, L, M). Short- and long-term capital gains stay refused:
+  OTS has no Schedule D, and its No Tax Status test omits gains, so a low-wage
+  return with large gains would owe nothing. OTS returns it would misprice are
+  also refused: interest or dividends when line 19 plus Schedule B income passes
+  the 4% surtax threshold, and for Single, Head of Household or joint returns
+  whose exemptions exceed ordinary income. Filer/spouse 65 or older stays
+  refused.
+- **OTS Ohio 2024 and 2025 now read the exemption count** (tenforty-r91.11).
+  The natural `OH_IT1040` maps left `Exemptions` empty, so OTS used 0 and
+  dropped the per-MAGI personal exemption and the $20 exemption credit. The
+  count is now the taxpayer, plus the spouse on a joint return, plus
+  `num_dependents` (IT 1040 line 4). OTS taxable income now equals the archived
+  official figure on every case it can express; its tax is the unrounded form
+  of the printed whole-dollar tax and is pinned as a bounded strict departure
+  in `tests/ots_oh_official_values_test.py`. Filing status stays unmapped
+  (tenforty-r91.10).
+- **OTS 2018 now reads `self_employment_income` and `rental_income`**
+  (tenforty-s2gx). They were mapped to Schedule 1 lines 3 and 5, which the 2018
+  template lacks (2018 numbers business income line 12 and rental real estate
+  line 17), so the values were dropped; the 2018 map now sends them to `S1_12`
+  and `S1_17` and the refusal added by tenforty-48hh no longer applies to them.
+  A 2018 rental return matches the blind derivation
+  (`docs/validation/derivations/federal-2018-se-rental.md`) only because OTS
+  2018 computes no QBI deduction, so it lands on the outcome where the rental
+  is not a qualified trade or business. 2018 Schedule C income still omits
+  Schedule SE tax, its deduction and the QBI deduction, as 2019-2023 do; see
+  Changed.
+
+### Changed
+- **OTS refuses nonzero `self_employment_income` for 2018-2023**
+  (tenforty-nt4h). Schedule SE and Form 8995 are orchestrated only for 2024 and
+  2025, so earlier years returned AGI, tax and total tax without self-employment
+  tax, its deductible half or the QBI deduction (a $50,000 Schedule C return
+  missed about $7,065 of tax). Calls that used to return a wrong figure now
+  raise `UnsupportedInputError` under every `on_error` policy, on
+  `backend="ots"` and `"auto"`; `backend="graph"` covers 2024-2025 only. Zero
+  is unchanged. The record's values stay pinned as strict xfails with the
+  refusal lifted. OTS before 2024 also computes no QBI deduction for rental
+  income, which the 2018 rental test accepts as S2a or S2b because the section
+  199A qualification is a fact no input carries. A nonzero `rental_income` on
+  OTS 2018-2023 now records the assumption
+  `federal.qbi.rental_not_qualified_ots_pre_2024` on the result (scalar and
+  batch, `backend="ots"` and `"auto"`): OTS computes no QBI deduction before
+  2024, so the computation excludes rental income from QBI and a rental that
+  qualifies under section 199A may change the deduction and the tax (the 2018
+  record case differs by $2,400 of tax). 2024-2025 do not include rental income
+  in QBI either (tenforty-iprv). 2019-2023 accept `rental_income` too and are covered. The
+  refusal message now says this integration cannot determine the Schedule SE
+  and QBI amounts before 2024.
+
 ### Added (validation)
 - **Official-value fixtures for 23 more graph states, 2024 and 2025**
   (tenforty-b72.12): AL, AR, AZ, CA, CT, DC, DE, IA, ID, KY, MI, MN, MT, ND,
@@ -95,6 +151,31 @@
     spouse has a rental loss and the other income, OTS nets them, which PA does
     not allow. Such a return reports `pa.pa_40.joint_class_household_totals`
     in `result.assumptions`, as for business income and gains.
+- **OTS NJ now takes dependents, the 65-or-older exemption and rental income**
+  (tenforty-r91.20), 2023-2025. NJ-1040 lines 10 and 11 ($1,500 each) are fed
+  from the same split as the federal child tax credit: `num_ctc_dependents`
+  (every dependent when unset) to line 10, the other dependents to line 11. The
+  two lines carry the same $1,500, so only the total count changes the tax; a
+  child 17 or older who is not a CTC child counts on line 11. `filer_65_or_older`
+  and, on a joint return, `spouse_65_or_older` give the $1,000 line 7 exemption
+  each. `rental_income` goes to line 23; a net loss is no entry and reduces no
+  other income, as the form says. 2025.14 refused a nonzero value of these
+  inputs on OTS NJ, and that refusal is removed. 2024 and 2025 expected figures
+  in `tests/ots_nj_exemptions_rental_test.py` are an independent derivation
+  (`docs/validation/derivations/nj-exemptions-rental-2024-2025.md`); 2023 has no
+  such record, so its tests assert only direction.
+  - Reported assumption `nj.nj_1040.age_65_from_federal_flag` (OTS NJ,
+    2023-2025, when an age flag reaches line 7): the federal flag is taken as
+    NJ age 65 by December 31, so a filer or spouse born January 1 of 1959, 1960
+    or 1961 (2023, 2024, 2025) qualifies federally but not for NJ line 7, and
+    the exemption is $1,000 too high for that person. Not refused, since the
+    flag carries no birth date.
+  - Limits: the line 12 college-student exemption, the line 8 blind/disabled
+    and line 9 veteran exemptions, and NJ-BUS-1 Part IV adjustments to rental
+    income are not modeled. Every scenario in the derivation lands exactly on a
+    tax-table row edge, so its tax is a strict NJ-OTS-TABLE-ROW-EDGE signature
+    (upstream report 22) rather than an exact match; taxable income matches
+    exactly.
 - **OTS PA now taxes business income and capital gains** (tenforty-s48h.46).
   `self_employment_income` goes to PA-40 line 4 (net income from the operation
   of a business), and `short_term_capital_gains` with
@@ -277,8 +358,8 @@
   used to compute the state tax without them. Zero passes; an input the state
   does not use is never refused. The full table, with each form line and bead,
   is in [Migrating between backends](docs/migrating-to-graph-default.md#ots-refuses-state-inputs-its-maps-do-not-deliver):
-  - MA_1: interest, dividends, short- and long-term gains, self-employment and
-    rental income, and filer/spouse 65 or older (tenforty-r91.14);
+  - MA_1: short- and long-term capital gains and filer/spouse 65 or older, and
+    the other income inputs for 2018 to 2023 (tenforty-r91.14);
   - NJ_1040: self-employment income and capital gains (tenforty-r91.15),
     `num_dependents`, filer/spouse 65 or older and rental income
     (tenforty-r91.20);
