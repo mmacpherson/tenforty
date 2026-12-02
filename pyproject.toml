@@ -32,7 +32,6 @@ authors = [{ name = "Mike Macpherson", email = "mmacpherson@users.noreply.github
 classifiers = [
   "Programming Language :: Cython",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -56,7 +55,7 @@ description = "Library to compute US federal taxes, and state taxes for some sta
 license = { file = "LICENSE.txt", content-type = "text/plain" }
 name = "tenforty"
 readme = { file = "README.md", content-type = "text/markdown" }
-requires-python = ">= 3.10"
+requires-python = ">= 3.11"
 version = "2025.14"
 
 [project.optional-dependencies]

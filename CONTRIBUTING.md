@@ -44,7 +44,7 @@ pytest --hypothesis-profile=ci
 ```
 
 All tests must pass before a PR can be merged. The CI runs tests against Python
-3.10 through 3.14.
+3.11 through 3.15.
 
 ## Pull Request Process
 

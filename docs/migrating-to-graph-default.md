@@ -346,7 +346,7 @@ state itemizing from the federal Schedule A. See
   OTS-only package; in it, anything routed to graph, including auto for a
   graph-scope return, raises `BackendUnavailableError`. This is interim: the
   goal is a prebuilt wheel for every platform.
-- Wheels ship for CPython 3.10–3.15 on Linux x86_64 and aarch64 (glibc 2.28+
+- Wheels ship for CPython 3.11–3.15 on Linux x86_64 and aarch64 (glibc 2.28+
   and musl) and macOS arm64 and x86_64. Every wheel is smoke-tested on both
   backends before release.
 - **Windows is not supported.** No Windows wheels are built while graph runtime

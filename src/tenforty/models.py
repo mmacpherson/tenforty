@@ -11,7 +11,7 @@ import math
 import warnings
 from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
-from enum import Enum
+from enum import Enum, StrEnum
 from functools import partial
 from typing import Any
 
@@ -27,14 +27,6 @@ from pydantic import (
 )
 
 from . import _ots_form_models
-
-try:
-    from enum import StrEnum
-except ImportError:
-
-    class StrEnum(str, Enum):
-        def __str__(self):  # noqa: D105
-            return self.value
 
 
 class OTSErrorPolicy(StrEnum):

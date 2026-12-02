@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Changed (supported Python)
+
+- **Python 3.11 is now the minimum.** Python 3.10 reached end of life in
+  October 2026 and accounted for about 1% of tenforty's downloads with a known
+  Python version. Wheels ship for CPython 3.11–3.15. Anyone on 3.10 keeps the
+  last release that supports it.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

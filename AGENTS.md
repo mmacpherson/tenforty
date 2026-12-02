@@ -88,7 +88,7 @@ Python library for US federal and state tax computation. Two backends:
 
 ## Tech Stack
 
-- **Language**: Python 3.10+ with Cython extensions, Rust (graph runtime), Haskell (tax spec DSL)
+- **Language**: Python 3.11+ with Cython extensions, Rust (graph runtime), Haskell (tax spec DSL)
 - **Build**: setuptools + Cython (OTS), cargo (Rust), cabal (Haskell)
 - **Testing**: pytest + hypothesis (Python), proptest (Rust), QuickCheck (Haskell)
 - **Quality**: ruff (linting), pre-commit hooks

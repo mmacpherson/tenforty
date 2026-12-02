@@ -117,7 +117,7 @@ jobs:
         case "$tier" in
           full)
             # Every Python on Linux; macOS too, except on a push to main.
-            all='3.10 3.11 3.12 3.13 3.14 3.15'
+            all='3.11 3.12 3.13 3.14 3.15'
             macos_pythons=$all
             if [ "$macos" = false ]; then macos_pythons=''; fi
             validate='[]'
@@ -128,7 +128,7 @@ jobs:
               validate=$(jq -c --arg py "$py" '. + [{os: "macos-latest", "python-version": $py}]' <<<"$validate")
             done
             validate=$(jq -c '. + [
-              {os: "windows-latest", "python-version": "3.10", "pytest-args": "--graph-only"},
+              {os: "windows-latest", "python-version": "3.11", "pytest-args": "--graph-only"},
               {os: "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]' <<<"$validate")
             wheel_os='["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel", "windows-latest"]'
             if [ "$macos" = false ]; then
@@ -136,19 +136,19 @@ jobs:
             fi ;;
           escalated)
             validate='[
-              {"os": "ubuntu-latest", "python-version": "3.10"},
+              {"os": "ubuntu-latest", "python-version": "3.11"},
               {"os": "ubuntu-latest", "python-version": "3.15"},
               {"os": "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]'
             wheel_os='["ubuntu-latest", "windows-latest"]' ;;
           code)
             validate='[
-              {"os": "ubuntu-latest", "python-version": "3.10"},
+              {"os": "ubuntu-latest", "python-version": "3.11"},
               {"os": "ubuntu-latest", "python-version": "3.15"},
               {"os": "windows-latest", "python-version": "3.15", "pytest-args": "--graph-only"}]'
             wheel_os='["ubuntu-latest", "windows-latest"]' ;;
           routine)
             validate='[
-              {"os": "ubuntu-latest", "python-version": "3.10"},
+              {"os": "ubuntu-latest", "python-version": "3.11"},
               {"os": "ubuntu-latest", "python-version": "3.15"}]'
             wheel_os='[]' ;;
           docs)
@@ -572,13 +572,11 @@ jobs:
         # graph-only (setup.py never builds OTS there; see
         # docs/windows-build-research.md).
         include:
-        - {os: ubuntu-latest, build: cp310-*}
         - {os: ubuntu-latest, build: cp311-*}
         - {os: ubuntu-latest, build: cp312-*}
         - {os: ubuntu-latest, build: cp313-*}
         - {os: ubuntu-latest, build: cp314-*}
         - {os: ubuntu-latest, build: cp315-*}
-        - {os: ubuntu-24.04-arm, build: cp310-*}
         - {os: ubuntu-24.04-arm, build: cp311-*}
         - {os: ubuntu-24.04-arm, build: cp312-*}
         - {os: ubuntu-24.04-arm, build: cp313-*}
@@ -586,9 +584,8 @@ jobs:
         - {os: ubuntu-24.04-arm, build: cp315-*}
         # rustc's minimum macOS target is 10.12 on x86_64 and 11.0 on arm64;
         # cibuildwheel defaults x86_64 to 10.9, which delocate then rejects.
-        - {os: macos-latest, build: cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*, macos_target: '11.0'}
-        - {os: macos-15-intel, build: cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*, macos_target: '10.12'}
-        - {os: windows-latest, build: cp310-*}
+        - {os: macos-latest, build: cp311-* cp312-* cp313-* cp314-* cp315-*, macos_target: '11.0'}
+        - {os: macos-15-intel, build: cp311-* cp312-* cp313-* cp314-* cp315-*, macos_target: '10.12'}
         - {os: windows-latest, build: cp311-*}
         - {os: windows-latest, build: cp312-*}
         - {os: windows-latest, build: cp313-*}

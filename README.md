@@ -58,7 +58,7 @@ in the [Limitations](#known-limitations) section below.
 pip install tenforty
 ```
 
-Python 3.10–3.15 is supported on Linux, macOS and Windows.
+Python 3.11–3.15 is supported on Linux, macOS and Windows.
 
 **On Windows, tenforty has the graph backend only.** OTS crashes when built
 for Windows, so Windows wheels leave it out; the
@@ -111,7 +111,7 @@ so results can differ between platforms wherever the engines differ; see
 ### Building from source
 
 `pip install tenforty` uses a prebuilt wheel where one matches your platform:
-CPython 3.10–3.15 on Linux x86_64 and aarch64 (glibc 2.28+ and musl), on
+CPython 3.11–3.15 on Linux x86_64 and aarch64 (glibc 2.28+ and musl), on
 macOS arm64 and x86_64, and on Windows x86_64 (graph only).
 Elsewhere it builds from the source distribution, and that build needs a
 [Rust toolchain](https://rustup.rs) as well as a C++ compiler, because the graph
