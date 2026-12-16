@@ -325,8 +325,10 @@ checkObligations form =
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            ident == "state.itemized_deductions.federal_expenses",
-            Set.fromList cs == Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"],
+            (ident, Set.fromList cs)
+              `elem` [ ("state.itemized_deductions.federal_expenses", Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+                       ("state.dependents.count", Set.singleton "dependent-count")
+                     ],
             not (duplicate cs),
             hasContent message
           ]
@@ -377,6 +379,7 @@ checkObligations form =
       E.Sub a b -> integralExpression seen a && integralExpression seen b
       E.Round _ -> True
       E.Floor _ -> True
+      E.IfPos _ a b -> integralExpression seen a && integralExpression seen b
       _ -> False
 
 checkUndefinedLines :: Form -> [FormError]
