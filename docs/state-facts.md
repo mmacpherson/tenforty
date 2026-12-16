@@ -45,6 +45,7 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `NJ` | `property_tax_deduction`, `medical_expense_deduction` | All statuses, 2024–2025 | Optional prepared NJ-1040 lines 41 and 31; **both required** when federal itemized expenses are present | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
@@ -146,6 +147,16 @@ A missing fact refuses the whole batch and identifies the expanded row.
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
 | ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
+
+New Jersey has no itemized deduction. Its own two deductions are separate
+facts: `state_facts.NJ(property_tax_deduction=...)` is NJ-1040 line 41 (the
+Worksheet H result, 0 when the $50 credit is taken) and
+`medical_expense_deduction=...` is line 31 (Worksheet F, expenses over 2% of
+NJ gross income). Both are required, explicit zero included, when any federal
+itemized expense is present, under any federal election. Without that signal
+they default to zero; the line 41 default is reported on every graph return as
+`nj.nj_1040.line_41.property_tax_deduction_not_claimed`, since homeowners and
+tenants who deduct and filers who take the credit are both common.
 
 For MD and ME, forcing federal `"Standard"` waives the input requirement.
 `"Auto"` still requires the prepared amount when expenses are present. NC
@@ -272,7 +283,8 @@ does not mean the return makes no assumptions.
 | `ma.form_1.line_11.one_earner` | MA Married/Joint, every year | OTS and graph | per-spouse earnings, tenforty-r6ap (not yet an input) |
 | `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS (`household_totals`); graph PA does not read these inputs | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
 | `federal.qbi.rental_not_qualified_ots_pre_2024` | Any return on OTS (`backend='ots'` or `'auto'`) for 2018-2023 with a nonzero `rental_income` (`state` is null): OTS computes no QBI deduction before 2024 (tenforty-nt4h), so the computation excludes rental income from QBI and a rental that qualifies under section 199A may change the deduction and the tax (2018 Form 1040 instructions QBI worksheet, p. 38). 2024-2025 do not include rental income in QBI either; tenforty-iprv | OTS (`not_qualified`); graph covers 2024-2025 only | Form 8995 orchestration for OTS before 2024, tenforty-nt4h |
-| `nj.nj_1040.age_65_from_federal_flag` | NJ, 2023-2025, when `filer_65_or_older` is set, or `spouse_65_or_older` on a Married/Joint return: the federal flag is taken as NJ age 65 by December 31 (NJ-1040 line 7, born 1958 or earlier for 2023, 1959 for 2024, 1960 for 2025), so a person born January 1 of 1959, 1960 or 1961 (2023, 2024, 2025) qualifies federally but not for NJ and the exemption is $1,000 too high | OTS (`federal_flag`); graph NJ is not in scope | a birth-year input (not yet an input) |
+| `nj.nj_1040.age_65_from_federal_flag` | NJ, 2023-2025, when `filer_65_or_older` is set, or `spouse_65_or_older` on a Married/Joint return: the federal flag is taken as NJ age 65 by December 31 (NJ-1040 line 7, born 1958 or earlier for 2023, 1959 for 2024, 1960 for 2025), so a person born January 1 of 1959, 1960 or 1961 (2023, 2024, 2025) qualifies federally but not for NJ and the exemption is $1,000 too high | OTS and graph (`federal_flag`) | a birth-year input (not yet an input) |
+| `nj.nj_1040.line_41.property_tax_deduction_not_claimed` | NJ graph returns, 2024–2025, without `state_facts.NJ(property_tax_deduction=...)`: no input carries property taxes or rent, so line 41 is zero, as for a filer taking the $50 credit or not eligible; an eligible filer for whom the deduction is the greater benefit owes less | graph (`0`); OTS NJ also computes no line 41 but does not report it | `state_facts.NJ.property_tax_deduction` |
 | `federal.itemized_deductions.legacy_amt` | Any return whose Form 1040 itemized with a nonzero deprecated `itemized_deductions` (`state` is null) | OTS (`added_back`) and graph (`allowed`) | `federal_itemized` ([Itemized deductions](itemized-deductions.md)) |
 
 ## Batch columns

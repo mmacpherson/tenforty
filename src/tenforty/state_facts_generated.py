@@ -27,3 +27,10 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class NJ(StateFacts):
+    """Facts for NJ returns."""
+
+    medical_expense_deduction: float | None = None
+    property_tax_deduction: float | None = None

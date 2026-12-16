@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
-        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
+        "sha256": "ed8a2cab0d1f9d94cb6ac1a1cfb4b63c3ade9a444a2e5602f31c033ea0ed6e7a",
+        "manifest_sha256": "7fb39eee29e8c4625c96143315273558a0d77242279d3d2ae442cb60e925f2f5"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
-        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
+        "sha256": "2b9ed220dfbd249280a7cab6d6468157178b51c515c2aa620a8e0ade30ae1594",
+        "manifest_sha256": "92ff51a1122682e3d4d0b0ea7e877d8d319bfa042a79b16fba8180e498eaca69"
       }
     }
   },
@@ -1760,37 +1760,82 @@
       "name": "New Jersey",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "w2_income": ["nj_1040_L15_wages"],
+          "taxable_interest": ["nj_1040_L16a_taxable_interest"],
+          "ordinary_dividends": ["nj_1040_L17_dividends"],
+          "self_employment_income": ["nj_1040_BusinessNet"],
+          "short_term_capital_gains": ["nj_1040_ShortTermGain"],
+          "long_term_capital_gains": ["nj_1040_LongTermGain_long_term_gain"],
+          "rental_income": ["nj_1040_RentsNet"]
+        },
+        "2025": {
+          "w2_income": ["nj_1040_L15_wages"],
+          "taxable_interest": ["nj_1040_L16a_taxable_interest"],
+          "ordinary_dividends": ["nj_1040_L17_dividends"],
+          "self_employment_income": ["nj_1040_BusinessNet"],
+          "short_term_capital_gains": ["nj_1040_ShortTermGain"],
+          "long_term_capital_gains": ["nj_1040_LongTermGain_long_term_gain"],
+          "rental_income": ["nj_1040_RentsNet"]
+        }
       },
       "output_nodes": {
         "2024": {
-          "state_adjusted_gross_income": "nj_1040_L14_federal_agi",
-          "state_taxable_income": "nj_1040_L39_nj_taxable_income",
-          "state_total_tax": "nj_1040_L46_nj_total_tax"
+          "state_adjusted_gross_income": "nj_1040_L29_nj_gross_income",
+          "state_taxable_income": "nj_1040_L42_nj_taxable_income_after_property_tax",
+          "state_total_tax": "nj_1040_L54_nj_total_tax"
         },
         "2025": {
-          "state_adjusted_gross_income": "nj_1040_L14_federal_agi",
-          "state_taxable_income": "nj_1040_L39_nj_taxable_income",
-          "state_total_tax": "nj_1040_L46_nj_total_tax"
+          "state_adjusted_gross_income": "nj_1040_L29_nj_gross_income",
+          "state_taxable_income": "nj_1040_L42_nj_taxable_income_after_property_tax",
+          "state_total_tax": "nj_1040_L54_nj_total_tax"
         }
       },
       "unsupported_inputs": {
-        "2024": [],
-        "2025": []
+        "2024": ["schedule_1_income"],
+        "2025": ["schedule_1_income"]
       },
       "refused_statuses": {
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.NJ.medical_expense_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.NJ.property_tax_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.NJ.medical_expense_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.NJ.property_tax_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.38", "tenforty-tj2.20"],
-        "2025": ["tenforty-b72.38", "tenforty-tj2.20"]
+        "2024": [],
+        "2025": []
       }
     },
     "NM": {

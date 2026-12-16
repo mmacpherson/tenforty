@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Changed (New Jersey on graph)
+
+- New Jersey 2024–2025 uses the graph backend under `auto`. NJ-1040 gross
+  income is built by category (wages, interest, dividends, business, Schedule
+  NJ-DOP gains, rents), so a loss offsets nothing outside its category and
+  federal adjustments no longer reduce it. Line 43 is the published Tax Table
+  below $100,000 and the rate schedules above. `num_dependents` and the age
+  boxes add the line 7, 10 and 11 exemptions.
+- `state_facts.NJ(property_tax_deduction=..., medical_expense_deduction=...)`
+  carry NJ-1040 lines 41 and 31; both are required when federal itemized
+  expenses are present. Without them, graph returns report
+  `nj.nj_1040.line_41.property_tax_deduction_not_claimed`.
+- Graph NJ refuses nonzero `schedule_1_income`, `tax_exempt_interest` and
+  `state_adjustment`, which have no identifiable NJ-1040 line.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

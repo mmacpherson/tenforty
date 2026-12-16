@@ -679,22 +679,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_total_tax": "L8_nh_tax",
         },
     ),
-    OTSState.NJ: StateGraphConfig(
-        # NJ-1040 imports federal AGI and applies exemptions/deductions.
-        # The spec derives $1,000 taxpayer / $2,000 joint regular exemptions.
-        # dependent_exemptions is TOTAL dollars including that base, not a count
-        # or additional dollars; the spec takes max(base, explicit total), so a
-        # below-base additional-only amount receives the personal/spouse base.
-        natural_to_node={
-            "dependent_exemptions": "nj_1040_L30_personal_exemptions",
-        },
-        outputs={
-            "state_adjusted_gross_income": "L14_federal_agi",
-            "state_taxable_income": "L39_nj_taxable_income",
-            "state_tax_bracket": "L39BracketRate_nj_bracket_rate",
-            "state_total_tax": "L46_nj_total_tax",
-        },
-    ),
     OTSState.NM: StateGraphConfig(
         # NM PIT-1 imports federal AGI and applies state-specific deductions and
         # exemptions. NM uses federal standard/itemized deductions. 2024 has 5
