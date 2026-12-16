@@ -78,3 +78,55 @@ Schedule D lines 19-22; line 2b $1,000 per dependent.
   graph. The S5/S6 lines that depend on 2c are not used.
 - **Line 29, Limited Income Credit (S3, S4, S9, S10).** The models differ; line 29 is a credit
   after line 28 and is not computed by either backend.
+
+## Limited Income Credit (line 29)
+
+- Evidence kind: independent derivation, blind, by the same two models (`cold-derive`, run
+  `cold-ma-ma-lic-20261216T214932Z`, 2026-12-16). Request:
+  `~/.local/state/tenforty/agent-runs/requests/ma-limited-income.md`. Sources: the documents
+  above, plus the 2024 Form 1 instructions copy whose tax table has a text layer (SHA-256
+  b276bb1899422e587da1dbd64144672eab88b02f9392247609a82e9166ac4cdc).
+- The models agreed on all 874 figures (23 scenarios, both years, identical across years). Each
+  figure was also recomputed by hand from the line 29 worksheet and the printed table, with no
+  difference.
+- Tests: `tests/ma_form1_limited_income_credit_test.py`.
+
+Rule (2024 instructions printed pp.12-14, 2025 pp.13-15): Single, head of household and joint
+returns that do not qualify for No Tax Status may qualify when worksheet line 7 is not more than
+$14,000 (Single), $25,200 (HoH) or $28,700 (joint), the last two plus $1,750 per dependent; both
+models quote the limits as inclusive. Married filing separately is not eligible. Worksheet: line 1
+worksheet line 7; line 2 the No Tax Status threshold; line 3 = 1 - 2; line 4 = line 28 less lines
+25 and 26; line 5 = 10% of line 3; line 29 = line 4 - line 5, or 0 if line 4 is smaller.
+
+Scenarios: wages only unless stated; one-earner joint returns; 6.2% and 1.45% withheld.
+
+| | Status, dependents | Income | WS line 7 | L28 | WS line 3 | WS line 5 | L29 | L28 - L29 |
+|---|---|---|---|---|---|---|---|---|
+| L1 | Single | 8,001 | 8,001 | 149 | 1 | 0 | 149 | 0 |
+| L2 | Single | 11,000 | 11,000 | 289 | 3,000 | 300 | 0 | 289 |
+| L3 | Single | 14,000 | 14,000 | 426 | 6,000 | 600 | 0 | 426 |
+| L4 | Single | 14,001 | 14,001 | 426 | 6,001 | 600 | 0 | 426 |
+| L5 | HoH, 0 | 14,401 | 14,401 | 324 | 1 | 0 | 324 | 0 |
+| L6 | HoH, 0 | 19,800 | 19,800 | 574 | 5,400 | 540 | 34 | 540 |
+| L7 | HoH, 0 | 25,200 | 25,200 | 824 | 10,800 | 1,080 | 0 | 824 |
+| L8 | HoH, 0 | 25,201 | 25,201 | 824 | 10,801 | 1,080 | 0 | 824 |
+| L9 | HoH, 2 | 16,401 | 16,401 | 316 | 1 | 0 | 316 | 0 |
+| L10 | HoH, 2 | 22,550 | 22,550 | 601 | 6,150 | 615 | 0 | 601 |
+| L11 | HoH, 2 | 28,700 | 28,700 | 894 | 12,300 | 1,230 | 0 | 894 |
+| L12 | HoH, 2 | 28,701 | 28,701 | 896 | 12,301 | 1,230 | 0 | 896 |
+| L13 | MFJ, 0 | 16,401 | 16,401 | 316 | 1 | 0 | 316 | 0 |
+| L14 | MFJ, 0 | 22,550 | 22,550 | 601 | 6,150 | 615 | 0 | 601 |
+| L15 | MFJ, 0 | 28,700 | 28,700 | 894 | 12,300 | 1,230 | 0 | 894 |
+| L16 | MFJ, 0 | 28,701 | 28,701 | 896 | 12,301 | 1,230 | 0 | 896 |
+| L17 | MFJ, 2 | 18,401 | 18,401 | 309 | 1 | 0 | 309 | 0 |
+| L18 | MFJ, 2 | 25,300 | 25,300 | 629 | 6,900 | 690 | 0 | 629 |
+| L19 | MFJ, 2 | 32,200 | 32,200 | 969 | 13,800 | 1,380 | 0 | 969 |
+| L20 | MFJ, 2 | 32,201 | 32,201 | 971 | 13,801 | 1,380 | 0 | 971 |
+| L21 | Single | wages 9,000, interest 1,000 | 10,000 | 246 | 2,000 | 200 | 46 | 200 |
+| L22 | HoH, 2 | wages 20,000, short-term gain 3,000 | 23,000 | 739 | 6,600 | 660 | 79 | 660 |
+| L23 | MFS | 10,000 | 10,000 | 241 | — | — | 0 (ineligible) | 241 |
+
+With wages-only income the worksheet credit reaches 0 before each upper limit, so these
+scenarios do not show the limit acting on its own. A rule-derived case where it does (Single,
+wages 6,000 and a short-term gain of 8,000 or 8,001: line 28 $736, credit $136 at line 7
+$14,000, none at $14,001) is in the same test file, labelled as such.
