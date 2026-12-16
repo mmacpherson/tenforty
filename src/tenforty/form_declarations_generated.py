@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "16c42b0bee7364ff09ffc9c68f5b2226aff4da98dc9acef72c03402d198f63a5",
+    "manifest_sha256": "c7fa363c47bb7e6a97fbd8a18c9ddef7041dd2de15351dd9f5857264a58b452c",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -405,7 +405,7 @@ DECLARATIONS_BY_YEAR = {
                   "tax-exempt-interest"
                 ],
                 "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
-                "id": "state.tax_exempt_interest",
+                "id": "state.tax_exempt_interest.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -451,7 +451,7 @@ DECLARATIONS_BY_YEAR = {
                   "other-schedule-1-income"
                 ],
                 "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
-                "id": "state.schedule_1_income",
+                "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -519,7 +519,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "ee583b0e562e6d254c243cd105526d10e78fd0228426fdec2bf576eaab7a0d42",
+    "manifest_sha256": "85ce82953aa29e9e7d50078e4a25beef354920e8fe2131956f0220da7b3c7371",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -916,7 +916,7 @@ DECLARATIONS_BY_YEAR = {
                   "tax-exempt-interest"
                 ],
                 "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
-                "id": "state.tax_exempt_interest",
+                "id": "state.tax_exempt_interest.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -962,7 +962,7 @@ DECLARATIONS_BY_YEAR = {
                   "other-schedule-1-income"
                 ],
                 "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
-                "id": "state.schedule_1_income",
+                "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
             ],

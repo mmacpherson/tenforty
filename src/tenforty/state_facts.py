@@ -549,6 +549,18 @@ _PA_MARRIED_TABLE_TEXT = (
     "(Schedule SP Section I oval 2), which can change the credit. Pass "
     "state_facts.PA(separated_from_spouse=...)."
 )
+PA_DEPENDENTS_ARE_CHILDREN_ID = "pa.schedule_sp.dependents_are_children"
+_PA_DEPENDENTS_ARE_CHILDREN_TEXT = (
+    "Schedule SP line 19b counts dependent children only (your children, "
+    "grandchildren or foster children claimed as federal dependents), but "
+    "num_dependents counts every federal dependent, so a dependent parent or "
+    "other relative raises the Tax Forgiveness credit too far. If the federal "
+    "figures allow it, pass num_dependents as the number of dependent children "
+    "only. That also changes the federal return: a dependent parent or other "
+    "relative is dropped from the $500 credit for other dependents, so "
+    "federal_child_tax_credit falls by $500 each, and a lower num_dependents "
+    "must still be at least num_ctc_dependents."
+)
 
 
 def pa_line_assumptions(
@@ -601,6 +613,16 @@ def pa_line_assumptions(
                 input_path="state_facts.PA.separated_from_spouse",
                 value=False,
                 text=_PA_MARRIED_TABLE_TEXT,
+            )
+        )
+    if row.engine == "graph" and inputs.get("num_dependents"):
+        records.append(
+            Assumption(
+                id=PA_DEPENDENTS_ARE_CHILDREN_ID,
+                state="PA",
+                input_path=None,
+                value="all_dependents",
+                text=_PA_DEPENDENTS_ARE_CHILDREN_TEXT,
             )
         )
     return tuple(records)
@@ -826,7 +848,7 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         PA_FEDERAL_WAGES_ID,
         "transition",
         "state_facts.PA.state_wages",
-        "Mike, 2026-12-16 (PR #528): federal box 1 wages leave out PA-taxable "
+        "Review decision, 2026-12-16 (PR #528): federal box 1 wages leave out PA-taxable "
         "elective deferrals; reported on OTS and graph PA returns with wages "
         "while W-2 box 16 (state_wages) is not supplied.",
     ),
@@ -835,13 +857,13 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "baseline",
         "state_facts.PA.state_wages",
         f"w2_income (box 1) when absent, reported as {PA_FEDERAL_WAGES_ID} on a "
-        "return with wages (Mike and the coordinator, 2026-12-16).",
+        "return with wages (review decision, 2026-12-16).",
     ),
     DefaultDecision(
         PA_FEDERAL_GAINS_ID,
         "transition",
         None,
-        "Mike, 2026-12-16 (PR #528): the federal gains are used as given; "
+        "Review decision, 2026-12-16 (PR #528): the federal gains are used as given; "
         "reported on OTS and graph PA returns with a nonzero gain or loss until "
         "PA Schedule D inputs exist.",
     ),
@@ -849,16 +871,25 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         PA_MARRIED_TABLE_ID,
         "transition",
         "state_facts.PA.separated_from_spouse",
-        "Mike, 2026-12-16 (PR #528): absent the separation fact, a Married/Sep "
+        "Review decision, 2026-12-16 (PR #528): absent the separation fact, a Married/Sep "
         "return uses Schedule SP Table 2, reported where the spouse's income "
         "is supplied.",
+    ),
+    DefaultDecision(
+        PA_DEPENDENTS_ARE_CHILDREN_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16 (PR #528): num_dependents is taken as the "
+        "dependent children on Schedule SP line 19b; reported on graph PA "
+        "returns with a nonzero num_dependents, since a dependent parent or "
+        "other relative would overstate forgiveness.",
     ),
     DefaultDecision(
         "state_facts.PA.separated_from_spouse",
         "baseline",
         "state_facts.PA.separated_from_spouse",
         f"False (married Table 2) when absent, reported as {PA_MARRIED_TABLE_ID} "
-        "where it can change the credit (Mike, 2026-12-16).",
+        "where it can change the credit (review decision, 2026-12-16).",
     ),
     DefaultDecision(
         NJ_AGE_65_ID,

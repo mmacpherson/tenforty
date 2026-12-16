@@ -36,6 +36,7 @@ PA_JOINT_CLASSES = "pa.pa_40.joint_class_household_totals"
 FEDERAL_WAGES = "pa.pa_40.line_1a.federal_wages"
 FEDERAL_GAINS = "pa.pa_40.line_5.federal_gains"
 MARRIED_TABLE = "pa.schedule_sp.married_table"
+DEPENDENTS_ARE_CHILDREN = "pa.schedule_sp.dependents_are_children"
 
 
 def _graph(year: int, filing_status: str = "Single", **inputs):
@@ -479,3 +480,17 @@ def test_overpayment_is_net_of_penalties(year):
     runtime.set("pa_40_L27_penalties_interest", 100)
     assert runtime.eval("pa_40_L12_pa_tax_liability") == 1_228
     assert runtime.eval("pa_40_L29_overpayment") == 2_000 - 1_228 - 100
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(("dependents", "reported"), [(0, False), (1, True), (3, True)])
+def test_dependents_are_children_is_reported_when_dependents_are_given(
+    year, dependents, reported
+):
+    """Line 19b counts children only; any nonzero num_dependents is reported."""
+    result = _graph(year, "Single", w2_income=9_000, num_dependents=dependents)
+    records = [r for r in result.assumptions if r.id == DEPENDENTS_ARE_CHILDREN]
+    assert bool(records) is reported
+    if reported:
+        assert "num_dependents" in records[0].text
+        assert "federal" in records[0].text

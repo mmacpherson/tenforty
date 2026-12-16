@@ -351,8 +351,8 @@ checkObligations form =
     conditionalFactConcepts =
       [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
         ("state.dependents.count", ["dependent-count"]),
-        ("state.schedule_1_income", ["other-schedule-1-income"]),
-        ("state.tax_exempt_interest", ["tax-exempt-interest"])
+        ("state.schedule_1_income.federal_amount", ["other-schedule-1-income"]),
+        ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"])
       ]
     validBinding f = case factKind f of
       Bound c ->

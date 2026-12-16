@@ -55,6 +55,14 @@ Each appears in `result.assumptions` when it applies.
   `separated_from_spouse` uses the married Table 2. Reported when
   `spouse_eligibility_income` is supplied, which is required wherever your own
   income allows forgiveness.
+- `pa.schedule_sp.dependents_are_children` (graph): `num_dependents` counts
+  every federal dependent, but line 19b counts dependent children only (your
+  children, grandchildren or foster children), so a dependent parent or other
+  relative overstates forgiveness. Reported whenever `num_dependents` is
+  nonzero. If the federal figures allow it, pass the number of dependent
+  children only; that also changes the federal return, which drops the $500
+  credit for other dependents for each one left out (and `num_ctc_dependents`
+  may not exceed the new count).
 
 ## Inputs refused or not read
 
@@ -102,26 +110,26 @@ Each appears in `result.assumptions` when it applies.
 
 ## Decisions
 
-1. **`state_total_tax` is after Tax Forgiveness** (Mike, 2026-12-16). Line 12
+1. **`state_total_tax` is after Tax Forgiveness** (the maintainer, 2026-12-16). Line 12
    alone overstates what a forgiveness-eligible filer owes; PA-40 line 21 and
    Schedule SP Section IV lines 12 to 16. Official case PA-s9 (MFJ, $20,000,
    two children) changed from 614 to 0 with this decision.
-2. **`num_dependents` feeds line 19b** (Mike, 2026-12-16). Schedule SP
+2. **`num_dependents` feeds line 19b** (review decision, 2026-12-16). Schedule SP
    Section II line 2 counts dependent children claimed on the federal return.
-3. **Spouse's income only where it can matter** (Mike, 2026-12-16). Schedule
+3. **Spouse's income only where it can matter** (review decision, 2026-12-16). Schedule
    SP Section I oval 3b and Table 2; above Table 2's last column ($15,250 plus
    $9,500 per child) on your own income, forgiveness is 0 whatever the
    spouse's income.
-4. **Separation defaults to married, reported** (Mike, 2026-12-16). Schedule
+4. **Separation defaults to married, reported** (review decision, 2026-12-16). Schedule
    SP Section I oval 2 needs a fact the inputs do not carry.
-5. **W-2 box 16 is an optional fact, reported when absent** (Mike and the
-   coordinator, 2026-12-16; the same fact as New Jersey). People can read it
+5. **W-2 box 16 is an optional fact, reported when absent** (review decision,
+   2026-12-16; the same fact as New Jersey). People can read it
    off the form. PA-40 IN, Line 1a: "The contributions you make to your
    employer's sponsored retirement plan are PA-taxable compensation". Box 16
    already holds the option spread (PA Personal Income Tax Guide, Gross
    Compensation: stock options "are subject to withholding and reporting in
    the year that they are exercised").
-6. **Federal gains are used as given, reported** (Mike, 2026-12-16). PA-40 IN,
+6. **Federal gains are used as given, reported** (review decision, 2026-12-16). PA-40 IN,
    Line 5, and PA Schedule D.
 7. **Line 29 overpayment is net of line 27 penalties** (2026-12-16). The form:
    line 24 "more than the total of Line 12, Line 25, and Line 27".
@@ -129,7 +137,7 @@ Each appears in `result.assumptions` when it applies.
    Schedule B line 7; the tax is unchanged.
 9. **Whole dollars, half up, on every entry and line 12** (2026-12-16). PA-40
    IN p. 4, "Rounding Numbers".
-10. **Schedule 1 other income needs its PA-taxable part** (coordinator,
+10. **Schedule 1 other income needs its PA-taxable part** (review decision,
     2026-12-16), rather than a refusal, so one call gives the federal and PA
     returns. PA classifies it by source (PA-40 IN, lines 1a and 8); line 8
     gives the same tax for every source with the public inputs.

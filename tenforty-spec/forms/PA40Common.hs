@@ -65,7 +65,7 @@ pa40 year = form "pa_40" year $ do
   exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
   taxableExempt <- stateFact DollarsUnit "L2TaxableExempt" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
   declare (NonnegativePublicAmount "taxable_exempt_interest")
-  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.")
   exemptRounded <- interior "TaxExemptInterestRounded" "tax_exempt_interest_rounded" (roundE exemptInterest)
   taxableExemptRounded <- interior "L2TaxableExemptRounded" "taxable_exempt_interest_rounded" (roundE taxableExempt)
   l2 <- keyOutput "L2" "interest_income" "Interest income" (roundE interest .+. minE taxableExemptRounded exemptRounded)
@@ -82,7 +82,7 @@ pa40 year = form "pa_40" year $ do
   otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
   taxableOther <- stateFact DollarsUnit "L8TaxableOther" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
   declare (NonnegativePublicAmount "taxable_other_income")
-  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income" ["other-schedule-1-income"] False "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.")
   otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)
   otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
   taxableOtherRounded <- interior "L8TaxableOtherRounded" "taxable_other_income_rounded" (roundE taxableOther)
@@ -105,7 +105,7 @@ pa40 year = form "pa_40" year $ do
 
   -- Schedule SP. Dependent children are the claimant's children, grandchildren
   -- or foster children claimed as federal dependents (SP IN p. 3).
-  -- num_dependents is taken as that count (approved by Mike, 2026-12-16).
+  -- num_dependents is taken as that count (review decision, 2026-12-16).
   dependents <- factFor CountUnit "L19b" "dependent_children" "dependent-count" allFilingStatuses [Python, Raw] "Schedule SP dependent children (PA-40 line 19b)"
   otherEligibility <- rawFact DollarsUnit "SPOtherEligibilityIncome" "other_eligibility_income" "Prepared Schedule SP lines 3-10 and any other line 2 amounts"
   -- Married filing separately uses both spouses' eligibility income with
