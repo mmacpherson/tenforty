@@ -16,9 +16,8 @@ def _graph(year, status, **inputs):
         year=year,
         state="CA",
         filing_status=status,
-        w2_income=90_000,
         backend="graph",
-        **inputs,
+        **({"w2_income": 90_000} | inputs),
     )
 
 
@@ -96,3 +95,56 @@ def test_the_california_amt_is_nonnegative():
     """Schedule P line 26 is never negative."""
     with pytest.raises(ValueError):
         state_facts.CA(alternative_minimum_tax=-1)
+
+
+# docs/validation/derivations/ca-2024-2025-schedule-ca-columns.md: Form 540
+# lines 14, 16 and 17 from the Schedule CA (540) Part I line 27 column totals.
+SCHEDULE_CA_COLUMN_CASES = [
+    (2025, "Single", 80_000, 6_000, 0, {}, (6_000, 0, 74_000)),
+    (2025, "Single", 80_000, 0, 9_000, {}, (0, 9_000, 89_000)),
+    (
+        2024,
+        "Married/Joint",
+        150_000,
+        20_000,
+        4_000,
+        {"num_dependents": 1},
+        (20_000, 4_000, 134_000),
+    ),
+    (2025, "Single", 252_202, 0, 100_000, {}, (0, 100_000, 352_202)),
+    (
+        2025,
+        "Head_of_House",
+        60_000,
+        -2_500,
+        0,
+        {"num_dependents": 1},
+        (0, 2_500, 62_500),
+    ),
+    (2024, "Single", 40_000, 50_000, 0, {}, (50_000, 0, -10_000)),
+    (2024, "Single", 90_000, 0, -3_000, {}, (3_000, 0, 87_000)),
+]
+
+
+@pytest.mark.parametrize(
+    ("year", "status", "wages", "column_b", "column_c", "extra", "lines"),
+    SCHEDULE_CA_COLUMN_CASES,
+)
+def test_schedule_ca_columns_transfer_to_lines_14_and_16(
+    year, status, wages, column_b, column_c, extra, lines
+):
+    """Line 27 totals move to lines 14 and 16, a negative one to the other line.
+
+    California AGI (line 17) is line 13 less line 14 plus line 16, and can be
+    negative (A6).
+    """
+    *_, line_17 = lines
+    result = _graph(
+        year,
+        status,
+        **{**extra, "w2_income": wages},
+        state_facts=state_facts.CA(
+            income_subtractions=column_b, income_additions=column_c
+        ),
+    )
+    assert result.state_adjusted_gross_income == line_17

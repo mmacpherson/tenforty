@@ -1,5 +1,13 @@
 ## [Unreleased]
 
+### Added (California income adjustments)
+
+- `state_facts.CA(income_subtractions=..., income_additions=...)` takes the
+  Schedule CA (540) Part I line 27 column B and column C totals for 2024–2025
+  graph returns. A negative total moves to the other Form 540 line as the
+  instructions direct. These replace the income use of the deprecated
+  `state_adjustment` (tenforty-s48h.84).
+
 ### Changed (California on the graph)
 
 - California 2024–2025 Form 540 follows the form on the graph backend. Line 31

@@ -6,6 +6,8 @@ from .state_facts import StateFacts
 class CA(StateFacts):
     """Facts for CA returns."""
 
+    income_subtractions: float | None = None
+    income_additions: float | None = None
     itemized_deductions: float | None = None
     alternative_minimum_tax: float | None = None
 

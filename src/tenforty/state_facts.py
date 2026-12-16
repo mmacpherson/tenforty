@@ -631,6 +631,12 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     + " makes it required.",
                 )
             )
+        elif all(policy["absence"] == "zero" for policy in fact["policies"]):
+            decisions.append(
+                DefaultDecision(
+                    path, "baseline", path, "Zero when absent: no such amount."
+                )
+            )
         for policy in fact["policies"]:
             absence = policy["absence"]
             if absence == "required":

@@ -20,14 +20,22 @@ ca540_2025 = form "ca_540" 2025 $ do
   let federalAgi = importForm us1040L11
   l13 <- keyOutput "L13" "federal_agi" "Federal adjusted gross income" $ roundE federalAgi
 
-  -- Line 14: California adjustments - subtractions (from Schedule CA)
-  l14 <- interior "L14" "ca_subtractions" $ roundE (importForm caScheduleCaTotalSub)
+  -- Lines 14 and 16: Schedule CA (540) Part I line 27, columns B and C. A
+  -- negative column total moves to the other line as a positive amount
+  -- (Schedule CA instructions, line 27).
+  subtractionsFact <- roundE <$> stateFact DollarsUnit "ScheduleCaColumnB" "income_subtractions" "Schedule CA (540) Part I line 27, column B: total subtractions from federal income ('transfer the amount from: Line 27, column B to Form 540, line 14. If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Signed; zero if absent." [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html"
+  additionsFact <- roundE <$> stateFact DollarsUnit "ScheduleCaColumnC" "income_additions" "Schedule CA (540) Part I line 27, column C: total additions to federal income ('Line 27, column C to Form 540, line 16. If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Signed; zero if absent." [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html"
+  let columnB = roundE (importForm caScheduleCaTotalSub) .+. subtractionsFact
+      columnC = roundE (importForm caScheduleCaTotalAdd) .+. additionsFact
+
+  -- Line 14: California adjustments - subtractions
+  l14 <- interior "L14" "ca_subtractions" $ max0 columnB .+. max0 (neg columnC)
 
   -- Line 15: Federal AGI minus subtractions
   l15 <- interior "L15" "agi_minus_subtractions" $ l13 .-. l14
 
-  -- Line 16: California adjustments - additions (from Schedule CA)
-  l16 <- interior "L16" "ca_additions" $ roundE (importForm caScheduleCaTotalAdd)
+  -- Line 16: California adjustments - additions
+  l16 <- interior "L16" "ca_additions" $ max0 columnC .+. max0 (neg columnB)
 
   -- Line 17: California AGI
   l17 <-

@@ -172,6 +172,18 @@ makes it required. Itemizers with large property taxes or other Schedule P
 adjustments can owe it without any, so supply it whenever Schedule P gives a
 tax; absent, it is zero.
 
+## California income additions and subtractions
+
+Graph California returns for 2024 and 2025 take the Schedule CA (540) Part I
+line 27 totals as `state_facts.CA(income_subtractions=..., income_additions=...)`:
+column B (subtractions) and column C (additions), each zero when absent. Either
+total can be negative, and the form's transfer rule builds Form 540 lines 14 and
+16: "If column B is a negative number, transfer the amount as a positive number
+to Form 540, line 16"; "If column C is a negative number, transfer the amount as
+a positive number to Form 540, line 14" (Schedule CA instructions, line 27, both
+years). California AGI (line 17) can be negative. The exemption-credit phase-out
+still keys on federal AGI (line 13).
+
 ## Mississippi income entries and limits
 
 For non-joint returns, the MS graph rounds each supported page-2 entry

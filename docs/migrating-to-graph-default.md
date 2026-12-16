@@ -388,7 +388,7 @@ Its meaning depends on the state and the backend:
 | Backend and state | What `state_adjustment` does |
 |---|---|
 | OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
-| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)` |
+| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)`, and income adjustments as `state_facts.CA(income_subtractions=..., income_additions=...)` |
 | Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
 | Everywhere else | OTS ignores it; the graph refuses a nonzero value |
 

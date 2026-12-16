@@ -8,11 +8,81 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "be4e72898608e8a7b05a3ec7f5a4cba7aef0494405ca87c73621b5df84f709f2",
+    "manifest_sha256": "a5df43997663d465c0fc16181b0b0f084a252edd58005cd3593ad78797be5c85",
     "forms": {
       "CA": {
         "form": "ca_540",
         "state_facts": [
+          {
+            "description": "Schedule CA (540) Part I line 27, column B: total subtractions from federal income ('transfer the amount from: Line 27, column B to Form 540, line 14. If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Signed; zero if absent.",
+            "field": "income_subtractions",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaColumnB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule CA (540) Part I line 27, column C: total additions to federal income ('Line 27, column C to Form 540, line 16. If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Signed; zero if absent.",
+            "field": "income_additions",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaColumnC",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
           {
             "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
             "field": "itemized_deductions",
@@ -338,11 +408,81 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "4758bef2b2d374e97dfc978d1c7af1478d9500e0cb11c3803653401bd768fae1",
+    "manifest_sha256": "72c131879a135ccd83fe2c5188c49a1319494c96add71df8ccc8047e61821f03",
     "forms": {
       "CA": {
         "form": "ca_540",
         "state_facts": [
+          {
+            "description": "Schedule CA (540) Part I line 27, column B: total subtractions from federal income ('transfer the amount from: Line 27, column B to Form 540, line 14. If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Signed; zero if absent.",
+            "field": "income_subtractions",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaColumnB",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule CA (540) Part I line 27, column C: total additions to federal income ('Line 27, column C to Form 540, line 16. If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Signed; zero if absent.",
+            "field": "income_additions",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaColumnC",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
           {
             "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
             "field": "itemized_deductions",

@@ -201,6 +201,52 @@ CASES += [
     ),
 ]
 
+SCHEDULE_CA_COLUMNS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-schedule-ca-columns.md",
+    "Open-weight GLM-5.3 (primary) and DeepSeek v4.1 flash, run cold "
+    "2026-12-16 on FTB and IRS documents only, no repository access or "
+    "software output; the two agree on every figure",
+)
+
+
+def _columns(year, label, status, outcome, subtractions, additions, **inputs):
+    return case(
+        "CA",
+        year,
+        label,
+        status,
+        outcome,
+        own_evidence=SCHEDULE_CA_COLUMNS,
+        state_facts={
+            "income_subtractions": subtractions,
+            "income_additions": additions,
+        },
+        **inputs,
+    )
+
+
+CASES += [
+    _columns(2025, "A1", "S", (68_294, 2_695), 6_000, 0, w2_income=80_000),
+    _columns(2025, "A2", "S", (83_294, 4_033), 0, 9_000, w2_income=80_000),
+    _columns(
+        2024,
+        "A3",
+        "MFJ",
+        (122_920, 3_995),
+        20_000,
+        4_000,
+        w2_income=150_000,
+        num_dependents=1,
+    ),
+    _columns(2025, "A4", "S", (346_496, 28_510), 0, 100_000, w2_income=252_202),
+    _columns(
+        2025, "A5", "HoH", (51_088, 172), -2_500, 0, w2_income=60_000, num_dependents=1
+    ),
+    _columns(2024, "A6", "S", (0, 0), 50_000, 0, w2_income=40_000),
+    _columns(2024, "A7", "S", (81_460, 3_973), 0, -3_000, w2_income=90_000),
+]
+
 UNPINNED: list[UnpinnedCase] = []
 
 DEFECTS: dict[str, dict[str, GraphDefect]] = {}
