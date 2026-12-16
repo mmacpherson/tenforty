@@ -27,3 +27,9 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class PA(StateFacts):
+    """Facts for PA returns."""
+
+    taxable_exempt_interest: float | None = None

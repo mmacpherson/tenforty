@@ -495,17 +495,15 @@ _PA_JOINT_CLASSES_TEXT = (
 def pa_joint_class_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
-    """Return the PA household-totals convention where OTS applied it.
+    """Return the PA household-totals convention where an engine applied it.
 
-    It applies to an OTS PA Married/Joint return with a nonzero business,
-    capital-gain or rental amount: those reach PA-40 lines 4, 5 and 6 as
-    household totals.
-    The graph's PA program does not read them, so it makes no such reading.
+    It applies to a PA Married/Joint return with a nonzero business,
+    capital-gain or rental amount, on OTS and on the graph alike: both enter
+    those on PA-40 lines 4, 5 and 6 as household totals.
     """
     if not (
         row.state == "PA"
         and row.status == "Married/Joint"
-        and row.engine == "ots"
         and row.year in _PA_JOINT_CLASSES_YEARS
         and any(inputs.get(name) for name in PA_CLASS_INPUTS)
     ):
@@ -626,7 +624,10 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     path,
                     "baseline",
                     path,
-                    "Zero when no expense signal makes the prepared amount required.",
+                    "Zero when no signal makes the amount required: "
+                    + " ".join(
+                        condition["description"] for condition in fact["required_when"]
+                    ),
                 )
             )
         for policy in fact["policies"]:
@@ -728,7 +729,8 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         None,
         "Conductor decision 2026-11-07, following Mike's MA one-earner "
         "precedent: no refusal, since household totals cannot reveal a split; "
-        "reported on OTS PA joint returns with a business, gain or rental amount until "
+        "reported on OTS and graph PA joint returns with a business, gain or "
+        "rental amount until "
         "per-spouse PA class inputs (tenforty-s48h.75) exist.",
     ),
     DefaultDecision(

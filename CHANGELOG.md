@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Changed (Pennsylvania graph)
+
+- Pennsylvania 2024–2025 use the graph backend under `auto`. The graph PA-40
+  now enters `self_employment_income` on line 4, both capital-gain terms on
+  line 5 and `rental_income` on line 6, with losses kept within their class,
+  and rounds each entry and line 12 to whole dollars, half up (PA-40 IN p. 4).
+- A nonzero `tax_exempt_interest` requires
+  `state_facts.PA(taxable_exempt_interest=...)`, the part from other states'
+  obligations that PA taxes on line 2. `incentive_stock_option_gains` is PA
+  compensation at exercise (line 1a); a negative value is refused. A nonzero
+  `schedule_1_income` is refused, since PA classifies it by source.
+- The graph also computes Schedule SP Tax Forgiveness (PA-40 lines 19b–21) from
+  raw inputs; `state_total_tax` stays line 12, as on OTS.
+- PA joint returns with a business, gain or rental amount report
+  `pa.pa_40.joint_class_household_totals` on the graph as on OTS.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

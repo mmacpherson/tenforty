@@ -20,6 +20,7 @@ _CONDITIONAL_FACT_CONCEPTS = {
         "federal-itemized",
         "state-and-local-taxes",
     },
+    "state.pa.tax_exempt_interest": {"tax-exempt-interest"},
 }
 
 

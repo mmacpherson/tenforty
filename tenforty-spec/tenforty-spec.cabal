@@ -155,6 +155,7 @@ executable tenforty-compile
     ORForm40_2025
     PA40_2024
     PA40_2025
+    PA40Common
     RIForm1040_2024
     RIForm1040_2025
     SCForm1040_2024
@@ -455,6 +456,7 @@ test-suite tenforty-spec-test
     ORForm40_2025
     PA40_2024
     PA40_2025
+    PA40Common
     ReferenceEvaluator
     RIForm1040_2024
     RIForm1040_2025

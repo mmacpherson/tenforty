@@ -369,21 +369,19 @@ PARITY_CASES = [
         "id": "pennsylvania-income-2025",
         "year": 2025,
         "jurisdiction": "PA",
-        "filing_status": "married_joint",
+        "filing_status": "single",
         "inputs": {
-            "w2_income": 180000,
+            "w2_income": 60000,
             "taxable_interest": 3000,
-            "ordinary_dividends": 5000,
-            "qualified_dividends": 2000,
+            "ordinary_dividends": 2000,
         },
+        # Official-value case PA-2025-s8 (independent derivation,
+        # docs/validation/derivations/pa-2024-2025.md): PA-40 lines 9, 11 and
+        # 12; 65,000 x 3.07% = 1,995.50, rounded half up (PA-40 IN p. 4).
         "expected": {
-            "federal_adjusted_gross_income": 188000,
-            "federal_taxable_income": 156500,
-            "federal_total_tax": 24118,
-            "state_adjusted_gross_income": 188000,
-            "state_taxable_income": 188000,
-            "state_total_tax": 5771.6,
-            "total_tax": 29889.6,
+            "state_adjusted_gross_income": 65000,
+            "state_taxable_income": 65000,
+            "state_total_tax": 1996,
         },
     },
     {

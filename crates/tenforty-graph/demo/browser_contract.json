@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
-        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
+        "sha256": "621513247a787f7d7c2d99da911e4dd7a39541af15a617dc28adab414534857b",
+        "manifest_sha256": "f1f1b8dfc305470320a314856820a047b464fa1d2a3d3acdca0abb3b71b59a2c"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
-        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
+        "sha256": "f9054a6445d8f57b1824868bd3beed34e879986b28a2812041328a1397aa3aea",
+        "manifest_sha256": "19157932610d0f4bd819b5e17674bd3af2549cafde38e3b7e599233569f1b1b1"
       }
     }
   },
@@ -2057,13 +2057,27 @@
       "input_nodes": {
         "2024": {
           "w2_income": ["pa_40_L1a_gross_compensation"],
-          "taxable_interest": ["pa_40_L2_interest_income"],
-          "ordinary_dividends": ["pa_40_L3_dividend_income"]
+          "incentive_stock_option_gains": [
+            "pa_40_L1aStockOptions_incentive_stock_options"
+          ],
+          "taxable_interest": ["pa_40_L2Federal_federal_taxable_interest"],
+          "ordinary_dividends": ["pa_40_L3_dividend_income"],
+          "self_employment_income": ["pa_40_L4_business_income"],
+          "short_term_capital_gains": ["pa_40_L5ShortTerm_short_term_gain"],
+          "long_term_capital_gains": ["pa_40_L5LongTerm_long_term_gain"],
+          "rental_income": ["pa_40_L6_rental_income"]
         },
         "2025": {
           "w2_income": ["pa_40_L1a_gross_compensation"],
-          "taxable_interest": ["pa_40_L2_interest_income"],
-          "ordinary_dividends": ["pa_40_L3_dividend_income"]
+          "incentive_stock_option_gains": [
+            "pa_40_L1aStockOptions_incentive_stock_options"
+          ],
+          "taxable_interest": ["pa_40_L2Federal_federal_taxable_interest"],
+          "ordinary_dividends": ["pa_40_L3_dividend_income"],
+          "self_employment_income": ["pa_40_L4_business_income"],
+          "short_term_capital_gains": ["pa_40_L5ShortTerm_short_term_gain"],
+          "long_term_capital_gains": ["pa_40_L5LongTerm_long_term_gain"],
+          "rental_income": ["pa_40_L6_rental_income"]
         }
       },
       "output_nodes": {
@@ -2079,21 +2093,38 @@
         }
       },
       "unsupported_inputs": {
-        "2024": [],
-        "2025": []
+        "2024": ["schedule_1_income"],
+        "2025": ["schedule_1_income"]
       },
       "refused_statuses": {
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.PA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.PA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.42", "tenforty-s48h.46"],
-        "2025": ["tenforty-b72.42", "tenforty-s48h.46"]
+        "2024": [],
+        "2025": []
       }
     },
     "RI": {
@@ -2692,21 +2723,16 @@
       "id": "pennsylvania-income-2025",
       "year": 2025,
       "jurisdiction": "PA",
-      "filing_status": "married_joint",
+      "filing_status": "single",
       "inputs": {
-        "w2_income": 180000,
+        "w2_income": 60000,
         "taxable_interest": 3000,
-        "ordinary_dividends": 5000,
-        "qualified_dividends": 2000
+        "ordinary_dividends": 2000
       },
       "expected": {
-        "federal_adjusted_gross_income": 188000,
-        "federal_taxable_income": 156500,
-        "federal_total_tax": 24118,
-        "state_adjusted_gross_income": 188000,
-        "state_taxable_income": 188000,
-        "state_total_tax": 5771.6,
-        "total_tax": 29889.6
+        "state_adjusted_gross_income": 65000,
+        "state_taxable_income": 65000,
+        "state_total_tax": 1996
       }
     },
     {
