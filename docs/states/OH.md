@@ -79,21 +79,24 @@ for K-1 business income inside `schedule_1_income`. It is 0 when absent.
    The inputs cannot show the spouses' split, and guessing either way changes
    tax materially on common returns. R.C. 5747.05(E); Schedule of Credits
    line 12 (2024 booklet pp. 29-30, 2025 p. 29).
-2. **Ohio is in auto graph scope** (2026-11-08). Auto therefore needs the
-   joint-credit fact on Married/Joint returns; OTS computes no joint filing
-   credit or Business Income Deduction.
-3. **Nonzero rental income requires `other_business_income`** (approved by
-   Mike, 2026-12-16). Only the owner knows whether renting is a business.
-   R.C. 5747.01(B); IT 1040 booklet p. 11 and Schedule of Business Income.
-4. **Schedule 1 income is nonbusiness unless stated, reported** (2026-12-16).
-   It may hold K-1 business income the inputs cannot separate; the assumption
-   above says so. Schedule of Business Income lines 4 to 9.
-5. **`state_taxable_income` is line 5, the income tax base** (2026-12-16).
-   Line 7, nonbusiness income, leaves out taxable business income, which is
-   taxed too (IT 1040 lines 5 to 8c).
-6. **The joint-credit fact decides the credit directly** (2026-12-16). It used
-   to be written into two raw income nodes as $500 each; the form now declares
-   it as a Boolean input, and raw callers set `oh_it1040_SpousesBothQualify`.
+2. **Ohio is in auto graph scope** (review decision, 2026-11-08). Auto
+   therefore needs the joint-credit fact on Married/Joint returns; OTS
+   computes no joint filing credit or Business Income Deduction.
+3. **Nonzero rental income requires `other_business_income`, and an explicit
+   0 is accepted** (the maintainer, 2026-12-16). Only the owner knows whether
+   renting is a business. R.C. 5747.01(B); IT 1040 booklet p. 11 and Schedule
+   of Business Income.
+4. **Schedule 1 income is nonbusiness unless stated, reported** (review
+   decision, 2026-12-16). It may hold K-1 business income the inputs cannot
+   separate; the assumption above says so. Schedule of Business Income lines
+   4 to 9.
+5. **`state_taxable_income` is line 5, the income tax base** (review decision,
+   2026-12-16). Line 7, nonbusiness income, leaves out taxable business
+   income, which is taxed too (IT 1040 lines 5 to 8c).
+6. **The joint-credit fact decides the credit directly** (review decision,
+   2026-12-16). It used to be written into two raw income nodes as $500 each;
+   the form now declares it as a Boolean input, and raw callers set
+   `oh_it1040_SpousesBothQualify`.
 
 Evidence: [official fixtures](../validation/state-fixtures/OH-2024-2025.md),
 [age-65 credit](../validation/derivations/oh-2024-2025-age-65.md),
