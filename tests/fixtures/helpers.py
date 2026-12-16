@@ -1,8 +1,6 @@
 # ruff: noqa: D100, D103
-import re
-
 from tenforty.core import map_natural_to_ots_input
-from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
+from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import (
     NATURAL_FORM_CONFIG,
     STATE_TO_FORM,
@@ -82,12 +80,11 @@ def federal_tax_table_applies(cases) -> bool:
     )
 
 
-def out_of_scope_ots_state(year: int) -> tuple[str, str]:
-    """Return an OTS-served state graph keeps out of auto scope, and its regex.
+def out_of_scope_ots_state(year: int) -> str:
+    """Return an OTS-served state graph keeps out of auto scope.
 
     The witness is the first such state in sorted order, so admitting states to
-    graph scope moves it rather than breaking the tests that use it. The regex
-    matches the first of its exclusion reasons.
+    graph scope moves it rather than breaking the tests that use it.
     """
     states = sorted(
         (member for member in OTSState if member is not OTSState.NONE),
@@ -101,7 +98,7 @@ def out_of_scope_ots_state(year: int) -> tuple[str, str]:
             and graph_covers(year, state)
             and not graph_state_in_scope(state, year)
         ):
-            return state.value, re.escape(exclusion_reasons(state, year)[0])
+            return state.value
     raise LookupError(
         f"every OTS-served {year} state is in graph scope; these tests need a "
         "new out-of-scope witness"

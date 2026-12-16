@@ -594,6 +594,70 @@ def nj_property_tax_assumption(
     )
 
 
+NJ_FEDERAL_WAGES_ID = "nj.nj_1040.line_15.federal_wages"
+_NJ_FEDERAL_WAGES_TEXT = (
+    "NJ-1040 line 15 wages are taken as w2_income, federal W-2 box 1. The "
+    "instructions take line 15 from W-2 box 16, state wages: New Jersey taxes "
+    "employee contributions to retirement plans other than 401(k) plans (such "
+    "as 403(b) and 457(b) plans), and some Section 125 cafeteria plan "
+    "amounts, which box 1 leaves out (NJ-1040 instructions, Line 15). With "
+    "such contributions, New Jersey tax is understated. "
+)
+_NJ_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.NJ(state_wages=...) with W-2 box 16.",
+    "ots": (
+        "OTS cannot take box 16; backend='graph' takes it as "
+        "state_facts.NJ(state_wages=...)."
+    ),
+}
+NJ_FEDERAL_GAINS_ID = "nj.nj_1040.line_19.federal_gains"
+_NJ_FEDERAL_GAINS_TEXT = (
+    "NJ-1040 line 19 (Schedule NJ-DOP) takes short_term_capital_gains plus "
+    "long_term_capital_gains as given. New Jersey allows no carryback or "
+    "carryover of losses (NJ-1040 instructions, Reporting Losses; Schedule "
+    "NJ-DOP), so a federal net gain or loss that includes a capital loss "
+    "carryover understates line 19 and New Jersey tax. Differences between "
+    "New Jersey and federal basis are not adjusted either."
+)
+
+
+def nj_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the NJ readings of federal wages and gains.
+
+    Both apply on OTS and the graph alike: both enter w2_income on NJ-1040
+    line 15 and the federal gains on line 19. The graph reports the wage
+    reading only while state_facts.NJ.state_wages is absent.
+    """
+    if not (row.state == "NJ" and row.engine):
+        return ()
+    records = []
+    if inputs.get("w2_income") and (
+        row.engine == "ots" or supplied.get("state_wages") is None
+    ):
+        records.append(
+            Assumption(
+                id=NJ_FEDERAL_WAGES_ID,
+                state="NJ",
+                input_path="state_facts.NJ.state_wages",
+                value="w2_box_1",
+                text=_NJ_FEDERAL_WAGES_TEXT + _NJ_FEDERAL_WAGES_REMEDY[row.engine],
+            )
+        )
+    if inputs.get("short_term_capital_gains") or inputs.get("long_term_capital_gains"):
+        records.append(
+            Assumption(
+                id=NJ_FEDERAL_GAINS_ID,
+                state="NJ",
+                input_path=None,
+                value="federal_figures",
+                text=_NJ_FEDERAL_GAINS_TEXT,
+            )
+        )
+    return tuple(records)
+
+
 RENTAL_QBI_ID = "federal.qbi.rental_not_qualified_ots_pre_2024"
 _RENTAL_QBI_YEARS: tuple[int, ...] = tuple(range(2018, 2024))
 _RENTAL_QBI_TEXT = (
@@ -781,6 +845,31 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "tenants who deduct and filers who take the credit or are ineligible "
         "are all common, so the zero deduction OTS also computes is reported "
         "on every graph NJ return that does not supply the prepared line 41.",
+    ),
+    DefaultDecision(
+        NJ_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.NJ.state_wages",
+        "Coordinator, 2026-12-16 (PR #532): federal box 1 wages leave out "
+        "NJ-taxable retirement contributions other than 401(k) and cafeteria "
+        "plan amounts; reported on OTS and graph NJ returns with wages while "
+        "W-2 box 16 (state_wages) is not supplied.",
+    ),
+    DefaultDecision(
+        "state_facts.NJ.state_wages",
+        "baseline",
+        "state_facts.NJ.state_wages",
+        f"w2_income (box 1) when absent, reported as {NJ_FEDERAL_WAGES_ID} on a "
+        "return with wages (coordinator, 2026-12-16).",
+    ),
+    DefaultDecision(
+        NJ_FEDERAL_GAINS_ID,
+        "transition",
+        None,
+        "Coordinator, 2026-12-16 (PR #532): the federal gains are used as "
+        "given, though New Jersey allows no capital loss carryover; reported on "
+        "OTS and graph NJ returns with a nonzero gain or loss until Schedule "
+        "NJ-DOP inputs exist.",
     ),
     DefaultDecision(
         RENTAL_QBI_ID,

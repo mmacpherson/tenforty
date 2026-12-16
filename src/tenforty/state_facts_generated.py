@@ -3,6 +3,13 @@
 from .state_facts import StateFacts
 
 
+class IN(StateFacts):
+    """Facts for IN returns."""
+
+    additional_exemption_children: int | None = None
+    first_time_additional_exemption_children: int | None = None
+
+
 class MD(StateFacts):
     """Facts for MD returns."""
 
@@ -32,5 +39,8 @@ class NC(StateFacts):
 class NJ(StateFacts):
     """Facts for NJ returns."""
 
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
     medical_expense_deduction: float | None = None
     property_tax_deduction: float | None = None

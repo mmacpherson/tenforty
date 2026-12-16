@@ -35,8 +35,8 @@ from tenforty.routing import OTS_REFUSED_RETURNS, ots_covers
 from .fixtures.helpers import out_of_scope_ots_state
 
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
-OUT_OF_SCOPE_2024 = OTSState(out_of_scope_ots_state(2024)[0])
-OUT_OF_SCOPE_2025 = OTSState(out_of_scope_ots_state(2025)[0])
+OUT_OF_SCOPE_2024 = OTSState(out_of_scope_ots_state(2024))
+OUT_OF_SCOPE_2025 = OTSState(out_of_scope_ots_state(2025))
 OTS_YEARS = sorted(
     {year for year, form_id in NATURAL_FORM_CONFIG if form_id == "US_1040"}
 )

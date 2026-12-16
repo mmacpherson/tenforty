@@ -12,8 +12,30 @@
   carry NJ-1040 lines 41 and 31; both are required when federal itemized
   expenses are present. Without them, graph returns report
   `nj.nj_1040.line_41.property_tax_deduction_not_claimed`.
-- Graph NJ refuses nonzero `schedule_1_income`, `tax_exempt_interest` and
-  `state_adjustment`, which have no identifiable NJ-1040 line.
+- Nonzero `tax_exempt_interest` requires
+  `state_facts.NJ(taxable_exempt_interest=...)`, the other-state part, on line
+  16a; nonzero `schedule_1_income` requires `taxable_other_income`, the
+  NJ-taxable part, on line 26. `property_tax_deduction` above $15,000 and a
+  nonzero `state_adjustment` are refused.
+- Optional `state_facts.NJ(state_wages=...)`, W-2 box 16, replaces
+  `w2_income` on line 15. OTS and graph NJ returns report
+  `nj.nj_1040.line_15.federal_wages` (box 1 used) and
+  `nj.nj_1040.line_19.federal_gains` (no capital loss carryover adjustment).
+  See [docs/states/NJ.md](docs/states/NJ.md).
+
+### Changed (Indiana)
+
+- Indiana 2024-2025 use the graph backend under `auto`.
+- IT-40 entries and tax are rounded half-up to whole dollars.
+- `filer_65_or_older` and `spouse_65_or_older` (joint returns) add the Schedule 3
+  age exemptions, including the $500 senior amount under the income limit.
+- `num_dependents` adds $1,000 per dependent. Returns with dependents require
+  `state_facts.IN(additional_exemption_children=...,
+  first_time_additional_exemption_children=...)`. Passing `num_dependents`
+  together with `dependent_exemptions` is refused.
+- Indiana blind and adopted-child exemptions are not computed. A filer with
+  either passes the full Schedule 3 line 7 total as `dependent_exemptions`
+  instead of `num_dependents`.
 
 ### Changed (state itemized deductions)
 

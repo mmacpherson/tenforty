@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "ed8a2cab0d1f9d94cb6ac1a1cfb4b63c3ade9a444a2e5602f31c033ea0ed6e7a",
-        "manifest_sha256": "7fb39eee29e8c4625c96143315273558a0d77242279d3d2ae442cb60e925f2f5"
+        "sha256": "2e25a2fb2e270b2b694d7530527f083fbbbf45c093a865070e8ad7a9d8d76983",
+        "manifest_sha256": "fca423af420cf00f417b9f19329c8725f80ea6c6247a0d0c0c2486c79fd10355"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "2b9ed220dfbd249280a7cab6d6468157178b51c515c2aa620a8e0ade30ae1594",
-        "manifest_sha256": "92ff51a1122682e3d4d0b0ea7e877d8d319bfa042a79b16fba8180e498eaca69"
+        "sha256": "770c056fe39eec32a85c6590182e204a7a22c7fa3059cded72eeb49fe3679089",
+        "manifest_sha256": "8261485b34d01e17a23bf584b64eba94dc6265fcaf86e63a7b5246c2b648de76"
       }
     }
   },
@@ -959,14 +959,43 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.IN.additional_exemption_children",
+            "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.first_time_additional_exemption_children",
+            "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.IN.additional_exemption_children",
+            "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.first_time_additional_exemption_children",
+            "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.42"],
-        "2025": ["tenforty-b72.42"]
+        "2024": [],
+        "2025": []
       }
     },
     "KS": {
@@ -1792,8 +1821,8 @@
         }
       },
       "unsupported_inputs": {
-        "2024": ["schedule_1_income"],
-        "2025": ["schedule_1_income"]
+        "2024": [],
+        "2025": []
       },
       "refused_statuses": {
         "2024": {},
@@ -1801,6 +1830,18 @@
       },
       "required_facts": {
         "2024": [
+          {
+            "field": "state_facts.NJ.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NJ.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.NJ.medical_expense_deduction",
             "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
@@ -1815,6 +1856,18 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.NJ.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NJ.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.NJ.medical_expense_deduction",
             "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",

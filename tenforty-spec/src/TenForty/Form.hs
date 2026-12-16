@@ -325,13 +325,18 @@ checkObligations form =
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            ident == "state.itemized_deductions.federal_expenses",
-            Set.fromList cs == Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"],
+            maybe False ((== Set.fromList cs) . Set.fromList) (lookup ident conditionalFactConcepts),
             not (duplicate cs),
             hasContent message
           ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
+    conditionalFactConcepts =
+      [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+        ("state.dependents.count", ["dependent-count"]),
+        ("state.schedule_1_income", ["other-schedule-1-income"]),
+        ("state.tax_exempt_interest", ["tax-exempt-interest"])
+      ]
     validBinding f = case factKind f of
       Bound c ->
         maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)
@@ -377,6 +382,7 @@ checkObligations form =
       E.Sub a b -> integralExpression seen a && integralExpression seen b
       E.Round _ -> True
       E.Floor _ -> True
+      E.IfPos _ a b -> integralExpression seen a && integralExpression seen b
       _ -> False
 
 checkUndefinedLines :: Form -> [FormError]

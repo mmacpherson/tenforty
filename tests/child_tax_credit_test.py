@@ -40,6 +40,7 @@ import pytest
 from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends import GraphBackend
 from tenforty.models import TaxReturnInput
+from tenforty.state_facts import IN
 
 # (scenario, year, filing status, wages, children, permitted 1040 line 24 values)
 DERIVED_LINE_24 = [
@@ -125,10 +126,19 @@ def test_batch_path_matches_derivation(backend, year):
 def test_state_returns_keep_the_federal_credit(backend, state, year):
     """A state return does not change the federal credit (scenario 1c).
 
-    CA and WI also read num_dependents on the graph; VT, IN, MD, KS and HI take
-    dependents only through dependent_exemptions. Those states were refused while
-    the federal graph ignored the count (tenforty-aqx.4.1.6).
+    CA and WI also read num_dependents on the graph, as does IN with its two
+    child counts; VT, MD, KS and HI take dependents only through
+    dependent_exemptions. Those states were refused while the federal graph
+    ignored the count (tenforty-aqx.4.1.6).
     """
+    facts = (
+        IN(
+            additional_exemption_children=2,
+            first_time_additional_exemption_children=0,
+        )
+        if state == "IN"
+        else None
+    )
     expected = {2024: 4_035.0, 2025: 3_346.0}[year]
     result = evaluate_return(
         year=year,
@@ -136,13 +146,14 @@ def test_state_returns_keep_the_federal_credit(backend, state, year):
         filing_status="Married/Joint",
         w2_income=100_000,
         num_dependents=2,
+        state_facts=facts,
         backend=backend,
         allow_unvalidated=True,
     )
     assert result.federal_total_tax == pytest.approx(expected, abs=0.005)
 
 
-@pytest.mark.parametrize("state", ["VT", "IN", "MD", "KS", "HI"])
+@pytest.mark.parametrize("state", ["VT", "MD", "KS", "HI"])
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_unmapped_states_do_not_lower_the_count_to_exemptions(state, year):
     """num_dependents is a dependent count, not these states' exemption dollars."""

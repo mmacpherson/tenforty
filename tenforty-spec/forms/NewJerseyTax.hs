@@ -13,6 +13,9 @@
 --   which nets every disposition with no short/long-term split (p. 12).
 --   Federal above-the-line adjustments do not apply: line 29 is built from
 --   the categories, not from federal AGI.
+-- * Line 15 is W-2 box 16 (state_wages), else federal wages; line 16a adds
+--   the other-state part of tax-exempt interest, the rest is line 16b; line
+--   26 adds the NJ-taxable part of federal Schedule 1 other income.
 -- * Lines 6-13 (pp. 6-7): $1,000 each for the filer and, on a joint return,
 --   the spouse; $1,000 each for the filer and, on a joint return only, the
 --   spouse 65 or older; $1,500 for each federal dependent (lines 10 and 11).
@@ -32,6 +35,22 @@ import Data.Text (Text)
 import StateTaxTable
 import TenForty
 
+stateWagesDescription :: Text
+stateWagesDescription =
+  "Total New Jersey state wages from W-2 box 16, all W-2s added; nonnegative. When given it replaces w2_income (box 1) on NJ-1040 line 15, which the instructions take from box 16 (Line 15, NJ-1040 instructions p. 8 for 2024, p. 9 for 2025): New Jersey taxes employee contributions to retirement plans other than 401(k) plans, such as 403(b) and 457(b) plans, which box 1 leaves out, so box 16 can be higher than box 1. If your employer left a New Jersey-taxable Section 125 cafeteria plan amount out of box 16, add it here, as the instructions say. Absent, line 15 is w2_income and a return with wages reports nj.nj_1040.line_15.federal_wages."
+
+taxableExemptInterestDescription :: Text
+taxableExemptInterestDescription =
+  "The part of tax_exempt_interest (federal Form 1040 line 2a) that New Jersey taxes: interest from obligations of other states and their political subdivisions (NJ-1040 instructions, Line 16a). It is added to NJ-1040 line 16a. The rest, interest from New Jersey and its subdivisions and from direct federal obligations, is New Jersey tax-exempt interest on line 16b, which is not income on line 27. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest."
+
+taxableOtherIncomeDescription :: Text
+taxableOtherIncomeDescription =
+  "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it."
+
+propertyTaxDeductionDescription :: Text
+propertyTaxDeductionDescription =
+  "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed. At most $15,000; at most $7,500 for spouses filing separate returns who maintained the same main home (Worksheet H line 2), a limit this graph does not check. Amounts above $15,000 are refused."
+
 data NewJerseyYear = NewJerseyYear
   { njYear :: Int,
     njSingleTable :: Table,
@@ -47,8 +66,20 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   defineTable (njSingleTable year)
   defineTable (njJointTable year)
 
-  wages <- fact DollarsUnit "L15" "wages" "wages" "NJ-1040 line 15: wages (W-2 box 16 State wages, taken as federal wages)"
-  interest <- fact DollarsUnit "L16a" "taxable_interest" "taxable-interest" "NJ-1040 line 16a: taxable interest"
+  federalWages <- fact DollarsUnit "L15" "wages" "wages" "Federal wages (W-2 box 1), NJ-1040 line 15 when state_wages is absent"
+  stateWages <- stateFact DollarsUnit "L15StateWages" "state_wages" stateWagesDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
+  declare (NonnegativePublicAmount "state_wages")
+  wages <- interior "L15Wages" "line_15_wages" (ifTrue (present "L15StateWages") stateWages federalWages)
+  federalInterest <- fact DollarsUnit "L16a" "taxable_interest" "taxable-interest" "Federally taxable interest, NJ-1040 line 16a"
+  exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
+  taxableExempt <- stateFact DollarsUnit "L16aTaxableExempt" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
+  declare (NonnegativePublicAmount "taxable_exempt_interest")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.")
+  _ <- interior "TaxExemptInterestCents" "tax_exempt_interest_cents" (roundE (exemptInterest .*. rate 100))
+  _ <- interior "L16aTaxableExemptCents" "taxable_exempt_interest_cents" (roundE (taxableExempt .*. rate 100))
+  let otherStatesInterest = minE taxableExempt exemptInterest
+  interest <- interior "L16aTotal" "taxable_interest_total" (federalInterest .+. otherStatesInterest)
+  _ <- interior "L16b" "nj_exempt_interest" (exemptInterest `subtractNotBelowZero` otherStatesInterest)
   dividends <- fact DollarsUnit "L17" "dividends" "ordinary-dividends" "NJ-1040 line 17: dividends"
   business <- fact DollarsUnit "BusinessNet" "business_net" "business-income" "Schedule NJ-BUS-1 Part I line 4: net profit or loss from business (federal Schedule C)"
   shortTerm <- fact DollarsUnit "ShortTermGain" "short_term_gain" "short-term-gain" "Federal net short-term gain or loss, listed on Schedule NJ-DOP line 1"
@@ -59,7 +90,11 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   sCorporation <- rawFact DollarsUnit "L22" "s_corporation_income" "Prepared NJ-1040 line 22 net pro rata share of S corporation income (no entry for a loss)"
   gambling <- rawFact DollarsUnit "L24" "gambling_winnings" "Prepared NJ-1040 line 24 net gambling winnings"
   alimony <- rawFact DollarsUnit "L25" "alimony_received" "Prepared NJ-1040 line 25 alimony and separate maintenance received"
-  otherIncome <- rawFact DollarsUnit "L26" "other_income" "Prepared NJ-1040 line 26 other income"
+  preparedOther <- rawFact DollarsUnit "L26" "other_income" "Prepared NJ-1040 line 26 other income"
+  taxableOther <- stateFact DollarsUnit "L26TaxableOther" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income" ["other-schedule-1-income"] False "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.")
+  otherIncome <- interior "L26Total" "other_income_total" (preparedOther .+. taxableOther)
   exclusions <- rawFact DollarsUnit "L28c" "retirement_exclusions" "Prepared NJ-1040 line 28c pension and other retirement income exclusions"
 
   -- "If the amount on line 4 is a loss, make no entry" (lines 18, 19, 23).
@@ -98,7 +133,8 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
     keyOutput "L39" "nj_taxable_income" "Taxable income before the property tax deduction" $
       l29 `subtractNotBelowZero` l38
 
-  l41 <- stateFact DollarsUnit "L41" "property_tax_deduction" "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed." [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
+  l41 <- stateFact DollarsUnit "L41" "property_tax_deduction" propertyTaxDeductionDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
+  _ <- interior "L41Cents" "property_tax_deduction_cents" (roundE (l41 .*. rate 100))
   l42 <-
     keyOutput "L42" "nj_taxable_income_after_property_tax" "New Jersey taxable income" $
       l39 `subtractNotBelowZero` l41
@@ -137,8 +173,8 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
     keyOutput "L42BracketRate" "nj_bracket_rate" "Rate-schedule bracket at taxable income" $
       dollars 1 .*. scheduleFor (bracketRateAt (njSingleTable year) l42) (bracketRateAt (njJointTable year) l42)
 
-  rejects "nj_other_income" ["other-schedule-1-income"] "NJ-1040 has no line for the federal Schedule 1 other-income aggregate: it may be NJ-exempt (unemployment compensation) or belong on lines 20a-26. Pass 0, and enter the prepared NJ line (20a-26) on the raw graph."
-  rejects "nj_tax_exempt_interest" ["tax-exempt-interest"] "NJ-1040 line 16a taxes interest on other states' obligations, which is federally tax-exempt, and line 16b excludes New Jersey's own. tax_exempt_interest cannot say which it is. Pass 0 and add the taxable part to taxable_interest."
+  requireThat (Require "nj_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L16aTaxableExemptCents") (IntegerLine "TaxExemptInterestCents")] "state_facts.NJ.taxable_exempt_interest cannot exceed tax_exempt_interest.")
+  requireThat (Require "nj_property_tax_deduction_limit" allFilingStatuses [] [] [LessEqual (IntegerLine "L41Cents") (IntegerLiteral 1500000)] "state_facts.NJ.property_tax_deduction cannot exceed $15,000, the Worksheet H line 2 limit ($7,500 for spouses filing separate returns who maintained the same main home).")
   rejects "nj_state_adjustment" ["state-adjustment"] "Graph New Jersey does not read the deprecated state_adjustment."
   declare (NonnegativePublicAmount "medical_expense_deduction")
   declare (NonnegativePublicAmount "property_tax_deduction")

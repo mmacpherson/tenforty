@@ -15,11 +15,14 @@ MANIFEST_VERSION = 2
 GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
 _CONDITIONAL_FACT_CONCEPTS = {
+    "state.dependents.count": {"dependent-count"},
     "state.itemized_deductions.federal_expenses": {
         "itemized-deductions",
         "federal-itemized",
         "state-and-local-taxes",
     },
+    "state.schedule_1_income": {"other-schedule-1-income"},
+    "state.tax_exempt_interest": {"tax-exempt-interest"},
 }
 
 

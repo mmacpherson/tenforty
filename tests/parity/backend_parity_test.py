@@ -1968,7 +1968,8 @@ def test_parity_findings_are_unique_tracked_and_ots_ones_staged_and_witnessed():
 
 
 # NJ filing threshold: no tax is due at or below $10,000 single (2024 NJ-1040
-# instructions, p.3 and p.22). Both backends miss it, on different sides.
+# instructions, p.3 and p.22). OTS taxes gross income of exactly $10,000;
+# graph applies the threshold at and below it.
 
 
 @pytest.mark.xfail(
