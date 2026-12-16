@@ -629,6 +629,12 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     "Zero when no expense signal makes the prepared amount required.",
                 )
             )
+        elif all(policy["absence"] == "zero" for policy in fact["policies"]):
+            decisions.append(
+                DefaultDecision(
+                    path, "baseline", path, "Zero when absent: no such amount."
+                )
+            )
         for policy in fact["policies"]:
             absence = policy["absence"]
             if absence == "required":
@@ -987,6 +993,11 @@ def recorded_assumptions(
     ]
     if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
         for convention in form.get("conventions", ()):
+            if any(
+                supplied.get(field) is not None
+                for field in convention.get("unless_supplied", ())
+            ):
+                continue
             value = (inputs or {}).get(convention["input"])
             if getattr(value, "value", value) == convention["equals"]:
                 records.append(

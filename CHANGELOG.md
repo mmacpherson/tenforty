@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Changed (New York on the graph)
+
+- New York 2024–2025 IT-201 follows the form on the graph backend: line 39 is
+  the published NYS tax table below $65,000 (New York AGI of $107,650 or less),
+  the rate schedule with its printed bases above it, and the tax computation
+  worksheets 1-16 above $107,650 of New York AGI. Line 36 takes $1,000 for each
+  of `num_dependents`. Money lines are whole dollars. New York 2024 and 2025
+  join graph scope.
+- New York itemizing takes `state_facts.NY(itemized_deductions=...)` (Form
+  IT-196 line 49), required when federal itemized expenses are present, under
+  either federal election.
+- New York married filing separately computes on the graph: the household
+  credit takes `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`,
+  and without them claims none and reports
+  `ny.household_credit.separate_spouse_not_supplied`.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

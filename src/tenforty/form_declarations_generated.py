@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2",
+    "manifest_sha256": "d3731709c0826a2fe95baec9c7e4754edb018a4ad354993bfb79cfa55a89bfae",
     "forms": {
       "MD": {
         "form": "md_502",
@@ -235,11 +235,102 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           }
         ]
+      },
+      "NY": {
+        "form": "ny_it201",
+        "state_facts": [
+          {
+            "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_L34_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
+            "field": "spouse_federal_agi",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseAgi",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the number of dependents on the spouse's return, for the household credit (IT-201 line 40, Table 3). Supply it with spouse_federal_agi, or neither.",
+            "field": "spouse_dependents",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseDependents",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
       }
     }
   },
   "2025": {
-    "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7",
+    "manifest_sha256": "8c52c89ed7bb981a9160c184b6a95f296ca1d1b700bf7884ecce1f06bc3826d2",
     "forms": {
       "MD": {
         "form": "md_502",
@@ -463,6 +554,97 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "NY": {
+        "form": "ny_it201",
+        "state_facts": [
+          {
+            "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_L34_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
+            "field": "spouse_federal_agi",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseAgi",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the number of dependents on the spouse's return, for the household credit (IT-201 line 40, Table 3). Supply it with spouse_federal_agi, or neither.",
+            "field": "spouse_dependents",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseDependents",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
             "whole_dollars": false
           }
         ]

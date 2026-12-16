@@ -129,7 +129,7 @@ default; read "the default" there as `backend="auto"`.
 - **`backend="auto"`** computes a 2024 or 2025 return on the graph backend when
   it is in graph scope, and on OTS otherwise.
 - **Graph scope (2024–2025):** federal-only returns; the eight states without
-  an income tax (AK, FL, NV, SD, TN, TX, WA, WY); IL and OR; and MS 2024. Other
+  an income tax (AK, FL, NV, SD, TN, TX, WA, WY); IL, ME, NC, NY and OR; and MS 2024. Other
   states use OTS where covered, or raise `UnsupportedReturnError`. Years
   2018–2023 stay on OTS. `src/tenforty/graph_scope.py`
   is the list, and each excluded state names the open defect, missing evidence

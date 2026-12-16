@@ -2395,7 +2395,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # on the graph they would pass for the wrong reason.
     #
     # NY Single at top of 4% bracket
-    # NY taxable: $8,500, NY tax: $8,500 x 0.04 = $340
+    # NY taxable: $8,500, NY tax: Tax Table row 8,500-8,550 = $341
     # Household Credit (FAGI $16,500): $45. Net Tax: $295.
     # Federal taxable: $1,900, Federal tax: $191 (Table row 1,900-1,925)
     TaxScenario(
@@ -2408,19 +2408,9 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=191.0,
         expected_state_tax=296.0,  # OTS $296 (+$1 rounding)
         backend="graph",
-        known_defects=(
-            KnownDefect(
-                "state_total_tax",
-                -1.5,
-                -0.5,
-                "Graph line 39 uses the exact formula $340 rather than Tax Table "
-                "row 8,500-8,550 ($341): -$1 (tenforty-tj2.20). The $45 household "
-                "credit is now included; the legacy expected value is unchanged.",
-            ),
-        ),
     ),
     # NY Single in 4.5% bracket
-    # NY taxable: $10,000, NY tax: $340 + $67.50 = $407.50
+    # NY taxable: $10,000, NY tax: Tax Table row 10,000-10,050 = $409
     # Household Credit (FAGI $18,000): $45. Net Tax: $362.50.
     # Federal taxable: $3,400, Federal tax: $343 (Table row 3,400-3,450)
     TaxScenario(
@@ -2433,19 +2423,9 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=343.0,
         expected_state_tax=364.0,  # OTS $364 (+$1.50 rounding)
         backend="graph",
-        known_defects=(
-            KnownDefect(
-                "state_total_tax",
-                -2.0,
-                -1.0,
-                "Graph line 39 uses the exact formula $407.50 rather than Tax Table "
-                "row 10,000-10,050 ($409): -$1.50 (tenforty-tj2.20). The $45 household "
-                "credit is now included; the legacy expected value is unchanged.",
-            ),
-        ),
     ),
     # NY Single in 5.5% bracket
-    # NY taxable: $50,000, NY tax: $599.50 + $1,985.50 = $2,585
+    # NY taxable: $50,000, NY tax: Tax Table row 50,000-50,050 = $2,587
     # Household Credit (FAGI $58,000): $0.
     # Federal taxable: $43,400, Federal tax: $4,979 (Table row 43,400-43,450)
     TaxScenario(
@@ -2458,17 +2438,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=4979.0,
         expected_state_tax=2587.0,  # OTS $2587 (+$2 rounding)
         backend="graph",
-        known_defects=(
-            KnownDefect(
-                "state_total_tax",
-                -2.5,
-                -1.5,
-                "Graph NY line 39 is the exact bracket formula: base $599.50 at "
-                "$13,900 vs the published rate-schedule base $600 (-$0.50), and no Tax "
-                "Table pricing for TI < $65,000 (row 50,000-50,050 = $2,587; -$1.50). "
-                "Net -$2. No household credit at FAGI $58,000.",
-            ),
-        ),
     ),
     # NY Single in 6% bracket
     # NY taxable: $100,000, NY tax: $4,270.75 + $1,161 = $5,431.75

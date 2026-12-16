@@ -134,8 +134,8 @@ are archived in
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
-through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`, or
-`state_facts.ME(...)`. A nonzero `itemized_deductions`, either amount in
+through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`,
+`state_facts.ME(...)`, or `state_facts.NY(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
 zero baseline. `available()` reports the criterion under `required_when`.
@@ -143,6 +143,7 @@ A missing fact refuses the whole batch and identifies the expanded row.
 
 | State | Prepared amount | Graph calculation |
 | --- | --- | --- |
+| NY | Form IT-196 line 49 | Compare with the New York standard deduction independently of the federal election. |
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
 | ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
@@ -158,6 +159,18 @@ defaulting to zero. NC's raw `nc_d400_QualifyingChildren` is a typed count.
 Fractional and negative values fail at assignment. The expense-based checks are part of the public request
 contract.
 
+
+## New York household credit on a separate return
+
+A New York married-filing-separately return claims the household credit (IT-201
+line 40, Table 3) from both spouses' federal AGI and dependents, which the
+inputs cannot show. Graph returns for 2024 and 2025 take them as
+`state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`, on
+Married/Sep only: the spouse's federal AGI is signed (IT-201-I note 2 allows
+zero or a loss), and the two come together or not at all. Without them no
+household credit is claimed, and the return reports
+`ny.household_credit.separate_spouse_not_supplied`. The credit is allowed only
+when the spouses' combined federal AGI is $32,000 or less.
 
 ## Mississippi income entries and limits
 

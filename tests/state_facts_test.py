@@ -648,8 +648,11 @@ def test_every_default_has_an_explicit_category():
     decisions = {d.subject: d for d in state_facts.DEFAULT_INVENTORY}
     for descriptor in state_facts.registered_descriptors():
         decision = decisions[descriptor.input_path]
+        optional = all(value == 0 for _, value in descriptor.baselines) and not (
+            descriptor.required_by
+        )
         assert decision.category == (
-            "baseline" if descriptor.required_when else "required"
+            "baseline" if descriptor.required_when or optional else "required"
         )
         assert descriptor.convention is None
     for convention in state_facts._CONVENTIONS:

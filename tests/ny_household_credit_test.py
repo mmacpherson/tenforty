@@ -127,7 +127,7 @@ def test_published_household_columns_and_over_seven(
     spouse_agi = 1000 if status == "married_separate" else 0
     runtime = _runtime(year, status, agi - spouse_agi)
     if dependents:
-        runtime.set("ny_it201_HouseholdDependents", dependents)
+        runtime.set("ny_it201_Dependents", dependents)
     if spouse_agi:
         runtime.set("ny_it201_HouseholdSpouseAgi", spouse_agi)
     assert runtime.eval("ny_it201_L40_household_credit") == expected
@@ -153,7 +153,7 @@ def test_mfs_combines_both_returns(
     """IT-201-I p.12 table3 and p.13 note4; raw graph inputs only."""
     runtime = _runtime(year, "married_separate", agi)
     runtime.set("ny_it201_HouseholdSpouseAgi", spouse_agi)
-    runtime.set("ny_it201_HouseholdDependents", dependents)
+    runtime.set("ny_it201_Dependents", dependents)
     runtime.set("ny_it201_HouseholdSpouseDependents", spouse_dependents)
     runtime.set("ny_it201_HouseholdSpouseBuildAmericaBondInterest", spouse_interest)
     assert runtime.eval("ny_it201_L40_household_credit") == expected
@@ -216,7 +216,7 @@ def test_mfs_raw_zip_uses_printed_over_seven_increment(year):
     inputs.update(
         {
             "us_1040_L11_agi": [20_000.0, 28_000.0],
-            "ny_it201_HouseholdDependents": [3.0, 3.0],
+            "ny_it201_Dependents": [3.0, 3.0],
             "ny_it201_HouseholdSpouseDependents": [4.0, 4.0],
         }
     )
@@ -265,30 +265,58 @@ def test_total_dependents_lower_directly_to_household_credit(
     assert evaluator.eval("ny_it201_L40_household_credit") == expected
 
 
-@pytest.mark.parametrize("year", [2024, 2025])
-@pytest.mark.parametrize("policy", ["raise", "warn", "ignore"])
-@pytest.mark.parametrize("api", ["scalar", "zip", "cross"])
-def test_natural_mfs_requires_raw_spouse_information(year, policy, api):
-    """SOL-04: public model cannot supply both spouses' AGI/dependents."""
-    from tenforty import evaluate_return, evaluate_returns
-    from tenforty.models import UnsupportedReturnError
+SEPARATE_ASSUMPTION = "ny.household_credit.separate_spouse_not_supplied"
 
-    kwargs = dict(
+
+def _separate(year, **kwargs):
+    from tenforty import evaluate_return
+
+    return evaluate_return(
         year=year,
         state="NY",
         filing_status="Married/Sep",
-        w2_income=20_000,
+        w2_income=12_000,
         backend="graph",
-        on_error=policy,
-        allow_unvalidated=True,
+        **kwargs,
     )
-    with pytest.raises(
-        UnsupportedReturnError, match=r"spouse AGI/dependents.*raw graph inputs"
-    ):
-        if api == "scalar":
-            evaluate_return(**kwargs)
-        else:
-            evaluate_returns(**kwargs, mode=api)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_natural_mfs_without_spouse_facts_claims_no_credit_and_says_so(year):
+    """Without the spouse's AGI and dependents, line 40 is 0 and reported."""
+    from tenforty import state_facts
+
+    result = _separate(year)
+    assert SEPARATE_ASSUMPTION in {a.id for a in result.assumptions}
+    supplied = _separate(
+        year,
+        state_facts=state_facts.NY(spouse_federal_agi=2_000, spouse_dependents=0),
+    )
+    assert SEPARATE_ASSUMPTION not in {a.id for a in supplied.assumptions}
+    assert result.state_total_tax - supplied.state_total_tax == _published_table_3(
+        year, 14_000, 2
+    )
+
+
+def _published_table_3(year, combined_agi, count):
+    for row in _all_rows():
+        if int(row["year"]) == year and int(row["table"]) == 3:
+            if combined_agi <= int(row["upper"]):
+                return int(row[f"count{count}"])
+    return 0
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "facts", [{"spouse_federal_agi": 2_000}, {"spouse_dependents": 1}]
+)
+def test_natural_mfs_spouse_facts_come_together(year, facts):
+    """One spouse fact without the other is refused."""
+    from tenforty import state_facts
+    from tenforty.models import UnsupportedInputError
+
+    with pytest.raises(UnsupportedInputError, match="together, or neither"):
+        _separate(year, state_facts=state_facts.NY(**facts))
 
 
 @pytest.mark.parametrize("year", [2024, 2025])

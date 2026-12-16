@@ -157,11 +157,14 @@ fixture.nodes[stubId] = {
   name: "fixture_gap",
   op: { type: "unimplemented", bead: "toy", reason: "WASM contract fixture" },
 };
-const [rule] = fixture.invariants;
+const rule = fixture.invariants.find(({ id }) => id === "ms_head_of_family_dependent");
+assert.ok(rule, "fixture invariant ms_head_of_family_dependent is missing");
 const literal = rule.predicates[0].left;
+assert.equal(literal.type, "integer");
 literal.value = "9007199254740991";
 const roundTrip = graphlib.Graph.fromJson(JSON.stringify(fixture));
-assert.equal(JSON.parse(roundTrip.toJson()).invariants[0].predicates[0].left.value, literal.value);
+const restored = JSON.parse(roundTrip.toJson()).invariants.find(({ id }) => id === rule.id);
+assert.equal(restored.predicates[0].left.value, literal.value);
 const rawFixture = new graphlib.Runtime(roundTrip, rawStatus);
 assert.equal(rawFixture.eval("fixture_gap"), 0);
 assert.throws(() => rawFixture.set("fixture_gap", 1), { code: "stub_write" });
@@ -255,7 +258,7 @@ const offered = Object.keys(contract.jurisdictions).filter((code) =>
 );
 assert.deepEqual(
   new Set(offered),
-  new Set(["US", "IL", "ME", "NC", "OR", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
+  new Set(["US", "IL", "ME", "NC", "NY", "OR", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
   "the calculator offers exactly the validated jurisdictions",
 );
 

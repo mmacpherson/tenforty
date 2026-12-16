@@ -27,3 +27,11 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class NY(StateFacts):
+    """Facts for NY returns."""
+
+    itemized_deductions: float | None = None
+    spouse_federal_agi: float | None = None
+    spouse_dependents: int | None = None

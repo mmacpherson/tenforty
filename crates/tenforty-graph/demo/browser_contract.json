@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
-        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
+        "sha256": "09c1bd054d0ed10d943deaacec4793f7371a0d8e81973916ec3ac08fbc49e284",
+        "manifest_sha256": "d3731709c0826a2fe95baec9c7e4754edb018a4ad354993bfb79cfa55a89bfae"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
-        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
+        "sha256": "6587ccc5b0352ac9142d30aa769e6f692957b3b3d104f8da814c06210fa10c0f",
+        "manifest_sha256": "8c52c89ed7bb981a9160c184b6a95f296ca1d1b700bf7884ecce1f06bc3826d2"
       }
     }
   },
@@ -1867,12 +1867,8 @@
       "name": "New York",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["ny_it201_L34_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["ny_it201_L34_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -1891,39 +1887,34 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {
-          "married_separate": {
-            "message": "New York returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "NY married filing separately returns need spouse AGI/dependents, available only as raw graph inputs."
-          }
-        },
-        "2025": {
-          "married_separate": {
-            "message": "New York returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "NY married filing separately returns need spouse AGI/dependents, available only as raw graph inputs."
-          }
-        }
+        "2024": {},
+        "2025": {}
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "tenforty-b72.4",
-          "tenforty-b72.42",
-          "tenforty-b72.49",
-          "tenforty-nuc6",
-          "tenforty-tj2.20"
+          {
+            "field": "state_facts.NY.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
         ],
         "2025": [
-          "tenforty-b72.4",
-          "tenforty-b72.42",
-          "tenforty-b72.49",
-          "tenforty-nuc6",
-          "tenforty-tj2.20"
+          {
+            "field": "state_facts.NY.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
       }
     },
     "OH": {
@@ -2645,26 +2636,17 @@
       }
     },
     {
-      "id": "new-york-business-2025",
+      "id": "new-york-recapture-2025",
       "year": 2025,
       "jurisdiction": "NY",
-      "filing_status": "head_of_household",
+      "filing_status": "single",
       "inputs": {
-        "w2_income": 120000,
-        "self_employment_income": 30000,
-        "rental_income": 10000,
-        "itemized_deductions": 25000
+        "w2_income": 400000
       },
       "expected": {
-        "federal_adjusted_gross_income": 157880.5675,
-        "federal_taxable_income": 127304.454,
-        "federal_qbi_deduction": 5576.1135,
-        "federal_se_tax": 4238.865,
-        "federal_total_tax": 25899.93396,
-        "state_adjusted_gross_income": 157880.5675,
-        "state_taxable_income": 132880.5675,
-        "state_total_tax": 7185.95905,
-        "total_tax": 33085.89301
+        "state_adjusted_gross_income": 400000,
+        "state_taxable_income": 392000,
+        "state_total_tax": 26852
       }
     },
     {

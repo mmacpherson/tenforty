@@ -56,7 +56,8 @@ def _signed_returns() -> dict[tuple[OTSState, int], set[str]]:
         texts = [defect.reason for defect in scenario.known_defects]
         if scenario.known_failure:
             texts.append(scenario.known_failure)
-        if texts and scenario.state:
+        # An OTS scenario's known failure is about its legacy expected value.
+        if texts and scenario.state and scenario.backend == "graph":
             key = (OTSState(scenario.state), scenario.year)
             beads = signed.setdefault(key, set())
             for text in texts:

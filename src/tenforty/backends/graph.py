@@ -39,7 +39,6 @@ from ..models import (
     FederalItemized,
     InterpretedTaxReturn,
     OTSDeductionType,
-    OTSFilingStatus,
     OTSState,
     TaxReturnInput,
     UnsupportedInputError,
@@ -478,14 +477,6 @@ def _require_supported_inputs_before_invariants(
             tax_input._state_facts,
         )
         _require_declared_state_contract(tax_input, row_index)
-        if (
-            tax_input.state == OTSState.NY
-            and tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
-        ):
-            raise UnsupportedReturnError(
-                "NY married filing separately returns need spouse AGI/dependents, "
-                "available only as raw graph inputs."
-            )
     by_return: dict[tuple[OTSState, int], list[tuple[str, object]]] = {}
     for state, year, name, value in unsupported_inputs(returns):
         by_return.setdefault((state, year), []).append((name, value))
