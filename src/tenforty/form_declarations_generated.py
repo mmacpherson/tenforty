@@ -8,8 +8,103 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2",
+    "manifest_sha256": "a761727153e6df950bbaffb1f5296d8cd308286905d5aefd167b6d0c59e39a9c",
     "forms": {
+      "IN": {
+        "form": "in_it40",
+        "state_facts": [
+          {
+            "description": "Dependent children who qualify for the Schedule 3 line 3 additional exemption: your child, stepchild, foster child or child under your legal guardianship, under 19 at year end or a full-time student under 24 (Schedule IN-DEP Box E)",
+            "field": "additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_AdditionalChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16379",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Of those children, how many are claimed for the additional exemption for the first time (Schedule IN-DEP Box F), which doubles it for that year",
+            "field": "first_time_additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_FirstTimeChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16379",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [
@@ -239,8 +334,103 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7",
+    "manifest_sha256": "94c6054dc6d0515d4983670bce14c86e99047a948f4cf17b8dfd845e12d239db",
     "forms": {
+      "IN": {
+        "form": "in_it40",
+        "state_facts": [
+          {
+            "description": "Dependent children who qualify for the Schedule 3 line 3 additional exemption: your child, stepchild, foster child or child under your legal guardianship, under 19 at year end or a full-time student under 24 (Schedule IN-DEP Box E)",
+            "field": "additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_AdditionalChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16915",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Of those children, how many are claimed for the additional exemption for the first time (Schedule IN-DEP Box F), which doubles it for that year",
+            "field": "first_time_additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_FirstTimeChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16915",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [

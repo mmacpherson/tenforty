@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+### Changed (Indiana)
+
+- Indiana 2024-2025 use the graph backend under `auto`.
+- IT-40 entries and tax are rounded half-up to whole dollars.
+- `filer_65_or_older` and `spouse_65_or_older` (joint returns) add the Schedule 3
+  age exemptions, including the $500 senior amount under the income limit.
+- `num_dependents` adds $1,000 per dependent. Returns with dependents require
+  `state_facts.IN(additional_exemption_children=...,
+  first_time_additional_exemption_children=...)`. Passing `num_dependents`
+  together with `dependent_exemptions` is refused.
+- Indiana blind and adopted-child exemptions are not computed. A filer with
+  either passes the full Schedule 3 line 7 total as `dependent_exemptions`
+  instead of `num_dependents`.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.
