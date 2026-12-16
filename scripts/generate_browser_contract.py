@@ -30,10 +30,6 @@ from tenforty.mappings import (
     state_output_lines,
 )
 from tenforty.models import DEDUCTION_CHOICE_ENCODING, STATE_TO_FORM, OTSFilingStatus
-from tenforty.state_facts import (
-    OH_RENTAL_REQUIREMENT,
-    OH_RENTAL_REQUIREMENT_INPUT,
-)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -613,15 +609,6 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
             input_names, output_names, _meta = inventories[year]
             mapped_inputs = {}
             unsupported_inputs = []
-            if state_code == "OH":
-                jurisdiction["required_facts"][str(year)] = [
-                    {
-                        "field": "state_facts.OH.other_business_income",
-                        "description": OH_RENTAL_REQUIREMENT,
-                        "unless_standard": False,
-                        "inputs": [OH_RENTAL_REQUIREMENT_INPUT],
-                    }
-                ]
             declared = jurisdiction_form(year, state_code)
             if declared is not None:
                 fields = concept_fields(year)

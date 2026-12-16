@@ -74,22 +74,6 @@ _OTS_ONLY_DERIVED_FIELDS = {
 }
 
 
-def _ohio_natural_joint_credit_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    """Encode the supplied eligibility fact in the raw income controls.
-
-    The spec uses these controls only to test each spouse's $500 threshold.
-    They are threshold witnesses, not an inferred or reported income split.
-    The credit's percentage, cap and MAGI limit remain computations in the spec.
-    """
-    qualifying_income = 500.0 if value else 0.0
-    return {
-        "oh_it1040_FilerQualifyingIncome": qualifying_income,
-        "oh_it1040_SpouseQualifyingIncome": qualifying_income,
-    }
-
-
 def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     """Lower a validated public input model to graph-compatible natural values.
 
@@ -337,16 +321,7 @@ def unsupported_inputs(
 FactLowering = Callable[[TaxReturnInput, object], dict[str, float]]
 
 
-def _ohio_other_business_income_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    return {"oh_it1040_OtherBusinessIncome": float(value)}
-
-
-FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {
-    ("OH", "spouses_both_have_qualifying_income"): _ohio_natural_joint_credit_values,
-    ("OH", "other_business_income"): _ohio_other_business_income_values,
-}
+FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {}
 """How each state fact reaches the graph, keyed by (state, field name).
 
 A lowering receives the validated return and the supplied value (only when the
@@ -407,20 +382,6 @@ def _require_eic_facts(tax_input: TaxReturnInput) -> None:
         f"income credit, which needs {missing}: pass eitc_eligible=False if the "
         "filer cannot claim it, or eitc_eligible=True with num_eitc_children "
         "(EIC qualifying children, not dependents). Neither has a default."
-    )
-
-
-def _require_ohio_business_income(tax_input: TaxReturnInput) -> None:
-    if (
-        tax_input.state != OTSState.OH
-        or not getattr(tax_input, _facts.OH_RENTAL_REQUIREMENT_INPUT)
-        or "other_business_income" in tax_input._state_facts
-    ):
-        return
-    raise UnsupportedInputError(
-        _facts.OH_RENTAL_REQUIREMENT,
-        code="required_fact",
-        identifier="state_facts.OH.other_business_income",
     )
 
 
@@ -492,7 +453,6 @@ def _require_supported_inputs_before_invariants(
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
         _require_eic_facts(tax_input)
-        _require_ohio_business_income(tax_input)
         _facts.require_facts_for(
             _facts.fact_row(
                 tax_input.year, tax_input.state, tax_input.filing_status, "graph"

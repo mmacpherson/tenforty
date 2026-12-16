@@ -55,6 +55,9 @@ Credits line 12). Wages count. Amounts deducted on the Ohio Schedule of
 Adjustments, such as business income under the business income deduction or
 Social Security, are not in Ohio AGI and do not count.
 
+Ohio's results, facts, assumptions and known gaps are summarised in
+[docs/states/OH.md](states/OH.md).
+
 For MS MFJ, supply **both actual Column A/B Mississippi AGIs, Form 80-105
 line 13** (from their respective page-2 line-66 columns), before deductions
 and exemptions:

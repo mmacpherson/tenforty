@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "084b5d5818e18615168de116a8ca884f2de0f768c1b9378c8c1bace6e78ab565",
-        "manifest_sha256": "8f643e4175e57778a18c1f67505380b234cd1fc28a6f2fe0c2a7f19dd93fd329"
+        "sha256": "15b2fcab4a3afbec531a94c50bfba7792e0d35eeb164d824f64e61e1ba281028",
+        "manifest_sha256": "425aa944b92113a355182fa7bcc9628892f13994b7eb97d380ce352e8f6b811e"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "a0ba87919d5dec3ec13fed07f07293c1c0eeb5feda370a04b203740a27007c2d",
-        "manifest_sha256": "fdaa5650325c748122fa2923939faa7c463e160b43601fd43609cf9e2777b5c5"
+        "sha256": "75bf7be1a6eb0910568f5f72523a86a799c5bf2eea122dfc4c68dedadf7d1031",
+        "manifest_sha256": "e1a75e2d2d4273e35f8b91ac81b73b7e018ca1d9b784347447fe3e2117bde9cb"
       }
     }
   },
@@ -2000,7 +2000,7 @@
         "2024": [
           {
             "field": "state_facts.OH.other_business_income",
-            "description": "Nonzero rental_income requires state_facts.OH(other_business_income=...), explicit 0 allowed: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+            "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
             "unless_standard": false,
             "inputs": ["rental_income"]
           }
@@ -2008,7 +2008,7 @@
         "2025": [
           {
             "field": "state_facts.OH.other_business_income",
-            "description": "Nonzero rental_income requires state_facts.OH(other_business_income=...), explicit 0 allowed: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+            "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
             "unless_standard": false,
             "inputs": ["rental_income"]
           }
@@ -2021,6 +2021,34 @@
       "exclusion_reasons": {
         "2024": [],
         "2025": []
+      },
+      "limited_outputs": {
+        "2024": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_total_tax": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ]
+          }
+        },
+        "2025": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_total_tax": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ]
+          }
+        }
       }
     },
     "OK": {

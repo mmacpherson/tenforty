@@ -34,3 +34,10 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class OH(StateFacts):
+    """Facts for OH returns."""
+
+    other_business_income: float | None = None
+    spouses_both_have_qualifying_income: bool | None = None

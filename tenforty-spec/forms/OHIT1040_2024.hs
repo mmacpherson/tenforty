@@ -6,6 +6,7 @@ module OHIT1040_2024
 where
 
 import FormRefs
+import OHIT1040Facts
 import TablesOH2024
 import TenForty
 
@@ -18,17 +19,18 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   l1 <- keyOutput "L1" "federal_agi" "Federal adjusted gross income" (roundE federalAgi)
 
   -- Line 2: Additions to federal AGI (from Schedule of Adjustments)
-  l2 <- keyInput "L2" "oh_additions" "Ohio additions to federal AGI"
+  l2 <- rawFact DollarsUnit "L2" "oh_additions" "Ohio additions to federal AGI"
 
   -- Line 3: Deductions from federal AGI (from Schedule of Adjustments)
-  l3 <- keyInput "L3" "oh_deductions" "Ohio deductions from federal AGI"
+  l3 <- rawFact DollarsUnit "L3" "oh_deductions" "Ohio deductions from federal AGI"
 
   -- Schedule of Business Income (2024 IT 1040 bundle and instructions
   -- pp.26-27). Line 10, total business income, is Schedule C net profit or
   -- loss; lines 1 and 3 to 9 arrive as one signed amount. The deduction, line 13, is
   -- part of IT 1040 line 2b.
-  l5a <- keyInput "L5a" "business_income" "Total business income (Schedule of Business Income line 10)"
-  otherBusiness <- keyInput "OtherBusinessIncome" "other_business_income" "Business income other than Schedule C (Schedule of Business Income lines 1 and 3 to 9)"
+  l5a <- factFor DollarsUnit "L5a" "business_income" "business-income" allFilingStatuses [Python, Browser, Raw] "Total business income (Schedule of Business Income line 10)"
+  otherBusiness <- stateFact DollarsUnit "OtherBusinessIncome" "other_business_income" otherBusinessIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False businessIncomeSource
+  declare (RequiredWhen "other_business_income" "state.oh.rental_business_income" ["rental-income"] False rentalRequirement)
   businessInAgi <-
     interior "BusinessInAgi" "business_income_in_agi" $
       max0 (minE (roundE l5a .+. roundE otherBusiness) l1)
@@ -45,10 +47,10 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   -- the deduction back (instructions p.8).
   magi <- interior "MAGI" "modified_agi" $ l4 .+. businessDeduction
 
-  dependents <- keyInput "Dependents" "dependents" "Total dependent exemption count"
+  dependents <- factFor CountUnit "Dependents" "dependents" "dependent-count" allFilingStatuses [Python, Raw] "Total dependent exemption count"
   exemptionCount <-
     interior "ExemptionCount" "exemption_count" $
-      max0 (roundE dependents) .+. byStatusE (fmap lit (byStatus 1 2 1 1 1))
+      max0 (roundE (asDollars dependents)) .+. byStatusE (fmap lit (byStatus 1 2 1 1 1))
   let exemptionAmount =
         foldr
           (\(ceiling, amount) rest -> ifGte (lit ceiling) magi (lit amount) rest)
@@ -102,57 +104,56 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   -- spouse on a joint return) with MAGI less exemptions under $100,000
   -- (instructions p.28, R.C. 5747.055(F)). Line 4 is among lines 2 through 8,
   -- so it also reduces the joint filing credit's base.
-  filer65 <- keyInput "Filer65" "filer_65_or_older" "Filer 65 or older"
-  spouse65 <- keyInput "Spouse65" "spouse_65_or_older" "Spouse 65 or older (joint return)"
+  filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Filer 65 or older"
+  spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" allFilingStatuses [Python, Raw] "Spouse 65 or older (joint return)"
   let fifty = dollars 50
       anyoneAged =
         byStatusE $
           byStatus
-            (ifPos filer65 fifty (dollars 0))
-            (ifPos filer65 fifty (ifPos spouse65 fifty (dollars 0)))
-            (ifPos filer65 fifty (dollars 0))
-            (ifPos filer65 fifty (dollars 0))
-            (ifPos filer65 fifty (dollars 0))
+            (ifTrue filer65 fifty (dollars 0))
+            (ifTrue filer65 fifty (ifTrue spouse65 fifty (dollars 0)))
+            (ifTrue filer65 fifty (dollars 0))
+            (ifTrue filer65 fifty (dollars 0))
+            (ifTrue filer65 fifty (dollars 0))
   seniorCredit <-
     interior "SeniorCredit" "age_65_credit" $
       ifNeg (magi .-. l8 .-. dollars 100000) anyoneAged (dollars 0)
-  filerQualifyingIncome <- keyInput "FilerQualifyingIncome" "filer_qualifying_income" "Filer Ohio joint-credit qualifying income"
-  spouseQualifyingIncome <- keyInput "SpouseQualifyingIncome" "spouse_qualifying_income" "Spouse Ohio joint-credit qualifying income"
-  priorJointCredits <- keyInput "PreJointCredits" "pre_joint_credits" "Other Schedule of Credits lines 2 through 8"
+  -- The joint filing credit (Schedule of Credits line 12) needs each
+  -- spouse to have $500 of qualifying income; the filer states whether both do.
+  bothQualify <- stateFact BoolUnit "SpousesBothQualify" "spouses_both_have_qualifying_income" qualifyingIncomeDescription [(MarriedJoint, Required)] False jointFilingCreditSource
+  priorJointCredits <- rawFact DollarsUnit "PreJointCredits" "pre_joint_credits" "Other Schedule of Credits lines 2 through 8"
   let jointCreditBase = l12 `subtractNotBelowZero` sumOf [exemptionCredit, seniorCredit, roundE priorJointCredits]
       jointCreditRate =
         ifPos (magi .-. l8 .-. dollars 75000) (rate 0.05) $
           ifPos (magi .-. l8 .-. dollars 50000) (rate 0.10) $
             ifPos (magi .-. l8 .-. dollars 25000) (rate 0.15) (rate 0.20)
       jointCredit = minE (dollars 650) (roundE (jointCreditBase .*. jointCreditRate))
-      eligibleJointCredit =
-        ifGte (roundE filerQualifyingIncome) (dollars 500) $
-          ifGte (roundE spouseQualifyingIncome) (dollars 500) jointCredit (dollars 0)
+      eligibleJointCredit = ifTrue bothQualify jointCredit (dollars 0)
   l13 <-
     keyOutput "L13" "joint_filing_credit" "Joint filing credit" $
       byStatusE $
-        byStatus (dollars 0) (eligibleJointCredit (dollars 0)) (dollars 0) (dollars 0) (dollars 0)
+        byStatus (dollars 0) eligibleJointCredit (dollars 0) (dollars 0) (dollars 0)
 
   -- Line 14: Lump sum retirement credit (from Schedule of Credits)
-  l14 <- keyInput "L14" "lump_sum_retirement_credit" "Lump sum retirement credit"
+  l14 <- rawFact DollarsUnit "L14" "lump_sum_retirement_credit" "Lump sum retirement credit"
 
   -- Line 15: Senior citizen credit (from Schedule of Credits)
-  l15 <- keyInput "L15" "senior_citizen_credit" "Senior citizen credit"
+  l15 <- rawFact DollarsUnit "L15" "senior_citizen_credit" "Senior citizen credit"
 
   -- Line 16: Child care credit (from IT RC)
-  l16 <- keyInput "L16" "child_care_credit" "Child care credit"
+  l16 <- rawFact DollarsUnit "L16" "child_care_credit" "Child care credit"
 
   -- Line 17: Displaced worker training credit
-  l17 <- keyInput "L17" "displaced_worker_credit" "Displaced worker training credit"
+  l17 <- rawFact DollarsUnit "L17" "displaced_worker_credit" "Displaced worker training credit"
 
   -- Line 18: Campaign contribution credit
-  l18 <- keyInput "L18" "campaign_contribution_credit" "Campaign contribution credit"
+  l18 <- rawFact DollarsUnit "L18" "campaign_contribution_credit" "Campaign contribution credit"
 
   -- Line 19: Opportunity Zone investment credit
-  l19 <- keyInput "L19" "opportunity_zone_credit" "Opportunity Zone investment credit"
+  l19 <- rawFact DollarsUnit "L19" "opportunity_zone_credit" "Opportunity Zone investment credit"
 
   -- Line 20: Other nonrefundable credits
-  l20 <- keyInput "L20" "other_nonrefundable_credits" "Other nonrefundable credits"
+  l20 <- rawFact DollarsUnit "L20" "other_nonrefundable_credits" "Other nonrefundable credits"
 
   -- Line 21: Total credits
   l21 <-
@@ -165,10 +166,10 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
       l12 `subtractNotBelowZero` l21
 
   -- Line 23: Use tax
-  l23 <- keyInput "L23" "use_tax" "Use tax"
+  l23 <- rawFact DollarsUnit "L23" "use_tax" "Use tax"
 
   -- Line 24: School district income tax (from SD 100)
-  l24 <- keyInput "L24" "school_district_tax" "School district income tax"
+  l24 <- rawFact DollarsUnit "L24" "school_district_tax" "School district income tax"
 
   -- Line 25: Total tax liability
   l25 <-
@@ -176,19 +177,19 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
       sumOf [l22, l23, l24]
 
   -- Line 26: Ohio income tax withheld
-  l26 <- keyInput "L26" "oh_tax_withheld" "Ohio income tax withheld"
+  l26 <- rawFact DollarsUnit "L26" "oh_tax_withheld" "Ohio income tax withheld"
 
   -- Line 27: Estimated payments
-  l27 <- keyInput "L27" "estimated_payments" "Estimated payments"
+  l27 <- rawFact DollarsUnit "L27" "estimated_payments" "Estimated payments"
 
   -- Line 28: Extension payment
-  l28 <- keyInput "L28" "extension_payment" "Payment with extension"
+  l28 <- rawFact DollarsUnit "L28" "extension_payment" "Payment with extension"
 
   -- Line 29: Pass-through entity withholding
-  l29 <- keyInput "L29" "pte_withholding" "Pass-through entity withholding"
+  l29 <- rawFact DollarsUnit "L29" "pte_withholding" "Pass-through entity withholding"
 
   -- Line 30: Other refundable credits
-  l30 <- keyInput "L30" "other_refundable_credits" "Other refundable credits"
+  l30 <- rawFact DollarsUnit "L30" "other_refundable_credits" "Other refundable credits"
 
   -- Line 31: Total payments and refundable credits
   l31 <-
@@ -210,6 +211,11 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   _ <-
     keyOutput "L9BracketRate" "oh_bracket_rate" "Rate-schedule bracket at taxable income" $
       dollars 1 .*. bracketRateAt ohioBracketsTable2024 l9
+
+  publicOutput "state_adjusted_gross_income" "L4"
+  publicOutput "state_taxable_income" "L5"
+  publicOutput "state_tax_bracket" "L9BracketRate"
+  publicOutput "state_total_tax" "L25"
 
   outputs
     [ "L9BracketRate",

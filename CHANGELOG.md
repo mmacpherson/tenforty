@@ -11,6 +11,9 @@
   Schedule C. Required, 0 allowed, with `rental_income`.
 - The $50 senior citizen credit is computed from the age-65 flags.
 - `state_taxable_income` is IT 1040 line 5, the income tax base.
+- Raw graph callers set `oh_it1040_SpousesBothQualify` (0 or 1, required on
+  joint returns) instead of `oh_it1040_FilerQualifyingIncome` and
+  `oh_it1040_SpouseQualifyingIncome`, which are removed.
 
 ### Changed (Indiana)
 
