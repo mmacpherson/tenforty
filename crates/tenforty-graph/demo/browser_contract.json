@@ -2621,18 +2621,17 @@
       }
     },
     {
-      "id": "california-dependents-2024",
+      "id": "california-wages-2024",
       "year": 2024,
       "jurisdiction": "CA",
-      "filing_status": "married_joint",
+      "filing_status": "single",
       "inputs": {
-        "w2_income": 500000,
-        "num_dependents": 2
+        "w2_income": 150000
       },
       "expected": {
-        "state_adjusted_gross_income": 500000,
-        "state_taxable_income": 488920,
-        "state_total_tax": 37454
+        "state_adjusted_gross_income": 150000,
+        "state_taxable_income": 144460,
+        "state_total_tax": 9828
       }
     },
     {
