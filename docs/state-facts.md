@@ -161,6 +161,17 @@ Fractional and negative values fail at assignment. The expense-based checks are 
 contract.
 
 
+## California alternative minimum tax
+
+California has its own alternative minimum tax (Schedule P (540)), which
+tenforty does not compute yet (tenforty-s48h.86). Graph California returns
+for 2024 and 2025 take Form 540 line 61, the Schedule P (540) line 26 amount,
+as `state_facts.CA(alternative_minimum_tax=...)`: finite and nonnegative, with
+an explicit zero counting as supplied. A nonzero `incentive_stock_option_gains`
+makes it required. Itemizers with large property taxes or other Schedule P
+adjustments can owe it without any, so supply it whenever Schedule P gives a
+tax; absent, it is zero.
+
 ## Mississippi income entries and limits
 
 For non-joint returns, the MS graph rounds each supported page-2 entry

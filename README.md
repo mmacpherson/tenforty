@@ -76,20 +76,21 @@ without a backend argument.
   `allow_unvalidated=True`.
 - **What refuses:** a valid route needing OTS raises `BackendUnavailableError`
   before computing, under every `on_error` policy. Examples include 2018–2023
-  returns, CA returns that `auto` keeps on OTS, an explicit `backend="ots"`
+  returns, OTS-state returns that `auto` keeps on OTS, an explicit `backend="ots"`
   for a supported OTS return, and `tenforty.core.evaluate_form`.
   Routing refusals happen first: Michigan returns under `auto` and an explicit
   `backend="ots"` for Illinois raise `UnsupportedReturnError`, as does an
   explicit graph request outside validated state scope without opt-in.
   Required-fact and unsupported-input checks can raise `UnsupportedInputError`
   too.
-- **The examples below:** five need OTS, as checked by the graph-only README
-  test. The Quick Start, the tax table and the capital-gains plot are CA
-  returns, the federal-tax-over-time plot spans 2018–2025, and
+- **The examples below:** two need OTS, as checked by the graph-only README
+  test: the federal-tax-over-time plot spans 2018–2025, and
   [The Graph Backend](#the-graph-backend) compares against `backend="ots"`.
-  A 2024–2025 example using a federal-only return or a validated state such
-  as `state="IL"` needs no backend argument on Windows; the explicit OTS
-  comparison still requires an install with OTS.
+  The Quick Start, the tax table and the capital-gains plot are 2025
+  California returns, which are in graph scope. A 2024–2025 example using a
+  federal-only return or a validated state such as `state="CA"` needs no
+  backend argument on Windows; the explicit OTS comparison still requires an
+  install with OTS.
 
 ### Graph-only installations
 
@@ -155,11 +156,12 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 |---|---|---|
 | Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
 | 2024–2025, federal only (`state=None`) | Graph | Graph |
-| 2024–2025 in IL, ME, NC or OR, 2024 in MD or MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
+| 2024–2025 in CA, IL, ME, NC or OR, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
 | 2025 in MS | Raises: OTS has no Mississippi program, and graph MS 2025 misrounds some half-dollar ties (tenforty-s48h.77) | Raises, naming the reason, unless `allow_unvalidated=True` |
-| 2024–2025 in AZ, CA, MA, NJ, NY, OH, PA or VA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
+| 2024–2025 in AZ, MA, NJ, NY, OH, PA or VA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in MI | Raises: OTS Michigan applies no personal exemption, and graph MI is not validated | Raises, naming the reasons, unless `allow_unvalidated=True` |
-| 2025 in MD | Raises: Form 502CG is pending (tenforty-jusn) | Raises, naming the reason, unless `allow_unvalidated=True` |
+| 2024 in MD | Raises: the local income tax is not a public input (tenforty-scvq) | Raises, naming the reason, unless `allow_unvalidated=True` |
+| 2025 in MD | Raises: Form 502CG is pending (tenforty-jusn) and the local income tax is not a public input (tenforty-scvq) | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, IN, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |
 
 - <a id="graph-coverage"></a>**Graph coverage.** Graph has forms for every
@@ -167,7 +169,7 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
   known graph-side defects are closed and official values support it. The other
   states stay out for a named reason: an open defect, missing evidence, or a
   decision. [Graph state scope](./docs/error-handling.md#graph-state-scope-under-auto)
-  has the reasons. MD, ME and NC use
+  has the reasons. CA, MD, ME and NC use
   [prepared state itemized amounts](docs/state-facts.md#prepared-state-itemized-deductions).
   NC married-filing-separately graph returns refuse until the spouse's state
   deduction election is representable (tenforty-nbkr); auto selects graph and
@@ -179,8 +181,7 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 - **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
   state outside graph scope raises `UnsupportedReturnError` before computing,
   naming the reasons, because the graph is not yet validated there and its
-  figure may be wrong (graph California, for one, does not yet apply the
-  dependent exemption credit, `tenforty-b72.54`). Pass
+  figure may be wrong. Pass
   `allow_unvalidated=True` to compute it on the graph backend anyway. The same
   rule applies to `evaluate_returns` (one such row refuses the whole batch),
   `marginal_rate`, `marginal_rates` and `solve_for_income`. It never affects
@@ -541,7 +542,7 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 | `filing_status`              | str                      | Single              | "Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)" |
 | `num_dependents`             | int                      | 0                   | Total dependents (qualifying children and qualifying relatives). Each gets the child tax credit or the $500 credit for other dependents; see `num_ctc_dependents`. Applied for 2023-2025 (OTS) and 2024-2025 (graph); OTS 2018-2022 applies neither. The refundable ACTC and dependent care are not modeled; the EITC is `federal_earned_income_credit` (see `num_eitc_children`). |
 | `num_ctc_dependents`         | int \| None              | None                | Keyword-only. How many of `num_dependents` are child tax credit qualifying children (under 17, valid SSN; Schedule 8812 line 4). Unset means all of them. Set it lower for dependents who only get the $500 other-dependent credit: children 17+, dependents without an SSN, qualifying relatives. Must not exceed `num_dependents` |
-| `dependent_exemptions`       | float                    | 0.0                 | State exemption dollars (not a count). A nonzero value is refused on OTS. Auto accepts it for MD 2024 and ME 2024–2025. Explicit graph with `allow_unvalidated=True` also accepts it for GA, HI, IN, KS, LA 2024, MD 2025, NJ, VA, VT and WV. See its docstring in `TaxReturnInput` for the per-state rules |
+| `dependent_exemptions`       | float                    | 0.0                 | State exemption dollars (not a count). A nonzero value is refused on OTS. Auto accepts it for ME 2024–2025. Explicit graph with `allow_unvalidated=True` also accepts it for GA, HI, IN, KS, LA 2024, MD 2024–2025, NJ, VA, VT and WV. See its docstring in `TaxReturnInput` for the per-state rules |
 | `num_eitc_children`          | int \| None              | None                | Keyword-only. Earned income credit qualifying children (Schedule EIC; at most 3 count): under 19, a student under 24, or disabled, with a valid SSN, living with you over half the year, and not claimed for the EIC by anyone else. Never inferred from `num_dependents` or the child tax credit count (a noncustodial parent with a Form 8332 release gets the CTC, not the EIC). Graph only |
 | `eitc_eligible`              | bool \| None             | None                | Keyword-only. You meet the EIC conditions the inputs cannot show: valid SSNs, citizen or resident alien all year, no Form 2555, not another taxpayer's qualifying child, not barred after a disallowance; with no qualifying child also all of Pub 596 Rule 11 (one person, you or a joint spouse, at least 25 and under 65 at year end, by Rule 11's birth-date bounds), nobody's dependent or qualifying child, U.S. home over half the year. `filer_65_or_older`/`spouse_65_or_older` never affect the EIC. `False`: the credit is 0. `True` with `num_eitc_children`: computed. Otherwise `federal_earned_income_credit` is `None` (not determined). Graph Missouri returns, and derivatives or solves of an output that reads the EIC, require these facts. Graph only |
 | `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](docs/deduction-choice-contract.md)) |
@@ -693,7 +694,7 @@ Compared with the OTS backend:
 - It has forms for many more states: in addition to the OTS states, AL, AR,
   CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
   ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is so far validated for
-  2024 and 2025 federal-only returns, for IL and OR, for MS in 2024, and for the
+  2024 and 2025 federal-only returns, for CA, IL, ME, NC and OR, for MS in 2024, and for the
   eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the
   other states, and MS 2025 (tenforty-s48h.77),
   compute only with `allow_unvalidated=True` until they are validated

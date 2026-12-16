@@ -5948,7 +5948,7 @@
         },
         "6": {
             "id": 6,
-            "name": "L61_amt",
+            "name": "L61_alternative_minimum_tax",
             "op": {
                 "policies": [
                     {

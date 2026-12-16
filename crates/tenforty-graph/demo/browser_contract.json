@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "7b3f330342f7b4c196f5586f7bcf24523ac1b9c2fae41c89f1e3ef37945a1989",
-        "manifest_sha256": "81b3b7000120d727a7966997a5ac269ec2afa04a9a955739848ca00003adf426"
+        "sha256": "f7d875ba0007cf694386f7a535572df0e26044290569fed22b95653039d85b5a",
+        "manifest_sha256": "be4e72898608e8a7b05a3ec7f5a4cba7aef0494405ca87c73621b5df84f709f2"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "989615c48a56e82011be254c432815f0164abc61e9b75f75e478312e1ae43f68",
-        "manifest_sha256": "e197b0806fd49999106a42918a6c561d45f9b573e71cd52165aae92b37d2fd38"
+        "sha256": "4dd5bc723b452ee8d4e8c73c547cec121b93203e8de9889d9e805b368728cbc8",
+        "manifest_sha256": "4758bef2b2d374e97dfc978d1c7af1478d9500e0cb11c3803653401bd768fae1"
       }
     }
   },
@@ -533,6 +533,12 @@
             "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
             "unless_standard": false,
             "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.CA.alternative_minimum_tax",
+            "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+            "unless_standard": false,
+            "inputs": ["incentive_stock_option_gains"]
           }
         ],
         "2025": [
@@ -541,6 +547,12 @@
             "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
             "unless_standard": false,
             "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.CA.alternative_minimum_tax",
+            "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+            "unless_standard": false,
+            "inputs": ["incentive_stock_option_gains"]
           }
         ]
       },

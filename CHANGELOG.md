@@ -14,6 +14,10 @@
   present, under either federal election. Married/RDP filing separately returns
   report `ca.itemized_deductions.separate_spouse_consistent`, and refuse
   `spouse_65_or_older=True`.
+- California's own alternative minimum tax (Schedule P) is not computed yet:
+  graph California takes Form 540 line 61 as
+  `state_facts.CA(alternative_minimum_tax=...)`, required with
+  `incentive_stock_option_gains` (tenforty-s48h.86).
 
 ### Changed (state itemized deductions)
 

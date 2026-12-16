@@ -21,7 +21,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return
+from tenforty import evaluate_return, state_facts
 from tenforty.backends import GraphBackend
 from tenforty.models import TaxReturnInput
 
@@ -109,10 +109,16 @@ REGIONS = {
     },
 }
 
+# California's own AMT (Schedule P) is not computed, so a CA return with
+# incentive stock option gains needs Form 540 line 61. These cells test the
+# federal wiring and the CA regular tax, so line 61 is supplied as 0 on graph
+# calls; OTS computes no California AMT either and takes no state facts.
+_GRAPH_FACTS = state_facts.CA(alternative_minimum_tax=0)
 _BASE_CASE = {
     "year": 2024,
     "state": "CA",
     "filing_status": "Single",
+    "state_facts": _GRAPH_FACTS,
 }
 _GRAPH_STEP = 1.0
 _OTS_STEP = 100.0
@@ -133,9 +139,10 @@ def _output_at(
     delta: float,
 ) -> float:
     value = float(case.get(wrt, 0.0)) + delta
-    result = evaluate_return(
-        backend=backend, **{**case, wrt: value}, allow_unvalidated=True
-    )
+    probe = {**case, wrt: value}
+    if backend == "ots":
+        probe.pop("state_facts", None)
+    result = evaluate_return(backend=backend, **probe, allow_unvalidated=True)
     return float(getattr(result, output))
 
 
@@ -175,9 +182,15 @@ def _graph_linear_slope(
     return linear_path_slope(case, wrt, output, step, evaluate)
 
 
+def _graph_input(case: dict[str, float | int | str]) -> TaxReturnInput:
+    tax_input = TaxReturnInput(**{k: v for k, v in case.items() if k != "state_facts"})
+    tax_input._state_facts = _GRAPH_FACTS.model_dump(exclude_none=True)
+    return tax_input
+
+
 def _gradient(case: dict[str, float | int | str], wrt: str, output: str) -> float:
     result = GraphBackend().gradient(
-        TaxReturnInput(**case), output, wrt, allow_unvalidated=True
+        _graph_input(case), output, wrt, allow_unvalidated=True
     )
     assert result is not None
     return result
@@ -242,7 +255,7 @@ def test_regional_gradient_matrix_around_boundaries(region, wrt, output, offset)
 
     analytical = _gradient(case, wrt, output)
     vector = GraphBackend().gradients(
-        TaxReturnInput(**case), output, allow_unvalidated=True
+        _graph_input(case), output, allow_unvalidated=True
     )
     assert vector is not None
     assert vector[wrt] == pytest.approx(analytical, abs=1e-12, rel=0.0), _failure(

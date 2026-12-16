@@ -7,6 +7,7 @@ class CA(StateFacts):
     """Facts for CA returns."""
 
     itemized_deductions: float | None = None
+    alternative_minimum_tax: float | None = None
 
 
 class MD(StateFacts):

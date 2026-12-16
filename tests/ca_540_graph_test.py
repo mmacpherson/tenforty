@@ -57,3 +57,42 @@ def test_separate_return_reports_the_consistent_election_assumption(year):
     assert SEPARATE_SPOUSE_ASSUMPTION not in {
         assumption.id for assumption in single.assumptions
     }
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_incentive_stock_options_need_the_california_amt(year):
+    """California's own AMT (Schedule P) is not computed, so ISO gains need it."""
+    with pytest.raises(UnsupportedInputError, match="alternative_minimum_tax"):
+        _graph(year, "Single", incentive_stock_option_gains=300_000)
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_an_explicit_zero_california_amt_is_supplied(year):
+    """Zero is a supplied Schedule P result, not a missing one."""
+    without = _graph(year, "Single")
+    with_iso = _graph(
+        year,
+        "Single",
+        incentive_stock_option_gains=300_000,
+        state_facts=state_facts.CA(alternative_minimum_tax=0),
+    )
+    assert with_iso.state_total_tax == without.state_total_tax
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_a_supplied_california_amt_reaches_line_64(year):
+    """Form 540 line 64 adds line 61 to the regular tax."""
+    without = _graph(year, "Single")
+    amt = _graph(
+        year,
+        "Single",
+        incentive_stock_option_gains=300_000,
+        state_facts=state_facts.CA(alternative_minimum_tax=1_234),
+    )
+    assert amt.state_total_tax == without.state_total_tax + 1_234
+
+
+def test_the_california_amt_is_nonnegative():
+    """Schedule P line 26 is never negative."""
+    with pytest.raises(ValueError):
+        state_facts.CA(alternative_minimum_tax=-1)

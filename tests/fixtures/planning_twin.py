@@ -148,18 +148,25 @@ def _graph_loader(graph):
         yield
 
 
+def _tax_input(case: dict) -> TaxReturnInput:
+    """Build the graph input for a case, attaching any ``state_facts`` model in it."""
+    facts = case.get("state_facts")
+    tax_input = TaxReturnInput(**{k: v for k, v in case.items() if k != "state_facts"})
+    if facts is not None:
+        tax_input._state_facts = facts.model_dump(exclude_none=True)
+    return tax_input
+
+
 def _case_evaluator(case: dict, graph):
     with _graph_loader(graph):
-        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(
-            TaxReturnInput(**case)
-        )
+        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(_tax_input(case))
     return evaluator
 
 
 def row_offsets(case: dict, output: str = "total_tax") -> dict[str, float]:
     """Freeze the quantizer offsets of the public output under test."""
     twin = resolved_twin(case["year"])
-    outputs = graph_backend.GraphBackend()._output_nodes(TaxReturnInput(**case), output)
+    outputs = graph_backend.GraphBackend()._output_nodes(_tax_input(case), output)
     return twin.offsets(_case_evaluator(case, twin.legal_graph), outputs)
 
 
@@ -168,9 +175,7 @@ def twin_output(case: dict, output: str, offsets: dict[str, float]) -> float:
     evaluator = _case_evaluator(case, resolved_twin(case["year"]).graph)
     for name, value in offsets.items():
         evaluator.set(name, value)
-    output_nodes = graph_backend.GraphBackend()._output_nodes(
-        TaxReturnInput(**case), output
-    )
+    output_nodes = graph_backend.GraphBackend()._output_nodes(_tax_input(case), output)
     return sum(evaluator.eval(node) for node in output_nodes)
 
 

@@ -626,7 +626,9 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     path,
                     "baseline",
                     path,
-                    "Zero when no expense signal makes the prepared amount required.",
+                    "Zero unless "
+                    + ", ".join(c["id"] for c in fact["required_when"])
+                    + " makes it required.",
                 )
             )
         for policy in fact["policies"]:

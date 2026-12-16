@@ -20,6 +20,9 @@ _CONDITIONAL_FACT_CONCEPTS = {
         "federal-itemized",
         "state-and-local-taxes",
     },
+    "ca.alternative_minimum_tax.incentive_stock_options": {
+        "incentive-stock-option-gain",
+    },
 }
 
 

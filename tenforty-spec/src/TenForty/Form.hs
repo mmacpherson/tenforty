@@ -325,8 +325,7 @@ checkObligations form =
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            ident == "state.itemized_deductions.federal_expenses",
-            Set.fromList cs == Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"],
+            fmap Set.fromList (lookup ident conditionalCriteria) == Just (Set.fromList cs),
             not (duplicate cs),
             hasContent message
           ]
@@ -546,3 +545,12 @@ lineImports ln = case lineType ln of
   LineInput -> Set.empty
   LineComputed expr -> E.extractImports expr
   LineWorksheet _ ws -> foldMap (E.extractImports . wsStepExpr) ws
+
+-- | The criteria a state fact may be conditionally required on, each with the
+-- concepts whose nonzero value triggers it (mirrored in
+-- tenforty.form_manifest._CONDITIONAL_FACT_CONCEPTS).
+conditionalCriteria :: [(Text, [Text])]
+conditionalCriteria =
+  [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+    ("ca.alternative_minimum_tax.incentive_stock_options", ["incentive-stock-option-gain"])
+  ]

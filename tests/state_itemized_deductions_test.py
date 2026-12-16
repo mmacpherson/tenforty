@@ -122,7 +122,11 @@ def test_prepared_amount_is_finite_nonnegative_and_strict(value):
 @pytest.mark.parametrize("state", ["CA", "NC", "MD", "ME"])
 def test_conditional_requirement_is_discoverable(state):
     """The registry exposes conditional and unconditional presence separately."""
-    (descriptor,) = state_facts.available(state, 2025)
+    (descriptor,) = [
+        descriptor
+        for descriptor in state_facts.available(state, 2025)
+        if descriptor.name == "itemized_deductions"
+    ]
     assert descriptor.required_by == ()
     (condition,) = descriptor.required_when
     assert condition.id == "state.itemized_deductions.federal_expenses"

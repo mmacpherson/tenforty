@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "81b3b7000120d727a7966997a5ac269ec2afa04a9a955739848ca00003adf426",
+    "manifest_sha256": "be4e72898608e8a7b05a3ec7f5a4cba7aef0494405ca87c73621b5df84f709f2",
     "forms": {
       "CA": {
         "form": "ca_540",
@@ -54,6 +54,52 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form 540 line 61, California alternative minimum tax: Schedule P (540) line 26. California has its own AMT, which tenforty does not compute yet. Required with incentive stock option gains; itemizers with large property taxes or other Schedule P adjustments can also owe it without any, so supply it whenever Schedule P gives a tax.",
+            "field": "alternative_minimum_tax",
+            "kind": "state",
+            "node": "ca_540_L61_alternative_minimum_tax",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "incentive-stock-option-gain"
+                ],
+                "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+                "id": "ca.alternative_minimum_tax.incentive_stock_options",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-p.pdf",
             "surfaces": [
               "Python",
               "Raw"
@@ -292,7 +338,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "e197b0806fd49999106a42918a6c561d45f9b573e71cd52165aae92b37d2fd38",
+    "manifest_sha256": "4758bef2b2d374e97dfc978d1c7af1478d9500e0cb11c3803653401bd768fae1",
     "forms": {
       "CA": {
         "form": "ca_540",
@@ -338,6 +384,52 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form 540 line 61, California alternative minimum tax: Schedule P (540) line 26. California has its own AMT, which tenforty does not compute yet. Required with incentive stock option gains; itemizers with large property taxes or other Schedule P adjustments can also owe it without any, so supply it whenever Schedule P gives a tax.",
+            "field": "alternative_minimum_tax",
+            "kind": "state",
+            "node": "ca_540_L61_alternative_minimum_tax",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "incentive-stock-option-gain"
+                ],
+                "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+                "id": "ca.alternative_minimum_tax.incentive_stock_options",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf",
             "surfaces": [
               "Python",
               "Raw"

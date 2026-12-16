@@ -39,11 +39,8 @@ backend's computed figures or graph validation scope.
   for it.
 - **Explicit `backend="graph"` now refuses a state outside graph scope.** It
   raises `UnsupportedReturnError` before computing, naming the reasons, unless
-  you pass `allow_unvalidated=True`. In 2025.13 it computed any state silently:
-  for a 2025 California Married/Joint return with $100,000 of wages and two
-  dependents, graph gives $2,079.06 of state tax and OTS $1,130, because graph
-  California does not yet apply the dependent exemption credit
-  (tenforty-b72.54). The same rule covers `evaluate_returns` (one such row
+  you pass `allow_unvalidated=True`. In 2025.13 it computed any state silently,
+  including states whose graph figure was not yet validated. The same rule covers `evaluate_returns` (one such row
   refuses the whole batch), `marginal_rate`, `marginal_rates`,
   `solve_for_income` and `get_backend`. A federal-only return, or a state in
   graph scope, needs no opt-in.
@@ -129,7 +126,7 @@ default; read "the default" there as `backend="auto"`.
 - **`backend="auto"`** computes a 2024 or 2025 return on the graph backend when
   it is in graph scope, and on OTS otherwise.
 - **Graph scope (2024–2025):** federal-only returns; the eight states without
-  an income tax (AK, FL, NV, SD, TN, TX, WA, WY); IL and OR; and MS 2024. Other
+  an income tax (AK, FL, NV, SD, TN, TX, WA, WY); CA, IL, ME, NC and OR; and MS 2024. Other
   states use OTS where covered, or raise `UnsupportedReturnError`. Years
   2018–2023 stay on OTS. `src/tenforty/graph_scope.py`
   is the list, and each excluded state names the open defect, missing evidence

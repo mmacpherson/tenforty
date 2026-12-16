@@ -96,8 +96,9 @@ ca540_2024 = form "ca_540" 2024 $ do
     interior "L48" "tax_after_credits" $
       l35 `subtractNotBelowZero` l47
 
-  -- Line 61: Alternative minimum tax
-  l61 <- roundE <$> rawFact DollarsUnit "L61" "amt" "Alternative minimum tax"
+  -- Line 61: California alternative minimum tax (Schedule P (540) line 26),
+  -- supplied because Schedule P is not computed (tenforty-s48h.86).
+  l61 <- roundE <$> stateFact DollarsUnit "L61" "alternative_minimum_tax" "Form 540 line 61, California alternative minimum tax: Schedule P (540) line 26. California has its own AMT, which tenforty does not compute yet. Required with incentive stock option gains; itemizers with large property taxes or other Schedule P adjustments can also owe it without any, so supply it whenever Schedule P gives a tax." [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.ftb.ca.gov/forms/2024/2024-540-p.pdf"
 
   -- Line 62: Mental Health Services Tax (1% on taxable income > $1M),
   -- in whole dollars (line 62 worksheet).
@@ -159,6 +160,8 @@ ca540_2024 = form "ca_540" 2024 $ do
   requireThat (Require "ca_separate_spouse_senior" [MarriedSeparate] [] ["Spouse65"] [Equal (IntegerLiteral 0) (IntegerLiteral 1)] "CA Married/RDP filing separately: Form 540 line 9 does not settle whether a separate return claims the spouse's senior exemption credit, so spouse_65_or_older=True is refused.")
   rejects "ca_state_adjustment" ["state-adjustment"] "Graph California does not read the deprecated state_adjustment (tenforty-yu51). OTS reads it as a Schedule CA (540) Part II addition to California itemized deductions; on graph, pass the whole California itemized amount as state_facts.CA(itemized_deductions=...) (Schedule CA Part II line 29)."
   declare (NonnegativePublicAmount "itemized_deductions")
+  declare (NonnegativePublicAmount "alternative_minimum_tax")
+  declare (RequiredWhen "alternative_minimum_tax" "ca.alternative_minimum_tax.incentive_stock_options" ["incentive-stock-option-gain"] False "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.")
   declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.")
   publicOutput "state_adjusted_gross_income" "L17"
   publicOutput "state_taxable_income" "L19"
