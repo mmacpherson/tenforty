@@ -1,5 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
-
 module MAForm1_2024
   ( maForm1_2024,
   )

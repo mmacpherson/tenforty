@@ -22,6 +22,7 @@ from tenforty import (
     ots_state_gaps,
     routing,
 )
+from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import STATE_TO_FORM, OTSState
 from tenforty.ots_state_gaps import ITEMIZING_INPUTS, OTS_STATE_INPUT_GAPS
 
@@ -115,8 +116,22 @@ def test_gaps_are_unique():
 @pytest.mark.parametrize(("gap", "year"), GAP_CASES)
 @pytest.mark.parametrize("backend", ["ots", "auto", None])
 def test_a_nonzero_gap_input_is_refused(gap, year, backend):
-    """Each route refuses unsupported inputs with its own capability reason."""
+    """Each route refuses unsupported inputs with its own capability reason.
+
+    Auto sends a state and year in graph scope to graph, which computes the
+    input instead (MA 2024-2025, tenforty-b72.40).
+    """
     choice = {} if backend is None else {"backend": backend}
+    if (
+        backend == "auto"
+        and gap.form_id == "MA_1"
+        and graph_state_in_scope(OTSState.MA, year)
+    ):
+        result = tenforty.evaluate_return(
+            year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
+        )
+        assert result.state_total_tax is not None
+        return
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
@@ -192,7 +207,10 @@ def test_itemizing_refusal_names_the_standard_remedy(form_id):
 @pytest.mark.parametrize("mode", ["cross", "zip"])
 @pytest.mark.parametrize("backend", ["ots", "auto"])
 def test_one_refused_row_refuses_the_whole_batch(monkeypatch, mode, backend):
-    """The batch preflight refuses before any row is evaluated."""
+    """The batch preflight refuses before any row is evaluated.
+
+    MA 2023 is OTS-only, so auto reaches the same OTS refusal.
+    """
     from tenforty import core
 
     calls = []
@@ -205,7 +223,7 @@ def test_one_refused_row_refuses_the_whole_batch(monkeypatch, mode, backend):
     monkeypatch.setattr(core, "evaluate_natural_input_form", recording)
     with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
         tenforty.evaluate_returns(
-            year=2025,
+            year=2023,
             state="MA",
             w2_income=[60_000.0, 70_000.0],
             long_term_capital_gains=[0.0, 10_000.0],

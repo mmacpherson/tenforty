@@ -583,12 +583,15 @@ def ma_ots_table_departure(line_21: float) -> int:
 def _ma_table_tolerance(case: dict) -> float:
     """Taxable income under $24,000 uses the Form 1 Tax Table ($50 rows).
 
-    OTS prices it as ``(int)(0.05 * (income + 25) + 0.5)``
-    (ots_amalgamation.cpp:80853): $25 above taxable income, then rounded.
+    Graph prices the published row, 5% of its midpoint (lower bound + 25).
+    OTS prices ``(int)(0.05 * (income + 25) + 0.5)``
+    (ots_amalgamation.cpp:80853), $25 above taxable income, which lies
+    anywhere in the row: up to 5% of a full row apart before each side's
+    half-dollar rounding (MA-OTS-TABLE-INCOME-PLUS-25).
     """
     if _ma_no_tax_status(case) or _ma_taxable_income(case) >= MA_TAX_TABLE_CEILING:
         return 0.0
-    return MA_RATE * MA_TAX_TABLE_HALF_ROW + 0.5
+    return MA_RATE * MA_TAX_TABLE_ROW + 1.0
 
 
 # --- Virginia Form 760 (2024, 2025) ------------------------------------------

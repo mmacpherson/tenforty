@@ -542,7 +542,7 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "spouse_65_or_older": "ma_1_Spouse65",
         },
         outputs={
-            "state_adjusted_gross_income": "L27_ws7_massachusetts_agi",
+            "state_adjusted_gross_income": "L27_ws7",
             "state_taxable_income": "L19_ma_taxable_income",
             "state_total_tax": "L28_ma_total_tax",
         },

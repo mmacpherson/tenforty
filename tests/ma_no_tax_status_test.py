@@ -7,9 +7,11 @@ https://www.mass.gov/doc/2024-form-1-instructions/download
 https://www.mass.gov/doc/2025-form-1-instructions/download
 Raw worksheet facts use the form's income decomposition. Line 10 is built from
 the federal income lines (b72.39); see tests/ma_form1_income_test.py.
-NTS activation excludes represented investment/capital facts until b72.40
-models the pre-excess-exemption amounts. This is a capability restriction,
-not a statutory denial of No Tax Status to investment-income filers.
+The worksheet (b72.40) adds Schedule B line 35 and Schedule D line 19 to
+line 10. Facts the worksheet cannot place exactly (raw-only federal lines,
+carryovers, tax-exempt interest, the raw collectibles bucket) still disable
+No Tax Status: a capability restriction, not a statutory denial.
+Independent mixed-income figures: tests/ma_form1_worksheets_test.py.
 """
 
 import json
@@ -24,6 +26,17 @@ from tests.parity.state_parity_policy import SIGNATURES
 from .fixtures.graph_json import literal
 
 pytestmark = pytest.mark.requires_graph
+
+# Federal facts the line 27 worksheet places exactly: the lines the public
+# natural inputs lower to.
+WORKSHEET_CAPITAL_FACTS = {
+    "us_schedule_d_L1a_short_term_totals",
+    "us_schedule_d_L8a_long_term_totals",
+}
+WORKSHEET_ORDINARY_FACTS = {
+    "us_schedule_1_L5_rental_income",
+    "us_schedule_1_L8z_other_income",
+}
 
 
 def _runtime(year=2024, status="single", wages=8_000, **facts):
@@ -74,12 +87,7 @@ def test_joint_and_hoh_threshold_uses_statutory_dependent_dollars(
     year, status, base, dependents
 ):
     """Each dependent raises the eligible status threshold by $1,000."""
-    runtime = _runtime(
-        year,
-        status,
-        base + 1_000 * dependents,
-        L2b_dependent_exemptions=1_000 * dependents,
-    )
+    runtime = _runtime(year, status, base + 1_000 * dependents, Dependents=dependents)
     assert runtime.eval("ma_1_L27_no_tax_status") == 1
     runtime.set("us_1040_L1a_wages", base + 1_000 * dependents + 1)
     assert runtime.eval("ma_1_L27_no_tax_status") == 0
@@ -87,12 +95,7 @@ def test_joint_and_hoh_threshold_uses_statutory_dependent_dollars(
 
 def test_single_has_no_dependent_threshold_increment():
     """The Single threshold remains $8,000 regardless of dependents."""
-    assert (
-        _runtime(wages=8_001, L2b_dependent_exemptions=7_000).eval(
-            "ma_1_L27_no_tax_status"
-        )
-        == 0
-    )
+    assert _runtime(wages=8_001, Dependents=7).eval("ma_1_L27_no_tax_status") == 0
 
 
 def test_ordinary_deductions_are_not_the_eligible_schedule_y_subset():
@@ -132,27 +135,32 @@ def test_long_term_gains_are_not_silently_zeroed(year):
     runtime.set("us_schedule_d_L8a_long_term_totals", 1_000)
     assert runtime.eval("ma_1_L27_no_tax_status") == 0
     assert runtime.eval("ma_1_L24_long_term_gains") == 1_000
-    # Structure: 5% of line 21 plus 5% of line 24.
+    # Structure: the line 22 table row (line 21 under $24,000) plus Schedule
+    # D line 22, 5% of line 24 in whole dollars.
+    line_21 = runtime.eval("ma_1_L21_combined_income")
+    row_midpoint = (line_21 - 1) // 50 * 50 + 25
     assert runtime.eval("ma_1_L28_ma_total_tax") == pytest.approx(
-        0.05 * runtime.eval("ma_1_L21_combined_income") + 0.05 * 1_000
+        round(0.05 * row_midpoint) + 50
     )
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize("amount", [-100, 100])
-def test_every_federal_investment_fact_disables_nts(year, amount):
-    """Public and raw federal facts cannot bypass the state capability guard."""
+def test_every_unmodelled_investment_fact_disables_nts(year, amount):
+    """Raw federal facts the worksheet cannot place cannot bypass the guard.
+
+    Tax-exempt interest enters Schedule B line 1 before the line 6a exclusion
+    of U.S. and Massachusetts obligations; other Schedule D lines include
+    federal carryovers, which are not the Massachusetts carryover.
+    """
     graph = _load_resolved_graph(year)
-    investment_names = {
-        "us_1040_L2a_tax_exempt_interest",
-        "us_1040_L2b_taxable_interest",
-        "us_1040_L3a_qualified_dividends",
-        "us_1040_L3b_ordinary_dividends",
-    }
+    investment_names = {"us_1040_L2a_tax_exempt_interest"}
     capital_names = {
-        name for name in graph.input_names() if name.startswith("us_schedule_d_")
+        name
+        for name in graph.input_names()
+        if name.startswith("us_schedule_d_") and name not in WORKSHEET_CAPITAL_FACTS
     }
-    assert len(capital_names) == 15
+    assert len(capital_names) == 13
     for name in investment_names | capital_names:
         runtime = _runtime(year, wages=7_500)
         runtime.set(name, amount)
@@ -161,11 +169,7 @@ def test_every_federal_investment_fact_disables_nts(year, amount):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_signed_capital_cancellation_does_not_enable_nts(year):
-    """Neither cross-bucket nor within-schedule cancellation hides raw facts."""
-    across = _runtime(year, wages=7_500)
-    across.set("us_schedule_d_L1a_short_term_totals", 100)
-    across.set("us_schedule_d_L8a_long_term_totals", -100)
-    assert across.eval("ma_1_L27_no_tax_status") == 0
+    """Within-schedule cancellation of an unmodelled raw fact hides nothing."""
     federal = _runtime(year, wages=7_500)
     federal.set("us_schedule_d_L1a_short_term_totals", 100)
     federal.set("us_schedule_d_L1b_short_term_basis_reported", -100)
@@ -174,12 +178,14 @@ def test_signed_capital_cancellation_does_not_enable_nts(year):
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-@pytest.mark.xfail(
-    strict=True,
-    reason="tenforty-b72.40: mixed investment-income NTS worksheet is not implemented",
-)
-def test_general_mixed_income_no_tax_status_remains_deferred(year):
-    """The statutory zero-tax rule includes a simple qualifying mixed return."""
+def test_general_mixed_income_no_tax_status(year):
+    """The statutory zero-tax rule includes a simple qualifying mixed return.
+
+    Formerly the strict-xfail witness for tenforty-b72.40. The same return is
+    scenario S1 of the independent derivation in
+    docs/validation/derivations/ma-2024-2025-worksheets.md (worksheet line 7
+    7,600; line 27 qualifies; line 28 = 0).
+    """
     # AGI worksheet (2024 p.12 / 2025 p.13): 7500 wage income + B35 ordinary
     # dividends 100 = 7600; no losses, carryovers, or excess exemptions.
     # 7600 <= Single threshold 8000, hence line 27 requires line 28 = 0.
@@ -224,6 +230,7 @@ def test_unsupported_ordinary_facts_disable_nts_individually(year, amount):
         for name in graph.input_names()
         if name.startswith("us_1040_") and name.split("_")[2] in ordinary_lines
     }
+    ordinary_names -= WORKSHEET_ORDINARY_FACTS
     assert ordinary_names
     for name in ordinary_names:
         runtime = _runtime(year, wages=7_500)
@@ -240,11 +247,13 @@ def test_federal_ira_deduction_cannot_create_ma_no_tax_status(year):
     assert runtime.eval("us_1040_L11_agi") == 7_900
     assert runtime.eval("ma_1_L27_no_tax_status") == 0
     # Line 10 is built from income lines, so the IRA deduction never reaches it
-    # (b72.39); line 11 is 7.65% of wages under the $2,000 cap.
+    # (b72.39); line 11 is 7.65% of wages under the $2,000 cap, in whole
+    # dollars (619.65 -> 620), and line 22 is the table row holding line 21.
     assert runtime.eval("ma_1_L10_ma_total_income") == 8_100
-    assert runtime.eval("ma_1_L28_ma_total_tax") == pytest.approx(
-        0.05 * (8_100 - 0.0765 * 8_100 - 4_400)
-    )
+    line_21 = 8_100 - 620 - 4_400
+    assert runtime.eval("ma_1_L21_combined_income") == line_21
+    row_midpoint = (line_21 - 1) // 50 * 50 + 25
+    assert runtime.eval("ma_1_L28_ma_total_tax") == round(0.05 * row_midpoint)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -353,3 +362,49 @@ def test_resolved_nts_signature_is_removed_without_retiring_other_findings():
     ids = {signature.finding_id for signature in SIGNATURES}
     assert "MA-NO-TAX-STATUS" not in ids
     assert {"NJ-OTS-THRESHOLD-BOUNDARY", "VA-OTS-BELOW-THRESHOLD"} <= ids
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "facts",
+    [
+        {"us_1040_L2b_taxable_interest": 100},
+        {"us_1040_L3b_ordinary_dividends": 100},
+        {"us_schedule_d_L1a_short_term_totals": 100},
+        {"us_schedule_d_L8a_long_term_totals": 100},
+        {"us_schedule_1_L5_rental_income": 100},
+        {"us_schedule_1_L8z_other_income": 100},
+        {
+            "us_schedule_1_L3_business_income": 100,
+            "us_schedule_se_L2_business_profit": 100,
+        },
+    ],
+)
+def test_modelled_facts_enter_worksheet_line_7(year, facts):
+    """Worksheet line 7 counts each modelled fact once, inclusive at $8,000.
+
+    Line 1 (line 10) takes wages, business, rental and other 5% income; line 5
+    (Schedule B line 35) interest, dividends and short-term gains; line 6
+    (Schedule D line 19) long-term gains (2024 instructions pp.12-13, 2025
+    pp.13-14). Single threshold $8,000.
+    """
+    for wages, qualifies in ((7_900, 1), (7_901, 0)):
+        runtime = _runtime(year, wages=wages)
+        for name, value in facts.items():
+            runtime.set(name, value)
+        assert runtime.eval("ma_1_L27_ws7") == wages + 100
+        assert runtime.eval("ma_1_L27_no_tax_status") == qualifies
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_long_term_loss_offsets_short_term_gain_before_the_worksheet(year):
+    """Schedule B line 25 nets a long-term loss against a short-term gain.
+
+    Short-term gain 100 and long-term loss 100: Schedule B line 35 and
+    Schedule D line 19 are both 0, so worksheet line 7 is the wages alone.
+    """
+    runtime = _runtime(year, wages=7_500)
+    runtime.set("us_schedule_d_L1a_short_term_totals", 100)
+    runtime.set("us_schedule_d_L8a_long_term_totals", -100)
+    assert runtime.eval("ma_1_L27_ws7") == 7_500
+    assert runtime.eval("ma_1_L27_no_tax_status") == 1

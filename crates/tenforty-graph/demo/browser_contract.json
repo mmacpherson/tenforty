@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "46ca7660095cfecaa12fd03ed3ea636f1f46a3264d2082fb7cb0572d7402a96d",
-        "manifest_sha256": "a761727153e6df950bbaffb1f5296d8cd308286905d5aefd167b6d0c59e39a9c"
+        "sha256": "fde7bedb8982e6ef8fdaa1d30142fe1302c60b5463cfbe0ab5ad1b7a88bad94f",
+        "manifest_sha256": "e8e6ae3cae49d964c9ce515452dbb6b17e8658dd26956b082d50058bbdf2b1c5"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "b53319c3d9ff7ac003701c789740fd598bf9e9ece2614cbf56c3a0d136d1132a",
-        "manifest_sha256": "94c6054dc6d0515d4983670bce14c86e99047a948f4cf17b8dfd845e12d239db"
+        "sha256": "00e61b42f115bc6e2e5acc7b2ab80176567bed1bf254f5a0e6405f7084c488ad",
+        "manifest_sha256": "ee5757b2ea880156e44d15a1f54eaea9421298febebf3de9b12eba2f5464a4bc"
       }
     }
   },
@@ -1122,12 +1122,12 @@
       },
       "output_nodes": {
         "2024": {
-          "state_adjusted_gross_income": "ma_1_L10_ma_total_income",
+          "state_adjusted_gross_income": "ma_1_L27_ws7",
           "state_taxable_income": "ma_1_L19_ma_taxable_income",
           "state_total_tax": "ma_1_L28_ma_total_tax"
         },
         "2025": {
-          "state_adjusted_gross_income": "ma_1_L10_ma_total_income",
+          "state_adjusted_gross_income": "ma_1_L27_ws7",
           "state_taxable_income": "ma_1_L19_ma_taxable_income",
           "state_total_tax": "ma_1_L28_ma_total_tax"
         }
@@ -1137,17 +1137,30 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "qualifying_widow": {
+            "message": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules.",
+            "detail": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules."
+          }
+        },
+        "2025": {
+          "qualifying_widow": {
+            "message": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules.",
+            "detail": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules."
+          }
+        }
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [],
+        "2025": []
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.40"],
-        "2025": ["tenforty-b72.40"]
+        "2024": [],
+        "2025": []
       }
     },
     "MD": {
