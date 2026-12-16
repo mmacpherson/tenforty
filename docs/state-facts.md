@@ -15,7 +15,6 @@ tenforty.evaluate_return(
     filing_status="Married/Joint",
     w2_income=90_000,
     backend="graph",
-    allow_unvalidated=True,  # Ohio is outside graph scope
     state_facts=OH(spouses_both_have_qualifying_income=False),
 )
 ```
@@ -46,6 +45,7 @@ gives `()`.
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
+| `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
 at least $500 of qualifying income. Qualifying income is income included in
@@ -216,9 +216,8 @@ joint-return contract.
 - **Required facts.** Some facts have no default (see below). Every row whose
   backend, state, year and status needs one must have it. Otherwise the call
   raises `UnsupportedInputError`, and the message names the fact and shows how
-  to pass it. Ohio is outside graph scope, so a call on the OTS default or
-  `backend="auto"` never meets the Ohio requirement; graph Ohio needs
-  `backend="graph"` with `allow_unvalidated=True`.
+  to pass it. Ohio is in graph scope, so `backend="auto"` meets its
+  requirements; the OTS default does not.
 - **Checked before anything runs.** Every check runs before any return is
   computed, under every `on_error` policy. A batch is refused whole; it never
   yields partial results or NaN rows for these errors.

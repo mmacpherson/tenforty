@@ -97,6 +97,20 @@ QUALIFYING_INCOME = (
     "income, not whether the credit is allowed: the credit's percentage, its "
     "$650 cap and the 2025 MAGI limit are computed."
 )
+OTHER_BUSINESS_INCOME = (
+    "Ohio business income other than Schedule C that is included in federal "
+    "AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to "
+    "the Schedule C amount (self_employment_income) on line 10. Rental income "
+    "belongs here only when renting is a trade or business (2025 IT 1040 "
+    "booklet p. 11: a managed rental qualifies, a two-week home rental does "
+    "not); so do K-1 or other business income carried in schedule_1_income "
+    "and business capital gains. Required, explicit 0 allowed, with nonzero "
+    "rental_income; otherwise 0 when absent."
+)
+OH_BUSINESS_INCOME_SOURCE = (
+    "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet "
+    "pp. 11-12, 26-27, 2024 and 2025"
+)
 OH_JOINT_FILING_CREDIT_SOURCE = (
     "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 "
     "(Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; "
@@ -111,6 +125,9 @@ class OH(StateFacts):
 
     spouses_both_have_qualifying_income: bool | None = Field(
         default=None, description=QUALIFYING_INCOME
+    )
+    other_business_income: FiniteFloat | None = Field(
+        default=None, description=OTHER_BUSINESS_INCOME
     )
 
 
@@ -312,6 +329,34 @@ _DESCRIPTORS: tuple[FactDescriptor, ...] = (
         required_by=("graph",),
         description=QUALIFYING_INCOME,
         source=OH_JOINT_FILING_CREDIT_SOURCE,
+    ),
+    FactDescriptor(
+        state="OH",
+        name="other_business_income",
+        value_type="number",
+        constraints=(),
+        statuses=(
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+        ),
+        years=(2024, 2025),
+        convention=None,
+        honoured_by=("graph",),
+        required_by=(),
+        description=OTHER_BUSINESS_INCOME,
+        source=OH_BUSINESS_INCOME_SOURCE,
+        required_when=(
+            RequiredCondition(
+                "state.oh.rental_business_income",
+                "Nonzero rental_income requires it: rent is business income only "
+                "when renting is a trade or business.",
+                "graph",
+                False,
+            ),
+        ),
     ),
 )
 
@@ -598,6 +643,33 @@ def rental_qbi_assumption(
     )
 
 
+def oh_business_income_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the Schedule 1 convention where graph applied it to Ohio.
+
+    schedule_1_income may hold K-1 or other business income the inputs cannot
+    separate; without the fact none of it is treated as Ohio business income.
+    """
+    if not (
+        row.engine == "graph"
+        and row.state == "OH"
+        and inputs.get("schedule_1_income")
+        and supplied.get("other_business_income") is None
+    ):
+        return None
+    return Assumption(
+        id="oh.it_1040.other_business_income",
+        state="OH",
+        input_path="state_facts.OH.other_business_income",
+        value=0,
+        text=(
+            "None of schedule_1_income was treated as Ohio business income. Pass "
+            "state_facts.OH(other_business_income=...) with the part that is."
+        ),
+    )
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -649,6 +721,13 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
 
 DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
     *_generated_default_decisions(),
+    DefaultDecision(
+        "state_facts.OH.other_business_income",
+        "baseline",
+        "state_facts.OH.other_business_income",
+        "Zero without rental_income, which makes it required; reported when "
+        "schedule_1_income is nonzero.",
+    ),
     DefaultDecision(
         "filer_65_or_older",
         "baseline",

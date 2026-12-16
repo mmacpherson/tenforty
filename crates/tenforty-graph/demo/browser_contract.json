@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
-        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
+        "sha256": "9f04d836658ad8ff5ff366783e86f2c9e3a53a20b576c09af930f0928bc52071",
+        "manifest_sha256": "ec9cf3c61fe8ebdc91bbff27d84f9ec3d711397a33d25fc12078735e6ad65edb"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
-        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
+        "sha256": "34f56a279b4663bf9083592f105342c6bcf8a8fbd4cc2759bda4217aec80701b",
+        "manifest_sha256": "423943e4476ccbf0719d3700e20c92b98f95df08107df8e7120c51c23785236e"
       }
     }
   },
@@ -1930,18 +1930,22 @@
       "name": "Ohio",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "self_employment_income": ["oh_it1040_L5a_business_income"]
+        },
+        "2025": {
+          "self_employment_income": ["oh_it1040_L5a_business_income"]
+        }
       },
       "output_nodes": {
         "2024": {
           "state_adjusted_gross_income": "oh_it1040_L4_oh_agi",
-          "state_taxable_income": "oh_it1040_L9_oh_taxable_nonbusiness_income",
+          "state_taxable_income": "oh_it1040_L5_oh_income_tax_base",
           "state_total_tax": "oh_it1040_L25_total_tax_liability"
         },
         "2025": {
           "state_adjusted_gross_income": "oh_it1040_L4_oh_agi",
-          "state_taxable_income": "oh_it1040_L9_oh_taxable_nonbusiness_income",
+          "state_taxable_income": "oh_it1040_L5_oh_income_tax_base",
           "state_total_tax": "oh_it1040_L25_total_tax_liability"
         }
       },
@@ -1963,18 +1967,31 @@
           }
         }
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "policy: graph Ohio Married/Joint requires the explicit state_facts OH joint-credit fact, which has no default (decided 2026-11-04); admitting OH to auto scope is a separate decision"
+          {
+            "field": "state_facts.OH.other_business_income",
+            "description": "Ohio returns with rental income need to know whether renting is a trade or business.",
+            "unless_standard": false,
+            "inputs": ["rental_income"]
+          }
         ],
         "2025": [
-          "policy: graph Ohio Married/Joint requires the explicit state_facts OH joint-credit fact, which has no default (decided 2026-11-04); admitting OH to auto scope is a separate decision"
+          {
+            "field": "state_facts.OH.other_business_income",
+            "description": "Ohio returns with rental income need to know whether renting is a trade or business.",
+            "unless_standard": false,
+            "inputs": ["rental_income"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
       }
     },
     "OK": {

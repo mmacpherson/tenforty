@@ -846,9 +846,8 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
     """Under the "ots" default, facts follow routing and are never a reroute.
 
     A default OH MFJ call goes to OTS: without facts it computes; with the OH
-    fact OTS refuses it, naming graph with the opt-in (OH is outside graph
-    scope; graph computes False). The graph-only entry points, opted in,
-    honour the fact.
+    fact OTS refuses it, naming graph, which computes False. The graph entry
+    points honour the fact.
     """
     from tenforty.state_facts import OH
 
@@ -860,7 +859,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
     engine_calls.clear()
 
     fact = OH(spouses_both_have_qualifying_income=False)
-    opt_in_remedy = "backend='graph' with allow_unvalidated=True does"
+    opt_in_remedy = "backend='graph' does"
     with pytest.raises(UnsupportedInputError, match=opt_in_remedy):
         tenforty.evaluate_return(
             year=2024,

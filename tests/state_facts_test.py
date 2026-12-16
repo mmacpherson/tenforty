@@ -259,16 +259,15 @@ def test_late_row_missing_required_fact_refuses_the_whole_batch(engine_calls):
     assert engine_calls == []
 
 
-@pytest.mark.parametrize("backend", ["auto", "ots"])
+@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.requires_ots
 def test_ots_routed_oh_mfj_needs_no_fact(backend):
-    """OH is outside auto scope: the existing OTS path, no graph requirement."""
+    """The OTS path has no graph requirement."""
     args = _oh(backend=backend)
-    result = evaluate_return(**args)
-    assert result == evaluate_return(**(args | {"backend": "ots"}))
+    assert evaluate_return(**args).state_total_tax > 0
 
 
-@pytest.mark.parametrize("backend", ["auto", "ots"])
+@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.parametrize("value", [True, False])
 @pytest.mark.without_ots
 def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(
@@ -283,20 +282,27 @@ def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(
     assert engine_calls == []
 
 
-@pytest.mark.parametrize("backend", ["auto", "ots"])
+@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.parametrize("value", [False, True])
 @pytest.mark.without_ots
 def test_ots_error_names_graph_for_both_computed_values(backend, value):
     """Graph computes both supplied values; OTS computes neither.
 
-    OH is outside graph scope, so the remedy names the opt-in.
+    OH is in graph scope, so the remedy needs no opt-in.
     """
     with pytest.raises(UnsupportedInputError) as refusal:
         evaluate_return(
             **_oh(backend=backend),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
-    assert "backend='graph' with allow_unvalidated=True does" in str(refusal.value)
+    assert "backend='graph' does" in str(refusal.value)
+
+
+@requires_graph
+def test_auto_oh_mfj_requires_the_fact():
+    """Auto computes OH on graph, so it needs the joint-credit fact."""
+    with pytest.raises(UnsupportedInputError, match=OH_FIELD):
+        evaluate_return(**_oh(backend="auto"))
 
 
 @requires_graph
@@ -381,7 +387,7 @@ def test_mixed_engine_batch_checks_capability_per_active_row(engine_calls):
             state=["TX", "OH"],
             filing_status="Married/Joint",
             w2_income=[50_000.0, 60_000.0],
-            backend="auto",
+            backend="ots",
             mode="zip",
             state_facts=OH(spouses_both_have_qualifying_income=True),
         )
@@ -588,7 +594,8 @@ def test_batch_schema_appends_the_metadata_columns():
 
 def test_available_describes_the_oh_fact():
     """Static discovery: requiredness, capability, no convention."""
-    (descriptor,) = state_facts.available("OH", 2024)
+    other, descriptor = state_facts.available("OH", 2024)
+    assert other.name == "other_business_income"
     assert descriptor.name == OH_FIELD
     assert descriptor.input_path == f"state_facts.OH.{OH_FIELD}"
     assert descriptor.value_type == "boolean"
@@ -617,7 +624,7 @@ def test_discovery_follows_the_preflight_registry(monkeypatch):
         ("OH", OH_FIELD),
         "tenforty-example-pending",
     )
-    (descriptor,) = state_facts.available("OH", 2025)
+    _, descriptor = state_facts.available("OH", 2025)
     assert descriptor.supported_values == (("graph", (False,)),)
     assert descriptor.pending == "tenforty-example-pending"
     assert descriptor.engines_computing(True) == ()

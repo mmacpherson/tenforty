@@ -337,8 +337,15 @@ def unsupported_inputs(
 FactLowering = Callable[[TaxReturnInput, object], dict[str, float]]
 
 
+def _ohio_other_business_income_values(
+    tax_input: TaxReturnInput, value: object
+) -> dict[str, float]:
+    return {"oh_it1040_OtherBusinessIncome": float(value)}
+
+
 FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {
     ("OH", "spouses_both_have_qualifying_income"): _ohio_natural_joint_credit_values,
+    ("OH", "other_business_income"): _ohio_other_business_income_values,
 }
 """How each state fact reaches the graph, keyed by (state, field name).
 
@@ -400,6 +407,23 @@ def _require_eic_facts(tax_input: TaxReturnInput) -> None:
         f"income credit, which needs {missing}: pass eitc_eligible=False if the "
         "filer cannot claim it, or eitc_eligible=True with num_eitc_children "
         "(EIC qualifying children, not dependents). Neither has a default."
+    )
+
+
+def _require_ohio_business_income(tax_input: TaxReturnInput) -> None:
+    if (
+        tax_input.state != OTSState.OH
+        or not tax_input.rental_income
+        or "other_business_income" in tax_input._state_facts
+    ):
+        return
+    raise UnsupportedInputError(
+        "OH returns with rental_income need "
+        "state_facts.OH(other_business_income=...), explicit 0 allowed: rent "
+        "is Ohio business income only when renting is a trade or business "
+        "(2025 IT 1040 booklet p. 11).",
+        code="required_fact",
+        identifier="state_facts.OH.other_business_income",
     )
 
 
@@ -471,6 +495,7 @@ def _require_supported_inputs_before_invariants(
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
         _require_eic_facts(tax_input)
+        _require_ohio_business_income(tax_input)
         _facts.require_facts_for(
             _facts.fact_row(
                 tax_input.year, tax_input.state, tax_input.filing_status, "graph"

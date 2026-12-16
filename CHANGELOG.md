@@ -1,5 +1,17 @@
 ## [Unreleased]
 
+### Changed (Ohio)
+
+- Ohio 2024-2025 use the graph backend under `auto`. Married/Joint returns
+  require `state_facts.OH(spouses_both_have_qualifying_income=...)`.
+- Ohio's Business Income Deduction is computed from `self_employment_income`
+  (the first $250,000, $125,000 married filing separately; 3% above), with
+  modified AGI setting the exemption and credit limits.
+- New `state_facts.OH(other_business_income=...)`: business income other than
+  Schedule C. Required, 0 allowed, with `rental_income`.
+- The $50 senior citizen credit is computed from the age-65 flags.
+- `state_taxable_income` is IT 1040 line 5, the income tax base.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

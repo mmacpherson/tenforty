@@ -1394,6 +1394,9 @@ def recorded_assumptions(
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)
+    oh_business = _facts.oh_business_income_assumption(row, state_facts, inputs)
+    if oh_business is not None:
+        records.append(oh_business)
     if legacy_itemized != 0:
         if itemizes is None:
             raise RuntimeError(

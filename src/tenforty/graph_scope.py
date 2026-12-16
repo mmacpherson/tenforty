@@ -36,7 +36,7 @@ IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
         (S.IL, 2025),
     }
     | {(state, year) for state in NO_INCOME_TAX_STATES for year in GRAPH_SCOPE_YEARS}
-    | {(state, year) for state in (S.ME, S.NC) for year in GRAPH_SCOPE_YEARS}
+    | {(state, year) for state in (S.ME, S.NC, S.OH) for year in GRAPH_SCOPE_YEARS}
 )
 
 OFFICIAL_FIXTURES: frozenset[tuple[OTSState, int]] = frozenset(
@@ -264,15 +264,7 @@ so the scope test notices when its last signature goes away.
 """
 
 
-OH_REQUIRED_FACT = (
-    "policy: graph Ohio Married/Joint requires the explicit state_facts OH "
-    "joint-credit fact, which has no default (decided 2026-11-04); admitting "
-    "OH to auto scope is a separate decision"
-)
-
-POLICY_EXCLUSIONS: dict[tuple[OTSState, int], str] = {
-    (S.OH, year): OH_REQUIRED_FACT for year in GRAPH_SCOPE_YEARS
-}
+POLICY_EXCLUSIONS: dict[tuple[OTSState, int], str] = {}
 """Returns held out of scope by decision, not by a defect.
 
 These are not defect beads: closing a bead never admits them, and the

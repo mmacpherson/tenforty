@@ -23,26 +23,27 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
   -- Line 3: Deductions from federal AGI (from Schedule of Adjustments)
   l3 <- keyInput "L3" "oh_deductions" "Ohio deductions from federal AGI"
 
+  -- Schedule of Business Income (2025 IT 1040 bundle and instructions
+  -- pp.26-27). Line 10, total business income, is Schedule C net profit or
+  -- loss; lines 1 and 3 to 9 arrive as one signed amount. The deduction, line 13, is
+  -- part of IT 1040 line 2b.
+  l5a <- keyInput "L5a" "business_income" "Total business income (Schedule of Business Income line 10)"
+  otherBusiness <- keyInput "OtherBusinessIncome" "other_business_income" "Business income other than Schedule C (Schedule of Business Income lines 1 and 3 to 9)"
+  businessInAgi <-
+    interior "BusinessInAgi" "business_income_in_agi" $
+      max0 (minE (roundE l5a .+. roundE otherBusiness) l1)
+  businessDeduction <-
+    interior "BusinessDeduction" "business_income_deduction" $
+      minE businessInAgi (byStatusE (fmap lit (byStatus 250000 250000 125000 250000 250000)))
+
   -- Line 4: Ohio Adjusted Gross Income
   l4 <-
     keyOutput "L4" "oh_agi" "Ohio adjusted gross income" $
-      (l1 .+. roundE l2) `subtractNotBelowZero` roundE l3
+      (l1 .+. roundE l2) `subtractNotBelowZero` (roundE l3 .+. businessDeduction)
 
-  -- Line 5a: Business income (from Schedule IT BUS)
-  l5a <- keyInput "L5a" "business_income" "Business income"
-
-  -- Line 5b: Nonbusiness income
-  l5b <-
-    interior "L5b" "nonbusiness_income" $
-      l4 `subtractNotBelowZero` l5a
-
-  -- Line 6: Senior citizen credit/lump sum distribution credit (pre-computed)
-  l6 <- keyInput "L6" "senior_lump_credit" "Senior citizen credit/lump sum distribution credit"
-
-  -- Line 7: Income after credits
-  l7 <-
-    interior "L7" "income_after_credits" $
-      l5b `subtractNotBelowZero` l6
+  -- Modified AGI, which sets the exemption amount and the credit limits, adds
+  -- the deduction back (instructions p.8).
+  magi <- interior "MAGI" "modified_agi" $ l4 .+. businessDeduction
 
   dependents <- keyInput "Dependents" "dependents" "Total dependent exemption count"
   exemptionCount <-
@@ -50,17 +51,24 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
       max0 (roundE dependents) .+. byStatusE (fmap lit (byStatus 1 2 1 1 1))
   let exemptionAmount =
         foldr
-          (\(ceiling, amount) rest -> ifGte (lit ceiling) l4 (lit amount) rest)
+          (\(ceiling, amount) rest -> ifGte (lit ceiling) magi (lit amount) rest)
           (dollars 1900)
           (take 2 ohioPersonalExemption2025)
   l8 <-
     keyOutput "L8" "personal_exemptions" "MAGI-based personal and dependent exemptions" $
-      ifGte l4 (dollars 750000) (dollars 0) (exemptionCount .*. (exemptionAmount ./. dollars 1))
+      ifGte magi (dollars 750000) (dollars 0) (exemptionCount .*. (exemptionAmount ./. dollars 1))
 
-  -- Line 9: Ohio taxable nonbusiness income
+  -- IT 1040 line 5, the income tax base; line 6, taxable business income
+  -- (Schedule of Business Income line 15); line 7, nonbusiness income.
+  taxBase <-
+    keyOutput "L5" "oh_income_tax_base" "Ohio income tax base (IT 1040 line 5)" $
+      l4 `subtractNotBelowZero` l8
+  taxableBusiness <-
+    interior "TaxableBusiness" "taxable_business_income" $
+      minE (businessInAgi `subtractNotBelowZero` businessDeduction) taxBase
   l9 <-
     keyOutput "L9" "oh_taxable_nonbusiness_income" "Ohio taxable nonbusiness income" $
-      l7 `subtractNotBelowZero` l8
+      taxBase `subtractNotBelowZero` taxableBusiness
 
   -- Line 10: Ohio nonbusiness income tax (from tax rate schedule)
   -- Base tax of $342 applies to income above $26,050 (2025)
@@ -76,11 +84,11 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
           (dollars 2394.32 .+. ((l9 .-. dollars 100000) .*. bracketRateAt ohioBracketsTable2025 l9))
           (bracketTax "oh_brackets_2025" l9 .+. ohBaseTax)
 
-  -- Line 11: Business income tax (3% flat rate on business income)
-  let businessTaxRate = 0.03
+  -- Line 11: business income tax, 3% of taxable business income (IT 1040
+  -- line 8b)
   l11 <-
     interior "L11" "oh_business_tax" $
-      l5a .*. rate businessTaxRate
+      roundE (taxableBusiness .*. rate 0.03)
 
   -- Line 12: Total Ohio income tax
   l12 <-
@@ -89,15 +97,33 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
 
   exemptionCredit <-
     interior "ExemptionCredit" "exemption_credit" $
-      ifNeg (l4 .-. l8 .-. dollars 30000) (exemptionCount .*. rate 20) (dollars 0)
+      ifNeg (magi .-. l8 .-. dollars 30000) (exemptionCount .*. rate 20) (dollars 0)
+  -- Schedule of Credits line 4: $50 per return for a filer 65 or older (either
+  -- spouse on a joint return) with MAGI less exemptions under $100,000
+  -- (instructions p.28, R.C. 5747.055(F)). Line 4 is among lines 2 through 8,
+  -- so it also reduces the joint filing credit's base.
+  filer65 <- keyInput "Filer65" "filer_65_or_older" "Filer 65 or older"
+  spouse65 <- keyInput "Spouse65" "spouse_65_or_older" "Spouse 65 or older (joint return)"
+  let fifty = dollars 50
+      anyoneAged =
+        byStatusE $
+          byStatus
+            (ifPos filer65 fifty (dollars 0))
+            (ifPos filer65 fifty (ifPos spouse65 fifty (dollars 0)))
+            (ifPos filer65 fifty (dollars 0))
+            (ifPos filer65 fifty (dollars 0))
+            (ifPos filer65 fifty (dollars 0))
+  seniorCredit <-
+    interior "SeniorCredit" "age_65_credit" $
+      ifNeg (magi .-. l8 .-. dollars 100000) anyoneAged (dollars 0)
   filerQualifyingIncome <- keyInput "FilerQualifyingIncome" "filer_qualifying_income" "Filer Ohio joint-credit qualifying income"
   spouseQualifyingIncome <- keyInput "SpouseQualifyingIncome" "spouse_qualifying_income" "Spouse Ohio joint-credit qualifying income"
   priorJointCredits <- keyInput "PreJointCredits" "pre_joint_credits" "Other Schedule of Credits lines 2 through 8"
-  let jointCreditBase = l12 `subtractNotBelowZero` (exemptionCredit .+. roundE priorJointCredits)
+  let jointCreditBase = l12 `subtractNotBelowZero` sumOf [exemptionCredit, seniorCredit, roundE priorJointCredits]
       jointCreditRate =
-        ifPos (l4 .-. l8 .-. dollars 75000) (rate 0.05) $
-          ifPos (l4 .-. l8 .-. dollars 50000) (rate 0.10) $
-            ifPos (l4 .-. l8 .-. dollars 25000) (rate 0.15) (rate 0.20)
+        ifPos (magi .-. l8 .-. dollars 75000) (rate 0.05) $
+          ifPos (magi .-. l8 .-. dollars 50000) (rate 0.10) $
+            ifPos (magi .-. l8 .-. dollars 25000) (rate 0.15) (rate 0.20)
       jointCredit = minE (dollars 650) (roundE (jointCreditBase .*. jointCreditRate))
       eligibleJointCredit =
         ifGte (roundE filerQualifyingIncome) (dollars 500) $
@@ -105,7 +131,7 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
   l13 <-
     keyOutput "L13" "joint_filing_credit" "Joint filing credit" $
       byStatusE $
-        byStatus (dollars 0) (ifNeg (l4 .-. dollars 750000) (eligibleJointCredit (dollars 0)) (dollars 0)) (dollars 0) (dollars 0) (dollars 0)
+        byStatus (dollars 0) (ifNeg (magi .-. dollars 750000) (eligibleJointCredit (dollars 0)) (dollars 0)) (dollars 0) (dollars 0) (dollars 0)
 
   -- Line 14: Lump sum retirement credit (from Schedule of Credits)
   l14 <- keyInput "L14" "lump_sum_retirement_credit" "Lump sum retirement credit"
@@ -131,7 +157,7 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
   -- Line 21: Total credits
   l21 <-
     interior "L21" "total_credits" $
-      sumOf [exemptionCredit, roundE priorJointCredits, l13, roundE l14, roundE l15, roundE l16, roundE l17, roundE l18, roundE l19, roundE l20]
+      sumOf [exemptionCredit, seniorCredit, roundE priorJointCredits, l13, roundE l14, roundE l15, roundE l16, roundE l17, roundE l18, roundE l19, roundE l20]
 
   -- Line 22: Tax after credits
   l22 <-
@@ -187,6 +213,7 @@ ohIT1040_2025 = form "oh_it1040" 2025 $ do
 
   outputs
     [ "L9BracketRate",
+      "L5",
       "L1",
       "L4",
       "L8",
