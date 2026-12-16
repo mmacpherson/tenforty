@@ -107,6 +107,12 @@ OTHER_BUSINESS_INCOME = (
     "and business capital gains. Required, explicit 0 allowed, with nonzero "
     "rental_income; otherwise 0 when absent."
 )
+OH_RENTAL_REQUIREMENT_INPUT = "rental_income"
+OH_RENTAL_REQUIREMENT = (
+    "Nonzero rental_income requires state_facts.OH(other_business_income=...), "
+    "explicit 0 allowed: rent is Ohio business income only when renting is a "
+    "trade or business (2025 IT 1040 booklet p. 11)."
+)
 OH_BUSINESS_INCOME_SOURCE = (
     "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet "
     "pp. 11-12, 26-27, 2024 and 2025"
@@ -351,8 +357,7 @@ _DESCRIPTORS: tuple[FactDescriptor, ...] = (
         required_when=(
             RequiredCondition(
                 "state.oh.rental_business_income",
-                "Nonzero rental_income requires it: rent is business income only "
-                "when renting is a trade or business.",
+                OH_RENTAL_REQUIREMENT,
                 "graph",
                 False,
             ),

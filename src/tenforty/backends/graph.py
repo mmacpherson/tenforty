@@ -413,15 +413,12 @@ def _require_eic_facts(tax_input: TaxReturnInput) -> None:
 def _require_ohio_business_income(tax_input: TaxReturnInput) -> None:
     if (
         tax_input.state != OTSState.OH
-        or not tax_input.rental_income
+        or not getattr(tax_input, _facts.OH_RENTAL_REQUIREMENT_INPUT)
         or "other_business_income" in tax_input._state_facts
     ):
         return
     raise UnsupportedInputError(
-        "OH returns with rental_income need "
-        "state_facts.OH(other_business_income=...), explicit 0 allowed: rent "
-        "is Ohio business income only when renting is a trade or business "
-        "(2025 IT 1040 booklet p. 11).",
+        _facts.OH_RENTAL_REQUIREMENT,
         code="required_fact",
         identifier="state_facts.OH.other_business_income",
     )

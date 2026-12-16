@@ -1971,7 +1971,7 @@
         "2024": [
           {
             "field": "state_facts.OH.other_business_income",
-            "description": "Ohio returns with rental income need to know whether renting is a trade or business.",
+            "description": "Nonzero rental_income requires state_facts.OH(other_business_income=...), explicit 0 allowed: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
             "unless_standard": false,
             "inputs": ["rental_income"]
           }
@@ -1979,7 +1979,7 @@
         "2025": [
           {
             "field": "state_facts.OH.other_business_income",
-            "description": "Ohio returns with rental income need to know whether renting is a trade or business.",
+            "description": "Nonzero rental_income requires state_facts.OH(other_business_income=...), explicit 0 allowed: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
             "unless_standard": false,
             "inputs": ["rental_income"]
           }

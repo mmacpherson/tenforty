@@ -259,40 +259,36 @@ def test_late_row_missing_required_fact_refuses_the_whole_batch(engine_calls):
     assert engine_calls == []
 
 
-@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.requires_ots
-def test_ots_routed_oh_mfj_needs_no_fact(backend):
-    """The OTS path has no graph requirement."""
-    args = _oh(backend=backend)
-    assert evaluate_return(**args).state_total_tax > 0
+def test_ots_routed_oh_mfj_needs_no_fact():
+    """The OTS path has no graph requirement, and the default takes it."""
+    args = _oh()
+    del args["backend"], args["allow_unvalidated"]
+    assert evaluate_return(**args) == evaluate_return(**(args | {"backend": "ots"}))
 
 
-@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.parametrize("value", [True, False])
 @pytest.mark.without_ots
-def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(
-    engine_calls, backend, value
-):
+def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(engine_calls, value):
     """OTS cannot honour the OH fact: capability error, no fallback to graph."""
     with pytest.raises(UnsupportedInputError, match="never change which backend"):
         evaluate_return(
-            **_oh(backend=backend),
+            **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
     assert engine_calls == []
 
 
-@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.parametrize("value", [False, True])
 @pytest.mark.without_ots
-def test_ots_error_names_graph_for_both_computed_values(backend, value):
+def test_ots_error_names_graph_for_both_computed_values(value):
     """Graph computes both supplied values; OTS computes neither.
 
     OH is in graph scope, so the remedy needs no opt-in.
     """
     with pytest.raises(UnsupportedInputError) as refusal:
         evaluate_return(
-            **_oh(backend=backend),
+            **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
     assert "backend='graph' does" in str(refusal.value)

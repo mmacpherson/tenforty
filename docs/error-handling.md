@@ -84,7 +84,6 @@ applies the same selection.
 fixtures support it. For 2024 and 2025 that is currently:
 
 - Illinois, Maine, North Carolina, Ohio and Oregon, both years;
-- Maryland 2024;
 - Mississippi 2024 only: MS 2025 is out of scope until its line-17 tax rounds
   every half-dollar tie up (tenforty-s48h.77), and `"auto"` refuses it, since
   OTS has no Mississippi program;
@@ -105,8 +104,8 @@ Graph Ohio Married/Joint returns require the explicit `state_facts`
 joint-credit fact, which has no default, and Ohio returns with rental income
 require `state_facts.OH(other_business_income=...)`.
 
-Maryland 2025 remains outside auto scope because Form 502CG is pending
-(`tenforty-jusn`). When a [prepared state itemized amount](state-facts.md#prepared-state-itemized-deductions)
+Maryland is outside auto scope: its local income tax is not a public input
+(`tenforty-scvq`), and for 2025 Form 502CG is also pending (`tenforty-jusn`). When a [prepared state itemized amount](state-facts.md#prepared-state-itemized-deductions)
 is required, omission raises `UnsupportedInputError`. NC married-filing-separately
 graph returns raise `UnsupportedReturnError` because the spouse election and
 eligibility inputs are unavailable (`tenforty-nbkr`).

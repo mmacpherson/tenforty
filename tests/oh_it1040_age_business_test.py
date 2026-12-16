@@ -101,21 +101,17 @@ def test_senior_citizen_credit(year, status, wages, filer, spouse, base, tax):
 
 @pytest.mark.parametrize("year,status,wages,profit,agi,base,tax", BUSINESS_CASES)
 def test_business_income_deduction(year, status, wages, profit, agi, base, tax):
-    """Schedule C profit is deducted up to the limit and taxed at 3% above it.
-
-    Whole-dollar half-SE-tax rounding before Schedule SE line 12 is added may
-    move AGI and the base by $1 on the large-profit cases; tax does not move.
-    """
+    """Schedule C profit is deducted up to the limit and taxed at 3% above it."""
     result = _oh(year, status, w2_income=wages, self_employment_income=profit)
     if status == "Married/Joint":
         # A joint return does not say whose wages w2_income is, so Schedule SE
         # line 8a stays zero (TaxReturnInput.schedule_se_ss_wages) and half the
         # SE tax is 1,860 (12.4% x 30,000 / 2) above the record's one-earner
-        # figure. Line 6 stays 50,000, so the tax is unchanged.
+        # figure (tenforty-bga3). Line 6 stays 50,000, so the tax is unchanged.
         agi -= 1_860
         base -= 1_860
-    assert result.state_adjusted_gross_income == pytest.approx(agi, abs=1)
-    assert result.state_taxable_income == pytest.approx(base, abs=1)
+    assert result.state_adjusted_gross_income == agi
+    assert result.state_taxable_income == base
     assert result.state_total_tax == tax
 
 
