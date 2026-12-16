@@ -24,7 +24,7 @@ student exemptions.
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.NJ(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | New Jersey taxes interest from other states' bonds (line 16a), not from New Jersey's or federal bonds (line 16b). The federal amount does not say which paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
-| `state_facts.NJ(taxable_other_income=...)` | `schedule_1_income` is nonzero | Some federal other income is not New Jersey income (unemployment compensation from the state), and the aggregate does not say how much. Give the New Jersey-taxable part; 0 is allowed. It is added to line 26. |
+| `state_facts.NJ(taxable_other_income=...)` | `schedule_1_income` is nonzero | Some federal other income is not New Jersey income (unemployment compensation from the state), and the aggregate does not say how much. Give the New Jersey-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income`. It is added to line 26. |
 | `state_facts.NJ(property_tax_deduction=..., medical_expense_deduction=...)` | Any federal itemized expense is present (`state_and_local_taxes`, `itemized_deductions` or `federal_itemized`), under any federal election | New Jersey has no itemized deduction. Its own deductions are line 41 (Worksheet H) and line 31 (Worksheet F), which the federal amounts cannot give. 0 is allowed. |
 
 Optional facts:
@@ -65,8 +65,9 @@ Line 31 is not reported: absent `medical_expense_deduction`, it is a silent 0.
 
 - Refused: a nonzero `state_adjustment`; `tax_exempt_interest` without
   `taxable_exempt_interest`; `schedule_1_income` without
-  `taxable_other_income`; `property_tax_deduction` above $15,000; negative
-  facts.
+  `taxable_other_income`; `taxable_other_income` above a positive
+  `schedule_1_income`, or nonzero when it is not positive;
+  `property_tax_deduction` above $15,000; negative facts.
 - Not read for New Jersey: `qualified_dividends` (already in
   `ordinary_dividends`), the itemized amounts (beyond requiring the two facts
   above), the federal tips, overtime and vehicle-loan deductions (tips and
@@ -108,28 +109,28 @@ The tests: `tests/ots_nj_gains_business_test.py` and
 
 ## Decisions
 
-1. **Line 15 is W-2 box 16 when given** (PR #532 review, 2026-12-16).
+1. **Line 15 is W-2 box 16 when given** (review decision, 2026-12-16).
    Instructions, Line 15 (p. 8 for 2024, p. 9 for 2025): "Take the amount from
    box 16 of your W-2"; contributions to retirement plans other than 401(k)
    plans are included in state wages. Without the fact, box 1 is used and
    reported.
-2. **Federal gains are used as given, reported** (2026-12-16). Instructions,
+2. **Federal gains are used as given, reported** (review decision, 2026-12-16). Instructions,
    Reporting Losses (p. 7): "No carryback or carryover of losses is allowed";
    Schedule NJ-DOP (p. 12).
 3. **The other-state part of tax-exempt interest is a required fact**
-   (2026-12-16). Instructions, Lines 16a and 16b, and Exempt Income.
+   (review decision, 2026-12-16). Instructions, Lines 16a and 16b, and Exempt Income.
 4. **The NJ-taxable part of Schedule 1 other income is a required fact, on
-   line 26** (2026-12-16). Instructions, Exempt Income (unemployment) and Line
+   line 26** (review decision, 2026-12-16). Instructions, Exempt Income (unemployment) and Line
    26 (prizes, other income). Gambling winnings belong on line 24 and alimony
    on line 25, but lines 15 to 26 enter line 27 alike, so line 26 gives the
    same tax.
-5. **Line 41 above $15,000 is refused** (2026-12-16). Worksheet H line 2.
-6. **Line 41 defaults to 0, reported** (graph admission, 2026-12-16,
+5. **Line 41 above $15,000 is refused** (review decision, 2026-12-16). Worksheet H line 2.
+6. **Line 41 defaults to 0, reported** (review decision, 2026-12-16,
    tenforty-b72.38). Owners and tenants who deduct and filers who take the
    credit are both common (instructions, lines 40a to 41).
-7. **Line 31 defaults to 0, silently** (2026-12-16). It is required whenever a
+7. **Line 31 defaults to 0, silently** (review decision, 2026-12-16). It is required whenever a
    federal itemized expense is present.
-8. **Rate-schedule tax keeps cents** (2026-12-16). Instructions p. 4,
+8. **Rate-schedule tax keeps cents** (review decision, 2026-12-16). Instructions p. 4,
    "Rounding": whole dollars are optional.
 
 Evidence: docs/validation/derivations/nj-gains-business-2023-2025.md,

@@ -50,7 +50,7 @@ gives `()`.
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
 | `NJ` | `property_tax_deduction`, `medical_expense_deduction` | All statuses, 2024–2025 | Optional prepared NJ-1040 lines 41 and 31; **both required** when federal itemized expenses are present; line 41 at most $15,000 | Not taken |
 | `NJ` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added to NJ-1040 line 16a, the rest is line 16b; at most `tax_exempt_interest` | Not taken |
-| `NJ` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the NJ-taxable part (unemployment is exempt), added to NJ-1040 line 26 | Not taken |
+| `NJ` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the NJ-taxable part (unemployment is exempt), added to NJ-1040 line 26; at most a positive `schedule_1_income` | Not taken |
 | `NJ` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on NJ-1040 line 15; absent with wages, reported as `nj.nj_1040.line_15.federal_wages` | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 

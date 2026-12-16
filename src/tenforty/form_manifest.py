@@ -21,8 +21,8 @@ _CONDITIONAL_FACT_CONCEPTS = {
         "federal-itemized",
         "state-and-local-taxes",
     },
-    "state.schedule_1_income": {"other-schedule-1-income"},
-    "state.tax_exempt_interest": {"tax-exempt-interest"},
+    "state.schedule_1_income.federal_amount": {"other-schedule-1-income"},
+    "state.tax_exempt_interest.federal_amount": {"tax-exempt-interest"},
 }
 
 

@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "fca423af420cf00f417b9f19329c8725f80ea6c6247a0d0c0c2486c79fd10355",
+    "manifest_sha256": "7fcbd21938c7d02d07e14deca7aa58665065c2e3cfd59943b496c5083415eb91",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -404,7 +404,7 @@ DECLARATIONS_BY_YEAR = {
                   "tax-exempt-interest"
                 ],
                 "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
-                "id": "state.tax_exempt_interest",
+                "id": "state.tax_exempt_interest.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -417,7 +417,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. At most a positive schedule_1_income, and 0 when it is not positive. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
             "field": "taxable_other_income",
             "kind": "state",
             "node": "nj_1040_L26TaxableOther_taxable_other_income",
@@ -450,7 +450,7 @@ DECLARATIONS_BY_YEAR = {
                   "other-schedule-1-income"
                 ],
                 "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
-                "id": "state.schedule_1_income",
+                "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -563,7 +563,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "8261485b34d01e17a23bf584b64eba94dc6265fcaf86e63a7b5246c2b648de76",
+    "manifest_sha256": "386a1c4e9cf87c9762136b51ab78b25dc24594935fa91987d0a4c42bbf2f1d60",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -959,7 +959,7 @@ DECLARATIONS_BY_YEAR = {
                   "tax-exempt-interest"
                 ],
                 "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
-                "id": "state.tax_exempt_interest",
+                "id": "state.tax_exempt_interest.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -972,7 +972,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. At most a positive schedule_1_income, and 0 when it is not positive. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
             "field": "taxable_other_income",
             "kind": "state",
             "node": "nj_1040_L26TaxableOther_taxable_other_income",
@@ -1005,7 +1005,7 @@ DECLARATIONS_BY_YEAR = {
                   "other-schedule-1-income"
                 ],
                 "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
-                "id": "state.schedule_1_income",
+                "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
             ],

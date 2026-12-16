@@ -850,7 +850,7 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         NJ_FEDERAL_WAGES_ID,
         "transition",
         "state_facts.NJ.state_wages",
-        "Coordinator, 2026-12-16 (PR #532): federal box 1 wages leave out "
+        "Review decision, 2026-12-16: federal box 1 wages leave out "
         "NJ-taxable retirement contributions other than 401(k) and cafeteria "
         "plan amounts; reported on OTS and graph NJ returns with wages while "
         "W-2 box 16 (state_wages) is not supplied.",
@@ -860,13 +860,13 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "baseline",
         "state_facts.NJ.state_wages",
         f"w2_income (box 1) when absent, reported as {NJ_FEDERAL_WAGES_ID} on a "
-        "return with wages (coordinator, 2026-12-16).",
+        "return with wages (review decision, 2026-12-16).",
     ),
     DefaultDecision(
         NJ_FEDERAL_GAINS_ID,
         "transition",
         None,
-        "Coordinator, 2026-12-16 (PR #532): the federal gains are used as "
+        "Review decision, 2026-12-16: the federal gains are used as "
         "given, though New Jersey allows no capital loss carryover; reported on "
         "OTS and graph NJ returns with a nonzero gain or loss until Schedule "
         "NJ-DOP inputs exist.",

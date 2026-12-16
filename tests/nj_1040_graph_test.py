@@ -236,6 +236,25 @@ def test_taxable_exempt_interest_cannot_exceed_the_federal_amount(year):
 
 @pytest.mark.parametrize("year", YEARS)
 @pytest.mark.parametrize(
+    ("schedule_1_income", "taxable"),
+    [(1_000, 1_000.01), (-1_000, 1)],
+    ids=["above", "not-positive"],
+)
+def test_taxable_other_income_cannot_exceed_a_positive_federal_amount(
+    year, schedule_1_income, taxable
+):
+    """The NJ-taxable part is part of a positive schedule_1_income."""
+    with pytest.raises(UnsupportedInputError, match="cannot exceed"):
+        _graph(
+            year,
+            w2_income=60_000,
+            schedule_1_income=schedule_1_income,
+            state_facts=state_facts.NJ(taxable_other_income=taxable),
+        )
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
     "facts",
     [
         {"state_wages": -1},
