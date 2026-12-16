@@ -178,10 +178,59 @@ def test_pa_taxable_part_cannot_exceed_tax_exempt_interest(year):
 
 
 @pytest.mark.parametrize("year", YEARS)
-def test_schedule_1_other_income_is_refused(year):
+def test_schedule_1_other_income_requires_the_pa_taxable_part(year):
     """The aggregate does not identify its PA class or taxability."""
-    with pytest.raises(UnsupportedInputError, match="classifies Schedule 1"):
+    with pytest.raises(UnsupportedInputError) as raised:
         _graph(year, w2_income=60_000, schedule_1_income=1_000)
+    assert raised.value.code == "required_fact"
+    assert raised.value.identifier == "state_facts.PA.taxable_other_income"
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    ("other", "taxable"), [(1_000, 1_000), (1_000, 0), (-2_000, 0)]
+)
+def test_pa_taxable_other_income_is_taxed_once(year, other, taxable):
+    """Line 9 is 60,000 plus the PA-taxable part, whatever its class."""
+    result = _graph(
+        year,
+        w2_income=60_000,
+        schedule_1_income=other,
+        state_facts=PA(taxable_other_income=taxable),
+    )
+    assert result.state_taxable_income == 60_000 + taxable
+    assert result.state_total_tax == _rule_tax(60_000 + taxable)
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(("other", "taxable"), [(1_000, 1_001), (-1_000, 1)])
+def test_pa_taxable_other_income_cannot_exceed_schedule_1_income(year, other, taxable):
+    """The PA-taxable part is part of a positive federal amount."""
+    with pytest.raises(UnsupportedInputError, match="cannot exceed"):
+        _graph(
+            year,
+            w2_income=60_000,
+            schedule_1_income=other,
+            state_facts=PA(taxable_other_income=taxable),
+        )
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_nontaxable_other_income_is_eligibility_income(year):
+    """Schedule SP counts nontaxable income such as alimony.
+
+    Single, wages 6,000, alimony 2,000 (not PA-taxable): line 12 = 6,000 x
+    3.07% = 184.20 -> 184; eligibility income 8,000; Table 1, no children,
+    "does not exceed $8,000" -> 40% (PA-40 SP IN, Eligibility Income Table 1);
+    184 x 0.4 = 73.60 -> 74; tax 184 - 74 = 110.
+    """
+    result = _graph(
+        year,
+        w2_income=6_000,
+        schedule_1_income=2_000,
+        state_facts=PA(taxable_other_income=0),
+    )
+    assert result.state_total_tax == 110
 
 
 @pytest.mark.parametrize("year", YEARS)
@@ -355,26 +404,47 @@ def test_spouse_income_is_not_required_where_it_cannot_matter(
     assert MARRIED_TABLE not in [record.id for record in result.assumptions]
 
 
+# (status, box 1, box 16) -> line 12 less line 21.
 DEFERRAL_CASES = {
-    "K": ("Single", 50_000, 5_000, 1_689),
-    "L": ("Married/Joint", 90_000, 6_000, 2_947),
-    "M": ("Single", 6_000, 1_000, 43),
+    "K": ("Single", 50_000, 55_000, 1_689),
+    "L": ("Married/Joint", 90_000, 96_000, 2_947),
+    "M": ("Single", 6_000, 7_000, 43),
 }
 
 
 @pytest.mark.parametrize("year", YEARS)
 @pytest.mark.parametrize("label", DEFERRAL_CASES)
-def test_elective_deferrals_are_pa_compensation(label, year):
-    """pa-mfs-deferrals-2024-2025.md K-M: box 1 plus deferrals is line 1a."""
-    filing_status, wages, deferrals, net = DEFERRAL_CASES[label]
+def test_box_16_state_wages_replace_box_1(label, year):
+    """pa-mfs-deferrals-2024-2025.md K-M: box 16 is line 1a."""
+    filing_status, box_1, box_16, net = DEFERRAL_CASES[label]
     result = _graph(
         year,
         filing_status,
-        w2_income=wages,
-        state_facts=PA(compensation_not_in_w2_income=deferrals),
+        w2_income=box_1,
+        state_facts=PA(state_wages=box_16),
     )
     assert result.state_total_tax == net
     assert FEDERAL_WAGES not in [record.id for record in result.assumptions]
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_box_16_already_holds_the_option_spread(year):
+    """pa-sp-tei-iso-2024-2025.md B: line 1a 60,000, tax 1,842, counted once."""
+    result = _graph(
+        year,
+        w2_income=50_000,
+        incentive_stock_option_gains=10_000,
+        state_facts=PA(state_wages=60_000),
+    )
+    assert result.state_total_tax == 1_842
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_zero_box_16_is_zero_compensation(year):
+    """A supplied 0 is box 16, not an absent fact: line 1a is 0."""
+    result = _graph(year, w2_income=50_000, state_facts=PA(state_wages=0))
+    assert result.state_taxable_income == 0
+    assert result.state_total_tax == 0
 
 
 @pytest.mark.parametrize("backend", ["graph", "ots"])

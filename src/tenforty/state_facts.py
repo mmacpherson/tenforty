@@ -521,18 +521,15 @@ PA_FEDERAL_WAGES_ID = "pa.pa_40.line_1a.federal_wages"
 _PA_FEDERAL_WAGES_TEXT = (
     "PA-40 line 1a compensation is taken as w2_income, federal W-2 box 1. "
     "Pennsylvania also taxes employee elective deferrals to 401(k), 403(b) and "
-    "similar plans, which box 1 leaves out (PA Personal Income Tax Guide, Gross "
-    "Compensation; W-2 box 16 usually shows PA compensation). With such "
-    "deferrals, PA tax is understated. "
+    "similar plans, which box 1 leaves out; W-2 box 16 usually shows PA "
+    "compensation (PA-40 IN, Line 1a). With such deferrals, PA tax is "
+    "understated. "
 )
 _PA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
-    "graph": (
-        "Pass state_facts.PA(compensation_not_in_w2_income=...) with the "
-        "PA-taxable amount, or 0."
-    ),
+    "graph": "Pass state_facts.PA(state_wages=...) with W-2 box 16.",
     "ots": (
-        "OTS cannot take that amount; backend='graph' takes it as "
-        "state_facts.PA(compensation_not_in_w2_income=...)."
+        "OTS cannot take box 16; backend='graph' takes it as "
+        "state_facts.PA(state_wages=...)."
     ),
 }
 PA_FEDERAL_GAINS_ID = "pa.pa_40.line_5.federal_gains"
@@ -561,7 +558,7 @@ def pa_line_assumptions(
 
     Wages and gains apply on OTS and the graph alike: both enter w2_income on
     PA-40 line 1a and the federal gains on line 5. The graph reports the wage
-    reading only while state_facts.PA.compensation_not_in_w2_income is absent.
+    reading only while state_facts.PA.state_wages is absent.
     The married-table reading is the graph's, on a Married/Sep return that
     supplies spouse_eligibility_income, which the graph requires exactly where
     the filer's own income allows forgiveness, without separated_from_spouse.
@@ -570,13 +567,13 @@ def pa_line_assumptions(
         return ()
     records = []
     if inputs.get("w2_income") and (
-        row.engine == "ots" or supplied.get("compensation_not_in_w2_income") is None
+        row.engine == "ots" or supplied.get("state_wages") is None
     ):
         records.append(
             Assumption(
                 id=PA_FEDERAL_WAGES_ID,
                 state="PA",
-                input_path="state_facts.PA.compensation_not_in_w2_income",
+                input_path="state_facts.PA.state_wages",
                 value="w2_box_1",
                 text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_REMEDY[row.engine],
             )
@@ -828,17 +825,17 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
     DefaultDecision(
         PA_FEDERAL_WAGES_ID,
         "transition",
-        "state_facts.PA.compensation_not_in_w2_income",
+        "state_facts.PA.state_wages",
         "Mike, 2026-12-16 (PR #528): federal box 1 wages leave out PA-taxable "
         "elective deferrals; reported on OTS and graph PA returns with wages "
-        "while the PA amount is not supplied.",
+        "while W-2 box 16 (state_wages) is not supplied.",
     ),
     DefaultDecision(
-        "state_facts.PA.compensation_not_in_w2_income",
+        "state_facts.PA.state_wages",
         "baseline",
-        "state_facts.PA.compensation_not_in_w2_income",
-        f"Zero when absent, reported as {PA_FEDERAL_WAGES_ID} on a return with "
-        "wages (Mike, 2026-12-16).",
+        "state_facts.PA.state_wages",
+        f"w2_income (box 1) when absent, reported as {PA_FEDERAL_WAGES_ID} on a "
+        "return with wages (Mike and the coordinator, 2026-12-16).",
     ),
     DefaultDecision(
         PA_FEDERAL_GAINS_ID,

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "a169b941480648448845b84c74c6b609f58841c5b5bdce4b226c26e58d4fed90",
-        "manifest_sha256": "f0e773ce64ffd91d3c564d3bfe95e74b07068a8cd54201bfeaccdeea715df8f3"
+        "sha256": "1a882f241f326f73a5f199334ba60be7c0bd990f64c459e7341392e16d4bc05d",
+        "manifest_sha256": "16c42b0bee7364ff09ffc9c68f5b2226aff4da98dc9acef72c03402d198f63a5"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "89184428cf3a2bafbee4d98723a1308a053f1bcf8dbd0126c8e83f2ed5dee7a2",
-        "manifest_sha256": "16662f100635a017f3b564d357537c0a5b45af2f4a59790b5cc93ec7a42db125"
+        "sha256": "660a7c6f9e0be93a7562c644c2c6cf2598994f9e41ba3cc8259879d9ec09a0c4",
+        "manifest_sha256": "ee583b0e562e6d254c243cd105526d10e78fd0228426fdec2bf576eaab7a0d42"
       }
     }
   },
@@ -2122,8 +2122,8 @@
         }
       },
       "unsupported_inputs": {
-        "2024": ["schedule_1_income"],
-        "2025": ["schedule_1_income"]
+        "2024": [],
+        "2025": []
       },
       "refused_statuses": {
         "2024": {
@@ -2148,6 +2148,12 @@
             "inputs": []
           },
           {
+            "field": "state_facts.PA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.PA.spouse_eligibility_income",
             "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
             "unless_standard": false,
@@ -2162,6 +2168,12 @@
             "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
             "unless_standard": false,
             "inputs": []
+          },
+          {
+            "field": "state_facts.PA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
           },
           {
             "field": "state_facts.PA.spouse_eligibility_income",

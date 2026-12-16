@@ -23,9 +23,13 @@ taxableExemptInterestDescription :: Text
 taxableExemptInterestDescription =
   "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest, and exempt-interest dividends, from obligations of other states and their subdivisions. Interest and dividends from direct obligations of Pennsylvania, its political subdivisions and the U.S. government are PA-exempt (PA-40 IN, PA Schedules A and B). PA puts the interest on PA-40 line 2 (Schedule A) and the exempt-interest dividends on line 3 (Schedule B line 7); this graph adds the whole PA-taxable part to line 2 and does not separate the two. Lines 2 and 3 are taxed alike, so the tax and line 9 are unchanged; only the line 2 and line 3 amounts differ from the form when the part includes dividends. The rest is nontaxable income counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest."
 
-compensationNotInWagesDescription :: Text
-compensationNotInWagesDescription =
-  "PA-taxable compensation that w2_income (federal W-2 box 1) leaves out, added to PA-40 line 1a: chiefly employee elective deferrals to 401(k), 403(b) and similar plans, which Pennsylvania taxes when they are paid in (PA Personal Income Tax Guide, Gross Compensation; W-2 box 16 usually shows PA compensation). Optional; when it is absent and w2_income is nonzero, the return reports pa.pa_40.line_1a.federal_wages. Nonnegative."
+stateWagesDescription :: Text
+stateWagesDescription =
+  "Total Pennsylvania compensation from W-2 box 16 (state wages), all W-2s added; nonnegative. When given it replaces w2_income (box 1) on PA-40 line 1a: box 16 usually shows PA compensation, which includes employee elective deferrals to 401(k), 403(b) and similar plans that box 1 leaves out (PA-40 IN, Line 1a: such contributions \"are PA-taxable compensation\"). It also includes the spread on incentive stock options exercised in the year, which the employer must report as PA compensation (PA Personal Income Tax Guide, Gross Compensation: stock options \"are subject to withholding and reporting in the year that they are exercised\"), so incentive_stock_option_gains is not added again; if an employer left the spread out of box 16, include it here. Absent, line 1a is w2_income plus incentive_stock_option_gains and a return with wages reports pa.pa_40.line_1a.federal_wages."
+
+taxableOtherIncomeDescription :: Text
+taxableOtherIncomeDescription =
+  "The part of schedule_1_income (federal Schedule 1 other income) that Pennsylvania taxes, nonnegative, at most schedule_1_income; 0 is allowed. PA classifies such income by source: compensation goes on PA-40 line 1a, gambling and lottery winnings on line 8, and some (alimony, for one) is not PA-taxable but counts in Schedule SP eligibility income (PA-40 IN, lines 1a and 8; PA-40 SP IN). This graph adds the PA-taxable part to line 8: with the public inputs (no line 1b expenses, no other line 8 amount) every placement gives the same line 9 and tax, and line 8 is never reduced by a loss in another class. The nontaxable rest of a positive schedule_1_income is added to Schedule SP eligibility income. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how PA classifies it."
 
 spouseEligibilityDescription :: Text
 spouseEligibilityDescription =
@@ -46,20 +50,22 @@ pa40 year = form "pa_40" year $ do
   w2 <- fact DollarsUnit "L1a" "gross_compensation" "wages" "Gross compensation from W-2"
   -- PA Personal Income Tax Guide, Gross Compensation: incentive stock options
   -- are PA compensation at exercise; federal Form W-2 box 1 excludes them.
-  deferrals <- stateFact DollarsUnit "L1aNotInWages" "compensation_not_in_w2_income" compensationNotInWagesDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
-  declare (NonnegativePublicAmount "compensation_not_in_w2_income")
+  stateWages <- stateFact DollarsUnit "L1aStateWages" "state_wages" stateWagesDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
+  declare (NonnegativePublicAmount "state_wages")
+  stateWagesGiven <- rawFactWithPolicies BoolUnit "L1aStateWagesGiven" "state_wages_given" [(status, ZeroIfAbsent) | status <- allFilingStatuses] "Set when state_facts.PA.state_wages is supplied"
+  declare (FactPresence "state_wages" "L1aStateWagesGiven")
   options <- fact DollarsUnit "L1aStockOptions" "incentive_stock_options" "incentive-stock-option-gain" "Incentive stock option spread at exercise, PA compensation"
   _ <- interior "L1aStockOptionsRounded" "incentive_stock_options_rounded" (roundE options)
   l1b <- rawFact DollarsUnit "L1b" "unreimbursed_expenses" "Unreimbursed employee business expenses"
   l1c <-
     keyOutput "L1c" "net_compensation" "Net compensation" $
-      roundE (sumOf [w2, deferrals, options]) `subtractNotBelowZero` roundE l1b
+      roundE (ifTrue stateWagesGiven stateWages (w2 .+. options)) `subtractNotBelowZero` roundE l1b
 
   interest <- fact DollarsUnit "L2Federal" "federal_taxable_interest" "taxable-interest" "Federally taxable interest"
   exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
   taxableExempt <- stateFact DollarsUnit "L2TaxableExempt" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
   declare (NonnegativePublicAmount "taxable_exempt_interest")
-  declare (RequiredWhen "taxable_exempt_interest" "state.pa.tax_exempt_interest" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.")
   exemptRounded <- interior "TaxExemptInterestRounded" "tax_exempt_interest_rounded" (roundE exemptInterest)
   taxableExemptRounded <- interior "L2TaxableExemptRounded" "taxable_exempt_interest_rounded" (roundE taxableExempt)
   l2 <- keyOutput "L2" "interest_income" "Interest income" (roundE interest .+. minE taxableExemptRounded exemptRounded)
@@ -72,13 +78,21 @@ pa40 year = form "pa_40" year $ do
   l5 <- keyOutput "L5" "property_gain" "Net gain or loss from disposition of property" (roundE (shortTerm .+. longTerm))
   l6 <- fact DollarsUnit "L6" "rental_income" "rental-income" "Net income or loss from rents, royalties, patents, copyrights"
   l7 <- rawFact DollarsUnit "L7" "estate_trust_income" "Estate or trust income"
-  l8 <- rawFact DollarsUnit "L8" "gambling_winnings" "Gambling and lottery winnings"
+  l8Winnings <- rawFact DollarsUnit "L8" "gambling_winnings" "Gambling and lottery winnings"
+  otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
+  taxableOther <- stateFact DollarsUnit "L8TaxableOther" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income" ["other-schedule-1-income"] False "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.")
+  otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)
+  otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
+  taxableOtherRounded <- interior "L8TaxableOtherRounded" "taxable_other_income_rounded" (roundE taxableOther)
+  let l8 = roundE l8Winnings .+. taxableOtherRounded
 
   -- PA-40 line 9: add only the positive class amounts; a loss in one class
   -- never reduces another (PA-40 IN pp. 15 and 20).
   l9 <-
     keyOutput "L9" "total_pa_taxable_income" "Total PA taxable income" $
-      sumOf [max0 l1c, max0 l2, max0 (roundE l3), max0 (roundE l4), max0 l5, max0 (roundE l6), max0 (roundE l7), max0 (roundE l8)]
+      sumOf [max0 l1c, max0 l2, max0 (roundE l3), max0 (roundE l4), max0 l5, max0 (roundE l6), max0 (roundE l7), max0 l8]
   l10 <- rawFact DollarsUnit "L10" "other_deductions" "Other deductions from Schedule O"
   l11 <-
     keyOutput "L11" "adjusted_pa_taxable_income" "Adjusted PA taxable income" $
@@ -102,7 +116,8 @@ pa40 year = form "pa_40" year $ do
   declare (NonnegativePublicAmount "spouse_eligibility_income")
   separated <- stateFact BoolUnit "SPSeparated" "separated_from_spouse" separatedDescription [(MarriedSeparate, ZeroIfAbsent)] False paSpSource
   let exemptNontaxable = max0 (exemptRounded .-. taxableExemptRounded)
-      ownEligibility = sumOf [l9, exemptNontaxable, roundE otherEligibility]
+      otherNontaxable = max0 (otherPositive .-. taxableOtherRounded)
+      ownEligibility = sumOf [l9, exemptNontaxable, otherNontaxable, roundE otherEligibility]
       separateSpouse = ifTrue separated (dollars 0) (roundE spouseEligibility)
   l20 <-
     keyOutput "L20" "eligibility_income" "Schedule SP line 11 total eligibility income" $
@@ -120,7 +135,7 @@ pa40 year = form "pa_40" year $ do
   _ <-
     interior "SPSpouseIncomeNeeded" "spouse_income_needed" $
       ifTrue separated (dollars 0) (ifGte (dollars 15250 .+. children .*. rate 9500) ownEligibility (dollars 1) (dollars 0))
-  declare (RequiredWhenLine "spouse_eligibility_income" "state.pa.spouse_eligibility_income" [MarriedSeparate] "SPSpouseIncomeNeeded" spouseIncomeNeededDescription)
+  declare (RequiredWhenLine "spouse_eligibility_income" "state.spouse_eligibility_income" [MarriedSeparate] "SPSpouseIncomeNeeded" spouseIncomeNeededDescription)
   let notExceeding step = ifGte (base .+. dollars (250 * step)) l20 (dollars 1) (dollars 0)
   tenths <- interior "SPForgivenessTenths" "forgiveness_tenths" (sumOf [notExceeding step | step <- [0 .. 9]])
   l22 <- rawFact DollarsUnit "L22" "resident_credit" "Resident credit"
@@ -156,6 +171,6 @@ pa40 year = form "pa_40" year $ do
   -- Tax after the Schedule SP Tax Forgiveness Credit (approved by Mike,
   -- 2026-12-16): line 12 less line 21, never below zero.
   publicOutput "state_total_tax" "PATax"
-  rejects "pa_other_income" ["other-schedule-1-income"] "PA classifies Schedule 1 other income by its source: some is compensation (PA-40 line 1a) or gambling and lottery winnings (line 8), some is not PA-taxable, and alimony is Schedule SP eligibility income. The aggregate does not identify the PA amount. Use the raw PA-40 lines for it."
+  requireThat (Require "pa_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L8TaxableOtherRounded") (IntegerLine "Schedule1IncomePositive")] "state_facts.PA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
   requireThat (Require "pa_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L2TaxableExemptRounded") (IntegerLine "TaxExemptInterestRounded")] "state_facts.PA.taxable_exempt_interest cannot exceed tax_exempt_interest.")
   requireThat (Require "pa_incentive_stock_options_nonnegative" allFilingStatuses [] [] [LessEqual (IntegerLiteral 0) (IntegerLine "L1aStockOptionsRounded")] "PA compensation from incentive stock options is the nonnegative spread at exercise; a negative incentive_stock_option_gains has no PA-40 meaning.")

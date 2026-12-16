@@ -73,6 +73,7 @@ formEntry form =
             StateFact field ->
               ["kind" .= ("state" :: Text), "field" .= field]
                 ++ ["nonnegative_public_amount" .= True | NonnegativePublicAmount field `elem` obligations]
+                ++ ["presence_node" .= node lid | FactPresence target lid <- obligations, target == field]
                 ++ [ "required_when" .= conditions
                    | let conditions =
                            [object ["id" .= ident, "concepts" .= cs, "unless_standard" .= unlessStandard, "description" .= message] | RequiredWhen target ident cs unlessStandard message <- obligations, target == field]

@@ -21,9 +21,10 @@ _CONDITIONAL_FACT_CONCEPTS = {
         "federal-itemized",
         "state-and-local-taxes",
     },
-    "state.pa.tax_exempt_interest": {"tax-exempt-interest"},
+    "state.schedule_1_income": {"other-schedule-1-income"},
+    "state.tax_exempt_interest": {"tax-exempt-interest"},
 }
-_LINE_CONDITIONAL_FACTS = frozenset({"state.pa.spouse_eligibility_income"})
+_LINE_CONDITIONAL_FACTS = frozenset({"state.spouse_eligibility_income"})
 
 
 def _validate_conditional_facts(manifest: dict) -> None:

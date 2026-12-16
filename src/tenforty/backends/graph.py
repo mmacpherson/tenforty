@@ -383,6 +383,8 @@ def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
         node = fact["node"]
         require_writable_node(form, node, value, validate_discrete=True)
         values[node] = float(value)
+        if "presence_node" in fact:
+            values[fact["presence_node"]] = 1.0
     return values
 
 

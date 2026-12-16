@@ -21,14 +21,16 @@ of dependent children (line 19b).
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.PA(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | PA taxes interest and exempt-interest dividends from other states' bonds, not from Pennsylvania or U.S. bonds. The federal amount does not say which paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
+| `state_facts.PA(taxable_other_income=...)` | `schedule_1_income` is nonzero | PA taxes other income by its source: pay is compensation, prizes and gambling winnings are line 8, and some (alimony) is not taxed. Give the PA-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income`. It is added to line 8, which gives the same tax as the line the form names; the rest counts as Schedule SP eligibility income. |
 | `state_facts.PA(spouse_eligibility_income=...)` | Married/Sep, when your own Schedule SP eligibility income is at most $15,250 plus $9,500 per dependent child and `separated_from_spouse` is not True | A married claimant filing separately uses both spouses' eligibility income with Table 2 (Schedule SP Columns B and C). Above that limit no forgiveness is possible, so it is not asked for. |
 
 Two optional facts:
 
-- `state_facts.PA(compensation_not_in_w2_income=...)`: PA-taxable pay that
-  federal W-2 box 1 leaves out, chiefly your elective deferrals to a 401(k) or
-  403(b) plan. It is added to line 1a. W-2 box 16 usually shows PA
-  compensation; give box 16 less `w2_income`.
+- `state_facts.PA(state_wages=...)`: your W-2 box 16 state wages, all W-2s
+  added. It replaces `w2_income` (box 1) on line 1a. Box 16 includes 401(k)
+  and 403(b) deferrals, which PA taxes and box 1 leaves out, and the spread on
+  incentive stock options exercised in the year, which the employer must
+  report as PA pay; `incentive_stock_option_gains` is then not added again.
 - `state_facts.PA(separated_from_spouse=True)`: Married/Sep only. You are
   separated under a written agreement, or lived apart from your spouse for all
   of the last six months of the year. Schedule SP then uses Table 1 with your
@@ -40,7 +42,7 @@ Each appears in `result.assumptions` when it applies.
 
 - `pa.pa_40.line_1a.federal_wages` (OTS and graph): line 1a is `w2_income`,
   federal box 1, so elective deferrals PA taxes are missing. Reported when
-  wages are nonzero and, on graph, `compensation_not_in_w2_income` is absent.
+  wages are nonzero and, on graph, `state_wages` is absent.
 - `pa.pa_40.line_5.federal_gains` (OTS and graph): line 5 is the federal
   short- plus long-term gain as given. A federal capital loss carryover (PA
   allows none), capital gain distributions (PA dividends, line 3) and PA basis
@@ -56,11 +58,10 @@ Each appears in `result.assumptions` when it applies.
 
 ## Inputs refused or not read
 
-- Refused when nonzero: `schedule_1_income` (PA classifies other income by
-  source: compensation, gambling winnings or not taxable), `state_adjustment`
-  and `dependent_exemptions`. A negative `incentive_stock_option_gains` is
+- Refused when nonzero: `state_adjustment` and `dependent_exemptions`. A negative `incentive_stock_option_gains` is
   refused; a positive one is line 1a compensation (the spread at exercise).
-- `tax_exempt_interest` is refused without `taxable_exempt_interest`.
+- `tax_exempt_interest` is refused without `taxable_exempt_interest`, and
+  `schedule_1_income` without `taxable_other_income`.
 - Not read for PA (they change only the federal return):
   `qualified_dividends` (already inside `ordinary_dividends`), itemized
   deductions and `state_and_local_taxes`, the federal tips, overtime and
@@ -77,8 +78,8 @@ Each appears in `result.assumptions` when it applies.
 | Line 12 | Cents | Whole dollars, half up | PA-40 IN p. 4 |
 | `tax_exempt_interest` | Ignored | Read with the required fact | PA taxes other states' bond interest (PA-40 IN, line 2) |
 | `incentive_stock_option_gains` | Ignored | Line 1a | PA taxes the spread at exercise (PA Personal Income Tax Guide, Gross Compensation) |
-| `schedule_1_income` | Ignored | Refused | It cannot be classified (decision above) |
-| Elective deferrals, Schedule SP facts | Not accepted | `compensation_not_in_w2_income`, `spouse_eligibility_income`, `separated_from_spouse` | Graph-only state facts |
+| `schedule_1_income` | Ignored | Read with the required fact | PA taxes some of it, by source |
+| W-2 box 16, Schedule SP facts | Not accepted | `state_wages`, `spouse_eligibility_income`, `separated_from_spouse` | Graph-only state facts |
 
 ## Known gaps
 
@@ -113,9 +114,13 @@ Each appears in `result.assumptions` when it applies.
    spouse's income.
 4. **Separation defaults to married, reported** (Mike, 2026-12-16). Schedule
    SP Section I oval 2 needs a fact the inputs do not carry.
-5. **Elective deferrals are an optional fact, reported when absent** (Mike,
-   2026-12-16). PA-40 IN, Line 1a: "The contributions you make to your
-   employer's sponsored retirement plan are PA-taxable compensation".
+5. **W-2 box 16 is an optional fact, reported when absent** (Mike and the
+   coordinator, 2026-12-16; the same fact as New Jersey). People can read it
+   off the form. PA-40 IN, Line 1a: "The contributions you make to your
+   employer's sponsored retirement plan are PA-taxable compensation". Box 16
+   already holds the option spread (PA Personal Income Tax Guide, Gross
+   Compensation: stock options "are subject to withholding and reporting in
+   the year that they are exercised").
 6. **Federal gains are used as given, reported** (Mike, 2026-12-16). PA-40 IN,
    Line 5, and PA Schedule D.
 7. **Line 29 overpayment is net of line 27 penalties** (2026-12-16). The form:
@@ -124,8 +129,10 @@ Each appears in `result.assumptions` when it applies.
    Schedule B line 7; the tax is unchanged.
 9. **Whole dollars, half up, on every entry and line 12** (2026-12-16). PA-40
    IN p. 4, "Rounding Numbers".
-10. **Schedule 1 other income is refused** (2026-12-16). PA classifies it by
-    source (PA-40 IN, lines 1a and 8), which the aggregate does not show.
+10. **Schedule 1 other income needs its PA-taxable part** (coordinator,
+    2026-12-16), rather than a refusal, so one call gives the federal and PA
+    returns. PA classifies it by source (PA-40 IN, lines 1a and 8); line 8
+    gives the same tax for every source with the public inputs.
 
 Evidence: docs/validation/state-fixtures/PA-2024-2025.md and the PA records in
 docs/validation/derivations/.

@@ -340,12 +340,19 @@ checkObligations form =
             any (\f -> factKind f == StateFact field && all (`elem` map fst (factPolicies f)) statuses) facts,
             hasContent message
           ]
+      FactPresence field lid ->
+        complain
+          "Invalid fact presence declaration"
+          [ field `elem` stateFields,
+            any (\f -> factLine f == lid && factKind f == RawFact && factUnit f == "Bool") facts
+          ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
     conditionalFactConcepts =
       [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
         ("state.dependents.count", ["dependent-count"]),
-        ("state.pa.tax_exempt_interest", ["tax-exempt-interest"])
+        ("state.schedule_1_income", ["other-schedule-1-income"]),
+        ("state.tax_exempt_interest", ["tax-exempt-interest"])
       ]
     validBinding f = case factKind f of
       Bound c ->

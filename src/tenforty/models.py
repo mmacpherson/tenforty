@@ -613,8 +613,8 @@ class TaxReturnInput(BaseModel):
             "Wages, salaries and tips (federal W-2 box 1). Pennsylvania returns "
             "take it as PA-40 line 1a compensation and report "
             "pa.pa_40.line_1a.federal_wages, since PA also taxes elective "
-            "deferrals box 1 leaves out; the PA graph adds "
-            "state_facts.PA.compensation_not_in_w2_income."
+            "deferrals box 1 leaves out; the PA graph takes W-2 box 16 instead "
+            "when state_facts.PA.state_wages is given."
         ),
     )
     taxable_interest: float = 0.0
@@ -693,10 +693,11 @@ class TaxReturnInput(BaseModel):
     schedule_1_income: float = Field(
         default=0.0,
         description=(
-            "Other income (federal Schedule 1 line 8z). The PA graph refuses a "
-            "nonzero value: PA classifies such income by source (compensation, "
-            "gambling and lottery winnings, or not taxable), which the "
-            "aggregate does not identify."
+            "Other income (federal Schedule 1 line 8z). The PA graph requires "
+            "state_facts.PA.taxable_other_income, the PA-taxable part, when "
+            "this is nonzero: PA classifies such income by source "
+            "(compensation, gambling and lottery winnings, or not taxable), "
+            "which the aggregate does not identify."
         ),
     )
     itemized_deductions: float = Field(
