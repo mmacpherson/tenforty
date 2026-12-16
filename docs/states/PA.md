@@ -1,0 +1,131 @@
+# Pennsylvania (PA-40, 2024 and 2025)
+
+Graph computes the Pennsylvania PA-40 and Schedule SP for full-year residents
+in 2024 and 2025, and `backend="auto"` sends these returns to graph. OTS
+computes 2023.
+
+## What each result means
+
+| Result field | PA-40 line | After which credits |
+|---|---|---|
+| `state_adjusted_gross_income` | Line 9, total PA taxable income: the positive income classes added, a loss in one class offsetting nothing | not a tax |
+| `state_taxable_income` | Line 11: line 9 less Schedule O deductions (line 10, not a public input, so equal to line 9) | not a tax |
+| `state_total_tax` | Line 12 (line 11 × 3.07%) less line 21, the Schedule SP Tax Forgiveness Credit, never below 0 | After Tax Forgiveness only. Before the resident credit for tax paid to other states (line 22), other credits (line 23), withholding and payments, none of which is a public input |
+
+Every entry and line 12 are whole dollars, 50 cents and over rounded up, as
+the form requires (PA-40 IN p. 4). `num_dependents` is the Schedule SP count
+of dependent children (line 19b).
+
+## Required facts
+
+| Fact | When | Why |
+|---|---|---|
+| `state_facts.PA(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | PA taxes interest and exempt-interest dividends from other states' bonds, not from Pennsylvania or U.S. bonds. The federal amount does not say which paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
+| `state_facts.PA(spouse_eligibility_income=...)` | Married/Sep, when your own Schedule SP eligibility income is at most $15,250 plus $9,500 per dependent child and `separated_from_spouse` is not True | A married claimant filing separately uses both spouses' eligibility income with Table 2 (Schedule SP Columns B and C). Above that limit no forgiveness is possible, so it is not asked for. |
+
+Two optional facts:
+
+- `state_facts.PA(compensation_not_in_w2_income=...)`: PA-taxable pay that
+  federal W-2 box 1 leaves out, chiefly your elective deferrals to a 401(k) or
+  403(b) plan. It is added to line 1a. W-2 box 16 usually shows PA
+  compensation; give box 16 less `w2_income`.
+- `state_facts.PA(separated_from_spouse=True)`: Married/Sep only. You are
+  separated under a written agreement, or lived apart from your spouse for all
+  of the last six months of the year. Schedule SP then uses Table 1 with your
+  own income only.
+
+## Assumptions reported
+
+Each appears in `result.assumptions` when it applies.
+
+- `pa.pa_40.line_1a.federal_wages` (OTS and graph): line 1a is `w2_income`,
+  federal box 1, so elective deferrals PA taxes are missing. Reported when
+  wages are nonzero and, on graph, `compensation_not_in_w2_income` is absent.
+- `pa.pa_40.line_5.federal_gains` (OTS and graph): line 5 is the federal
+  short- plus long-term gain as given. A federal capital loss carryover (PA
+  allows none), capital gain distributions (PA dividends, line 3) and PA basis
+  differences are not adjusted. Reported when either gain is nonzero.
+- `pa.pa_40.joint_class_household_totals` (OTS and graph): on a joint return,
+  lines 4, 5 and 6 take household totals, so one spouse's loss nets against
+  the other's income in that class, which PA does not allow. Reported when a
+  business, gain or rental amount is nonzero.
+- `pa.schedule_sp.married_table` (graph): a Married/Sep return without
+  `separated_from_spouse` uses the married Table 2. Reported when
+  `spouse_eligibility_income` is supplied, which is required wherever your own
+  income allows forgiveness.
+
+## Inputs refused or not read
+
+- Refused when nonzero: `schedule_1_income` (PA classifies other income by
+  source: compensation, gambling winnings or not taxable), `state_adjustment`
+  and `dependent_exemptions`. A negative `incentive_stock_option_gains` is
+  refused; a positive one is line 1a compensation (the spread at exercise).
+- `tax_exempt_interest` is refused without `taxable_exempt_interest`.
+- Not read for PA (they change only the federal return):
+  `qualified_dividends` (already inside `ordinary_dividends`), itemized
+  deductions and `state_and_local_taxes`, the federal tips, overtime and
+  vehicle-loan deductions (tips and overtime are compensation inside
+  `w2_income`), the age flags and the QBI inputs.
+- Lines 1b, 7, 8, 10, 13 to 17, 22, 23, 25 and 27, and other Schedule SP
+  eligibility income (Section III lines 3 to 10), are raw graph inputs only.
+
+## Differences from OTS
+
+| | OTS | Graph | Why |
+|---|---|---|---|
+| `state_total_tax` | Line 12 | Line 12 less line 21 | Decision 1; OTS takes line 21 as an input and the map does not fill it |
+| Line 12 | Cents | Whole dollars, half up | PA-40 IN p. 4 |
+| `tax_exempt_interest` | Ignored | Read with the required fact | PA taxes other states' bond interest (PA-40 IN, line 2) |
+| `incentive_stock_option_gains` | Ignored | Line 1a | PA taxes the spread at exercise (PA Personal Income Tax Guide, Gross Compensation) |
+| `schedule_1_income` | Ignored | Refused | It cannot be classified (decision above) |
+| Elective deferrals, Schedule SP facts | Not accepted | `compensation_not_in_w2_income`, `spouse_eligibility_income`, `separated_from_spouse` | Graph-only state facts |
+
+## Known gaps
+
+- **U.S. Treasury interest.** `taxable_interest` goes to line 2 whole. PA
+  exempts interest on U.S. obligations, so a return with Treasury interest is
+  taxed too much. Tracked in tenforty-s48h.91.
+- **Exempt-interest dividends** in `taxable_exempt_interest` are added to
+  line 2, not line 3 (PA Schedule B line 7). Tax and line 9 are the same,
+  because both lines are taxed alike; only the line 2 and line 3 amounts
+  differ.
+- **`num_dependents` counts all federal dependents**, but line 19b counts
+  dependent children only (your children, grandchildren or foster children).
+  A dependent parent would overstate forgiveness.
+- **Married filing separately and the PIT Guide.** The Schedule SP form and
+  instructions use Table 2 for married claimants "even if filing separately".
+  The PA Personal Income Tax Guide, Tax Forgiveness, lists a married claimant
+  filing separately as single. Graph follows the form
+  (docs/validation/derivations/pa-mfs-deferrals-2024-2025.md).
+- Per-spouse class amounts on joint returns (tenforty-s48h.75).
+
+## Decisions
+
+1. **`state_total_tax` is after Tax Forgiveness** (Mike, 2026-12-16). Line 12
+   alone overstates what a forgiveness-eligible filer owes; PA-40 line 21 and
+   Schedule SP Section IV lines 12 to 16. Official case PA-s9 (MFJ, $20,000,
+   two children) changed from 614 to 0 with this decision.
+2. **`num_dependents` feeds line 19b** (Mike, 2026-12-16). Schedule SP
+   Section II line 2 counts dependent children claimed on the federal return.
+3. **Spouse's income only where it can matter** (Mike, 2026-12-16). Schedule
+   SP Section I oval 3b and Table 2; above Table 2's last column ($15,250 plus
+   $9,500 per child) on your own income, forgiveness is 0 whatever the
+   spouse's income.
+4. **Separation defaults to married, reported** (Mike, 2026-12-16). Schedule
+   SP Section I oval 2 needs a fact the inputs do not carry.
+5. **Elective deferrals are an optional fact, reported when absent** (Mike,
+   2026-12-16). PA-40 IN, Line 1a: "The contributions you make to your
+   employer's sponsored retirement plan are PA-taxable compensation".
+6. **Federal gains are used as given, reported** (Mike, 2026-12-16). PA-40 IN,
+   Line 5, and PA Schedule D.
+7. **Line 29 overpayment is net of line 27 penalties** (2026-12-16). The form:
+   line 24 "more than the total of Line 12, Line 25, and Line 27".
+8. **Exempt-interest dividends are not split from line 2** (2026-12-16). PA
+   Schedule B line 7; the tax is unchanged.
+9. **Whole dollars, half up, on every entry and line 12** (2026-12-16). PA-40
+   IN p. 4, "Rounding Numbers".
+10. **Schedule 1 other income is refused** (2026-12-16). PA classifies it by
+    source (PA-40 IN, lines 1a and 8), which the aggregate does not show.
+
+Evidence: docs/validation/state-fixtures/PA-2024-2025.md and the PA records in
+docs/validation/derivations/.

@@ -177,6 +177,9 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
   default, and since OTS already computes Ohio, routing it to graph would make
   calls that work today raise. Mississippi, which OTS doesn't cover, requires
   its facts instead of being unavailable.
+- **State pages.** A state page says which form line each result is, which
+  facts are required and when, which assumptions are reported, and how graph
+  differs from OTS: [Pennsylvania](./docs/states/PA.md).
 - **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
   state outside graph scope raises `UnsupportedReturnError` before computing,
   naming the reasons, because the graph is not yet validated there and its

@@ -16,9 +16,28 @@ import TenForty
 paSource :: Text
 paSource = "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md"
 
+paSpSource :: Text
+paSpSource = "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2"
+
 taxableExemptInterestDescription :: Text
 taxableExemptInterestDescription =
-  "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest from direct obligations of Pennsylvania, its political subdivisions and the U.S. government is PA-exempt (PA-40 IN, Line 2). The PA-taxable part is added to PA-40 line 2; the rest is nontaxable interest counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest."
+  "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest, and exempt-interest dividends, from obligations of other states and their subdivisions. Interest and dividends from direct obligations of Pennsylvania, its political subdivisions and the U.S. government are PA-exempt (PA-40 IN, PA Schedules A and B). PA puts the interest on PA-40 line 2 (Schedule A) and the exempt-interest dividends on line 3 (Schedule B line 7); this graph adds the whole PA-taxable part to line 2 and does not separate the two. Lines 2 and 3 are taxed alike, so the tax and line 9 are unchanged; only the line 2 and line 3 amounts differ from the form when the part includes dividends. The rest is nontaxable income counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest."
+
+compensationNotInWagesDescription :: Text
+compensationNotInWagesDescription =
+  "PA-taxable compensation that w2_income (federal W-2 box 1) leaves out, added to PA-40 line 1a: chiefly employee elective deferrals to 401(k), 403(b) and similar plans, which Pennsylvania taxes when they are paid in (PA Personal Income Tax Guide, Gross Compensation; W-2 box 16 usually shows PA compensation). Optional; when it is absent and w2_income is nonzero, the return reports pa.pa_40.line_1a.federal_wages. Nonnegative."
+
+spouseEligibilityDescription :: Text
+spouseEligibilityDescription =
+  "Married filing separately: the spouse's Schedule SP eligibility income (Section III Column C, line 11), in whole dollars. A married claimant filing separately uses both spouses' eligibility income with Eligibility Income Table 2 (PA-40 SP IN). Required on a Married/Sep return only when the filer's own eligibility income is low enough for Tax Forgiveness under Table 2 and separated_from_spouse is not True; otherwise it cannot change the tax and is ignored. Nonnegative."
+
+separatedDescription :: Text
+separatedDescription =
+  "Married filing separately: True when the filer is separated from the spouse under a written separation agreement, or lived apart from the spouse for all of the last six months of the year (Schedule SP Section I oval 2). Such a filer uses Column A and Eligibility Income Table 1, without the spouse's income. Absent, the married Table 2 with both spouses' income is used; where that choice can matter (spouse_eligibility_income supplied), the return reports pa.schedule_sp.married_table."
+
+spouseIncomeNeededDescription :: Text
+spouseIncomeNeededDescription =
+  "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit."
 
 pa40 :: Int -> Either FormError Form
 pa40 year = form "pa_40" year $ do
@@ -27,12 +46,14 @@ pa40 year = form "pa_40" year $ do
   w2 <- fact DollarsUnit "L1a" "gross_compensation" "wages" "Gross compensation from W-2"
   -- PA Personal Income Tax Guide, Gross Compensation: incentive stock options
   -- are PA compensation at exercise; federal Form W-2 box 1 excludes them.
+  deferrals <- stateFact DollarsUnit "L1aNotInWages" "compensation_not_in_w2_income" compensationNotInWagesDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False paSource
+  declare (NonnegativePublicAmount "compensation_not_in_w2_income")
   options <- fact DollarsUnit "L1aStockOptions" "incentive_stock_options" "incentive-stock-option-gain" "Incentive stock option spread at exercise, PA compensation"
   _ <- interior "L1aStockOptionsRounded" "incentive_stock_options_rounded" (roundE options)
   l1b <- rawFact DollarsUnit "L1b" "unreimbursed_expenses" "Unreimbursed employee business expenses"
   l1c <-
     keyOutput "L1c" "net_compensation" "Net compensation" $
-      roundE (w2 .+. options) `subtractNotBelowZero` roundE l1b
+      roundE (sumOf [w2, deferrals, options]) `subtractNotBelowZero` roundE l1b
 
   interest <- fact DollarsUnit "L2Federal" "federal_taxable_interest" "taxable-interest" "Federally taxable interest"
   exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
@@ -70,22 +91,36 @@ pa40 year = form "pa_40" year $ do
 
   -- Schedule SP. Dependent children are the claimant's children, grandchildren
   -- or foster children claimed as federal dependents (SP IN p. 3).
-  dependents <- rawFactWithPolicies CountUnit "L19b" "dependent_children" [(status, ZeroIfAbsent) | status <- allFilingStatuses] "Schedule SP dependent children (PA-40 line 19b)"
+  -- num_dependents is taken as that count (approved by Mike, 2026-12-16).
+  dependents <- factFor CountUnit "L19b" "dependent_children" "dependent-count" allFilingStatuses [Python, Raw] "Schedule SP dependent children (PA-40 line 19b)"
   otherEligibility <- rawFact DollarsUnit "SPOtherEligibilityIncome" "other_eligibility_income" "Prepared Schedule SP lines 3-10 and any other line 2 amounts"
-  -- Married filing separately uses both spouses' eligibility income
-  -- (Table 2, SP IN p. 1); only a raw graph caller can supply the spouse's.
-  spouseEligibility <- rawFact DollarsUnit "SPSpouseEligibilityIncome" "spouse_eligibility_income" "Prepared Schedule SP column C spouse eligibility income, married filing separately"
+  -- Married filing separately uses both spouses' eligibility income with
+  -- Table 2 (Columns B and C), unless the filer is separated under a written
+  -- agreement or lived apart for the last six months: then Column A and
+  -- Table 1, the filer's income only (Schedule SP Section I ovals 2 and 3b).
+  spouseEligibility <- stateFact DollarsUnit "SPSpouseEligibilityIncome" "spouse_eligibility_income" spouseEligibilityDescription [(MarriedSeparate, ZeroIfAbsent)] False paSpSource
+  declare (NonnegativePublicAmount "spouse_eligibility_income")
+  separated <- stateFact BoolUnit "SPSeparated" "separated_from_spouse" separatedDescription [(MarriedSeparate, ZeroIfAbsent)] False paSpSource
   let exemptNontaxable = max0 (exemptRounded .-. taxableExemptRounded)
+      ownEligibility = sumOf [l9, exemptNontaxable, roundE otherEligibility]
+      separateSpouse = ifTrue separated (dollars 0) (roundE spouseEligibility)
   l20 <-
     keyOutput "L20" "eligibility_income" "Schedule SP line 11 total eligibility income" $
-      sumOf [l9, exemptNontaxable, roundE otherEligibility, byStatusE (byStatus (dollars 0) (dollars 0) (roundE spouseEligibility) (dollars 0) (dollars 0))]
+      ownEligibility .+. byStatusE (byStatus (dollars 0) (dollars 0) separateSpouse (dollars 0) (dollars 0))
   -- Eligibility Income Tables 1 and 2: $6,500 for one person, $13,000 for a
   -- married couple, plus $9,500 per dependent child (PA PIT Guide, Tax
   -- Forgiveness, "Add $9,500 for each additional dependent"); each further
   -- \$250 lowers the forgiveness by ten points.
   let children = max0 (roundE (asDollars dependents))
-      claimantBase = byStatusE (fmap dollars (byStatus 6500 13000 13000 6500 6500))
+      claimantBase = byStatusE (byStatus (dollars 6500) (dollars 13000) (ifTrue separated (dollars 6500) (dollars 13000)) (dollars 6500) (dollars 6500))
   base <- interior "SPTableBase" "eligibility_table_base" (claimantBase .+. children .*. rate 9500)
+  -- Whether the spouse's income can decide the credit: the filer's own
+  -- income alone does not exceed the last Table 2 row ($2,250 above the
+  -- 100% row), and the filer is not separated.
+  _ <-
+    interior "SPSpouseIncomeNeeded" "spouse_income_needed" $
+      ifTrue separated (dollars 0) (ifGte (dollars 15250 .+. children .*. rate 9500) ownEligibility (dollars 1) (dollars 0))
+  declare (RequiredWhenLine "spouse_eligibility_income" "state.pa.spouse_eligibility_income" [MarriedSeparate] "SPSpouseIncomeNeeded" spouseIncomeNeededDescription)
   let notExceeding step = ifGte (base .+. dollars (250 * step)) l20 (dollars 1) (dollars 0)
   tenths <- interior "SPForgivenessTenths" "forgiveness_tenths" (sumOf [notExceeding step | step <- [0 .. 9]])
   l22 <- rawFact DollarsUnit "L22" "resident_credit" "Resident credit"
@@ -112,12 +147,15 @@ pa40 year = form "pa_40" year $ do
       (l12 .+. roundE l25) `subtractNotBelowZero` l24
   l27 <- rawFact DollarsUnit "L27" "penalties_interest" "Penalties and interest"
   _ <- keyOutput "L28" "total_payment_due" "Total payment due" (l26 .+. roundE l27)
-  _ <- keyOutput "L29" "overpayment" "Overpayment" (l24 `excessOf` (l12 .+. roundE l25))
+  -- Line 29: line 24 more than the total of lines 12, 25 and 27.
+  _ <- keyOutput "L29" "overpayment" "Overpayment" (l24 `excessOf` sumOf [l12, roundE l25, roundE l27])
 
   outputs ["L1c", "L2", "L5", "L9", "L11", "L12", "L20", "L21", "PATax", "L24", "L26", "L28", "L29"]
   publicOutput "state_adjusted_gross_income" "L9"
   publicOutput "state_taxable_income" "L11"
-  publicOutput "state_total_tax" "L12"
+  -- Tax after the Schedule SP Tax Forgiveness Credit (approved by Mike,
+  -- 2026-12-16): line 12 less line 21, never below zero.
+  publicOutput "state_total_tax" "PATax"
   rejects "pa_other_income" ["other-schedule-1-income"] "PA classifies Schedule 1 other income by its source: some is compensation (PA-40 line 1a) or gambling and lottery winnings (line 8), some is not PA-taxable, and alimony is Schedule SP eligibility income. The aggregate does not identify the PA amount. Use the raw PA-40 lines for it."
   requireThat (Require "pa_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L2TaxableExemptRounded") (IntegerLine "TaxExemptInterestRounded")] "state_facts.PA.taxable_exempt_interest cannot exceed tax_exempt_interest.")
   requireThat (Require "pa_incentive_stock_options_nonnegative" allFilingStatuses [] [] [LessEqual (IntegerLiteral 0) (IntegerLine "L1aStockOptionsRounded")] "PA compensation from incentive stock options is the nonnegative spread at exercise; a negative incentive_stock_option_gains has no PA-40 meaning.")

@@ -96,5 +96,8 @@ data Obligation
   | UnavailableStatus FilingStatus Text Text
   | NonnegativePublicAmount Text
   | RequiredWhen Text Text [Text] Bool Text
+  | -- | Field, criterion id, statuses, a 0/1 line and the reason: the state
+    -- fact is required on those statuses when it is absent and the line is 1.
+    RequiredWhenLine Text Text [FilingStatus] LineId Text
   | PublicOutput Text LineId
   deriving stock (Eq, Show)

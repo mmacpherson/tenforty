@@ -23,6 +23,7 @@ _CONDITIONAL_FACT_CONCEPTS = {
     },
     "state.pa.tax_exempt_interest": {"tax-exempt-interest"},
 }
+_LINE_CONDITIONAL_FACTS = frozenset({"state.pa.spouse_eligibility_income"})
 
 
 def _validate_conditional_facts(manifest: dict) -> None:
@@ -45,6 +46,18 @@ def _validate_conditional_facts(manifest: dict) -> None:
             ):
                 raise ValueError("conditional requirements must belong to a state fact")
             for condition in conditions:
+                if "line" in condition:
+                    if (
+                        condition["id"] not in _LINE_CONDITIONAL_FACTS
+                        or condition["concepts"] != []
+                        or condition["unless_standard"] is not False
+                        or not isinstance(condition["line"], str)
+                        or not condition["statuses"]
+                        or not isinstance(condition["description"], str)
+                        or not condition["description"].strip()
+                    ):
+                        raise ValueError("invalid line-conditional fact requirement")
+                    continue
                 if (
                     condition["id"] not in _CONDITIONAL_FACT_CONCEPTS
                     or not isinstance(condition["description"], str)

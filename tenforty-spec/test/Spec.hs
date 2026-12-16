@@ -197,6 +197,14 @@ spec n = do
             void $ stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""
             declare (RequiredWhen "amount" "unknown" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Prepared amount needed")
       lefts [toy] `shouldBe` [InvalidObligation "Invalid conditional fact requirement"]
+    it "accepts a line-conditional requirement only on a declared status and line" $ do
+      let toy statuses lid = form "xy_toy" 2025 $ do
+            amount <- stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(MarriedSeparate, ZeroIfAbsent)] False ""
+            _ <- interior "Needed" "needed" (ifGte (dollars 100) amount (dollars 1) (dollars 0))
+            declare (RequiredWhenLine "amount" "state.xy.amount" statuses lid "Prepared amount needed")
+      lefts [toy [MarriedSeparate] "Needed"] `shouldBe` []
+      lefts [toy [Single] "Needed"] `shouldBe` [InvalidObligation "Invalid line-conditional fact requirement"]
+      lefts [toy [MarriedSeparate] "Missing"] `shouldBe` [InvalidObligation "Invalid line-conditional fact requirement"]
     it "rejects repeated state fact names" $ do
       let toy = form "xy_toy" 2025 $ do
             void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True ""

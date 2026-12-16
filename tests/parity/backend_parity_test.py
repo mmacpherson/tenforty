@@ -1152,9 +1152,16 @@ def test_nj_state_tax_parity_2024(w2_income, filing_status):
     assert_state_parity("NJ", 2024, filing_status, w2_income)
 
 
+PA_NO_FORGIVENESS_ABOVE = 15_250
+"""Eligibility Income Table 2's last column (married, no dependents; Table 1's
+is lower). Below it graph PA reports tax after Schedule SP Tax Forgiveness,
+while OTS reports PA-40 line 12 and takes line 21 as an input, so the two
+backends agree only where no forgiveness is possible."""
+
+
 @pytest.mark.requires_ots
 @given(
-    w2_income=st.integers(0, 500_000),
+    w2_income=st.integers(PA_NO_FORGIVENESS_ABOVE + 1, 500_000),
     filing_status=st.sampled_from(["Single", "Married/Joint"]),
 )
 @settings(max_examples=100)
@@ -1577,7 +1584,7 @@ def test_oh_state_parity_2023(w2_income):
 
 @pytest.mark.requires_ots
 @given(
-    w2_income=st.integers(0, 500_000),
+    w2_income=st.integers(PA_NO_FORGIVENESS_ABOVE + 1, 500_000),
     filing_status=st.sampled_from(["Single", "Married/Joint"]),
 )
 @settings(max_examples=100)

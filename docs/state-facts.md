@@ -20,6 +20,9 @@ tenforty.evaluate_return(
 )
 ```
 
+Each state with a page lists its facts and assumptions there in plain
+language: [Pennsylvania](states/PA.md).
+
 ## What exists
 
 `tenforty.state_facts.available(state, year)` lists the facts for a return, as
@@ -46,6 +49,9 @@ gives `()`.
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
 | `PA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added to PA-40 line 2; at most `tax_exempt_interest` | Not taken |
+| `PA` | `spouse_eligibility_income` | Married/Sep, 2024–2025 | **Required when the filer's own Schedule SP eligibility income is at most $15,250 plus $9,500 per dependent child** and `separated_from_spouse` is not True; the spouse's Column C eligibility income for Table 2 | Not taken |
+| `PA` | `separated_from_spouse` | Married/Sep, 2024–2025 | Optional; True selects Schedule SP Table 1 with the filer's income only; absent, Table 2 (reported as `pa.schedule_sp.married_table`) | Not taken |
+| `PA` | `compensation_not_in_w2_income` | All statuses, 2024–2025 | Optional; PA-taxable pay box 1 leaves out (elective deferrals), added to PA-40 line 1a; absent with wages, reported as `pa.pa_40.line_1a.federal_wages` | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
@@ -272,6 +278,9 @@ does not mean the return makes no assumptions.
 |---|---|---|---|
 | `ma.form_1.line_11.one_earner` | MA Married/Joint, every year | OTS and graph | per-spouse earnings, tenforty-r6ap (not yet an input) |
 | `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS and graph (`household_totals`) | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
+| `pa.pa_40.line_1a.federal_wages` | PA, 2023-2025, with nonzero `w2_income` (on graph, while `state_facts.PA.compensation_not_in_w2_income` is absent): line 1a is federal W-2 box 1, so elective deferrals PA taxes are missing | OTS and graph (`w2_box_1`) | `state_facts.PA.compensation_not_in_w2_income` (graph) |
+| `pa.pa_40.line_5.federal_gains` | PA, 2023-2025, with a nonzero `short_term_capital_gains` or `long_term_capital_gains`: line 5 is the federal figure as given; a federal loss carryover, capital gain distributions (PA dividends) and PA basis differences are not adjusted | OTS and graph (`federal_figures`) | PA Schedule D inputs (not yet an input) |
+| `pa.schedule_sp.married_table` | PA Married/Sep, 2024-2025, graph, with `spouse_eligibility_income` supplied and `separated_from_spouse` absent: Schedule SP uses the married Table 2 | graph (`false`) | `state_facts.PA.separated_from_spouse` |
 | `federal.qbi.rental_not_qualified_ots_pre_2024` | Any return on OTS (`backend='ots'` or `'auto'`) for 2018-2023 with a nonzero `rental_income` (`state` is null): OTS computes no QBI deduction before 2024 (tenforty-nt4h), so the computation excludes rental income from QBI and a rental that qualifies under section 199A may change the deduction and the tax (2018 Form 1040 instructions QBI worksheet, p. 38). 2024-2025 do not include rental income in QBI either; tenforty-iprv | OTS (`not_qualified`); graph covers 2024-2025 only | Form 8995 orchestration for OTS before 2024, tenforty-nt4h |
 | `nj.nj_1040.age_65_from_federal_flag` | NJ, 2023-2025, when `filer_65_or_older` is set, or `spouse_65_or_older` on a Married/Joint return: the federal flag is taken as NJ age 65 by December 31 (NJ-1040 line 7, born 1958 or earlier for 2023, 1959 for 2024, 1960 for 2025), so a person born January 1 of 1959, 1960 or 1961 (2023, 2024, 2025) qualifies federally but not for NJ and the exemption is $1,000 too high | OTS (`federal_flag`); graph NJ is not in scope | a birth-year input (not yet an input) |
 | `federal.itemized_deductions.legacy_amt` | Any return whose Form 1040 itemized with a nonzero deprecated `itemized_deductions` (`state` is null) | OTS (`added_back`) and graph (`allowed`) | `federal_itemized` ([Itemized deductions](itemized-deductions.md)) |

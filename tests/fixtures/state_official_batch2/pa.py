@@ -1,9 +1,9 @@
 """Pennsylvania PA-40 official-value cases, 2024 and 2025 (tenforty-b72.12).
 
 Transcribed from docs/validation/derivations/pa-2024-2025.md (summary table).
-The graph reports PA-40 line 11 as state taxable income and line 12 as state
-tax, so the pinned tax is the record's "Line 12 tax" column, before the
-line 21 Tax Forgiveness Credit: scenario 9 pins 614, not the record's net 0.
+The graph reports PA-40 line 11 as state taxable income and, as state tax, line
+12 less the line 21 Tax Forgiveness Credit, so the pinned tax is the record's
+"PA tax (L12 - L21)" column. It equals "Line 12 tax" in every scenario but 9.
 """
 
 from __future__ import annotations
@@ -82,8 +82,13 @@ def _scenarios(year: int) -> list[OfficialCase]:
             year,
             "s9",
             "MFJ",
-            (20_000, 614),
-            note="Line 12 only; the line 21 forgiveness (614) is not compared",
+            (20_000, 0),
+            note=(
+                "Changed from 614 (line 12) to 0 (line 12 less the line 21 "
+                "forgiveness of 614, the record's 'PA tax' column) on "
+                "2026-12-16, with Mike's approval, when state_total_tax became "
+                "tax after Schedule SP Tax Forgiveness"
+            ),
             w2_income=20_000,
             num_dependents=2,
         ),

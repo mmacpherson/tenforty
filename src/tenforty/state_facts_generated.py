@@ -39,4 +39,7 @@ class NC(StateFacts):
 class PA(StateFacts):
     """Facts for PA returns."""
 
+    compensation_not_in_w2_income: float | None = None
     taxable_exempt_interest: float | None = None
+    spouse_eligibility_income: float | None = None
+    separated_from_spouse: bool | None = None

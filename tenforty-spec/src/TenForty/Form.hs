@@ -329,6 +329,17 @@ checkObligations form =
             not (duplicate cs),
             hasContent message
           ]
+      RequiredWhenLine field ident statuses lid message ->
+        complain
+          "Invalid line-conditional fact requirement"
+          [ field `elem` stateFields,
+            hasContent ident,
+            ident `notElem` map fst conditionalFactConcepts,
+            not (null statuses),
+            Map.member lid (formLineMap form),
+            any (\f -> factKind f == StateFact field && all (`elem` map fst (factPolicies f)) statuses) facts,
+            hasContent message
+          ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
     conditionalFactConcepts =

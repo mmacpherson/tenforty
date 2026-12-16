@@ -74,7 +74,12 @@ formEntry form =
               ["kind" .= ("state" :: Text), "field" .= field]
                 ++ ["nonnegative_public_amount" .= True | NonnegativePublicAmount field `elem` obligations]
                 ++ [ "required_when" .= conditions
-                   | let conditions = [object ["id" .= ident, "concepts" .= cs, "unless_standard" .= unlessStandard, "description" .= message] | RequiredWhen target ident cs unlessStandard message <- obligations, target == field],
+                   | let conditions =
+                           [object ["id" .= ident, "concepts" .= cs, "unless_standard" .= unlessStandard, "description" .= message] | RequiredWhen target ident cs unlessStandard message <- obligations, target == field]
+                             ++ [ object ["id" .= ident, "concepts" .= ([] :: [Text]), "unless_standard" .= False, "statuses" .= map statusLabel statuses, "line" .= node lid, "description" .= message]
+                                | RequiredWhenLine target ident statuses lid message <- obligations,
+                                  target == field
+                                ],
                      not (null conditions)
                    ]
             RawFact -> ["kind" .= ("raw" :: Text)]

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "0879e97327feb35661b1a5de77c0bb4636ee8e5e50024aa0976da760e4ead09b",
-        "manifest_sha256": "f6f1af41ad78db02b16a7ea6e58de0ac6ec8b5034fe866e7c65a7f96347df7d1"
+        "sha256": "a169b941480648448845b84c74c6b609f58841c5b5bdce4b226c26e58d4fed90",
+        "manifest_sha256": "f0e773ce64ffd91d3c564d3bfe95e74b07068a8cd54201bfeaccdeea715df8f3"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "6a54f8f9548f69afc4fe219627fe9ab37099a124ef5b73d7c5f7d35b69074e15",
-        "manifest_sha256": "415968169cafbdfc03df5d5a7e311b20a5db820ea8b32c7f68218591ccf4f909"
+        "sha256": "89184428cf3a2bafbee4d98723a1308a053f1bcf8dbd0126c8e83f2ed5dee7a2",
+        "manifest_sha256": "16662f100635a017f3b564d357537c0a5b45af2f4a59790b5cc93ec7a42db125"
       }
     }
   },
@@ -2113,12 +2113,12 @@
         "2024": {
           "state_adjusted_gross_income": "pa_40_L9_total_pa_taxable_income",
           "state_taxable_income": "pa_40_L11_adjusted_pa_taxable_income",
-          "state_total_tax": "pa_40_L12_pa_tax_liability"
+          "state_total_tax": "pa_40_PATax"
         },
         "2025": {
           "state_adjusted_gross_income": "pa_40_L9_total_pa_taxable_income",
           "state_taxable_income": "pa_40_L11_adjusted_pa_taxable_income",
-          "state_total_tax": "pa_40_L12_pa_tax_liability"
+          "state_total_tax": "pa_40_PATax"
         }
       },
       "unsupported_inputs": {
@@ -2126,8 +2126,18 @@
         "2025": ["schedule_1_income"]
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "married_separate": {
+            "message": "Pennsylvania returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts.PA.spouse_eligibility_income, including an explicit zero if applicable."
+          }
+        },
+        "2025": {
+          "married_separate": {
+            "message": "Pennsylvania returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts.PA.spouse_eligibility_income, including an explicit zero if applicable."
+          }
+        }
       },
       "required_facts": {
         "2024": [
@@ -2136,6 +2146,14 @@
             "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
             "unless_standard": false,
             "inputs": []
+          },
+          {
+            "field": "state_facts.PA.spouse_eligibility_income",
+            "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "pa_40_SPSpouseIncomeNeeded",
+            "statuses": ["married_separate"]
           }
         ],
         "2025": [
@@ -2144,6 +2162,14 @@
             "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
             "unless_standard": false,
             "inputs": []
+          },
+          {
+            "field": "state_facts.PA.spouse_eligibility_income",
+            "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "pa_40_SPSpouseIncomeNeeded",
+            "statuses": ["married_separate"]
           }
         ]
       },
@@ -2612,7 +2638,7 @@
     }
   },
   "scope": {
-    "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL and OR, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
+    "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL, IN, ME, NC, OR and PA, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
     "tracking": "tenforty-s48h"
   },
   "state_slopes": {
@@ -2623,7 +2649,7 @@
   "limitations": [
     {
       "id": "validated-jurisdictions",
-      "summary": "Only federal-only returns and the states validated in both years (IL, OR and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
+      "summary": "Only federal-only returns and the states validated in both years (IL, IN, ME, NC, OR, PA and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
       "tracking": "tenforty-s48h"
     },
     {
@@ -2750,6 +2776,27 @@
     },
     {
       "id": "pennsylvania-income-2025",
+      "year": 2025,
+      "jurisdiction": "PA",
+      "filing_status": "married_joint",
+      "inputs": {
+        "w2_income": 180000,
+        "taxable_interest": 3000,
+        "ordinary_dividends": 5000,
+        "qualified_dividends": 2000
+      },
+      "expected": {
+        "federal_adjusted_gross_income": 188000,
+        "federal_taxable_income": 156500,
+        "federal_total_tax": 24118,
+        "state_adjusted_gross_income": 188000,
+        "state_taxable_income": 188000,
+        "state_total_tax": 5772,
+        "total_tax": 29890
+      }
+    },
+    {
+      "id": "pennsylvania-official-s8-2025",
       "year": 2025,
       "jurisdiction": "PA",
       "filing_status": "single",

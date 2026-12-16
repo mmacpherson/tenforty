@@ -607,7 +607,16 @@ class TaxReturnInput(BaseModel):
             "their own itemized deduction from the federal Schedule A."
         ),
     )
-    w2_income: float = 0.0
+    w2_income: float = Field(
+        default=0.0,
+        description=(
+            "Wages, salaries and tips (federal W-2 box 1). Pennsylvania returns "
+            "take it as PA-40 line 1a compensation and report "
+            "pa.pa_40.line_1a.federal_wages, since PA also taxes elective "
+            "deferrals box 1 leaves out; the PA graph adds "
+            "state_facts.PA.compensation_not_in_w2_income."
+        ),
+    )
     taxable_interest: float = 0.0
     tax_exempt_interest: float = Field(
         default=0.0,
@@ -618,7 +627,9 @@ class TaxReturnInput(BaseModel):
             "limit (Pub 596 Worksheet 1). Graph backend only. The PA graph "
             "reads it with state_facts.PA.taxable_exempt_interest, required "
             "when this is nonzero: that part (other states' obligations) is "
-            "PA-taxable interest on PA-40 line 2. No other state return reads it."
+            "PA-taxable, interest on PA-40 line 2 and exempt-interest "
+            "dividends on line 3; the graph adds the whole part to line 2. No "
+            "other state return reads it."
         ),
     )
     qualified_dividends: float = 0.0
@@ -636,7 +647,8 @@ class TaxReturnInput(BaseModel):
             "that one spouse's loss cannot offset the other's gain is not "
             "applied; such a return reports the assumption "
             "pa.pa_40.joint_class_household_totals. The PA graph does the same, "
-            "rounding the line 5 sum to whole dollars."
+            "rounding the line 5 sum to whole dollars. A PA return with a "
+            "nonzero gain or loss reports pa.pa_40.line_5.federal_gains."
         ),
     )
     long_term_capital_gains: float = Field(

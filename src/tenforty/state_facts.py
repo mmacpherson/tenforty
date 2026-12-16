@@ -517,6 +517,98 @@ def pa_joint_class_assumption(
     )
 
 
+PA_FEDERAL_WAGES_ID = "pa.pa_40.line_1a.federal_wages"
+_PA_FEDERAL_WAGES_TEXT = (
+    "PA-40 line 1a compensation is taken as w2_income, federal W-2 box 1. "
+    "Pennsylvania also taxes employee elective deferrals to 401(k), 403(b) and "
+    "similar plans, which box 1 leaves out (PA Personal Income Tax Guide, Gross "
+    "Compensation; W-2 box 16 usually shows PA compensation). With such "
+    "deferrals, PA tax is understated. "
+)
+_PA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
+    "graph": (
+        "Pass state_facts.PA(compensation_not_in_w2_income=...) with the "
+        "PA-taxable amount, or 0."
+    ),
+    "ots": (
+        "OTS cannot take that amount; backend='graph' takes it as "
+        "state_facts.PA(compensation_not_in_w2_income=...)."
+    ),
+}
+PA_FEDERAL_GAINS_ID = "pa.pa_40.line_5.federal_gains"
+_PA_FEDERAL_GAINS_TEXT = (
+    "PA-40 line 5 takes short_term_capital_gains plus long_term_capital_gains "
+    "as given. Not adjusted: a federal capital loss carryover, which PA does "
+    "not allow; capital gain distributions, which PA taxes as dividends on "
+    "line 3; and differences between PA and federal basis (PA-40 IN, Line 5 "
+    "and PA Schedule D)."
+)
+PA_MARRIED_TABLE_ID = "pa.schedule_sp.married_table"
+_PA_MARRIED_TABLE_TEXT = (
+    "Schedule SP Tax Forgiveness uses the married Eligibility Income Table 2 "
+    "with both spouses' eligibility income. A filer separated under a written "
+    "agreement, or who lived apart from the spouse for all of the last six "
+    "months of the year, uses Table 1 with only their own income instead "
+    "(Schedule SP Section I oval 2), which can change the credit. Pass "
+    "state_facts.PA(separated_from_spouse=...)."
+)
+
+
+def pa_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the PA readings of federal wages, gains and the SP table.
+
+    Wages and gains apply on OTS and the graph alike: both enter w2_income on
+    PA-40 line 1a and the federal gains on line 5. The graph reports the wage
+    reading only while state_facts.PA.compensation_not_in_w2_income is absent.
+    The married-table reading is the graph's, on a Married/Sep return that
+    supplies spouse_eligibility_income, which the graph requires exactly where
+    the filer's own income allows forgiveness, without separated_from_spouse.
+    """
+    if not (row.state == "PA" and row.engine and row.year in _PA_JOINT_CLASSES_YEARS):
+        return ()
+    records = []
+    if inputs.get("w2_income") and (
+        row.engine == "ots" or supplied.get("compensation_not_in_w2_income") is None
+    ):
+        records.append(
+            Assumption(
+                id=PA_FEDERAL_WAGES_ID,
+                state="PA",
+                input_path="state_facts.PA.compensation_not_in_w2_income",
+                value="w2_box_1",
+                text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_REMEDY[row.engine],
+            )
+        )
+    if inputs.get("short_term_capital_gains") or inputs.get("long_term_capital_gains"):
+        records.append(
+            Assumption(
+                id=PA_FEDERAL_GAINS_ID,
+                state="PA",
+                input_path=None,
+                value="federal_figures",
+                text=_PA_FEDERAL_GAINS_TEXT,
+            )
+        )
+    if (
+        row.engine == "graph"
+        and row.status == "Married/Sep"
+        and supplied.get("spouse_eligibility_income") is not None
+        and supplied.get("separated_from_spouse") is None
+    ):
+        records.append(
+            Assumption(
+                id=PA_MARRIED_TABLE_ID,
+                state="PA",
+                input_path="state_facts.PA.separated_from_spouse",
+                value=False,
+                text=_PA_MARRIED_TABLE_TEXT,
+            )
+        )
+    return tuple(records)
+
+
 NJ_AGE_65_ID = "nj.nj_1040.age_65_from_federal_flag"
 NJ_AGE_INPUTS: tuple[str, ...] = ("filer_65_or_older", "spouse_65_or_older")
 _NJ_AGE_65_YEARS: tuple[int, ...] = (2023, 2024, 2025)
@@ -732,6 +824,44 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "reported on OTS and graph PA joint returns with a business, gain or "
         "rental amount until "
         "per-spouse PA class inputs (tenforty-s48h.75) exist.",
+    ),
+    DefaultDecision(
+        PA_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.PA.compensation_not_in_w2_income",
+        "Mike, 2026-12-16 (PR #528): federal box 1 wages leave out PA-taxable "
+        "elective deferrals; reported on OTS and graph PA returns with wages "
+        "while the PA amount is not supplied.",
+    ),
+    DefaultDecision(
+        "state_facts.PA.compensation_not_in_w2_income",
+        "baseline",
+        "state_facts.PA.compensation_not_in_w2_income",
+        f"Zero when absent, reported as {PA_FEDERAL_WAGES_ID} on a return with "
+        "wages (Mike, 2026-12-16).",
+    ),
+    DefaultDecision(
+        PA_FEDERAL_GAINS_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-16 (PR #528): the federal gains are used as given; "
+        "reported on OTS and graph PA returns with a nonzero gain or loss until "
+        "PA Schedule D inputs exist.",
+    ),
+    DefaultDecision(
+        PA_MARRIED_TABLE_ID,
+        "transition",
+        "state_facts.PA.separated_from_spouse",
+        "Mike, 2026-12-16 (PR #528): absent the separation fact, a Married/Sep "
+        "return uses Schedule SP Table 2, reported where the spouse's income "
+        "is supplied.",
+    ),
+    DefaultDecision(
+        "state_facts.PA.separated_from_spouse",
+        "baseline",
+        "state_facts.PA.separated_from_spouse",
+        f"False (married Table 2) when absent, reported as {PA_MARRIED_TABLE_ID} "
+        "where it can change the credit (Mike, 2026-12-16).",
     ),
     DefaultDecision(
         NJ_AGE_65_ID,

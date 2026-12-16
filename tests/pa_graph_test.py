@@ -9,6 +9,8 @@ output:
 - docs/validation/derivations/pa-2024-2025.md scenario 9 for Schedule SP.
 - docs/validation/derivations/pa-sp-tei-iso-2024-2025.md for tax-exempt
   interest, incentive stock options and partial Tax Forgiveness.
+- docs/validation/derivations/pa-mfs-deferrals-2024-2025.md for Schedule SP on
+  married-filing-separately returns and for elective deferrals.
 
 The tie sweep derives line 12 by integer arithmetic from the rule itself:
 line 11 x 3.07%, whole dollars, 50 cents and over up (PA-40 IN p. 4).
@@ -31,6 +33,9 @@ pytestmark = pytest.mark.requires_graph
 
 YEARS = (2024, 2025)
 PA_JOINT_CLASSES = "pa.pa_40.joint_class_household_totals"
+FEDERAL_WAGES = "pa.pa_40.line_1a.federal_wages"
+FEDERAL_GAINS = "pa.pa_40.line_5.federal_gains"
+MARRIED_TABLE = "pa.schedule_sp.married_table"
 
 
 def _graph(year: int, filing_status: str = "Single", **inputs):
@@ -74,20 +79,33 @@ EXACT_TIES = [
 ]
 
 
+SINGLE_TABLE_1_LAST_COLUMN = 8_750
+"""Above this a Single filer with no dependents gets no Tax Forgiveness, so
+state_total_tax is line 12 (Schedule SP Eligibility Income Table 1)."""
+
+
 def test_every_whole_dollar_tie_under_a_million_rounds_up():
     """Every exact half-dollar line 12 product rounds up, as the rule says."""
     assert len(EXACT_TIES) == 100
+    forgiven = [t for t in EXACT_TIES if t <= SINGLE_TABLE_1_LAST_COLUMN]
+    taxed = [t for t in EXACT_TIES if t > SINGLE_TABLE_1_LAST_COLUMN]
     for year in YEARS:
         frame = tenforty.evaluate_returns(
             year=year,
             state="PA",
             filing_status="Single",
-            w2_income=[float(taxable) for taxable in EXACT_TIES],
+            w2_income=[float(taxable) for taxable in taxed],
             backend="graph",
         )
         assert frame["state_total_tax"].to_list() == [
-            _rule_tax(taxable) for taxable in EXACT_TIES
+            _rule_tax(taxable) for taxable in taxed
         ]
+        for taxable in forgiven:
+            runtime = Runtime(
+                _load_resolved_graph(year), FilingStatus.from_str("single")
+            )
+            runtime.set("pa_40_L1a_gross_compensation", taxable)
+            assert runtime.eval("pa_40_L12_pa_tax_liability") == _rule_tax(taxable)
 
 
 @pytest.mark.parametrize("year", YEARS)
@@ -245,8 +263,149 @@ def test_schedule_sp_tax_forgiveness(label, year):
     }
 
 
+# PA-40 line 12 less line 21 (pa-sp-tei-iso-2024-2025.md scenarios C-F, the
+# "12 - 21" column; pa-2024-2025.md scenario 9, "PA tax (L12 - L21)").
+PUBLIC_SP_CASES = {
+    "s9": ("Married/Joint", {"w2_income": 20_000, "num_dependents": 2}, 0),
+    "C": ("Single", {"w2_income": 7_000}, 43),
+    "D": ("Head_of_House", {"w2_income": 26_000, "num_dependents": 2}, 160),
+    "E": (
+        "Married/Joint",
+        {
+            "w2_income": 14_600,
+            "tax_exempt_interest": 500,
+            "state_facts": PA(taxable_exempt_interest=0),
+        },
+        403,
+    ),
+    "F": ("Married/Joint", {"w2_income": 23_700, "num_dependents": 1}, 364),
+}
+
+
 @pytest.mark.parametrize("year", YEARS)
-def test_public_state_tax_is_line_12_before_forgiveness(year):
-    """state_total_tax is PA-40 line 12, as on OTS; line 21 is not netted."""
-    result = _graph(year, "Married/Joint", w2_income=20_000, num_dependents=2)
-    assert result.state_total_tax == 614
+@pytest.mark.parametrize("label", PUBLIC_SP_CASES)
+def test_public_state_tax_is_after_tax_forgiveness(label, year):
+    """state_total_tax is line 12 less the line 21 Tax Forgiveness Credit."""
+    filing_status, inputs, net = PUBLIC_SP_CASES[label]
+    assert _graph(year, filing_status, **inputs).state_total_tax == net
+
+
+# pa-mfs-deferrals-2024-2025.md: (filing status, wages, dependents, facts) ->
+# PA-40 line 12 less line 21.
+MFS_CASES = {
+    "G": (7_000, 0, {"spouse_eligibility_income": 7_000}, 86),
+    "H": (
+        7_000,
+        0,
+        {"spouse_eligibility_income": 7_000, "separated_from_spouse": True},
+        43,
+    ),
+    "I": (7_000, 1, {"separated_from_spouse": True}, 0),
+    "J": (40_000, 0, {}, 1_228),
+}
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("label", MFS_CASES)
+def test_married_filing_separately_schedule_sp(label, year):
+    """Table 2 with both spouses' income, or Table 1 alone when separated."""
+    wages, children, facts, net = MFS_CASES[label]
+    result = _graph(
+        year,
+        "Married/Sep",
+        w2_income=wages,
+        num_dependents=children,
+        state_facts=PA(**facts),
+    )
+    assert result.state_total_tax == net
+    ids = [record.id for record in result.assumptions]
+    assert (MARRIED_TABLE in ids) is (label == "G")
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(("wages", "children"), [(7_000, 0), (15_250, 0), (24_750, 1)])
+def test_spouse_income_is_required_where_forgiveness_is_possible(year, wages, children):
+    """Up to Table 2's last column the spouse's income decides the credit."""
+    with pytest.raises(UnsupportedInputError) as raised:
+        _graph(year, "Married/Sep", w2_income=wages, num_dependents=children)
+    assert raised.value.code == "required_fact"
+    assert raised.value.identifier == "state_facts.PA.spouse_eligibility_income"
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    ("wages", "children", "facts"),
+    [
+        (15_251, 0, {}),
+        (24_751, 1, {}),
+        (7_000, 0, {"separated_from_spouse": True}),
+    ],
+)
+def test_spouse_income_is_not_required_where_it_cannot_matter(
+    year, wages, children, facts
+):
+    """Above the last column, or when separated, the spouse's income is unused."""
+    result = _graph(
+        year,
+        "Married/Sep",
+        w2_income=wages,
+        num_dependents=children,
+        state_facts=PA(**facts),
+    )
+    assert MARRIED_TABLE not in [record.id for record in result.assumptions]
+
+
+DEFERRAL_CASES = {
+    "K": ("Single", 50_000, 5_000, 1_689),
+    "L": ("Married/Joint", 90_000, 6_000, 2_947),
+    "M": ("Single", 6_000, 1_000, 43),
+}
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("label", DEFERRAL_CASES)
+def test_elective_deferrals_are_pa_compensation(label, year):
+    """pa-mfs-deferrals-2024-2025.md K-M: box 1 plus deferrals is line 1a."""
+    filing_status, wages, deferrals, net = DEFERRAL_CASES[label]
+    result = _graph(
+        year,
+        filing_status,
+        w2_income=wages,
+        state_facts=PA(compensation_not_in_w2_income=deferrals),
+    )
+    assert result.state_total_tax == net
+    assert FEDERAL_WAGES not in [record.id for record in result.assumptions]
+
+
+@pytest.mark.parametrize("backend", ["graph", "ots"])
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    ("amounts", "expected"),
+    [
+        ({"w2_income": 50_000}, {FEDERAL_WAGES}),
+        ({"taxable_interest": 1_000}, set()),
+        ({"short_term_capital_gains": -500}, {FEDERAL_GAINS}),
+        (
+            {"w2_income": 50_000, "long_term_capital_gains": 2_000},
+            {FEDERAL_WAGES, FEDERAL_GAINS},
+        ),
+    ],
+)
+def test_federal_wages_and_gains_are_reported(backend, year, amounts, expected):
+    """Both engines enter box 1 wages and the federal gains as given."""
+    result = tenforty.evaluate_return(
+        year=year, state="PA", filing_status="Single", backend=backend, **amounts
+    )
+    ids = {record.id for record in result.assumptions}
+    assert ids & {FEDERAL_WAGES, FEDERAL_GAINS} == expected
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_overpayment_is_net_of_penalties(year):
+    """Line 29: line 24 more than the total of lines 12, 25 and 27."""
+    runtime = Runtime(_load_resolved_graph(year), FilingStatus.from_str("single"))
+    runtime.set("pa_40_L1a_gross_compensation", 40_000)
+    runtime.set("pa_40_L13_pa_tax_withheld", 2_000)
+    runtime.set("pa_40_L27_penalties_interest", 100)
+    assert runtime.eval("pa_40_L12_pa_tax_liability") == 1_228
+    assert runtime.eval("pa_40_L29_overpayment") == 2_000 - 1_228 - 100
