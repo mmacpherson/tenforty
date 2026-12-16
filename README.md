@@ -577,14 +577,14 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 
 `state_adjustment` is a legacy escape hatch with no single meaning, and a
 nonzero value emits a `DeprecationWarning`. We recommend against new use; named
-single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2). CA and
-AL stay out of `backend="auto"` graph scope while it means different things on
-the two backends (tenforty-yu51).
+single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2). AL stays
+out of `backend="auto"` graph scope while it means different things on the two
+backends (tenforty-yu51).
 
 | Backend and state | What `state_adjustment` does |
 |---|---|
 | OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
-| Graph, CA | Schedule CA Part I addition to income (`ca_schedule_ca_A22_24`): the opposite direction |
+| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)` |
 | Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
 | Everywhere else | OTS ignores it; the graph refuses a nonzero value |
 

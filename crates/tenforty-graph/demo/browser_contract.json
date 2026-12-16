@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
-        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
+        "sha256": "7b3f330342f7b4c196f5586f7bcf24523ac1b9c2fae41c89f1e3ef37945a1989",
+        "manifest_sha256": "4194805c7d80cd901476893d54d1e2d975b5a30cbed8968e946344399c95cf63"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
-        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
+        "sha256": "989615c48a56e82011be254c432815f0164abc61e9b75f75e478312e1ae43f68",
+        "manifest_sha256": "9d08c40bef932d931031ea2fa239f566fb3e50041c4d9dd4fbfe5da4afa2fddb"
       }
     }
   },
@@ -503,12 +503,8 @@
       "name": "California",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["ca_540_L18_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["ca_540_L18_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -530,28 +526,31 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "tenforty-b72.42",
-          "tenforty-b72.54",
-          "tenforty-nuc6",
-          "tenforty-s48h.44",
-          "tenforty-tj2.20",
-          "tenforty-yu51"
+          {
+            "field": "state_facts.CA.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
         ],
         "2025": [
-          "tenforty-b72.42",
-          "tenforty-b72.54",
-          "tenforty-nuc6",
-          "tenforty-s48h.44",
-          "tenforty-tj2.20",
-          "tenforty-yu51"
+          {
+            "field": "state_facts.CA.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
       }
     },
     "CO": {
@@ -2622,26 +2621,18 @@
       }
     },
     {
-      "id": "california-mixed-2024",
+      "id": "california-dependents-2024",
       "year": 2024,
       "jurisdiction": "CA",
       "filing_status": "married_joint",
       "inputs": {
-        "w2_income": 180000,
-        "taxable_interest": 2500,
-        "ordinary_dividends": 3500,
-        "qualified_dividends": 2000,
-        "long_term_capital_gains": 15000,
-        "itemized_deductions": 30000
+        "w2_income": 500000,
+        "num_dependents": 2
       },
       "expected": {
-        "federal_adjusted_gross_income": 201000,
-        "federal_taxable_income": 171000,
-        "federal_total_tax": 26536,
-        "state_adjusted_gross_income": 201000,
-        "state_taxable_income": 171000,
-        "state_total_tax": 8689.724,
-        "total_tax": 35225.724
+        "state_adjusted_gross_income": 500000,
+        "state_taxable_income": 488920,
+        "state_total_tax": 37454
       }
     },
     {

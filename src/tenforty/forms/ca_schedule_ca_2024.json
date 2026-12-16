@@ -1,11 +1,5 @@
 {
-    "imports": [
-        {
-            "form": "us_form_8995",
-            "line": "L16",
-            "year": 2024
-        }
-    ],
+    "imports": [],
     "inputs": [
         0,
         1,
@@ -328,26 +322,24 @@
         },
         "43": {
             "id": 43,
-            "name": "A_QBI",
             "op": {
-                "form": "us_form_8995",
-                "line": "L16",
-                "type": "import",
-                "year": 2024
+                "left": 23,
+                "right": 24,
+                "type": "add"
             }
         },
         "44": {
             "id": 44,
             "op": {
-                "left": 43,
-                "right": 24,
+                "left": 22,
+                "right": 43,
                 "type": "add"
             }
         },
         "45": {
             "id": 45,
             "op": {
-                "left": 23,
+                "left": 21,
                 "right": 44,
                 "type": "add"
             }
@@ -355,7 +347,7 @@
         "46": {
             "id": 46,
             "op": {
-                "left": 22,
+                "left": 20,
                 "right": 45,
                 "type": "add"
             }
@@ -363,7 +355,7 @@
         "47": {
             "id": 47,
             "op": {
-                "left": 21,
+                "left": 19,
                 "right": 46,
                 "type": "add"
             }
@@ -371,7 +363,7 @@
         "48": {
             "id": 48,
             "op": {
-                "left": 20,
+                "left": 18,
                 "right": 47,
                 "type": "add"
             }
@@ -379,7 +371,7 @@
         "49": {
             "id": 49,
             "op": {
-                "left": 19,
+                "left": 17,
                 "right": 48,
                 "type": "add"
             }
@@ -394,7 +386,7 @@
         "50": {
             "id": 50,
             "op": {
-                "left": 18,
+                "left": 16,
                 "right": 49,
                 "type": "add"
             }
@@ -402,7 +394,7 @@
         "51": {
             "id": 51,
             "op": {
-                "left": 17,
+                "left": 15,
                 "right": 50,
                 "type": "add"
             }
@@ -410,15 +402,16 @@
         "52": {
             "id": 52,
             "op": {
-                "left": 16,
+                "left": 14,
                 "right": 51,
                 "type": "add"
             }
         },
         "53": {
             "id": 53,
+            "name": "TOTAL_ADD",
             "op": {
-                "left": 15,
+                "left": 13,
                 "right": 52,
                 "type": "add"
             }
@@ -426,25 +419,24 @@
         "54": {
             "id": 54,
             "op": {
-                "left": 14,
-                "right": 53,
+                "left": 25,
+                "right": 26,
                 "type": "add"
             }
         },
         "55": {
             "id": 55,
-            "name": "TOTAL_ADD",
             "op": {
-                "left": 13,
-                "right": 54,
+                "left": 54,
+                "right": 27,
                 "type": "add"
             }
         },
         "56": {
             "id": 56,
             "op": {
-                "left": 25,
-                "right": 26,
+                "left": 55,
+                "right": 28,
                 "type": "add"
             }
         },
@@ -452,23 +444,16 @@
             "id": 57,
             "op": {
                 "left": 56,
-                "right": 27,
+                "right": 29,
                 "type": "add"
             }
         },
         "58": {
             "id": 58,
+            "name": "NET_ADJ",
             "op": {
                 "left": 57,
-                "right": 28,
-                "type": "add"
-            }
-        },
-        "59": {
-            "id": 59,
-            "op": {
-                "left": 58,
-                "right": 29,
+                "right": 30,
                 "type": "add"
             }
         },
@@ -477,15 +462,6 @@
             "name": "S14",
             "op": {
                 "type": "input"
-            }
-        },
-        "60": {
-            "id": 60,
-            "name": "NET_ADJ",
-            "op": {
-                "left": 59,
-                "right": 30,
-                "type": "add"
             }
         },
         "7": {
@@ -511,8 +487,8 @@
         }
     },
     "outputs": [
-        60,
-        55,
+        58,
+        53,
         42
     ],
     "tables": {}

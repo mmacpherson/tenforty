@@ -632,7 +632,7 @@ def test_assumption_values_must_be_finite():
 
 def test_available_is_empty_for_a_recognised_return_without_facts():
     """A known state/year with no facts gives ()."""
-    assert state_facts.available("CA", 2024) == ()
+    assert state_facts.available("TX", 2024) == ()
     assert state_facts.available("OH", 2023) == ()
 
 

@@ -186,8 +186,10 @@ def linear_path_slope(
 ) -> float | None:
     """Slope of the evaluation path where it is linear around ``case``, else None.
 
-    Where the Tax Table prices line 16 the path is the planning twin frozen at
-    ``case``; elsewhere ``evaluate(probe)`` gives the public output. The path is
+    Where the Tax Table prices line 16, or a state return quantizes its own
+    lines (state tables and whole-dollar entries), the path is the planning
+    twin frozen at ``case``; elsewhere ``evaluate(probe)`` gives the public
+    output. The path is
     taken as linear only when the forward and backward slopes over ``step`` and
     over ``SMALL_STEP`` all agree. Comparing the step-wide slopes alone misses a
     jump on each side that happens to match (tenforty-fd1j: the twin switches
@@ -201,7 +203,7 @@ def linear_path_slope(
     value = float(case.get(wrt, 0.0))
     deltas = (-step, -SMALL_STEP, 0.0, SMALL_STEP, step)
     probes = [{**case, wrt: value + delta} for delta in deltas]
-    if federal_tax_table_applies(probes):
+    if case.get("state") or federal_tax_table_applies(probes):
         offsets = row_offsets(case, output)
         values = [twin_output(p, output, offsets) for p in probes]
     else:

@@ -1,7 +1,7 @@
 """state_adjustment is a deprecated escape hatch whose meaning depends on state and backend.
 
-OTS CA: Schedule CA Part II itemized addition (CA540_P2_Add_6). Graph CA:
-Schedule CA Part I income addition (ca_schedule_ca_A22_24). Graph AL: the
+OTS CA: Schedule CA Part II itemized addition (CA540_P2_Add_6). Graph CA
+refuses it; California itemized deductions go in state_facts.CA. Graph AL: the
 standard deduction amount (al_40_L12_std). Refused or ignored everywhere else.
 tenforty-yu51; named single-meaning inputs replace it under tenforty-tj2.1/tj2.2.
 """
@@ -12,7 +12,7 @@ import pytest
 
 from tenforty import evaluate_return, evaluate_returns
 from tenforty.graph_scope import KNOWN_GRAPH_DEFECTS
-from tenforty.models import OTSState, TaxReturnInput
+from tenforty.models import OTSState, TaxReturnInput, UnsupportedInputError
 
 
 @pytest.mark.requires_ots
@@ -55,15 +55,29 @@ def test_description_documents_the_per_backend_meanings():
     for needle in (
         "eprecated",
         "CA540_P2_Add_6",
-        "ca_schedule_ca_A22_24",
+        "state_facts.CA(itemized_deductions=...)",
         "al_40_L12_std",
         "tenforty-yu51",
     ):
         assert needle in description, needle
 
 
-@pytest.mark.parametrize("state", [OTSState.CA, OTSState.AL])
 @pytest.mark.parametrize("year", [2024, 2025])
-def test_state_adjustment_states_are_held_out_of_graph_scope(state, year):
-    """CA and AL stay out of auto's graph scope until tenforty-yu51 is resolved."""
-    assert "tenforty-yu51" in KNOWN_GRAPH_DEFECTS[(state, year)]
+def test_al_is_held_out_of_graph_scope_while_its_meaning_differs(year):
+    """AL stays out of auto's graph scope until tenforty-yu51 is resolved."""
+    assert "tenforty-yu51" in KNOWN_GRAPH_DEFECTS[(OTSState.AL, year)]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("backend", ["graph", "auto"])
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_graph_ca_refuses_a_nonzero_state_adjustment(backend, year):
+    """Graph CA never reads it, so it refuses rather than drops it."""
+    with pytest.raises(UnsupportedInputError, match="state_adjustment"):
+        evaluate_return(
+            year=year,
+            state="CA",
+            w2_income=80_000,
+            state_adjustment=1_000,
+            backend=backend,
+        )

@@ -11,6 +11,8 @@ from tenforty import (
 )
 from tenforty.backends import OTSBackend, get_backend
 
+from .fixtures.helpers import out_of_scope_ots_state
+
 pytestmark = pytest.mark.requires_graph
 
 
@@ -64,7 +66,13 @@ def _request(entry, args):
 @pytest.mark.parametrize("entry", ["get_backend", "scalar", "cross", "zip"])
 @pytest.mark.parametrize(
     ("year", "state"),
-    [(2018, None), (2023, None), (2025, "CA"), (2025, "CO"), (2025, "MI")],
+    [
+        (2018, None),
+        (2023, None),
+        (2025, out_of_scope_ots_state(2025)[0]),
+        (2025, "CO"),
+        (2025, "MI"),
+    ],
 )
 def test_graph_only_default_refusal_matches_auto(
     graph_only_install, entry, year, state

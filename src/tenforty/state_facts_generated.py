@@ -3,6 +3,12 @@
 from .state_facts import StateFacts
 
 
+class CA(StateFacts):
+    """Facts for CA returns."""
+
+    itemized_deductions: float | None = None
+
+
 class MD(StateFacts):
     """Facts for MD returns."""
 

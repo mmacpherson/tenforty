@@ -145,7 +145,7 @@ def test_gradient_vector_preserves_right_derivative_at_coincident_kinks(graph_ba
 
 @pytest.mark.parametrize(
     ("state", "state_input"),
-    [("CA", "state_adjustment"), ("GA", "dependent_exemptions")],
+    [("AL", "state_adjustment"), ("GA", "dependent_exemptions")],
 )
 def test_gradient_vector_includes_selected_state_inputs(
     graph_backend, state, state_input

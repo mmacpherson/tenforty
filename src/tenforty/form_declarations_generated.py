@@ -8,8 +8,61 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2",
+    "manifest_sha256": "4194805c7d80cd901476893d54d1e2d975b5a30cbed8968e946344399c95cf63",
     "forms": {
+      "CA": {
+        "form": "ca_540",
+        "state_facts": [
+          {
+            "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ca_540_L18_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [
@@ -239,8 +292,61 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7",
+    "manifest_sha256": "9d08c40bef932d931031ea2fa239f566fb3e50041c4d9dd4fbfe5da4afa2fddb",
     "forms": {
+      "CA": {
+        "form": "ca_540",
+        "state_facts": [
+          {
+            "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ca_540_L18_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [

@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Changed (California on the graph)
+
+- California 2024–2025 Form 540 follows the form on the graph backend. Line 31
+  is the published Tax Table row at $100,000 or less, and above that the Tax
+  Rate Schedules with their Step 4 rounding. Line 32 adds the line 10
+  dependent credits and the line 9 senior credits, and phases each group out
+  separately on the AGI Limitation Worksheet. Money lines are whole dollars.
+  Schedule CA no longer adds the federal QBI deduction back to income: federal
+  AGI never subtracted it.
+- California itemizing takes `state_facts.CA(itemized_deductions=...)` (Schedule
+  CA (540) Part II line 29, before the comparison with the standard deduction). It is required when federal itemized expenses are
+  present, under either federal election. Married/RDP filing separately returns
+  report `ca.itemized_deductions.separate_spouse_consistent`, and refuse
+  `spouse_65_or_older=True`.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

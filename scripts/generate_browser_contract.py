@@ -299,26 +299,21 @@ PARITY_CASES = [
         },
     },
     {
-        "id": "california-mixed-2024",
+        "id": "california-dependents-2024",
         "year": 2024,
         "jurisdiction": "CA",
         "filing_status": "married_joint",
         "inputs": {
-            "w2_income": 180000,
-            "taxable_interest": 2500,
-            "ordinary_dividends": 3500,
-            "qualified_dividends": 2000,
-            "long_term_capital_gains": 15000,
-            "itemized_deductions": 30000,
+            "w2_income": 500000,
+            "num_dependents": 2,
         },
+        # Official-value case CA-2024-s9 (independent derivation,
+        # docs/validation/derivations/ca-2024-2025.md): Form 540 lines 19 and
+        # 64, with the exemption-credit phase-out on the dependent group.
         "expected": {
-            "federal_adjusted_gross_income": 201000,
-            "federal_taxable_income": 171000,
-            "federal_total_tax": 26536,
-            "state_adjusted_gross_income": 201000,
-            "state_taxable_income": 171000,
-            "state_total_tax": 8689.724,
-            "total_tax": 35225.724,
+            "state_adjusted_gross_income": 500000,
+            "state_taxable_income": 488920,
+            "state_total_tax": 37454,
         },
     },
     {

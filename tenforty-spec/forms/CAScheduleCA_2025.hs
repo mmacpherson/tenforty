@@ -5,7 +5,6 @@ module CAScheduleCA_2025
   )
 where
 
-import FormRefs
 import TenForty
 
 caScheduleCA_2025 :: Either FormError Form
@@ -118,10 +117,6 @@ caScheduleCA_2025 = form "ca_schedule_ca" 2025 $ do
   -- Line 17-19: Pass-through income additions
   aPassthrough <- keyInput "A17_19" "passthrough_addition" "Pass-through entity addition"
 
-  -- QBI Deduction add-back (California does not allow federal QBI deduction)
-  -- Import from Form 8995 if available
-  aQBI <- interior "A_QBI" "qbi_addback" $ importForm usForm8995L16
-
   -- Line 22-24: Other additions
   aOther <- keyInput "A22_24" "other_additions" "Other additions"
 
@@ -143,7 +138,6 @@ caScheduleCA_2025 = form "ca_schedule_ca" 2025 $ do
           aIRA,
           aPension,
           aPassthrough,
-          aQBI,
           aOther
         ]
 

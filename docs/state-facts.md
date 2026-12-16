@@ -134,8 +134,8 @@ are archived in
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
-through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`, or
-`state_facts.ME(...)`. A nonzero `itemized_deductions`, either amount in
+through `state_facts.CA(itemized_deductions=...)`, `state_facts.NC(...)`,
+`state_facts.MD(...)`, or `state_facts.ME(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
 zero baseline. `available()` reports the criterion under `required_when`.
@@ -143,12 +143,14 @@ A missing fact refuses the whole batch and identifies the expanded row.
 
 | State | Prepared amount | Graph calculation |
 | --- | --- | --- |
+| CA | Schedule CA (540) Part II line 29: itemized deductions after the federal-AGI limitation, before the line 30 comparison with the standard deduction | Compare with the California standard deduction independently of the federal election. Married/RDP filing separately reports `ca.itemized_deductions.separate_spouse_consistent`: both spouses must make the same choice, and the return assumes they do. |
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
 | ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
 
 For MD and ME, forcing federal `"Standard"` waives the input requirement.
-`"Auto"` still requires the prepared amount when expenses are present. NC
+`"Auto"` still requires the prepared amount when expenses are present. CA and
+NC require it under either federal election. NC
 married-filing-separately graph returns are unavailable until the inputs can
 represent the spouse's NC election and federal standard eligibility
 (`tenforty-nbkr`). Prepared amounts are held fixed during derivatives and solves.

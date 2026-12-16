@@ -18,9 +18,12 @@ from tenforty.backends.graph import GraphBackend
 from tenforty.backends.ots import OTSBackend
 from tenforty.models import OTSState, TaxReturnInput
 
-CA_WITNESS = {
+from .fixtures.helpers import out_of_scope_ots_state
+
+UNVALIDATED_STATE, UNVALIDATED_REASON = out_of_scope_ots_state(2025)
+UNVALIDATED_WITNESS = {
     "year": 2025,
-    "state": "CA",
+    "state": UNVALIDATED_STATE,
     "filing_status": "Married/Joint",
     "w2_income": 100_000.0,
     "num_dependents": 2,
@@ -30,7 +33,7 @@ FEDERAL = "federal_total_tax"
 
 def _own_federal_tax() -> float:
     return tenforty.evaluate_return(
-        **CA_WITNESS, backend="graph", allow_unvalidated=True
+        **UNVALIDATED_WITNESS, backend="graph", allow_unvalidated=True
     ).federal_total_tax
 
 
@@ -41,7 +44,7 @@ def _graph_backends():
 def _batch(backend, **kw):
     return backend.evaluate_batch(
         2025,
-        OTSState.CA,
+        OTSState(UNVALIDATED_STATE),
         {"w2_income": [100_000.0], "num_dependents": [2.0]},
         ["Married/Joint"],
         mode="zip",
@@ -51,40 +54,46 @@ def _batch(backend, **kw):
 
 GRAPH_ENTRY_POINTS = {
     "evaluate_return": lambda **kw: tenforty.evaluate_return(
-        **CA_WITNESS, backend="graph", **kw
+        **UNVALIDATED_WITNESS, backend="graph", **kw
     ),
     "evaluate_returns": lambda **kw: tenforty.evaluate_returns(
-        **CA_WITNESS, backend="graph", **kw
+        **UNVALIDATED_WITNESS, backend="graph", **kw
     ),
     "marginal_rate": lambda **kw: tenforty.marginal_rate(
-        **CA_WITNESS, output=FEDERAL, **kw
+        **UNVALIDATED_WITNESS, output=FEDERAL, **kw
     ),
     "marginal_rates": lambda **kw: tenforty.marginal_rates(
-        **CA_WITNESS, output=FEDERAL, **kw
+        **UNVALIDATED_WITNESS, output=FEDERAL, **kw
     ),
     "solve_for_income": lambda **kw: tenforty.solve_for_income(
         target_tax=_own_federal_tax(),
-        **CA_WITNESS,
+        **UNVALIDATED_WITNESS,
         output=FEDERAL,
         **kw,
     ),
-    "get_backend": lambda **kw: get_backend("graph", year=2025, state="CA", **kw),
+    "get_backend": lambda **kw: get_backend(
+        "graph", year=2025, state=UNVALIDATED_STATE, **kw
+    ),
 }
 for index, backend in enumerate(_graph_backends()):
     where = "GraphBackend()" if index == 0 else "get_backend('graph')"
     GRAPH_ENTRY_POINTS |= {
         f"{where}.evaluate": lambda backend=backend, **kw: backend.evaluate(
-            TaxReturnInput(**CA_WITNESS), **kw
+            TaxReturnInput(**UNVALIDATED_WITNESS), **kw
         ),
         f"{where}.evaluate_batch": lambda backend=backend, **kw: _batch(backend, **kw),
         f"{where}.gradient": lambda backend=backend, **kw: backend.gradient(
-            TaxReturnInput(**CA_WITNESS), FEDERAL, "w2_income", **kw
+            TaxReturnInput(**UNVALIDATED_WITNESS), FEDERAL, "w2_income", **kw
         ),
         f"{where}.gradients": lambda backend=backend, **kw: backend.gradients(
-            TaxReturnInput(**CA_WITNESS), FEDERAL, **kw
+            TaxReturnInput(**UNVALIDATED_WITNESS), FEDERAL, **kw
         ),
         f"{where}.solve": lambda backend=backend, **kw: backend.solve(
-            TaxReturnInput(**CA_WITNESS), FEDERAL, _own_federal_tax(), "w2_income", **kw
+            TaxReturnInput(**UNVALIDATED_WITNESS),
+            FEDERAL,
+            _own_federal_tax(),
+            "w2_income",
+            **kw,
         ),
     }
 
@@ -127,8 +136,8 @@ def test_the_enumeration_covers_every_public_function():
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("name", sorted(GRAPH_ENTRY_POINTS))
 def test_graph_entry_point_refuses_an_unvalidated_state(name):
-    """The CA witness is refused, naming its defect, without the opt-in."""
-    with pytest.raises(UnsupportedReturnError, match=r"tenforty-b72\.54"):
+    """The unvalidated witness is refused, naming its reason, without the opt-in."""
+    with pytest.raises(UnsupportedReturnError, match=UNVALIDATED_REASON):
         GRAPH_ENTRY_POINTS[name]()
 
 

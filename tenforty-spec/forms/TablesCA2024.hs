@@ -2,6 +2,7 @@ module TablesCA2024
   ( -- * California Income Tax Brackets
     californiaBrackets2024,
     californiaBracketsTable2024,
+    californiaSchedule2024,
 
     -- * Standard Deduction
     caStandardDeduction2024,
@@ -34,6 +35,7 @@ module TablesCA2024
   )
 where
 
+import CaliforniaTax (ScheduleRow (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import TenForty.Table
 import TenForty.Types
@@ -144,3 +146,19 @@ caDepCarePhaseoutStart2024 = 40000
 -- | AGI where credit phases out completely
 caDepCarePhaseoutEnd2024 :: Amount Dollars
 caDepCarePhaseoutEnd2024 = 100000
+
+-- | 2024 California Tax Rate Schedules X (Single, MFS), Y (MFJ, QSS) and Z
+-- (HoH), as printed: each base is rounded to cents.
+-- Source: https://www.ftb.ca.gov/forms/2024/2024-540-tax-rate-schedules.pdf
+californiaSchedule2024 :: [ScheduleRow]
+californiaSchedule2024 =
+  [ ScheduleRow (byStatus 0 0 0 0 0) (byStatus 0.00 0.00 0.00 0.00 0.00) 10,
+    ScheduleRow (byStatus 10756 21512 10756 21527 21512) (byStatus 107.56 215.12 107.56 215.27 215.12) 20,
+    ScheduleRow (byStatus 25499 50998 25499 51000 50998) (byStatus 402.42 804.84 402.42 804.73 804.84) 40,
+    ScheduleRow (byStatus 40245 80490 40245 65744 80490) (byStatus 992.26 1984.52 992.26 1394.49 1984.52) 60,
+    ScheduleRow (byStatus 55866 111732 55866 81364 111732) (byStatus 1929.52 3859.04 1929.52 2331.69 3859.04) 80,
+    ScheduleRow (byStatus 70606 141212 70606 96107 141212) (byStatus 3108.72 6217.44 3108.72 3511.13 6217.44) 93,
+    ScheduleRow (byStatus 360659 721318 360659 490493 721318) (byStatus 30083.65 60167.30 30083.65 40189.03 60167.30) 103,
+    ScheduleRow (byStatus 432787 865574 432787 588593 865574) (byStatus 37512.83 75025.67 37512.83 50293.33 75025.67) 113,
+    ScheduleRow (byStatus 721314 1442628 721314 980987 1442628) (byStatus 70116.38 140232.77 70116.38 94633.85 140232.77) 123
+  ]

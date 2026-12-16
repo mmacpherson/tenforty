@@ -69,6 +69,27 @@ def _case_id(case):
     return f"{case['year']}-{case['status']}-agi{case['federal_agi']}"
 
 
+def _dependent_cases():
+    return [
+        case
+        for case in _source_cases()
+        if int(case["blind_count"]) == int(case["senior_count"]) == 0
+        and int(case["dependent_count"]) > 0
+    ]
+
+
+def _dependent_case_id(case):
+    return f"{_case_id(case)}-d{case['dependent_count']}"
+
+
+@pytest.mark.parametrize("case", _dependent_cases(), ids=_dependent_case_id)
+def test_dependent_credit_group_at_every_interval_boundary(case):
+    """FTB p.14 lines j-m: the dependent group is reduced and floored separately."""
+    runtime = _runtime(case)
+    runtime.set("ca_540_L10_dependents", int(case["dependent_count"]))
+    assert runtime.eval("ca_540_L32_exemption_credits") == int(case["credit"])
+
+
 @pytest.mark.parametrize("case", _personal_cases(), ids=_case_id)
 def test_personal_credit_at_every_interval_boundary(case):
     """Independent FTB p.14 worksheet arithmetic, all statuses/years, no tolerance."""
@@ -144,11 +165,7 @@ def test_raw_zip_prices_status_specific_first_step(year):
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-@pytest.mark.xfail(
-    strict=True,
-    reason="tenforty-b72.54: CA Form540 line32 omits dependent exemption credits",
-)
-def test_total_dependents_need_the_separate_form540_credit(year):
+def test_total_dependents_reach_the_separate_form540_credit(year):
     """Independent archived row at threshold-1: personal+one dependent=610/628."""
     from tenforty.backends.graph import GraphBackend
     from tenforty.models import TaxReturnInput
