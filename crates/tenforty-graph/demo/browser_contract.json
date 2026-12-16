@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "fd00af499838d8151c5ea72b8344a63f65a3f84cf8b15f8e405acd8804391e8b",
-        "manifest_sha256": "b53cded474c3851a18e0d8f995872c07cf72ac8def456f942be91046688436b9"
+        "sha256": "ea0054be3a89473c3ed9312b857e1a5734220d4ecca29739f3c7b4db2be16c6a",
+        "manifest_sha256": "a5f6c5a8cb3c83745ef73311e49b2d750b6043d90b535632699ad1caf3fa0009"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5ab3e00610a3e3f22bc3728e905e517a73bee1e70772ccc2939f866abc2f9965",
-        "manifest_sha256": "d5cfbe3fcca6e33fa46e0de933f7a1cfb0f0eea33ee5c41c836928d14f41ac4e"
+        "sha256": "19567d9b698f0aed3e53654b25badf05a15a2f54efeba6bced664ddd15e09636",
+        "manifest_sha256": "b8ea36d33b63e564531c88a37901ea00675a6d2f40c548fa00dfc1cabee3df44"
       }
     }
   },
@@ -1922,6 +1922,12 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.NY.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
             "field": "state_facts.NY.itemized_deductions",
             "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
             "unless_standard": false,
@@ -1929,6 +1935,12 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.NY.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
           {
             "field": "state_facts.NY.itemized_deductions",
             "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",

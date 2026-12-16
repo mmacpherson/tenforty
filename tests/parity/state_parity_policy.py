@@ -275,10 +275,9 @@ NY_RECAPTURE_AGI_FLOOR = 107_650.0
 NY_TAX_TABLE_CEILING = 65_000.0
 NY_TAX_TABLE_HALF_ROW = 25.0
 # The published schedule rounds its bracket base amounts to the dollar (e.g.
-# $600 against an exact $599.50); the graph sums the brackets exactly.
+# $600 against an exact $599.50), so a bound priced on the exact brackets
+# allows half a dollar for them.
 NY_SCHEDULE_BASE_ROUNDING = 0.5
-# Worksheet 7 (Single) and worksheet 1 (Married/Joint) recapture toward a flat
-# 6% and 5.5% of taxable income respectively.
 
 
 def _ny_case(case: dict) -> bool:

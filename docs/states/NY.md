@@ -1,0 +1,120 @@
+# New York (Form IT-201, 2024 and 2025)
+
+Graph computes New York Form IT-201 for full-year residents in 2024 and 2025,
+and `backend="auto"` sends these returns to graph. OTS computes earlier years.
+
+## What each result means
+
+| Result field | IT-201 line | After which credits |
+|---|---|---|
+| `state_adjusted_gross_income` | Line 33, New York AGI | not a tax |
+| `state_taxable_income` | Line 37, New York taxable income | not a tax |
+| `state_tax_bracket` | The rate-schedule bracket that holds line 38 | not a tax. It is the schedule's rate, not the marginal rate inside a worksheet phase-in, which can be higher |
+| `state_total_tax` | Line 46, New York State tax | After the household credit (line 40). Before refundable credits (lines 63-69). New York City and Yonkers taxes are not included |
+
+Line 39 is the published tax table when taxable income is under $65,000 and
+New York AGI is $107,650 or less; the rate schedule for the rest of that AGI
+range; and tax computation worksheets 1-16 above $107,650 of New York AGI.
+Line 36 is $1,000 for each of `num_dependents`. Every line is in whole
+dollars, rounded half up, as the form requires.
+
+## Required facts
+
+| Fact | When | Why |
+|---|---|---|
+| `state_facts.NY(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Line 20 adds interest on other states' bonds, not on New York bonds. The federal amount does not say which bonds paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
+| `state_facts.NY(itemized_deductions=...)` | Federal itemized expenses are present, under either federal election | Form IT-196 line 49, the New York itemized deduction. New York chooses between it and its standard deduction on its own. Recompute it whenever federal AGI changes, since IT-196 limits depend on AGI. |
+| `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)` | Optional, married filing separately only; both or neither | The household credit (Table 3) uses both spouses' federal AGI and dependents. The spouse's AGI may be zero or negative. |
+| `state_facts.NY(public_employee_414h_contributions=...)` | Optional | Line 21 adds 414(h) retirement contributions from a New York public employee's Form W-2. |
+
+## Assumptions reported
+
+- `ny.it201.city_resident_tax_not_included`, on every New York return, both
+  backends: `state_total_tax` leaves out New York City resident tax (about
+  3.1% to 3.9% of taxable income) and the Yonkers surcharge (16.75% of the
+  State tax). Tracked in tenforty-s48h.96.
+- `ny.it201.line_21.no_414h_contributions`, on a return with wages that does
+  not supply the 414(h) fact: line 21 is 0. Each $1,000 of 414(h)
+  contributions adds $40 to $109 of tax. OTS reports it too, and cannot take
+  the amount.
+- `ny.household_credit.separate_spouse_not_supplied`, on a married filing
+  separately return without the spouse facts: no household credit is
+  claimed. The credit applies only when the spouses' combined federal AGI is
+  $32,000 or less.
+
+## Inputs refused
+
+- A nonzero `tax_exempt_interest` without `taxable_exempt_interest`, or a
+  `taxable_exempt_interest` above it.
+- Federal itemized expenses without the IT-196 line 49 fact.
+- One spouse fact without the other.
+- A negative or non-finite amount for any fact.
+- `dependent_exemptions` and `state_adjustment` when nonzero. Line 36 counts
+  dependents from `num_dependents`.
+
+## Differences from OTS
+
+| | OTS | Graph | Why |
+|---|---|---|---|
+| Taxable income of $65,000 or more, AGI $107,650 or less | Tax table rows | Rate schedule | IT-201-I sends these to the schedule (upstream report 8) |
+| Single and separate, AGI over $25M | 1.09% (worksheet 11) | 10.9% | OTS defect: Single, $30M wages gives 326,912.80 against 3,269,128 |
+| Single and separate, taxable income over $5M, AGI $25M or less | The Python process ends | Computed | OTS defect, tenforty-s48h.94 |
+| Household credit at a table boundary | The next row | The published row | Tables read "over ... but not over" |
+| Separate household credit | Half-dollar amounts, own AGI | Table 3 whole dollars, both spouses | Published Table 3 |
+| Line 39 | Cents | Whole dollars | IT-201-I p. 2 |
+| Line 36 and household size | Dependents not passed | From `num_dependents` | Our OTS map passes neither |
+| `tax_exempt_interest` | Ignored | Read with the required fact | Line 20 |
+
+## Known gaps
+
+- **New York City and Yonkers tax** (lines 47-58), above. tenforty-s48h.96.
+- **Pension exclusion and government pensions** (lines 26 and 29). There is
+  no pension input. A retiree who folds pension income into another input pays
+  New York tax on the $20,000 exclusion (up to about $1,370) and on New York,
+  local and federal government pensions, which New York exempts in full.
+- **Social Security** (line 27). There is no benefits input; benefits put in
+  another input are taxed, though New York exempts them.
+- **U.S. Treasury interest** (line 28). `taxable_interest` is taxed whole;
+  New York exempts interest on U.S. obligations, so tax is too high by the
+  marginal rate (4% to 10.9%) on it. tenforty-s48h.91.
+- **Capital loss carryovers.** There is no carryover input, federal or New
+  York, so a return with one overstates both.
+- **Credit for tax paid to other states** (line 41) is 0. A commuter who works
+  in another state can owe much less. tenforty-s48h.93.
+- **Dependent filers.** Nobody is taken to be claimable as a dependent. A
+  dependent filer's standard deduction is $3,100, not $8,000, and gets no
+  household credit.
+- **Separate filers' deduction.** Separate filers both take the standard
+  deduction unless both itemize (IT-196-I). This is not checked.
+
+## Decisions
+
+All are review decisions, 2026-12-16.
+
+1. **The published tax table decides each row.** The joint and qualifying
+   surviving spouse 5.25% bracket follows the printed rows, priced from
+   $976.25, where the schedule prints $976: 22 joint rows from $23,600 to
+   $27,900 are $1 higher than the schedule gives. Returns priced from the
+   rate schedule keep its printed bases. Source: NYS tax table pages and
+   IT-201-I rate schedule; [derivation](../validation/derivations/ny-tax-table-2024-2025.md).
+2. **Only the amount carried to line 39 is rounded.** The worksheets' one
+   stated rule rounds the phase-in ratio to four places; IT-201-I p. 2 asks
+   for whole dollars on what is submitted. Rounding every worksheet line is a
+   permitted alternative and changes some returns by $1.
+3. **New York itemizing takes the IT-196 amount** rather than building one
+   from federal figures, because New York adjusts the federal deductions and
+   chooses independently of the federal election (IT-201-I line 34).
+4. **Married filing separately computes**, with the household credit from
+   the spouse facts or not claimed and reported (IT-201-I p. 13, notes 2, 4
+   and 5).
+5. **Tax-exempt interest needs the other-state part** (IT-201-I p. 7). The
+   name and the refusal match Massachusetts.
+6. **414(h) contributions are optional and reported when absent**, because
+   most wage earners have none but the federal return cannot show them
+   (IT-201-I p. 8).
+7. **City tax is reported, not computed** until a residence fact exists.
+
+Evidence: [line 39 cases](../validation/derivations/ny-2024-2025-line39-worksheets.md),
+[lines 20 and 21 cases](../validation/derivations/ny-2024-2025-facts.md),
+[tax table](../validation/derivations/ny-tax-table-2024-2025.md),
+[official fixtures](../validation/state-fixtures/NY-2024-2025.md).

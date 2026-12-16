@@ -492,7 +492,7 @@ def test_ma_batch_rows_carry_the_full_record_as_json(backend):
 @pytest.mark.requires_ots
 def test_federal_and_other_states_report_nothing():
     """No records outside the inventory's scope; never an OH record."""
-    for state in (None, "CA", "OH", "NY"):
+    for state in (None, "CA", "OH", "NJ"):
         result = evaluate_return(
             year=2024,
             state=state,
@@ -659,7 +659,7 @@ def test_every_default_has_an_explicit_category():
         decision = decisions[convention.id]
         assert decision.category == "transition"
         assert convention.input_path is None
-        assert convention.future_input == "tenforty-r6ap"
+        assert convention.future_input in {"tenforty-r6ap", "tenforty-s48h.96"}
     baselines = {d.subject for d in decisions.values() if d.category == "baseline"}
     assert {
         "filer_65_or_older",

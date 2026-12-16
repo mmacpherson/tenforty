@@ -504,21 +504,21 @@ class TaxReturnInput(BaseModel):
             "exemption credit and derives the taxpayer/spouse base from filing "
             "status; dependent_exemptions is not mapped for OR, and additional "
             "Oregon exemptions, including severe-disability exemptions, are "
-            "unsupported. The NY graph uses the same total independently for its "
-            "household credit. The OH graph uses the total for MAGI-tiered "
+            "unsupported. The NY graph takes $1,000 per dependent on IT-201 line "
+            "36 and counts the same total in its household credit. The OH graph uses the total for MAGI-tiered "
             "personal/dependent exemptions and the exemption credit, adding the "
             "filing-status taxpayer/spouse base; dependent_exemptions is not "
             "mapped for OH. OH claimable-filer and business-income adjustments "
             "are unsupported. The MS graph adds $1,500 per total dependent to "
             "the additional exemption amount, with the form's half-share rule "
-            "for MFS. Conversion to NY line 36 exemption dollars is not "
-            "mapped. The IN graph adds $1,000 per total dependent and requires "
+            "for MFS. The IN graph adds $1,000 per total dependent and requires "
             "the two IN additional-exemption child counts. It does not include IN "
             "blind or adopted-child exemptions: a filer with either passes the full "
             "Schedule 3 line 7 total as dependent_exemptions instead of "
-            "num_dependents. Natural NY graph MFS returns require spouse AGI/dependents "
-            "available only as raw graph inputs and are unsupported. Claimable "
-            "filer and A6 household-credit controls are also raw graph only."
+            "num_dependents. A NY graph married-filing-separately return takes "
+            "the spouse's dependents for its household credit as "
+            "state_facts.NY(spouse_dependents=...). The NY claimable-filer and "
+            "A6 household-credit controls are raw graph inputs only."
         ),
     )
     num_ctc_dependents: int | None = Field(
@@ -615,8 +615,12 @@ class TaxReturnInput(BaseModel):
         description=(
             "Tax-exempt interest (Form 1040 line 2a). Not taxed and not in AGI; "
             "it counts as investment income for the earned income credit's "
-            "limit (Pub 596 Worksheet 1). Graph backend only; no state return "
-            "reads it."
+            "limit (Pub 596 Worksheet 1). Graph backend only. A graph state "
+            "return that taxes interest on other states' bonds reads it with "
+            "the state fact taxable_exempt_interest (the part from other states' "
+            "obligations), required when this is nonzero: New York adds that "
+            "part on IT-201 line 20. Other state returns do not read it; see "
+            "docs/state-facts.md."
         ),
     )
     qualified_dividends: float = 0.0

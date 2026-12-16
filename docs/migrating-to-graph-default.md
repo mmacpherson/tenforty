@@ -384,6 +384,20 @@ difference in the corpus unexplained.
 | OTS bracket print | Precision | Brackets | Full-precision brackets where OTS prints 0.1% |
 | OTS cent import | Precision | Self-employment returns | A few cents: OTS passes Schedule SE and Form 8995 amounts between programs at cents. Inside the QBI phase-in the rounding is amplified, so taxable income can differ by a few cents more |
 
+**New York 2024–2025** routes to graph under auto. The graph follows Form
+IT-201 and its instructions; these are the differences from OTS, each with its
+cause. [New York](states/NY.md) has the full list of facts, assumptions and gaps.
+
+| Entry | Kind | Where | What you see on auto |
+|---|---|---|---|
+| NY-OTS-TABLE-ABOVE-65K (OTS upstream report 8) | OTS defect | Taxable income $65,000 or more, New York AGI $107,650 or less | Up to about $2 of NY tax either way: the form sends these returns to the rate schedule, while OTS keeps pricing $50 table rows at their midpoint |
+| NY worksheet 11 | OTS defect | Single and married filing separately, New York AGI over $25,000,000 | Ten times OTS's NY tax: OTS applies 1.09% instead of 10.9% (Single, $30,000,000 wages: OTS 326,912.80, graph 3,269,128) |
+| NY over $5M (tenforty-s48h.94) | OTS defect | Single and married filing separately, taxable income over $5,000,000 with New York AGI of $25,000,000 or less | A result: on OTS the computation ends the Python process |
+| NY household credit rows | OTS defect | Federal AGI exactly on a household credit table boundary ($5,000, $6,000, $7,000, $20,000, $22,000, $25,000, $28,000) | The published row: the tables read "over ... but not over", and OTS moves to the next row at the boundary |
+| NY separate household credit | OTS defect | Married filing separately with the spouse facts | The published whole-dollar Table 3 amount from both spouses' AGI and dependents; OTS uses half-dollar amounts ($37.50, $32.50) and the filer's own AGI |
+| NY whole dollars | Precision | Every NY return | Line 39 and the money lines in whole dollars, as the form requires; OTS keeps cents |
+| MAP-NY-DEPENDENTS | Our OTS mapping | NY with `num_dependents` | $1,000 less NY taxable income per dependent (line 36), and a household credit that counts dependents; our OTS map passes neither |
+
 **Outside auto today: `state_adjustment` (tenforty-yu51).** It is deprecated:
 a nonzero value emits a `DeprecationWarning`, and we recommend against new use.
 Its meaning depends on the state and the backend:

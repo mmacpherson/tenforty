@@ -2364,30 +2364,27 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     #
     # Provenance audit (tenforty-b72.16); labels stay unverified-legacy.
     # Commit 09c8442 replaced the exact-formula values of the first three cases
-    # ($340, $407.50, $2,585) with OTS output ($296, $364, $2,587); the comments
-    # below still carry the superseded arithmetic. Re-checked against official
-    # sources, retrieved 2026-10-01, those OTS values equal the return values:
+    # ($340, $407.50, $2,585) with OTS output ($296, $364, $2,587). Re-checked
+    # against official sources, retrieved 2026-10-01, those values equal the
+    # return values:
     # NYS 2024 Tax Table, https://www.tax.ny.gov/pit/file/tax-tables/it201i-2024.htm,
     # rows 8,500-8,550 = $341, 10,000-10,050 = $409, 50,000-50,050 = $2,587,
     # less household credit table 1 (IT-201-I 2024 p. 12,
     # https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf) of $45, $45, $0.
     # Federal values equal the IRS 2024 Tax Table Single column (i1040tt--2024).
     #
-    # The graph's IT-201 (tenforty-spec/forms/NYIT201_2024.hs) computes line 39
-    # as the exact bracket formula; line 40 now computes the household credit.
-    # IT-201-I p. 12 requires the Tax Table when NYAGI <=
-    # $107,650 and TI < $65,000, and the rate schedule (p. 33) publishes
-    # whole-dollar bases ($600 over $13,900) where exact bracket arithmetic gives
-    # $599.50. The known_defects below record the resulting residuals.
+    # The graph's IT-201 (tenforty-spec/forms/NewYorkTax.hs) prices line 39 from
+    # the Tax Table when NYAGI <= $107,650 and TI < $65,000 (IT-201-I p. 12),
+    # so the first three cases match exactly.
     #
     # The three cases with NYAGI > $107,650 stay OTS-only. Their expectations are
     # the rate-schedule formula without the IT-201-I tax computation worksheets
-    # (pp. 34, 36) the return requires. The graph omits those worksheets too, so
-    # on the graph they would pass for the wrong reason.
+    # (pp. 34, 36) the return requires, so they are wrong legacy values and carry
+    # known_failure.
     #
     # NY Single at top of 4% bracket
     # NY taxable: $8,500, NY tax: Tax Table row 8,500-8,550 = $341
-    # Household Credit (FAGI $16,500): $45. Net Tax: $295.
+    # Household Credit (FAGI $16,500): $45. Net Tax: $296.
     # Federal taxable: $1,900, Federal tax: $191 (Table row 1,900-1,925)
     TaxScenario(
         source="NY 2024 Tax Brackets (computed)",
@@ -2397,12 +2394,12 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=16500.0,  # NY taxable $8,500 + $8,000 std ded
         expected_federal_tax=191.0,
-        expected_state_tax=296.0,  # OTS $296 (+$1 rounding)
+        expected_state_tax=296.0,  # $341 - $45
         backend="graph",
     ),
     # NY Single in 4.5% bracket
     # NY taxable: $10,000, NY tax: Tax Table row 10,000-10,050 = $409
-    # Household Credit (FAGI $18,000): $45. Net Tax: $362.50.
+    # Household Credit (FAGI $18,000): $45. Net Tax: $364.
     # Federal taxable: $3,400, Federal tax: $343 (Table row 3,400-3,450)
     TaxScenario(
         source="NY 2024 Tax Brackets (computed)",
@@ -2412,7 +2409,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=18000.0,  # NY taxable $10,000 + $8,000 std ded
         expected_federal_tax=343.0,
-        expected_state_tax=364.0,  # OTS $364 (+$1.50 rounding)
+        expected_state_tax=364.0,  # $409 - $45
         backend="graph",
     ),
     # NY Single in 5.5% bracket
@@ -2427,7 +2424,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=58000.0,  # NY taxable $50,000 + $8,000 std ded
         expected_federal_tax=4979.0,
-        expected_state_tax=2587.0,  # OTS $2587 (+$2 rounding)
+        expected_state_tax=2587.0,  # Tax Table row 50,000-50,050
         backend="graph",
     ),
     # NY Single in 6% bracket

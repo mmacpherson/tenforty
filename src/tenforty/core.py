@@ -1391,6 +1391,9 @@ def recorded_assumptions(
     nj_age_65 = _facts.nj_age_65_assumption(row, inputs)
     if nj_age_65 is not None:
         records.append(nj_age_65)
+    ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
+    if ny_414h is not None:
+        records.append(ny_414h)
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)

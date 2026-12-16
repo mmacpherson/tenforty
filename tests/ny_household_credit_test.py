@@ -321,16 +321,25 @@ def test_natural_mfs_spouse_facts_come_together(year, facts):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize(
-    "agi,adjustment,node,expected",
+    "agi,adjustment,nodes,expected",
     [
-        (20_000, 100_000, "ny_it201_L20_ny_addition_interest", 45),
-        (50_000, 30_000, "ny_it201_L26_ny_sub_gov_pensions", 0),
+        (
+            20_000,
+            100_000,
+            ("ny_it201_TaxableExemptInterest", "us_1040_L2a_tax_exempt_interest"),
+            45,
+        ),
+        (50_000, 30_000, ("ny_it201_L26_ny_sub_gov_pensions",), 0),
     ],
 )
 def test_household_credit_uses_federal_not_new_york_agi(
-    year, agi, adjustment, node, expected
+    year, agi, adjustment, nodes, expected
 ):
     """IT-201-I p.13 note1 uses federal line19 despite NY additions/subtractions."""
     runtime = _runtime(year, "single", agi)
-    runtime.set(node, adjustment)
+    for node in nodes:
+        runtime.set(node, adjustment)
+    assert runtime.eval("ny_it201_L20_ny_addition_interest") == (
+        adjustment if "ny_it201_TaxableExemptInterest" in nodes else 0
+    )
     assert runtime.eval("ny_it201_L40_household_credit") == expected

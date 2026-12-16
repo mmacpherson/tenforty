@@ -15,6 +15,16 @@
   credit takes `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`,
   and without them claims none and reports
   `ny.household_credit.separate_spouse_not_supplied`.
+- New York graph returns read `tax_exempt_interest`: a nonzero amount requires
+  `state_facts.NY(taxable_exempt_interest=...)`, the part from other states'
+  bonds, which IT-201 line 20 adds (0 allowed, at most `tax_exempt_interest`).
+  It was ignored before.
+- `state_facts.NY(public_employee_414h_contributions=...)` adds W-2 414(h)
+  contributions on IT-201 line 21. A NY return with wages and no such fact
+  reports `ny.it201.line_21.no_414h_contributions`, on OTS as well.
+- Every NY return, on both backends, reports
+  `ny.it201.city_resident_tax_not_included`: `state_total_tax` is New York
+  State tax only. See [New York](docs/states/NY.md).
 
 ### Changed (Indiana)
 

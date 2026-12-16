@@ -410,6 +410,8 @@ class Convention:
         )
 
 
+NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
+
 _CONVENTIONS: tuple[Convention, ...] = (
     Convention(
         id="ma.form_1.line_11.one_earner",
@@ -428,6 +430,31 @@ _CONVENTIONS: tuple[Convention, ...] = (
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+    ),
+    Convention(
+        id=NY_CITY_TAX_ID,
+        state="NY",
+        statuses=(
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+        ),
+        years=(2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025),
+        engines=("ots", "graph"),
+        value="not_included",
+        text=(
+            "New York state_total_tax is New York State tax only (Form IT-201 "
+            "line 46). New York City and Yonkers resident income taxes (lines "
+            "47-58) are not computed or included: the return is figured as if "
+            "the filer lived outside both cities. A full-year New York City "
+            "resident owes city tax of about 3.1% to 3.9% of New York taxable "
+            "income on top of it (rates 3.078% to 3.876%); a Yonkers resident "
+            "owes a surcharge on the State tax (16.75% of it for 2024 and 2025)."
+        ),
+        input_path=None,
+        future_input="tenforty-s48h.96",
     ),
 )
 
@@ -561,6 +588,47 @@ def nj_age_65_assumption(
     )
 
 
+NY_414H_ID = "ny.it201.line_21.no_414h_contributions"
+NY_414H_FACT = "public_employee_414h_contributions"
+_NY_414H_GRAPH_YEARS: tuple[int, ...] = (2024, 2025)
+_NY_414H_TEXT = (
+    "New York Form IT-201 line 21 is 0: no public-employee 414(h) retirement "
+    "contributions are added back. A public employee of New York State or its "
+    "local governments adds the 414(h) contributions shown on Form W-2, which "
+    "federal wages leave out (IT-201-I line 21); each $1,000 of them adds about "
+    "$40 to $109 of State tax, by bracket. "
+)
+
+
+def ny_414h_assumption(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> Assumption | None:
+    """Return the no-414(h) reading on a NY return with wages and no such fact.
+
+    Graph 2024-2025 takes the amount as state_facts.NY.public_employee_414h_contributions;
+    OTS has no input for line 21, so every OTS NY return with wages reports it.
+    """
+    if not (row.state == "NY" and inputs.get("w2_income")):
+        return None
+    graph_fact = row.engine == "graph" and row.year in _NY_414H_GRAPH_YEARS
+    if graph_fact and supplied.get(NY_414H_FACT) is not None:
+        return None
+    remedy = (
+        f"Pass state_facts.NY({NY_414H_FACT}=...) with the W-2 amount, or 0 to "
+        "state that there are none."
+        if graph_fact
+        else "This backend cannot add them; graph 2024-2025 takes them as "
+        f"state_facts.NY({NY_414H_FACT}=...)."
+    )
+    return Assumption(
+        id=NY_414H_ID,
+        state="NY",
+        input_path=f"state_facts.NY.{NY_414H_FACT}" if graph_fact else None,
+        value=0,
+        text=_NY_414H_TEXT + remedy,
+    )
+
+
 RENTAL_QBI_ID = "federal.qbi.rental_not_qualified_ots_pre_2024"
 _RENTAL_QBI_YEARS: tuple[int, ...] = tuple(range(2018, 2024))
 _RENTAL_QBI_TEXT = (
@@ -690,8 +758,10 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "tax_exempt_interest",
         "baseline",
         "tax_exempt_interest",
-        "No tax-exempt interest unless set (counts only toward the EIC's "
-        "investment income limit).",
+        "No tax-exempt interest unless set (federally it counts only toward "
+        "the EIC's investment income limit; a graph state that taxes other "
+        "states' bond interest requires its taxable_exempt_interest fact when "
+        "this is nonzero).",
     ),
     DefaultDecision(
         "num_eitc_children",
@@ -745,6 +815,23 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "since the flag carries no birth date and the January 1 case is rare; "
         "reported on OTS NJ returns where an age flag reaches line 7, until a "
         "birth-year input exists.",
+    ),
+    DefaultDecision(
+        NY_414H_ID,
+        "transition",
+        f"state_facts.NY.{NY_414H_FACT}",
+        "Review decision, 2026-12-16: 414(h) contributions are common among New "
+        "York public employees and invisible in the federal return, but most "
+        "wage earners have none; no refusal, and reported on every NY return "
+        "with wages that does not supply the graph fact (OTS has no input).",
+    ),
+    DefaultDecision(
+        NY_CITY_TAX_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16: city resident tax is not computed on "
+        "either backend; reported on every NY return until a residence fact "
+        "and the city computation exist (tenforty-s48h.96).",
     ),
     DefaultDecision(
         RENTAL_QBI_ID,

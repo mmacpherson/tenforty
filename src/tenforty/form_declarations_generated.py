@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "b53cded474c3851a18e0d8f995872c07cf72ac8def456f942be91046688436b9",
+    "manifest_sha256": "a5f6c5a8cb3c83745ef73311e49b2d750b6043d90b535632699ad1caf3fa0009",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -335,6 +335,88 @@ DECLARATIONS_BY_YEAR = {
         "form": "ny_it201",
         "state_facts": [
           {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New York taxes: interest on bonds and obligations of states other than New York and of their local governments, including such interest and dividends from tax-exempt bond mutual funds and money market funds. Interest on New York State and New York local obligations stays exempt. IT-201 line 20 adds this part (IT-201-I p. 7). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 when all of it is from New York obligations. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ny_it201_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The section 414(h) retirement contributions shown on Form W-2 of a public employee of New York State or its local governments (the State and Local, Teachers', New York City and other public retirement systems the instructions list). Federal wages leave them out, and IT-201 line 21 adds them back (IT-201-I p. 8). Optional: without it line 21 is 0, and a return with wages reports that assumption. Nonnegative.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "ny_it201_L21_414h",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
             "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
             "field": "itemized_deductions",
             "kind": "state",
@@ -425,7 +507,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "d5cfbe3fcca6e33fa46e0de933f7a1cfb0f0eea33ee5c41c836928d14f41ac4e",
+    "manifest_sha256": "b8ea36d33b63e564531c88a37901ea00675a6d2f40c548fa00dfc1cabee3df44",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -751,6 +833,88 @@ DECLARATIONS_BY_YEAR = {
       "NY": {
         "form": "ny_it201",
         "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New York taxes: interest on bonds and obligations of states other than New York and of their local governments, including such interest and dividends from tax-exempt bond mutual funds and money market funds. Interest on New York State and New York local obligations stays exempt. IT-201 line 20 adds this part (IT-201-I p. 7). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 when all of it is from New York obligations. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ny_it201_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The section 414(h) retirement contributions shown on Form W-2 of a public employee of New York State or its local governments (the State and Local, Teachers', New York City and other public retirement systems the instructions list). Federal wages leave them out, and IT-201 line 21 adds them back (IT-201-I p. 8). Optional: without it line 21 is 0, and a return with wages reports that assumption. Nonnegative.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "ny_it201_L21_414h",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
           {
             "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
             "field": "itemized_deductions",

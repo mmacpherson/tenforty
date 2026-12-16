@@ -7,6 +7,7 @@ where
 
 import FormRefs
 import NYHouseholdCredit
+import NewYorkAdditions
 import NewYorkTax
 import TablesNY2025
 import TenForty
@@ -22,9 +23,10 @@ nyIT201_2025 = form "ny_it201" 2025 $ do
   let federalAgi = importForm us1040L11
   l19 <- keyOutput "L19" "federal_agi" "Federal adjusted gross income" $ roundE federalAgi
 
-  -- Lines 20-23: New York additions to income
-  l20 <- roundE <$> rawFact DollarsUnit "L20" "ny_addition_interest" "Interest income from non-NY state/local bonds"
-  l21 <- roundE <$> rawFact DollarsUnit "L21" "ny_addition_pub_employee" "Public employee retirement contributions"
+  -- Lines 20-23: New York additions to income. Line 20 (other states' bond
+  -- interest) and line 21 (public employee 414(h) contributions) come from
+  -- state facts.
+  (l20, l21) <- newYorkAdditionsFromFacts "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf"
   l22 <- roundE <$> rawFact DollarsUnit "L22" "ny_addition_college_savings" "College choice tuition savings distributions"
   l23 <- roundE <$> rawFact DollarsUnit "L23" "ny_addition_other" "Other New York additions"
 

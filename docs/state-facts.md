@@ -38,6 +38,9 @@ tenforty.evaluate_return(
 - silent documented `baselines` by filing status (distinct from assumptions);
 - its source.
 
+Each state with graph facts has a page saying what its results mean, which
+facts it requires and how it differs from OTS: [New York](states/NY.md).
+
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
 
@@ -45,6 +48,8 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `NY` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on IT-201 line 20; 0 allowed; at most `tax_exempt_interest` | Not taken |
+| `NY` | `public_employee_414h_contributions` | All statuses, 2024–2025 | Optional, nonnegative; W-2 414(h) contributions added on IT-201 line 21. Absent on a return with wages: 0, reported as `ny.it201.line_21.no_414h_contributions` | Not taken; line 21 is 0, reported the same way |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
@@ -286,6 +291,9 @@ does not mean the return makes no assumptions.
 | `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS (`household_totals`); graph PA does not read these inputs | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
 | `federal.qbi.rental_not_qualified_ots_pre_2024` | Any return on OTS (`backend='ots'` or `'auto'`) for 2018-2023 with a nonzero `rental_income` (`state` is null): OTS computes no QBI deduction before 2024 (tenforty-nt4h), so the computation excludes rental income from QBI and a rental that qualifies under section 199A may change the deduction and the tax (2018 Form 1040 instructions QBI worksheet, p. 38). 2024-2025 do not include rental income in QBI either; tenforty-iprv | OTS (`not_qualified`); graph covers 2024-2025 only | Form 8995 orchestration for OTS before 2024, tenforty-nt4h |
 | `nj.nj_1040.age_65_from_federal_flag` | NJ, 2023-2025, when `filer_65_or_older` is set, or `spouse_65_or_older` on a Married/Joint return: the federal flag is taken as NJ age 65 by December 31 (NJ-1040 line 7, born 1958 or earlier for 2023, 1959 for 2024, 1960 for 2025), so a person born January 1 of 1959, 1960 or 1961 (2023, 2024, 2025) qualifies federally but not for NJ and the exemption is $1,000 too high | OTS (`federal_flag`); graph NJ is not in scope | a birth-year input (not yet an input) |
+| `ny.it201.city_resident_tax_not_included` | Every NY return, 2018-2025: `state_total_tax` is IT-201 line 46, New York State tax only; New York City resident tax (about 3.1% to 3.9% of taxable income) and the Yonkers surcharge are not computed | OTS and graph (`not_included`) | a residence fact and the city computation, tenforty-s48h.96 (not yet an input) |
+| `ny.it201.line_21.no_414h_contributions` | NY returns with nonzero `w2_income` that do not supply `state_facts.NY(public_employee_414h_contributions=...)`: IT-201 line 21 is 0 | OTS (no input) and graph 2024-2025 (`0`) | `state_facts.NY.public_employee_414h_contributions` on graph |
+| `ny.household_credit.separate_spouse_not_supplied` | NY Married/Sep, 2024-2025, without the spouse facts: no household credit | graph | `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)` |
 | `federal.itemized_deductions.legacy_amt` | Any return whose Form 1040 itemized with a nonzero deprecated `itemized_deductions` (`state` is null) | OTS (`added_back`) and graph (`allowed`) | `federal_itemized` ([Itemized deductions](itemized-deductions.md)) |
 
 ## Batch columns
