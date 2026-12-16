@@ -10,6 +10,9 @@
   `state_facts.IN(additional_exemption_children=...,
   first_time_additional_exemption_children=...)`. Passing `num_dependents`
   together with `dependent_exemptions` is refused.
+- Indiana blind and adopted-child exemptions are not computed. A filer with
+  either passes the full Schedule 3 line 7 total as `dependent_exemptions`
+  instead of `num_dependents`.
 
 ### Changed (state itemized deductions)
 

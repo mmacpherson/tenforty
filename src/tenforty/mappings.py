@@ -430,7 +430,9 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # otherwise), the age-65 amounts (spouse only on a joint return),
         # $1,000 per num_dependents and $1,500 per child in the two state
         # facts. dependent_exemptions is instead the TOTAL line 7 dollars, base
-        # included; supplying both sources is refused.
+        # included; supplying both sources is refused. The computed amounts omit
+        # the blind and adopted-child exemptions: a filer with either passes the
+        # full line 7 total as dependent_exemptions instead of num_dependents.
         # IT-40 line 7, Indiana adjusted gross income, is also the income the
         # flat state rate applies to: Indiana has no separate taxable-income
         # line. state_total_tax is line 8, the state AGI tax only; line 9

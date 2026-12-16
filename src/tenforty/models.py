@@ -513,7 +513,10 @@ class TaxReturnInput(BaseModel):
             "the additional exemption amount, with the form's half-share rule "
             "for MFS. Conversion to NY line 36 exemption dollars is not "
             "mapped. The IN graph adds $1,000 per total dependent and requires "
-            "the two IN additional-exemption child counts. Natural NY graph MFS returns require spouse AGI/dependents "
+            "the two IN additional-exemption child counts. It does not include IN "
+            "blind or adopted-child exemptions: a filer with either passes the full "
+            "Schedule 3 line 7 total as dependent_exemptions instead of "
+            "num_dependents. Natural NY graph MFS returns require spouse AGI/dependents "
             "available only as raw graph inputs and are unsupported. Claimable "
             "filer and A6 household-credit controls are also raw graph only."
         ),

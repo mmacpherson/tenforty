@@ -33,11 +33,13 @@ inFormIT40_2025 = form "in_it40" 2025 $ do
     interior "L5" "income_after_deductions" $
       l3 `subtractNotBelowZero` roundE l4
 
-  -- Line 6: Schedule 3 line 7. Schedule 3 line 1 is $2,000 MFJ, $1,000 for
-  -- all other filers (https://forms.in.gov/Download.aspx?id=16936; booklet
-  -- https://forms.in.gov/Download.aspx?id=16915, printed p.24). The input is the
-  -- TOTAL of Schedule 3 lines 1-6 including that base; do not add it twice.
-  -- Dependent, child, 65+/blind and adopted-child amounts stay explicit.
+  -- Line 6: Schedule 3 line 7 (https://forms.in.gov/Download.aspx?id=16936;
+  -- booklet https://forms.in.gov/Download.aspx?id=16915, printed pp.24-25).
+  -- Computed here: line 1 ($2,000 MFJ, otherwise $1,000), line 2 per
+  -- dependent, line 3 per qualifying child (doubled the first year), lines 4
+  -- and 5 for age 65+. The blind (line 4) and adopted-child (line 6) amounts
+  -- have no input. The "exemption_amount" input is instead the TOTAL of lines
+  -- 1-6, which replaces the computed amounts when larger.
   exemptionTotal <- factFor DollarsUnit "L6" "exemption_amount" "dependent-exemption-amount" allFilingStatuses [Python, Raw] "Total Schedule 3 line 7 exemption dollars, instead of num_dependents"
   filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Filer age-65 exemption box"
   spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" allFilingStatuses [Python, Raw] "Spouse age-65 exemption box (MFJ only)"
