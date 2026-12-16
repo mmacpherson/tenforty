@@ -325,8 +325,10 @@ checkObligations form =
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            ident == "state.itemized_deductions.federal_expenses",
-            Set.fromList cs == Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"],
+            (ident, Set.fromList cs)
+              `elem` [ ("state.itemized_deductions.federal_expenses", Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+                       ("state.age_65.subtractions", Set.fromList ["filer-age-65", "spouse-age-65"])
+                     ],
             not (duplicate cs),
             hasContent message
           ]

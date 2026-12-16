@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Changed (Michigan)
+
+- Michigan 2024-2025 use the graph backend under `auto`; OTS Michigan stays
+  refused.
+- MI-1040 line 9a exemptions are computed for the filer, the joint-return
+  spouse and `num_dependents`; entries and tax are whole dollars.
+- `filer_65_or_older` or `spouse_65_or_older` requires
+  `state_facts.MI(subtractions=...)`, the MI-1040 line 13 total.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

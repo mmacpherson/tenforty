@@ -26,22 +26,6 @@ EVIDENCE = register_evidence(
     ),
 )
 
-NO_EXEMPTIONS = "tenforty-s48h.45"
-
-RATE = 0.0425
-"""MI-1040 line 17, both years (2024 and 2025 form face)."""
-
-EXEMPTION = {2024: 5_600, 2025: 5_800}
-"""MI-1040 line 9a amount per exemption (form face, book page 10)."""
-
-HALF_DOLLAR = 0.5
-"""Book page 5, "Completing Michigan Forms": whole dollars, 50 cents rounds up."""
-
-CENT = 0.005
-
-EXEMPTIONS_CLAIMED: dict[str, int] = {}
-"""case id -> the record's "Line 9a exemptions" column."""
-
 
 def _mi(
     year: int,
@@ -52,9 +36,8 @@ def _mi(
     tax: float,
     **inputs: float,
 ) -> OfficialCase:
-    pinned = case("MI", year, label, status, (taxable, tax), **inputs)
-    EXEMPTIONS_CLAIMED[pinned.case_id] = exemptions
-    return pinned
+    """``exemptions`` is the record's "Line 9a exemptions" column."""
+    return case("MI", year, label, status, (taxable, tax), **inputs)
 
 
 # Record columns: MI-1040 line 16 (taxable income) and line 17 (tax). The graph's
@@ -151,27 +134,4 @@ UNPINNED: list[UnpinnedCase] = [
 ]
 
 
-def _no_exemptions(pinned: OfficialCase) -> dict[str, GraphDefect]:
-    """Bound a return whose graph leaves MI-1040 line 15 at zero.
-
-    Taxable income is high by exactly the record's line 15. Tax is high by
-    the rate on that amount, and the graph also keeps the cents that line 17
-    rounds away, at most half a dollar either way.
-    """
-    omitted = EXEMPTIONS_CLAIMED[pinned.case_id] * EXEMPTION[pinned.year]
-    return {
-        "state_taxable_income": GraphDefect(
-            NO_EXEMPTIONS, "state_taxable_income", omitted, omitted
-        ),
-        "state_total_tax": GraphDefect(
-            NO_EXEMPTIONS,
-            "state_total_tax",
-            omitted * RATE - HALF_DOLLAR - CENT,
-            omitted * RATE + HALF_DOLLAR + CENT,
-        ),
-    }
-
-
-DEFECTS: dict[str, dict[str, GraphDefect]] = {
-    pinned.case_id: _no_exemptions(pinned) for pinned in CASES
-}
+DEFECTS: dict[str, dict[str, GraphDefect]] = {}

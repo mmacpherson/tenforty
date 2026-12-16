@@ -576,11 +576,14 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.MI: StateGraphConfig(
-        # MI-1040 imports federal AGI and applies additions/subtractions.
-        # Exemptions are accepted as total input (num_dependents cannot map to
-        # dollar amounts). Michigan has no itemized deduction system for most
-        # taxpayers (only age-based standard deductions for 67+).
-        natural_to_node={},
+        # MI-1040 imports federal AGI. The spec computes line 9a exemptions
+        # from the filing status and num_dependents; the lines 9b-9e special
+        # exemptions have no input. Schedule 1 subtractions come from the
+        # prepared state fact, required with either age-65 flag because the
+        # age deduction starts at 67. Entries and tax are whole dollars.
+        natural_to_node={
+            "num_dependents": "mi_1040_Dependents",
+        },
         outputs={
             "state_adjusted_gross_income": "L11_mi_agi",
             "state_taxable_income": "L13_mi_taxable_income",

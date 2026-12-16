@@ -83,7 +83,7 @@ applies the same selection.
 **graph scope**: its known graph-side defects are closed and official-value
 fixtures support it. For 2024 and 2025 that is currently:
 
-- Illinois, Maine, North Carolina and Oregon, both years;
+- Illinois, Maine, Michigan, North Carolina and Oregon, both years;
 - Maryland 2024;
 - Mississippi 2024 only: MS 2025 is out of scope until its line-17 tax rounds
   every half-dollar tie up (tenforty-s48h.77), and `"auto"` refuses it, since
@@ -95,8 +95,8 @@ A federal-only return (`state=None`) is always in scope.
 
 For any other state, `"auto"` uses OTS if OTS computes that state's return
 (Arizona, California, Massachusetts, New Jersey, New York,
-Ohio, Pennsylvania and Virginia; OTS Michigan is refused in 2025.14, because it
-applies no personal exemption). Otherwise it raises
+Ohio, Pennsylvania and Virginia; Michigan is in graph scope, and OTS
+Michigan, which applies no personal exemption, is refused). Otherwise it raises
 `UnsupportedReturnError`, and the message names the reason: the open defect
 (a `tenforty-...` issue), `evidence: tenforty-b72.12` (no official-value
 fixtures yet), or a `policy: ...` decision.

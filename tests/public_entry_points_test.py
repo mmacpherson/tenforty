@@ -151,9 +151,6 @@ def test_graph_entry_point_requires_a_real_bool(name, value):
 OTS_ENTRY_POINTS = {
     "evaluate_return": lambda **kw: tenforty.evaluate_return(backend="ots", **kw),
     "evaluate_return(default)": lambda **kw: tenforty.evaluate_return(**kw),
-    "evaluate_return(auto)": lambda **kw: tenforty.evaluate_return(
-        backend="auto", **kw
-    ),
     "evaluate_returns": lambda **kw: tenforty.evaluate_returns(backend="ots", **kw),
     "OTSBackend().evaluate": lambda **kw: OTSBackend().evaluate(TaxReturnInput(**kw)),
     "get_backend('ots').evaluate": lambda **kw: get_backend("ots").evaluate(
