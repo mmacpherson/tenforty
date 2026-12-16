@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8331c2a141c724c5fae51e494a4725da4558f15c94960b63f307cffe833729a7",
-        "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2"
+        "sha256": "d78718d469d931bb6be74e7199b06d5ea12ce65b3973b4794774c7027499dba1",
+        "manifest_sha256": "813201b0a661fa0e5a30518505a8780746abe3cb71eebc164a5f4624311c1227"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "5140a287d18b21b74ae3c8a27d60b07318de363f1ae0cbfe207e988663b88ccd",
-        "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7"
+        "sha256": "d35d116fa20adfebf9f1a9f744fd40f4cf1e4688fef8e67bba52ba1aa5e88044",
+        "manifest_sha256": "c2bb772a855f144a9b862c7f214d18de26c923f524d18c3231dfc42b15c1e170"
       }
     }
   },
@@ -462,12 +462,8 @@
       "name": "Arizona",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["az_140_L43_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["az_140_L43_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -489,14 +485,43 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.AZ.post_2011_long_term_capital_gains",
+            "description": "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.",
+            "unless_standard": false,
+            "inputs": ["long_term_capital_gains"]
+          },
+          {
+            "field": "state_facts.AZ.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.AZ.post_2011_long_term_capital_gains",
+            "description": "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.",
+            "unless_standard": false,
+            "inputs": ["long_term_capital_gains"]
+          },
+          {
+            "field": "state_facts.AZ.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.60", "tenforty-b72.61", "tenforty-nuc6"],
-        "2025": ["tenforty-b72.42", "tenforty-b72.61", "tenforty-nuc6"]
+        "2024": [],
+        "2025": []
       }
     },
     "CA": {

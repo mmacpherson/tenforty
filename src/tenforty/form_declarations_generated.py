@@ -8,8 +8,107 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "4c58ea77d929d1f6e423284fb26226c10296721755197c59e9211e691a2ee4c2",
+    "manifest_sha256": "813201b0a661fa0e5a30518505a8780746abe3cb71eebc164a5f4624311c1227",
     "forms": {
+      "AZ": {
+        "form": "az_140",
+        "state_facts": [
+          {
+            "description": "Form 140 line 23, \"Net long-term capital gain from assets acquired after December 31, 2011\": the part of the net long-term gain whose acquisition after that date can be verified",
+            "field": "post_2011_long_term_capital_gains",
+            "kind": "state",
+            "node": "az_140_L23_post_2011_long_term_capital_gains",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "long-term-gain"
+                ],
+                "description": "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.",
+                "id": "state.long_term_gain.post_2011",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared Form 140 line 43 Arizona itemized deductions",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "az_140_L43_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [
@@ -239,8 +338,107 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "bba82b0bb9a6e47361bb9db21b2f1bd6e020efeed35ba9aeb381312b968d5da7",
+    "manifest_sha256": "c2bb772a855f144a9b862c7f214d18de26c923f524d18c3231dfc42b15c1e170",
     "forms": {
+      "AZ": {
+        "form": "az_140",
+        "state_facts": [
+          {
+            "description": "Form 140 line 23, \"Net long-term capital gain from assets acquired after December 31, 2011\": the part of the net long-term gain whose acquisition after that date can be verified",
+            "field": "post_2011_long_term_capital_gains",
+            "kind": "state",
+            "node": "az_140_L23_post_2011_long_term_capital_gains",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "long-term-gain"
+                ],
+                "description": "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.",
+                "id": "state.long_term_gain.post_2011",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared Form 140 line 43 Arizona itemized deductions",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "az_140_L43_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [

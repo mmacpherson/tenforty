@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Changed (Arizona)
+
+- Arizona 2024-2025 use the graph backend under `auto`. Entries and tax are
+  whole dollars.
+- Graph computes the age-65 exemption, the dependent tax credit (box 10a is
+  the CTC qualifying-child count), the family income tax credit and, for 2025,
+  the federal Schedule 1-A deductions Arizona allows.
+- A federal qualifying surviving spouse now takes the head-of-household
+  standard deduction, as Form 140 box 5 directs.
+- A return with federal itemized expenses requires
+  `state_facts.AZ(itemized_deductions=...)`, and one with long-term capital
+  gains requires `state_facts.AZ(post_2011_long_term_capital_gains=...)`.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

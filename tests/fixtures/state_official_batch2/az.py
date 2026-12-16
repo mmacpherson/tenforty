@@ -69,14 +69,6 @@ LINES_45_49_52: dict[int, tuple[tuple[int, int, int], ...]] = {
 
 # Scenario 7, 2024: single, age 67, wages 50,000; line 38 is 1 x 2,100.
 SENIOR_2024 = (33_300, 833)
-AGE_65_EXEMPTION = 2_100
-
-# Line 46: "Multiply line 45 by 2.5% (.025)"; no tax table since 2023.
-RATE = 0.025
-
-ROUNDING = "tenforty-b72.42"
-DEPENDENT_CREDIT = "tenforty-b72.61"
-AGE_EXEMPTION = "tenforty-b72.60"
 
 CASES: list[OfficialCase] = [
     case("AZ", year, label, status, (taxable_income, tax), **inputs)
@@ -116,60 +108,4 @@ UNPINNED: list[UnpinnedCase] = [
 ]
 
 
-def _cents_margin(taxable_income: float) -> float:
-    """Half a dollar where line 46 has cents that the form rounds away (p. 4)."""
-    line_46 = taxable_income * RATE
-    return 0.5 if abs(line_46 - round(line_46)) > 1e-6 else 0.0
-
-
-def _tax_defect(
-    bead: str, overstatement: float, margin: float, reason: str
-) -> dict[str, GraphDefect]:
-    return {
-        "state_total_tax": GraphDefect(
-            bead,
-            "state_total_tax",
-            overstatement - margin,
-            overstatement + margin,
-            reason,
-        )
-    }
-
-
-def _defects(taxable_income: int, credit: int) -> dict[str, GraphDefect]:
-    margin = _cents_margin(taxable_income)
-    if credit:
-        return _tax_defect(
-            DEPENDENT_CREDIT,
-            credit,
-            margin,
-            "line 49 dependent tax credit omitted; line 46 keeps cents",
-        )
-    if margin:
-        return _tax_defect(ROUNDING, 0.0, margin, "line 46 keeps cents")
-    return {}
-
-
-DEFECTS: dict[str, dict[str, GraphDefect]] = {
-    f"AZ-{year}-{label}": defects
-    for year, rows in LINES_45_49_52.items()
-    for (label, _, _), (taxable_income, credit, _) in zip(SCENARIOS, rows, strict=True)
-    if (defects := _defects(taxable_income, credit))
-}
-# Without line 38, line 45 is 2,100 high and unrounded line 46 is 2,100 x .025
-# = 52.50 above the record's unrounded line 46, which the form then rounds.
-DEFECTS["AZ-2024-s7"] = {
-    "state_taxable_income": GraphDefect(
-        AGE_EXEMPTION,
-        "state_taxable_income",
-        AGE_65_EXEMPTION,
-        AGE_65_EXEMPTION,
-        "line 38 age 65 or over exemption omitted",
-    ),
-    **_tax_defect(
-        AGE_EXEMPTION,
-        AGE_65_EXEMPTION * RATE,
-        0.5,
-        "line 38 age 65 or over exemption omitted; line 46 keeps cents",
-    ),
-}
+DEFECTS: dict[str, dict[str, GraphDefect]] = {}

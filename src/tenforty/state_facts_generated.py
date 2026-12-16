@@ -3,6 +3,13 @@
 from .state_facts import StateFacts
 
 
+class AZ(StateFacts):
+    """Facts for AZ returns."""
+
+    post_2011_long_term_capital_gains: float | None = None
+    itemized_deductions: float | None = None
+
+
 class MD(StateFacts):
     """Facts for MD returns."""
 
