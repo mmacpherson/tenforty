@@ -83,7 +83,7 @@ applies the same selection.
 **graph scope**: its known graph-side defects are closed and official-value
 fixtures support it. For 2024 and 2025 that is currently:
 
-- Illinois, Maine, North Carolina, Oregon and Pennsylvania, both years;
+- Illinois, Indiana, Maine, North Carolina, Oregon and Pennsylvania, both years;
 - Mississippi 2024 only: MS 2025 is out of scope until its line-17 tax rounds
   every half-dollar tie up (tenforty-s48h.77), and `"auto"` refuses it, since
   OTS has no Mississippi program;

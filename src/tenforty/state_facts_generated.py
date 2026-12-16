@@ -3,6 +3,13 @@
 from .state_facts import StateFacts
 
 
+class IN(StateFacts):
+    """Facts for IN returns."""
+
+    additional_exemption_children: int | None = None
+    first_time_additional_exemption_children: int | None = None
+
+
 class MD(StateFacts):
     """Facts for MD returns."""
 

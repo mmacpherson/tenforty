@@ -333,6 +333,7 @@ checkObligations form =
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
     conditionalFactConcepts =
       [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+        ("state.dependents.count", ["dependent-count"]),
         ("state.pa.tax_exempt_interest", ["tax-exempt-interest"])
       ]
     validBinding f = case factKind f of
@@ -380,6 +381,7 @@ checkObligations form =
       E.Sub a b -> integralExpression seen a && integralExpression seen b
       E.Round _ -> True
       E.Floor _ -> True
+      E.IfPos _ a b -> integralExpression seen a && integralExpression seen b
       _ -> False
 
 checkUndefinedLines :: Form -> [FormError]

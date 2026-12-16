@@ -15,7 +15,8 @@ import pytest
 from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends.graph import GraphBackend, _load_resolved_graph
 from tenforty.graphlib import FilingStatus, Graph, Runtime
-from tenforty.models import TaxReturnInput
+from tenforty.models import TaxReturnInput, UnsupportedInputError
+from tenforty.state_facts import IN
 
 from .fixtures.graph_json import literal
 
@@ -113,3 +114,124 @@ def test_removing_the_base_reintroduces_the_original_gap(year):
         runtime.set("us_1040_L1a_wages", 100_000)
         amounts.append(runtime.eval("in_it40_L7_in_agi"))
     assert amounts[1] - amounts[0] == 1_000
+
+
+def _family(year, **facts):
+    return evaluate_return(
+        year=year,
+        state="IN",
+        filing_status="Married/Joint",
+        w2_income=90_000,
+        num_dependents=2,
+        state_facts=IN(**facts),
+        backend="graph",
+    )
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    "additional,first_time,exemptions",
+    [(0, 0, 4_000), (2, 0, 7_000), (2, 1, 8_500)],
+)
+def test_dependent_counts_compute_schedule_3(year, additional, first_time, exemptions):
+    """$2,000 joint base, $1,000 a dependent, $1,500 a child, doubled when new."""
+    result = _family(
+        year,
+        additional_exemption_children=additional,
+        first_time_additional_exemption_children=first_time,
+    )
+    assert result.state_taxable_income == 90_000 - exemptions
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    "facts,message",
+    [
+        ({}, "additional exemption"),
+        ({"additional_exemption_children": 1}, "first time"),
+        (
+            {
+                "additional_exemption_children": 3,
+                "first_time_additional_exemption_children": 0,
+            },
+            "cannot exceed num_dependents",
+        ),
+        (
+            {
+                "additional_exemption_children": 1,
+                "first_time_additional_exemption_children": 2,
+            },
+            "cannot exceed additional_exemption_children",
+        ),
+    ],
+)
+def test_dependents_require_bounded_child_counts(year, facts, message):
+    """The two counts are required and bounded by num_dependents."""
+    with pytest.raises(UnsupportedInputError, match=message):
+        _family(year, **facts)
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_dependent_count_and_total_together_are_refused(year):
+    """dependent_exemptions already includes the dependents it would count."""
+    with pytest.raises(UnsupportedInputError, match="not both"):
+        evaluate_return(
+            year=year,
+            state="IN",
+            w2_income=90_000,
+            num_dependents=1,
+            dependent_exemptions=3_500,
+            state_facts=IN(
+                additional_exemption_children=1,
+                first_time_additional_exemption_children=0,
+            ),
+            backend="graph",
+        )
+
+
+AGE_65_CASES = [
+    pytest.param(2024, "Single", 39_999, True, False, 37_499, 1_144, id="A-2024"),
+    pytest.param(2025, "Single", 39_999, True, False, 37_499, 1_125, id="A-2025"),
+    pytest.param(2024, "Single", 40_000, True, False, 38_000, 1_159, id="B-2024"),
+    pytest.param(2025, "Single", 40_000, True, False, 38_000, 1_140, id="B-2025"),
+    pytest.param(2024, "Single", 90_000, True, False, 88_000, 2_684, id="C-2024"),
+    pytest.param(2025, "Single", 90_000, True, False, 88_000, 2_640, id="C-2025"),
+    pytest.param(2024, "Married/Joint", 30_000, True, True, 25_000, 763, id="D-2024"),
+    pytest.param(2025, "Married/Joint", 30_000, True, True, 25_000, 750, id="D-2025"),
+    pytest.param(
+        2024, "Married/Joint", 100_000, True, False, 97_000, 2_959, id="E-2024"
+    ),
+    pytest.param(
+        2025, "Married/Joint", 100_000, True, False, 97_000, 2_910, id="E-2025"
+    ),
+    pytest.param(2024, "Married/Sep", 19_999, True, False, 17_499, 534, id="F-2024"),
+    pytest.param(2025, "Married/Sep", 19_999, True, False, 17_499, 525, id="F-2025"),
+    pytest.param(2024, "Married/Sep", 20_000, True, False, 18_000, 549, id="G-2024"),
+    pytest.param(2025, "Married/Sep", 20_000, True, False, 18_000, 540, id="G-2025"),
+    pytest.param(2024, "Married/Sep", 50_000, True, True, 48_000, 1_464, id="H-2024"),
+    pytest.param(2025, "Married/Sep", 50_000, True, True, 48_000, 1_440, id="H-2025"),
+    pytest.param(
+        2024, "Head_of_House", 39_000, True, False, 36_500, 1_113, id="I-2024"
+    ),
+    pytest.param(
+        2025, "Head_of_House", 39_000, True, False, 36_500, 1_095, id="I-2025"
+    ),
+]
+
+
+@pytest.mark.parametrize("year,status,wages,filer_65,spouse_65,agi,tax", AGE_65_CASES)
+def test_age_65_exemptions(year, status, wages, filer_65, spouse_65, agi, tax):
+    """docs/validation/derivations/in-2024-2025-age-65.md (independent derivation).
+
+    Case H sets the spouse's box on a separate return, where Schedule 3 does not
+    allow it: the box is ignored, as for every other non-joint return.
+    """
+    result = _scalar_and_zip(
+        year=year,
+        filing_status=status,
+        w2_income=wages,
+        filer_65_or_older=filer_65,
+        spouse_65_or_older=spouse_65,
+    )
+    assert result.state_taxable_income == agi
+    assert result.state_total_tax == tax

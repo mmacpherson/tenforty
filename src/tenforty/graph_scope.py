@@ -34,6 +34,8 @@ IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
         (S.OR, 2025),
         (S.IL, 2024),
         (S.IL, 2025),
+        (S.IN, 2024),
+        (S.IN, 2025),
         (S.PA, 2024),
         (S.PA, 2025),
     }
@@ -172,7 +174,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
             "tenforty-s48h.53",
         ),
     },
-    S.IN: _both_years("tenforty-b72.42"),
     S.KS: _both_years("tenforty-b72.42", "tenforty-nuc6", "tenforty-tj2.20"),
     S.KY: _both_years("tenforty-b72.42", "tenforty-b72.68", "tenforty-b72.69"),
     S.LA: {2024: ("tenforty-tj2.20",)},
