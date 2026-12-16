@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "e8e6ae3cae49d964c9ce515452dbb6b17e8658dd26956b082d50058bbdf2b1c5",
+    "manifest_sha256": "11e039dfe583707675301eba41399ef6fc58ce5889dd781b064a2c5b2a8bd2ec",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -107,7 +107,54 @@ DECLARATIONS_BY_YEAR = {
       },
       "MA": {
         "form": "ma_1",
-        "state_facts": []
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ma_1_SchB_TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
       },
       "MD": {
         "form": "md_502",
@@ -338,7 +385,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "ee5757b2ea880156e44d15a1f54eaea9421298febebf3de9b12eba2f5464a4bc",
+    "manifest_sha256": "e55aac6fc4b43430bfe2b93177b45b77461d963860f10398d6fc0bcef2aac897",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -437,7 +484,54 @@ DECLARATIONS_BY_YEAR = {
       },
       "MA": {
         "form": "ma_1",
-        "state_facts": []
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ma_1_SchB_TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
       },
       "MD": {
         "form": "md_502",

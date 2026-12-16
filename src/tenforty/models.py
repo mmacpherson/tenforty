@@ -615,8 +615,11 @@ class TaxReturnInput(BaseModel):
         description=(
             "Tax-exempt interest (Form 1040 line 2a). Not taxed and not in AGI; "
             "it counts as investment income for the earned income credit's "
-            "limit (Pub 596 Worksheet 1). Graph backend only; no state return "
-            "reads it."
+            "limit (Pub 596 Worksheet 1). Graph backend only. The MA graph "
+            "reads it with state_facts.MA.taxable_exempt_interest, required "
+            "when this is nonzero: that part (other states' obligations) is "
+            "Massachusetts 5.0% interest income on Schedule B. No other state "
+            "return reads it."
         ),
     )
     qualified_dividends: float = 0.0

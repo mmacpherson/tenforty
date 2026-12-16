@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "fde7bedb8982e6ef8fdaa1d30142fe1302c60b5463cfbe0ab5ad1b7a88bad94f",
-        "manifest_sha256": "e8e6ae3cae49d964c9ce515452dbb6b17e8658dd26956b082d50058bbdf2b1c5"
+        "sha256": "92e758f12cd6f4756388d4de9b6bb77cc28196e31ce222e3c51ccde672a86fbf",
+        "manifest_sha256": "11e039dfe583707675301eba41399ef6fc58ce5889dd781b064a2c5b2a8bd2ec"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "00e61b42f115bc6e2e5acc7b2ab80176567bed1bf254f5a0e6405f7084c488ad",
-        "manifest_sha256": "ee5757b2ea880156e44d15a1f54eaea9421298febebf3de9b12eba2f5464a4bc"
+        "sha256": "2df5e3fac813855f9efce7b65a5cd57bab8c958c5b4f8a40ebb127816c78270d",
+        "manifest_sha256": "e55aac6fc4b43430bfe2b93177b45b77461d963860f10398d6fc0bcef2aac897"
       }
     }
   },
@@ -1124,12 +1124,12 @@
         "2024": {
           "state_adjusted_gross_income": "ma_1_L27_ws7",
           "state_taxable_income": "ma_1_L19_ma_taxable_income",
-          "state_total_tax": "ma_1_L28_ma_total_tax"
+          "state_total_tax": "ma_1_TaxAfterLimitedIncomeCredit"
         },
         "2025": {
           "state_adjusted_gross_income": "ma_1_L27_ws7",
           "state_taxable_income": "ma_1_L19_ma_taxable_income",
-          "state_total_tax": "ma_1_L28_ma_total_tax"
+          "state_total_tax": "ma_1_TaxAfterLimitedIncomeCredit"
         }
       },
       "unsupported_inputs": {
@@ -1151,8 +1151,22 @@
         }
       },
       "required_facts": {
-        "2024": [],
-        "2025": []
+        "2024": [
+          {
+            "field": "state_facts.MA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
       },
       "validated": {
         "2024": true,

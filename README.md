@@ -548,7 +548,7 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 | `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](docs/deduction-choice-contract.md)) |
 | `w2_income`                  | float                    | 0.0                 |                                    |
 | `taxable_interest`           | float                    | 0.0                 |                                    |
-| `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed; counts toward the EIC investment income limit. Graph only |
+| `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed federally; counts toward the EIC investment income limit. Graph only. MA requires `state_facts.MA(taxable_exempt_interest=...)` when nonzero ([Massachusetts](docs/states/MA.md)) |
 | `qualified_dividends`        | float                    | 0.0                 |                                    |
 | `ordinary_dividends`         | float                    | 0.0                 | Total ordinary dividends, including qualified |
 | `short_term_capital_gains`   | float                    | 0.0                 |                                    |

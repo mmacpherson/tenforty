@@ -38,6 +38,9 @@ tenforty.evaluate_return(
 - silent documented `baselines` by filing status (distinct from assumptions);
 - its source.
 
+Each state with graph facts has a page saying what its results mean, which
+facts it requires and how it differs from OTS: [Massachusetts](states/MA.md).
+
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
 
@@ -45,6 +48,7 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has

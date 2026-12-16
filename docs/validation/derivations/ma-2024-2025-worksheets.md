@@ -69,10 +69,12 @@ Schedule D lines 19-22; line 2b $1,000 per dependent.
 - **Line 11 (all wage scenarios but S5-S7 at the cap).** GLM entered only the 6.2% Social Security
   tax; the line 11 instruction says to add Medicare tax withheld. DeepSeek's figures follow the
   instruction. Lines 16-22, 28a and 28 differ accordingly and are not used.
-- **Line 2c, age 65 or over (S5, S6).** Both models entered $1,700 per person, the multiplier
-  printed on Form 1 line 2c in both 2024 and 2025. The Form 1 instructions (2024 and 2025, line
-  2c: "an additional $700 exemption … Multiply that total by $700") and M.G.L. c.62 §3.B(b)(1)(C),
-  (1A)(C) and (2)(C) ("seven hundred dollars") give $700. The graph follows the statute and the
-  instructions; the S5/S6 lines that depend on 2c are not used. Open question for review.
+- **Line 2c, age 65 or over (S5, S6).** Both models entered $1,700 per person, which is what the
+  text layer of Form 1 page 1 yields for line 2c in both 2024 and 2025 ("× $1,700 = 2c"). The page
+  image prints "× $ 700 = 2c" in both years (rendered at 400 dpi from the archived Form 1 PDFs
+  above, SHA-256 dbc084ac… and 0bb62498…, 2026-12-16): the "1," is a text-extraction artifact. The
+  Form 1 instructions (2024 and 2025, line 2c: "Multiply that total by $700") and M.G.L. c.62
+  §3.B(b) ("an additional exemption of seven hundred dollars") agree on $700, and so does the
+  graph. The S5/S6 lines that depend on 2c are not used.
 - **Line 29, Limited Income Credit (S3, S4, S9, S10).** The models differ; line 29 is a credit
   after line 28 and is not computed by either backend.

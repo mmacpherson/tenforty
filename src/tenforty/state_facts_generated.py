@@ -10,6 +10,12 @@ class IN(StateFacts):
     first_time_additional_exemption_children: int | None = None
 
 
+class MA(StateFacts):
+    """Facts for MA returns."""
+
+    taxable_exempt_interest: float | None = None
+
+
 class MD(StateFacts):
     """Facts for MD returns."""
 

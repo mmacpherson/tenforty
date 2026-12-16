@@ -19,8 +19,9 @@ import json
 import pytest
 
 from tenforty import evaluate_return, evaluate_returns
-from tenforty.backends.graph import _load_resolved_graph
+from tenforty.backends.graph import GraphBackend, _load_resolved_graph
 from tenforty.graphlib import FilingStatus, Graph, Runtime
+from tenforty.models import TaxReturnInput
 from tests.parity.state_parity_policy import SIGNATURES
 
 from .fixtures.graph_json import literal
@@ -54,7 +55,12 @@ def _runtime(year=2024, status="single", wages=8_000, **facts):
 )
 @pytest.mark.parametrize("offset", [-1, -0.01, 0, 0.01, 1])
 def test_no_tax_status_includes_the_agi_threshold(year, status, threshold, offset):
-    """Qualification includes equality on both public evaluation paths."""
+    """Qualification includes equality on both public evaluation paths.
+
+    Just above the threshold No Tax Status fails and line 28 is positive, but
+    the Limited Income Credit worksheet (line 3 under $1, so line 5 is $0)
+    credits all of it: the public total after line 29 stays 0.
+    """
     inputs = dict(
         year=year, state="MA", filing_status=status, w2_income=threshold + offset
     )
@@ -63,10 +69,14 @@ def test_no_tax_status_includes_the_agi_threshold(year, status, threshold, offse
         **inputs, backend="graph", mode="zip", allow_unvalidated=True
     )
     assert batch["state_total_tax"][0] == scalar.state_total_tax
-    if offset <= 0:
-        assert scalar.state_total_tax == 0
-    else:
-        assert scalar.state_total_tax > 0
+    assert scalar.state_total_tax == 0
+    runtime, _ = GraphBackend()._create_evaluator(TaxReturnInput(**inputs))
+    assert runtime.eval("ma_1_L27_no_tax_status") == (1 if offset <= 0 else 0)
+    if offset > 0:
+        assert runtime.eval("ma_1_L28_ma_total_tax") > 0
+        assert runtime.eval("ma_1_L29_limited_income_credit") == runtime.eval(
+            "ma_1_L28_ma_total_tax"
+        )
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -149,19 +159,17 @@ def test_long_term_gains_are_not_silently_zeroed(year):
 def test_every_unmodelled_investment_fact_disables_nts(year, amount):
     """Raw federal facts the worksheet cannot place cannot bypass the guard.
 
-    Tax-exempt interest enters Schedule B line 1 before the line 6a exclusion
-    of U.S. and Massachusetts obligations; other Schedule D lines include
-    federal carryovers, which are not the Massachusetts carryover.
+    Schedule D lines other than 1a and 8a include federal carryovers, which
+    are not the Massachusetts carryover.
     """
     graph = _load_resolved_graph(year)
-    investment_names = {"us_1040_L2a_tax_exempt_interest"}
     capital_names = {
         name
         for name in graph.input_names()
         if name.startswith("us_schedule_d_") and name not in WORKSHEET_CAPITAL_FACTS
     }
     assert len(capital_names) == 13
-    for name in investment_names | capital_names:
+    for name in capital_names:
         runtime = _runtime(year, wages=7_500)
         runtime.set(name, amount)
         assert runtime.eval("ma_1_L27_no_tax_status") == 0, name
@@ -321,16 +329,15 @@ def test_recapture_and_installment_tax_survive_nts_with_the_credit_exception(yea
         year,
         L25_credit_recapture=123,
         L26_installment_sale_tax=45,
-        L29_limited_income_credit=1_000,
         L30_other_state_tax_credit=1_000,
         L31_other_credits=10,
     )
     assert runtime.eval("ma_1_L28_ma_total_tax") == 123 + 45
     assert runtime.eval("ma_1_L32_total_credits") == 10
     assert runtime.eval("ma_1_tax_after_credits") == 123 + 45 - 10
+    assert runtime.eval("ma_1_L29_limited_income_credit") == 0
     empty = _runtime(
         year,
-        L29_limited_income_credit=1_000,
         L30_other_state_tax_credit=1_000,
         L31_other_credits=1_000,
     )
@@ -408,3 +415,25 @@ def test_long_term_loss_offsets_short_term_gain_before_the_worksheet(year):
     runtime.set("us_schedule_d_L8a_long_term_totals", -100)
     assert runtime.eval("ma_1_L27_ws7") == 7_500
     assert runtime.eval("ma_1_L27_no_tax_status") == 1
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_taxable_part_of_exempt_interest_enters_the_worksheet(year):
+    """Only the other-state part of tax-exempt interest is in the worksheet.
+
+    Schedule B line 1 includes Form 1040 line 2a; line 6a excludes U.S. and
+    Massachusetts obligations, so only the other-state part is 5.0% income and
+    reaches worksheet line 5 (Schedule B line 35). Tax-exempt interest is a
+    placed fact and does not disable No Tax Status.
+    """
+    runtime = _runtime(year, wages=7_500)
+    runtime.set("us_1040_L2a_tax_exempt_interest", 1_000)
+    assert runtime.eval("ma_1_L27_ws7") == 7_500
+    assert runtime.eval("ma_1_L27_no_tax_status") == 1
+    runtime.set("ma_1_SchB_TaxableExempt", 400)
+    assert runtime.eval("ma_1_SchB_L35") == 400
+    assert runtime.eval("ma_1_L27_ws7") == 7_900
+    assert runtime.eval("ma_1_L27_no_tax_status") == 1
+    runtime.set("ma_1_SchB_TaxableExempt", 600)
+    assert runtime.eval("ma_1_L27_ws7") == 8_100
+    assert runtime.eval("ma_1_L27_no_tax_status") == 0

@@ -28,6 +28,7 @@ Cases are W-2-only returns, so federal and state AGI both equal wages.
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Literal
 
 from tests.taxcalc.taxcalc_policy import (
@@ -580,14 +581,68 @@ def ma_ots_table_departure(line_21: float) -> int:
     return ma_ots_table_tax(line_21) - ma_published_table_tax(line_21)
 
 
+MA_LIC_LIMIT = {"Single": 14_000, "Head_of_House": 25_200, "Married/Joint": 28_700}
+
+
+def _half_up(amount: Fraction) -> int:
+    return math.floor(amount + Fraction(1, 2))
+
+
+def ma_published_limited_income_credit(case: dict) -> int:
+    """Form 1 line 29 for a W-2-only return, from the published worksheet.
+
+    Line 29 instructions (2024 printed pp.13-14, 2025 printed pp.14-15): Single, HoH
+    and joint only, worksheet line 7 not more than $14,000 / $25,200 /
+    $28,700 (plus $1,750 per dependent; none here). Line 1 is worksheet line 7,
+    here the wages; line 2 the No Tax Status threshold; line 3 = 1 - 2; line 4
+    line 28; line 5 = 10% of line 3; the credit is line 4 - line 5, or 0.
+    Line 28 is the published table row for line 21 = wages - line 11 - line
+    2a, line 11 being 7.65% of wages capped at $2,000, whole dollars half up.
+    """
+    status = case["status"]
+    wages = Fraction(case["w2"]).limit_denominator()
+    threshold = MA_2024_NO_TAX_STATUS_AGI.get(status)
+    if threshold is None or wages <= threshold or wages > MA_LIC_LIMIT[status]:
+        return 0
+    line_11 = min(int(MA_LINE_11_CAP), _half_up(wages * Fraction(765, 10_000)))
+    line_21 = max(
+        0,
+        _half_up(wages) - line_11 - int(MA_2024_PERSONAL_EXEMPTION[status]),
+    )
+    line_28 = ma_published_table_tax(line_21)
+    line_5 = _half_up((wages - Fraction(threshold).limit_denominator()) / 10)
+    return max(0, line_28 - line_5)
+
+
+def _ma_ots_reports_before_lic(case: dict) -> DeltaModel:
+    """OTS reports line 28; graph reports line 28 less the Limited Income Credit.
+
+    Mike's ruling (2026-12-16): state_total_tax is what the family owes after
+    this kind of credit. OTS MA_1 takes line 29 as a user entry that the
+    tenforty OTS map does not fill, so OTS reports line 28 (tenforty-we49).
+    Bound: exactly the credit the published worksheet gives, computed on the
+    published table row; the table tolerance covers the line 28 difference.
+    """
+    if not _ma_case(case):
+        return {}
+    credit = ma_published_limited_income_credit(case)
+    if credit == 0:
+        return {}
+    return {"state_total_tax": DeltaRange(-credit, -credit)}
+
+
 def _ma_table_tolerance(case: dict) -> float:
     """Taxable income under $24,000 uses the Form 1 Tax Table ($50 rows).
 
-    Graph prices the published row, 5% of its midpoint (lower bound + 25).
-    OTS prices ``(int)(0.05 * (income + 25) + 0.5)``
-    (ots_amalgamation.cpp:80853), $25 above taxable income, which lies
-    anywhere in the row: up to 5% of a full row apart before each side's
-    half-dollar rounding (MA-OTS-TABLE-INCOME-PLUS-25).
+    The published table (2024 instructions PDF p.36, 2025 p.38) prints rows
+    "more than X but not more than X + 50" whose tax is 5% of the midpoint
+    X + 25, rounded to whole dollars, and the graph prices that row. OTS
+    prices ``(int)(0.05 * (income + 25) + 0.5)`` (ots_amalgamation.cpp:80853).
+    For an income t in the row, X < t <= X + 50, so (t + 25) - (X + 25) lies
+    in (0, 50]: before rounding the two prices differ by at most 5% x $50 =
+    $2.50. Each side then rounds to whole dollars, moving its price by at most
+    $0.50, which adds $1.00. The bound is the table's own geometry, not an
+    observed difference (MA-OTS-TABLE-INCOME-PLUS-25).
     """
     if _ma_no_tax_status(case) or _ma_taxable_income(case) >= MA_TAX_TABLE_CEILING:
         return 0.0
@@ -846,6 +901,13 @@ def _or_table_tolerance(case: dict) -> float:
 
 
 SIGNATURES = [
+    KnownParityDefect(
+        "MA-OTS-LIMITED-INCOME-CREDIT",
+        "representation",
+        "tenforty-we49",
+        _ma_ots_reports_before_lic,
+        {"state": "MA", "year": 2024, "status": "Single", "w2": 8_001},
+    ),
     KnownParityDefect(
         "NC-OTS-NEGATIVE-TAX",
         "ots",

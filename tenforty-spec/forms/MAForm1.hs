@@ -12,6 +12,7 @@ module MAForm1
   )
 where
 
+import Data.Text (Text)
 import FormRefs
 import TenForty
 
@@ -40,6 +41,13 @@ data MAYear = MAYear
 wholeDollarsAt :: Rational -> Rational -> Expr Dollars -> Expr Dollars
 wholeDollarsAt numerator denominator x =
   roundE (dollars 1 .*. ((x .*. rate numerator) ./. dollars denominator))
+
+maSource :: Text
+maSource = "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md"
+
+taxableExemptInterestDescription :: Text
+taxableExemptInterestDescription =
+  "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest."
 
 -- | Rate expressed as a whole-number numerator over 1000 (5% = 50/1000).
 perMille :: Rational -> Rational
@@ -170,9 +178,25 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- most \$2,000 of interest and dividends (Schedule B lines 20-32; c.62 2(c)).
   -- Capital losses never offset 5% income; unused losses carry forward, which
   -- this does not model (no carryover input).
+  -- Schedule B line 1 is Form 1040 lines 2a and 2b; line 6a excludes
+  -- interest on U.S. and Massachusetts obligations. What remains of line 2a
+  -- is the part from other states' obligations, a required state fact when
+  -- line 2a is nonzero (the federal amount does not identify it).
+  exemptInterest <-
+    interior "SchB_TaxExemptInterestRounded" "tax_exempt_interest_rounded" $
+      roundE (importForm us1040L2a)
+  taxableExempt <- stateFact DollarsUnit "SchB_TaxableExempt" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False maSource
+  declare (NonnegativePublicAmount "taxable_exempt_interest")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.")
+  taxableExemptRounded <-
+    interior "SchB_TaxableExemptRounded" "taxable_exempt_interest_rounded" $
+      roundE taxableExempt
+  requireThat (Require "ma_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "SchB_TaxableExemptRounded") (IntegerLine "SchB_TaxExemptInterestRounded")] "state_facts.MA.taxable_exempt_interest cannot exceed tax_exempt_interest.")
   interestDividends <-
     interior "SchB_L9" "interest_dividends" $
-      greaterOf (importForm us1040L2b .+. importForm us1040L3b) (dollars 0)
+      greaterOf
+        (importForm us1040L2b .+. importForm us1040L3b .+. smallerOf taxableExemptRounded exemptInterest)
+        (dollars 0)
   netShortTerm <- interior "SchB_ShortTerm" "net_short_term" $ importForm usScheduleDL7
   netLongTerm <- interior "SchD_LongTerm" "net_long_term" $ importForm usScheduleDL15
   let shortTermGain = greaterOf netShortTerm (dollars 0)
@@ -283,13 +307,13 @@ maForm1 y = form "ma_1" (maYear y) $ do
       ntsFivePercentIncome .+. schB35 .+. schD19
   -- Facts the worksheet cannot place exactly disable No Tax Status, so a
   -- return outside the modelled domain is never granted it. Modelled: the
-  -- public natural income lines (wages, interest, ordinary and qualified
+  -- public natural income lines (wages, interest, tax-exempt interest with
+  -- its taxable part, ordinary and qualified
   -- dividends, Schedule C business income with its computed SE deduction,
   -- Schedule E rental income, Schedule 1 line 8z other income, Schedule D
   -- lines 1a and 8a). Everything else counted in the federal non-wage
   -- magnitude (other Schedule D lines and carryovers, which differ from the
-  -- Massachusetts carryover, tax-exempt interest, which Schedule B line 1
-  -- includes before the line 6a exclusion, Form 4797, pensions and IRA
+  -- Massachusetts carryover, Form 4797, pensions and IRA
   -- distributions, federal adjustments) and the raw 12% collectibles bucket
   -- disable it. Each fact enters by absolute value, so signed amounts cannot
   -- cancel; a business profit on Schedule SE that differs from Schedule 1 line
@@ -300,7 +324,8 @@ maForm1 y = form "ma_1" (maYear y) $ do
         sumOf $
           fmap
             (magnitude . importForm)
-            [ us1040L2b,
+            [ us1040L2a,
+              us1040L2b,
               us1040L3a,
               us1040L3b,
               usSchedule1L3,
@@ -358,8 +383,38 @@ maForm1 y = form "ma_1" (maYear y) $ do
     keyOutput "L28" "ma_total_tax" "Total Massachusetts tax" $
       l28a .+. l28b
 
+  -- Line 29: Limited Income Credit worksheet (instructions line 29, 2024
+  -- and 2025). Single, joint and head of household only. Eligible when line 7
+  -- of the line 27 worksheet is not more than \$14,000 (Single), \$25,200
+  -- (HoH) or \$28,700 (joint), the last two plus \$1,750 per dependent.
+  -- Worksheet: line 2 is the No Tax Status threshold; line 3 is line 1 less
+  -- line 2; line 4 is line 28 less lines 25 and 26; line 5 is 10% of line 3;
+  -- the credit is line 4 less line 5, or 0 if line 4 is smaller. A return
+  -- whose worksheet line 7 is not computed exactly (unmodelled facts) gets no
+  -- credit, as it gets no No Tax Status.
+  let licIncrement = dollars 1750 .*. (dependentCount ./. dollars 1)
+  licLimit <-
+    interior "L29_Limit" "limited_income_credit_limit" $
+      byStatusE (byStatus (dollars 14000) (dollars 28700 .+. licIncrement) (dollars 0) (dollars 25200 .+. licIncrement) (dollars 0))
+  licLine3 <-
+    interior "L29_ws3" "limited_income_credit_ws3" $
+      ntsMassachusettsAgi .-. ntsThreshold
+  licLine4 <-
+    interior "L29_ws4" "limited_income_credit_ws4" $
+      l28 .-. l25 .-. l26
+  licLine5 <-
+    interior "L29_ws5" "limited_income_credit_ws5" $
+      wholeDollarsAt 1 10 licLine3
+  l29 <-
+    keyOutput "L29" "limited_income_credit" "Limited Income Credit" $
+      ifPos noTaxStatus (dollars 0) $
+        ifPos (ntsUnmodelledFacts .-. dollars 0.5) (dollars 0) $
+          ifPos ntsEligibleStatus (ifGte licLimit ntsMassachusettsAgi (greaterOf (licLine4 .-. licLine5) (dollars 0)) (dollars 0)) (dollars 0)
+  _ <-
+    keyOutput "TaxAfterLimitedIncomeCredit" "tax_after_limited_income_credit" "Form 1 line 28 less line 29" $
+      l28 .-. l29
+
   -- Credits (lines 29-32)
-  l29 <- rawFact DollarsUnit "L29" "limited_income_credit" "Limited income credit"
   l30 <- rawFact DollarsUnit "L30" "other_state_tax_credit" "Taxes due any other state"
   l31 <- rawFact DollarsUnit "L31" "other_credits" "Other credits"
 
@@ -392,13 +447,9 @@ maForm1 y = form "ma_1" (maYear y) $ do
     interior "L40" "total_payments" $
       sumOf [l37, l38, l39]
 
-  rejects
-    "ma_tax_exempt_interest"
-    ["tax-exempt-interest"]
-    "MA Schedule B line 1 includes federally tax-exempt interest and line 6a excludes only U.S. and Massachusetts obligations; tax_exempt_interest does not say how much of it is Massachusetts-exempt, so the graph cannot compute Schedule B for it."
   declare (UnavailableStatus QualifyingWidow "ma_no_qualifying_surviving_spouse" "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules.")
 
   publicOutput "state_adjusted_gross_income" "L27_ws7"
   publicOutput "state_taxable_income" "L19"
-  publicOutput "state_total_tax" "L28"
-  outputs ["L10", "L17", "L22", "L27", "L28b"]
+  publicOutput "state_total_tax" "TaxAfterLimitedIncomeCredit"
+  outputs ["L10", "L17", "L22", "L27", "L28", "L28b", "L29"]
