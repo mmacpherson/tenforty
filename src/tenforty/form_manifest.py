@@ -16,6 +16,7 @@ GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
 _CONDITIONAL_FACT_CONCEPTS = {
     "state.age_65.subtractions": {"filer-age-65", "spouse-age-65"},
+    "state.dependents.count": {"dependent-count"},
     "state.itemized_deductions.federal_expenses": {
         "itemized-deductions",
         "federal-itemized",

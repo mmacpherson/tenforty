@@ -327,7 +327,8 @@ checkObligations form =
           [ field `elem` stateFields,
             (ident, Set.fromList cs)
               `elem` [ ("state.itemized_deductions.federal_expenses", Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
-                       ("state.age_65.subtractions", Set.fromList ["filer-age-65", "spouse-age-65"])
+                       ("state.age_65.subtractions", Set.fromList ["filer-age-65", "spouse-age-65"]),
+                       ("state.dependents.count", Set.singleton "dependent-count")
                      ],
             not (duplicate cs),
             hasContent message
@@ -379,6 +380,7 @@ checkObligations form =
       E.Sub a b -> integralExpression seen a && integralExpression seen b
       E.Round _ -> True
       E.Floor _ -> True
+      E.IfPos _ a b -> integralExpression seen a && integralExpression seen b
       _ -> False
 
 checkUndefinedLines :: Form -> [FormError]
