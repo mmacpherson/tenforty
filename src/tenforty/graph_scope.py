@@ -36,6 +36,8 @@ IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
         (S.IL, 2025),
         (S.IN, 2024),
         (S.IN, 2025),
+        (S.LA, 2024),
+        (S.LA, 2025),
     }
     | {(state, year) for state in NO_INCOME_TAX_STATES for year in GRAPH_SCOPE_YEARS}
     | {(state, year) for state in (S.ME, S.NC) for year in GRAPH_SCOPE_YEARS}
@@ -45,6 +47,7 @@ OFFICIAL_FIXTURES: frozenset[tuple[OTSState, int]] = frozenset(
     {
         (S.CA, 2024),
         (S.LA, 2024),
+        (S.LA, 2025),
         (S.OR, 2024),
         (S.OR, 2025),
         (S.IL, 2024),
@@ -174,7 +177,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
     },
     S.KS: _both_years("tenforty-b72.42", "tenforty-nuc6", "tenforty-tj2.20"),
     S.KY: _both_years("tenforty-b72.42", "tenforty-b72.68", "tenforty-b72.69"),
-    S.LA: {2024: ("tenforty-tj2.20",)},
     S.MA: _both_years("tenforty-b72.40"),
     S.MD: {2024: ("tenforty-scvq",), 2025: ("tenforty-jusn", "tenforty-scvq")},
     S.MI: _both_years("tenforty-s48h.45"),

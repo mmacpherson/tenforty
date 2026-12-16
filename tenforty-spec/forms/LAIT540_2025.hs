@@ -11,11 +11,14 @@ import TenForty
 
 laIT540_2025 :: Either FormError Form
 laIT540_2025 = form "la_it540" 2025 $ do
+  -- Entries and tax are rounded to the nearest dollar (Form IT-540 line 11,
+  -- https://dam.ldr.la.gov/taxforms/IT540WEB-BC-2025-F.pdf). The form states no
+  -- tie rule; a half dollar rounds up.
   -- Line 7: Federal Adjusted Gross Income (from US 1040 Line 11)
   let federalAgi = importForm us1040L11
   l7 <-
     keyOutput "L7" "federal_agi" "Federal adjusted gross income" $
-      federalAgi .+. dollars 0
+      roundE federalAgi
 
   -- Line 8: Louisiana standard deduction. Louisiana has no itemized
   -- deduction in 2025; lines 9A-9D allow only federal medical and dental
@@ -34,7 +37,7 @@ laIT540_2025 = form "la_it540" 2025 $ do
   -- Line 10: Louisiana Tax (3% flat rate)
   l10 <-
     keyOutput "L10" "la_tax" "Louisiana income tax" $
-      l9 .*. rate laTaxRate2025
+      roundE (l9 .*. rate laTaxRate2025)
 
   -- Line 11: Nonrefundable Priority 1 Credits
   l11 <- keyInput "L11" "priority1_credits" "Nonrefundable Priority 1 Credits"
@@ -42,7 +45,7 @@ laIT540_2025 = form "la_it540" 2025 $ do
   -- Line 12: Tax after credits
   l12 <-
     keyOutput "L12" "tax_after_credits" "Tax after nonrefundable credits" $
-      l10 `subtractNotBelowZero` l11
+      l10 `subtractNotBelowZero` roundE l11
 
   -- Line 13: Louisiana Income Tax Withheld
   l13 <- keyInput "L13" "la_tax_withheld" "Louisiana income tax withheld"
@@ -56,7 +59,7 @@ laIT540_2025 = form "la_it540" 2025 $ do
   -- Line 16: Total Payments and Credits
   l16 <-
     keyOutput "L16" "total_payments" "Total payments and credits" $
-      sumOf [l13, l14, l15]
+      sumOf (map roundE [l13, l14, l15])
 
   -- Line 17: Amount Due
   _ <-

@@ -8,6 +8,11 @@ module TablesLA2024
 
     -- * Dependent Exemption
     laDependentExemption2024,
+
+    -- * Tax Table
+    laExemptionCap2024,
+    laTableCeiling2024,
+    laAboveTableRate2024,
   )
 where
 
@@ -60,3 +65,17 @@ laStandardDeduction2024 = byStatus 4500 9000 4500 9000 9000
 -- \$1,000 for each exemption over one (Single/MFS/HoH) or over two (MFJ/QW)
 laDependentExemption2024 :: Amount Dollars
 laDependentExemption2024 = 1000
+
+-- | Exemption dollars at the tax table's eighth column; each further $1,000
+-- reduces tax table income instead (tax table headers, PDF pages 1, 3 and 7,
+-- https://dam.ldr.la.gov/taxforms/IT540(2024)D13%20TT.pdf).
+laExemptionCap2024 :: ByStatus (Amount Dollars)
+laExemptionCap2024 = byStatus 11500 15000 11500 16000 15000
+
+-- | Upper bound of the last printed row; above it the table adds
+-- 'laAboveTableRate2024' of the excess (same document, PDF pages 2, 6 and 8).
+laTableCeiling2024 :: ByStatus (Amount Dollars)
+laTableCeiling2024 = byStatus 51000 101000 51000 51000 101000
+
+laAboveTableRate2024 :: Rational
+laAboveTableRate2024 = 0.0425

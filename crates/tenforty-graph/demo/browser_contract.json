@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "46ca7660095cfecaa12fd03ed3ea636f1f46a3264d2082fb7cb0572d7402a96d",
-        "manifest_sha256": "a761727153e6df950bbaffb1f5296d8cd308286905d5aefd167b6d0c59e39a9c"
+        "sha256": "67fe957edd9fa26edaa5818fca90d6e20a5c1b3fa256bc84d877bd00f79b9e16",
+        "manifest_sha256": "988915b2b605bc82275b001b2eaef007f6fe8d152f8fe3ab3782078e1b6d5f7c"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "b53319c3d9ff7ac003701c789740fd598bf9e9ece2614cbf56c3a0d136d1132a",
-        "manifest_sha256": "94c6054dc6d0515d4983670bce14c86e99047a948f4cf17b8dfd845e12d239db"
+        "sha256": "cd4708d0bfff52b8a309037bd57b4d01633443ce209fdc721edde69cb5a64bf0",
+        "manifest_sha256": "60b1b3c1dc164fc872f4f308f2c77095884d8647361a9cc9ba35b1ccb290de05"
       }
     }
   },
@@ -1086,8 +1086,8 @@
       "output_nodes": {
         "2024": {
           "state_adjusted_gross_income": "la_it540_L7_federal_agi",
-          "state_total_tax": "la_it540_L10_la_tax",
-          "state_taxable_income": "la_it540_L10_taxable"
+          "state_taxable_income": "la_it540_L10_taxable",
+          "state_total_tax": "la_it540_L10_la_tax"
         },
         "2025": {
           "state_adjusted_gross_income": "la_it540_L7_federal_agi",
@@ -1103,14 +1103,16 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": []
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-tj2.20"],
-        "2025": ["evidence: tenforty-b72.12"]
+        "2024": [],
+        "2025": []
       }
     },
     "MA": {

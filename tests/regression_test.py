@@ -1515,12 +1515,10 @@ LA_SCENARIOS = [
         "w2_income": 25000,
         # Official LA table: row 25,000-25,250, Single column 1 = $590.
         # docs/validation/state-fixtures/LA-2024.md records the published cell.
-        # This row stays in the 3.5% bracket. Graph minus table is
-        # 3.5% * (25,000 - 25,125), with +/- $0.50 printed-row rounding.
         "expected_federal_min": 900,
         "expected_federal_max": 1200,
-        "expected_state_min": 590 - 0.035 * 125 - 0.50,
-        "expected_state_max": 590 - 0.035 * 125 + 0.50,
+        "expected_state_min": 590,
+        "expected_state_max": 590,
     },
     {
         "year": 2024,

@@ -43,7 +43,6 @@ from tenforty import evaluate_return, evaluate_returns
 
 from .fixtures.evidence import LA_DERIVED_EVIDENCE, LA_TABLE_EVIDENCE
 from .fixtures.scenarios import run_tax_scenario
-from .fixtures.silver_state_scenarios import la_2024_table_gap
 from .fixtures.tax_scenario import TaxScenario
 
 pytestmark = pytest.mark.requires_graph
@@ -130,7 +129,6 @@ def _la_2024(
     w2_income,
     exemptions,
     table_tax,
-    gap,
     evidence=LA_TABLE_EVIDENCE,
 ):
     return TaxScenario(
@@ -142,17 +140,13 @@ def _la_2024(
         w2_income=w2_income,
         dependent_exemptions=exemptions,
         expected_state_tax=table_tax,
-        known_defects=(gap,),
         backend="graph",
         state_evidence=evidence,
     )
 
 
 # Each case's formula value (lowest-bracket-first, RIB 25-012) is shown with its
-# table value; the table value is expected and the formula gap is the known
-# defect. $50,125 is the midpoint of the $50,000-$50,250 row, so the gap there is
-# only the table's rounding. More than eight exemptions (reduce table income by
-# $1,000 per excess exemption, read column eight) is out of scope here.
+# table value, which is expected.
 LA_2024_TABLE_CASES = [
     # Tax on $50,125: $231.25 + $37,500 x 3.5% + $125 x 4.25% = $1,549.0625;
     # one exemption: less $4,500 x 1.85% ($83.25) = $1,465.8125.
@@ -163,7 +157,6 @@ LA_2024_TABLE_CASES = [
         50_125,
         4_500.0,
         1_466.0,
-        la_2024_table_gap(0.0425, 50_000, 50_250, 50_125),
     ),
     # Three exemptions ($4,500 + 2 x $1,000 = $6,500):
     # $1,549.0625 - $120.25 = $1,428.8125. Same row, column 3: $1,429.
@@ -173,7 +166,6 @@ LA_2024_TABLE_CASES = [
         50_125,
         6_500.0,
         1_429.0,
-        la_2024_table_gap(0.0425, 50_000, 50_250, 50_125),
     ),
     # MFJ, two exemptions ($9,000): $25,000 x 1.85% + $25,125 x 3.5% =
     # $1,341.875, less $166.50 = $1,175.375.
@@ -184,7 +176,6 @@ LA_2024_TABLE_CASES = [
         50_125,
         9_000.0,
         1_175.0,
-        la_2024_table_gap(0.035, 50_000, 50_250, 50_125),
     ),
     # HoH, one exemption ($9,000, page 7 header), Single brackets:
     # $1,549.0625 - $166.50 = $1,382.5625.
@@ -195,7 +186,6 @@ LA_2024_TABLE_CASES = [
         50_125,
         9_000.0,
         1_383.0,
-        la_2024_table_gap(0.0425, 50_000, 50_250, 50_125),
     ),
     # HoH, five exemptions ($13,000): they fill the 1.85% bracket and spill into
     # 3.5%, so their tax is $231.25 + $500 x 3.5% = $248.75;
@@ -206,7 +196,6 @@ LA_2024_TABLE_CASES = [
         50_125,
         13_000.0,
         1_300.0,
-        la_2024_table_gap(0.0425, 50_000, 50_250, 50_125),
     ),
     # Single, one exemption, $80,000, above the table: formula $231.25 +
     # $1,312.50 + $30,000 x 4.25% - $83.25 = $2,735.50.
@@ -219,9 +208,6 @@ LA_2024_TABLE_CASES = [
         80_000,
         4_500.0,
         2_731.0,
-        la_2024_table_gap(
-            0.0425, 50_750, 51_000, 80_000, rounding_adjustment=2_731.0 - 2_730.50
-        ),
         evidence=LA_DERIVED_EVIDENCE,
     ),
 ]

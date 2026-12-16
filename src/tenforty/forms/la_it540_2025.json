@@ -46,30 +46,20 @@
         },
         "11": {
             "id": 11,
+            "name": "L8_standard_deduction",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "25000"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 9,
+                    "married_joint": 7,
+                    "married_separate": 8,
+                    "qualifying_widow": 10,
+                    "single": 6
                 }
             }
         },
         "12": {
             "id": 12,
-            "name": "L8_standard_deduction",
-            "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 10,
-                    "married_joint": 8,
-                    "married_separate": 9,
-                    "qualifying_widow": 11,
-                    "single": 7
-                }
-            }
-        },
-        "13": {
-            "id": 13,
             "op": {
                 "type": "literal",
                 "value": {
@@ -78,25 +68,25 @@
                 }
             }
         },
+        "13": {
+            "id": 13,
+            "op": {
+                "left": 5,
+                "right": 11,
+                "type": "sub"
+            }
+        },
         "14": {
             "id": 14,
+            "name": "L9_la_taxable_income",
             "op": {
-                "left": 6,
-                "right": 12,
-                "type": "sub"
+                "left": 12,
+                "right": 13,
+                "type": "max"
             }
         },
         "15": {
             "id": 15,
-            "name": "L9_la_taxable_income",
-            "op": {
-                "left": 13,
-                "right": 14,
-                "type": "max"
-            }
-        },
-        "16": {
-            "id": 16,
             "op": {
                 "type": "literal",
                 "value": {
@@ -105,13 +95,29 @@
                 }
             }
         },
+        "16": {
+            "id": 16,
+            "op": {
+                "left": 14,
+                "right": 15,
+                "type": "mul"
+            }
+        },
         "17": {
             "id": 17,
             "name": "L10_la_tax",
             "op": {
-                "left": 15,
-                "right": 16,
-                "type": "mul"
+                "arg": 16,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "18": {
@@ -127,9 +133,17 @@
         "19": {
             "id": 19,
             "op": {
-                "left": 17,
-                "right": 0,
-                "type": "sub"
+                "arg": 0,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "2": {
@@ -141,75 +155,88 @@
         },
         "20": {
             "id": 20,
-            "name": "L12_tax_after_credits",
             "op": {
-                "left": 18,
+                "left": 17,
                 "right": 19,
-                "type": "max"
+                "type": "sub"
             }
         },
         "21": {
             "id": 21,
+            "name": "L12_tax_after_credits",
             "op": {
-                "left": 2,
-                "right": 3,
-                "type": "add"
+                "left": 18,
+                "right": 20,
+                "type": "max"
             }
         },
         "22": {
             "id": 22,
-            "name": "L16_total_payments",
             "op": {
-                "left": 1,
-                "right": 21,
-                "type": "add"
+                "arg": 1,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "23": {
             "id": 23,
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 2,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
                     "n": "0"
-                }
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "24": {
             "id": 24,
             "op": {
-                "left": 20,
-                "right": 22,
-                "type": "sub"
+                "arg": 3,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "25": {
             "id": 25,
-            "name": "L17_tax_due",
             "op": {
                 "left": 23,
                 "right": 24,
-                "type": "max"
+                "type": "add"
             }
         },
         "26": {
             "id": 26,
+            "name": "L16_total_payments",
             "op": {
                 "left": 22,
-                "right": 20,
-                "type": "sub"
+                "right": 25,
+                "type": "add"
             }
         },
         "27": {
             "id": 27,
-            "op": {
-                "left": 22,
-                "right": 20,
-                "type": "sub"
-            }
-        },
-        "28": {
-            "id": 28,
             "op": {
                 "type": "literal",
                 "value": {
@@ -218,14 +245,21 @@
                 }
             }
         },
+        "28": {
+            "id": 28,
+            "op": {
+                "left": 21,
+                "right": 26,
+                "type": "sub"
+            }
+        },
         "29": {
             "id": 29,
-            "name": "L18_overpayment",
+            "name": "L17_tax_due",
             "op": {
-                "cond": 26,
-                "otherwise": 28,
-                "then": 27,
-                "type": "if_positive"
+                "left": 27,
+                "right": 28,
+                "type": "max"
             }
         },
         "3": {
@@ -233,6 +267,42 @@
             "name": "L15_refundable_credits",
             "op": {
                 "type": "input"
+            }
+        },
+        "30": {
+            "id": 30,
+            "op": {
+                "left": 26,
+                "right": 21,
+                "type": "sub"
+            }
+        },
+        "31": {
+            "id": 31,
+            "op": {
+                "left": 26,
+                "right": 21,
+                "type": "sub"
+            }
+        },
+        "32": {
+            "id": 32,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "33": {
+            "id": 33,
+            "name": "L18_overpayment",
+            "op": {
+                "cond": 30,
+                "otherwise": 32,
+                "then": 31,
+                "type": "if_positive"
             }
         },
         "4": {
@@ -246,21 +316,29 @@
         },
         "5": {
             "id": 5,
+            "name": "L7_federal_agi",
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 4,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
                     "n": "0"
-                }
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "6": {
             "id": 6,
-            "name": "L7_federal_agi",
             "op": {
-                "left": 4,
-                "right": 5,
-                "type": "add"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "12500"
+                }
             }
         },
         "7": {
@@ -269,7 +347,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "12500"
+                    "n": "25000"
                 }
             }
         },
@@ -279,7 +357,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "25000"
+                    "n": "12500"
                 }
             }
         },
@@ -289,19 +367,19 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "12500"
+                    "n": "25000"
                 }
             }
         }
     },
     "outputs": [
         17,
-        20,
-        22,
-        25,
+        21,
+        26,
         29,
-        6,
-        15
+        33,
+        5,
+        14
     ],
     "tables": {}
 }

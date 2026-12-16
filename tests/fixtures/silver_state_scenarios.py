@@ -328,48 +328,6 @@ def hi_schedule_gap(base_offset: float, rounding: float) -> KnownDefect:
     )
 
 
-def la_2024_table_gap(
-    rate: float,
-    row_low: float,
-    row_high: float,
-    tax_table_income: float,
-    rounding_adjustment: float = 0.0,
-) -> KnownDefect:
-    """Graph-minus-table signature for a 2024 Louisiana tax-table value (tenforty-xew).
-
-    IT-540 line 10 is the tax-table value (2024 IT-540 instructions, PDF page 3).
-    Each $250 row prices its midpoint and rounds to the dollar: every parsed cell
-    of the table equals the lowest-bracket-first formula at the row midpoint
-    within $0.50. Above the last row ($51,000; $101,000 MFJ/QSS) the table adds
-    4.25% of the excess to the last row's value, and that continuation is then
-    rounded to the nearest dollar like every entry ("About This Form", item 4,
-    same page). The graph computes the exact formula at the return's own income,
-    so graph minus the raw table value is ``rate`` times the distance from the
-    row midpoint to that income (capped at the last row's upper edge), plus or
-    minus $0.50 for the printed row's rounding. ``rate`` is the single bracket
-    rate in force across the row; the exemption term is constant within a row
-    and cancels.
-
-    ``rounding_adjustment`` is the independently computed rounded continuation
-    less the raw continuation, for above-table cases; it shifts the center
-    (graph minus rounded value = graph minus raw value minus the adjustment) and
-    does not widen the $0.50 allowance. Returns with more than eight exemptions
-    use a different table rule (reduce income, read column eight) and are out of
-    scope here.
-    """
-    midpoint = (row_low + row_high) / 2.0
-    center = rate * (min(tax_table_income, row_high) - midpoint) - rounding_adjustment
-    return KnownDefect(
-        quantity="state_total_tax",
-        minimum=center - 0.50,
-        maximum=center + 0.50,
-        reason=(
-            "LA 2024 line 10 is the tax-table value; the graph prices the exact "
-            "bracket formula rather than the table row (tenforty-tj2.20)"
-        ),
-    )
-
-
 # SILVER_STANDARD_STATE_SCENARIOS: Formula-derived from published state tax brackets.
 # Federal tax below $100,000 of taxable income is the IRS Tax Table row the
 # Form 1040 line 16 instructions require (inline "Tax Table row" comments,
@@ -5900,8 +5858,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # 294, 295(B); RIB 25-012 PDF page 1 note 1), so the tax is the bracket tax on
     # tax table income less the bracket tax on the exemption amount. IT-540 line 10
     # is the 2024 tax table value (LA_2024_TABLE_URL), which prices each $250 row
-    # at its midpoint; the expected values below are table values, and the
-    # formula gap is a known defect (la_2024_table_gap, tenforty-xew).
+    # at its midpoint; the expected values below are table values.
     #
     # LA 2025: Flat 3% tax
     # Standard deduction: Single $12,500, MFJ/HoH $25,000
@@ -5930,7 +5887,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=1043.0,  # Tax Table row 10,400-10,450
         expected_state_tax=590.00,
         state_evidence=LA_TABLE_EVIDENCE,
-        known_defects=(la_2024_table_gap(0.035, 25_000, 25_250, 25_000),),
         expected_federal_agi=25000.0,
         backend="graph",
     ),
@@ -5961,11 +5917,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=5219.0,  # Tax Table row 45,400-45,450
         expected_state_tax=1881.00,
         state_evidence=LA_DERIVED_EVIDENCE,
-        known_defects=(
-            la_2024_table_gap(
-                0.0425, 50_750, 51_000, 60_000, rounding_adjustment=1881.00 - 1880.50
-            ),
-        ),
         expected_federal_agi=60000.0,
         backend="graph",
     ),
@@ -5992,7 +5943,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=81.0,  # Tax Table row 800-825
         expected_state_tax=475.00,
         state_evidence=LA_TABLE_EVIDENCE,
-        known_defects=(la_2024_table_gap(0.035, 30_000, 30_250, 30_000),),
         expected_federal_agi=30000.0,
         backend="graph",
     ),
@@ -6022,11 +5972,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=16682.00,
         expected_state_tax=5041.00,
         state_evidence=LA_DERIVED_EVIDENCE,
-        known_defects=(
-            la_2024_table_gap(
-                0.0425, 100_750, 101_000, 150_000, rounding_adjustment=5041.00 - 5040.50
-            ),
-        ),
         expected_federal_agi=150000.0,
         backend="graph",
     ),

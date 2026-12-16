@@ -503,7 +503,12 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # PDF page 3, https://dam.ldr.la.gov/taxforms/IT540i-WEB-2025-Revised-7-26.pdf .
         natural_to_node={},
         natural_to_node_by_year={
-            2024: {"dependent_exemptions": "la_it540_L6F_amount"},
+            2024: {
+                "dependent_exemptions": "la_it540_L6F_amount",
+                "num_dependents": "la_it540_Dependents",
+                "filer_65_or_older": "la_it540_Filer65",
+                "spouse_65_or_older": "la_it540_Spouse65",
+            },
         },
         # IT-540 line 7 carries Louisiana AGI (Schedule E line 5, which is
         # federal AGI when no Schedule E adjustment applies). Taxable income is
