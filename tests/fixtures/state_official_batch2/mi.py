@@ -34,7 +34,7 @@ def _mi(
     exemptions: int,
     taxable: float,
     tax: float,
-    **inputs: float,
+    **inputs: object,
 ) -> OfficialCase:
     """``exemptions`` is the record's "Line 9a exemptions" column."""
     return case("MI", year, label, status, (taxable, tax), **inputs)
@@ -120,18 +120,32 @@ CASES: list[OfficialCase] = [
         w2_income=250_000,
         num_dependents=3,
     ),
+    # Scenario 7: age 67. The subtraction is the record's Schedule 1 line 26
+    # figure (Worksheet 2 line 11) for each year.
+    _mi(
+        2024,
+        "S50-age67",
+        "S",
+        1,
+        30_000,
+        1_275,
+        w2_income=50_000,
+        filer_65_or_older=True,
+        state_facts={"subtractions": 14_400},
+    ),
+    _mi(
+        2025,
+        "S50-age67",
+        "S",
+        1,
+        30_000,
+        1_275,
+        w2_income=50_000,
+        filer_65_or_older=True,
+        state_facts={"subtractions": 14_200},
+    ),
 ]
 
-TIER3_UNEXPRESSED = (
-    "Tier 3 Michigan Standard Deduction (Schedule 1 line 26) needs a birth date "
-    "inside the Tier 3 window and age 67 by year end; filer_65_or_older carries "
-    "neither, and no public input reaches Schedule 1 subtractions (MI-1040 line 13)"
-)
-
-UNPINNED: list[UnpinnedCase] = [
-    UnpinnedCase("MI-2024-S50-age67", TIER3_UNEXPRESSED),
-    UnpinnedCase("MI-2025-S50-age67", TIER3_UNEXPRESSED),
-]
-
+UNPINNED: list[UnpinnedCase] = []
 
 DEFECTS: dict[str, dict[str, GraphDefect]] = {}

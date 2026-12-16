@@ -692,7 +692,7 @@ Compared with the OTS backend:
 - It has forms for many more states: in addition to the OTS states, AL, AR,
   CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
   ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is so far validated for
-  2024 and 2025 federal-only returns, for IL, ME, MI, NC and OR, for MD and MS in 2024, and for the
+  2024 and 2025 federal-only returns, for IL, ME, MI, NC and OR, for MS in 2024, and for the
   eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the
   other states, and MS 2025 (tenforty-s48h.77),
   compute only with `allow_unvalidated=True` until they are validated

@@ -4358,7 +4358,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # more.").
     #
     # MI 2024 Single, $50,000 W2 only
-    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $50,000
+    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $44,400
     # MI tax: ($50,000 - $5,600) x 0.0425 = $1,887.00 (line 9a, book p.10)
     # Federal taxable: $35,400, Federal tax: $4,016
     TaxScenario(
@@ -4374,7 +4374,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # MI 2024 Single, $100,000 W2 only
-    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $100,000
+    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $94,400
     # MI tax: ($100,000 - $5,600) x 0.0425 = $4,012.00 (line 9a, book p.10)
     # Federal taxable: $85,400, Federal tax: $13,841
     TaxScenario(
@@ -4390,7 +4390,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # MI 2024 Single, $75,000 W2 + $5,000 interest
-    # Federal AGI: $80,000, MI AGI: $80,000, MI taxable: $80,000
+    # Federal AGI: $80,000, MI AGI: $80,000, MI taxable: $74,400
     # MI tax: ($80,000 - $5,600) x 0.0425 = $3,162.00 (line 9a, book p.10)
     # Federal taxable: $65,400, Federal tax: $9,441
     TaxScenario(
@@ -4407,7 +4407,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # MI 2024 MFJ, $120,000 W2 only
-    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $120,000
+    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $108,800
     # MI tax: ($120,000 - 2 x $5,600) x 0.0425 = $4,624.00 (line 9a, book p.10)
     # Federal taxable: $90,800, Federal tax: $10,432
     TaxScenario(
@@ -4423,7 +4423,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # MI 2025 Single, $50,000 W2 only
-    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $50,000
+    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $44,200
     # MI tax: ($50,000 - $5,800) x 0.0425 = $1,878.50 -> $1,879 (book p.5)
     # Federal taxable: $35,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $1,192.50 (10% on $11,925) + $2,769.00 (12% on $23,075) = $3,961.50
@@ -4440,7 +4440,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # MI 2025 MFJ, $120,000 W2 only
-    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $120,000
+    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $108,400
     # MI tax: ($120,000 - 2 x $5,800) x 0.0425 = $4,607.00 (line 9a, book p.10)
     # Federal taxable: $90,000 (AGI - $30,000 std ded)
     # Federal tax (2025 MFJ): $23,850 x 0.10 + $66,150 x 0.12 = $2,385 + $7,938 = $10,323
@@ -4457,7 +4457,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # MI 2025 Single, $100,000 W2 only
-    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $100,000
+    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $94,200
     # MI tax: ($100,000 - $5,800) x 0.0425 = $4,003.50 -> $4,004 (book p.5)
     # Federal taxable: $85,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $11,925 x 0.10 + $36,550 x 0.12 + $36,525 x 0.22
