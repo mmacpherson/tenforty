@@ -1,0 +1,404 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+-- | Massachusetts Form 1 (resident), shared by the 2024 and 2025 forms.
+--
+-- Sources: the Form 1 instructions (2024 and 2025), Form 1, Schedules B, D
+-- and 4% Surtax, and M.G.L. c.62. Blind derivations:
+-- docs/validation/derivations/ma-2024-2025.md and
+-- docs/validation/derivations/ma-2024-2025-worksheets.md.
+module MAForm1
+  ( MAYear (..),
+    maForm1,
+  )
+where
+
+import FormRefs
+import TenForty
+
+data MAYear = MAYear
+  { maYear :: Int,
+    maBaseRate :: Rational,
+    maShortTermRate :: Rational,
+    maCollectiblesRate :: Rational,
+    maSurtaxRate :: Rational,
+    maSurtaxThreshold :: Amount Dollars,
+    maPersonalExemption :: ByStatus (Amount Dollars),
+    maDependentExemption :: Amount Dollars,
+    maAge65Exemption :: Amount Dollars,
+    maContributionCap :: Amount Dollars,
+    maSocialSecurityWageBase :: Amount Dollars,
+    maSocialSecurityTaxRate :: Rational,
+    maMedicareTaxRate :: Rational,
+    maCapitalLossInterestDividendCap :: Amount Dollars
+  }
+
+-- | @x@ times @numerator / denominator@, rounded half up to whole dollars
+-- ("Whole Dollar Method Required", instructions p.8 (2024) / p.9 (2025)).
+-- The product of whole numbers is exact and the quotient is one correctly
+-- rounded division, so an exact half cent ties upward rather than falling
+-- on either side of it in binary.
+wholeDollarsAt :: Rational -> Rational -> Expr Dollars -> Expr Dollars
+wholeDollarsAt numerator denominator x =
+  roundE (dollars 1 .*. ((x .*. rate numerator) ./. dollars denominator))
+
+-- | Rate expressed as a whole-number numerator over 1000 (5% = 50/1000).
+perMille :: Rational -> Rational
+perMille r = r * 1000
+
+-- | Form 1 line 22. Line 21 of not more than \$24,000 uses the Massachusetts
+-- Income Tax Table at the 5.0% Rate (2024 instructions PDF p.36, 2025 PDF
+-- p.38): rows "more than X but not more than X+50", tax 5% of the row
+-- midpoint rounded half up, after the printed rules "less than \$10, your
+-- tax is 0" and the opening row "more than 9, not more than 50: \$1". Above
+-- \$24,000, line 21 x 0.05 in whole dollars. Line 21 is a whole-dollar
+-- entry, so the row holding it starts at the multiple of 50 below line 21
+-- less one dollar.
+tax5 :: Rational -> Expr Dollars -> Expr Dollars
+tax5 baseRate line21 =
+  ifGte (dollars 9) line21 (dollars 0) $
+    ifGte (dollars 50) line21 (dollars 1) $
+      ifGte
+        (dollars 24000)
+        line21
+        (tableRoundToDollar (tableBandMidpoint 50 (line21 .-. dollars 1) .*. rate baseRate))
+        (wholeDollarsAt (perMille baseRate) 1000 line21)
+
+maForm1 :: MAYear -> Either FormError Form
+maForm1 y = form "ma_1" (maYear y) $ do
+  let wholeAt r = wholeDollarsAt (perMille r) 1000
+  -- Lines 3-10: Massachusetts 5% income, built from the federal income lines
+  -- rather than federal AGI (tenforty-b72.39), so federal Schedule 1 Part II
+  -- adjustments do not reach Massachusetts: M.G.L. c.62 2(d)(1)(K) disallows
+  -- the one-half self-employment tax deduction, and the instructions disallow
+  -- IRA/Keogh/SEP/SIMPLE deductions. Massachusetts allows its own deductions on
+  -- lines 11-15 and Schedule Y. Interest, dividends and capital gains are not 5%
+  -- income here: they go through Schedules B and D below. Taxable Social
+  -- Security is exempt, and state income tax refunds (Schedule 1 line 1) are
+  -- not Massachusetts income. Interest is treated as non-Massachusetts-bank
+  -- (Schedule B); long-term gains as non-collectible (no public input).
+  wages <-
+    interior "L3" "wages" $
+      importForm us1040L1z
+  pensions <-
+    interior "L4" "pensions" $
+      importForm us1040L4b .+. importForm us1040L5b
+  otherFivePercentIncome <-
+    interior "L5to9" "other_five_percent_income" $
+      importForm usSchedule1L10 .-. importForm usSchedule1L1
+  l10 <-
+    keyOutput "L10" "ma_total_income" "Total Massachusetts 5% income" $
+      sumOf [wages, pensions, otherFivePercentIncome]
+
+  -- Line 11: Social Security, Medicare and self-employment tax paid, not more
+  -- than \$2,000 per person (instructions line 11; c.62 3.B(a)(3)-(4)), in
+  -- whole dollars. The statute names FICA and RRTA; the DOR instruction
+  -- includes self-employment tax "as reported on your U.S. Form 1040", which
+  -- this follows. w2_income is a household aggregate, so a joint return takes
+  -- the one-earner reading (11a = min(\$2,000, paid), 11b = 0), a reported
+  -- convention (ma.form_1.line_11.one_earner): a two-earner couple over-pays by
+  -- at most the marginal rate on \$2,000: 5%, or 9% once the 4% surtax
+  -- applies (\$100 / \$180).
+  let positiveWages = greaterOf wages (dollars 0)
+      socialSecurityWages = smallerOf positiveWages (lit (maSocialSecurityWageBase y))
+  ficaPaid <-
+    interior "L11_fica" "fica_paid" $
+      dollars 1 .*. ((socialSecurityWages .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveWages .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000)
+  l11 <-
+    interior "L11" "contribution_deduction" $
+      smallerOf (roundE (ficaPaid .+. importForm usScheduleSeL10)) (lit (maContributionCap y))
+
+  -- Lines 12-15: other Massachusetts deductions, accepted as a raw total.
+  otherDeductions <- rawFact DollarsUnit "L16" "ma_deductions" "Massachusetts deductions other than line 11 (lines 12-15)"
+  deductions <-
+    interior "L16_total" "total_deductions" $
+      l11 .+. otherDeductions
+
+  -- Line 17: 5.0% Income After Deductions
+  l17 <-
+    keyOutput "L17" "ma_income_after_deductions" "5.0% income after deductions" $
+      l10 `subtractNotBelowZero` deductions
+
+  -- Line 2: exemptions (instructions lines 2a-2f).
+  l2a <-
+    interior "L2a" "personal_exemption" $
+      byStatusE (fmap lit (maPersonalExemption y))
+
+  -- Line 2b: \$1,000 for each dependent claimed on the U.S. return.
+  dependents <- factFor CountUnit "Dependents" "dependents" "dependent-count" allFilingStatuses [Python, Raw] "Number of dependents claimed on the U.S. return (line 2b box)"
+  let dependentCount = max0 (roundE (asDollars dependents))
+  l2b <-
+    interior "L2b" "dependent_exemptions" $
+      lit (maDependentExemption y) .*. (dependentCount ./. dollars 1)
+
+  -- Line 2c: \$700 for the filer age 65 or over before the year's end, and
+  -- \$700 for a spouse who was, on a joint return only.
+  filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Filer age 65 or over before the end of the year"
+  spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" [MarriedJoint, MarriedSeparate] [Python, Raw] "Spouse age 65 or over before the end of the year (counted on a joint return only)"
+  let age65Amount = lit (maAge65Exemption y)
+      filerAge = ifTrue filer65 age65Amount (dollars 0)
+      spouseAge = byStatusE (byStatus (dollars 0) (ifTrue spouse65 age65Amount (dollars 0)) (dollars 0) (dollars 0) (dollars 0))
+  l2c <-
+    interior "L2c" "age_65_exemption" $
+      filerAge .+. spouseAge
+
+  -- Line 2d: Blindness exemption (no public input; raw only)
+  l2d <- rawFact DollarsUnit "L2d" "blindness_exemption" "Blindness exemption"
+
+  -- Line 2e: medical/dental expenses, "only if you itemized these expenses on
+  -- your U.S. Form 1040, Schedule A": U.S. Schedule A line 4.
+  l2e <-
+    interior "L2e" "medical_exemption" $
+      ifPos (importForm us1040UsesItemized) (importForm usScheduleAL4) (dollars 0)
+
+  -- Line 2f: Adoption agency fee exemption (raw only)
+  l2f <- rawFact DollarsUnit "L2f" "adoption_exemption" "Adoption agency fee exemption"
+
+  -- Line 18: Total exemptions
+  l18 <-
+    interior "L18" "total_exemptions" $
+      sumOf [l2a, l2b, l2c, l2d, l2e, l2f]
+
+  -- Line 19: 5.0% Income After Exemptions (taxable income for base rate)
+  l19 <-
+    keyOutput "L19" "ma_taxable_income" "Massachusetts taxable income (5.0% income after exemptions)" $
+      l17 `subtractNotBelowZero` l18
+
+  -- Schedules B and D (tenforty-b72.6). Part 1 is interest and dividends; short-
+  -- term gains are 8.5% income. A net short-term loss offsets interest and
+  -- dividends first, then long-term gains; a net long-term loss offsets short-
+  -- term gains first, then interest and dividends. Together the two offset at
+  -- most \$2,000 of interest and dividends (Schedule B lines 20-32; c.62 2(c)).
+  -- Capital losses never offset 5% income; unused losses carry forward, which
+  -- this does not model (no carryover input).
+  interestDividends <-
+    interior "SchB_L9" "interest_dividends" $
+      greaterOf (importForm us1040L2b .+. importForm us1040L3b) (dollars 0)
+  netShortTerm <- interior "SchB_ShortTerm" "net_short_term" $ importForm usScheduleDL7
+  netLongTerm <- interior "SchD_LongTerm" "net_long_term" $ importForm usScheduleDL15
+  let shortTermGain = greaterOf netShortTerm (dollars 0)
+      shortTermLoss = greaterOf (dollars 0 .-. netShortTerm) (dollars 0)
+      longTermGain = greaterOf netLongTerm (dollars 0)
+      longTermLoss = greaterOf (dollars 0 .-. netLongTerm) (dollars 0)
+      lossOffsetCap = smallerOf interestDividends (lit (maCapitalLossInterestDividendCap y))
+  shortTermLossAgainstInterest <-
+    interior "SchB_L20" "short_term_loss_against_interest_dividends" $
+      smallerOf shortTermLoss lossOffsetCap
+  shortTermLossAgainstLongTerm <-
+    interior "SchB_L22" "short_term_loss_against_long_term" $
+      smallerOf (shortTermLoss .-. shortTermLossAgainstInterest) longTermGain
+  longTermLossAgainstShortTerm <-
+    interior "SchB_L25" "long_term_loss_against_short_term" $
+      smallerOf longTermLoss shortTermGain
+  longTermLossAgainstInterest <-
+    interior "SchB_L32" "long_term_loss_against_interest_dividends" $
+      smallerOf
+        (longTermLoss .-. longTermLossAgainstShortTerm)
+        (lossOffsetCap .-. shortTermLossAgainstInterest)
+  interestDividendsAfterLosses <-
+    interior "SchB_InterestDividendsAfterLosses" "interest_dividends_after_losses" $
+      interestDividends .-. shortTermLossAgainstInterest .-. longTermLossAgainstInterest
+  schB35 <-
+    interior "SchB_L35" "schedule_b_income" $
+      interestDividendsAfterLosses .+. (shortTermGain .-. longTermLossAgainstShortTerm)
+  -- Schedule D line 19: long-term gain after short-term losses, before
+  -- excess exemptions; a net loss is not less than zero.
+  schD19 <-
+    interior "SchD_L19" "schedule_d_before_exemptions" $
+      longTermGain .-. shortTermLossAgainstLongTerm
+
+  -- Excess exemptions (Form 1 line 18 over line 17) reduce Schedule B line 36
+  -- first, then Schedule D line 20. Married filing separately gets none.
+  excessExemptions <-
+    interior "ExcessExemptions" "excess_exemptions" $
+      let excess = l18 `subtractNotBelowZero` l17
+       in byStatusE (byStatus excess excess (dollars 0) excess excess)
+  schB36 <-
+    interior "SchB_L36" "schedule_b_excess_exemptions" $
+      smallerOf excessExemptions schB35
+  schB37 <-
+    interior "SchB_L37" "schedule_b_taxable" $
+      schB35 .-. schB36
+
+  -- Line 20: Schedule B line 38, interest and dividends taxed at 5.0%
+  l20 <-
+    interior "L20" "interest_dividend_income" $
+      smallerOf schB37 interestDividendsAfterLosses
+
+  -- Line 21: Total taxable 5.0% income, a whole-dollar entry
+  l21 <-
+    interior "L21" "combined_income" $
+      roundE (l19 .+. l20)
+
+  -- Line 22: tax on 5.0% income, from the tax table up to \$24,000
+  l22 <-
+    keyOutput "L22" "ma_base_tax" "5.0% tax" $
+      tax5 (maBaseRate y) l21
+
+  -- Line 23a: Schedule B line 39, short-term gains taxed at 8.5%
+  l23a <-
+    interior "L23a" "short_term_gains" $
+      schB37 .-. l20
+
+  l23a_tax <-
+    interior "L23a_tax" "short_term_gains_tax" $
+      wholeAt (maShortTermRate y) l23a
+
+  -- Line 23b: Long-term collectibles gains (taxed at 12%)
+  l23b <- rawFact DollarsUnit "L23b" "collectibles_gains" "12% income from long-term collectibles"
+
+  l23b_tax <-
+    interior "L23b_tax" "collectibles_tax" $
+      wholeAt (maCollectiblesRate y) l23b
+
+  -- Line 24: Schedule D line 22 = line 21 (after line 20 excess exemptions)
+  -- x 5.0%, in whole dollars.
+  schD20 <-
+    interior "SchD_L20" "schedule_d_excess_exemptions" $
+      smallerOf (excessExemptions .-. schB36) schD19
+  l24 <-
+    interior "L24" "long_term_gains" $
+      schD19 .-. schD20
+
+  l24_tax <-
+    interior "L24_tax" "long_term_gains_tax" $
+      wholeAt (maBaseRate y) l24
+
+  -- Line 25-26: Other taxes and recaptures
+  l25 <- rawFact DollarsUnit "L25" "credit_recapture" "Credit recapture amount"
+  l26 <- rawFact DollarsUnit "L26" "installment_sale_tax" "Additional tax on installment sales"
+
+  -- Line 27 Massachusetts AGI worksheet (2024 instructions PDF pp.12-13, 2025
+  -- PDF pp.13-14): line 1 is line 10 plus any abandoned-building renovation
+  -- addback, not less than 0; line 2 is Schedule Y lines 2-9b and 10 (not the
+  -- ordinary line 16 total); line 3 = line 1 - line 2, not less than 0; line 5
+  -- is Schedule B line 35; line 6 is Schedule D line 19, not less than 0;
+  -- line 7 adds lines 3-6.
+  abandonedBuildingAddback <- rawFact DollarsUnit "NTS_Addback" "abandoned_building_addback" "Abandoned building renovation deduction addback"
+  ntsScheduleY <- rawFact DollarsUnit "NTS_ScheduleY" "eligible_schedule_y" "MA-only Schedule Y lines 2 through 9b and 10"
+  ntsFivePercentIncome <-
+    interior "NTS_FivePercentIncome" "nts_five_percent_income" $
+      greaterOf (l10 .+. abandonedBuildingAddback) (dollars 0) `subtractNotBelowZero` ntsScheduleY
+  ntsMassachusettsAgi <-
+    keyOutput "L27_ws7" "massachusetts_agi" "Massachusetts AGI (line 27 worksheet line 7)" $
+      ntsFivePercentIncome .+. schB35 .+. schD19
+  -- Facts the worksheet cannot place exactly disable No Tax Status, so a
+  -- return outside the modelled domain is never granted it. Modelled: the
+  -- public natural income lines (wages, interest, ordinary and qualified
+  -- dividends, Schedule C business income with its computed SE deduction,
+  -- Schedule E rental income, Schedule 1 line 8z other income, Schedule D
+  -- lines 1a and 8a). Everything else counted in the federal non-wage
+  -- magnitude (other Schedule D lines and carryovers, which differ from the
+  -- Massachusetts carryover, tax-exempt interest, which Schedule B line 1
+  -- includes before the line 6a exclusion, Form 4797, pensions and IRA
+  -- distributions, federal adjustments) and the raw 12% collectibles bucket
+  -- disable it. Each fact enters by absolute value, so signed amounts cannot
+  -- cancel; a business profit on Schedule SE that differs from Schedule 1 line
+  -- 3 also disables it. Amounts under half a dollar enter a whole-dollar form
+  -- as zero, which also absorbs floating residue in the subtraction.
+  let magnitude amount = greaterOf amount (dollars 0 .-. amount)
+      modelledMagnitude =
+        sumOf $
+          fmap
+            (magnitude . importForm)
+            [ us1040L2b,
+              us1040L3a,
+              us1040L3b,
+              usSchedule1L3,
+              usSchedule1L5,
+              usSchedule1L8z,
+              usScheduleSeL11,
+              usScheduleDL1a,
+              usScheduleDL8a
+            ]
+  ntsUnmodelledFacts <-
+    interior "NTS_UnmodelledFacts" "nts_unmodelled_facts" $
+      (importForm us1040NonWageIncomeMagnitude .-. modelledMagnitude)
+        .+. magnitude (importForm usScheduleSeL3 .-. importForm usSchedule1L3)
+        .+. magnitude l23b
+  -- Thresholds (instructions line 27): Single \$8,000; joint \$16,400 and
+  -- head of household \$14,400, each plus \$1,000 per dependent. Married
+  -- filing separately does not qualify. Massachusetts has no qualifying
+  -- surviving spouse status; the natural API refuses it, and raw graphs get
+  -- no qualification.
+  let dependentIncrement = dollars 1000 .*. (dependentCount ./. dollars 1)
+  ntsThreshold <-
+    interior "NTS_Threshold" "nts_threshold" $
+      byStatusE (byStatus (dollars 8000) (dollars 16400 .+. dependentIncrement) (dollars 0) (dollars 14400 .+. dependentIncrement) (dollars 0))
+  ntsEligibleStatus <-
+    interior "NTS_EligibleStatus" "nts_eligible_status" $
+      byStatusE (byStatus (dollars 1) (dollars 1) (dollars 0) (dollars 1) (dollars 0))
+  noTaxStatus <-
+    keyOutput "L27" "no_tax_status" "No Tax Status qualification (1 qualifies, 0 does not)" $
+      ifPos (ntsUnmodelledFacts .-. dollars 0.5) (dollars 0) $
+        ifPos ntsEligibleStatus (ifGte ntsThreshold ntsMassachusettsAgi (dollars 1) (dollars 0)) (dollars 0)
+
+  -- Line 28a: Total income tax (before surtax)
+  l28a <-
+    interior "L28a" "income_tax_before_surtax" $
+      ifPos noTaxStatus (l25 .+. l26) (sumOf [l22, l23a_tax, l23b_tax, l24_tax, l25, l26])
+
+  -- Line 28b: Schedule 4% Surtax. Lines 1-4: Form 1 line 19 + Schedule B
+  -- line 37 + Schedule D line 21 (line 21 already holds line 20, the rest of
+  -- line 37 is line 23a and 23b). The threshold does not vary by filing
+  -- status (c.62 4(d)).
+  totalTaxableForSurtax <-
+    interior "total_taxable_for_surtax" "total_taxable_for_surtax" $
+      sumOf [l21, l23a, l23b, l24]
+
+  surtaxableIncome <-
+    interior "surtaxable_income" "surtaxable_income" $
+      totalTaxableForSurtax `subtractNotBelowZero` lit (maSurtaxThreshold y)
+
+  l28b <-
+    keyOutput "L28b" "ma_surtax" "4% surtax" $
+      ifPos noTaxStatus (dollars 0) (wholeAt (maSurtaxRate y) surtaxableIncome)
+
+  -- Line 28: Total tax (income tax + surtax)
+  l28 <-
+    keyOutput "L28" "ma_total_tax" "Total Massachusetts tax" $
+      l28a .+. l28b
+
+  -- Credits (lines 29-32)
+  l29 <- rawFact DollarsUnit "L29" "limited_income_credit" "Limited income credit"
+  l30 <- rawFact DollarsUnit "L30" "other_state_tax_credit" "Taxes due any other state"
+  l31 <- rawFact DollarsUnit "L31" "other_credits" "Other credits"
+
+  l32 <-
+    interior "L32" "total_credits" $
+      -- NTS skips 29-31, except recapture/installment tax requires line 31.
+      ifPos noTaxStatus (ifPos (l25 .+. l26) l31 (dollars 0)) (sumOf [l29, l30, l31])
+
+  -- Tax after credits
+  taxAfterCredits <-
+    interior "tax_after_credits" "tax_after_credits" $
+      l28 `subtractNotBelowZero` l32
+
+  -- Line 33-35: Additional amounts
+  l33 <- rawFact DollarsUnit "L33" "voluntary_contributions" "Voluntary contributions"
+  l34 <- rawFact DollarsUnit "L34" "use_tax" "Massachusetts use tax"
+  l35 <- rawFact DollarsUnit "L35" "health_care_penalty" "Health care penalty"
+
+  -- Line 36: Total amount due
+  _ <-
+    interior "L36" "total_amount_due" $
+      sumOf [taxAfterCredits, l33, l34, l35]
+
+  -- Payments (lines 37-39)
+  l37 <- rawFact DollarsUnit "L37" "ma_withholding" "Massachusetts tax withheld"
+  l38 <- rawFact DollarsUnit "L38" "estimated_payments" "Estimated tax payments"
+  l39 <- rawFact DollarsUnit "L39" "refundable_credits" "Refundable credits"
+
+  _l40 <-
+    interior "L40" "total_payments" $
+      sumOf [l37, l38, l39]
+
+  rejects
+    "ma_tax_exempt_interest"
+    ["tax-exempt-interest"]
+    "MA Schedule B line 1 includes federally tax-exempt interest and line 6a excludes only U.S. and Massachusetts obligations; tax_exempt_interest does not say how much of it is Massachusetts-exempt, so the graph cannot compute Schedule B for it."
+  declare (UnavailableStatus QualifyingWidow "ma_no_qualifying_surviving_spouse" "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules.")
+
+  publicOutput "state_adjusted_gross_income" "L27_ws7"
+  publicOutput "state_taxable_income" "L19"
+  publicOutput "state_total_tax" "L28"
+  outputs ["L10", "L17", "L22", "L27", "L28b"]

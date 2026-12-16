@@ -524,18 +524,25 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # not federal AGI, and routes interest, dividends and capital gains
         # through Schedules B and D: 5% on interest/dividends and long-term
         # gains, 8.5% on short-term gains, 12% on collectibles (raw input only),
-        # plus a 4% surtax over $1,053,750 (2024) / $1,083,150 (2025). Line 11,
+        # plus a 4% surtax over $1,053,750 (2024) / $1,083,150 (2025). Line 22
+        # uses the $50-row tax table up to $24,000 of line 21. Line 11,
         # Social Security/Medicare/SE tax paid capped at $2,000 per person, is
         # derived; w2_income is a household aggregate, so a joint return takes
-        # the one-earner reading: for two earners at most the marginal rate on
-        # $2,000 high, $100 at 5% or $180 once the 4% surtax applies.
-        # Exemptions are filing-status based (Single: $4,400, MFJ: $8,800,
-        # HoH: $6,800); other exemptions are accepted as total input
-        # (num_dependents cannot map to dollar amounts). State AGI is line 10,
-        # the figure OTS reports for MA_1.
-        natural_to_node={},
+        # the reported one-earner convention. Line 2 counts $1,000 per
+        # dependent (num_dependents) and $700 per age-65 box (the spouse box on
+        # a joint return only); line 2e is federal Schedule A line 4 when Form
+        # 1040 itemizes. No Tax Status (line 27) uses the full AGI worksheet,
+        # Schedule B line 35 and Schedule D line 19 included. Nonzero
+        # tax_exempt_interest and the Widow(er) status are refused (form
+        # declarations). State AGI is Massachusetts AGI, line 7 of the line 27
+        # worksheet, as OTS reports it for MA_1 (line 10 plus line 20 there).
+        natural_to_node={
+            "num_dependents": "ma_1_Dependents",
+            "filer_65_or_older": "ma_1_Filer65",
+            "spouse_65_or_older": "ma_1_Spouse65",
+        },
         outputs={
-            "state_adjusted_gross_income": "L10_ma_total_income",
+            "state_adjusted_gross_income": "L27_ws7_massachusetts_agi",
             "state_taxable_income": "L19_ma_taxable_income",
             "state_total_tax": "L28_ma_total_tax",
         },
