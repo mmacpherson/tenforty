@@ -34,3 +34,12 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class VA(StateFacts):
+    """Facts for VA returns."""
+
+    filer_born_on_or_before_january_1_1939: bool | None = None
+    spouse_born_on_or_before_january_1_1939: bool | None = None
+    itemized_deductions: float | None = None
+    spouse_virginia_adjusted_gross_income: float | None = None

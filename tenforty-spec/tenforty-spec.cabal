@@ -306,6 +306,7 @@ executable tenforty-compile
     UTTC40_2025
     VAForm760_2024
     VAForm760_2025
+    VirginiaForm760
     VTIN111_2024
     VTIN111_2025
     WANoTax_2024
@@ -607,6 +608,7 @@ test-suite tenforty-spec-test
     UTTC40_2025
     VAForm760_2024
     VAForm760_2025
+    VirginiaForm760
     VTIN111_2024
     VTIN111_2025
     WANoTax_2024

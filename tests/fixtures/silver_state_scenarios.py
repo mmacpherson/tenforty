@@ -243,15 +243,6 @@ VT_SCHEDULE_ROUNDING_GAP = KnownDefect(
 )
 
 
-VA_SCHEDULE_ROUNDING_GAP = KnownDefect(
-    quantity="state_total_tax",
-    minimum=-0.50,
-    maximum=0.50,
-    reason="VA Form 760 requires whole-dollar schedule tax; graph is unrounded "
-    "(tenforty-b72.42, not a table-band difference)",
-)
-
-
 def ks_table_gap(rate: float, taxable_income: float, row_low: float) -> KnownDefect:
     """Signed schedule-minus-table bound for one non-kink $50 KS Tax Table row.
 
@@ -3127,7 +3118,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=4019.0,  # Tax Table row 35,400-35,450
         expected_state_tax=2075.0,
         expected_federal_agi=50000.0,
-        known_defects=(VA_SCHEDULE_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 7: TI 81,140; schedule 4,408.05 -> 4,408 (optional table: 4,409).
@@ -3143,7 +3133,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=8035.0,  # Tax Table row 70,800-70,850
         expected_state_tax=4408.0,
         expected_federal_agi=100000.0,
-        known_defects=(VA_SCHEDULE_ROUNDING_GAP,),
+        state_facts={"spouse_virginia_adjusted_gross_income": 0},
         backend="graph",
     ),
     # Blind case 8: TI 15,320; schedule 636 (optional table: 637).
@@ -3173,7 +3163,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=10146.0,  # Tax Table row 88,500-88,550
         expected_state_tax=5529.0,
         expected_federal_agi=120000.0,
-        known_defects=(VA_SCHEDULE_ROUNDING_GAP,),
+        state_facts={"spouse_virginia_adjusted_gross_income": 0},
         backend="graph",
     ),
     # ========== MISSOURI SCENARIOS ==========

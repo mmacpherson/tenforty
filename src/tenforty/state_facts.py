@@ -629,6 +629,14 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     "Zero when no expense signal makes the prepared amount required.",
                 )
             )
+        absences = {policy["absence"] for policy in fact["policies"]}
+        if not fact.get("required_when") and absences <= {
+            "baseline",
+            "silent_baseline",
+        }:
+            decisions.append(
+                DefaultDecision(path, "baseline", path, fact["description"])
+            )
         for policy in fact["policies"]:
             absence = policy["absence"]
             if absence == "required":

@@ -24,6 +24,7 @@ from tenforty import (
 )
 from tenforty.models import STATE_TO_FORM, OTSState
 from tenforty.ots_state_gaps import ITEMIZING_INPUTS, OTS_STATE_INPUT_GAPS
+from tests.fixtures.required_facts import credit_neutral_facts
 
 pytestmark = [
     pytest.mark.requires_ots,
@@ -117,12 +118,27 @@ def test_gaps_are_unique():
 def test_a_nonzero_gap_input_is_refused(gap, year, backend):
     """Each route refuses unsupported inputs with its own capability reason."""
     choice = {} if backend is None else {"backend": backend}
+    graph_auto = backend == "auto" and year in (2024, 2025)
+    if graph_auto and gap.form_id == "VA_760" and gap.name not in ITEMIZING_INPUTS:
+        # VA 2024-2025 auto routes to the graph, which computes the age boxes
+        # and dependents (tests/va_760_test.py) instead of refusing them.
+        inputs = _with(gap, NONZERO[gap.name])
+        result = tenforty.evaluate_return(
+            year=year,
+            state=_state(gap),
+            state_facts=credit_neutral_facts(_state(gap), inputs["filing_status"]),
+            **inputs,
+            **choice,
+        )
+        assert result.state_total_tax >= 0
+        return
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
-    if backend == "auto" and gap.form_id == "NC_D400" and year in (2024, 2025):
-        assert refusal.value.identifier == "state_facts.NC.itemized_deductions"
+    if graph_auto and gap.form_id in ("NC_D400", "VA_760"):
+        state = _state(gap)
+        assert refusal.value.identifier == f"state_facts.{state}.itemized_deductions"
         assert refusal.value.details["input"] == gap.name
         return
     message = str(refusal.value)

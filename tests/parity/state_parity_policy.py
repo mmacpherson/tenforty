@@ -966,9 +966,11 @@ def parity_residuals(
 def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
     """Evaluate one W-2-only case on the OTS and graph backends."""
     from tenforty import evaluate_return
+    from tests.fixtures.required_facts import credit_neutral_facts
 
     results = []
     for backend in ("ots", "graph"):
+        facts = credit_neutral_facts(case["state"], case["status"])
         result = evaluate_return(
             year=case["year"],
             state=case["state"],
@@ -976,6 +978,7 @@ def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
             w2_income=case["w2"],
             backend=backend,
             allow_unvalidated=True,
+            state_facts=facts if backend == "graph" else None,
         )
         results.append({quantity: getattr(result, quantity) for quantity in QUANTITIES})
     return results[0], results[1]

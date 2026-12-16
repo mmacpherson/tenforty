@@ -498,7 +498,7 @@ class TaxReturnInput(BaseModel):
             "credit. The earned income credit is reported separately "
             "(federal_earned_income_credit; see num_eitc_children and "
             "eitc_eligible). Some state returns also read this "
-            "count as their dependent count (graph: CA, IL, IN, MS, NY, OH, OR and WI; OTS: the state "
+            "count as their dependent count (graph: CA, IL, IN, MS, NY, OH, OR, VA and WI; OTS: the state "
             "forms that map it); graph returns for other states take dependents "
             "through dependent_exemptions. The OR graph uses it for its regular "
             "exemption credit and derives the taxpayer/spouse base from filing "
@@ -769,7 +769,9 @@ class TaxReturnInput(BaseModel):
             "is added back for the AMT. Blindness and dependent-filer limits are not "
             "modeled. The IL graph also adds the $1,000 age-65 exemption allowance, "
             "subject to its federal-AGI limit. The MS graph adds the $1,500 "
-            "age exemption before the MFS half-share rule."
+            "age exemption before the MFS half-share rule. The VA graph adds the "
+            "$800 Form 760 exemption and the income-based age deduction; VA "
+            "married filing separately with either age box is refused."
         ),
     )
     spouse_65_or_older: bool = Field(
@@ -813,7 +815,9 @@ class TaxReturnInput(BaseModel):
             "For NJ, VA, HI, IN, KS, "
             "MD, ME, VT, and LA 2024 graph returns, this is the total including the "
             "mandatory personal and spouse baseline (and KS's head-of-household "
-            "extra), not additional-only dollars. The effective total is "
+            "extra), not additional-only dollars. For VA it is the Form 760 "
+            "Section A total; the graph already counts $930 per num_dependents, "
+            "so the explicit total applies only when larger. The effective total is "
             "max(baseline, explicit total); an omitted or below-baseline amount "
             "receives the baseline. For HI, IN, KS, MD and VT the total must include "
             "dependents' exemptions; num_dependents is not mapped there, except "

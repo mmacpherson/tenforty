@@ -14,6 +14,23 @@
   either passes the full Schedule 3 line 7 total as `dependent_exemptions`
   instead of `num_dependents`.
 
+### Changed (Virginia)
+
+- Virginia 2024–2025 uses the graph backend under `auto`. The Form 760 graph
+  now follows the official lines: whole-dollar rate-schedule tax, the age
+  deduction (income-based, or $12,000 flat with
+  `state_facts.VA(filer_born_on_or_before_january_1_1939=True)` and its spouse
+  counterpart), $800 age exemptions, $930 per `num_dependents`, the federal
+  itemizing election, and the Spouse Tax Adjustment.
+- **Virginia joint returns on graph require**
+  `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`, with no default;
+  pass `0` for a one-earner couple. Under `auto` a VA Married/Joint call
+  without it now raises. OTS never computes the adjustment.
+- Itemizing signals on Virginia require `state_facts.VA(itemized_deductions=...)`
+  (Virginia Schedule A line 19) unless the federal election is `Standard`.
+  Virginia married filing separately with a 65-or-older box is refused: the
+  age deduction needs both spouses' income.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

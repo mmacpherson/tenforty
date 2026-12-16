@@ -23,6 +23,7 @@ from tenforty.graphlib import FilingStatus, Graph, Runtime
 from tenforty.models import TaxReturnInput
 
 from .fixtures.graph_json import literal
+from .fixtures.required_facts import credit_neutral_facts
 
 pytestmark = pytest.mark.requires_graph
 
@@ -59,13 +60,21 @@ BASELINES = [
 ]
 
 
+def _fact_values(facts):
+    return {} if facts is None else facts.supplied()
+
+
 def _scalar_and_zip(**inputs):
-    scalar = evaluate_return(backend="graph", **inputs, allow_unvalidated=True)
+    facts = credit_neutral_facts(inputs["state"], inputs.get("filing_status", "Single"))
+    scalar = evaluate_return(
+        backend="graph", **inputs, allow_unvalidated=True, state_facts=facts
+    )
     batch = evaluate_returns(
         backend="graph",
         mode="zip",
         **{name: [value] for name, value in inputs.items()},
         allow_unvalidated=True,
+        state_facts=facts,
     )
     for name in (
         "state_adjusted_gross_income",
@@ -136,6 +145,7 @@ def test_cross_batch_threshold_matches_scalar(year, state, threshold):
         filing_status=statuses,
         w2_income=wages,
         allow_unvalidated=True,
+        state_facts=credit_neutral_facts(state, "Married/Joint"),
     )
     for index, (wage, status) in enumerate(
         (wage, status) for status in statuses for wage in wages
@@ -147,6 +157,7 @@ def test_cross_batch_threshold_matches_scalar(year, state, threshold):
             filing_status=status,
             w2_income=wage,
             allow_unvalidated=True,
+            state_facts=credit_neutral_facts(state, status),
         )
         assert batch["state_total_tax"][index] == scalar.state_total_tax
 
@@ -222,19 +233,28 @@ def test_raw_graph_derives_the_status_baseline(year, state, status, baseline):
     tax_input = TaxReturnInput(
         year=year, state=state, filing_status=status, w2_income=100_000
     )
+    tax_input._state_facts = _fact_values(credit_neutral_facts(state, status))
     runtime, _ = GraphBackend()._create_evaluator(tax_input)
     prefix = {"NJ": "nj_1040", "VA": "va_760", "LA": "la_it540"}[state]
     assert runtime.eval(f"{prefix}_MandatoryExemptions") == baseline
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-def test_va_threshold_does_not_remove_other_taxes(year):
-    """The filing exemption zeroes income tax, not separate tax inputs."""
-    tax_input = TaxReturnInput(year=year, state="VA", w2_income=11_949)
+def test_va_threshold_zeroes_lines_16_and_18_without_a_negative_adjustment(year):
+    """Below the joint threshold lines 16 and 18 are $0, and line 17 never goes below.
+
+    Form 760 line 9 note: under $23,900 on Filing Status 2 "your tax is $0.00".
+    Form 760 has no other-tax line among lines 16-18, so the former graph-only
+    other-taxes input is gone; this asserts the threshold on the real lines.
+    """
+    tax_input = TaxReturnInput(
+        year=year, state="VA", filing_status="Married/Joint", w2_income=23_899
+    )
+    tax_input._state_facts = {"spouse_virginia_adjusted_gross_income": 10_000}
     runtime, _ = GraphBackend()._create_evaluator(tax_input)
-    runtime.set("va_760_L17_other_taxes", 123.0)
-    assert runtime.eval("va_760_L14_va_tax") == 0
-    assert runtime.eval("va_760_L18_total_tax") == 123
+    assert runtime.eval("va_760_L16_va_tax") == 0
+    assert runtime.eval("va_760_L17_spouse_tax_adjustment") == 0
+    assert runtime.eval("va_760_L18_net_tax") == 0
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -242,11 +262,11 @@ def test_va_threshold_uses_vagi_after_state_adjustments(year):
     """State additions/subtractions, not federal AGI alone, choose the branch."""
     tax_input = TaxReturnInput(year=year, state="VA", w2_income=11_949)
     runtime, _ = GraphBackend()._create_evaluator(tax_input)
-    assert runtime.eval("va_760_L14_va_tax") == 0
-    runtime.set("va_760_L2_va_additions", 1)
-    assert runtime.eval("va_760_L14_va_tax") > 0
-    runtime.set("va_760_L6_va_subtractions", 1)
-    assert runtime.eval("va_760_L14_va_tax") == 0
+    assert runtime.eval("va_760_L16_va_tax") == 0
+    runtime.set("va_760_L2_additions", 1)
+    assert runtime.eval("va_760_L16_va_tax") > 0
+    runtime.set("va_760_L7_subtractions", 1)
+    assert runtime.eval("va_760_L16_va_tax") == 0
 
 
 @pytest.mark.parametrize(
@@ -254,8 +274,8 @@ def test_va_threshold_uses_vagi_after_state_adjustments(year):
     [
         (2024, "nj_1040", 1_000, "L39_nj_taxable_income"),
         (2025, "nj_1040", 1_000, "L39_nj_taxable_income"),
-        (2024, "va_760", 930, "L13_va_taxable_income"),
-        (2025, "va_760", 930, "L13_va_taxable_income"),
+        (2024, "va_760", 930, "L15_va_taxable_income"),
+        (2025, "va_760", 930, "L15_va_taxable_income"),
         (2024, "la_it540", 4_500, "L10_taxable"),
     ],
 )

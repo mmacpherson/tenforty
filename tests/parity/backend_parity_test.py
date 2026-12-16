@@ -8,6 +8,7 @@ from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
 from tenforty import evaluate_return, routing
+from tests.fixtures.required_facts import credit_neutral_facts
 from tests.parity.state_parity_policy import (
     SIGNATURES,
     unexcused_parity_violations,
@@ -1210,6 +1211,7 @@ def test_va_state_agi_parity_2024(w2_income, filing_status):
         w2_income=w2_income,
         filing_status=filing_status,
         backend="graph",
+        state_facts=credit_neutral_facts("VA", filing_status),
         allow_unvalidated=True,
     )
 
@@ -1797,6 +1799,7 @@ def test_va_state_agi_parity(w2_income, filing_status):
         w2_income=w2_income,
         filing_status=filing_status,
         backend="graph",
+        state_facts=credit_neutral_facts("VA", filing_status),
         allow_unvalidated=True,
     )
 
@@ -2047,6 +2050,7 @@ def test_graph_va_owes_no_tax_below_the_filing_threshold(year):
         w2_income=20_000,
         backend="graph",
         allow_unvalidated=True,
+        state_facts=credit_neutral_facts("VA", "Married/Joint"),
     )
     assert result.state_total_tax == pytest.approx(0.0, abs=1.0)
 

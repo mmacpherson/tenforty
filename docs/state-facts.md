@@ -45,6 +45,9 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `VA` | `spouse_virginia_adjusted_gross_income` | Married/Joint, 2024–2025 | **Required**; signed whole dollars; the graph computes the Spouse Tax Adjustment | Not taken (OTS never computes line 17) |
+| `VA` | `filer_born_on_or_before_january_1_1939`, `spouse_born_on_or_before_january_1_1939` | Filer: all but Married/Sep; spouse: Married/Joint; 2024–2025 | Optional; silent baseline False (born later) | Not taken |
+| `VA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Virginia Schedule A line 19; see below | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
@@ -131,11 +134,34 @@ are archived in
 [the MS derivation](validation/derivations/ms-2024-2025-exemptions-rounding.md).
 
 
+## Virginia Spouse Tax Adjustment and age deduction
+
+`spouse_virginia_adjusted_gross_income` is the spouse's VAGI on a Virginia
+joint return: the amount Form 760 asks for in the line 17 box, from the
+separate-VAGI worksheet (line 19, spouse column). It includes the spouse's
+share of income, additions and subtractions, among them the spouse's age
+deduction. The filer's VAGI is line 9 less it. The graph runs the Spouse Tax
+Adjustment Worksheet (2024 and 2025 instructions p. 12): each spouse's VAGI less
+$930 and $800 per age box, the $259 shortcut, otherwise the rate-schedule tax of
+the two parts in whole dollars, capped at $259. Explicit `0` is a one-earner
+couple, which gets no adjustment. `None` refuses graph and auto joint returns:
+`w2_income` is a household total and cannot show the split. Derivatives and
+solves of a VA joint state or total tax refuse household income axes, since
+the fixed spouse VAGI does not say whose hypothetical income it is.
+
+The age deduction uses `filer_65_or_older` and `spouse_65_or_older`, which
+match Virginia's birth-date test (born on or before January 1, 1960 for 2024,
+1961 for 2025). It is income-based unless the person was born on or before
+January 1, 1939, which the two optional `..._born_on_or_before_january_1_1939`
+facts state; absent means born later. AFAGI is federal AGI: tenforty carries no
+Social Security or conformity adjustments. Married filing separately with an
+age box is refused, because the income test uses both spouses' AFAGI.
+
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
-through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`, or
-`state_facts.ME(...)`. A nonzero `itemized_deductions`, either amount in
+through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`,
+`state_facts.ME(...)`, or `state_facts.VA(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
 zero baseline. `available()` reports the criterion under `required_when`.
@@ -146,8 +172,9 @@ A missing fact refuses the whole batch and identifies the expanded row.
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
 | ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
+| VA | Schedule A line 19 | Used exactly when Form 1040 actually itemized, even below the Virginia standard deduction (Form 760 instructions p. 11). |
 
-For MD and ME, forcing federal `"Standard"` waives the input requirement.
+For MD, ME and VA, forcing federal `"Standard"` waives the input requirement.
 `"Auto"` still requires the prepared amount when expenses are present. NC
 married-filing-separately graph returns are unavailable until the inputs can
 represent the spouse's NC election and federal standard eligibility
