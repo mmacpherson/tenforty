@@ -82,9 +82,9 @@ azForm140_2025 = form "az_140" 2025 $ do
     interior "L38" "exemption_age" $
       ifTrue filer65 (lit azAgeExemption2025) (dollars 0)
         .+. byStatusE (byStatus (dollars 0) (ifTrue spouse65 (lit azAgeExemption2025) (dollars 0)) (dollars 0) (dollars 0) (dollars 0))
-  l39 <- roundE <$> rawFact DollarsUnit "L39" "exemption_dependents" "Dependent exemptions"
-  l40 <- roundE <$> rawFact DollarsUnit "L40" "exemption_qualifying_parents" "Qualifying parents/grandparents"
-  l41 <- roundE <$> rawFact DollarsUnit "L41" "exemption_disabled" "Disabled dependent exemptions"
+  l39 <- roundE <$> rawFact DollarsUnit "L39" "exemption_dependents" "Blind exemptions (Form 140 line 39)"
+  l40 <- roundE <$> rawFact DollarsUnit "L40" "exemption_qualifying_parents" "Other exemptions (Form 140 line 40)"
+  l41 <- roundE <$> rawFact DollarsUnit "L41" "exemption_disabled" "Qualifying parents and grandparents exemptions (Form 140 line 41)"
 
   -- Line 42: Arizona adjusted gross income (after exemptions)
   let totalExemptions = sumOf [l38, l39, l40, l41]
@@ -117,7 +117,7 @@ azForm140_2025 = form "az_140" 2025 $ do
 
   -- Line 49: dependent tax credit (boxes 10a and 10b), reduced by Table V.
   dependents <- factFor CountUnit "Dependents" "dependents" "dependent-count" allFilingStatuses [Python, Raw] "Dependents in boxes 10a and 10b"
-  under17 <- factFor CountUnit "Under17" "dependents_under_17" "ctc-qualifying-children" allFilingStatuses [Python, Raw] "Dependents under 17 (box 10a)"
+  under17 <- factFor CountUnit "Under17" "dependents_under_17" "ctc-qualifying-children" allFilingStatuses [Python, Raw] "Dependents under 17 (box 10a), taken as num_ctc_dependents: a child under 17 without an SSN is counted in box 10b instead"
   let dependentCount = asDollars dependents
       childCount = smallerOf (asDollars under17) dependentCount
   tableOne <-
@@ -188,7 +188,6 @@ azForm140_2025 = form "az_140" 2025 $ do
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (NonnegativePublicAmount "post_2011_long_term_capital_gains")
   declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Nonzero federal itemized expenses require the separately prepared state amount.")
-  declare (RequiredWhen "post_2011_long_term_capital_gains" "state.long_term_gain.post_2011" ["long-term-gain"] False "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.")
   publicOutput "state_adjusted_gross_income" "L42"
   publicOutput "state_taxable_income" "L45"
   publicOutput "state_total_tax" "L52"

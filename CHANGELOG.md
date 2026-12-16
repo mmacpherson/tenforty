@@ -10,8 +10,16 @@
 - A federal qualifying surviving spouse now takes the head-of-household
   standard deduction, as Form 140 box 5 directs.
 - A return with federal itemized expenses requires
-  `state_facts.AZ(itemized_deductions=...)`, and one with long-term capital
-  gains requires `state_facts.AZ(post_2011_long_term_capital_gains=...)`.
+  `state_facts.AZ(itemized_deductions=...)`.
+- `state_facts.AZ(post_2011_long_term_capital_gains=...)` takes the 25%
+  line 24 subtraction. Without it, long-term gains are treated as acquired
+  before 2012 and the return reports
+  `az.long_term_gain.acquired_before_2012`.
+- Arizona box 10a uses `num_ctc_dependents`, so a child under 17 without an SSN
+  gets the $25 credit rather than $100.
+- Not computed from natural inputs: the blind (line 39), other (line 40) and
+  qualifying parent or grandparent (line 41) exemptions, and the increased
+  standard deduction for charitable contributions (line 44).
 
 ### Changed (state itemized deductions)
 

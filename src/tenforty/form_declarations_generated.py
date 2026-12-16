@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "813201b0a661fa0e5a30518505a8780746abe3cb71eebc164a5f4624311c1227",
+    "manifest_sha256": "3da75948942c0e2b2e738afdb6ffd2182709e866785e3cfbb7c72b5deac05065",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -39,16 +39,6 @@ DECLARATIONS_BY_YEAR = {
               {
                 "absence": "zero",
                 "status": "Widow(er)"
-              }
-            ],
-            "required_when": [
-              {
-                "concepts": [
-                  "long-term-gain"
-                ],
-                "description": "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.",
-                "id": "state.long_term_gain.post_2011",
-                "unless_standard": false
               }
             ],
             "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
@@ -338,7 +328,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "c2bb772a855f144a9b862c7f214d18de26c923f524d18c3231dfc42b15c1e170",
+    "manifest_sha256": "e2b6b92cb47d2ca166983f722c2ed87517362cc742652fa055b1767b0724a308",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -369,16 +359,6 @@ DECLARATIONS_BY_YEAR = {
               {
                 "absence": "zero",
                 "status": "Widow(er)"
-              }
-            ],
-            "required_when": [
-              {
-                "concepts": [
-                  "long-term-gain"
-                ],
-                "description": "Arizona subtracts 25% of long-term gains only for assets acquired after 2011, which the gain amount cannot show.",
-                "id": "state.long_term_gain.post_2011",
-                "unless_standard": false
               }
             ],
             "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",

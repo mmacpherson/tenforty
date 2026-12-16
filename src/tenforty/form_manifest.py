@@ -15,7 +15,6 @@ MANIFEST_VERSION = 2
 GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
 _CONDITIONAL_FACT_CONCEPTS = {
-    "state.long_term_gain.post_2011": {"long-term-gain"},
     "state.itemized_deductions.federal_expenses": {
         "itemized-deductions",
         "federal-itemized",

@@ -112,17 +112,18 @@ def test_gaps_are_unique():
             seen.add(key)
 
 
-@pytest.mark.parametrize(("gap", "year"), GAP_CASES)
-@pytest.mark.parametrize("backend", ["ots", "auto", None])
+REFUSAL_CASES = [
+    pytest.param(*case.values, backend, id=f"{case.id}-{backend}")
+    for case in GAP_CASES
+    for backend in ("ots", "auto", None)
+    if not (backend == "auto" and case.values[0].form_id == "AZ_140")
+]
+
+
+@pytest.mark.parametrize(("gap", "year", "backend"), REFUSAL_CASES)
 def test_a_nonzero_gap_input_is_refused(gap, year, backend):
     """Each route refuses unsupported inputs with its own capability reason."""
     choice = {} if backend is None else {"backend": backend}
-    if backend == "auto" and gap.form_id == "AZ_140":
-        result = tenforty.evaluate_return(
-            year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
-        )
-        assert result.state_total_tax >= 0
-        return
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
@@ -140,6 +141,28 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
     assert f"for {_state(gap)} on OTS ({gap.form_id} {year})" in message
     assert gap.bead in message
     assert gap.form_line in message
+
+
+# Arizona is in graph scope, so auto computes what OTS refuses. Form 140 2024
+# and 2025: line 43 14,600/15,750 (29,200/31,500 joint), line 38 2,100 per
+# filer 65 or older, line 46 2.5% in whole dollars, line 49 $100 per child. The
+# age cases are past the federal senior deduction's phase-out.
+AZ_AUTO_CASES = [
+    (2024, {**SINGLE, "num_dependents": 2}, 935),
+    (2025, {**SINGLE, "num_dependents": 2}, 906),
+    (2024, {**SINGLE, "w2_income": 200_000.0, "filer_65_or_older": True}, 4_583),
+    (2025, {**SINGLE, "w2_income": 200_000.0, "filer_65_or_older": True}, 4_554),
+    (2024, {**JOINT, "w2_income": 300_000.0, "spouse_65_or_older": True}, 6_718),
+    (2025, {**JOINT, "w2_income": 300_000.0, "spouse_65_or_older": True}, 6_660),
+]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(("year", "inputs", "tax"), AZ_AUTO_CASES)
+def test_auto_computes_arizona_inputs_ots_refuses(year, inputs, tax):
+    """Auto sends Arizona to graph, which applies the dependent and age lines."""
+    result = tenforty.evaluate_return(year=year, state="AZ", backend="auto", **inputs)
+    assert result.state_total_tax == tax
 
 
 @pytest.mark.parametrize(("gap", "year"), GAP_CASES)

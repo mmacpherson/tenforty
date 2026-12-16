@@ -598,6 +598,38 @@ def rental_qbi_assumption(
     )
 
 
+AZ_GAIN_ID = "az.long_term_gain.acquired_before_2012"
+_AZ_GAIN_FIELD = "post_2011_long_term_capital_gains"
+_AZ_GAIN_TEXT = (
+    'Arizona Form 140 line 23 instructions: "If the date of acquisition cannot '
+    "be determined, the asset is considered to have been acquired before "
+    'January 1, 2012." The long-term gains are so treated, with no line 24 '
+    "subtraction. 25% of gains on assets verifiably acquired after December 31, "
+    "2011 can be subtracted if "
+    f"state_facts.AZ({_AZ_GAIN_FIELD}=...) is supplied."
+)
+
+
+def az_long_term_gain_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the line 23 assumption where a gain has no acquisition-date amount."""
+    if not (
+        row.state == "AZ"
+        and row.engine == "graph"
+        and supplied.get(_AZ_GAIN_FIELD) is None
+        and (inputs.get("long_term_capital_gains") or 0) > 0
+    ):
+        return None
+    return Assumption(
+        id=AZ_GAIN_ID,
+        state="AZ",
+        input_path=f"state_facts.AZ.{_AZ_GAIN_FIELD}",
+        value=0,
+        text=_AZ_GAIN_TEXT,
+    )
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -627,6 +659,12 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     "baseline",
                     path,
                     "Zero when no expense signal makes the prepared amount required.",
+                )
+            )
+        elif all(p["absence"] == "zero" for p in fact["policies"]):
+            decisions.append(
+                DefaultDecision(
+                    path, "baseline", path, "Zero when absent; see the fact."
                 )
             )
         for policy in fact["policies"]:
