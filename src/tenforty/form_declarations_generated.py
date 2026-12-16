@@ -8,13 +8,13 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "3da75948942c0e2b2e738afdb6ffd2182709e866785e3cfbb7c72b5deac05065",
+    "manifest_sha256": "27283113959c8472630809f678b6d38e568a4944a91401c26f1aff657e012336",
     "forms": {
       "AZ": {
         "form": "az_140",
         "state_facts": [
           {
-            "description": "Form 140 line 23, \"Net long-term capital gain from assets acquired after December 31, 2011\": the part of the net long-term gain whose acquisition after that date can be verified",
+            "description": "Form 140 line 23: the amount from line 5 of the Form 140 Worksheet for Net Long-Term Capital Gain Subtraction for Assets Acquired After December 31, 2011, taken as given",
             "field": "post_2011_long_term_capital_gains",
             "kind": "state",
             "node": "az_140_L23_post_2011_long_term_capital_gains",
@@ -328,13 +328,13 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "e2b6b92cb47d2ca166983f722c2ed87517362cc742652fa055b1767b0724a308",
+    "manifest_sha256": "1713470153c249807ea1e96a4ad47f47850cc1b631e92c4bdc2bbe08aaa076c5",
     "forms": {
       "AZ": {
         "form": "az_140",
         "state_facts": [
           {
-            "description": "Form 140 line 23, \"Net long-term capital gain from assets acquired after December 31, 2011\": the part of the net long-term gain whose acquisition after that date can be verified",
+            "description": "Form 140 line 23: the amount from line 5 of the Form 140 Worksheet for Net Long-Term Capital Gain Subtraction for Assets Acquired After December 31, 2011, taken as given",
             "field": "post_2011_long_term_capital_gains",
             "kind": "state",
             "node": "az_140_L23_post_2011_long_term_capital_gains",

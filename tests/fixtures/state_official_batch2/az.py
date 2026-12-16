@@ -108,4 +108,148 @@ UNPINNED: list[UnpinnedCase] = [
 ]
 
 
+SENIOR_AND_GAINS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/az-2025-senior-gains.md",
+    "DeepSeek-V4.1-Flash-1017 and GLM-5.3-Flash separately, 2026-12-16, official "
+    "Arizona and IRS documents only, no software output; recomputed by the "
+    "conductor. The gain cases rest on the DeepSeek derivation alone",
+)
+
+
+def _az(
+    year: int,
+    label: str,
+    status: str,
+    outcome: tuple[int, int],
+    **inputs: object,
+) -> OfficialCase:
+    return case(
+        "AZ", year, label, status, outcome, own_evidence=SENIOR_AND_GAINS, **inputs
+    )
+
+
+# Line 45 and line 52.
+CASES += [
+    _az(
+        2025, "senior-S1", "S", (36_150, 904), w2_income=60_000, filer_65_or_older=True
+    ),
+    _az(
+        2025,
+        "senior-S2",
+        "S",
+        (77_650, 1_941),
+        w2_income=100_000,
+        filer_65_or_older=True,
+    ),
+    _az(
+        2025,
+        "senior-S3",
+        "MFJ",
+        (124_700, 3_118),
+        w2_income=170_000,
+        filer_65_or_older=True,
+        spouse_65_or_older=True,
+    ),
+    _az(
+        2025,
+        "senior-S4",
+        "MFJ",
+        (50_400, 1_235),
+        w2_income=90_000,
+        filer_65_or_older=True,
+        num_dependents=1,
+        num_ctc_dependents=0,
+    ),
+    _az(
+        2025,
+        "senior-S5",
+        "MFS",
+        (42_150, 1_054),
+        w2_income=60_000,
+        filer_65_or_older=True,
+    ),
+    _az(
+        2025,
+        "senior-S6",
+        "HoH",
+        (48_575, 1_114),
+        w2_income=80_000,
+        filer_65_or_older=True,
+        num_dependents=1,
+    ),
+    _az(
+        2024,
+        "gain-G1",
+        "S",
+        (52_900, 1_323),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2025,
+        "gain-G1",
+        "S",
+        (51_750, 1_294),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2024,
+        "gain-G2",
+        "S",
+        (54_400, 1_360),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 4_000},
+    ),
+    _az(
+        2025,
+        "gain-G2",
+        "S",
+        (53_250, 1_331),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 4_000},
+    ),
+    _az(
+        2024,
+        "gain-G4",
+        "S",
+        (48_900, 1_223),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        short_term_capital_gains=-4_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2025,
+        "gain-G4",
+        "S",
+        (47_750, 1_194),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        short_term_capital_gains=-4_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2024,
+        "gain-G6",
+        "S",
+        (42_400, 1_060),
+        w2_income=60_000,
+        long_term_capital_gains=-5_000,
+    ),
+    _az(
+        2025,
+        "gain-G6",
+        "S",
+        (41_250, 1_031),
+        w2_income=60_000,
+        long_term_capital_gains=-5_000,
+    ),
+]
+
 DEFECTS: dict[str, dict[str, GraphDefect]] = {}

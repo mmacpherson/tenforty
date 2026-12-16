@@ -12,7 +12,8 @@
 - A return with federal itemized expenses requires
   `state_facts.AZ(itemized_deductions=...)`.
 - `state_facts.AZ(post_2011_long_term_capital_gains=...)` takes the 25%
-  line 24 subtraction. Without it, long-term gains are treated as acquired
+  line 24 subtraction; the value is the amount from line 5 of the Form 140
+  worksheet, taken as given. Without it, long-term gains are treated as acquired
   before 2012 and the return reports
   `az.long_term_gain.acquired_before_2012`.
 - Arizona box 10a uses `num_ctc_dependents`, so a child under 17 without an SSN

@@ -44,7 +44,7 @@ azForm140_2025 = form "az_140" 2025 $ do
   -- (Simplified - key common subtractions)
   -- Lines 23-24: 25% of the net long-term gain from assets verifiably acquired
   -- after December 31, 2011. Only the filer knows the acquisition dates.
-  l23 <- stateFact DollarsUnit "L23" "post_2011_long_term_capital_gains" "Form 140 line 23, \"Net long-term capital gain from assets acquired after December 31, 2011\": the part of the net long-term gain whose acquisition after that date can be verified" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf"
+  l23 <- stateFact DollarsUnit "L23" "post_2011_long_term_capital_gains" "Form 140 line 23: the amount from line 5 of the Form 140 Worksheet for Net Long-Term Capital Gain Subtraction for Assets Acquired After December 31, 2011, taken as given" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf"
   l24 <- interior "L24" "sub_post_2011_gain" $ roundE (roundE l23 .*. rate 0.25)
   l25 <- roundE <$> rawFact DollarsUnit "L25" "sub_ss_benefits" "Social Security benefits included in federal AGI"
   l26 <- roundE <$> rawFact DollarsUnit "L26" "sub_pension" "Pension/annuity income"
