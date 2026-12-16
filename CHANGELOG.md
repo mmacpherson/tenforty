@@ -20,7 +20,7 @@
   gets the $25 credit rather than $100.
 - Not computed from natural inputs: the blind (line 39), other (line 40) and
   qualifying parent or grandparent (line 41) exemptions, and the increased
-  standard deduction for charitable contributions (line 44).
+  standard deduction for charitable contributions (line 44; tenforty-s48h.88).
 
 ### Changed (state itemized deductions)
 
