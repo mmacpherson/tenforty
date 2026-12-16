@@ -72,8 +72,8 @@ def test_al_is_held_out_of_graph_scope_while_its_meaning_differs(year):
 @pytest.mark.parametrize("backend", ["graph", "auto"])
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_graph_ca_refuses_a_nonzero_state_adjustment(backend, year):
-    """Graph CA never reads it, so it refuses rather than drops it."""
-    with pytest.raises(UnsupportedInputError, match="state_adjustment"):
+    """Graph CA refuses it and names the California itemized fact instead."""
+    with pytest.raises(UnsupportedInputError, match=r"state_facts\.CA\(itemized"):
         evaluate_return(
             year=year,
             state="CA",

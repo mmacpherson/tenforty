@@ -157,6 +157,7 @@ ca540_2024 = form "ca_540" 2024 $ do
       dollars 1 .*. bracketRateAt californiaBracketsTable2024 l19
 
   requireThat (Require "ca_separate_spouse_senior" [MarriedSeparate] [] ["Spouse65"] [Equal (IntegerLiteral 0) (IntegerLiteral 1)] "CA Married/RDP filing separately: Form 540 line 9 does not settle whether a separate return claims the spouse's senior exemption credit, so spouse_65_or_older=True is refused.")
+  rejects "ca_state_adjustment" ["state-adjustment"] "Graph California does not read the deprecated state_adjustment (tenforty-yu51). OTS reads it as a Schedule CA (540) Part II addition to California itemized deductions; on graph, pass the whole California itemized amount as state_facts.CA(itemized_deductions=...) (Schedule CA Part II line 29)."
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.")
   publicOutput "state_adjusted_gross_income" "L17"
