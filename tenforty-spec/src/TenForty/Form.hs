@@ -376,6 +376,7 @@ checkObligations form =
       E.Sub a b -> integralExpression seen a && integralExpression seen b
       E.Round _ -> True
       E.Floor _ -> True
+      E.IfPos _ a b -> integralExpression seen a && integralExpression seen b
       _ -> False
 
 checkUndefinedLines :: Form -> [FormError]
@@ -552,5 +553,6 @@ lineImports ln = case lineType ln of
 conditionalCriteria :: [(Text, [Text])]
 conditionalCriteria =
   [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+    ("state.dependents.count", ["dependent-count"]),
     ("ca.alternative_minimum_tax.incentive_stock_options", ["incentive-stock-option-gain"])
   ]
