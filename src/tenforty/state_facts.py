@@ -86,39 +86,12 @@ class StateFacts(BaseModel):
         return canonical_json({"state": self.state, **supplied})
 
 
-QUALIFYING_INCOME = (
-    "True when, on an Ohio married-filing-jointly return, each spouse separately "
-    "has at least $500 of qualifying income: income included in Ohio adjusted "
-    "gross income other than interest, dividends and distributions, capital "
-    "gains, and rents and royalties. Amounts deducted on the Ohio Schedule of "
-    "Adjustments (for example business income under the business income "
-    "deduction, Social Security, state and local tax refunds) are not in Ohio "
-    "AGI and do not count; wages do. It states a fact about the spouses' "
-    "income, not whether the credit is allowed: the credit's percentage, its "
-    "$650 cap and the 2025 MAGI limit are computed."
-)
-OH_JOINT_FILING_CREDIT_SOURCE = (
-    "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 "
-    "(Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; "
-    "docs/validation/derivations/oh-joint-filing-credit-2024-2025.md"
-)
-
-
-class OH(StateFacts):
-    """Facts for the Ohio IT 1040."""
-
-    state: ClassVar[str] = "OH"
-
-    spouses_both_have_qualifying_income: bool | None = Field(
-        default=None, description=QUALIFYING_INCOME
-    )
-
-
 if TYPE_CHECKING:
     from .state_facts_generated import MD as MD
     from .state_facts_generated import ME as ME
     from .state_facts_generated import MS as MS
     from .state_facts_generated import NC as NC
+    from .state_facts_generated import OH as OH
 
 
 def _declared_state_facts() -> dict[tuple[str, str], list[tuple[int, dict]]]:
@@ -182,7 +155,7 @@ def _generated_models() -> dict[str, type[StateFacts]]:
     return {state: _fact_model(state, facts) for state, facts in by_state.items()}
 
 
-MODELS: dict[str, type[StateFacts]] = {"OH": OH} | _generated_models()
+MODELS: dict[str, type[StateFacts]] = _generated_models()
 globals().update(MODELS)
 
 
@@ -299,19 +272,6 @@ _DESCRIPTORS: tuple[FactDescriptor, ...] = (
     *(
         _manifest_descriptor(state, name, rows)
         for (state, name), rows in _DECLARED_FACTS.items()
-    ),
-    FactDescriptor(
-        state="OH",
-        name="spouses_both_have_qualifying_income",
-        value_type="boolean",
-        constraints=(),
-        statuses=("Married/Joint",),
-        years=(2024, 2025),
-        convention=None,
-        honoured_by=("graph",),
-        required_by=("graph",),
-        description=QUALIFYING_INCOME,
-        source=OH_JOINT_FILING_CREDIT_SOURCE,
     ),
 )
 
@@ -598,6 +558,33 @@ def rental_qbi_assumption(
     )
 
 
+def oh_business_income_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the Schedule 1 convention where graph applied it to Ohio.
+
+    schedule_1_income may hold K-1 or other business income the inputs cannot
+    separate; without the fact none of it is treated as Ohio business income.
+    """
+    if not (
+        row.engine == "graph"
+        and row.state == "OH"
+        and inputs.get("schedule_1_income")
+        and supplied.get("other_business_income") is None
+    ):
+        return None
+    return Assumption(
+        id="oh.it_1040.other_business_income",
+        state="OH",
+        input_path="state_facts.OH.other_business_income",
+        value=0,
+        text=(
+            "None of schedule_1_income was treated as Ohio business income. Pass "
+            "state_facts.OH(other_business_income=...) with the part that is."
+        ),
+    )
+
+
 TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {}
 """State code to the state fact that supplies its tax-exempt interest addition."""
@@ -751,13 +738,6 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "applied. Owner: tenforty-75 under tenforty-nuc6. Removed in the first "
         "release after the NC, MD and ME itemized slices and the OTS AZ/CA/NY "
         "Schedule A follow-ups land.",
-    ),
-    DefaultDecision(
-        "state_facts.OH.spouses_both_have_qualifying_income",
-        "required",
-        None,
-        "Mike, 2026-11-04: no default between two common situations with a "
-        "material effect; graph refuses OH MFJ without it.",
     ),
     DefaultDecision(
         PA_JOINT_CLASSES_ID,

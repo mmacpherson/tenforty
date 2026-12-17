@@ -791,13 +791,20 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # OH IT-1040 imports federal AGI and applies state additions/deductions.
         # The spec tiers personal/spouse and total dependent exemptions by MAGI.
         # num_dependents is independent of the federal Schedule 8812 CTC subset.
-        # dependent_exemptions is not mapped. Claimable-filer cases and business
-        # income/deduction adjustments are outside this ordinary-income surface.
-        # Joint-credit spouse qualifying incomes remain raw graph controls.
-        natural_to_node={"num_dependents": "oh_it1040_Dependents"},
+        # dependent_exemptions is not mapped. Claimable-filer cases are outside
+        # this surface. self_employment_income feeds the Business Income
+        # Deduction.
+        # The form declares its inputs; the joint-credit eligibility and other
+        # business income are state facts.
+        natural_to_node={
+            "num_dependents": "oh_it1040_Dependents",
+            "self_employment_income": "oh_it1040_L5a_business_income",
+            "filer_65_or_older": "oh_it1040_Filer65",
+            "spouse_65_or_older": "oh_it1040_Spouse65",
+        },
         outputs={
             "state_adjusted_gross_income": "L4_oh_agi",
-            "state_taxable_income": "L9_oh_taxable_nonbusiness_income",
+            "state_taxable_income": "L5_oh_income_tax_base",
             "state_tax_bracket": "L9BracketRate_oh_bracket_rate",
             "state_total_tax": "L25_total_tax_liability",
         },

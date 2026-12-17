@@ -328,7 +328,8 @@ checkObligations form =
             (ident, Set.fromList cs)
               `elem` [ ("state.itemized_deductions.federal_expenses", Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
                        ("state.age_65.subtractions", Set.fromList ["filer-age-65", "spouse-age-65"]),
-                       ("state.dependents.count", Set.singleton "dependent-count")
+                       ("state.dependents.count", Set.singleton "dependent-count"),
+                       ("state.oh.rental_business_income", Set.singleton "rental-income")
                      ],
             not (duplicate cs),
             hasContent message

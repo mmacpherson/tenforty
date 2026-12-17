@@ -174,9 +174,9 @@ The CHANGELOG has the full wording.
   by engine and keeps its row order.
 - Auto computes IL and MS, which OTS cannot: under `backend="ots"` they raise
   `UnsupportedReturnError`.
-- OH stays out of auto graph scope by decision: its graph Married/Joint return
-  requires the explicit `state_facts` joint-credit fact, which has no default,
-  so admitting it would make auto raise for those callers. It uses OTS.
+- OH is in auto graph scope. Its graph Married/Joint return requires the
+  `state_facts` joint-credit fact, so such calls without it now raise under
+  `backend="auto"`.
 - ME and NC 2024–2025 are in auto graph scope with their
   [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
   MD remains out of auto scope: its local income tax is not a public input
@@ -272,8 +272,9 @@ state itemizing from the federal Schedule A. See
   A graph Ohio Married/Joint return now **requires**
   `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=...)`
   and raises `UnsupportedInputError` without it, where it used to compute with
-  no joint filing credit. OH is outside graph scope, so only `backend="graph"`
-  callers with `allow_unvalidated=True` see this.
+  no joint filing credit. OH is in graph scope, so `backend="auto"` and
+  `backend="graph"` callers see this; so does any OH return with
+  `rental_income`, which needs `OH(other_business_income=...)`.
 - MS remained in auto scope in that release. (Since tenforty-s48h.77, MS 2025
   is out of scope and MS 2024 stays; see "Graph scope" above.) MS MFJ requires both actual rounded line-13 AGIs
   through `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`.

@@ -155,9 +155,9 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 |---|---|---|
 | Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
 | 2024–2025, federal only (`state=None`) | Graph | Graph |
-| 2024–2025 in IL, IN, ME, MI, NC or OR, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
+| 2024–2025 in IL, IN, ME, MI, NC, OH or OR, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
 | 2025 in MS | Raises: OTS has no Mississippi program, and graph MS 2025 misrounds some half-dollar ties (tenforty-s48h.77) | Raises, naming the reason, unless `allow_unvalidated=True` |
-| 2024–2025 in AZ, CA, MA, NJ, NY, OH, PA or VA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
+| 2024–2025 in AZ, CA, MA, NJ, NY, PA or VA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024 in MD | Raises: the local income tax is not a public input (tenforty-scvq) | Raises, naming the reason, unless `allow_unvalidated=True` |
 | 2025 in MD | Raises: Form 502CG is pending (tenforty-jusn) and the local income tax is not a public input (tenforty-scvq) | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |
@@ -171,10 +171,9 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
   [prepared state itemized amounts](docs/state-facts.md#prepared-state-itemized-deductions).
   NC married-filing-separately graph returns refuse until the spouse's state
   deduction election is representable (tenforty-nbkr); auto selects graph and
-  reports the same refusal. Ohio stays out by decision: graph Ohio Married/Joint
+  reports the same refusal. Graph Ohio Married/Joint
   requires the joint-credit [state fact](./docs/state-facts.md), which has no
-  default, and since OTS already computes Ohio, routing it to graph would make
-  calls that work today raise. Mississippi, which OTS doesn't cover, requires
+  default. Mississippi, which OTS doesn't cover, requires
   its facts instead of being unavailable.
 - **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
   state outside graph scope raises `UnsupportedReturnError` before computing,
@@ -693,7 +692,7 @@ Compared with the OTS backend:
 - It has forms for many more states: in addition to the OTS states, AL, AR,
   CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
   ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is so far validated for
-  2024 and 2025 federal-only returns, for IL, IN, ME, MI, NC and OR, for MS in 2024, and for the
+  2024 and 2025 federal-only returns, for IL, IN, ME, MI, NC, OH and OR, for MS in 2024, and for the
   eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the
   other states, and MS 2025 (tenforty-s48h.77),
   compute only with `allow_unvalidated=True` until they are validated

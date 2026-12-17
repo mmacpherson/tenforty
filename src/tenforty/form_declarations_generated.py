@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "943fd472a5f42da2cc0a6c8a13d3f683f6cf527b93d4e9a73f897bfdfffe2a8d",
+    "manifest_sha256": "bb676154ab81adbe6e036414f7d9cdbeb53f75cf374643bf43a6a9c515e642c2",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -382,11 +382,80 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           }
         ]
+      },
+      "OH": {
+        "form": "oh_it1040",
+        "state_facts": [
+          {
+            "description": "Ohio business income other than Schedule C that is included in federal AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to the Schedule C amount (self_employment_income) on line 10. Rental income belongs here only when renting is a trade or business (2025 IT 1040 booklet p. 11: a managed rental qualifies, a two-week home rental does not); so do K-1 or other business income carried in schedule_1_income and business capital gains. Required, explicit 0 allowed, with nonzero rental_income; otherwise 0 when absent.",
+            "field": "other_business_income",
+            "kind": "state",
+            "node": "oh_it1040_OtherBusinessIncome",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "rental-income"
+                ],
+                "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+                "id": "state.oh.rental_business_income",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet pp. 11-12, 26-27, 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when, on an Ohio married-filing-jointly return, each spouse separately has at least $500 of qualifying income: income included in Ohio adjusted gross income other than interest, dividends and distributions, capital gains, and rents and royalties. Amounts deducted on the Ohio Schedule of Adjustments (for example business income under the business income deduction, Social Security, state and local tax refunds) are not in Ohio AGI and do not count; wages do. It states a fact about the spouses' income, not whether the credit is allowed: the credit's percentage, its $650 cap and the 2025 MAGI limit are computed.",
+            "field": "spouses_both_have_qualifying_income",
+            "kind": "state",
+            "node": "oh_it1040_SpousesBothQualify",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 (Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; docs/validation/derivations/oh-joint-filing-credit-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
       }
     }
   },
   "2025": {
-    "manifest_sha256": "522c90675b1076e003d15ffd7cea83c758d5bfbc8f645dd3cb464a8dd96bd24f",
+    "manifest_sha256": "1434497339cbd4e78446bd479589cbea33bfb25a047dd894cde07153c5508170",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -757,6 +826,75 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "OH": {
+        "form": "oh_it1040",
+        "state_facts": [
+          {
+            "description": "Ohio business income other than Schedule C that is included in federal AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to the Schedule C amount (self_employment_income) on line 10. Rental income belongs here only when renting is a trade or business (2025 IT 1040 booklet p. 11: a managed rental qualifies, a two-week home rental does not); so do K-1 or other business income carried in schedule_1_income and business capital gains. Required, explicit 0 allowed, with nonzero rental_income; otherwise 0 when absent.",
+            "field": "other_business_income",
+            "kind": "state",
+            "node": "oh_it1040_OtherBusinessIncome",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "rental-income"
+                ],
+                "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+                "id": "state.oh.rental_business_income",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet pp. 11-12, 26-27, 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when, on an Ohio married-filing-jointly return, each spouse separately has at least $500 of qualifying income: income included in Ohio adjusted gross income other than interest, dividends and distributions, capital gains, and rents and royalties. Amounts deducted on the Ohio Schedule of Adjustments (for example business income under the business income deduction, Social Security, state and local tax refunds) are not in Ohio AGI and do not count; wages do. It states a fact about the spouses' income, not whether the credit is allowed: the credit's percentage, its $650 cap and the 2025 MAGI limit are computed.",
+            "field": "spouses_both_have_qualifying_income",
+            "kind": "state",
+            "node": "oh_it1040_SpousesBothQualify",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 (Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; docs/validation/derivations/oh-joint-filing-credit-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]
