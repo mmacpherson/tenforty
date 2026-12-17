@@ -15,6 +15,7 @@ module TenForty.DSL
     requireThat,
     planningNeedsOwner,
     reportedConvention,
+    reportedWhenLine,
     ignoredByLaw,
     publicOutput,
     present,
@@ -174,6 +175,9 @@ reportedConvention ident field value message = declare (ReportedConvention ident
 
 ignoredByLaw :: Text -> Text -> [LineId] -> FormBuilder ()
 ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw concept citation scope))
+
+reportedWhenLine :: Text -> Text -> LineId -> Bool -> Text -> FormBuilder ()
+reportedWhenLine ident path lid eitcOnly message = declare (ReportedWhenLine ident path lid eitcOnly message)
 
 publicOutput :: Text -> LineId -> FormBuilder ()
 publicOutput field lid = declare (PublicOutput field lid) >> setOutput lid

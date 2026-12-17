@@ -96,5 +96,9 @@ data Obligation
   | UnavailableStatus FilingStatus Text Text
   | NonnegativePublicAmount Text
   | RequiredWhen Text Text [Text] Bool Text
+  | -- | Assumption id, its input path (empty for none), a 0/1 line, whether
+    -- it is reported only while the federal earned income credit is not
+    -- determined, and the text: the assumption is reported when the line is 1.
+    ReportedWhenLine Text Text LineId Bool Text
   | PublicOutput Text LineId
   deriving stock (Eq, Show)

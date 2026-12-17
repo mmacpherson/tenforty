@@ -325,15 +325,20 @@ checkObligations form =
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            (ident, Set.fromList cs)
-              `elem` [ ("state.itemized_deductions.federal_expenses", Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
-                       ("state.dependents.count", Set.singleton "dependent-count")
-                     ],
+            maybe False ((== Set.fromList cs) . Set.fromList) (lookup ident conditionalFactConcepts),
             not (duplicate cs),
             hasContent message
           ]
+      ReportedWhenLine ident _ lid _ message ->
+        complain "Invalid line-conditional assumption" [hasContent ident, hasContent message, Map.member lid (formLineMap form)]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
+    conditionalFactConcepts =
+      [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+        ("state.dependents.count", ["dependent-count"]),
+        ("state.schedule_1_income.federal_amount", ["other-schedule-1-income"]),
+        ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"])
+      ]
     validBinding f = case factKind f of
       Bound c ->
         maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)

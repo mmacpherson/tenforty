@@ -38,7 +38,7 @@ conceptEntry concept =
 
 formEntry :: Form -> Value
 formEntry form =
-  object
+  object $
     [ "form" .= name,
       "jurisdiction" .= Text.toUpper (Text.takeWhile (/= '_') name),
       "facts" .= [factEntry f | DeclaredFact f <- obligations],
@@ -51,6 +51,13 @@ formEntry form =
       "unavailable_statuses" .= [object ["status" .= statusLabel status, "id" .= ident, "message" .= reason] | UnavailableStatus status ident reason <- obligations],
       "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations]
     ]
+      ++ [ "line_conventions" .= lineConventions
+         | let lineConventions =
+                 [ object ["id" .= ident, "input" .= path, "node" .= node lid, "eitc_undetermined_only" .= eitcOnly, "message" .= message]
+                 | ReportedWhenLine ident path lid eitcOnly message <- obligations
+                 ],
+           not (null lineConventions)
+         ]
   where
     obligations = formObligations form
     name = unFormId (formId form)
