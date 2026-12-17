@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Added (tax-exempt interest)
+
+- A state return with an income tax and nonzero `tax_exempt_interest` reports
+  `state.tax_exempt_interest.not_added` in `assumptions`: the interest is not
+  added to state income. No computed figure changes.
+
 ### Changed (Indiana)
 
 - Indiana 2024-2025 use the graph backend under `auto`.
