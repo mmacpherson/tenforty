@@ -14,7 +14,6 @@ from tenforty.graph_scope import (
     KNOWN_GRAPH_DEFECTS,
     NO_INCOME_TAX_STATES,
     OFFICIAL_FIXTURES,
-    OH_REQUIRED_FACT,
     POLICY_EXCLUSIONS,
     UNSIGNED_DEFECT_BEADS,
     exclusion_reasons,
@@ -255,8 +254,7 @@ def test_scope_module_is_the_predicate_routing_uses():
 
 def test_policy_exclusions_are_exactly_the_decided_ones():
     """Dropping or adding a policy exclusion is a decision, so it fails here."""
-    assert set(POLICY_EXCLUSIONS) == {(OTSState.OH, year) for year in GRAPH_SCOPE_YEARS}
-    assert set(POLICY_EXCLUSIONS.values()) == {OH_REQUIRED_FACT}
+    assert POLICY_EXCLUSIONS == {}
 
 
 def test_policy_exclusions_are_not_defect_beads():
@@ -269,13 +267,7 @@ def test_policy_exclusions_are_not_defect_beads():
 
 
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
-def test_ohio_is_excluded_by_decision_and_routes_to_ots(year):
-    """OH carries no defect bead; auto still sends it to OTS."""
-    assert (OTSState.OH, year) not in KNOWN_GRAPH_DEFECTS
-    assert exclusion_reasons(OTSState.OH, year) == (OH_REQUIRED_FACT,)
-    assert routing.select_backend("auto", year, "OH") == "ots"
-    with pytest.raises(UnsupportedReturnError, match="policy: graph Ohio"):
-        routing.select_backend("graph", year, "OH")
-    assert (
-        routing.select_backend("graph", year, "OH", allow_unvalidated=True) == "graph"
-    )
+def test_ohio_is_admitted_with_its_required_fact(year):
+    """Admitted by decision (2026-11-08): auto computes OH on graph."""
+    assert exclusion_reasons(OTSState.OH, year) == ()
+    assert routing.select_backend("auto", year, "OH") == "graph"

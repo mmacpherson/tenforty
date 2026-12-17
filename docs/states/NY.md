@@ -18,15 +18,17 @@ range; and tax computation worksheets 1-16 above $107,650 of New York AGI.
 Line 36 is $1,000 for each of `num_dependents`. Every line is in whole
 dollars, rounded half up, as the form requires.
 
-## Required facts
+## Facts
+
+Each is a field of `state_facts.NY(...)`.
 
 | Fact | When | Why |
 |---|---|---|
-| `state_facts.NY(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Line 20 adds interest on other states' bonds, not on New York bonds. The federal amount does not say which bonds paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
-| `state_facts.NY(taxable_other_income=...)` | `schedule_1_income` is nonzero | Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security (line 27), state income tax refunds (line 25) and the IT-225 subtractions (line 31). The federal amount does not say which. Give the New York-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income` (pass 0 when it is negative). The exempt rest is subtracted on line 31; every subtraction line gives the same New York AGI and tax, and the household credit still uses federal AGI. |
-| `state_facts.NY(itemized_deductions=...)` | Federal itemized expenses are present, under either federal election | Form IT-196 line 49, the New York itemized deduction. New York chooses between it and its standard deduction on its own. Recompute it whenever federal AGI changes, since IT-196 limits depend on AGI. |
-| `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)` | Optional, married filing separately only; both or neither | The household credit (Table 3) uses both spouses' federal AGI and dependents. The spouse's AGI may be zero or negative. |
-| `state_facts.NY(public_employee_414h_contributions=...)` | Optional | Line 21 adds 414(h) retirement contributions from a New York public employee's Form W-2. |
+| `taxable_exempt_interest` | `tax_exempt_interest` is nonzero | Line 20 adds interest on other states' bonds, not on New York bonds. The federal amount does not say which bonds paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
+| `taxable_other_income` | `schedule_1_income` is nonzero | Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security (line 27), state income tax refunds (line 25) and the IT-225 subtractions (line 31). The federal amount does not say which. Give the New York-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income` (pass 0 when it is negative). The exempt rest is subtracted on line 31; every subtraction line gives the same New York AGI and tax, and the household credit still uses federal AGI. |
+| `itemized_deductions` | Federal itemized expenses are present, under either federal election | Form IT-196 line 49, the New York itemized deduction. New York chooses between it and its standard deduction on its own. Recompute it whenever federal AGI changes, since IT-196 limits depend on AGI. |
+| `spouse_federal_agi`, `spouse_dependents` | Optional, married filing separately only; both or neither | The household credit (Table 3) uses both spouses' federal AGI and dependents. The spouse's AGI may be zero or negative. |
+| `public_employee_414h_contributions` | Optional | Line 21 adds 414(h) retirement contributions from a New York public employee's Form W-2. |
 
 ## Assumptions reported
 
@@ -38,6 +40,9 @@ dollars, rounded half up, as the form requires.
   not supply the 414(h) fact: line 21 is 0. Each $1,000 of 414(h)
   contributions adds $40 to $109 of tax. OTS reports it too, and cannot take
   the amount.
+- `state.tax_exempt_interest.not_added`, on an OTS New York return with
+  nonzero `tax_exempt_interest`: OTS adds none of it on line 20. Graph adds
+  the `taxable_exempt_interest` part and does not report this.
 - `ny.household_credit.separate_spouse_not_supplied`, on a married filing
   separately return without the spouse facts: no household credit is
   claimed. The credit applies only when the spouses' combined federal AGI is
@@ -66,7 +71,7 @@ dollars, rounded half up, as the form requires.
 | Separate household credit | Half-dollar amounts, own AGI | Table 3 whole dollars, both spouses | Published Table 3 |
 | Line 39 | Cents | Whole dollars | IT-201-I p. 2 |
 | Line 36 and household size | Dependents not passed | From `num_dependents` | Our OTS map passes neither |
-| `tax_exempt_interest` | Ignored | Read with the required fact | Line 20 |
+| `tax_exempt_interest` | Ignored, reported as `state.tax_exempt_interest.not_added` | Read with the required fact | Line 20 |
 | `schedule_1_income` | Taxed in full | Exempt part subtracted, with the required fact | Lines 25, 27 and 31 |
 
 ## Known gaps

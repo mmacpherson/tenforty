@@ -607,7 +607,16 @@ class TaxReturnInput(BaseModel):
             "their own itemized deduction from the federal Schedule A."
         ),
     )
-    w2_income: float = 0.0
+    w2_income: float = Field(
+        default=0.0,
+        description=(
+            "Wages, salaries and tips (federal W-2 box 1). Pennsylvania returns "
+            "take it as PA-40 line 1a compensation and report "
+            "pa.pa_40.line_1a.federal_wages, since PA also taxes elective "
+            "deferrals box 1 leaves out; the PA graph takes W-2 box 16 instead "
+            "when state_facts.PA.state_wages is given."
+        ),
+    )
     taxable_interest: float = 0.0
     tax_exempt_interest: float = Field(
         default=0.0,
@@ -615,12 +624,15 @@ class TaxReturnInput(BaseModel):
         description=(
             "Tax-exempt interest (Form 1040 line 2a). Not taxed and not in AGI; "
             "it counts as investment income for the earned income credit's "
-            "limit (Pub 596 Worksheet 1). Graph backend only. A graph state "
-            "return that taxes interest on other states' bonds reads it with "
-            "the state fact taxable_exempt_interest (the part from other states' "
-            "obligations), required when this is nonzero: New York adds that "
-            "part on IT-201 line 20. Other state returns do not read it; see "
-            "docs/state-facts.md."
+            "limit (Pub 596 Worksheet 1), on the graph backend. The PA graph "
+            "reads it with state_facts.PA.taxable_exempt_interest, required "
+            "when this is nonzero: that part (other states' obligations) is "
+            "PA-taxable, interest on PA-40 line 2 and exempt-interest "
+            "dividends on line 3; the graph adds the whole part to line 2. The "
+            "NY graph reads it with state_facts.NY.taxable_exempt_interest, "
+            "also required when this is nonzero, and adds that part on IT-201 "
+            "line 20. No other state return adds it to state income; such a return with a "
+            "nonzero amount reports that in assumptions."
         ),
     )
     qualified_dividends: float = 0.0
@@ -637,7 +649,9 @@ class TaxReturnInput(BaseModel):
             "basis differences are not modeled, and on a joint return PA's rule "
             "that one spouse's loss cannot offset the other's gain is not "
             "applied; such a return reports the assumption "
-            "pa.pa_40.joint_class_household_totals."
+            "pa.pa_40.joint_class_household_totals. The PA graph does the same, "
+            "rounding the line 5 sum to whole dollars. A PA return with a "
+            "nonzero gain or loss reports pa.pa_40.line_5.federal_gains."
         ),
     )
     long_term_capital_gains: float = Field(
@@ -660,7 +674,8 @@ class TaxReturnInput(BaseModel):
             "are not modeled. OTS PA enters it on PA-40 line 4: PA Schedule C "
             "adjustments are not modeled, and on a joint return one spouse's "
             "business loss is netted against the other's profit, which PA does "
-            "not allow (reported as pa.pa_40.joint_class_household_totals)."
+            "not allow (reported as pa.pa_40.joint_class_household_totals). "
+            "The PA graph enters it the same way."
         ),
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
@@ -674,10 +689,20 @@ class TaxReturnInput(BaseModel):
             "no other income, and on a joint return the household total is "
             "taken, so one spouse's loss is netted against the other's income, "
             "which PA does not allow (reported as "
-            "pa.pa_40.joint_class_household_totals)."
+            "pa.pa_40.joint_class_household_totals). The PA graph enters it the "
+            "same way."
         ),
     )
-    schedule_1_income: float = 0.0
+    schedule_1_income: float = Field(
+        default=0.0,
+        description=(
+            "Other income (federal Schedule 1 line 8z). The PA graph requires "
+            "state_facts.PA.taxable_other_income, the PA-taxable part, when "
+            "this is nonzero: PA classifies such income by source "
+            "(compensation, gambling and lottery winnings, or not taxable), "
+            "which the aggregate does not identify."
+        ),
+    )
     itemized_deductions: float = Field(
         default=0.0,
         description=(
@@ -806,7 +831,16 @@ class TaxReturnInput(BaseModel):
             "(tenforty-tj2.1, tenforty-tj2.2)."
         ),
     )
-    incentive_stock_option_gains: float = 0.0
+    incentive_stock_option_gains: float = Field(
+        default=0.0,
+        description=(
+            "Bargain element of incentive stock options exercised and held "
+            "(Form 6251 line 2i), an AMT adjustment federally. The PA graph adds "
+            "it to PA-40 line 1a compensation, where PA taxes the spread at "
+            "exercise (PA Personal Income Tax Guide, Gross Compensation), and "
+            "refuses a negative value."
+        ),
+    )
     dependent_exemptions: float = Field(
         default=0.0,
         description=(

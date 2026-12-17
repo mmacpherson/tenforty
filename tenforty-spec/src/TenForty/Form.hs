@@ -325,17 +325,37 @@ checkObligations form =
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            (ident, Set.fromList cs)
-              `elem` [ ("state.itemized_deductions.federal_expenses", Set.fromList ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
-                       ("state.dependents.count", Set.singleton "dependent-count"),
-                       ("state.tax_exempt_interest.federal_amount", Set.singleton "tax-exempt-interest"),
-                       ("state.schedule_1_income.federal_amount", Set.singleton "other-schedule-1-income")
-                     ],
+            maybe False ((== Set.fromList cs) . Set.fromList) (lookup ident conditionalFactConcepts),
             not (duplicate cs),
             hasContent message
           ]
+      RequiredWhenLine field ident statuses lid message ->
+        complain
+          "Invalid line-conditional fact requirement"
+          [ field `elem` stateFields,
+            hasContent ident,
+            ident `notElem` map fst conditionalFactConcepts,
+            not (null statuses),
+            Map.member lid (formLineMap form),
+            any (\f -> factKind f == StateFact field && all (`elem` map fst (factPolicies f)) statuses) facts,
+            hasContent message
+          ]
+      FactPresence field lid ->
+        complain
+          "Invalid fact presence declaration"
+          [ field `elem` stateFields,
+            any (\f -> factLine f == lid && factKind f == RawFact && factUnit f == "Bool") facts
+          ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
+    conditionalFactConcepts =
+      [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+        ("state.age_65.subtractions", ["filer-age-65", "spouse-age-65"]),
+        ("state.dependents.count", ["dependent-count"]),
+        ("state.oh.rental_business_income", ["rental-income"]),
+        ("state.schedule_1_income.federal_amount", ["other-schedule-1-income"]),
+        ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"])
+      ]
     validBinding f = case factKind f of
       Bound c ->
         maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)

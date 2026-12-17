@@ -242,3 +242,17 @@ def test_nonzero_schedule_1_income_requires_the_taxable_part(year):
             state_facts=NY(taxable_other_income=1),
             backend="graph",
         )
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_supplied_fact_suppresses_the_generic_exempt_interest_record(year):
+    """NY adds the taxable part itself, so state.tax_exempt_interest.not_added stays off."""
+    common = dict(year=year, state="NY", w2_income=50_000, tax_exempt_interest=1_000)
+    graph = evaluate_return(
+        **common, state_facts=NY(taxable_exempt_interest=0), backend="graph"
+    )
+    assert "state.tax_exempt_interest.not_added" not in {
+        a.id for a in graph.assumptions
+    }
+    ots = evaluate_return(**common, backend="ots")
+    assert "state.tax_exempt_interest.not_added" in {a.id for a in ots.assumptions}

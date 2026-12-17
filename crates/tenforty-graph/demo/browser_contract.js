@@ -468,6 +468,19 @@ export class BrowserTaxRuntime {
         setNode(this.runtime, node, value, `derived ${name}`);
       }
     }
+
+    for (const requirement of requiredFacts) {
+      if (
+        requirement.node &&
+        requirement.statuses.includes(this.filingStatus) &&
+        this.runtime.eval(requirement.node) >= 0.5
+      ) {
+        this.values = undefined;
+        throw new BrowserContractError(
+          `${requirement.description} The browser cannot supply ${requirement.field}.`,
+        );
+      }
+    }
   }
 
   gradientVectors() {

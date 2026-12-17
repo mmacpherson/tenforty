@@ -15,10 +15,12 @@ tenforty.evaluate_return(
     filing_status="Married/Joint",
     w2_income=90_000,
     backend="graph",
-    allow_unvalidated=True,  # Ohio is outside graph scope
     state_facts=OH(spouses_both_have_qualifying_income=False),
 )
 ```
+
+Each state with a page lists its facts and assumptions there in plain
+language: [New York](states/NY.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -38,9 +40,6 @@ tenforty.evaluate_return(
 - silent documented `baselines` by filing status (distinct from assumptions);
 - its source.
 
-Each state with graph facts has a page saying what its results mean, which
-facts it requires and how it differs from OTS: [New York](states/NY.md).
-
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
 
@@ -48,10 +47,16 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `PA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added to PA-40 line 2; at most `tax_exempt_interest` | Not taken |
+| `PA` | `spouse_eligibility_income` | Married/Sep, 2024–2025 | **Required when the filer's own Schedule SP eligibility income is at most $15,250 plus $9,500 per dependent child** and `separated_from_spouse` is not True; the spouse's Column C eligibility income for Table 2 | Not taken |
+| `PA` | `separated_from_spouse` | Married/Sep, 2024–2025 | Optional; True selects Schedule SP Table 1 with the filer's income only; absent, Table 2 (reported as `pa.schedule_sp.married_table`) | Not taken |
+| `PA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on PA-40 line 1a (it includes elective deferrals and the option spread); absent with wages, reported as `pa.pa_40.line_1a.federal_wages` | Not taken |
+| `PA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the PA-taxable part, added to PA-40 line 8; at most a positive `schedule_1_income` | Not taken |
 | `NY` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on IT-201 line 20; 0 allowed; at most `tax_exempt_interest` | Not taken |
 | `NY` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the New York-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest is subtracted on IT-201 line 31 | Not taken; `schedule_1_income` is taxed in full |
 | `NY` | `public_employee_414h_contributions` | All statuses, 2024–2025 | Optional, nonnegative; W-2 414(h) contributions added on IT-201 line 21. Absent on a return with wages: 0, reported as `ny.it201.line_21.no_414h_contributions` | Not taken; line 21 is 0, reported the same way |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
+| `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
 at least $500 of qualifying income. Qualifying income is income included in
@@ -60,6 +65,9 @@ capital gains, and rents and royalties (R.C. 5747.05(E); IT 1040 Schedule of
 Credits line 12). Wages count. Amounts deducted on the Ohio Schedule of
 Adjustments, such as business income under the business income deduction or
 Social Security, are not in Ohio AGI and do not count.
+
+Ohio's results, facts, assumptions and known gaps are summarised in
+[docs/states/OH.md](states/OH.md).
 
 For MS MFJ, supply **both actual Column A/B Mississippi AGIs, Form 80-105
 line 13** (from their respective page-2 line-66 columns), before deductions
@@ -235,9 +243,8 @@ joint-return contract.
 - **Required facts.** Some facts have no default (see below). Every row whose
   backend, state, year and status needs one must have it. Otherwise the call
   raises `UnsupportedInputError`, and the message names the fact and shows how
-  to pass it. Ohio is outside graph scope, so a call on the OTS default or
-  `backend="auto"` never meets the Ohio requirement; graph Ohio needs
-  `backend="graph"` with `allow_unvalidated=True`.
+  to pass it. Ohio is in graph scope, so `backend="auto"` meets its
+  requirements; the OTS default does not.
 - **Checked before anything runs.** Every check runs before any return is
   computed, under every `on_error` policy. A batch is refused whole; it never
   yields partial results or NaN rows for these errors.
@@ -289,7 +296,10 @@ does not mean the return makes no assumptions.
 | Convention | Where | Backends | Replaced by |
 |---|---|---|---|
 | `ma.form_1.line_11.one_earner` | MA Married/Joint, every year | OTS and graph | per-spouse earnings, tenforty-r6ap (not yet an input) |
-| `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS (`household_totals`); graph PA does not read these inputs | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
+| `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS and graph (`household_totals`) | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
+| `pa.pa_40.line_1a.federal_wages` | PA, 2023-2025, with nonzero `w2_income` (on graph, while `state_facts.PA.state_wages` is absent): line 1a is federal W-2 box 1, so elective deferrals PA taxes are missing | OTS and graph (`w2_box_1`) | `state_facts.PA.state_wages` (graph) |
+| `pa.pa_40.line_5.federal_gains` | PA, 2023-2025, with a nonzero `short_term_capital_gains` or `long_term_capital_gains`: line 5 is the federal figure as given; a federal loss carryover, capital gain distributions (PA dividends) and PA basis differences are not adjusted | OTS and graph (`federal_figures`) | PA Schedule D inputs (not yet an input) |
+| `pa.schedule_sp.married_table` | PA Married/Sep, 2024-2025, graph, with `spouse_eligibility_income` supplied and `separated_from_spouse` absent: Schedule SP uses the married Table 2 | graph (`false`) | `state_facts.PA.separated_from_spouse` |
 | `federal.qbi.rental_not_qualified_ots_pre_2024` | Any return on OTS (`backend='ots'` or `'auto'`) for 2018-2023 with a nonzero `rental_income` (`state` is null): OTS computes no QBI deduction before 2024 (tenforty-nt4h), so the computation excludes rental income from QBI and a rental that qualifies under section 199A may change the deduction and the tax (2018 Form 1040 instructions QBI worksheet, p. 38). 2024-2025 do not include rental income in QBI either; tenforty-iprv | OTS (`not_qualified`); graph covers 2024-2025 only | Form 8995 orchestration for OTS before 2024, tenforty-nt4h |
 | `nj.nj_1040.age_65_from_federal_flag` | NJ, 2023-2025, when `filer_65_or_older` is set, or `spouse_65_or_older` on a Married/Joint return: the federal flag is taken as NJ age 65 by December 31 (NJ-1040 line 7, born 1958 or earlier for 2023, 1959 for 2024, 1960 for 2025), so a person born January 1 of 1959, 1960 or 1961 (2023, 2024, 2025) qualifies federally but not for NJ and the exemption is $1,000 too high | OTS (`federal_flag`); graph NJ is not in scope | a birth-year input (not yet an input) |
 | `ny.it201.city_resident_tax_not_included` | Every NY return, 2018-2025: `state_total_tax` is IT-201 line 46, New York State tax only; New York City resident tax (about 3.1% to 3.9% of taxable income) and the Yonkers surcharge are not computed | OTS and graph (`not_included`) | a residence fact and the city computation, tenforty-s48h.96 (not yet an input) |
