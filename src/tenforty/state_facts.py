@@ -36,7 +36,7 @@ from pydantic import (
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
 from .form_manifest import jurisdiction_form
-from .graph_scope import graph_state_in_scope
+from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
 from .models import (
     Assumption,
     OTSFilingStatus,
@@ -585,6 +585,42 @@ def oh_business_income_assumption(
     )
 
 
+TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
+TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {}
+"""State code to the state fact that supplies its tax-exempt interest addition."""
+_TAX_EXEMPT_INTEREST_TEXT = (
+    "Tax-exempt interest was not added to state income. Most states with an "
+    "income tax tax interest on other states' bonds, and some tax their own, so "
+    "state tax may be understated."
+)
+
+
+def state_tax_exempt_interest_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the record for tax-exempt interest a state return left out.
+
+    Either backend: neither adds it to state income. A supplied addition fact,
+    an explicit 0 included, settles the amount and suppresses the record.
+    """
+    if not (
+        row.state
+        and OTSState(row.state) not in NO_INCOME_TAX_STATES
+        and inputs.get("tax_exempt_interest")
+    ):
+        return None
+    fact = TAX_EXEMPT_ADDITION_FACTS.get(row.state)
+    if fact is not None and supplied.get(fact) is not None:
+        return None
+    return Assumption(
+        id=TAX_EXEMPT_INTEREST_ID,
+        state=row.state,
+        input_path="tax_exempt_interest",
+        value=0,
+        text=_TAX_EXEMPT_INTEREST_TEXT,
+    )
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -671,8 +707,9 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "tax_exempt_interest",
         "baseline",
         "tax_exempt_interest",
-        "No tax-exempt interest unless set (counts only toward the EIC's "
-        "investment income limit).",
+        "No tax-exempt interest unless set. It counts toward the EIC's "
+        "investment income limit and is not added to state income, which is "
+        "reported on state returns.",
     ),
     DefaultDecision(
         "num_eitc_children",

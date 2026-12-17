@@ -1397,6 +1397,11 @@ def recorded_assumptions(
     oh_business = _facts.oh_business_income_assumption(row, state_facts, inputs)
     if oh_business is not None:
         records.append(oh_business)
+    exempt_interest = _facts.state_tax_exempt_interest_assumption(
+        row, state_facts, inputs
+    )
+    if exempt_interest is not None:
+        records.append(exempt_interest)
     if legacy_itemized != 0:
         if itemizes is None:
             raise RuntimeError(
