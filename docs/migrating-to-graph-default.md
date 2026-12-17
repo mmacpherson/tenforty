@@ -80,10 +80,9 @@ tenforty's MI_1040 map passes no exemption count, so OTS Michigan applies no
 MI-1040 line 9a exemption (for the filer, the spouse and each dependent) to any
 return: Single and Married/Joint returns at the same income owe the same tax.
 2025.14 refuses every 2024 and 2025 Michigan return on OTS with
-`UnsupportedReturnError`, under the default and `backend="auto"`, before
-computing (tenforty-s48h.45, tenforty-r91.10). Graph Michigan is not validated
-either (it has the same defect), so `backend="graph"` refuses it unless
-`allow_unvalidated=True`.
+`UnsupportedReturnError`, under the OTS default and `backend="ots"`, before
+computing (tenforty-r91.10). Graph Michigan computes the exemptions and is in
+graph scope, so `backend="graph"` and `backend="auto"` compute these returns.
 
 ### OTS refuses state inputs its maps do not deliver
 
