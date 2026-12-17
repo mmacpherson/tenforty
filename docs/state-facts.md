@@ -15,7 +15,6 @@ tenforty.evaluate_return(
     filing_status="Married/Joint",
     w2_income=90_000,
     backend="graph",
-    allow_unvalidated=True,  # Ohio is outside graph scope
     state_facts=OH(spouses_both_have_qualifying_income=False),
 )
 ```
@@ -54,6 +53,7 @@ gives `()`.
 | `PA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on PA-40 line 1a (it includes elective deferrals and the option spread); absent with wages, reported as `pa.pa_40.line_1a.federal_wages` | Not taken |
 | `PA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the PA-taxable part, added to PA-40 line 8; at most a positive `schedule_1_income` | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
+| `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
 at least $500 of qualifying income. Qualifying income is income included in
@@ -62,6 +62,9 @@ capital gains, and rents and royalties (R.C. 5747.05(E); IT 1040 Schedule of
 Credits line 12). Wages count. Amounts deducted on the Ohio Schedule of
 Adjustments, such as business income under the business income deduction or
 Social Security, are not in Ohio AGI and do not count.
+
+Ohio's results, facts, assumptions and known gaps are summarised in
+[docs/states/OH.md](states/OH.md).
 
 For MS MFJ, supply **both actual Column A/B Mississippi AGIs, Form 80-105
 line 13** (from their respective page-2 line-66 columns), before deductions
@@ -224,9 +227,8 @@ joint-return contract.
 - **Required facts.** Some facts have no default (see below). Every row whose
   backend, state, year and status needs one must have it. Otherwise the call
   raises `UnsupportedInputError`, and the message names the fact and shows how
-  to pass it. Ohio is outside graph scope, so a call on the OTS default or
-  `backend="auto"` never meets the Ohio requirement; graph Ohio needs
-  `backend="graph"` with `allow_unvalidated=True`.
+  to pass it. Ohio is in graph scope, so `backend="auto"` meets its
+  requirements; the OTS default does not.
 - **Checked before anything runs.** Every check runs before any return is
   computed, under every `on_error` policy. A batch is refused whole; it never
   yields partial results or NaN rows for these errors.

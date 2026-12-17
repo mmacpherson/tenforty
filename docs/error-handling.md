@@ -83,7 +83,7 @@ applies the same selection.
 **graph scope**: its known graph-side defects are closed and official-value
 fixtures support it. For 2024 and 2025 that is currently:
 
-- Illinois, Indiana, Maine, North Carolina, Oregon and Pennsylvania, both years;
+- Illinois, Indiana, Maine, Michigan, North Carolina, Ohio, Oregon and Pennsylvania, both years;
 - Mississippi 2024 only: MS 2025 is out of scope until its line-17 tax rounds
   every half-dollar tie up (tenforty-s48h.77), and `"auto"` refuses it, since
   OTS has no Mississippi program;
@@ -94,15 +94,15 @@ A federal-only return (`state=None`) is always in scope.
 
 For any other state, `"auto"` uses OTS if OTS computes that state's return
 (Arizona, California, Massachusetts, New Jersey, New York,
-Ohio and Virginia; OTS Michigan is refused in 2025.14, because it
-applies no personal exemption). Otherwise it raises
+Virginia; Michigan is in graph scope, and OTS
+Michigan, which applies no personal exemption, is refused). Otherwise it raises
 `UnsupportedReturnError`, and the message names the reason: the open defect
 (a `tenforty-...` issue), `evidence: tenforty-b72.12` (no official-value
 fixtures yet), or a `policy: ...` decision.
 
-Ohio is excluded by decision: its graph Married/Joint return requires the
-explicit `state_facts` joint-credit fact, which has no default, so admitting
-it would make auto raise for those callers. Ohio routes to OTS.
+Graph Ohio Married/Joint returns require the explicit `state_facts`
+joint-credit fact, which has no default, and Ohio returns with rental income
+require `state_facts.OH(other_business_income=...)`.
 
 Maryland is outside auto scope: its local income tax is not a public input
 (`tenforty-scvq`), and for 2025 Form 502CG is also pending (`tenforty-jusn`). When a [prepared state itemized amount](state-facts.md#prepared-state-itemized-deductions)

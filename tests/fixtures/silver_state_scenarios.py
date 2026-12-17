@@ -4347,15 +4347,16 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # ========== MICHIGAN SCENARIOS ==========
-    # MI 2024: Flat 4.25% rate, Personal exemption $5,600
-    # MI 2025: Flat 4.25% rate, Personal exemption $5,800
-    # No standard deduction for most taxpayers (only age-based for 67+)
-    # MI tax = (Federal AGI - exemptions) * 0.0425
-    # These use graph backend with exemptions set to 0 (not auto-computed).
+    # Flat 4.25% on federal AGI less the MI-1040 line 9a exemptions: $5,600
+    # (2024) or $5,800 (2025) each for the filer and a joint-return spouse
+    # (MI-1040 book page 10, Line 9a). No standard deduction below age 67.
+    # Line 17 is whole dollars (book page 5, "Completing Michigan Forms":
+    # "Round down amounts of 49 cents or less. Round up amounts of 50 cents or
+    # more.").
     #
-    # MI 2024 Single, $50,000 W2 only, no exemptions
-    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $50,000
-    # MI tax: $50,000 x 0.0425 = $2,125.00
+    # MI 2024 Single, $50,000 W2 only
+    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $44,400
+    # MI tax: ($50,000 - $5,600) x 0.0425 = $1,887.00 (line 9a, book p.10)
     # Federal taxable: $35,400, Federal tax: $4,016
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4365,13 +4366,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=4019.0,  # Tax Table row 35,400-35,450
-        expected_state_tax=2125.0,
+        expected_state_tax=1887.0,
         expected_federal_agi=50000.0,
         backend="graph",
     ),
-    # MI 2024 Single, $100,000 W2 only, no exemptions
-    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $100,000
-    # MI tax: $100,000 x 0.0425 = $4,250.00
+    # MI 2024 Single, $100,000 W2 only
+    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $94,400
+    # MI tax: ($100,000 - $5,600) x 0.0425 = $4,012.00 (line 9a, book p.10)
     # Federal taxable: $85,400, Federal tax: $13,841
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4381,13 +4382,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=100000.0,
         expected_federal_tax=13847.0,  # Tax Table row 85,400-85,450
-        expected_state_tax=4250.0,
+        expected_state_tax=4012.0,
         expected_federal_agi=100000.0,
         backend="graph",
     ),
-    # MI 2024 Single, $75,000 W2 + $5,000 interest, no exemptions
-    # Federal AGI: $80,000, MI AGI: $80,000, MI taxable: $80,000
-    # MI tax: $80,000 x 0.0425 = $3,400.00
+    # MI 2024 Single, $75,000 W2 + $5,000 interest
+    # Federal AGI: $80,000, MI AGI: $80,000, MI taxable: $74,400
+    # MI tax: ($80,000 - $5,600) x 0.0425 = $3,162.00 (line 9a, book p.10)
     # Federal taxable: $65,400, Federal tax: $9,441
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4398,13 +4399,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         w2_income=75000.0,
         taxable_interest=5000.0,
         expected_federal_tax=9447.0,  # Tax Table row 65,400-65,450
-        expected_state_tax=3400.0,
+        expected_state_tax=3162.0,
         expected_federal_agi=80000.0,
         backend="graph",
     ),
-    # MI 2024 MFJ, $120,000 W2 only, no exemptions
-    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $120,000
-    # MI tax: $120,000 x 0.0425 = $5,100.00
+    # MI 2024 MFJ, $120,000 W2 only
+    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $108,800
+    # MI tax: ($120,000 - 2 x $5,600) x 0.0425 = $4,624.00 (line 9a, book p.10)
     # Federal taxable: $90,800, Federal tax: $10,432
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4414,13 +4415,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Married/Joint",
         w2_income=120000.0,
         expected_federal_tax=10435.0,  # Tax Table row 90,800-90,850
-        expected_state_tax=5100.0,
+        expected_state_tax=4624.0,
         expected_federal_agi=120000.0,
         backend="graph",
     ),
-    # MI 2025 Single, $50,000 W2 only, no exemptions
-    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $50,000
-    # MI tax: $50,000 x 0.0425 = $2,125.00
+    # MI 2025 Single, $50,000 W2 only
+    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $44,200
+    # MI tax: ($50,000 - $5,800) x 0.0425 = $1,878.50 -> $1,879 (book p.5)
     # Federal taxable: $35,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $1,192.50 (10% on $11,925) + $2,769.00 (12% on $23,075) = $3,961.50
     TaxScenario(
@@ -4431,13 +4432,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
-        expected_state_tax=2125.0,
+        expected_state_tax=1879.0,
         expected_federal_agi=50000.0,
         backend="graph",
     ),
-    # MI 2025 MFJ, $120,000 W2 only, no exemptions
-    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $120,000
-    # MI tax: $120,000 x 0.0425 = $5,100.00
+    # MI 2025 MFJ, $120,000 W2 only
+    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $108,400
+    # MI tax: ($120,000 - 2 x $5,800) x 0.0425 = $4,607.00 (line 9a, book p.10)
     # Federal taxable: $90,000 (AGI - $30,000 std ded)
     # Federal tax (2025 MFJ): $23,850 x 0.10 + $66,150 x 0.12 = $2,385 + $7,938 = $10,323
     TaxScenario(
@@ -4448,13 +4449,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Married/Joint",
         w2_income=120000.0,
         expected_federal_tax=10146.0,  # Tax Table row 88,500-88,550
-        expected_state_tax=5100.0,
+        expected_state_tax=4607.0,
         expected_federal_agi=120000.0,
         backend="graph",
     ),
-    # MI 2025 Single, $100,000 W2 only, no exemptions
-    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $100,000
-    # MI tax: $100,000 x 0.0425 = $4,250.00
+    # MI 2025 Single, $100,000 W2 only
+    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $94,200
+    # MI tax: ($100,000 - $5,800) x 0.0425 = $4,003.50 -> $4,004 (book p.5)
     # Federal taxable: $85,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $11,925 x 0.10 + $36,550 x 0.12 + $36,525 x 0.22
     #   = $1,192.50 + $4,386 + $8,035.50 = $13,614
@@ -4466,7 +4467,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=100000.0,
         expected_federal_tax=13455.0,  # Tax Table row 84,250-84,300
-        expected_state_tax=4250.0,
+        expected_state_tax=4004.0,
         expected_federal_agi=100000.0,
         backend="graph",
     ),

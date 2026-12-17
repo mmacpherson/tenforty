@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "1a882f241f326f73a5f199334ba60be7c0bd990f64c459e7341392e16d4bc05d",
-        "manifest_sha256": "c7fa363c47bb7e6a97fbd8a18c9ddef7041dd2de15351dd9f5857264a58b452c"
+        "sha256": "79f74ecd4234c07de43071dfd05a8256b15975947aaab16aa31b5f1d2315c0be",
+        "manifest_sha256": "4f4891c43b293155cdd31b02c806953ed5f3d107dc97e4d94785e8eb8c79b73d"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "660a7c6f9e0be93a7562c644c2c6cf2598994f9e41ba3cc8259879d9ec09a0c4",
-        "manifest_sha256": "85ce82953aa29e9e7d50078e4a25beef354920e8fe2131956f0220da7b3c7371"
+        "sha256": "50b7b1f25f9e55d83b078696d8755467e911bcb65e8ba94be397ee707519740a",
+        "manifest_sha256": "f4e6e7e5d1c2b8e6016dff359cb4bbd2ddd815af64d8140dc6abe83b98047f8a"
       }
     }
   },
@@ -1285,14 +1285,31 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-s48h.45"],
-        "2025": ["tenforty-s48h.45"]
+        "2024": [],
+        "2025": []
       }
     },
     "MN": {
@@ -1959,18 +1976,22 @@
       "name": "Ohio",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "self_employment_income": ["oh_it1040_L5a_business_income"]
+        },
+        "2025": {
+          "self_employment_income": ["oh_it1040_L5a_business_income"]
+        }
       },
       "output_nodes": {
         "2024": {
           "state_adjusted_gross_income": "oh_it1040_L4_oh_agi",
-          "state_taxable_income": "oh_it1040_L9_oh_taxable_nonbusiness_income",
+          "state_taxable_income": "oh_it1040_L5_oh_income_tax_base",
           "state_total_tax": "oh_it1040_L25_total_tax_liability"
         },
         "2025": {
           "state_adjusted_gross_income": "oh_it1040_L4_oh_agi",
-          "state_taxable_income": "oh_it1040_L9_oh_taxable_nonbusiness_income",
+          "state_taxable_income": "oh_it1040_L5_oh_income_tax_base",
           "state_total_tax": "oh_it1040_L25_total_tax_liability"
         }
       },
@@ -1992,18 +2013,59 @@
           }
         }
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "policy: graph Ohio Married/Joint requires the explicit state_facts OH joint-credit fact, which has no default (decided 2026-11-04); admitting OH to auto scope is a separate decision"
+          {
+            "field": "state_facts.OH.other_business_income",
+            "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+            "unless_standard": false,
+            "inputs": ["rental_income"]
+          }
         ],
         "2025": [
-          "policy: graph Ohio Married/Joint requires the explicit state_facts OH joint-credit fact, which has no default (decided 2026-11-04); admitting OH to auto scope is a separate decision"
+          {
+            "field": "state_facts.OH.other_business_income",
+            "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+            "unless_standard": false,
+            "inputs": ["rental_income"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
+      },
+      "limited_outputs": {
+        "2024": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_total_tax": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ]
+          }
+        },
+        "2025": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_total_tax": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ]
+          }
+        }
       }
     },
     "OK": {

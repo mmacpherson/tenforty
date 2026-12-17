@@ -149,6 +149,7 @@ executable tenforty-compile
     NYIT201_2025
     OHIT1040_2024
     OHIT1040_2025
+    OHIT1040Facts
     OK511_2024
     OK511_2025
     ORForm40_2024
@@ -448,6 +449,7 @@ test-suite tenforty-spec-test
     NYIT201_2025
     OHIT1040_2024
     OHIT1040_2025
+    OHIT1040Facts
     OK511_2024
     OK511_2025
     OperationCorpusReference

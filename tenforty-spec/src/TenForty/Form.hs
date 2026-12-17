@@ -350,7 +350,9 @@ checkObligations form =
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
     conditionalFactConcepts =
       [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+        ("state.age_65.subtractions", ["filer-age-65", "spouse-age-65"]),
         ("state.dependents.count", ["dependent-count"]),
+        ("state.oh.rental_business_income", ["rental-income"]),
         ("state.schedule_1_income.federal_amount", ["other-schedule-1-income"]),
         ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"])
       ]

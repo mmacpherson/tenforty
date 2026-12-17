@@ -624,12 +624,13 @@ class TaxReturnInput(BaseModel):
         description=(
             "Tax-exempt interest (Form 1040 line 2a). Not taxed and not in AGI; "
             "it counts as investment income for the earned income credit's "
-            "limit (Pub 596 Worksheet 1). Graph backend only. The PA graph "
+            "limit (Pub 596 Worksheet 1), on the graph backend. The PA graph "
             "reads it with state_facts.PA.taxable_exempt_interest, required "
             "when this is nonzero: that part (other states' obligations) is "
             "PA-taxable, interest on PA-40 line 2 and exempt-interest "
             "dividends on line 3; the graph adds the whole part to line 2. No "
-            "other state return reads it."
+            "other state return adds it to state income; such a return with a "
+            "nonzero amount reports that in assumptions."
         ),
     )
     qualified_dividends: float = 0.0
