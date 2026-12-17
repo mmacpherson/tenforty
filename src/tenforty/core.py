@@ -1399,6 +1399,7 @@ def recorded_assumptions(
     ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
     if ny_414h is not None:
         records.append(ny_414h)
+    records.extend(_facts.ma_line_assumptions(row, inputs, state_facts))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)

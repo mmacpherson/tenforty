@@ -657,6 +657,147 @@ def nj_age_65_assumption(
     )
 
 
+MA_FEDERAL_WAGES_ID = "ma.form_1.line_3.federal_wages"
+_MA_FEDERAL_WAGES_TEXT = (
+    "Massachusetts Form 1 line 3 wages are taken as w2_income, federal W-2 box 1. "
+    "The instructions take line 3 from state wages, W-2 box 16: a Massachusetts "
+    "state, city, town or county employee's pension contributions are excluded "
+    "from box 1 but are Massachusetts wages (Form 1 instructions, Line 3). With "
+    "such contributions, Massachusetts tax is understated by 5% of them. "
+)
+_MA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.MA(state_wages=...) with W-2 box 16.",
+    "ots": (
+        "OTS cannot take box 16; backend='graph' takes it as "
+        "state_facts.MA(state_wages=...) for 2024 and 2025."
+    ),
+}
+MA_RENTAL_DEDUCTION_ID = "ma.form_1.line_14.rental_deduction_not_claimed"
+_MA_RENTAL_DEDUCTION_TEXT = (
+    "Massachusetts Form 1 line 14 deducts half the rent paid for a Massachusetts "
+    "principal residence, up to a limit ($4,000, or $2,000 married filing "
+    "separately, in 2024 and 2025). No input carried rent, so no rental deduction "
+    "was taken. A renter's Massachusetts tax is overstated by up to 5% of the "
+    "deduction ($200 at the limit). "
+)
+_MA_RENTAL_DEDUCTION_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.MA(rent_paid=...) with the rent paid, or 0.",
+    "ots": (
+        "OTS cannot take rent; backend='graph' takes it as "
+        "state_facts.MA(rent_paid=...) for 2024 and 2025."
+    ),
+}
+MA_CHARITABLE_ID = "ma.form_1.schedule_y_line_9c.not_claimed"
+_MA_CHARITABLE_YEARS: tuple[int, ...] = (2024, 2025)
+_MA_CHARITABLE_TEXT = (
+    "Massachusetts Schedule Y line 9c deducts charitable contributions, the "
+    "federal Schedule A line 14 amount without household goods or used clothing, "
+    "whether or not the filer itemizes (Form 1 instructions, Schedule Y line 9c). "
+    "The federal itemized inputs do not identify contributions, so no charitable "
+    "deduction was taken, and Massachusetts tax is overstated by up to 5% of the "
+    "contributions. "
+)
+_MA_CHARITABLE_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.MA(charitable_deduction=...) with line 9c, or 0.",
+    "ots": (
+        "OTS cannot take it; backend='graph' takes it as "
+        "state_facts.MA(charitable_deduction=...)."
+    ),
+}
+MA_US_INTEREST_ID = "ma.schedule_b.line_6a.us_obligation_interest_taxed"
+_MA_US_INTEREST_YEARS: tuple[int, ...] = (2024, 2025)
+_MA_US_INTEREST_TEXT = (
+    "Massachusetts Schedule B line 6a excludes interest on U.S. obligations "
+    "(Treasury bills, notes and bonds, U.S. savings bonds), which federal "
+    "taxable_interest includes. No input separates it, so all of "
+    "taxable_interest was taxed as Massachusetts 5.0% interest income: "
+    "Massachusetts tax is overstated by 5% of any U.S. obligation interest, and "
+    "No Tax Status and the Limited Income Credit see it as income "
+    "(tenforty-s48h.91). There is no input for it yet."
+)
+_FEDERAL_ITEMIZED_INPUTS: tuple[str, ...] = (
+    "federal_itemized",
+    "itemized_deductions",
+    "state_and_local_taxes",
+)
+
+
+def _federal_itemized_amount(value: object) -> bool:
+    if isinstance(value, Mapping):
+        return bool(value.get("regular_tax") or value.get("amt"))
+    return bool(value)
+
+
+def ma_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the MA readings of wages, rent and charitable contributions.
+
+    OTS takes none of the three facts, so it reports each wherever it applies;
+    the graph reports each only while its state fact is absent. Wages apply to
+    a return with w2_income; rent to every return; charitable contributions to
+    a 2024 or 2025 return with a federal itemized amount. Interest on U.S.
+    obligations inside taxable_interest is taxed and reported on 2024 and 2025
+    returns, where both engines read interest.
+    """
+    if not (row.state == "MA" and row.engine in ("ots", "graph")):
+        return ()
+
+    def absent(field: str) -> bool:
+        return row.engine == "ots" or supplied.get(field) is None
+
+    records = []
+    if inputs.get("w2_income") and absent("state_wages"):
+        records.append(
+            Assumption(
+                id=MA_FEDERAL_WAGES_ID,
+                state="MA",
+                input_path="state_facts.MA.state_wages",
+                value="w2_box_1",
+                text=_MA_FEDERAL_WAGES_TEXT + _MA_FEDERAL_WAGES_REMEDY[row.engine],
+            )
+        )
+    if absent("rent_paid"):
+        records.append(
+            Assumption(
+                id=MA_RENTAL_DEDUCTION_ID,
+                state="MA",
+                input_path="state_facts.MA.rent_paid",
+                value=0,
+                text=_MA_RENTAL_DEDUCTION_TEXT
+                + _MA_RENTAL_DEDUCTION_REMEDY[row.engine],
+            )
+        )
+    if (
+        row.year in _MA_CHARITABLE_YEARS
+        and any(
+            _federal_itemized_amount(inputs.get(name))
+            for name in _FEDERAL_ITEMIZED_INPUTS
+        )
+        and absent("charitable_deduction")
+    ):
+        records.append(
+            Assumption(
+                id=MA_CHARITABLE_ID,
+                state="MA",
+                input_path="state_facts.MA.charitable_deduction",
+                value=0,
+                text=_MA_CHARITABLE_TEXT + _MA_CHARITABLE_REMEDY[row.engine],
+            )
+        )
+    if row.year in _MA_US_INTEREST_YEARS and inputs.get("taxable_interest"):
+        records.append(
+            Assumption(
+                id=MA_US_INTEREST_ID,
+                state="MA",
+                input_path=None,
+                value="taxed",
+                text=_MA_US_INTEREST_TEXT,
+            )
+        )
+    return tuple(records)
+
+
 NJ_PROPERTY_TAX_ID = "nj.nj_1040.line_41.property_tax_deduction_not_claimed"
 _NJ_PROPERTY_TAX_YEARS: tuple[int, ...] = (2024, 2025)
 _NJ_PROPERTY_TAX_TEXT = (
@@ -861,6 +1002,7 @@ def oh_business_income_assumption(
 
 TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
+    "MA": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
@@ -1150,6 +1292,62 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "OTS 2018-2023 computes no QBI deduction (tenforty-nt4h), so a rental is "
         "treated as not qualified; reported on every such return with a nonzero "
         "rental_income until Form 8995 is orchestrated there.",
+    ),
+    DefaultDecision(
+        MA_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.MA.state_wages",
+        "Review decision, 2026-12-16 (PR #531): federal box 1 wages leave out "
+        "Massachusetts public employees' pension contributions; reported on OTS "
+        "and graph MA returns with wages while W-2 box 16 (state_wages) is not "
+        "supplied, matching NJ and PA.",
+    ),
+    DefaultDecision(
+        MA_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-17 (PR #531): no input separates interest on "
+        "U.S. obligations from taxable_interest, so it is taxed and reported on "
+        "2024-2025 OTS and graph MA returns with taxable_interest until an input "
+        "exists (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        "state_facts.MA.state_wages",
+        "baseline",
+        "state_facts.MA.state_wages",
+        f"w2_income (box 1) when absent, reported as {MA_FEDERAL_WAGES_ID} on a "
+        "return with wages (review decision, 2026-12-16).",
+    ),
+    DefaultDecision(
+        MA_RENTAL_DEDUCTION_ID,
+        "transition",
+        "state_facts.MA.rent_paid",
+        "Review decision, 2026-12-16 (PR #531): renters and owners are both "
+        "common, so the zero rental deduction is reported on every OTS MA return "
+        "and every graph MA return without rent_paid, as NJ reports its "
+        "property tax deduction.",
+    ),
+    DefaultDecision(
+        "state_facts.MA.rent_paid",
+        "baseline",
+        "state_facts.MA.rent_paid",
+        f"No rent when absent, reported as {MA_RENTAL_DEDUCTION_ID} "
+        "(review decision, 2026-12-16).",
+    ),
+    DefaultDecision(
+        MA_CHARITABLE_ID,
+        "transition",
+        "state_facts.MA.charitable_deduction",
+        "Review decision, 2026-12-16 (PR #531): no charitable deduction when "
+        "absent; reported on 2024-2025 OTS and graph MA returns with a federal "
+        "itemized amount, which suggests contributions the inputs cannot identify.",
+    ),
+    DefaultDecision(
+        "state_facts.MA.charitable_deduction",
+        "baseline",
+        "state_facts.MA.charitable_deduction",
+        f"Zero when absent, reported as {MA_CHARITABLE_ID} on a return with a "
+        "federal itemized amount (review decision, 2026-12-16).",
     ),
     DefaultDecision(
         "ma.form_1.line_11.one_earner",

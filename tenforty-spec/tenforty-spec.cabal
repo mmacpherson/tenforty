@@ -111,6 +111,7 @@ executable tenforty-compile
     KYForm740_2025
     LAIT540_2024
     LAIT540_2025
+    MAForm1
     MAForm1_2024
     MAForm1_2025
     MaineTax
@@ -414,6 +415,7 @@ test-suite tenforty-spec-test
     KYForm740_2025
     LAIT540_2024
     LAIT540_2025
+    MAForm1
     MAForm1_2024
     MAForm1_2025
     MaineTax

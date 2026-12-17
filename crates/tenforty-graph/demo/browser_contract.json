@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "e1ec74520aad8f3cb95a7300684746c6f4bf24312657d6ff6e1662449e82a5f4",
-        "manifest_sha256": "674ae6b40f4917bcda0621bcf89c2425bd4e66788b07a8b2a2cdba534483cbd1"
+        "sha256": "5c6c553357a57c01375cb7a7a2dd41d47445f7c644ea3f33c452a91c3c91c992",
+        "manifest_sha256": "0929734f395d5575af44e7227022fe81a5a34fa78534551b523d15b686d82f3a"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "3d255d26a20f074d7ba55474c919ee9b62b22034843beb6b4c5ed851a303acf1",
-        "manifest_sha256": "860e99327e6e37551f177f013b87949fd23dde8cdee63291c1b0383da1ce12f3"
+        "sha256": "999c89150f17c1a6f8532ef222aa8f8b30e7d89ba01a7c22b683d1e3964e084a",
+        "manifest_sha256": "87a74b20d7445246cdbb95bd4c2a60a40782d8f00632ceee372d8dc9549312b3"
       }
     }
   },
@@ -1122,14 +1122,14 @@
       },
       "output_nodes": {
         "2024": {
-          "state_adjusted_gross_income": "ma_1_L10_ma_total_income",
+          "state_adjusted_gross_income": "ma_1_L27_ws7",
           "state_taxable_income": "ma_1_L19_ma_taxable_income",
-          "state_total_tax": "ma_1_L28_ma_total_tax"
+          "state_total_tax": "ma_1_TaxAfterLimitedIncomeCredit"
         },
         "2025": {
-          "state_adjusted_gross_income": "ma_1_L10_ma_total_income",
+          "state_adjusted_gross_income": "ma_1_L27_ws7",
           "state_taxable_income": "ma_1_L19_ma_taxable_income",
-          "state_total_tax": "ma_1_L28_ma_total_tax"
+          "state_total_tax": "ma_1_TaxAfterLimitedIncomeCredit"
         }
       },
       "unsupported_inputs": {
@@ -1137,17 +1137,56 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "qualifying_widow": {
+            "message": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules.",
+            "detail": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules."
+          }
+        },
+        "2025": {
+          "qualifying_widow": {
+            "message": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules.",
+            "detail": "Massachusetts Form 1 has no qualifying surviving spouse status; file as Single or Head of Household by the Massachusetts rules."
+          }
+        }
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.MA.taxable_other_income",
+            "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.MA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MA.taxable_other_income",
+            "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.MA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.40"],
-        "2025": ["tenforty-b72.40"]
+        "2024": [],
+        "2025": []
       }
     },
     "MD": {

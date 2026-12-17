@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "674ae6b40f4917bcda0621bcf89c2425bd4e66788b07a8b2a2cdba534483cbd1",
+    "manifest_sha256": "0929734f395d5575af44e7227022fe81a5a34fa78534551b523d15b686d82f3a",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -101,6 +101,211 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MA": {
+        "form": "ma_1",
+        "state_facts": [
+          {
+            "description": "Total Massachusetts state wages from W-2 box 16, all W-2s added; nonnegative; 0 is allowed. When given it replaces w2_income (box 1) on Form 1 line 3, which the instructions take from state wages (Line 3): a Massachusetts state, city, town or county employee's contributions to the pension plan are excluded from box 1 but are Massachusetts wages, so box 16 is higher. Line 11 is still estimated from w2_income. Absent, line 3 is w2_income and a return with wages reports ma.form_1.line_3.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ma_1_L3StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 line 8z other income) that Massachusetts taxes as 5.0% income, nonnegative, at most a positive schedule_1_income; 0 is allowed. It goes on Form 1 line 9 (Schedule X: alimony, taxable IRA distributions, gambling winnings, fees, prizes and other 5.0% income; instructions, Schedule X). Massachusetts lottery winnings (line 8b) and unemployment (line 8a) are also 5.0% income and may be included here; the tax is the same. Social Security is not Massachusetts income, and a net operating loss or other negative amount is never entered on Schedule X. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Massachusetts treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ma_1_L9TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Rent paid during the year to a landlord for the filer's principal residence in Massachusetts (Form 1 line 14a), without separately stated charges such as utilities or parking; nonnegative; 0 is allowed. Line 14 deducts half of it, not more than $4,000, or $2,000 married filing separately (instructions, Line 14). A separate filer who claims more than $2,000 under a signed allocation with the spouse is not supported. Absent, no rental deduction is taken, which the return reports as ma.form_1.line_14.rental_deduction_not_claimed.",
+            "field": "rent_paid",
+            "kind": "state",
+            "node": "ma_1_L14a_rent_paid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Massachusetts charitable contribution deduction, Schedule Y line 9c; nonnegative; 0 is allowed. It is the amount on U.S. Schedule A line 14, or the amount that would be there if the filer itemized, excluding household goods and used clothing (instructions, Schedule Y line 9c); filers who take the federal standard deduction may claim it. It reduces 5.0% income (lines 15-17) but not Massachusetts AGI for No Tax Status and the Limited Income Credit. Absent, no charitable deduction is taken, which a return with federal itemized amounts reports as ma.form_1.schedule_y_line_9c.not_claimed.",
+            "field": "charitable_deduction",
+            "kind": "state",
+            "node": "ma_1_SchY_L9c",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ma_1_SchB_TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]
@@ -1089,7 +1294,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "860e99327e6e37551f177f013b87949fd23dde8cdee63291c1b0383da1ce12f3",
+    "manifest_sha256": "87a74b20d7445246cdbb95bd4c2a60a40782d8f00632ceee372d8dc9549312b3",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -1182,6 +1387,211 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MA": {
+        "form": "ma_1",
+        "state_facts": [
+          {
+            "description": "Total Massachusetts state wages from W-2 box 16, all W-2s added; nonnegative; 0 is allowed. When given it replaces w2_income (box 1) on Form 1 line 3, which the instructions take from state wages (Line 3): a Massachusetts state, city, town or county employee's contributions to the pension plan are excluded from box 1 but are Massachusetts wages, so box 16 is higher. Line 11 is still estimated from w2_income. Absent, line 3 is w2_income and a return with wages reports ma.form_1.line_3.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ma_1_L3StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 line 8z other income) that Massachusetts taxes as 5.0% income, nonnegative, at most a positive schedule_1_income; 0 is allowed. It goes on Form 1 line 9 (Schedule X: alimony, taxable IRA distributions, gambling winnings, fees, prizes and other 5.0% income; instructions, Schedule X). Massachusetts lottery winnings (line 8b) and unemployment (line 8a) are also 5.0% income and may be included here; the tax is the same. Social Security is not Massachusetts income, and a net operating loss or other negative amount is never entered on Schedule X. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Massachusetts treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ma_1_L9TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Rent paid during the year to a landlord for the filer's principal residence in Massachusetts (Form 1 line 14a), without separately stated charges such as utilities or parking; nonnegative; 0 is allowed. Line 14 deducts half of it, not more than $4,000, or $2,000 married filing separately (instructions, Line 14). A separate filer who claims more than $2,000 under a signed allocation with the spouse is not supported. Absent, no rental deduction is taken, which the return reports as ma.form_1.line_14.rental_deduction_not_claimed.",
+            "field": "rent_paid",
+            "kind": "state",
+            "node": "ma_1_L14a_rent_paid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Massachusetts charitable contribution deduction, Schedule Y line 9c; nonnegative; 0 is allowed. It is the amount on U.S. Schedule A line 14, or the amount that would be there if the filer itemized, excluding household goods and used clothing (instructions, Schedule Y line 9c); filers who take the federal standard deduction may claim it. It reduces 5.0% income (lines 15-17) but not Massachusetts AGI for No Tax Status and the Limited Income Credit. Absent, no charitable deduction is taken, which a return with federal itemized amounts reports as ma.form_1.schedule_y_line_9c.not_claimed.",
+            "field": "charitable_deduction",
+            "kind": "state",
+            "node": "ma_1_SchY_L9c",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ma_1_SchB_TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]

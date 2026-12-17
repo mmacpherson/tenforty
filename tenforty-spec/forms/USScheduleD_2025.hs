@@ -66,4 +66,4 @@ usScheduleD_2025 = form "us_schedule_d" 2025 $ do
           (\amount -> greaterOf amount (dollars 0 .-. amount))
           [l1a, l1b, l2, l3, l4, l5, l6, l8a, l8b, l9, l10, l11, l12, l13, l14]
 
-  outputs ["L7", "L15", "L16", "L21", "CapitalFactsMagnitude"]
+  outputs ["L1a", "L7", "L8a", "L15", "L16", "L21", "CapitalFactsMagnitude"]

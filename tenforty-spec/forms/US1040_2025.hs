@@ -310,6 +310,7 @@ us1040_2025 = form "us_1040" 2025 $ do
       "Spouse65",
       "NonWageIncomeMagnitude",
       "L2b",
+      "L3a",
       "L3b",
       "L4b",
       "L5b",
