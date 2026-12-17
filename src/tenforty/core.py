@@ -1388,13 +1388,29 @@ def recorded_assumptions(
     pa_joint_classes = _facts.pa_joint_class_assumption(row, inputs)
     if pa_joint_classes is not None:
         records.append(pa_joint_classes)
+    records.extend(_facts.pa_line_assumptions(row, inputs, state_facts))
     nj_age_65 = _facts.nj_age_65_assumption(row, inputs)
     if nj_age_65 is not None:
         records.append(nj_age_65)
+    nj_property_tax = _facts.nj_property_tax_assumption(row, state_facts)
+    if nj_property_tax is not None:
+        records.append(nj_property_tax)
+    records.extend(_facts.nj_line_assumptions(row, inputs, state_facts))
+    ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
+    if ny_414h is not None:
+        records.append(ny_414h)
     records.extend(_facts.ma_line_assumptions(row, inputs, state_facts))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)
+    oh_business = _facts.oh_business_income_assumption(row, state_facts, inputs)
+    if oh_business is not None:
+        records.append(oh_business)
+    exempt_interest = _facts.state_tax_exempt_interest_assumption(
+        row, state_facts, inputs
+    )
+    if exempt_interest is not None:
+        records.append(exempt_interest)
     if legacy_itemized != 0:
         if itemizes is None:
             raise RuntimeError(

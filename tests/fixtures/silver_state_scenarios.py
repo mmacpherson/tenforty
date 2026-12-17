@@ -187,23 +187,6 @@ def _ca_table_tolerance(low: float, high: float) -> float:
 LA_2024_TABLE_URL = "https://dam.ldr.la.gov/taxforms/IT540(2024)D13%20TT.pdf"
 
 
-def nj_table_gap(rate: float, taxable_income: float, row_low: float) -> KnownDefect:
-    """Signed schedule-minus-table bound for these non-kink $50 NJ rows.
-
-    NJ requires its printed table below $100,000. The blind record establishes
-    each row and its single marginal rate. The schedule prices actual income
-    rather than the midpoint, with at most $0.50 of printed-row rounding.
-    """
-    assert row_low <= taxable_income < row_low + 50
-    center = rate * (taxable_income - (row_low + 25))
-    return KnownDefect(
-        quantity="state_total_tax",
-        minimum=center - 0.50,
-        maximum=center + 0.50,
-        reason="NJ requires the tax-table row; graph uses the schedule (tenforty-tj2.20)",
-    )
-
-
 def vt_table_gap(
     rate: float, taxable_income: float, row_low: float, *, first_bracket: bool
 ) -> KnownDefect:
@@ -2364,30 +2347,27 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     #
     # Provenance audit (tenforty-b72.16); labels stay unverified-legacy.
     # Commit 09c8442 replaced the exact-formula values of the first three cases
-    # ($340, $407.50, $2,585) with OTS output ($296, $364, $2,587); the comments
-    # below still carry the superseded arithmetic. Re-checked against official
-    # sources, retrieved 2026-10-01, those OTS values equal the return values:
+    # ($340, $407.50, $2,585) with OTS output ($296, $364, $2,587). Re-checked
+    # against official sources, retrieved 2026-10-01, those values equal the
+    # return values:
     # NYS 2024 Tax Table, https://www.tax.ny.gov/pit/file/tax-tables/it201i-2024.htm,
     # rows 8,500-8,550 = $341, 10,000-10,050 = $409, 50,000-50,050 = $2,587,
     # less household credit table 1 (IT-201-I 2024 p. 12,
     # https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf) of $45, $45, $0.
     # Federal values equal the IRS 2024 Tax Table Single column (i1040tt--2024).
     #
-    # The graph's IT-201 (tenforty-spec/forms/NYIT201_2024.hs) computes line 39
-    # as the exact bracket formula; line 40 now computes the household credit.
-    # IT-201-I p. 12 requires the Tax Table when NYAGI <=
-    # $107,650 and TI < $65,000, and the rate schedule (p. 33) publishes
-    # whole-dollar bases ($600 over $13,900) where exact bracket arithmetic gives
-    # $599.50. The known_defects below record the resulting residuals.
+    # The graph's IT-201 (tenforty-spec/forms/NewYorkTax.hs) prices line 39 from
+    # the Tax Table when NYAGI <= $107,650 and TI < $65,000 (IT-201-I p. 12),
+    # so the first three cases match exactly.
     #
     # The three cases with NYAGI > $107,650 stay OTS-only. Their expectations are
     # the rate-schedule formula without the IT-201-I tax computation worksheets
-    # (pp. 34, 36) the return requires. The graph omits those worksheets too, so
-    # on the graph they would pass for the wrong reason.
+    # (pp. 34, 36) the return requires, so they are wrong legacy values and carry
+    # known_failure.
     #
     # NY Single at top of 4% bracket
-    # NY taxable: $8,500, NY tax: $8,500 x 0.04 = $340
-    # Household Credit (FAGI $16,500): $45. Net Tax: $295.
+    # NY taxable: $8,500, NY tax: Tax Table row 8,500-8,550 = $341
+    # Household Credit (FAGI $16,500): $45. Net Tax: $296.
     # Federal taxable: $1,900, Federal tax: $191 (Table row 1,900-1,925)
     TaxScenario(
         source="NY 2024 Tax Brackets (computed)",
@@ -2397,22 +2377,12 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=16500.0,  # NY taxable $8,500 + $8,000 std ded
         expected_federal_tax=191.0,
-        expected_state_tax=296.0,  # OTS $296 (+$1 rounding)
+        expected_state_tax=296.0,  # $341 - $45
         backend="graph",
-        known_defects=(
-            KnownDefect(
-                "state_total_tax",
-                -1.5,
-                -0.5,
-                "Graph line 39 uses the exact formula $340 rather than Tax Table "
-                "row 8,500-8,550 ($341): -$1 (tenforty-tj2.20). The $45 household "
-                "credit is now included; the legacy expected value is unchanged.",
-            ),
-        ),
     ),
     # NY Single in 4.5% bracket
-    # NY taxable: $10,000, NY tax: $340 + $67.50 = $407.50
-    # Household Credit (FAGI $18,000): $45. Net Tax: $362.50.
+    # NY taxable: $10,000, NY tax: Tax Table row 10,000-10,050 = $409
+    # Household Credit (FAGI $18,000): $45. Net Tax: $364.
     # Federal taxable: $3,400, Federal tax: $343 (Table row 3,400-3,450)
     TaxScenario(
         source="NY 2024 Tax Brackets (computed)",
@@ -2422,21 +2392,11 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=18000.0,  # NY taxable $10,000 + $8,000 std ded
         expected_federal_tax=343.0,
-        expected_state_tax=364.0,  # OTS $364 (+$1.50 rounding)
+        expected_state_tax=364.0,  # $409 - $45
         backend="graph",
-        known_defects=(
-            KnownDefect(
-                "state_total_tax",
-                -2.0,
-                -1.0,
-                "Graph line 39 uses the exact formula $407.50 rather than Tax Table "
-                "row 10,000-10,050 ($409): -$1.50 (tenforty-tj2.20). The $45 household "
-                "credit is now included; the legacy expected value is unchanged.",
-            ),
-        ),
     ),
     # NY Single in 5.5% bracket
-    # NY taxable: $50,000, NY tax: $599.50 + $1,985.50 = $2,585
+    # NY taxable: $50,000, NY tax: Tax Table row 50,000-50,050 = $2,587
     # Household Credit (FAGI $58,000): $0.
     # Federal taxable: $43,400, Federal tax: $4,979 (Table row 43,400-43,450)
     TaxScenario(
@@ -2447,19 +2407,8 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=58000.0,  # NY taxable $50,000 + $8,000 std ded
         expected_federal_tax=4979.0,
-        expected_state_tax=2587.0,  # OTS $2587 (+$2 rounding)
+        expected_state_tax=2587.0,  # Tax Table row 50,000-50,050
         backend="graph",
-        known_defects=(
-            KnownDefect(
-                "state_total_tax",
-                -2.5,
-                -1.5,
-                "Graph NY line 39 is the exact bracket formula: base $599.50 at "
-                "$13,900 vs the published rate-schedule base $600 (-$0.50), and no Tax "
-                "Table pricing for TI < $65,000 (row 50,000-50,050 = $2,587; -$1.50). "
-                "Net -$2. No household credit at FAGI $58,000.",
-            ),
-        ),
     ),
     # NY Single in 6% bracket
     # NY taxable: $100,000, NY tax: $4,270.75 + $1,161 = $5,431.75
@@ -2576,6 +2525,9 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         ordinary_dividends=3000.0,
         expected_federal_tax=5425.25,  # QDCG worksheet, line 22 Tax Table row 45,400-45,450
         expected_state_tax=1934.1,
+        # The record keeps cents; PA-40 IN p. 4 rounds line 12 to whole
+        # dollars, so the form's figure lies within 0.50 of it.
+        state_tax_tolerance=0.5,
         expected_federal_agi=63000.0,
         backend="graph",
     ),
@@ -2593,6 +2545,9 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         ordinary_dividends=1000.0,
         expected_federal_tax=10037.0,  # QDCG worksheet, line 22 Tax Table row 67,400-67,450
         expected_state_tax=2548.1,
+        # The record keeps cents; PA-40 IN p. 4 rounds line 12 to whole
+        # dollars, so the form's figure lies within 0.50 of it.
+        state_tax_tolerance=0.5,
         expected_federal_agi=83000.0,
         backend="graph",
     ),
@@ -3052,7 +3007,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=1619.0,  # Tax Table row 15,400-15,450
         expected_state_tax=438.0,
         expected_federal_agi=30000.0,
-        known_defects=(nj_table_gap(0.0175, 29_000, 29_000),),
         backend="graph",
     ),
     # Blind case 2: 60,000 - 1,000 = 59,000; mandatory NJ row 59,000-59,050.
@@ -3067,7 +3021,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=5219.0,  # Tax Table row 45,400-45,450
         expected_state_tax=1769.0,
         expected_federal_agi=60000.0,
-        known_defects=(nj_table_gap(0.05525, 59_000, 59_000),),
         backend="graph",
     ),
     # Blind case 3: 65,000 - 2,000 = 63,000; NJ joint column, row 63,000-63,050.
@@ -3082,7 +3035,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=3835.0,  # Tax Table row 35,800-35,850
         expected_state_tax=1124.0,
         expected_federal_agi=65000.0,
-        known_defects=(nj_table_gap(0.0245, 63_000, 63_000),),
         backend="graph",
     ),
     # Blind case 4: 100,000 - 1,000 = 99,000; NJ HoH column, below table cutoff.
@@ -3097,7 +3049,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=10547.0,  # Tax Table row 78,100-78,150
         expected_state_tax=2696.0,
         expected_federal_agi=100000.0,
-        known_defects=(nj_table_gap(0.05525, 99_000, 99_000),),
         backend="graph",
     ),
     # Blind case 5: 50,000 - 1,000 = 49,000; independently checked 2025 table.
@@ -3112,7 +3063,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
         expected_state_tax=1216.0,
         expected_federal_agi=50000.0,
-        known_defects=(nj_table_gap(0.05525, 49_000, 49_000),),
         backend="graph",
     ),
     # Blind case 6: TI 40,570; schedule 2,075.275 -> 2,075 (table agrees).
@@ -4341,15 +4291,16 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         backend="graph",
     ),
     # ========== MICHIGAN SCENARIOS ==========
-    # MI 2024: Flat 4.25% rate, Personal exemption $5,600
-    # MI 2025: Flat 4.25% rate, Personal exemption $5,800
-    # No standard deduction for most taxpayers (only age-based for 67+)
-    # MI tax = (Federal AGI - exemptions) * 0.0425
-    # These use graph backend with exemptions set to 0 (not auto-computed).
+    # Flat 4.25% on federal AGI less the MI-1040 line 9a exemptions: $5,600
+    # (2024) or $5,800 (2025) each for the filer and a joint-return spouse
+    # (MI-1040 book page 10, Line 9a). No standard deduction below age 67.
+    # Line 17 is whole dollars (book page 5, "Completing Michigan Forms":
+    # "Round down amounts of 49 cents or less. Round up amounts of 50 cents or
+    # more.").
     #
-    # MI 2024 Single, $50,000 W2 only, no exemptions
-    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $50,000
-    # MI tax: $50,000 x 0.0425 = $2,125.00
+    # MI 2024 Single, $50,000 W2 only
+    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $44,400
+    # MI tax: ($50,000 - $5,600) x 0.0425 = $1,887.00 (line 9a, book p.10)
     # Federal taxable: $35,400, Federal tax: $4,016
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4359,13 +4310,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=4019.0,  # Tax Table row 35,400-35,450
-        expected_state_tax=2125.0,
+        expected_state_tax=1887.0,
         expected_federal_agi=50000.0,
         backend="graph",
     ),
-    # MI 2024 Single, $100,000 W2 only, no exemptions
-    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $100,000
-    # MI tax: $100,000 x 0.0425 = $4,250.00
+    # MI 2024 Single, $100,000 W2 only
+    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $94,400
+    # MI tax: ($100,000 - $5,600) x 0.0425 = $4,012.00 (line 9a, book p.10)
     # Federal taxable: $85,400, Federal tax: $13,841
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4375,13 +4326,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=100000.0,
         expected_federal_tax=13847.0,  # Tax Table row 85,400-85,450
-        expected_state_tax=4250.0,
+        expected_state_tax=4012.0,
         expected_federal_agi=100000.0,
         backend="graph",
     ),
-    # MI 2024 Single, $75,000 W2 + $5,000 interest, no exemptions
-    # Federal AGI: $80,000, MI AGI: $80,000, MI taxable: $80,000
-    # MI tax: $80,000 x 0.0425 = $3,400.00
+    # MI 2024 Single, $75,000 W2 + $5,000 interest
+    # Federal AGI: $80,000, MI AGI: $80,000, MI taxable: $74,400
+    # MI tax: ($80,000 - $5,600) x 0.0425 = $3,162.00 (line 9a, book p.10)
     # Federal taxable: $65,400, Federal tax: $9,441
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4392,13 +4343,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         w2_income=75000.0,
         taxable_interest=5000.0,
         expected_federal_tax=9447.0,  # Tax Table row 65,400-65,450
-        expected_state_tax=3400.0,
+        expected_state_tax=3162.0,
         expected_federal_agi=80000.0,
         backend="graph",
     ),
-    # MI 2024 MFJ, $120,000 W2 only, no exemptions
-    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $120,000
-    # MI tax: $120,000 x 0.0425 = $5,100.00
+    # MI 2024 MFJ, $120,000 W2 only
+    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $108,800
+    # MI tax: ($120,000 - 2 x $5,600) x 0.0425 = $4,624.00 (line 9a, book p.10)
     # Federal taxable: $90,800, Federal tax: $10,432
     TaxScenario(
         source="MI 2024 Tax Brackets (computed)",
@@ -4408,13 +4359,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Married/Joint",
         w2_income=120000.0,
         expected_federal_tax=10435.0,  # Tax Table row 90,800-90,850
-        expected_state_tax=5100.0,
+        expected_state_tax=4624.0,
         expected_federal_agi=120000.0,
         backend="graph",
     ),
-    # MI 2025 Single, $50,000 W2 only, no exemptions
-    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $50,000
-    # MI tax: $50,000 x 0.0425 = $2,125.00
+    # MI 2025 Single, $50,000 W2 only
+    # Federal AGI: $50,000, MI AGI: $50,000, MI taxable: $44,200
+    # MI tax: ($50,000 - $5,800) x 0.0425 = $1,878.50 -> $1,879 (book p.5)
     # Federal taxable: $35,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $1,192.50 (10% on $11,925) + $2,769.00 (12% on $23,075) = $3,961.50
     TaxScenario(
@@ -4425,13 +4376,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
-        expected_state_tax=2125.0,
+        expected_state_tax=1879.0,
         expected_federal_agi=50000.0,
         backend="graph",
     ),
-    # MI 2025 MFJ, $120,000 W2 only, no exemptions
-    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $120,000
-    # MI tax: $120,000 x 0.0425 = $5,100.00
+    # MI 2025 MFJ, $120,000 W2 only
+    # Federal AGI: $120,000, MI AGI: $120,000, MI taxable: $108,400
+    # MI tax: ($120,000 - 2 x $5,800) x 0.0425 = $4,607.00 (line 9a, book p.10)
     # Federal taxable: $90,000 (AGI - $30,000 std ded)
     # Federal tax (2025 MFJ): $23,850 x 0.10 + $66,150 x 0.12 = $2,385 + $7,938 = $10,323
     TaxScenario(
@@ -4442,13 +4393,13 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Married/Joint",
         w2_income=120000.0,
         expected_federal_tax=10146.0,  # Tax Table row 88,500-88,550
-        expected_state_tax=5100.0,
+        expected_state_tax=4607.0,
         expected_federal_agi=120000.0,
         backend="graph",
     ),
-    # MI 2025 Single, $100,000 W2 only, no exemptions
-    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $100,000
-    # MI tax: $100,000 x 0.0425 = $4,250.00
+    # MI 2025 Single, $100,000 W2 only
+    # Federal AGI: $100,000, MI AGI: $100,000, MI taxable: $94,200
+    # MI tax: ($100,000 - $5,800) x 0.0425 = $4,003.50 -> $4,004 (book p.5)
     # Federal taxable: $85,000 (AGI - $15,000 std ded)
     # Federal tax (2025): $11,925 x 0.10 + $36,550 x 0.12 + $36,525 x 0.22
     #   = $1,192.50 + $4,386 + $8,035.50 = $13,614
@@ -4460,7 +4411,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=100000.0,
         expected_federal_tax=13455.0,  # Tax Table row 84,250-84,300
-        expected_state_tax=4250.0,
+        expected_state_tax=4004.0,
         expected_federal_agi=100000.0,
         backend="graph",
     ),

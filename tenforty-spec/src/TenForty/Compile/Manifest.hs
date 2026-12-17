@@ -46,7 +46,7 @@ formEntry form =
       "rejections" .= [rejectionEntry r | DeclaredRejection r <- obligations],
       "invariants" .= [invariantEntry r | DeclaredInvariant r <- obligations],
       "planning" .= [planningEntry p | DeclaredPlanning p <- obligations],
-      "conventions" .= [object ["id" .= ident, "input" .= field, "equals" .= value, "message" .= message] | ReportedConvention ident field value message <- obligations],
+      "conventions" .= [object ["id" .= ident, "input" .= field, "equals" .= value, "unless_supplied" .= facts, "message" .= message] | ReportedConvention ident field value facts message <- obligations],
       "ignored_by_law" .= [ignoredEntry i | DeclaredIgnored i <- obligations],
       "unavailable_statuses" .= [object ["status" .= statusLabel status, "id" .= ident, "message" .= reason] | UnavailableStatus status ident reason <- obligations],
       "outputs" .= [object ["field" .= field, "node" .= node lid] | PublicOutput field lid <- obligations]
@@ -73,8 +73,14 @@ formEntry form =
             StateFact field ->
               ["kind" .= ("state" :: Text), "field" .= field]
                 ++ ["nonnegative_public_amount" .= True | NonnegativePublicAmount field `elem` obligations]
+                ++ ["presence_node" .= node lid | FactPresence target lid <- obligations, target == field]
                 ++ [ "required_when" .= conditions
-                   | let conditions = [object ["id" .= ident, "concepts" .= cs, "unless_standard" .= unlessStandard, "description" .= message] | RequiredWhen target ident cs unlessStandard message <- obligations, target == field],
+                   | let conditions =
+                           [object ["id" .= ident, "concepts" .= cs, "unless_standard" .= unlessStandard, "description" .= message] | RequiredWhen target ident cs unlessStandard message <- obligations, target == field]
+                             ++ [ object ["id" .= ident, "concepts" .= ([] :: [Text]), "unless_standard" .= False, "statuses" .= map statusLabel statuses, "line" .= node lid, "description" .= message]
+                                | RequiredWhenLine target ident statuses lid message <- obligations,
+                                  target == field
+                                ],
                      not (null conditions)
                    ]
             RawFact -> ["kind" .= ("raw" :: Text)]

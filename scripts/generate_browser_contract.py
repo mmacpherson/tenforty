@@ -322,26 +322,20 @@ PARITY_CASES = [
         },
     },
     {
-        "id": "new-york-business-2025",
+        "id": "new-york-recapture-2025",
         "year": 2025,
         "jurisdiction": "NY",
-        "filing_status": "head_of_household",
+        "filing_status": "single",
         "inputs": {
-            "w2_income": 120000,
-            "self_employment_income": 30000,
-            "rental_income": 10000,
-            "itemized_deductions": 25000,
+            "w2_income": 400000,
         },
+        # Official-value case NY-2025-N5 (independent derivation,
+        # docs/validation/derivations/ny-2024-2025-line39-worksheets.md): IT-201
+        # lines 38 and 46, priced on Tax computation worksheet 8.
         "expected": {
-            "federal_adjusted_gross_income": 157880.5675,
-            "federal_taxable_income": 127304.454,
-            "federal_qbi_deduction": 5576.1135,
-            "federal_se_tax": 4238.865,
-            "federal_total_tax": 25899.93396,
-            "state_adjusted_gross_income": 157880.5675,
-            "state_taxable_income": 132880.5675,
-            "state_total_tax": 7185.95905,
-            "total_tax": 33085.89301,
+            "state_adjusted_gross_income": 400000,
+            "state_taxable_income": 392000,
+            "state_total_tax": 26852,
         },
     },
     {
@@ -376,14 +370,35 @@ PARITY_CASES = [
             "ordinary_dividends": 5000,
             "qualified_dividends": 2000,
         },
+        # PA-40 line 12: 188,000 x 3.07% = 5,771.60, shown in whole dollars,
+        # 50 cents and over up (PA-40 IN p. 4).
         "expected": {
             "federal_adjusted_gross_income": 188000,
             "federal_taxable_income": 156500,
             "federal_total_tax": 24118,
             "state_adjusted_gross_income": 188000,
             "state_taxable_income": 188000,
-            "state_total_tax": 5771.6,
-            "total_tax": 29889.6,
+            "state_total_tax": 5772,
+            "total_tax": 29890,
+        },
+    },
+    {
+        "id": "pennsylvania-official-s8-2025",
+        "year": 2025,
+        "jurisdiction": "PA",
+        "filing_status": "single",
+        "inputs": {
+            "w2_income": 60000,
+            "taxable_interest": 3000,
+            "ordinary_dividends": 2000,
+        },
+        # Official-value case PA-2025-s8 (independent derivation,
+        # docs/validation/derivations/pa-2024-2025.md): PA-40 lines 9, 11 and
+        # 12; 65,000 x 3.07% = 1,995.50, rounded half up (PA-40 IN p. 4).
+        "expected": {
+            "state_adjusted_gross_income": 65000,
+            "state_taxable_income": 65000,
+            "state_total_tax": 1996,
         },
     },
     {
@@ -623,6 +638,18 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
                             if fields[concept][0] in INPUTS
                         ],
                     }
+                    | (
+                        {
+                            "node": condition["line"],
+                            "statuses": [
+                                browser
+                                for browser, status in BROWSER_STATUSES.items()
+                                if status.value in condition["statuses"]
+                            ],
+                        }
+                        if "line" in condition
+                        else {}
+                    )
                     for fact in declared["facts"]
                     for condition in fact.get("required_when", ())
                 ]
@@ -830,14 +857,14 @@ def build_contract() -> dict[str, object]:
         },
         "jurisdictions": _jurisdictions(years),
         "scope": {
-            "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL and OR, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
+            "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL, IN, ME, NC, OR and PA, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
             "tracking": "tenforty-s48h",
         },
         "state_slopes": _state_slopes(),
         "limitations": [
             {
                 "id": "validated-jurisdictions",
-                "summary": "Only federal-only returns and the states validated in both years (IL, OR and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
+                "summary": "Only federal-only returns and the states validated in both years (IL, IN, ME, NC, OR, PA and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
                 "tracking": "tenforty-s48h",
             },
             *_state_slope_limitations(),

@@ -293,10 +293,10 @@ def test_only_michigan_is_refused_whole():
 
 
 @pytest.mark.parametrize("year", MI_YEARS)
-@pytest.mark.parametrize("backend", ["ots", "auto", None])
+@pytest.mark.parametrize("backend", ["ots", None])
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
 def test_ots_michigan_is_refused(year, backend, on_error):
-    """Default, OTS and auto refuse MI under every on_error, naming the reason."""
+    """OTS and the OTS default refuse MI under every on_error, naming the reason."""
     choice = {} if backend is None else {"backend": backend}
     with pytest.raises(UnsupportedReturnError) as refusal:
         tenforty.evaluate_return(
@@ -304,12 +304,12 @@ def test_ots_michigan_is_refused(year, backend, on_error):
         )
     message = str(refusal.value)
     assert "OTS Michigan applies no personal exemption" in message
-    assert "tenforty-s48h.45" in message
-    assert "not yet validated" in message
+    assert "tenforty-r91.10" in message
+    assert "backend='graph'" in message
 
 
 @pytest.mark.parametrize("year", MI_YEARS)
-@pytest.mark.parametrize("backend", ["ots", "auto"])
+@pytest.mark.parametrize("backend", ["ots"])
 def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
     """One MI row refuses the batch before any row runs."""
     with pytest.raises(UnsupportedReturnError, match="OTS refuses the MI"):
@@ -324,13 +324,10 @@ def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("year", MI_YEARS)
-def test_graph_michigan_needs_the_opt_in(year):
-    """Graph MI is not validated either: refused unless allow_unvalidated=True."""
-    with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
-        tenforty.evaluate_return(year=year, state="MI", backend="graph", **SINGLE)
-    result = tenforty.evaluate_return(
-        year=year, state="MI", backend="graph", allow_unvalidated=True, **SINGLE
-    )
+@pytest.mark.parametrize("backend", ["graph", "auto"])
+def test_graph_computes_michigan_without_the_opt_in(year, backend):
+    """Graph MI is in scope, so graph and auto compute it."""
+    result = tenforty.evaluate_return(year=year, state="MI", backend=backend, **SINGLE)
     assert result.state_total_tax > 0
 
 

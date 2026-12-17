@@ -32,6 +32,12 @@ class ME(StateFacts):
     itemized_deductions: float | None = None
 
 
+class MI(StateFacts):
+    """Facts for MI returns."""
+
+    subtractions: float | None = None
+
+
 class MS(StateFacts):
     """Facts for MS returns."""
 
@@ -44,3 +50,41 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class NJ(StateFacts):
+    """Facts for NJ returns."""
+
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    medical_expense_deduction: float | None = None
+    property_tax_deduction: float | None = None
+
+
+class NY(StateFacts):
+    """Facts for NY returns."""
+
+    taxable_exempt_interest: float | None = None
+    public_employee_414h_contributions: float | None = None
+    taxable_other_income: float | None = None
+    itemized_deductions: float | None = None
+    spouse_federal_agi: float | None = None
+    spouse_dependents: int | None = None
+
+
+class OH(StateFacts):
+    """Facts for OH returns."""
+
+    other_business_income: float | None = None
+    spouses_both_have_qualifying_income: bool | None = None
+
+
+class PA(StateFacts):
+    """Facts for PA returns."""
+
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    spouse_eligibility_income: float | None = None
+    separated_from_spouse: bool | None = None
