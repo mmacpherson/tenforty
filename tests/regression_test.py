@@ -10,7 +10,7 @@ Also includes range-based sanity checks and monotonicity tests.
 import pytest
 
 from tenforty import evaluate_return
-from tenforty.state_facts import MS, OH
+from tenforty.state_facts import MS, OH, VA
 
 from .fixtures.scenarios import (
     REGRESSION_SCENARIOS,
@@ -880,6 +880,7 @@ VA_SCENARIOS = [
         "state": "VA",
         "filing_status": "Married/Joint",
         "w2_income": 200000,
+        "state_facts": VA(spouse_virginia_adjusted_gross_income=0),
         "expected_federal_min": 27000,
         "expected_federal_max": 29000,
         "expected_state_min": 9500,

@@ -29,9 +29,25 @@ _CONDITIONAL_FACT_CONCEPTS = {
 _LINE_CONDITIONAL_FACTS = frozenset({"state.spouse_eligibility_income"})
 
 
+def _validate_line_conventions(form: dict) -> None:
+    for convention in form.get("line_conventions", ()):
+        if (
+            set(convention)
+            != {"id", "input", "node", "eitc_undetermined_only", "message"}
+            or not all(
+                isinstance(convention[key], str) and convention[key].strip()
+                for key in ("id", "node", "message")
+            )
+            or not isinstance(convention["input"], str)
+            or type(convention["eitc_undetermined_only"]) is not bool
+        ):
+            raise ValueError("invalid line-conditional assumption")
+
+
 def _validate_conditional_facts(manifest: dict) -> None:
     concepts = {concept["id"] for concept in manifest["concepts"]}
     for form in manifest["forms"]:
+        _validate_line_conventions(form)
         for fact in form["facts"]:
             if "nonnegative_public_amount" in fact and (
                 type(fact["nonnegative_public_amount"]) is not bool

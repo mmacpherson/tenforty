@@ -813,23 +813,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_total_tax": "L32_or_total_tax",
         },
     ),
-    OTSState.VA: StateGraphConfig(
-        # VA Form 760 imports federal AGI and applies additions/subtractions.
-        # The spec derives $930 taxpayer / $1,860 joint exemptions. Federal
-        # HoH/QW use VA Single. dependent_exemptions is TOTAL dollars including
-        # the personal/spouse base, not additional dollars. A below-base total
-        # receives the base; age/blind exemptions remain a separate raw graph input.
-        natural_to_node={
-            "itemized_deductions": "va_760_L9_itemized",
-            "dependent_exemptions": "va_760_L10_personal_exemptions",
-        },
-        outputs={
-            "state_adjusted_gross_income": "L8_va_agi",
-            "state_taxable_income": "L13_va_taxable_income",
-            "state_tax_bracket": "L13BracketRate_va_bracket_rate",
-            "state_total_tax": "L18_total_tax",
-        },
-    ),
     OTSState.VT: StateGraphConfig(
         # VT Form IN-111 imports federal AGI and applies additions/subtractions.
         # Itemized deductions are accepted as dollar-amount input.

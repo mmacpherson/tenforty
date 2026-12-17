@@ -42,6 +42,7 @@ def _assumption_ids(state: str) -> set[str]:
         form = jurisdiction_form(year.value, state)
         if form is not None:
             ids |= {convention["id"] for convention in form.get("conventions", ())}
+            ids |= {convention["id"] for convention in form.get("line_conventions", ())}
     return ids
 
 

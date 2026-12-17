@@ -394,15 +394,18 @@ def test_the_batch_reports_each_row_as_its_facts_determine():
 @skip_if_graph_unavailable
 @pytest.mark.parametrize("year", YEARS)
 def test_the_states_needing_the_facts_are_exactly_those_reading_the_credit(year):
-    """STATES_READING_FEDERAL_EIC is every state form that depends on the EIC.
+    """Every state form that depends on the EIC needs the facts or reports them.
 
-    And no federal output but the credit itself does, so total tax never needs
-    the facts.
+    STATES_READING_FEDERAL_EIC refuse a return without the facts; the states in
+    STATES_REPORTING_UNDETERMINED_EIC read it for an optional credit and report
+    the undetermined credit as an assumption instead. No federal output but the
+    credit itself depends on it, so total tax never needs the facts.
     """
     from tenforty.backends.graph import (
         EIC_OUTPUT_NODE,
         FEDERAL_OUTPUT_NODES,
         STATES_READING_FEDERAL_EIC,
+        STATES_REPORTING_UNDETERMINED_EIC,
         nodes_depending_on,
     )
     from tenforty.mappings import STATE_FORM_NAMES
@@ -414,7 +417,8 @@ def test_the_states_needing_the_facts_are_exactly_those_reading_the_credit(year)
         if any(name.startswith(f"{form}_") for name in dependents)
     }
 
-    assert reading == STATES_READING_FEDERAL_EIC
+    assert not STATES_READING_FEDERAL_EIC & STATES_REPORTING_UNDETERMINED_EIC
+    assert reading == STATES_READING_FEDERAL_EIC | STATES_REPORTING_UNDETERMINED_EIC
     assert dependents & set(FEDERAL_OUTPUT_NODES) == {"us_schedule_eic_EITC"}
 
 

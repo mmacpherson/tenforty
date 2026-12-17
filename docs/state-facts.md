@@ -67,6 +67,12 @@ gives `()`.
 | `NY` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on IT-201 line 20; 0 allowed; at most `tax_exempt_interest` | Not taken |
 | `NY` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the New York-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest is subtracted on IT-201 line 31 | Not taken; `schedule_1_income` is taxed in full |
 | `NY` | `public_employee_414h_contributions` | All statuses, 2024–2025 | Optional, nonnegative; W-2 414(h) contributions added on IT-201 line 21. Absent on a return with wages: 0, reported as `ny.it201.line_21.no_414h_contributions` | Not taken; line 21 is 0, reported the same way |
+| `VA` | `spouse_virginia_adjusted_gross_income` | Married/Joint, 2024–2025 | **Required**; signed whole dollars, 0 valid; the graph computes the Spouse Tax Adjustment | Not taken (OTS never computes line 17) |
+| `VA` | `filer_born_on_or_before_january_1_1939`, `spouse_born_on_or_before_january_1_1939` | Filer: all statuses; spouse: Married/Joint and Married/Sep; 2024–2025 | Optional; absent means born later, reported where income reduced the age deduction | Not taken |
+| `VA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Virginia-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest is subtracted on Form 760 lines 5 and 6 | Not taken; `schedule_1_income` is taxed in full |
+| `VA` | `taxable_social_security` | All statuses, 2024–2025 | Optional; the Social Security part of the exempt rest (line 5), which also lowers the age-deduction income test; absent, 0, reported where it matters | Not taken |
+| `VA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, Schedule ADJ line 1; 0 allowed; at most `tax_exempt_interest` | Not taken |
+| `VA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Virginia Schedule A line 19; see below | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 | `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
 
@@ -157,11 +163,39 @@ are archived in
 [the MS derivation](validation/derivations/ms-2024-2025-exemptions-rounding.md).
 
 
+## Virginia Spouse Tax Adjustment and age deduction
+
+The Virginia page, [docs/states/VA.md](states/VA.md), lists every Virginia
+fact, assumption, refusal and decision.
+
+`spouse_virginia_adjusted_gross_income` is the spouse's VAGI on a Virginia
+joint return: the amount Form 760 asks for in the line 17 box, from the
+separate-VAGI worksheet (line 19, spouse column). It includes the spouse's
+share of income, additions and subtractions, among them the spouse's age
+deduction. The filer's VAGI is line 9 less it. The graph runs the Spouse Tax
+Adjustment Worksheet (2024 and 2025 instructions p. 12): each spouse's VAGI less
+$930 and $800 per age box, the $259 shortcut, otherwise the rate-schedule tax of
+the two parts in whole dollars, capped at $259. Explicit `0` is a one-earner
+couple, which gets no adjustment. `None` refuses graph and auto joint returns:
+`w2_income` is a household total and cannot show the split. Derivatives and
+solves of a VA joint state or total tax refuse household income axes, since
+the fixed spouse VAGI does not say whose hypothetical income it is.
+
+The age deduction uses `filer_65_or_older` and `spouse_65_or_older`, which
+match Virginia's birth-date test (born on or before January 1, 1960 for 2024,
+1961 for 2025). It is income-based unless the person was born on or before
+January 1, 1939, which the two optional `..._born_on_or_before_january_1_1939`
+facts state; absent means born later, reported where income reduced the
+deduction. AFAGI is federal AGI less `taxable_social_security`; conformity
+adjustments are not carried. Married filing separately with an age box is
+refused unless that person was born on or before January 1, 1939, because the
+income test uses both spouses' AFAGI; the error says what to pass instead.
+
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
 through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`,
-`state_facts.ME(...)`, or `state_facts.NY(...)`. A nonzero `itemized_deductions`, either amount in
+`state_facts.ME(...)`, `state_facts.NY(...)`, or `state_facts.VA(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
 zero baseline. `available()` reports the criterion under `required_when`.
@@ -173,6 +207,7 @@ A missing fact refuses the whole batch and identifies the expanded row.
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
 | ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
+| VA | Schedule A line 19 | Used exactly when Form 1040 actually itemized, even below the Virginia standard deduction (Form 760 instructions p. 11). |
 
 New Jersey has no itemized deduction. Its own two deductions are separate
 facts: `state_facts.NJ(property_tax_deduction=...)` is NJ-1040 line 41 (the
@@ -188,7 +223,7 @@ expenses over 2% of NJ gross income passes `medical_expense_deduction`. Line 41
 above $15,000, the Worksheet H limit, is refused; the $7,500 limit for spouses
 filing separately who share a main home is not checked.
 
-For MD and ME, forcing federal `"Standard"` waives the input requirement.
+For MD, ME and VA, forcing federal `"Standard"` waives the input requirement.
 `"Auto"` still requires the prepared amount when expenses are present. NC
 married-filing-separately graph returns are unavailable until the inputs can
 represent the spouse's NC election and federal standard eligibility

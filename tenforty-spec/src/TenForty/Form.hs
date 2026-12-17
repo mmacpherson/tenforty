@@ -329,6 +329,8 @@ checkObligations form =
             not (duplicate cs),
             hasContent message
           ]
+      ReportedWhenLine ident _ lid _ message ->
+        complain "Invalid line-conditional assumption" [hasContent ident, hasContent message, Map.member lid (formLineMap form)]
       RequiredWhenLine field ident statuses lid message ->
         complain
           "Invalid line-conditional fact requirement"

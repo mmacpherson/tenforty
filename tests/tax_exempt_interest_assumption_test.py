@@ -98,6 +98,30 @@ def test_pennsylvania_taxable_exempt_interest_fact_suppresses_the_record(
     assert (record is not None) == reported
 
 
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_virginia_taxable_exempt_interest_fact_suppresses_the_record(year):
+    """Virginia adds other states' bond interest itself (Schedule ADJ line 1)."""
+    row = state_facts.FactRow(year, "VA", "Single", "graph")
+    for supplied, reported in (
+        ({}, True),
+        ({"taxable_exempt_interest": 0}, False),
+        ({"taxable_exempt_interest": 800}, False),
+    ):
+        record = state_facts.state_tax_exempt_interest_assumption(
+            row, supplied, {"tax_exempt_interest": 5_000.0}
+        )
+        assert (record is not None) == reported
+    result = tenforty.evaluate_return(
+        year=year,
+        state="VA",
+        w2_income=60_000,
+        tax_exempt_interest=5_000,
+        state_facts=state_facts.VA(taxable_exempt_interest=800),
+        backend="graph",
+    )
+    assert RECORD not in _ids(result)
+
+
 @pytest.mark.parametrize(
     ("supplied", "reported"),
     [

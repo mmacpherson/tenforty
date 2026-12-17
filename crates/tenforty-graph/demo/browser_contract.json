@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "5c6c553357a57c01375cb7a7a2dd41d47445f7c644ea3f33c452a91c3c91c992",
-        "manifest_sha256": "0929734f395d5575af44e7227022fe81a5a34fa78534551b523d15b686d82f3a"
+        "sha256": "2c2e4b2db228a66400f024a2485eb20df225576640362737da64136355ccba6d",
+        "manifest_sha256": "bcae1cf5a935a993727a712497ac14ecdc7c46c6910e668c0b343de1389a2440"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "999c89150f17c1a6f8532ef222aa8f8b30e7d89ba01a7c22b683d1e3964e084a",
-        "manifest_sha256": "87a74b20d7445246cdbb95bd4c2a60a40782d8f00632ceee372d8dc9549312b3"
+        "sha256": "6e77a1f52e820f6a9d6da08bd6761431fdcce9bd6ee7184c7a991ad025b0b3e0",
+        "manifest_sha256": "adb254332e3989d24425298cc3f6fa7ab5f96815ad35e22c01055bcb18318654"
       }
     }
   },
@@ -2599,23 +2599,19 @@
       "name": "Virginia",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["va_760_L9_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["va_760_L9_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
-          "state_adjusted_gross_income": "va_760_L8_va_agi",
-          "state_taxable_income": "va_760_L13_va_taxable_income",
-          "state_total_tax": "va_760_L18_total_tax"
+          "state_adjusted_gross_income": "va_760_L9_va_agi",
+          "state_taxable_income": "va_760_L15_va_taxable_income",
+          "state_total_tax": "va_760_TaxAfterCredits"
         },
         "2025": {
-          "state_adjusted_gross_income": "va_760_L8_va_agi",
-          "state_taxable_income": "va_760_L13_va_taxable_income",
-          "state_total_tax": "va_760_L18_total_tax"
+          "state_adjusted_gross_income": "va_760_L9_va_agi",
+          "state_taxable_income": "va_760_L15_va_taxable_income",
+          "state_total_tax": "va_760_TaxAfterCredits"
         }
       },
       "unsupported_inputs": {
@@ -2623,17 +2619,96 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "married_joint": {
+            "message": "Virginia returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "VA Married/Joint returns on the graph backend need spouse_virginia_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.VA(spouse_virginia_adjusted_gross_income=<actual whole-dollar amount>). The spouse's Virginia adjusted gross income on a Filing Status 2 (joint) return: the amount entered in the Line 17 box, column 2 of the Spouse Tax Adjustment Worksheet line 1 (separate VAGI worksheet line 19). It includes the spouse's share of income, additions and subtractions, including the spouse's age deduction. The filer's VAGI is line 9 less this amount. Finite signed whole dollars; explicit 0 (a one-earner couple) is supplied, None is missing and refused. The Spouse Tax Adjustment is computed from it, at most $259."
+          }
+        },
+        "2025": {
+          "married_joint": {
+            "message": "Virginia returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "VA Married/Joint returns on the graph backend need spouse_virginia_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.VA(spouse_virginia_adjusted_gross_income=<actual whole-dollar amount>). The spouse's Virginia adjusted gross income on a Filing Status 2 (joint) return: the amount entered in the Line 17 box, column 2 of the Spouse Tax Adjustment Worksheet line 1 (separate VAGI worksheet line 19). It includes the spouse's share of income, additions and subtractions, including the spouse's age deduction. The filer's VAGI is line 9 less this amount. Finite signed whole dollars; explicit 0 (a one-earner couple) is supplied, None is missing and refused. The Spouse Tax Adjustment is computed from it, at most $259."
+          }
+        }
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.VA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.VA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.VA.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.VA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.VA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.VA.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.37", "tenforty-b72.42", "tenforty-nuc6"],
-        "2025": ["tenforty-b72.37", "tenforty-b72.42", "tenforty-nuc6"]
+        "2024": [],
+        "2025": []
+      },
+      "limited_outputs": {
+        "2024": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.VA.spouse_virginia_adjusted_gross_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.VA.spouse_virginia_adjusted_gross_income"
+            ],
+            "state_total_tax": [
+              "state_facts.VA.spouse_virginia_adjusted_gross_income"
+            ]
+          }
+        },
+        "2025": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.VA.spouse_virginia_adjusted_gross_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.VA.spouse_virginia_adjusted_gross_income"
+            ],
+            "state_total_tax": [
+              "state_facts.VA.spouse_virginia_adjusted_gross_income"
+            ]
+          }
+        }
       }
     },
     "VT": {

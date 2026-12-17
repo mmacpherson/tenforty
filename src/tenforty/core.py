@@ -131,6 +131,7 @@ _EFFECTIVE_RE = re.compile(r"you are paying an effective (\d+(\.\d+)?)% tax")
 _DEDUCTION_CHOICE_LINES = {"Itemizing.": 1, "Use standard deduction.": 0}
 _ITEMIZING_FIELD = "Itemizing"
 FEDERAL_ITEMIZES = "federal_itemizes"
+REPORTED_LINES = "reported_lines"
 """Key of evaluate_natural_input_form's internal itemizing flag (not a field)."""
 
 
@@ -1375,6 +1376,7 @@ def recorded_assumptions(
     itemizes: bool | None,
     inputs: Mapping[str, object],
     state_facts: Mapping[str, object],
+    reported_lines: Iterable[str] = (),
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1382,9 +1384,12 @@ def recorded_assumptions(
     nonzero and the engine's Form 1040 itemized. An engine that does not report
     its choice is a defect, not a reason to stay silent. ``inputs`` are the
     return's natural inputs, for conventions that apply only when an amount is
-    present.
+    present. ``reported_lines`` are the ids of the graph's line-conditional
+    assumptions whose line was 1 for this return.
     """
-    records = list(_facts.recorded_assumptions(row, state_facts, inputs))
+    records = list(
+        _facts.recorded_assumptions(row, state_facts, inputs, tuple(reported_lines))
+    )
     pa_joint_classes = _facts.pa_joint_class_assumption(row, inputs)
     if pa_joint_classes is not None:
         records.append(pa_joint_classes)
@@ -1451,12 +1456,14 @@ def _evaluate_with_engine(
                 tax_input.model_dump(exclude={"year", "state"}),
             )
             itemizes = values.pop(FEDERAL_ITEMIZES, None)
+            reported_lines: tuple[str, ...] = ()
             result = InterpretedTaxReturn(**values)
         else:
             from .backends.graph import GraphBackend
 
             result = GraphBackend().evaluate(tax_input, allow_unvalidated=True)
             itemizes = result._federal_itemizes
+            reported_lines = result._reported_lines
         return result.model_copy(
             update={
                 "assumptions": recorded_assumptions(
@@ -1466,6 +1473,7 @@ def _evaluate_with_engine(
                     itemizes,
                     tax_input.model_dump(),
                     tax_input._state_facts,
+                    reported_lines,
                 )
             }
         )
@@ -2011,6 +2019,7 @@ def evaluate_returns(
                                 output[FEDERAL_ITEMIZES],
                                 params,
                                 facts,
+                                output.get(REPORTED_LINES, ()),
                             )
                         ]
                     }
@@ -2250,7 +2259,10 @@ def _graph_batch_outputs(
             allow_unvalidated=True,
         )
         return [
-            {field: batch[field][i] for field in (*_OUTPUT_COLUMNS, FEDERAL_ITEMIZES)}
+            {
+                field: batch[field][i]
+                for field in (*_OUTPUT_COLUMNS, FEDERAL_ITEMIZES, REPORTED_LINES)
+            }
             for i in range(len(rows))
         ]
     except (UnsupportedReturnError, BackendUnavailableError):

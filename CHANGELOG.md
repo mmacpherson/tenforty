@@ -128,6 +128,34 @@
 - `filer_65_or_older` or `spouse_65_or_older` requires
   `state_facts.MI(subtractions=...)`, the MI-1040 line 13 total.
 
+### Changed (Virginia)
+
+- Virginia 2024–2025 uses the graph backend under `auto`. The Form 760 graph
+  now follows the official lines: whole-dollar rate-schedule tax, the age
+  deduction (income-based, or $12,000 flat with
+  `state_facts.VA(filer_born_on_or_before_january_1_1939=True)` and its spouse
+  counterpart), $800 age exemptions, $930 per `num_dependents`, the federal
+  itemizing election, and the Spouse Tax Adjustment.
+- **Virginia joint returns on graph require**
+  `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`, with no default;
+  pass `0` for a one-earner couple. Under `auto` a VA Married/Joint call
+  without it now raises. OTS never computes the adjustment.
+- Itemizing signals on Virginia require `state_facts.VA(itemized_deductions=...)`
+  (Virginia Schedule A line 19) unless the federal election is `Standard`.
+  Virginia married filing separately with a 65-or-older box is refused unless
+  that person was born on or before January 1, 1939: the income-based age
+  deduction needs both spouses' income.
+- Virginia `state_total_tax` is Form 760 line 18 less the nonrefundable line 23
+  credit: the Credit for Low-Income Individuals or, for 2024, the
+  nonrefundable earned income credit, whichever option is worth more. A
+  refundable Virginia earned income credit is reported, not subtracted.
+- A nonzero `schedule_1_income` requires
+  `state_facts.VA(taxable_other_income=...)`, and a nonzero
+  `tax_exempt_interest` requires `state_facts.VA(taxable_exempt_interest=...)`;
+  optional `taxable_social_security` feeds line 5 and the age-deduction income
+  test. [docs/states/VA.md](docs/states/VA.md) lists every Virginia fact,
+  assumption and refusal.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

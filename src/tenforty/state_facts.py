@@ -1006,6 +1006,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
+    "VA": "taxable_exempt_interest",
 }
 """State code to the state fact that supplies its tax-exempt interest addition."""
 _TAX_EXEMPT_INTEREST_TEXT = (
@@ -1081,6 +1082,14 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     path, "baseline", path, "Zero when absent: no such amount."
                 )
             )
+        absences = {policy["absence"] for policy in fact["policies"]}
+        if not fact.get("required_when") and absences <= {
+            "baseline",
+            "silent_baseline",
+        }:
+            decisions.append(
+                DefaultDecision(path, "baseline", path, fact["description"])
+            )
         for policy in fact["policies"]:
             absence = policy["absence"]
             if absence == "required":
@@ -1101,6 +1110,15 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
 
 DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
     *_generated_default_decisions(),
+    DefaultDecision(
+        "state_facts.VA.taxable_social_security",
+        "baseline",
+        "state_facts.VA.taxable_social_security",
+        "0 when absent: none of the exempt schedule_1_income is Social Security. "
+        "Reported as va.age_deduction.no_social_security_in_exempt_income where "
+        "it can lower an income-tested age deduction (review decision, "
+        "2026-12-16).",
+    ),
     DefaultDecision(
         "filer_65_or_older",
         "baseline",
@@ -1572,12 +1590,26 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
             )
 
 
+def _eitc_determined(inputs: Mapping[str, object]) -> bool:
+    eligible = inputs.get("eitc_eligible")
+    return eligible is False or (
+        eligible is True and inputs.get("num_eitc_children") is not None
+    )
+
+
 def recorded_assumptions(
     row: FactRow,
     supplied: Mapping[str, object],
     inputs: Mapping[str, object] | None = None,
+    reported_lines: tuple[str, ...] = (),
 ) -> tuple[Assumption, ...]:
-    """Return the conventions and declared reported baselines used by this row."""
+    """Return the conventions and declared reported baselines used by this row.
+
+    ``reported_lines`` holds the ids of the form's line-conditional
+    assumptions whose line was 1; one marked ``eitc_undetermined_only`` is
+    reported only while the inputs leave the federal earned income credit
+    undetermined.
+    """
     records = [
         convention.record()
         for convention in _CONVENTIONS
@@ -1604,6 +1636,20 @@ def recorded_assumptions(
                         text=convention["message"],
                     )
                 )
+        for convention in form.get("line_conventions", ()):
+            if convention["id"] not in reported_lines or (
+                convention["eitc_undetermined_only"] and _eitc_determined(inputs or {})
+            ):
+                continue
+            records.append(
+                Assumption(
+                    id=convention["id"],
+                    state=row.state,
+                    input_path=convention["input"] or None,
+                    value=None,
+                    text=convention["message"],
+                )
+            )
         for fact in form["facts"]:
             if fact["kind"] != "state" or supplied.get(fact["field"]) is not None:
                 continue

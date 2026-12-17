@@ -25,6 +25,7 @@ from tenforty import (
 from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import STATE_TO_FORM, OTSState
 from tenforty.ots_state_gaps import ITEMIZING_INPUTS, OTS_STATE_INPUT_GAPS
+from tests.fixtures.required_facts import credit_neutral_facts
 
 pytestmark = [
     pytest.mark.requires_ots,
@@ -55,6 +56,26 @@ ZERO = {
     "filer_65_or_older": False,
     "spouse_65_or_older": False,
     "federal_itemized": FederalItemized(regular_tax=0.0, amt=0.0),
+}
+
+# Form 760 line 18 (no line 23 credit applies) for the VA gap inputs on the
+# graph, worked by hand from the 2024 and 2025 Form 760 instructions (pp. 8-13
+# and the p. 35 rate schedule). Independent derivation; review-va, 2026-12-16.
+# filer_65_or_older, Single $60,000: age deduction 12,000 - (60,000 - 50,000)
+#   = 2,000; L9 58,000; L12 930 + 800; L15 47,770 (2024) / 47,520 (2025);
+#   tax 720 + 5.75% of the excess over 17,000 = 2,489.275 / 2,474.90.
+# spouse_65_or_older, joint $100,000, spouse VAGI 0: joint AFAGI exceeds 75,000
+#   by 25,000, so no age deduction; L12 1,860 + 800; L15 80,340 / 79,840;
+#   tax 4,362.05 / 4,333.30; no Spouse Tax Adjustment (spouse VAGI 0).
+# num_dependents=2, Single $60,000: L12 3 x 930; L15 48,710 / 48,460;
+#   tax 2,543.325 / 2,528.95.
+VA_GRAPH_GAP_TAX = {
+    ("filer_65_or_older", 2024): 2_489,
+    ("filer_65_or_older", 2025): 2_475,
+    ("spouse_65_or_older", 2024): 4_362,
+    ("spouse_65_or_older", 2025): 4_333,
+    ("num_dependents", 2024): 2_543,
+    ("num_dependents", 2025): 2_529,
 }
 
 # Independent derivation from the 2024 and 2025 Form 1 instructions (same
@@ -138,6 +159,20 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
     input instead (MA 2024-2025, tenforty-b72.40).
     """
     choice = {} if backend is None else {"backend": backend}
+    graph_auto = backend == "auto" and year in (2024, 2025)
+    if graph_auto and gap.form_id == "VA_760" and gap.name not in ITEMIZING_INPUTS:
+        # VA 2024-2025 auto routes to the graph, which computes the age boxes
+        # and dependents (tests/va_760_test.py) instead of refusing them.
+        inputs = _with(gap, NONZERO[gap.name])
+        result = tenforty.evaluate_return(
+            year=year,
+            state=_state(gap),
+            state_facts=credit_neutral_facts(_state(gap), inputs["filing_status"]),
+            **inputs,
+            **choice,
+        )
+        assert result.state_total_tax == VA_GRAPH_GAP_TAX[gap.name, year]
+        return
     if (
         backend == "auto"
         and gap.form_id == "MA_1"
@@ -152,8 +187,9 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
-    if backend == "auto" and gap.form_id == "NC_D400" and year in (2024, 2025):
-        assert refusal.value.identifier == "state_facts.NC.itemized_deductions"
+    if graph_auto and gap.form_id in ("NC_D400", "VA_760"):
+        state = _state(gap)
+        assert refusal.value.identifier == f"state_facts.{state}.itemized_deductions"
         assert refusal.value.details["input"] == gap.name
         return
     message = str(refusal.value)

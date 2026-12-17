@@ -730,6 +730,35 @@ def _va_ots_tax_below_threshold(case: dict) -> DeltaModel:
     return {"state_total_tax": DeltaRange.exact(-ots_tax)}
 
 
+VA_POVERTY_GUIDELINE_ONE = {2024: 15_060.0, 2025: 15_650.0}
+
+
+def _va_low_income_credit_representation(case: dict) -> DeltaModel:
+    """Model the graph's line 23 Credit for Low-Income Individuals, which OTS omits.
+
+    Schedule ADJ lines 10-13 (instructions p. 24, both years): $300 per
+    exemption when family VAGI is at or under the poverty guideline (one
+    exemption: $15,060 for 2024, $15,650 for 2025), nonrefundable against line
+    18. The graph's state_total_tax is line 18 less that credit; OTS reports
+    line 18. In this W-2-only sweep (no age boxes, no dependents, federal EIC
+    undetermined) only a Single filer between the $11,950 filing threshold and
+    the guideline qualifies, and $300 exceeds the tax there (at most $152), so
+    the graph owes $0.
+
+    Bound: the graph is lower by exactly OTS's rate-schedule tax.
+    """
+    if not (
+        _va_case(case)
+        and case["status"] == "Single"
+        and VA_FILING_THRESHOLD["Single"]
+        <= case["w2"]
+        <= VA_POVERTY_GUIDELINE_ONE[case["year"]]
+    ):
+        return {}
+    ots_tax = _va_schedule_tax(_va_income_after_deduction(case) - _va_exemptions(case))
+    return {"state_total_tax": DeltaRange.exact(-ots_tax)}
+
+
 def _va_taxable_income_representation(case: dict) -> DeltaModel:
     """Model OTS reporting negative Virginia taxable income the graph floors at zero.
 
@@ -947,6 +976,13 @@ SIGNATURES = [
         {"state": "VA", "year": 2024, "status": "Married/Joint", "w2": 20_000},
     ),
     KnownParityDefect(
+        "VA-LOW-INCOME-CREDIT-REPRESENTATION",
+        "representation",
+        "tenforty-h0va",
+        _va_low_income_credit_representation,
+        {"state": "VA", "year": 2024, "status": "Single", "w2": 15_000},
+    ),
+    KnownParityDefect(
         "VA-TI-REPRESENTATION",
         "representation",
         "tenforty-r91.7",
@@ -1025,9 +1061,11 @@ def parity_residuals(
 def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
     """Evaluate one W-2-only case on the OTS and graph backends."""
     from tenforty import evaluate_return
+    from tests.fixtures.required_facts import credit_neutral_facts
 
     results = []
     for backend in ("ots", "graph"):
+        facts = credit_neutral_facts(case["state"], case["status"])
         result = evaluate_return(
             year=case["year"],
             state=case["state"],
@@ -1035,6 +1073,7 @@ def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
             w2_income=case["w2"],
             backend=backend,
             allow_unvalidated=True,
+            state_facts=facts if backend == "graph" else None,
         )
         results.append({quantity: getattr(result, quantity) for quantity in QUANTITIES})
     return results[0], results[1]

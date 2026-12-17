@@ -23,7 +23,7 @@ backend's computed figures or graph validation scope.
   `get_backend`. A call that names no backend computes on OTS, in every year.
   The graph backend is opt-in (`backend="graph"` or `backend="auto"`). It is
   incomplete: so far validated for 2024 and 2025 federal-only returns and for
-  IL, IN, MA, ME, NC and OR, MS in 2024, and the eight states without an income tax (AK, FL,
+  IL, IN, MA, ME, NC, OR and VA, MS in 2024, and the eight states without an income tax (AK, FL,
   NV, SD, TN, TX, WA and WY). MS 2025 is out of scope until its whole-dollar
   tax rounds every half-dollar tie up (tenforty-s48h.77). Other states refuse unless `allow_unvalidated=True`,
   because they aren't validated yet; tenforty-s48h tracks the work to validate
@@ -177,10 +177,15 @@ The CHANGELOG has the full wording.
 - OH is in auto graph scope. Its graph Married/Joint return requires the
   `state_facts` joint-credit fact, so such calls without it now raise under
   `backend="auto"`.
-- ME, NC and NJ 2024–2025 are in auto graph scope with their
+- ME, NC, NJ and VA 2024–2025 are in auto graph scope with their
   [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
-  MD remains out of auto scope: its local income tax is not a public input
-  (`tenforty-scvq`), and 2025 also needs Form 502CG (`tenforty-jusn`). NC auto now selects graph and refuses married filing
+  MD is out of auto scope: its local income tax is not a public input
+  (`tenforty-scvq`), and for 2025 Form 502CG is also pending (`tenforty-jusn`).
+- VA joint (Married/Joint) graph returns require
+  `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`, the spouse's VAGI
+  for the Spouse Tax Adjustment; there is no default, so under auto a VA joint
+  call without it raises. OTS never computes the adjustment, which overstates a
+  two-earner couple's tax by up to $259. NC auto now selects graph and refuses married filing
   separately because the inputs cannot represent the spouse election
   (`tenforty-nbkr`). Callers can still explicitly request OTS for NC.
 - A request no backend can serve raises `UnsupportedReturnError` before
@@ -196,7 +201,7 @@ dropping it. On the returns auto sends to graph that matters for these inputs:
 
 | Input | OTS today | Auto (graph-routed) |
 |---|---|---|
-| `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Accepted under auto for IN, ME and NJ 2024–2025. Explicit unvalidated graph also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VA, VT and WV. |
+| `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Accepted under auto for IN, ME, NJ and VA 2024–2025. Explicit unvalidated graph also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VT and WV. |
 | `state_adjustment` | Mapped only for CA, and refused on CA 2018 and 2019 (see below); silently ignored elsewhere | Refused: no state in auto's graph scope maps it (graph maps it only for AL and CA, both outside auto scope) |
 | `incentive_stock_option_gains` | 2018 and 2019: refused (those programs never use it); 2020–2025: used | Used |
 | `self_employment_income`, `rental_income` | 2018: refused (mapped to lines the 2018 template lacks); 2019–2025: used | Used |

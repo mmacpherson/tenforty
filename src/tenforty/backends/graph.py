@@ -128,6 +128,8 @@ FEDERAL_OUTPUT_NODES: dict[str, str] = {
 FEDERAL_BRACKET_RATE_NODE = "us_1040_L15BracketRate_ordinary_bracket_rate"
 USES_ITEMIZED_NODE = "us_1040_UsesItemized"
 FEDERAL_ITEMIZES = "federal_itemizes"
+REPORTED_LINES = "reported_lines"
+_LINE_PREFIX = "__reported_line__"
 """Internal batch column: whether each row's Form 1040 used Schedule A."""
 _FEDERAL_FIELD_TO_NODE = {field: node for node, field in FEDERAL_OUTPUT_NODES.items()}
 
@@ -241,6 +243,12 @@ def _ots_maps_inputs(names: list[str], state: OTSState | None, year: int) -> boo
 
 def _form_for(state: OTSState | None, year: int) -> dict | None:
     return jurisdiction_form(year, state.value if state else None)
+
+
+def _line_conventions(state: OTSState | None, year: int) -> tuple[dict, ...]:
+    """Return the state form's line-conditional assumptions."""
+    form = _form_for(state, year)
+    return tuple(form.get("line_conventions", ())) if form else ()
 
 
 @lru_cache(maxsize=256)
@@ -372,6 +380,12 @@ def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
 STATES_READING_FEDERAL_EIC = frozenset({OTSState.MO})
 """States whose graph return reads the federal earned income credit (Form 1040
 line 27). Their tax depends on it, so they need the facts that determine it."""
+
+STATES_REPORTING_UNDETERMINED_EIC = frozenset({OTSState.VA})
+"""States whose graph return reads the federal earned income credit only for an
+optional credit: an undetermined credit counts as 0 and the form reports that
+assumption where it can matter (Virginia Schedule ADJ lines 14-16b). Derivatives
+and solves still refuse an undetermined credit."""
 
 
 def _require_eic_facts(tax_input: TaxReturnInput) -> None:
@@ -939,6 +953,11 @@ class GraphBackend:
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
+        interpreted._reported_lines = tuple(
+            convention["id"]
+            for convention in _line_conventions(tax_input.state, tax_input.year.value)
+            if evaluator.eval(convention["node"]) >= 0.5
+        )
         return interpreted
 
     def evaluate_batch(
@@ -1073,6 +1092,11 @@ class GraphBackend:
             if state_form:
                 for key, line in state_output_lines(state, year).items():
                     output_pairs.append((_state_output_node(state_form, line), key))
+        conventions = _line_conventions(state, year)
+        for convention in conventions:
+            output_pairs.append(
+                (convention["node"], f"{_LINE_PREFIX}{convention['id']}")
+            )
 
         requested_nodes = list(dict.fromkeys(node for node, _ in output_pairs))
 
@@ -1124,6 +1148,14 @@ class GraphBackend:
         ]
         final_results[FEDERAL_ITEMIZES] = [
             value > 0 for value in final_results[FEDERAL_ITEMIZES]
+        ]
+        flags = {
+            convention["id"]: final_results.pop(f"{_LINE_PREFIX}{convention['id']}")
+            for convention in conventions
+        }
+        final_results[REPORTED_LINES] = [
+            tuple(ident for ident, column in flags.items() if column[row] >= 0.5)
+            for row in range(len(status_col))
         ]
 
         # Derived fields: the same definitions as the single path.
