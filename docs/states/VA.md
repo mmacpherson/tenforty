@@ -33,6 +33,11 @@ them.
 | `state_facts.VA(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Virginia taxes interest on other states' bonds (Schedule ADJ line 1). Give that part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
 | `state_facts.VA(itemized_deductions=...)` | The federal return itemizes, or itemized expenses are supplied with the `"Auto"` election | Virginia Schedule A line 19. Virginia itemizes exactly when the federal return does, even below its standard deduction. When the federal return takes the standard deduction, a supplied amount is not used. |
 
+The fields are `spouse_virginia_adjusted_gross_income`,
+`taxable_other_income`, `taxable_exempt_interest` and `itemized_deductions`.
+A missing one raises `UnsupportedInputError` naming the field, why it is
+needed, and that 0 is valid.
+
 ## Optional facts
 
 - `taxable_social_security`: the Social Security part of the untaxed
@@ -69,6 +74,9 @@ Each appears in `result.assumptions` only where it can change the result.
 - `va.age_deduction.filer_born_after_january_1_1939`,
   `va.age_deduction.spouse_born_after_january_1_1939`: the person is taken
   as born after January 1, 1939, where income reduced their age deduction.
+- `va.schedule_adj.line_4.no_us_obligation_income`: Schedule ADJ line 4,
+  the subtraction for income from U.S. obligations, is taken as 0 on a return
+  with interest or dividends (see Gaps).
 - `va.age_deduction.no_social_security_in_exempt_income`: none of the
   untaxed `schedule_1_income` is taken as Social Security, where that
   reduces an income-tested age deduction.
@@ -81,14 +89,20 @@ Each appears in `result.assumptions` only where it can change the result.
   to pass the 1939 fact, compute the couple as Married/Joint, or prepare the
   separate return elsewhere.
 - A 1939 birth-date fact without the matching 65-or-older flag is refused.
-- Derivatives and solves of Virginia tax need `eitc_eligible` (and
-  `num_eitc_children`), and on joint returns refuse household income axes,
-  since the fixed spouse AGI does not say whose new income it is.
+- Derivatives and solves of Virginia tax refuse without `eitc_eligible` (and,
+  when True, `num_eitc_children`): an evaluation counts an undetermined
+  federal earned income credit as 0 and reports it, but a derivative or solve
+  never does (review decision, 2026-12-16). On joint returns they also refuse
+  household income axes, since the fixed spouse AGI does not say whose new
+  income it is.
 
-## Gaps
+## Known gaps
 
-- U.S. Treasury interest subtraction (tenforty-s48h.91): such interest is
-  taxed; overstates tax by up to 5.75% of it.
+- Income from U.S. obligations, Schedule ADJ line 4 (tenforty-s48h.91):
+  Treasury and savings-bond interest, and fund dividends from them, are
+  taxed; this overstates tax by up to 5.75% of that income. Reported as
+  `va.schedule_adj.line_4.no_us_obligation_income` whenever the return has
+  interest or dividends.
 - Credit for tax paid to other states (tenforty-s48h.93): not computed; for
   income taxed elsewhere, up to the Virginia tax on it.
 - Blindness: the $800 exemption is not taken (about $46 of tax).
@@ -103,7 +117,7 @@ Each appears in `result.assumptions` only where it can change the result.
 |---|---|---|---|
 | Below the filing threshold | Taxed | 0 | Instructions p. 34: "Enter $0 as your tax" ([upstream report 7](../upstream-ots-reports.md#7-va-760-tax-is-not-zeroed-below-the-filing-threshold-finding-va-ots-below-threshold)) |
 | Line 17 Spouse Tax Adjustment | Not computed | Computed | Needs the spouse's Virginia AGI fact |
-| Line 23 credits | Not computed | Computed | Schedule ADJ lines 10-17 (`tests/va_760_test.py`) |
+| Line 23 credits | Not computed | Computed | Schedule ADJ lines 10-17 (`tests/va_760_test.py`; parity signature VA-LOW-INCOME-CREDIT-REPRESENTATION, tenforty-h0va) |
 | Age boxes, dependents | Refused (tenforty-r91.16, tenforty-r91.22) | Computed | `tests/ots_state_gaps_test.py` |
 
 ## Decisions
@@ -126,7 +140,14 @@ Each appears in `result.assumptions` only where it can change the result.
 7. **Born on or before January 1, 1939 is a fact, not a guess** (review
    decision, 2026-12-16; instructions pp. 9-10): absent means born later,
    reported where it changes the result; separate returns accept it.
-8. **Rate schedule, not the tax table** (review decision, 2026-12-16;
+8. **Age benefits are claimed, not traded for a credit** (review decision,
+   2026-12-16; instructions p. 9). A 65-or-older filer may give up the age
+   deduction and 65-or-over exemption to claim a line 23 credit instead; that
+   alternative is not computed but reported as
+   `va.credit.age_benefits_claimed` where it might pay.
+9. **Derivatives and solves need the federal earned income credit facts**
+   (review decision, 2026-12-16), as everywhere in tenforty.
+10. **Rate schedule, not the tax table** (review decision, 2026-12-16;
    instructions p. 13 allows either).
 
 Evidence: [age, exemptions and STA derivation](../validation/derivations/va-760-2024-2025.md),

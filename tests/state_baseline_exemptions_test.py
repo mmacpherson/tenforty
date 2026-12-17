@@ -349,5 +349,7 @@ def test_removing_mandatory_baseline_reintroduces_the_default_gap(
     for graph in (original, mutant):
         runtime = Runtime(graph, FilingStatus.single())
         runtime.set("us_1040_L1a_wages", 100_000)
+        if prefix == "nj_1040":
+            runtime.set("nj_1040_L15_wages", 100_000)
         amounts.append(runtime.eval(f"{prefix}_{output}"))
     assert amounts[1] - amounts[0] == baseline

@@ -15,6 +15,7 @@ module TenForty.DSL
     requireThat,
     planningNeedsOwner,
     reportedConvention,
+    reportedConventionUnlessSupplied,
     reportedWhenLine,
     ignoredByLaw,
     publicOutput,
@@ -171,7 +172,11 @@ planningNeedsOwner :: Text -> [FilingStatus] -> [Text] -> Text -> FormBuilder ()
 planningNeedsOwner ident statuses concepts reason = declare (DeclaredPlanning (PlanningNeedsOwner ident statuses concepts reason))
 
 reportedConvention :: Text -> Text -> Text -> Text -> FormBuilder ()
-reportedConvention ident field value message = declare (ReportedConvention ident field value message)
+reportedConvention ident field value message = declare (ReportedConvention ident field value [] message)
+
+-- | A convention reported only while none of the named state facts is supplied.
+reportedConventionUnlessSupplied :: Text -> Text -> Text -> [Text] -> Text -> FormBuilder ()
+reportedConventionUnlessSupplied ident field value facts message = declare (ReportedConvention ident field value facts message)
 
 ignoredByLaw :: Text -> Text -> [LineId] -> FormBuilder ()
 ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw concept citation scope))

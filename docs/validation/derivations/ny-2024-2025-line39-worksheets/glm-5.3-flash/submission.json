@@ -1,0 +1,518 @@
+{
+  "state": "NY",
+  "cases": [
+    {
+      "id": "N1",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 130000,
+        "line_19": 130000,
+        "line_33": 130000,
+        "line_34": 16050,
+        "line_35": 113950,
+        "line_36": 2000,
+        "line_37": 111950,
+        "line_38": 111950,
+        "line_39": 5973,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 5973,
+        "line_46": 5973,
+        "worksheet_line_1": 130000,
+        "worksheet_line_2": 111950,
+        "worksheet_line_3": 6157.25,
+        "worksheet_line_4": 5824.75,
+        "worksheet_line_5": 332.5,
+        "worksheet_line_6": 22350,
+        "worksheet_line_7": 0.447,
+        "worksheet_line_8": 148.6275,
+        "worksheet_line_9": 5973
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 1. The Line 39 instruction says: 'If No, see Tax computation - New York adjusted gross income of more than $107,650 below' (line 33 = 130,000 > $107,650). Worksheet 1 applies because line 33 is 'more than $107,650, but not more than $25,000,000, and your taxable income (line 38) is $161,550 or less'.",
+        "Line 33 = federal AGI (line 19) = 130,000 (lines 20-32 are 0; wages only). Worksheet 1: line 1=130,000; line 2=111,950; line 3=111,950x5.5%=6,157.25; the Stop rule ('If the line 1 amount is $157,650 or more...') does not apply since 130,000 < 157,650; line 4=tax on 111,950 from the MFJ/QSS rate schedule: 1,202 plus 5.5% of (111,950-27,900)=1,202+4,622.75=5,824.75; line 5=6,157.25-5,824.75=332.50; line 6=130,000-107,650=22,350; line 7=22,350/50,000=0.447 (rounded to the fourth decimal place per the worksheet's line 7 instruction); line 8=332.50x0.447=148.6275; line 9 ('Add lines 4 and 8')=5,824.75+148.6275=5,973.3775 -> entered on line 39 as whole dollars = 5,973.",
+        "Line 34 = standard deduction 16,050; line 35=130,000-16,050=113,950; line 36=2x1,000=2,000; line 37 = line 38 = 111,950.",
+        "Line 40 = 0: household credit table 2 allows no credit when fed AGI is over 32,000. Lines 41=42=0, so line 43=0; line 44=5,973-0=5,973; line 45=0; line 46=5,973."
+      ],
+      "citations": [
+        "19113ba3-it201i_2024.pdf / 29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 2 of 41, 'Entering whole dollar amounts': 'round cents to the nearest dollar using the following rules'.",
+        "IT-201-I (2025), Page 11 of 41, standard deduction table: 'Married filing joint return ... 16,050'; 'The value of each New York State dependent exemption is $1,000'; 'Subtract line 36 from line 35. The result is your taxable income. Enter this amount on both line 37 and line 38.'",
+        "IT-201-I (2025), Page 12 of 41, Line 39: 'Is line 33 (your New York adjusted gross income) $107,650 or less?...' and 'If No, see Tax computation - New York adjusted gross income of more than $107,650 below.'; Page 34 of 41, Tax computation worksheet 1 (under 'Married filing jointly and qualifying surviving spouse'): 'If your New York adjusted gross income (line 33) is more than $107,650, but not more than $25,000,000, and your taxable income (line 38) is $161,550 or less, then you must calculate your tax using this worksheet' (worksheet lines 1-9 quoted there).",
+        "IT-201-I (2025), Page 33 of 41, NYS tax rate schedule (filing status  and ): 'over 27,900 but not over 161,550: 1,202 plus 5.5% of the excess over 27,900'.",
+        "IT-201-I (2025), Page 13 of 41, household credit table 2: '32,000 ... No credit is allowed; do not make an entry on Form IT-201, line 40.'",
+        "Form IT-201 PDF, page 2: '35 Subtract line 34 from line 33 (if line 34 is more than line 33, leave blank)'; page 3: '38 Taxable income (from line 37 on page 2)', '40 NYS household credit', '43 Add lines 40, 41, and 42', '44 Subtract line 43 from line 39', '46 Total New York State taxes (add lines 44 and 45)'."
+      ],
+      "alternates": [
+        "If each worksheet money line is rounded to whole dollars as it is computed, line 3=6,157, line 4=5,825, line 5=333 (from 332.50, rounded up per the whole-dollar rule), line 8=333x0.447=148.851 -> 149, line 9=5,825+149=5,974. The documents do not say to round intermediate worksheet lines, so 5,973 is reported and 5,974 shown here as the alternate."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "N2",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 130000,
+        "line_19": 130000,
+        "line_33": 130000,
+        "line_34": 16050,
+        "line_35": 113950,
+        "line_36": 2000,
+        "line_37": 111950,
+        "line_38": 111950,
+        "line_39": 5973,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 5973,
+        "line_46": 5973,
+        "worksheet_line_1": 130000,
+        "worksheet_line_2": 111950,
+        "worksheet_line_3": 6157.25,
+        "worksheet_line_4": 5824.75,
+        "worksheet_line_5": 332.5,
+        "worksheet_line_6": 22350,
+        "worksheet_line_7": 0.447,
+        "worksheet_line_8": 148.6275,
+        "worksheet_line_9": 5973
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 1. The Line 39 instruction says: 'If No, see Tax computation - New York adjusted gross income of more than $107,650 below' (line 33 = 130,000 > $107,650). Worksheet 1 applies because line 33 is 'more than $107,650, but not more than $25,000,000, and your taxable income (line 38) is $161,550 or less'.",
+        "Line 33 = federal AGI (line 19) = 130,000 (lines 20-32 are 0; wages only). Worksheet 1: line 1=130,000; line 2=111,950; line 3=111,950x5.5%=6,157.25; the Stop rule ('If the line 1 amount is $157,650 or more...') does not apply since 130,000 < 157,650; line 4=tax on 111,950 from the MFJ/QSS rate schedule: 1,202 plus 5.5% of (111,950-27,900)=1,202+4,622.75=5,824.75; line 5=6,157.25-5,824.75=332.50; line 6=130,000-107,650=22,350; line 7=22,350/50,000=0.447 (rounded to the fourth decimal place per the worksheet's line 7 instruction); line 8=332.50x0.447=148.6275; line 9 ('Add lines 4 and 8')=5,824.75+148.6275=5,973.3775 -> entered on line 39 as whole dollars = 5,973.",
+        "Line 34 = standard deduction 16,050; line 35=130,000-16,050=113,950; line 36=2x1,000=2,000; line 37 = line 38 = 111,950.",
+        "Line 40 = 0: household credit table 2 allows no credit when fed AGI is over 32,000. Lines 41=42=0, so line 43=0; line 44=5,973-0=5,973; line 45=0; line 46=5,973."
+      ],
+      "citations": [
+        "19113ba3-it201i_2024.pdf / 29489d6e-it201i_2025.pdf, IT-201-I (2024), Page 2 of 41, 'Entering whole dollar amounts': 'round cents to the nearest dollar using the following rules'.",
+        "IT-201-I (2024), Page 11 of 41, standard deduction table: 'Married filing joint return ... 16,050'; 'The value of each New York State dependent exemption is $1,000'; 'Subtract line 36 from line 35. The result is your taxable income. Enter this amount on both line 37 and line 38.'",
+        "IT-201-I (2024), Page 12 of 41, Line 39: 'Is line 33 (your New York adjusted gross income) $107,650 or less?...' and 'If No, see Tax computation - New York adjusted gross income of more than $107,650 below.'; Page 34 of 41, Tax computation worksheet 1 (under 'Married filing jointly and qualifying surviving spouse'): 'If your New York adjusted gross income (line 33) is more than $107,650, but not more than $25,000,000, and your taxable income (line 38) is $161,550 or less, then you must calculate your tax using this worksheet' (worksheet lines 1-9 quoted there).",
+        "IT-201-I (2024), Page 33 of 41, NYS tax rate schedule (filing status  and ): 'over 27,900 but not over 161,550: 1,202 plus 5.5% of the excess over 27,900'.",
+        "IT-201-I (2024), Page 13 of 41, household credit table 2: '32,000 ... No credit is allowed; do not make an entry on Form IT-201, line 40.'",
+        "Form IT-201 PDF, page 2: '35 Subtract line 34 from line 33 (if line 34 is more than line 33, leave blank)'; page 3: '38 Taxable income (from line 37 on page 2)', '40 NYS household credit', '43 Add lines 40, 41, and 42', '44 Subtract line 43 from line 39', '46 Total New York State taxes (add lines 44 and 45)'."
+      ],
+      "alternates": [
+        "If each worksheet money line is rounded to whole dollars as it is computed, line 3=6,157, line 4=5,825, line 5=333 (from 332.50, rounded up per the whole-dollar rule), line 8=333x0.447=148.851 -> 149, line 9=5,825+149=5,974. The documents do not say to round intermediate worksheet lines, so 5,973 is reported and 5,974 shown here as the alternate."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "N3",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 120000,
+        "line_19": 120000,
+        "line_33": 120000,
+        "line_34": 8000,
+        "line_35": 112000,
+        "line_36": 0,
+        "line_37": 112000,
+        "line_38": 112000,
+        "line_39": 6174,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 6174,
+        "line_46": 6174,
+        "worksheet_line_1": 120000,
+        "worksheet_line_2": 112000,
+        "worksheet_line_3": 6720,
+        "worksheet_line_4": 5995.5,
+        "worksheet_line_5": 724.5,
+        "worksheet_line_6": 12350,
+        "worksheet_line_7": 0.247,
+        "worksheet_line_8": 178.9515,
+        "worksheet_line_9": 6174
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 7. Line 33 (120,000) is more than $107,650, so the tax table/rate-schedule branch in the Line 39 instruction does not apply; Worksheet 7 applies ('more than $107,650, but not more than $25,000,000, and your taxable income (line 38) is $215,400 or less').",
+        "Line 34 = standard deduction 8,000 (Single, item C No); line 35=112,000; line 36=0; line 37 = line 38 = 112,000.",
+        "Worksheet 7: line 1=120,000; line 2=112,000; line 3=112,000x6%=6,720.00; line 1 (120,000) is below $157,650 so the Stop rule does not apply; line 4=600+5.5%x(112,000-13,900)=600+5,395.50=5,995.50; line 5=724.50; line 6=120,000-107,650=12,350; line 7=12,350/50,000=0.247 (fourth decimal); line 8=724.50x0.247=178.9515; line 9=5,995.50+178.9515=6,174.4515 -> line 39 = 6,174.",
+        "Line 40 = 0 (household credit table 1, fed AGI 120,000 over 28,000: 'No credit is allowed'). Line 43=0, 44=6,174, 45=0, 46=6,174."
+      ],
+      "citations": [
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table: 'Single and you marked item C No ... 8,000'.",
+        "Page 12 of 41, Line 39 rule; Page 36 of 41, Tax computation worksheet 7 under 'Single and married filing separately' (worksheet lines 1-9 quoted there: '3 Multiply line 2 by 6% (0.06) (Stop: If the line 1 amount is $157,650 or more, skip lines 4 through 8 and enter the line 3 amount on line 9)'; '7 Divide line 6 by $50,000 and round the result to the fourth decimal place').",
+        "Page 33 of 41, NYS tax rate schedule (filing status  and ): 'over 13,900 but not over 80,650: 600 plus 5.5% of the excess over 13,900'.",
+        "Page 13 of 41, household credit table 1: '28,000 ... No credit is allowed'.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [
+        "If worksheet money lines were rounded to whole dollars at each step: line 4=5,995.50->5,996, line 5=6,720-5,996=724, line 8=724x0.247=178.828, line 9=5,996+178.828=6,174.828 -> 6,175. Reported 6,174 from unrounded intermediates; the documents do not instruct rounding of intermediate worksheet lines."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "N4",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 140000,
+        "line_19": 140000,
+        "line_33": 140000,
+        "line_34": 11200,
+        "line_35": 128800,
+        "line_36": 1000,
+        "line_37": 127800,
+        "line_38": 127800,
+        "line_39": 7355,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 7355,
+        "line_46": 7355,
+        "worksheet_line_1": 140000,
+        "worksheet_line_2": 127800,
+        "worksheet_line_3": 7668,
+        "worksheet_line_4": 6780.5,
+        "worksheet_line_5": 887.5,
+        "worksheet_line_6": 32350,
+        "worksheet_line_7": 0.647,
+        "worksheet_line_8": 574.2125,
+        "worksheet_line_9": 7355
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 12 (head of household). Line 33 (140,000) > $107,650; Worksheet 12 applies: line 33 'more than $107,650, but not more than $25,000,000', taxable income 'is $269,300 or less'.",
+        "Line 34 = standard deduction 11,200 ('Head of household (with qualifying person)'); line 35=128,800; line 36=1x1,000=1,000; line 37 = line 38 = 127,800.",
+        "Worksheet 12: line 1=140,000; line 2=127,800; line 3=127,800x6%=7,668.00; line 1 (140,000) < $157,650, no Stop; line 4=HoH rate schedule tax on 127,800: 901+5.5%x(127,800-20,900)=901+5,879.50=6,780.50; line 5=887.50; line 6=140,000-107,650=32,350; line 7=32,350/50,000=0.647 (fourth decimal); line 8=887.50x0.647=574.2125; line 9=6,780.50+574.2125=7,354.7125 -> line 39 = 7,355.",
+        "Line 40 = 0 (fed AGI 140,000 > 32,000, table 2: no credit). Lines 41=42=0; line 43=0; line 44=7,355; line 45=0; line 46=7,355."
+      ],
+      "citations": [
+        "19113ba3-it201i_2024.pdf, IT-201-I (2024), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table: 'Head of household (with qualifying person) ... 11,200'; 'The value of each New York State dependent exemption is $1,000'; lines 37/38 rule.",
+        "Page 12 of 41, Line 39 rule; pages 37-38 of 41, Head of household Tax computation worksheet 12 (worksheet lines 1-9 quoted there).",
+        "Page 33 of 41, NYS tax rate schedule, head of household: 'over 20,900 but not over 107,650: 901 plus 5.5% of the excess over 20,900'.",
+        "Page 13 of 41, household credit table 2.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [
+        "If worksheet money lines were rounded to whole dollars at each step: line 4=6,780.50->6,781, line 5=7,668-6,781=887, line 8=887x0.647=573.489, line 9=6,781+573.489=7,354.489 -> 7,354. Reported 7,355 from unrounded intermediates."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "N5",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 400000,
+        "line_19": 400000,
+        "line_33": 400000,
+        "line_34": 8000,
+        "line_35": 392000,
+        "line_36": 0,
+        "line_37": 392000,
+        "line_38": 392000,
+        "line_39": 26852,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 26852,
+        "line_46": 26852,
+        "worksheet_line_1": 400000,
+        "worksheet_line_2": 392000,
+        "worksheet_line_3": 24453.1,
+        "worksheet_line_4": 568,
+        "worksheet_line_5": 1831,
+        "worksheet_line_6": 184600,
+        "worksheet_line_7": 50000,
+        "worksheet_line_8": 1.0,
+        "worksheet_line_9": 1831,
+        "worksheet_line_10": 26852
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 8 (single). Line 33 (400,000) > $107,650; Worksheet 8 applies: line 33 'more than $215,400, but not more than $25,000,000' and taxable income 'more than $215,400, but not more than $1,077,550'.",
+        "Line 34 = standard deduction 8,000; line 35=392,000; line 36=0; line 37 = line 38 = 392,000.",
+        "Worksheet 8: line 1=400,000; line 2=392,000; line 3=single/MFS rate schedule tax on 392,000: 12,356+6.85%x(392,000-215,400)=12,356+12,097.10=24,453.10; line 4=Recapture Base amount 568; line 5=Incremental Benefit amount 1,831; line 6='Enter the excess of line 1 over $215,400'=184,600; line 7='Enter the lesser of line 6 or $50,000'=50,000; line 8=50,000/50,000=1.0 (fourth decimal, exact); line 9='Multiply line 5 by line 8'=1,831; line 10='Add lines 3, 4, and 9'=24,453.10+568+1,831=26,852.10 -> line 39 = 26,852.",
+        "No rounding choices affect the result (line 8 exact, line 9 exact). Line 40=0 (fed AGI > 32,000, table 1 'No credit is allowed'); 43=0; 44=26,852; 45=0; 46=26,852."
+      ],
+      "citations": [
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table ('Single ... item C No ... 8,000').",
+        "Page 12 of 41, Line 39 rule; Page 36 of 41, Tax computation worksheet 8, quoted: 'If your New York adjusted gross income (line 33) is more than $215,400, but not more than $25,000,000, and your taxable income (line 38) is more than $215,400, but not more than $1,077,550, then you must calculate your tax using this worksheet'; line 4 Recapture Base 568; line 5 Incremental Benefit 1,831; line 10 'Add lines 3, 4, and 9'.",
+        "Page 33 of 41, NYS tax rate schedule (filing status  and ): 'over 215,400 but not over 1,077,550: 12,356 plus 6.85% of the excess over 215,400'.",
+        "Page 13 of 41, household credit table 1.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "N6",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 360000,
+        "line_19": 360000,
+        "line_33": 360000,
+        "line_34": 30000,
+        "line_35": 330000,
+        "line_36": 0,
+        "line_37": 330000,
+        "line_38": 330000,
+        "line_39": 21880,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 21880,
+        "line_46": 21880,
+        "worksheet_line_1": 360000,
+        "worksheet_line_2": 330000,
+        "worksheet_line_3": 18717.8,
+        "worksheet_line_4": 1140,
+        "worksheet_line_5": 2747,
+        "worksheet_line_6": 36800,
+        "worksheet_line_7": 36800,
+        "worksheet_line_8": 0.736,
+        "worksheet_line_9": 2021.792,
+        "worksheet_line_10": 21880
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 3 (MFJ/QSS). Line 33 (360,000) > $107,650; Worksheet 3 applies: line 33 'more than $323,200, but not more than $25,000,000' and taxable income 'more than $323,200 but not more than $2,155,350'.",
+        "Line 34 = itemized deduction 30,000 (given IT-196 line 49 = 30,000 > 16,050 standard); line 35=330,000; line 36=0; line 37 = line 38 = 330,000.",
+        "Worksheet 3: line 1=360,000; line 2=330,000; line 3=MFJ rate schedule tax on 330,000: 18,252+6.85%x(330,000-323,200)=18,252+465.80=18,717.80; line 4=Recapture Base 1,140; line 5=Incremental Benefit 2,747; line 6=360,000-323,200=36,800; line 7=lesser of 36,800 or 50,000=36,800; line 8=36,800/50,000=0.736 (fourth decimal, exact); line 9=2,747x0.736=2,021.792; line 10=18,717.80+1,140+2,021.792=21,879.592 -> line 39 = 21,880.",
+        "Line 40=0 (fed AGI 360,000 > 32,000); 43=0; 44=21,880; 45=0; 46=21,880."
+      ],
+      "citations": [
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41: 'For a greater tax benefit, enter the larger of the Standard or Itemized deduction on line 34 and mark an X in the appropriate box'; IT-196 line 49 = 30,000 (given).",
+        "Page 12 of 41, Line 39 rule; Page 34 of 41, Tax computation worksheet 3 (lines 1-10 quoted there; line 4 Recapture Base 1,140; line 5 Incremental Benefit 2,747; line 8 'Divide line 7 by $50,000 and round the result to the fourth decimal place').",
+        "Page 33 of 41, NYS tax rate schedule (MFJ/QSS): 'over 323,200 but not over 2,155,350: 18,252 plus 6.85% of the excess over 323,200'.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "N7",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 300000,
+        "line_19": 300000,
+        "line_33": 300000,
+        "line_34": 11200,
+        "line_35": 288800,
+        "line_36": 1000,
+        "line_37": 287800,
+        "line_38": 287800,
+        "line_39": 18831,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 18831,
+        "line_46": 18831,
+        "worksheet_line_1": 300000,
+        "worksheet_line_2": 287800,
+        "worksheet_line_3": 16638.25,
+        "worksheet_line_4": 787,
+        "worksheet_line_5": 2289,
+        "worksheet_line_6": 30700,
+        "worksheet_line_7": 30700,
+        "worksheet_line_8": 0.614,
+        "worksheet_line_9": 1405.446,
+        "worksheet_line_10": 18831
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 13 (head of household). Line 33 (300,000) > $107,650; Worksheet 13 applies: line 33 'more than $269,300, but not more than $25,000,000' and taxable income 'more than $269,300 but not more than $1,616,450'.",
+        "Line 34 = standard deduction 11,200; line 35=288,800; line 36=1,000; line 37 = line 38 = 287,800.",
+        "Worksheet 13: line 1=300,000; line 2=287,800; line 3=HoH rate schedule tax on 287,800: 15,371+6.85%x(287,800-269,300)=15,371+1,267.25=16,638.25; line 4=Recapture Base 787; line 5=Incremental Benefit 2,289; line 6=300,000-269,300=30,700; line 7=lesser of 30,700 or 50,000=30,700; line 8=30,700/50,000=0.614 (fourth decimal, exact); line 9=2,289x0.614=1,405.446; line 10=16,638.25+787+1,405.446=18,830.696 -> line 39 = 18,831.",
+        "Line 40=0 (fed AGI 300,000 > 32,000); 43=0; 44=18,831; 45=0; 46=18,831."
+      ],
+      "citations": [
+        "19113ba3-it201i_2024.pdf, IT-201-I (2024), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table ('Head of household ... 11,200') and $1,000 dependent exemption.",
+        "Page 12 of 41, Line 39 rule; pages 38-39 of 41, head of household Tax computation worksheet 13 (lines 1-10 quoted there; line 4 Recapture Base 787; line 5 Incremental Benefit 2,289; line 10 'Add lines 3, 4, and 9').",
+        "Page 33 of 41, NYS tax rate schedule, head of household: 'over 269,300 but not over 1,616,450: 15,371 plus 6.85% of the excess over 269,300'.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [
+        "If worksheet money lines were rounded to whole dollars at each step: line 3=16,638, line 9=1,405 (1,405.446 -> 1,405 if line 9 or line 10 were rounded), line 10=16,638+787+1,405=18,830. Reported 18,831 from unrounded intermediates; the documents do not instruct rounding of intermediate worksheet lines."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "N8",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 160000,
+        "line_19": 160000,
+        "line_33": 160000,
+        "line_34": 8000,
+        "line_35": 152000,
+        "line_36": 0,
+        "line_37": 152000,
+        "line_38": 152000,
+        "line_39": 9120,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 9120,
+        "line_46": 9120,
+        "worksheet_line_1": 160000,
+        "worksheet_line_2": 152000,
+        "worksheet_line_3": 9120,
+        "worksheet_line_4": 0,
+        "worksheet_line_5": 0,
+        "worksheet_line_6": 0,
+        "worksheet_line_7": 0,
+        "worksheet_line_8": 0,
+        "worksheet_line_9": 9120
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 7, applying its 'Stop' rule. Line 33 (160,000) > $107,650 and taxable income (152,000) is '$215,400 or less' -> Worksheet 7; and 'the line 1 amount is $157,650 or more', so lines 4 through 8 are skipped and line 3 goes on line 9.",
+        "Line 34 = standard deduction 8,000; line 35=152,000; line 36=0; line 37 = line 38 = 152,000.",
+        "Worksheet 7: line 1=160,000; line 2=152,000; line 3=152,000x6%=9,120.00 (exact); Stop applies (160,000 >= 157,650): 'skip lines 4 through 8 and enter the line 3 amount on line 9'; line 9=9,120 -> line 39 = 9,120. No rounding choices arise (no cents).",
+        "Line 40=0 (fed AGI 160,000 over 28,000, table 1: no credit); 43=0; 44=9,120; 45=0; 46=9,120."
+      ],
+      "citations": [
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table.",
+        "Page 12 of 41, Line 39 rule; Page 36 of 41, Tax computation worksheet 7, quoted: '3 Multiply line 2 by 6% (0.06) (Stop: If the line 1 amount is $157,650 or more, skip lines 4 through 8 and enter the line 3 amount on line 9)'.",
+        "Page 13 of 41, household credit table 1: '28,000 ... No credit is allowed'.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "N9",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 90000,
+        "line_19": 90000,
+        "line_33": 90000,
+        "line_34": 20000,
+        "line_35": 70000,
+        "line_36": 0,
+        "line_37": 70000,
+        "line_38": 70000,
+        "line_39": 3686,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 3686,
+        "line_46": 3686
+      },
+      "arithmetic": [
+        "Line 39 method: NYS tax rate schedule. The Line 39 instruction says: 'Is line 33 (your New York adjusted gross income) $107,650 or less? If Yes, ... if line 38 is $65,000 or more, use the New York State tax rate schedule below.' Here line 33 = 90,000 (<= 107,650) and line 38 = 70,000 (>= 65,000), so the rate schedule is required and the tax table may not be used.",
+        "Line 34 = itemized deduction 20,000 (given IT-196 line 49 = 20,000 > 8,000 standard deduction); line 35=70,000; line 36=0; line 37 = line 38 = 70,000.",
+        "Rate schedule (single/MFS): 'over 13,900 but not over 80,650: 600 plus 5.5% of the excess over 13,900' = 600+5.5%x(70,000-13,900)=600+3,085.50=3,685.50 -> rounded to whole dollars ('Increase amounts that are 50 cents or more to the next dollar') = 3,686 on line 39.",
+        "Line 40=0 (single, fed AGI 90,000, table 1: '28,000 ... No credit is allowed'); 43=0; 44=3,686; 45=0; 46=3,686."
+      ],
+      "citations": [
+        "19113ba3-it201i_2024.pdf, IT-201-I (2024), Page 2 of 41, 'Entering whole dollar amounts' (rounding of the line 39 amount).",
+        "Page 11 of 41: 'Compare the Form IT-196, line 49 amount to your New York standard deduction... enter the larger of the Standard or Itemized deduction on line 34'.",
+        "Page 12 of 41, Line 39 rule: 'or if line 38 is $65,000 or more, use the New York State tax rate schedule below'; Page 33 of 41, rate schedule (filing status  and ) row quoted in arithmetic.",
+        "Page 13 of 41, household credit table 1.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "N10",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 100000,
+        "line_19": 100000,
+        "line_33": 100000,
+        "line_34": 16050,
+        "line_35": 83950,
+        "line_36": 3000,
+        "line_37": 80950,
+        "line_38": 80950,
+        "line_39": 4120,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 4120,
+        "line_46": 4120
+      },
+      "arithmetic": [
+        "Line 39 method: NYS tax rate schedule. Line 33 = 100,000 ('$107,650 or less') but line 38 = 80,950 ('is $65,000 or more'), so the Line 39 instruction directs the rate schedule rather than the tax table.",
+        "Line 34 = standard deduction 16,050; line 35=83,950; line 36=3x1,000=3,000; line 37 = line 38 = 80,950.",
+        "Rate schedule (MFJ/QSS): 'over 27,900 but not over 161,550: 1,202 plus 5.5% of the excess over 27,900' = 1,202+5.5%x(80,950-27,900)=1,202+2,917.75=4,119.75 -> whole dollars = 4,120 on line 39.",
+        "Line 40=0 (fed AGI 100,000 > 32,000, household credit table 2: 'No credit is allowed'); 43=0; 44=4,120; 45=0; 46=4,120."
+      ],
+      "citations": [
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table and $1,000 dependent exemption ('Multiply the number of your dependents listed on Form IT-201, item H ... by 1,000').",
+        "Page 12 of 41, Line 39 rule; Page 33 of 41, NYS tax rate schedule (filing status  and ) row quoted in arithmetic.",
+        "Pages 12-13 of 41, household credit table 2.",
+        "Form IT-201 page 2: line 35; page 3: lines 36-38, 40, 43, 44, 46."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "N11",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 115000,
+        "line_19": 115000,
+        "line_33": 115000,
+        "line_34": 16050,
+        "line_35": 98950,
+        "line_36": 1000,
+        "line_37": 97950,
+        "line_38": 97950,
+        "line_39": 5104,
+        "line_40": 0,
+        "line_43": 0,
+        "line_44": 5104,
+        "line_46": 5104,
+        "worksheet_line_1": 115000,
+        "worksheet_line_2": 97950,
+        "worksheet_line_3": 5387.25,
+        "worksheet_line_4": 5054.75,
+        "worksheet_line_5": 332.5,
+        "worksheet_line_6": 7350,
+        "worksheet_line_7": 0.147,
+        "worksheet_line_8": 48.8775,
+        "worksheet_line_9": 5104
+      },
+      "arithmetic": [
+        "Line 39 method: Tax computation worksheet 1. The worksheet, rate-schedule, and household-credit table 2 headings for filing status  say 'Married filing jointly and qualifying surviving spouse', so a qualifying surviving spouse uses those. Line 33 (115,000) is 'more than $107,650, but not more than $25,000,000' and taxable income (97,950) is '$161,550 or less' -> Worksheet 1.",
+        "Line 34 = standard deduction 16,050 ('Qualifying surviving spouse ... 16,050'); line 35=98,950; line 36=1,000; line 37 = line 38 = 97,950.",
+        "Worksheet 1: line 1=115,000; line 2=97,950; line 3=97,950x5.5%=5,387.25; line 1 (115,000) < $157,650, no Stop; line 4=QSS/MFJ rate schedule tax on 97,950: 1,202+5.5%x(97,950-27,900)=1,202+3,852.75=5,054.75; line 5=332.50; line 6=115,000-107,650=7,350; line 7=7,350/50,000=0.147 (fourth decimal); line 8=332.50x0.147=48.8775; line 9=5,054.75+48.8775=5,103.6275 -> line 39 = 5,104.",
+        "Line 40=0 (fed AGI 115,000 > 32,000, table 2: no credit); 43=0; 44=5,104; 45=0; 46=5,104."
+      ],
+      "citations": [
+        "19113ba3-it201i_2024.pdf, IT-201-I (2024), Page 2 of 41, 'Entering whole dollar amounts'.",
+        "Page 11 of 41, standard deduction table: 'Qualifying surviving spouse ... 16,050'.",
+        "Page 12 of 41, Line 39 rule; Page 34 of 41, Tax computation worksheet 1, heading 'Married filing jointly and qualifying surviving spouse' (all worksheet lines quoted there).",
+        "Page 33 of 41, NYS tax rate schedule, 'filing status  and ': 'over 27,900 but not over 161,550: 1,202 plus 5.5% of the excess over 27,900'.",
+        "Form IT-201 page 2: line 35; page 3: lines 38, 40, 43, 44, 46."
+      ],
+      "alternates": [
+        "Rounded-intermediates variant: line 3=5,387; line 4=5,054.75->5,055; line 5=332 or 333 (332.50); line 8=332x0.147=48.804->49 or 333x0.147=48.951->49; line 9=5,055+49=5,104. The same whole-dollar result either way, so 5,104 is supported all ways."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "N12",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 16000,
+        "line_19": 16000,
+        "line_33": 16000,
+        "line_34": 8000,
+        "line_35": 8000,
+        "line_36": 0,
+        "line_37": 8000,
+        "line_38": 8000,
+        "line_39": 321,
+        "line_40": 45,
+        "line_43": 45,
+        "line_44": 276,
+        "line_46": 276
+      },
+      "arithmetic": [
+        "Line 39 method: 2025 New York State tax table. Line 33 (16,000) is '$107,650 or less' and line 38 (8,000) is 'less than $65,000'; the tax-tables page states: 'NYS adjusted gross income is $107,650 or less (line 33) / NYS taxable income is less than $65,000 (line 38) -> NYS tax table'.",
+        "Line 34 = standard deduction 8,000 (Single, item C No); line 35=8,000; line 36=0; line 37 = line 38 = 8,000.",
+        "Tax table row: 'If your taxable income is: at least 8,000 but less than 8,050', 'Single or Married filing separately' column = 321. Line 39 = 321 (table amounts are printed as whole dollars; integers so no rounding).",
+        "Line 40 = 45: household credit table 1 (filing status  only, Single), fed AGI (line 19 = 16,000) is in the row '7,000 ... 20,000 ... 45' ('over 7,000 but not over 20,000 ... enter 45').",
+        "Line 43 = 40+41+42 = 45+0+0 = 45. Line 44 = 321-45 = 276. Line 45 = 0. Line 46 = 276+0 = 276."
+      ],
+      "citations": [
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 12 of 41, Line 39 rule: 'find your New York State tax using the 2025 New York State Tax Table'.",
+        "9ab6b0c1-it201i-2025.htm-nys.html, 'Tax tables for Form IT-201', 2025 New York State Tax Table, income line 'at least 8,000 but less than 8,050', 'Single or Married filing separately' column = 321.",
+        "9ab6b0c1-it201i-2025.htm-nys.html, table header quoted: 'If your taxable income is: And you are: At least / But less than | Single or Married filing separately | Married filing jointly | Head of a household'.",
+        "29489d6e-it201i_2025.pdf, IT-201-I (2025), Page 11 of 41, standard deduction table; Page 12 of 41, household credit table 1 row quoted in arithmetic.",
+        "Form IT-201 page 3: '44 Subtract line 43 from line 39 (if line 43 is more than line 39, leave blank)'; '46 Total New York State taxes (add lines 44 and 45)'."
+      ],
+      "alternates": [],
+      "expressible": true
+    }
+  ],
+  "uncertainties": [
+    "Rounding of intermediate tax-computation-worksheet lines is not settled by the documents. The only rounding instruction inside the worksheets is for the worksheet's own line 8 ('Divide line 7 by $50,000 and round the result to the fourth decimal place') and the only other rounding rule found is the general 'Entering whole dollar amounts' rule for amounts entered on the return ('When you enter amounts on your return, enter whole dollar amounts only'). Whether the other worksheet money lines must be rounded to whole dollars before the final addition is not stated; the divergent outcomes are given in each case's 'alternates' (matters for worksheet cases N1/N2, N3, N4, N7; N5, N6, N8, N9, N10, N11, N12 are unaffected either way)."
+  ]
+}

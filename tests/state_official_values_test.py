@@ -261,6 +261,10 @@ ALTERNATIVE_READINGS: dict[str, tuple[str, frozenset[str]]] = {
             }
         ),
     ),
+    "NY": (
+        "worksheet money lines rounded or not (adjudication of the N cases)",
+        frozenset({"NY-2024-N7"}),
+    ),
     "RI": (
         "no whole-dollar rule on the Computation Worksheet",
         frozenset(

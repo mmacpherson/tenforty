@@ -39,7 +39,6 @@ from ..models import (
     FederalItemized,
     InterpretedTaxReturn,
     OTSDeductionType,
-    OTSFilingStatus,
     OTSState,
     TaxReturnInput,
     UnsupportedInputError,
@@ -72,22 +71,6 @@ _OTS_ONLY_DERIVED_FIELDS = {
     "oh_exemption_count",
     *OTS_INPUT_CARRIERS.values(),
 }
-
-
-def _ohio_natural_joint_credit_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    """Encode the supplied eligibility fact in the raw income controls.
-
-    The spec uses these controls only to test each spouse's $500 threshold.
-    They are threshold witnesses, not an inferred or reported income split.
-    The credit's percentage, cap and MAGI limit remain computations in the spec.
-    """
-    qualifying_income = 500.0 if value else 0.0
-    return {
-        "oh_it1040_FilerQualifyingIncome": qualifying_income,
-        "oh_it1040_SpouseQualifyingIncome": qualifying_income,
-    }
 
 
 def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
@@ -345,9 +328,7 @@ def unsupported_inputs(
 FactLowering = Callable[[TaxReturnInput, object], dict[str, float]]
 
 
-FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {
-    ("OH", "spouses_both_have_qualifying_income"): _ohio_natural_joint_credit_values,
-}
+FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {}
 """How each state fact reaches the graph, keyed by (state, field name).
 
 A lowering receives the validated return and the supplied value (only when the
@@ -391,6 +372,8 @@ def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
         node = fact["node"]
         require_writable_node(form, node, value, validate_discrete=True)
         values[node] = float(value)
+        if "presence_node" in fact:
+            values[fact["presence_node"]] = 1.0
     return values
 
 
@@ -492,14 +475,6 @@ def _require_supported_inputs_before_invariants(
             tax_input._state_facts,
         )
         _require_declared_state_contract(tax_input, row_index)
-        if (
-            tax_input.state == OTSState.NY
-            and tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
-        ):
-            raise UnsupportedReturnError(
-                "NY married filing separately returns need spouse AGI/dependents, "
-                "available only as raw graph inputs."
-            )
     by_return: dict[tuple[OTSState, int], list[tuple[str, object]]] = {}
     for state, year, name, value in unsupported_inputs(returns):
         by_return.setdefault((state, year), []).append((name, value))
@@ -518,11 +493,42 @@ def require_supported_inputs(
         _require_declared_invariants(tax_input)
 
 
+def _require_line_conditional_facts(tax_input: TaxReturnInput, form: dict) -> None:
+    """Refuse an absent state fact whose declared condition line is 1.
+
+    The condition is a computed line (the spouse's income can decide a credit
+    only when the filer's own income is low), so it is read from a runtime
+    holding the return's inputs.
+    """
+    status = tax_input.filing_status.value
+    pending = [
+        (fact, condition)
+        for fact in form["facts"]
+        for condition in fact.get("required_when", ())
+        if "line" in condition
+        and status in condition["statuses"]
+        and tax_input._state_facts.get(fact["field"]) is None
+    ]
+    if not pending:
+        return
+    evaluator, _ = _input_runtime(tax_input)
+    for fact, condition in pending:
+        if evaluator.eval(condition["line"]) >= 0.5:
+            path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
+            raise UnsupportedInputError(
+                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                code="required_fact",
+                identifier=path,
+                details={"criterion": condition["id"], "status": status},
+            )
+
+
 def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
     form = _form_for(tax_input.state, tax_input.year.value)
     if form is None:
         return
     _validate_declared_bound_facts(tax_input, form)
+    _require_line_conditional_facts(tax_input, form)
     status = tax_input.filing_status.value
     ids = [rule["id"] for rule in form["invariants"] if status in rule["statuses"]]
     if not ids:

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "8547061942157cb6c963c51fe3c8d70b76e7374edf5f555978d4f263eae060cd",
-        "manifest_sha256": "7f2f8338825591448703ffe74bc12a98537766eeb1185fd55da785e4475a740a"
+        "sha256": "dbb1ca3a11af3f80647e0726be504202dab651dbe8aa61d40039fd58ba3d7cbd",
+        "manifest_sha256": "2fa5f0bacd2791805f499326817f36b04d4f9563cbd5491e9c813f7f30581aa0"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "f0831c42e9642d22a9e38a94fae23780eae4c3d739b925166882be0696a00c61",
-        "manifest_sha256": "d11a0febc9156eef6e04506ec43b38109d2e98e69a049bf392498759aab30003"
+        "sha256": "4566d639646af2f69ac6b4f5f1cb64e4c1a064034ac8ae3d997f3fe4a9387f36",
+        "manifest_sha256": "9d84034e8d6f8c31e27ba5a17370991c5b5edb4540b6eadc1c5df8ce1f2a41d5"
       }
     }
   },
@@ -1285,14 +1285,31 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-s48h.45"],
-        "2025": ["tenforty-s48h.45"]
+        "2024": [],
+        "2025": []
       }
     },
     "MN": {
@@ -1789,19 +1806,35 @@
       "name": "New Jersey",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "w2_income": ["nj_1040_L15_wages"],
+          "taxable_interest": ["nj_1040_L16a_taxable_interest"],
+          "ordinary_dividends": ["nj_1040_L17_dividends"],
+          "self_employment_income": ["nj_1040_BusinessNet"],
+          "short_term_capital_gains": ["nj_1040_ShortTermGain"],
+          "long_term_capital_gains": ["nj_1040_LongTermGain_long_term_gain"],
+          "rental_income": ["nj_1040_RentsNet"]
+        },
+        "2025": {
+          "w2_income": ["nj_1040_L15_wages"],
+          "taxable_interest": ["nj_1040_L16a_taxable_interest"],
+          "ordinary_dividends": ["nj_1040_L17_dividends"],
+          "self_employment_income": ["nj_1040_BusinessNet"],
+          "short_term_capital_gains": ["nj_1040_ShortTermGain"],
+          "long_term_capital_gains": ["nj_1040_LongTermGain_long_term_gain"],
+          "rental_income": ["nj_1040_RentsNet"]
+        }
       },
       "output_nodes": {
         "2024": {
-          "state_adjusted_gross_income": "nj_1040_L14_federal_agi",
-          "state_taxable_income": "nj_1040_L39_nj_taxable_income",
-          "state_total_tax": "nj_1040_L46_nj_total_tax"
+          "state_adjusted_gross_income": "nj_1040_L29_nj_gross_income",
+          "state_taxable_income": "nj_1040_L42_nj_taxable_income_after_property_tax",
+          "state_total_tax": "nj_1040_L54_nj_total_tax"
         },
         "2025": {
-          "state_adjusted_gross_income": "nj_1040_L14_federal_agi",
-          "state_taxable_income": "nj_1040_L39_nj_taxable_income",
-          "state_total_tax": "nj_1040_L46_nj_total_tax"
+          "state_adjusted_gross_income": "nj_1040_L29_nj_gross_income",
+          "state_taxable_income": "nj_1040_L42_nj_taxable_income_after_property_tax",
+          "state_total_tax": "nj_1040_L54_nj_total_tax"
         }
       },
       "unsupported_inputs": {
@@ -1812,14 +1845,67 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.NJ.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NJ.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.NJ.medical_expense_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.NJ.property_tax_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.NJ.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NJ.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.NJ.medical_expense_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.NJ.property_tax_deduction",
+            "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.38", "tenforty-tj2.20"],
-        "2025": ["tenforty-b72.38", "tenforty-tj2.20"]
+        "2024": [],
+        "2025": []
       }
     },
     "NM": {
@@ -1896,12 +1982,8 @@
       "name": "New York",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["ny_it201_L34_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["ny_it201_L34_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -1920,57 +2002,80 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {
-          "married_separate": {
-            "message": "New York returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "NY married filing separately returns need spouse AGI/dependents, available only as raw graph inputs."
-          }
-        },
-        "2025": {
-          "married_separate": {
-            "message": "New York returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "NY married filing separately returns need spouse AGI/dependents, available only as raw graph inputs."
-          }
-        }
+        "2024": {},
+        "2025": {}
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "tenforty-b72.4",
-          "tenforty-b72.42",
-          "tenforty-b72.49",
-          "tenforty-nuc6",
-          "tenforty-tj2.20"
+          {
+            "field": "state_facts.NY.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NY.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.NY.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
         ],
         "2025": [
-          "tenforty-b72.4",
-          "tenforty-b72.42",
-          "tenforty-b72.49",
-          "tenforty-nuc6",
-          "tenforty-tj2.20"
+          {
+            "field": "state_facts.NY.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NY.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.NY.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
       }
     },
     "OH": {
       "name": "Ohio",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "self_employment_income": ["oh_it1040_L5a_business_income"]
+        },
+        "2025": {
+          "self_employment_income": ["oh_it1040_L5a_business_income"]
+        }
       },
       "output_nodes": {
         "2024": {
           "state_adjusted_gross_income": "oh_it1040_L4_oh_agi",
-          "state_taxable_income": "oh_it1040_L9_oh_taxable_nonbusiness_income",
+          "state_taxable_income": "oh_it1040_L5_oh_income_tax_base",
           "state_total_tax": "oh_it1040_L25_total_tax_liability"
         },
         "2025": {
           "state_adjusted_gross_income": "oh_it1040_L4_oh_agi",
-          "state_taxable_income": "oh_it1040_L9_oh_taxable_nonbusiness_income",
+          "state_taxable_income": "oh_it1040_L5_oh_income_tax_base",
           "state_total_tax": "oh_it1040_L25_total_tax_liability"
         }
       },
@@ -1992,18 +2097,59 @@
           }
         }
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "policy: graph Ohio Married/Joint requires the explicit state_facts OH joint-credit fact, which has no default (decided 2026-11-04); admitting OH to auto scope is a separate decision"
+          {
+            "field": "state_facts.OH.other_business_income",
+            "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+            "unless_standard": false,
+            "inputs": ["rental_income"]
+          }
         ],
         "2025": [
-          "policy: graph Ohio Married/Joint requires the explicit state_facts OH joint-credit fact, which has no default (decided 2026-11-04); admitting OH to auto scope is a separate decision"
+          {
+            "field": "state_facts.OH.other_business_income",
+            "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+            "unless_standard": false,
+            "inputs": ["rental_income"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
+      },
+      "limited_outputs": {
+        "2024": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_total_tax": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ]
+          }
+        },
+        "2025": {
+          "married_joint": {
+            "state_adjusted_gross_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_taxable_income": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ],
+            "state_total_tax": [
+              "state_facts.OH.spouses_both_have_qualifying_income"
+            ]
+          }
+        }
       }
     },
     "OK": {
@@ -2086,25 +2232,39 @@
       "input_nodes": {
         "2024": {
           "w2_income": ["pa_40_L1a_gross_compensation"],
-          "taxable_interest": ["pa_40_L2_interest_income"],
-          "ordinary_dividends": ["pa_40_L3_dividend_income"]
+          "incentive_stock_option_gains": [
+            "pa_40_L1aStockOptions_incentive_stock_options"
+          ],
+          "taxable_interest": ["pa_40_L2Federal_federal_taxable_interest"],
+          "ordinary_dividends": ["pa_40_L3_dividend_income"],
+          "self_employment_income": ["pa_40_L4_business_income"],
+          "short_term_capital_gains": ["pa_40_L5ShortTerm_short_term_gain"],
+          "long_term_capital_gains": ["pa_40_L5LongTerm_long_term_gain"],
+          "rental_income": ["pa_40_L6_rental_income"]
         },
         "2025": {
           "w2_income": ["pa_40_L1a_gross_compensation"],
-          "taxable_interest": ["pa_40_L2_interest_income"],
-          "ordinary_dividends": ["pa_40_L3_dividend_income"]
+          "incentive_stock_option_gains": [
+            "pa_40_L1aStockOptions_incentive_stock_options"
+          ],
+          "taxable_interest": ["pa_40_L2Federal_federal_taxable_interest"],
+          "ordinary_dividends": ["pa_40_L3_dividend_income"],
+          "self_employment_income": ["pa_40_L4_business_income"],
+          "short_term_capital_gains": ["pa_40_L5ShortTerm_short_term_gain"],
+          "long_term_capital_gains": ["pa_40_L5LongTerm_long_term_gain"],
+          "rental_income": ["pa_40_L6_rental_income"]
         }
       },
       "output_nodes": {
         "2024": {
           "state_adjusted_gross_income": "pa_40_L9_total_pa_taxable_income",
           "state_taxable_income": "pa_40_L11_adjusted_pa_taxable_income",
-          "state_total_tax": "pa_40_L12_pa_tax_liability"
+          "state_total_tax": "pa_40_PATax"
         },
         "2025": {
           "state_adjusted_gross_income": "pa_40_L9_total_pa_taxable_income",
           "state_taxable_income": "pa_40_L11_adjusted_pa_taxable_income",
-          "state_total_tax": "pa_40_L12_pa_tax_liability"
+          "state_total_tax": "pa_40_PATax"
         }
       },
       "unsupported_inputs": {
@@ -2112,17 +2272,72 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "married_separate": {
+            "message": "Pennsylvania returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts.PA.spouse_eligibility_income, including an explicit zero if applicable."
+          }
+        },
+        "2025": {
+          "married_separate": {
+            "message": "Pennsylvania returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts.PA.spouse_eligibility_income, including an explicit zero if applicable."
+          }
+        }
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.PA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.PA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.PA.spouse_eligibility_income",
+            "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "pa_40_SPSpouseIncomeNeeded",
+            "statuses": ["married_separate"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.PA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.PA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.PA.spouse_eligibility_income",
+            "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "pa_40_SPSpouseIncomeNeeded",
+            "statuses": ["married_separate"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.42", "tenforty-s48h.46"],
-        "2025": ["tenforty-b72.42", "tenforty-s48h.46"]
+        "2024": [],
+        "2025": []
       }
     },
     "RI": {
@@ -2656,7 +2871,7 @@
     }
   },
   "scope": {
-    "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL and OR, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
+    "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL, IN, ME, NC, OR and PA, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
     "tracking": "tenforty-s48h"
   },
   "state_slopes": {
@@ -2667,7 +2882,7 @@
   "limitations": [
     {
       "id": "validated-jurisdictions",
-      "summary": "Only federal-only returns and the states validated in both years (IL, OR and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
+      "summary": "Only federal-only returns and the states validated in both years (IL, IN, ME, NC, OR, PA and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
       "tracking": "tenforty-s48h"
     },
     {
@@ -2749,26 +2964,17 @@
       }
     },
     {
-      "id": "new-york-business-2025",
+      "id": "new-york-recapture-2025",
       "year": 2025,
       "jurisdiction": "NY",
-      "filing_status": "head_of_household",
+      "filing_status": "single",
       "inputs": {
-        "w2_income": 120000,
-        "self_employment_income": 30000,
-        "rental_income": 10000,
-        "itemized_deductions": 25000
+        "w2_income": 400000
       },
       "expected": {
-        "federal_adjusted_gross_income": 157880.5675,
-        "federal_taxable_income": 127304.454,
-        "federal_qbi_deduction": 5576.1135,
-        "federal_se_tax": 4238.865,
-        "federal_total_tax": 25899.93396,
-        "state_adjusted_gross_income": 157880.5675,
-        "state_taxable_income": 132880.5675,
-        "state_total_tax": 7185.95905,
-        "total_tax": 33085.89301
+        "state_adjusted_gross_income": 400000,
+        "state_taxable_income": 392000,
+        "state_total_tax": 26852
       }
     },
     {
@@ -2809,8 +3015,24 @@
         "federal_total_tax": 24118,
         "state_adjusted_gross_income": 188000,
         "state_taxable_income": 188000,
-        "state_total_tax": 5771.6,
-        "total_tax": 29889.6
+        "state_total_tax": 5772,
+        "total_tax": 29890
+      }
+    },
+    {
+      "id": "pennsylvania-official-s8-2025",
+      "year": 2025,
+      "jurisdiction": "PA",
+      "filing_status": "single",
+      "inputs": {
+        "w2_income": 60000,
+        "taxable_interest": 3000,
+        "ordinary_dividends": 2000
+      },
+      "expected": {
+        "state_adjusted_gross_income": 65000,
+        "state_taxable_income": 65000,
+        "state_total_tax": 1996
       }
     },
     {

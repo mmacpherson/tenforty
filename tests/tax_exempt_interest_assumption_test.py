@@ -1,0 +1,122 @@
+"""State returns report tax-exempt interest they did not add to state income."""
+
+import pytest
+
+import tenforty
+from tenforty import state_facts
+
+pytestmark = pytest.mark.requires_graph
+
+RECORD = "state.tax_exempt_interest.not_added"
+
+
+def _ids(result):
+    return [record.id for record in result.assumptions]
+
+
+def _evaluate(state, **inputs):
+    return tenforty.evaluate_return(year=2025, state=state, w2_income=60_000, **inputs)
+
+
+@pytest.mark.parametrize(
+    ("state", "backend"),
+    [
+        ("OR", "graph"),
+        ("OR", "auto"),
+        pytest.param("CA", "ots", marks=pytest.mark.requires_ots),
+    ],
+)
+def test_reported_without_changing_any_figure(state, backend):
+    """Both engines report it, and compute what they computed without it."""
+    without = _evaluate(state, backend=backend)
+    with_interest = _evaluate(state, backend=backend, tax_exempt_interest=5_000)
+    assert RECORD not in _ids(without)
+    assert _ids(with_interest).count(RECORD) == 1
+    assert with_interest.total_tax == without.total_tax
+    assert with_interest.state_total_tax == without.state_total_tax
+
+
+@pytest.mark.parametrize(
+    ("state", "interest"),
+    [("TX", 5_000), (None, 5_000), ("OR", 0)],
+    ids=["no-income-tax", "federal-only", "zero-interest"],
+)
+def test_nothing_to_report(state, interest):
+    """No state income tax, no state return, or no interest."""
+    result = _evaluate(state, backend="graph", tax_exempt_interest=interest)
+    assert RECORD not in _ids(result)
+
+
+def test_batch_reports_by_row():
+    """Each batch row carries its own record."""
+    frame = tenforty.evaluate_returns(
+        year=2025,
+        state=["OR", "TX", "OR"],
+        w2_income=[60_000.0] * 3,
+        tax_exempt_interest=[5_000.0, 5_000.0, 0.0],
+        backend="graph",
+        mode="zip",
+    )
+    reported = [
+        any(RECORD in record for record in row)
+        for row in frame["assumptions"].to_list()
+    ]
+    assert reported == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    ("supplied", "reported"), [({}, True), ({"addition": 0}, False)]
+)
+def test_a_supplied_addition_fact_suppresses_the_record(
+    monkeypatch, supplied, reported
+):
+    """An explicit zero settles the addition as much as an amount does."""
+    monkeypatch.setitem(state_facts.TAX_EXEMPT_ADDITION_FACTS, "OR", "addition")
+    row = state_facts.FactRow(2025, "OR", "Single", "graph")
+    record = state_facts.state_tax_exempt_interest_assumption(
+        row, supplied, {"tax_exempt_interest": 5_000.0}
+    )
+    assert (record is not None) == reported
+
+
+@pytest.mark.parametrize(
+    ("supplied", "reported"),
+    [
+        ({}, True),
+        ({"taxable_exempt_interest": 0}, False),
+        ({"taxable_exempt_interest": 800}, False),
+    ],
+)
+def test_pennsylvania_taxable_exempt_interest_fact_suppresses_the_record(
+    supplied, reported
+):
+    """Pennsylvania supplies its own addition, so the generic record steps aside."""
+    row = state_facts.FactRow(2025, "PA", "Single", "graph")
+    record = state_facts.state_tax_exempt_interest_assumption(
+        row, supplied, {"tax_exempt_interest": 5_000.0}
+    )
+    assert (record is not None) == reported
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_virginia_taxable_exempt_interest_fact_suppresses_the_record(year):
+    """Virginia adds other states' bond interest itself (Schedule ADJ line 1)."""
+    row = state_facts.FactRow(year, "VA", "Single", "graph")
+    for supplied, reported in (
+        ({}, True),
+        ({"taxable_exempt_interest": 0}, False),
+        ({"taxable_exempt_interest": 800}, False),
+    ):
+        record = state_facts.state_tax_exempt_interest_assumption(
+            row, supplied, {"tax_exempt_interest": 5_000.0}
+        )
+        assert (record is not None) == reported
+    result = tenforty.evaluate_return(
+        year=year,
+        state="VA",
+        w2_income=60_000,
+        tax_exempt_interest=5_000,
+        state_facts=state_facts.VA(taxable_exempt_interest=800),
+        backend="graph",
+    )
+    assert RECORD not in _ids(result)

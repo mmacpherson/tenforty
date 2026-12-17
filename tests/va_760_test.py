@@ -656,3 +656,15 @@ def test_batch_reports_line_assumptions_per_row():
     rows = list(frame["assumptions"])
     assert any("married_separate_spouse_income" in record for record in rows[0])
     assert not any("married_separate_spouse_income" in record for record in rows[1])
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_us_obligation_income_is_reported_with_interest_or_dividends(year):
+    """Schedule ADJ line 4 is not an input; it is reported where it could apply."""
+    ident = "va.schedule_adj.line_4.no_us_obligation_income"
+    for income in ({"taxable_interest": 500}, {"ordinary_dividends": 500}):
+        result = _va(year, "Single", 60_000, **income)
+        assert ident in {record.id for record in result.assumptions}
+    assert ident not in {
+        record.id for record in _va(year, "Single", 60_000).assumptions
+    }
