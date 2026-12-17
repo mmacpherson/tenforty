@@ -1,9 +1,9 @@
 """Pennsylvania PA-40 official-value cases, 2024 and 2025 (tenforty-b72.12).
 
 Transcribed from docs/validation/derivations/pa-2024-2025.md (summary table).
-The graph reports PA-40 line 11 as state taxable income and line 12 as state
-tax, so the pinned tax is the record's "Line 12 tax" column, before the
-line 21 Tax Forgiveness Credit: scenario 9 pins 614, not the record's net 0.
+The graph reports PA-40 line 11 as state taxable income and, as state tax, line
+12 less the line 21 Tax Forgiveness Credit, so the pinned tax is the record's
+"PA tax (L12 - L21)" column. It equals "Line 12 tax" in every scenario but 9.
 """
 
 from __future__ import annotations
@@ -28,19 +28,10 @@ EVIDENCE = register_evidence(
     ),
 )
 
-PA_RATE = 0.0307
-HALF_DOLLAR = 0.5
-
-ROUNDING_BEAD = "tenforty-b72.42"
-UNMAPPED_CLASSES_BEAD = "tenforty-s48h.46"
-
 # Lines 4 and 5 are stipulated in the record as PA class amounts equal to the
 # federal figures, which is what these inputs are documented to carry for PA.
-OMITTED_CLASS_INCOME = {"s6": 10_000.0, "s7": 20_000.0}
-
-# Line 12 products of exactly $x.50, which PA-40 IN p. 4 ("Rounding Numbers")
-# raises to the next dollar; the rule is stated, so there is one outcome.
-HALF_DOLLAR_LABELS = ("s2", "s8")
+# s2 and s8 have line 12 products of exactly $x.50, which PA-40 IN p. 4
+# ("Rounding Numbers") raises to the next dollar.
 
 
 def _scenarios(year: int) -> list[OfficialCase]:
@@ -91,8 +82,13 @@ def _scenarios(year: int) -> list[OfficialCase]:
             year,
             "s9",
             "MFJ",
-            (20_000, 614),
-            note="Line 12 only; the line 21 forgiveness (614) is not compared",
+            (20_000, 0),
+            note=(
+                "Changed from 614 (line 12) to 0 (line 12 less the line 21 "
+                "forgiveness of 614, the record's 'PA tax' column) on "
+                "2026-12-16, with Mike's approval, when state_total_tax became "
+                "tax after Schedule SP Tax Forgiveness"
+            ),
             w2_income=20_000,
             num_dependents=2,
         ),
@@ -115,47 +111,4 @@ CASES: list[OfficialCase] = [
 UNPINNED: list[UnpinnedCase] = []
 
 
-def _rounding() -> dict[str, GraphDefect]:
-    return {
-        "state_total_tax": GraphDefect(
-            ROUNDING_BEAD,
-            "state_total_tax",
-            -HALF_DOLLAR,
-            HALF_DOLLAR,
-            "line 12 keeps cents; PA-40 IN p. 4 shows whole dollars, $0.50 up",
-        )
-    }
-
-
-def _class_unmapped(omitted: float) -> dict[str, GraphDefect]:
-    omitted_tax = PA_RATE * omitted
-    return {
-        "state_taxable_income": GraphDefect(
-            UNMAPPED_CLASSES_BEAD,
-            "state_taxable_income",
-            -omitted,
-            -omitted,
-            "PA-40 lines 4 and 5 receive no input, so line 9 omits the class",
-        ),
-        "state_total_tax": GraphDefect(
-            UNMAPPED_CLASSES_BEAD,
-            "state_total_tax",
-            -omitted_tax - HALF_DOLLAR,
-            -omitted_tax + HALF_DOLLAR,
-            "3.07% of the omitted class, within the whole-dollar rule on line 12",
-        ),
-    }
-
-
-DEFECTS: dict[str, dict[str, GraphDefect]] = {
-    **{
-        f"PA-{year}-{label}": _rounding()
-        for year in (2024, 2025)
-        for label in HALF_DOLLAR_LABELS
-    },
-    **{
-        f"PA-{year}-{label}": _class_unmapped(omitted)
-        for year in (2024, 2025)
-        for label, omitted in OMITTED_CLASS_INCOME.items()
-    },
-}
+DEFECTS: dict[str, dict[str, GraphDefect]] = {}

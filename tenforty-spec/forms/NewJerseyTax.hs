@@ -69,7 +69,9 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   federalWages <- fact DollarsUnit "L15" "wages" "wages" "Federal wages (W-2 box 1), NJ-1040 line 15 when state_wages is absent"
   stateWages <- stateFact DollarsUnit "L15StateWages" "state_wages" stateWagesDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
   declare (NonnegativePublicAmount "state_wages")
-  wages <- interior "L15Wages" "line_15_wages" (ifTrue (present "L15StateWages") stateWages federalWages)
+  stateWagesGiven <- rawFactWithPolicies BoolUnit "L15StateWagesGiven" "state_wages_given" [(status, ZeroIfAbsent) | status <- allFilingStatuses] "Set when state_facts.NJ.state_wages is supplied"
+  declare (FactPresence "state_wages" "L15StateWagesGiven")
+  wages <- interior "L15Wages" "line_15_wages" (ifTrue stateWagesGiven stateWages federalWages)
   federalInterest <- fact DollarsUnit "L16a" "taxable_interest" "taxable-interest" "Federally taxable interest, NJ-1040 line 16a"
   exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
   taxableExempt <- stateFact DollarsUnit "L16aTaxableExempt" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)

@@ -6,6 +6,7 @@ The acceptance matrix is Astra's AST-24 verdict on revision 3 of the design
 
 import json
 import math
+from typing import ClassVar
 
 import polars as pl
 import pytest
@@ -55,20 +56,62 @@ def engine_calls(monkeypatch):
     return calls
 
 
+FAKE_FIELD = "example_fact"
+
+
+class FakeIL(state_facts.StateFacts):
+    """A fact model for a graph form without declarations."""
+
+    state: ClassVar[str] = "IL"
+
+    example_fact: bool | None = None
+
+
 @pytest.fixture
-def oh_lowering(monkeypatch):
-    """Stand in for Sol's OH lowering: record what reaches it, set no node."""
+def fake_lowering(monkeypatch):
+    """Register a graph fact that reaches the graph through FACT_LOWERINGS.
+
+    A declared form sets its facts' nodes itself; only an undeclared form needs a
+    lowering, and no shipped fact uses one now that OH is declared. This fake is
+    required on IL Married/Joint returns; its lowering records what reaches it
+    and sets no node.
+    """
     received: list[tuple[str, bool]] = []
 
     def lower(tax_input, value):
         received.append((tax_input.filing_status.value, value))
         return {}
 
-    monkeypatch.setitem(graph_backend.FACT_LOWERINGS, ("OH", OH_FIELD), lower)
-    monkeypatch.delitem(
-        graph_backend.FACT_LOWERING_VALUES, ("OH", OH_FIELD), raising=False
+    descriptor = state_facts.FactDescriptor(
+        state="IL",
+        name=FAKE_FIELD,
+        value_type="boolean",
+        constraints=(),
+        statuses=("Married/Joint",),
+        years=(2024, 2025),
+        convention=None,
+        honoured_by=("graph",),
+        required_by=("graph",),
+        description="An example fact.",
+        source="tests/state_facts_test.py",
     )
+    monkeypatch.setitem(state_facts.MODELS, "IL", FakeIL)
+    monkeypatch.setattr(
+        state_facts, "_DESCRIPTORS", (*state_facts._DESCRIPTORS, descriptor)
+    )
+    monkeypatch.setitem(graph_backend.FACT_LOWERINGS, ("IL", FAKE_FIELD), lower)
     return received
+
+
+def _il(status="Married/Joint", **kwargs):
+    return {
+        "year": 2024,
+        "state": "IL",
+        "filing_status": status,
+        "w2_income": 90_000,
+        "backend": "graph",
+        **kwargs,
+    }
 
 
 def _oh(status="Married/Joint", **kwargs):
@@ -156,25 +199,29 @@ def test_graph_oh_mfj_without_the_fact_is_refused(engine_calls, facts):
 
 @requires_graph
 @pytest.mark.parametrize("value", [True, False])
-def test_graph_oh_mfj_with_the_fact_is_accepted(oh_lowering, value):
+def test_graph_mfj_with_the_fact_is_accepted(fake_lowering, value):
     """Explicit True or False satisfies the requirement and reaches the lowering."""
-    result = evaluate_return(
-        **_oh(), state_facts=OH(spouses_both_have_qualifying_income=value)
-    )
-    assert oh_lowering == [("Married/Joint", value)]
+    result = evaluate_return(**_il(), state_facts=FakeIL(example_fact=value))
+    assert fake_lowering == [("Married/Joint", value)]
     assert result.assumptions == ()
 
 
 @requires_graph
-def test_graph_oh_fact_is_refused_until_its_lowering_is_wired(monkeypatch):
+def test_graph_mfj_without_the_fake_fact_is_refused(fake_lowering):
+    """The fake is required like a shipped fact, so the tests below rest on it."""
+    with pytest.raises(UnsupportedInputError, match=FAKE_FIELD):
+        evaluate_return(**_il())
+    assert fake_lowering == []
+
+
+@requires_graph
+def test_graph_fact_is_refused_until_its_lowering_is_wired(fake_lowering, monkeypatch):
     """Without a lowering the fact cannot be honoured: refuse, never ignore."""
-    monkeypatch.delitem(graph_backend.FACT_LOWERINGS, ("OH", OH_FIELD), raising=False)
+    monkeypatch.delitem(graph_backend.FACT_LOWERINGS, ("IL", FAKE_FIELD))
     with pytest.raises(
         UnsupportedInputError, match="not yet computed by the graph backend"
     ):
-        evaluate_return(
-            **_oh(), state_facts=OH(spouses_both_have_qualifying_income=True)
-        )
+        evaluate_return(**_il(), state_facts=FakeIL(example_fact=True))
 
 
 def test_every_graph_honoured_fact_has_a_lowering():
@@ -223,23 +270,19 @@ def test_graph_batch_with_mfj_row_and_no_fact_is_refused_whole(engine_calls, mod
 
 @requires_graph
 @pytest.mark.parametrize("mode", ["cross", "zip"])
-def test_graph_batch_fact_applies_to_mfj_rows_only(oh_lowering, mode):
+def test_graph_batch_fact_applies_to_mfj_rows_only(fake_lowering, mode):
     """With the fact, Single rows ignore it by projection; cross and zip alike."""
     frame = evaluate_returns(
         year=2024,
-        state="OH",
+        state="IL",
         filing_status=["Single", "Married/Joint"],
         w2_income=[60_000.0, 90_000.0] if mode == "zip" else 90_000.0,
         backend="graph",
         mode=mode,
-        state_facts=OH(spouses_both_have_qualifying_income=False),
-        allow_unvalidated=True,
+        state_facts=FakeIL(example_fact=False),
     )
-    assert sorted(oh_lowering) == [("Married/Joint", False)]
-    assert (
-        frame["state_facts"].to_list()
-        == ['{"spouses_both_have_qualifying_income":false,"state":"OH"}'] * 2
-    )
+    assert sorted(fake_lowering) == [("Married/Joint", False)]
+    assert frame["state_facts"].to_list() == ['{"example_fact":false,"state":"IL"}'] * 2
     assert frame["assumptions"].to_list() == [[], []]
 
 
@@ -259,61 +302,63 @@ def test_late_row_missing_required_fact_refuses_the_whole_batch(engine_calls):
     assert engine_calls == []
 
 
-@pytest.mark.parametrize("backend", ["auto", "ots"])
 @pytest.mark.requires_ots
-def test_ots_routed_oh_mfj_needs_no_fact(backend):
-    """OH is outside auto scope: the existing OTS path, no graph requirement."""
-    args = _oh(backend=backend)
-    result = evaluate_return(**args)
-    assert result == evaluate_return(**(args | {"backend": "ots"}))
+def test_ots_routed_oh_mfj_needs_no_fact():
+    """The OTS path has no graph requirement, and the default takes it."""
+    args = _oh()
+    del args["backend"], args["allow_unvalidated"]
+    assert evaluate_return(**args) == evaluate_return(**(args | {"backend": "ots"}))
 
 
-@pytest.mark.parametrize("backend", ["auto", "ots"])
 @pytest.mark.parametrize("value", [True, False])
 @pytest.mark.without_ots
-def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(
-    engine_calls, backend, value
-):
+def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(engine_calls, value):
     """OTS cannot honour the OH fact: capability error, no fallback to graph."""
     with pytest.raises(UnsupportedInputError, match="never change which backend"):
         evaluate_return(
-            **_oh(backend=backend),
+            **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
     assert engine_calls == []
 
 
-@pytest.mark.parametrize("backend", ["auto", "ots"])
 @pytest.mark.parametrize("value", [False, True])
 @pytest.mark.without_ots
-def test_ots_error_names_graph_for_both_computed_values(backend, value):
+def test_ots_error_names_graph_for_both_computed_values(value):
     """Graph computes both supplied values; OTS computes neither.
 
-    OH is outside graph scope, so the remedy names the opt-in.
+    OH is in graph scope, so the remedy needs no opt-in.
     """
     with pytest.raises(UnsupportedInputError) as refusal:
         evaluate_return(
-            **_oh(backend=backend),
+            **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
-    assert "backend='graph' with allow_unvalidated=True does" in str(refusal.value)
+    assert "backend='graph' does" in str(refusal.value)
 
 
 @requires_graph
-def test_graph_error_for_uncomputed_value_names_no_other_backend(monkeypatch):
+def test_auto_oh_mfj_requires_the_fact():
+    """Auto computes OH on graph, so it needs the joint-credit fact."""
+    with pytest.raises(UnsupportedInputError, match=OH_FIELD):
+        evaluate_return(**_oh(backend="auto"))
+
+
+@requires_graph
+def test_graph_error_for_uncomputed_value_names_no_other_backend(
+    fake_lowering, monkeypatch
+):
     """A restricted lowering cannot send the caller to an incapable backend."""
     monkeypatch.setitem(
-        graph_backend.FACT_LOWERING_VALUES, ("OH", OH_FIELD), frozenset({False})
+        graph_backend.FACT_LOWERING_VALUES, ("IL", FAKE_FIELD), frozenset({False})
     )
     monkeypatch.setitem(
         graph_backend.FACT_LOWERING_PENDING,
-        ("OH", OH_FIELD),
+        ("IL", FAKE_FIELD),
         "tenforty-example-pending",
     )
     with pytest.raises(UnsupportedInputError) as refusal:
-        evaluate_return(
-            **_oh(), state_facts=OH(spouses_both_have_qualifying_income=True)
-        )
+        evaluate_return(**_il(), state_facts=FakeIL(example_fact=True))
     message = str(refusal.value)
     assert "not yet computed by the graph backend" in message
     assert "backend='ots'" not in message
@@ -359,7 +404,7 @@ def test_a_model_for_a_state_no_row_has_is_refused():
 
 
 @requires_graph
-def test_a_matching_row_in_a_year_without_the_field_is_refused(oh_lowering):
+def test_a_matching_row_in_a_year_without_the_field_is_refused():
     """Years are strict per matching row, whatever that row's status."""
     with pytest.raises(UnsupportedInputError, match="2023"):
         evaluate_returns(
@@ -373,6 +418,21 @@ def test_a_matching_row_in_a_year_without_the_field_is_refused(oh_lowering):
 
 
 @requires_graph
+def test_a_matching_row_in_a_year_without_a_lowered_field_is_refused(fake_lowering):
+    """The same rule for a fact with a lowering: no row reaches it."""
+    with pytest.raises(UnsupportedInputError, match="2023"):
+        evaluate_returns(
+            year=[2023, 2024],
+            state="IL",
+            filing_status="Single",
+            w2_income=50_000.0,
+            backend="auto",
+            state_facts=FakeIL(example_fact=True),
+        )
+    assert fake_lowering == []
+
+
+@requires_graph
 def test_mixed_engine_batch_checks_capability_per_active_row(engine_calls):
     """An OTS-routed MFJ row with the fact is refused even beside graph rows."""
     with pytest.raises(UnsupportedInputError):
@@ -381,7 +441,7 @@ def test_mixed_engine_batch_checks_capability_per_active_row(engine_calls):
             state=["TX", "OH"],
             filing_status="Married/Joint",
             w2_income=[50_000.0, 60_000.0],
-            backend="auto",
+            backend="ots",
             mode="zip",
             state_facts=OH(spouses_both_have_qualifying_income=True),
         )
@@ -404,7 +464,7 @@ def test_contract_errors_ignore_on_error(on_error):
 
 
 @requires_graph
-def test_derivatives_require_the_fact_and_hold_it_fixed(oh_lowering):
+def test_derivatives_require_the_fact_and_hold_it_fixed():
     """marginal_rate refuses OH MFJ without the fact and accepts it with one."""
     with pytest.raises(UnsupportedInputError, match=OH_FIELD):
         tenforty.marginal_rate(
@@ -423,7 +483,17 @@ def test_derivatives_require_the_fact_and_hold_it_fixed(oh_lowering):
         allow_unvalidated=True,
     )
     assert math.isfinite(rate)
-    assert oh_lowering == [("Married/Joint", True)]
+
+
+@requires_graph
+def test_derivatives_pass_the_fact_to_its_lowering(fake_lowering):
+    """marginal_rate refuses without the fact and lowers it once with one."""
+    args = {key: value for key, value in _il().items() if key != "backend"}
+    with pytest.raises(UnsupportedInputError, match=FAKE_FIELD):
+        tenforty.marginal_rate(**args)
+    rate = tenforty.marginal_rate(**args, state_facts=FakeIL(example_fact=True))
+    assert math.isfinite(rate)
+    assert fake_lowering == [("Married/Joint", True)]
 
 
 # --- Assumption records ----------------------------------------------------------
@@ -588,7 +658,8 @@ def test_batch_schema_appends_the_metadata_columns():
 
 def test_available_describes_the_oh_fact():
     """Static discovery: requiredness, capability, no convention."""
-    (descriptor,) = state_facts.available("OH", 2024)
+    other, descriptor = state_facts.available("OH", 2024)
+    assert other.name == "other_business_income"
     assert descriptor.name == OH_FIELD
     assert descriptor.input_path == f"state_facts.OH.{OH_FIELD}"
     assert descriptor.value_type == "boolean"
@@ -607,17 +678,17 @@ def test_available_describes_the_oh_fact():
     assert descriptor.engines_computing(False) == ("graph",)
 
 
-def test_discovery_follows_the_preflight_registry(monkeypatch):
+def test_discovery_follows_the_preflight_registry(fake_lowering, monkeypatch):
     """A restricted lowering is reported with its supported values and reason."""
     monkeypatch.setitem(
-        graph_backend.FACT_LOWERING_VALUES, ("OH", OH_FIELD), frozenset({False})
+        graph_backend.FACT_LOWERING_VALUES, ("IL", FAKE_FIELD), frozenset({False})
     )
     monkeypatch.setitem(
         graph_backend.FACT_LOWERING_PENDING,
-        ("OH", OH_FIELD),
+        ("IL", FAKE_FIELD),
         "tenforty-example-pending",
     )
-    (descriptor,) = state_facts.available("OH", 2025)
+    (descriptor,) = state_facts.available("IL", 2025)
     assert descriptor.supported_values == (("graph", (False,)),)
     assert descriptor.pending == "tenforty-example-pending"
     assert descriptor.engines_computing(True) == ()

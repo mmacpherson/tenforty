@@ -579,11 +579,14 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.MI: StateGraphConfig(
-        # MI-1040 imports federal AGI and applies additions/subtractions.
-        # Exemptions are accepted as total input (num_dependents cannot map to
-        # dollar amounts). Michigan has no itemized deduction system for most
-        # taxpayers (only age-based standard deductions for 67+).
-        natural_to_node={},
+        # MI-1040 imports federal AGI. The spec computes line 9a exemptions
+        # from the filing status and num_dependents; the lines 9b-9e special
+        # exemptions have no input. Schedule 1 subtractions come from the
+        # prepared state fact, required with either age-65 flag because the
+        # age deduction starts at 67. Entries and tax are whole dollars.
+        natural_to_node={
+            "num_dependents": "mi_1040_Dependents",
+        },
         outputs={
             "state_adjusted_gross_income": "L11_mi_agi",
             "state_taxable_income": "L13_mi_taxable_income",
@@ -712,23 +715,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_total_tax": "L46_ny_total_state_tax",
         },
     ),
-    OTSState.PA: StateGraphConfig(
-        # These fields intentionally duplicate federal NATURAL_TO_NODE entries.
-        # PA requires income on both the federal 1040 and the state PA-40,
-        # and _create_evaluator applies both mappings when a field appears in each.
-        natural_to_node={
-            "w2_income": "pa_40_L1a_gross_compensation",
-            "taxable_interest": "pa_40_L2_interest_income",
-            "ordinary_dividends": "pa_40_L3_dividend_income",
-        },
-        outputs={
-            # PA has no AGI concept. L9 is the sum of zero-floored income
-            # classes, used here as the closest equivalent.
-            "state_adjusted_gross_income": "L9_total_pa_taxable_income",
-            "state_taxable_income": "L11_adjusted_pa_taxable_income",
-            "state_total_tax": "L12_pa_tax_liability",
-        },
-    ),
     OTSState.RI: StateGraphConfig(
         # RI Form 1040 imports federal AGI and applies RI-specific modifications
         # (RI Schedule M additions/subtractions accepted as single input).
@@ -772,13 +758,20 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # OH IT-1040 imports federal AGI and applies state additions/deductions.
         # The spec tiers personal/spouse and total dependent exemptions by MAGI.
         # num_dependents is independent of the federal Schedule 8812 CTC subset.
-        # dependent_exemptions is not mapped. Claimable-filer cases and business
-        # income/deduction adjustments are outside this ordinary-income surface.
-        # Joint-credit spouse qualifying incomes remain raw graph controls.
-        natural_to_node={"num_dependents": "oh_it1040_Dependents"},
+        # dependent_exemptions is not mapped. Claimable-filer cases are outside
+        # this surface. self_employment_income feeds the Business Income
+        # Deduction.
+        # The form declares its inputs; the joint-credit eligibility and other
+        # business income are state facts.
+        natural_to_node={
+            "num_dependents": "oh_it1040_Dependents",
+            "self_employment_income": "oh_it1040_L5a_business_income",
+            "filer_65_or_older": "oh_it1040_Filer65",
+            "spouse_65_or_older": "oh_it1040_Spouse65",
+        },
         outputs={
             "state_adjusted_gross_income": "L4_oh_agi",
-            "state_taxable_income": "L9_oh_taxable_nonbusiness_income",
+            "state_taxable_income": "L5_oh_income_tax_base",
             "state_tax_bracket": "L9BracketRate_oh_bracket_rate",
             "state_total_tax": "L25_total_tax_liability",
         },

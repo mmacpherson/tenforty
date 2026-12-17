@@ -36,7 +36,8 @@
         32,
         33,
         34,
-        35
+        35,
+        36
     ],
     "invariants": [
         {
@@ -195,7 +196,7 @@
         },
         "10": {
             "id": 10,
-            "name": "L20a_taxable_pensions",
+            "name": "RentsNet",
             "op": {
                 "policies": [
                     {
@@ -238,7 +239,7 @@
             "id": 101,
             "op": {
                 "left": 100,
-                "right": 21,
+                "right": 22,
                 "type": "max"
             }
         },
@@ -291,15 +292,15 @@
             "name": "L30_total",
             "op": {
                 "left": 106,
-                "right": 22,
+                "right": 23,
                 "type": "max"
             }
         },
         "108": {
             "id": 108,
             "op": {
-                "left": 23,
-                "right": 24,
+                "left": 24,
+                "right": 25,
                 "type": "add"
             }
         },
@@ -314,7 +315,7 @@
         },
         "11": {
             "id": 11,
-            "name": "L21_partnership_income",
+            "name": "L20a_taxable_pensions",
             "op": {
                 "policies": [
                     {
@@ -383,7 +384,7 @@
         "114": {
             "id": 114,
             "op": {
-                "left": 25,
+                "left": 26,
                 "right": 113,
                 "type": "mul"
             }
@@ -419,7 +420,7 @@
             "id": 117,
             "op": {
                 "left": 112,
-                "right": 25,
+                "right": 26,
                 "type": "sub"
             }
         },
@@ -444,7 +445,7 @@
         },
         "12": {
             "id": 12,
-            "name": "L22_s_corporation_income",
+            "name": "L21_partnership_income",
             "op": {
                 "policies": [
                     {
@@ -578,7 +579,7 @@
         },
         "13": {
             "id": 13,
-            "name": "L24_gambling_winnings",
+            "name": "L22_s_corporation_income",
             "op": {
                 "policies": [
                     {
@@ -717,7 +718,7 @@
         },
         "14": {
             "id": 14,
-            "name": "L25_alimony_received",
+            "name": "L24_gambling_winnings",
             "op": {
                 "policies": [
                     {
@@ -857,7 +858,7 @@
         },
         "15": {
             "id": 15,
-            "name": "L26_other_income",
+            "name": "L25_alimony_received",
             "op": {
                 "policies": [
                     {
@@ -995,7 +996,7 @@
         },
         "16": {
             "id": 16,
-            "name": "L26TaxableOther_taxable_other_income",
+            "name": "L26_other_income",
             "op": {
                 "policies": [
                     {
@@ -1080,7 +1081,7 @@
             "id": 165,
             "op": {
                 "left": 163,
-                "right": 26,
+                "right": 27,
                 "type": "sub"
             }
         },
@@ -1107,7 +1108,7 @@
             "id": 168,
             "op": {
                 "left": 166,
-                "right": 27,
+                "right": 28,
                 "type": "sub"
             }
         },
@@ -1122,7 +1123,7 @@
         },
         "17": {
             "id": 17,
-            "name": "Schedule1Income",
+            "name": "L26TaxableOther_taxable_other_income",
             "op": {
                 "policies": [
                     {
@@ -1154,15 +1155,15 @@
         "170": {
             "id": 170,
             "op": {
-                "left": 29,
-                "right": 30,
+                "left": 30,
+                "right": 31,
                 "type": "add"
             }
         },
         "171": {
             "id": 171,
             "op": {
-                "left": 28,
+                "left": 29,
                 "right": 170,
                 "type": "add"
             }
@@ -1179,15 +1180,15 @@
         "173": {
             "id": 173,
             "op": {
-                "left": 34,
-                "right": 35,
+                "left": 35,
+                "right": 36,
                 "type": "add"
             }
         },
         "174": {
             "id": 174,
             "op": {
-                "left": 33,
+                "left": 34,
                 "right": 173,
                 "type": "add"
             }
@@ -1195,7 +1196,7 @@
         "175": {
             "id": 175,
             "op": {
-                "left": 32,
+                "left": 33,
                 "right": 174,
                 "type": "add"
             }
@@ -1204,7 +1205,7 @@
             "id": 176,
             "name": "L66_total_payments_credits",
             "op": {
-                "left": 31,
+                "left": 32,
                 "right": 175,
                 "type": "add"
             }
@@ -1238,7 +1239,7 @@
         },
         "18": {
             "id": 18,
-            "name": "L28c_retirement_exclusions",
+            "name": "Schedule1Income",
             "op": {
                 "policies": [
                     {
@@ -1365,7 +1366,7 @@
         },
         "19": {
             "id": 19,
-            "name": "Filer65",
+            "name": "L28c_retirement_exclusions",
             "op": {
                 "policies": [
                     {
@@ -1390,7 +1391,7 @@
                     }
                 ],
                 "type": "fact",
-                "unit": "Bool",
+                "unit": "Dollars",
                 "whole_dollars": false
             }
         },
@@ -1498,7 +1499,7 @@
         },
         "2": {
             "id": 2,
-            "name": "L16a_taxable_interest",
+            "name": "L15StateWagesGiven_state_wages_given",
             "op": {
                 "policies": [
                     {
@@ -1523,15 +1524,19 @@
                     }
                 ],
                 "type": "fact",
-                "unit": "Dollars",
+                "unit": "Bool",
                 "whole_dollars": false
             }
         },
         "20": {
             "id": 20,
-            "name": "Spouse65",
+            "name": "Filer65",
             "op": {
                 "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
                     {
                         "absence": "zero",
                         "status": "married_joint"
@@ -1539,6 +1544,14 @@
                     {
                         "absence": "zero",
                         "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
                     }
                 ],
                 "type": "fact",
@@ -1649,13 +1662,9 @@
         },
         "21": {
             "id": 21,
-            "name": "Dependents",
+            "name": "Spouse65",
             "op": {
                 "policies": [
-                    {
-                        "absence": "zero",
-                        "status": "single"
-                    },
                     {
                         "absence": "zero",
                         "status": "married_joint"
@@ -1663,18 +1672,10 @@
                     {
                         "absence": "zero",
                         "status": "married_separate"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "head_of_household"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "qualifying_widow"
                     }
                 ],
                 "type": "fact",
-                "unit": "Count",
+                "unit": "Bool",
                 "whole_dollars": false
             }
         },
@@ -1782,7 +1783,7 @@
         },
         "22": {
             "id": 22,
-            "name": "L30_personal_exemptions",
+            "name": "Dependents",
             "op": {
                 "policies": [
                     {
@@ -1807,7 +1808,7 @@
                     }
                 ],
                 "type": "fact",
-                "unit": "Dollars",
+                "unit": "Count",
                 "whole_dollars": false
             }
         },
@@ -1913,7 +1914,7 @@
         },
         "23": {
             "id": 23,
-            "name": "L31_medical_expense_deduction",
+            "name": "L30_personal_exemptions",
             "op": {
                 "policies": [
                     {
@@ -2039,7 +2040,7 @@
         },
         "24": {
             "id": 24,
-            "name": "L32_37",
+            "name": "L31_medical_expense_deduction",
             "op": {
                 "policies": [
                     {
@@ -2171,7 +2172,7 @@
         },
         "25": {
             "id": 25,
-            "name": "L41_property_tax_deduction",
+            "name": "L32_37",
             "op": {
                 "policies": [
                     {
@@ -2306,7 +2307,7 @@
         },
         "26": {
             "id": 26,
-            "name": "L44_other_jurisdiction_credit",
+            "name": "L41_property_tax_deduction",
             "op": {
                 "policies": [
                     {
@@ -2436,7 +2437,7 @@
         },
         "27": {
             "id": 27,
-            "name": "L49_total_credits",
+            "name": "L44_other_jurisdiction_credit",
             "op": {
                 "policies": [
                     {
@@ -2568,7 +2569,7 @@
         },
         "28": {
             "id": 28,
-            "name": "L51_use_tax",
+            "name": "L49_total_credits",
             "op": {
                 "policies": [
                     {
@@ -2701,7 +2702,7 @@
         },
         "29": {
             "id": 29,
-            "name": "L52_estimated_tax_interest",
+            "name": "L51_use_tax",
             "op": {
                 "policies": [
                     {
@@ -2827,7 +2828,7 @@
         },
         "3": {
             "id": 3,
-            "name": "TaxExemptInterest",
+            "name": "L16a_taxable_interest",
             "op": {
                 "policies": [
                     {
@@ -2858,7 +2859,7 @@
         },
         "30": {
             "id": 30,
-            "name": "L53c_shared_responsibility",
+            "name": "L52_estimated_tax_interest",
             "op": {
                 "policies": [
                     {
@@ -2990,7 +2991,7 @@
         },
         "31": {
             "id": 31,
-            "name": "L55_nj_tax_withheld",
+            "name": "L53c_shared_responsibility",
             "op": {
                 "policies": [
                     {
@@ -3120,7 +3121,7 @@
         },
         "32": {
             "id": 32,
-            "name": "L56_property_tax_credit",
+            "name": "L55_nj_tax_withheld",
             "op": {
                 "policies": [
                     {
@@ -3252,7 +3253,7 @@
         },
         "33": {
             "id": 33,
-            "name": "L57_estimated_payments",
+            "name": "L56_property_tax_credit",
             "op": {
                 "policies": [
                     {
@@ -3385,7 +3386,7 @@
         },
         "34": {
             "id": 34,
-            "name": "L58_nj_eitc",
+            "name": "L57_estimated_payments",
             "op": {
                 "policies": [
                     {
@@ -3516,7 +3517,7 @@
         },
         "35": {
             "id": 35,
-            "name": "L59_65",
+            "name": "L58_nj_eitc",
             "op": {
                 "policies": [
                     {
@@ -3642,9 +3643,33 @@
         },
         "36": {
             "id": 36,
+            "name": "L59_65",
             "op": {
-                "fact": 1,
-                "type": "present"
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
             }
         },
         "360": {
@@ -3752,7 +3777,7 @@
             "id": 37,
             "name": "L15Wages_line_15_wages",
             "op": {
-                "cond": 36,
+                "cond": 2,
                 "otherwise": 0,
                 "then": 1,
                 "type": "if_positive"
@@ -3974,7 +3999,7 @@
         "39": {
             "id": 39,
             "op": {
-                "left": 3,
+                "left": 4,
                 "right": 38,
                 "type": "mul"
             }
@@ -4085,7 +4110,7 @@
         },
         "4": {
             "id": 4,
-            "name": "L16aTaxableExempt_taxable_exempt_interest",
+            "name": "TaxExemptInterest",
             "op": {
                 "policies": [
                     {
@@ -4338,7 +4363,7 @@
         "42": {
             "id": 42,
             "op": {
-                "left": 4,
+                "left": 5,
                 "right": 41,
                 "type": "mul"
             }
@@ -4563,8 +4588,8 @@
         "44": {
             "id": 44,
             "op": {
-                "left": 4,
-                "right": 3,
+                "left": 5,
+                "right": 4,
                 "type": "min"
             }
         },
@@ -4676,7 +4701,7 @@
             "id": 45,
             "name": "L16aTotal_taxable_interest_total",
             "op": {
-                "left": 2,
+                "left": 3,
                 "right": 44,
                 "type": "add"
             }
@@ -4894,8 +4919,8 @@
         "47": {
             "id": 47,
             "op": {
-                "left": 4,
-                "right": 3,
+                "left": 5,
+                "right": 4,
                 "type": "min"
             }
         },
@@ -5000,7 +5025,7 @@
         "48": {
             "id": 48,
             "op": {
-                "left": 3,
+                "left": 4,
                 "right": 47,
                 "type": "sub"
             }
@@ -5104,7 +5129,7 @@
         },
         "5": {
             "id": 5,
-            "name": "L17_dividends",
+            "name": "L16aTaxableExempt_taxable_exempt_interest",
             "op": {
                 "policies": [
                     {
@@ -5148,7 +5173,7 @@
             "name": "Schedule1IncomePositive",
             "op": {
                 "left": 50,
-                "right": 17,
+                "right": 18,
                 "type": "max"
             }
         },
@@ -5200,7 +5225,7 @@
         "56": {
             "id": 56,
             "op": {
-                "left": 16,
+                "left": 17,
                 "right": 55,
                 "type": "mul"
             }
@@ -5225,7 +5250,7 @@
         "58": {
             "id": 58,
             "op": {
-                "left": 16,
+                "left": 17,
                 "right": 51,
                 "type": "min"
             }
@@ -5234,14 +5259,14 @@
             "id": 59,
             "name": "L26Total_other_income_total",
             "op": {
-                "left": 15,
+                "left": 16,
                 "right": 58,
                 "type": "add"
             }
         },
         "6": {
             "id": 6,
-            "name": "BusinessNet",
+            "name": "L17_dividends",
             "op": {
                 "policies": [
                     {
@@ -5285,7 +5310,7 @@
             "name": "L18_business_profits",
             "op": {
                 "left": 60,
-                "right": 6,
+                "right": 7,
                 "type": "max"
             }
         },
@@ -5302,8 +5327,8 @@
         "63": {
             "id": 63,
             "op": {
-                "left": 7,
-                "right": 8,
+                "left": 8,
+                "right": 9,
                 "type": "add"
             }
         },
@@ -5331,14 +5356,14 @@
             "name": "L23_rents_royalties",
             "op": {
                 "left": 65,
-                "right": 9,
+                "right": 10,
                 "type": "max"
             }
         },
         "67": {
             "id": 67,
             "op": {
-                "left": 14,
+                "left": 15,
                 "right": 59,
                 "type": "add"
             }
@@ -5346,7 +5371,7 @@
         "68": {
             "id": 68,
             "op": {
-                "left": 13,
+                "left": 14,
                 "right": 67,
                 "type": "add"
             }
@@ -5361,7 +5386,7 @@
         },
         "7": {
             "id": 7,
-            "name": "ShortTermGain",
+            "name": "BusinessNet",
             "op": {
                 "policies": [
                     {
@@ -5393,7 +5418,7 @@
         "70": {
             "id": 70,
             "op": {
-                "left": 12,
+                "left": 13,
                 "right": 69,
                 "type": "add"
             }
@@ -5401,7 +5426,7 @@
         "71": {
             "id": 71,
             "op": {
-                "left": 11,
+                "left": 12,
                 "right": 70,
                 "type": "add"
             }
@@ -5409,7 +5434,7 @@
         "72": {
             "id": 72,
             "op": {
-                "left": 10,
+                "left": 11,
                 "right": 71,
                 "type": "add"
             }
@@ -5433,7 +5458,7 @@
         "75": {
             "id": 75,
             "op": {
-                "left": 5,
+                "left": 6,
                 "right": 74,
                 "type": "add"
             }
@@ -5469,13 +5494,13 @@
             "id": 79,
             "op": {
                 "left": 77,
-                "right": 18,
+                "right": 19,
                 "type": "sub"
             }
         },
         "8": {
             "id": 8,
-            "name": "LongTermGain_long_term_gain",
+            "name": "ShortTermGain",
             "op": {
                 "policies": [
                     {
@@ -5600,7 +5625,7 @@
         "89": {
             "id": 89,
             "op": {
-                "cond": 19,
+                "cond": 20,
                 "otherwise": 88,
                 "then": 87,
                 "type": "if_positive"
@@ -5608,7 +5633,7 @@
         },
         "9": {
             "id": 9,
-            "name": "RentsNet",
+            "name": "LongTermGain_long_term_gain",
             "op": {
                 "policies": [
                     {
@@ -5670,7 +5695,7 @@
         "93": {
             "id": 93,
             "op": {
-                "cond": 20,
+                "cond": 21,
                 "otherwise": 92,
                 "then": 91,
                 "type": "if_positive"

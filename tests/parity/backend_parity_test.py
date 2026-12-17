@@ -1152,9 +1152,16 @@ def test_nj_state_tax_parity_2024(w2_income, filing_status):
     assert_state_parity("NJ", 2024, filing_status, w2_income)
 
 
+PA_NO_FORGIVENESS_ABOVE = 15_250
+"""Eligibility Income Table 2's last column (married, no dependents; Table 1's
+is lower). Below it graph PA reports tax after Schedule SP Tax Forgiveness,
+while OTS reports PA-40 line 12 and takes line 21 as an input, so the two
+backends agree only where no forgiveness is possible."""
+
+
 @pytest.mark.requires_ots
 @given(
-    w2_income=st.integers(0, 500_000),
+    w2_income=st.integers(PA_NO_FORGIVENESS_ABOVE + 1, 500_000),
     filing_status=st.sampled_from(["Single", "Married/Joint"]),
 )
 @settings(max_examples=100)
@@ -1270,11 +1277,11 @@ def test_oh_state_parity_2024(w2_income):
 @settings(max_examples=100)
 @pytest.mark.requires_graph
 def test_mi_state_parity_2024(w2_income, filing_status):
-    """MI 2024 uses a flat 4.25% tax — exact parity expected with no exemptions.
+    """MI 2024: graph differs from OTS by the line 9a exemptions, and only those.
 
-    Both engines apply no MI-1040 exemption yet (tenforty-s48h.45), so 2025.14
-    refuses every OTS MI return; this parity check lifts that refusal to keep
-    comparing the two engines.
+    OTS applies none (tenforty-r91.10), so it is refused; this check lifts the
+    refusal. MI-1040 line 9a gives $5,600 to the filer and a joint-return
+    spouse, line 17 is 4.25% in whole dollars (book pages 5 and 10).
     """
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(routing, "OTS_REFUSED_RETURNS", {})
@@ -1299,8 +1306,10 @@ def test_mi_state_parity_2024(w2_income, filing_status):
         f"MI AGI diff ${agi_diff:.2f} for {filing_status} w2=${w2_income}"
     )
 
-    tax_diff = abs(ots.state_total_tax - graph.state_total_tax)
-    assert tax_diff <= EXACT_TOLERANCE, (
+    persons = 2 if filing_status == "Married/Joint" else 1
+    taxable = max(0, ots.state_adjusted_gross_income - persons * 5_600)
+    tax_diff = abs(graph.state_total_tax - 0.0425 * taxable)
+    assert tax_diff <= 0.5 + EXACT_TOLERANCE, (
         f"MI tax diff ${tax_diff:.2f} for {filing_status} w2=${w2_income}"
     )
 
@@ -1577,7 +1586,7 @@ def test_oh_state_parity_2023(w2_income):
 
 @pytest.mark.requires_ots
 @given(
-    w2_income=st.integers(0, 500_000),
+    w2_income=st.integers(PA_NO_FORGIVENESS_ABOVE + 1, 500_000),
     filing_status=st.sampled_from(["Single", "Married/Joint"]),
 )
 @settings(max_examples=100)
@@ -1623,12 +1632,11 @@ def test_pa_state_parity(w2_income, filing_status):
 @settings(max_examples=100)
 @pytest.mark.requires_graph
 def test_mi_state_parity(w2_income, filing_status):
-    """Compare MI state tax between OTS and Graph for 2025.
+    """MI 2025: graph differs from OTS by the line 9a exemptions, and only those.
 
-    MI uses a flat 4.25% tax on taxable income. Personal exemptions must
-    be passed explicitly to both backends; with no exemptions, parity
-    is exact. 2025.14 refuses every OTS MI return (tenforty-s48h.45); this
-    parity check lifts that refusal to keep comparing the two engines.
+    OTS applies none (tenforty-r91.10), so it is refused; this check lifts the
+    refusal. MI-1040 line 9a gives $5,800 to the filer and a joint-return
+    spouse, line 17 is 4.25% in whole dollars (book pages 5 and 10).
     """
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(routing, "OTS_REFUSED_RETURNS", {})
@@ -1653,8 +1661,10 @@ def test_mi_state_parity(w2_income, filing_status):
         f"MI AGI diff ${agi_diff:.2f} for {filing_status} w2=${w2_income}"
     )
 
-    tax_diff = abs(ots.state_total_tax - graph.state_total_tax)
-    assert tax_diff <= EXACT_TOLERANCE, (
+    persons = 2 if filing_status == "Married/Joint" else 1
+    taxable = max(0, ots.state_adjusted_gross_income - persons * 5_800)
+    tax_diff = abs(graph.state_total_tax - 0.0425 * taxable)
+    assert tax_diff <= 0.5 + EXACT_TOLERANCE, (
         f"MI tax diff ${tax_diff:.2f} for {filing_status} w2=${w2_income}"
     )
 
