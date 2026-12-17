@@ -1986,6 +1986,24 @@ def test_ots_nj_owes_no_tax_at_the_filing_threshold(year):
     assert result.state_total_tax == pytest.approx(0.0, abs=1.0)
 
 
+@pytest.mark.xfail(
+    reason="NJ-OTS-TABLE-ROW-EDGE (upstream report 22): OTS prices taxable income on a "
+    "Tax Table row's lower edge as the row below",
+    strict=True,
+)
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ots_nj_prices_a_row_edge_in_its_own_row(year):
+    """NJ Single, $50,000 wages: line 42 is $49,000.
+
+    Published table row (NJ-1040 instructions 2024 and 2025, Tax Table): row
+    "49,000 / 49,050", status 1 or 3, tax $1,216.
+    """
+    result = evaluate_return(
+        year=year, state="NJ", filing_status="Single", w2_income=50_000, backend="ots"
+    )
+    assert result.state_total_tax == pytest.approx(1_216.0, abs=0.5)
+
+
 @skip_if_graph_unavailable
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_graph_nj_owes_no_tax_below_the_filing_threshold(year):

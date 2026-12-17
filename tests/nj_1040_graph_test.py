@@ -408,5 +408,10 @@ def test_property_tax_assumption_is_reported_on_every_graph_row_without_the_fact
     assert all(
         any(PROPERTY_TAX in item for item in row) for row in frame["assumptions"]
     )
+
+
+@pytest.mark.requires_ots
+def test_ots_does_not_report_the_property_tax_assumption():
+    """OTS NJ computes no line 41 either, but the reading is the graph's."""
     ots = evaluate_return(year=2025, state="NJ", w2_income=60_000, backend="ots")
     assert PROPERTY_TAX not in {record.id for record in ots.assumptions}
