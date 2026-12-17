@@ -731,23 +731,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_total_tax": "L46_ny_total_state_tax",
         },
     ),
-    OTSState.PA: StateGraphConfig(
-        # These fields intentionally duplicate federal NATURAL_TO_NODE entries.
-        # PA requires income on both the federal 1040 and the state PA-40,
-        # and _create_evaluator applies both mappings when a field appears in each.
-        natural_to_node={
-            "w2_income": "pa_40_L1a_gross_compensation",
-            "taxable_interest": "pa_40_L2_interest_income",
-            "ordinary_dividends": "pa_40_L3_dividend_income",
-        },
-        outputs={
-            # PA has no AGI concept. L9 is the sum of zero-floored income
-            # classes, used here as the closest equivalent.
-            "state_adjusted_gross_income": "L9_total_pa_taxable_income",
-            "state_taxable_income": "L11_adjusted_pa_taxable_income",
-            "state_total_tax": "L12_pa_tax_liability",
-        },
-    ),
     OTSState.RI: StateGraphConfig(
         # RI Form 1040 imports federal AGI and applies RI-specific modifications
         # (RI Schedule M additions/subtractions accepted as single input).

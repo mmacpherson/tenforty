@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "bb676154ab81adbe6e036414f7d9cdbeb53f75cf374643bf43a6a9c515e642c2",
+    "manifest_sha256": "4f4891c43b293155cdd31b02c806953ed5f3d107dc97e4d94785e8eb8c79b73d",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -451,11 +451,196 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           }
         ]
+      },
+      "PA": {
+        "form": "pa_40",
+        "state_facts": [
+          {
+            "description": "Total Pennsylvania compensation from W-2 box 16 (state wages), all W-2s added; nonnegative. When given it replaces w2_income (box 1) on PA-40 line 1a: box 16 usually shows PA compensation, which includes employee elective deferrals to 401(k), 403(b) and similar plans that box 1 leaves out (PA-40 IN, Line 1a: such contributions \"are PA-taxable compensation\"). It also includes the spread on incentive stock options exercised in the year, which the employer must report as PA compensation (PA Personal Income Tax Guide, Gross Compensation: stock options \"are subject to withholding and reporting in the year that they are exercised\"), so incentive_stock_option_gains is not added again; if an employer left the spread out of box 16, include it here. Absent, line 1a is w2_income plus incentive_stock_option_gains and a return with wages reports pa.pa_40.line_1a.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "pa_40_L1aStateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "pa_40_L1aStateWagesGiven_state_wages_given",
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest, and exempt-interest dividends, from obligations of other states and their subdivisions. Interest and dividends from direct obligations of Pennsylvania, its political subdivisions and the U.S. government are PA-exempt (PA-40 IN, PA Schedules A and B). PA puts the interest on PA-40 line 2 (Schedule A) and the exempt-interest dividends on line 3 (Schedule B line 7); this graph adds the whole PA-taxable part to line 2 and does not separate the two. Lines 2 and 3 are taxed alike, so the tax and line 9 are unchanged; only the line 2 and line 3 amounts differ from the form when the part includes dividends. The rest is nontaxable income counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "pa_40_L2TaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Pennsylvania taxes, nonnegative, at most schedule_1_income; 0 is allowed. PA classifies such income by source: compensation goes on PA-40 line 1a, gambling and lottery winnings on line 8, and some (alimony, for one) is not PA-taxable but counts in Schedule SP eligibility income (PA-40 IN, lines 1a and 8; PA-40 SP IN). This graph adds the PA-taxable part to line 8: with the public inputs (no line 1b expenses, no other line 8 amount) every placement gives the same line 9 and tax, and line 8 is never reduced by a loss in another class. The nontaxable rest of a positive schedule_1_income is added to Schedule SP eligibility income. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how PA classifies it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "pa_40_L8TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's Schedule SP eligibility income (Section III Column C, line 11), in whole dollars. A married claimant filing separately uses both spouses' eligibility income with Eligibility Income Table 2 (PA-40 SP IN). Required on a Married/Sep return only when the filer's own eligibility income is low enough for Tax Forgiveness under Table 2 and separated_from_spouse is not True; otherwise it cannot change the tax and is ignored. Nonnegative.",
+            "field": "spouse_eligibility_income",
+            "kind": "state",
+            "node": "pa_40_SPSpouseEligibilityIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+                "id": "state.spouse_eligibility_income",
+                "line": "pa_40_SPSpouseIncomeNeeded",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True when the filer is separated from the spouse under a written separation agreement, or lived apart from the spouse for all of the last six months of the year (Schedule SP Section I oval 2). Such a filer uses Column A and Eligibility Income Table 1, without the spouse's income. Absent, the married Table 2 with both spouses' income is used; where that choice can matter (spouse_eligibility_income supplied), the return reports pa.schedule_sp.married_table.",
+            "field": "separated_from_spouse",
+            "kind": "state",
+            "node": "pa_40_SPSeparated",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
       }
     }
   },
   "2025": {
-    "manifest_sha256": "1434497339cbd4e78446bd479589cbea33bfb25a047dd894cde07153c5508170",
+    "manifest_sha256": "f4e6e7e5d1c2b8e6016dff359cb4bbd2ddd815af64d8140dc6abe83b98047f8a",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -890,6 +1075,191 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 (Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; docs/validation/derivations/oh-joint-filing-credit-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "PA": {
+        "form": "pa_40",
+        "state_facts": [
+          {
+            "description": "Total Pennsylvania compensation from W-2 box 16 (state wages), all W-2s added; nonnegative. When given it replaces w2_income (box 1) on PA-40 line 1a: box 16 usually shows PA compensation, which includes employee elective deferrals to 401(k), 403(b) and similar plans that box 1 leaves out (PA-40 IN, Line 1a: such contributions \"are PA-taxable compensation\"). It also includes the spread on incentive stock options exercised in the year, which the employer must report as PA compensation (PA Personal Income Tax Guide, Gross Compensation: stock options \"are subject to withholding and reporting in the year that they are exercised\"), so incentive_stock_option_gains is not added again; if an employer left the spread out of box 16, include it here. Absent, line 1a is w2_income plus incentive_stock_option_gains and a return with wages reports pa.pa_40.line_1a.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "pa_40_L1aStateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "pa_40_L1aStateWagesGiven_state_wages_given",
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest, and exempt-interest dividends, from obligations of other states and their subdivisions. Interest and dividends from direct obligations of Pennsylvania, its political subdivisions and the U.S. government are PA-exempt (PA-40 IN, PA Schedules A and B). PA puts the interest on PA-40 line 2 (Schedule A) and the exempt-interest dividends on line 3 (Schedule B line 7); this graph adds the whole PA-taxable part to line 2 and does not separate the two. Lines 2 and 3 are taxed alike, so the tax and line 9 are unchanged; only the line 2 and line 3 amounts differ from the form when the part includes dividends. The rest is nontaxable income counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "pa_40_L2TaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Pennsylvania taxes, nonnegative, at most schedule_1_income; 0 is allowed. PA classifies such income by source: compensation goes on PA-40 line 1a, gambling and lottery winnings on line 8, and some (alimony, for one) is not PA-taxable but counts in Schedule SP eligibility income (PA-40 IN, lines 1a and 8; PA-40 SP IN). This graph adds the PA-taxable part to line 8: with the public inputs (no line 1b expenses, no other line 8 amount) every placement gives the same line 9 and tax, and line 8 is never reduced by a loss in another class. The nontaxable rest of a positive schedule_1_income is added to Schedule SP eligibility income. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how PA classifies it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "pa_40_L8TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's Schedule SP eligibility income (Section III Column C, line 11), in whole dollars. A married claimant filing separately uses both spouses' eligibility income with Eligibility Income Table 2 (PA-40 SP IN). Required on a Married/Sep return only when the filer's own eligibility income is low enough for Tax Forgiveness under Table 2 and separated_from_spouse is not True; otherwise it cannot change the tax and is ignored. Nonnegative.",
+            "field": "spouse_eligibility_income",
+            "kind": "state",
+            "node": "pa_40_SPSpouseEligibilityIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+                "id": "state.spouse_eligibility_income",
+                "line": "pa_40_SPSpouseIncomeNeeded",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True when the filer is separated from the spouse under a written separation agreement, or lived apart from the spouse for all of the last six months of the year (Schedule SP Section I oval 2). Such a filer uses Column A and Eligibility Income Table 1, without the spouse's income. Absent, the married Table 2 with both spouses' income is used; where that choice can matter (spouse_eligibility_income supplied), the return reports pa.schedule_sp.married_table.",
+            "field": "separated_from_spouse",
+            "kind": "state",
+            "node": "pa_40_SPSeparated",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
             "surfaces": [
               "Python",
               "Raw"

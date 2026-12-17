@@ -26,6 +26,9 @@ the exemption amount and the credit limits, adds the deduction back.
 | `state_facts.OH(spouses_both_have_qualifying_income=...)` | Every Married/Joint return | The joint filing credit needs each spouse to have at least $500 of qualifying income: income in Ohio AGI other than interest, dividends, capital gains, rents and royalties. Wages count. The inputs hold household totals, so they cannot say whether both spouses have it. True or False; there is no default. |
 | `state_facts.OH(other_business_income=...)` | `rental_income` is nonzero | Rent is Ohio business income only when renting is a trade or business (a managed rental is; renting out your home for two weeks is not). Give your business income other than Schedule C that is in federal AGI, signed: business rent, K-1 business income, business gains (Schedule of Business Income lines 1 and 3 to 9). 0 is allowed. |
 
+`spouses_both_have_qualifying_income` has no default: it is required on every
+Married/Joint return.
+
 `other_business_income` may also be given without rental income, for example
 for K-1 business income inside `schedule_1_income`. It is 0 when absent.
 

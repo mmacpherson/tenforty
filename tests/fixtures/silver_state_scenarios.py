@@ -2576,6 +2576,9 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         ordinary_dividends=3000.0,
         expected_federal_tax=5425.25,  # QDCG worksheet, line 22 Tax Table row 45,400-45,450
         expected_state_tax=1934.1,
+        # The record keeps cents; PA-40 IN p. 4 rounds line 12 to whole
+        # dollars, so the form's figure lies within 0.50 of it.
+        state_tax_tolerance=0.5,
         expected_federal_agi=63000.0,
         backend="graph",
     ),
@@ -2593,6 +2596,9 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         ordinary_dividends=1000.0,
         expected_federal_tax=10037.0,  # QDCG worksheet, line 22 Tax Table row 67,400-67,450
         expected_state_tax=2548.1,
+        # The record keeps cents; PA-40 IN p. 4 rounds line 12 to whole
+        # dollars, so the form's figure lies within 0.50 of it.
+        state_tax_tolerance=0.5,
         expected_federal_agi=83000.0,
         backend="graph",
     ),

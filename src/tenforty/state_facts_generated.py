@@ -47,3 +47,13 @@ class OH(StateFacts):
 
     other_business_income: float | None = None
     spouses_both_have_qualifying_income: bool | None = None
+
+
+class PA(StateFacts):
+    """Facts for PA returns."""
+
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    spouse_eligibility_income: float | None = None
+    separated_from_spouse: bool | None = None

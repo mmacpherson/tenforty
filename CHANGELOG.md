@@ -35,6 +35,36 @@
   either passes the full Schedule 3 line 7 total as `dependent_exemptions`
   instead of `num_dependents`.
 
+### Changed (Pennsylvania graph)
+
+- Pennsylvania 2024–2025 use the graph backend under `auto`. The graph PA-40
+  now enters `self_employment_income` on line 4, both capital-gain terms on
+  line 5 and `rental_income` on line 6, with losses kept within their class,
+  and rounds each entry and line 12 to whole dollars, half up (PA-40 IN p. 4).
+- A nonzero `tax_exempt_interest` requires
+  `state_facts.PA(taxable_exempt_interest=...)`, the part from other states'
+  obligations that PA taxes (added to line 2), and a nonzero
+  `schedule_1_income` requires `state_facts.PA(taxable_other_income=...)`, its
+  PA-taxable part (added to line 8). `incentive_stock_option_gains` is PA
+  compensation at exercise (line 1a); a negative value is refused.
+- The graph computes Schedule SP Tax Forgiveness, and `state_total_tax` is PA-40
+  line 12 less the line 21 credit; `num_dependents` is the line 19b count. OTS
+  still reports line 12.
+- Married filing separately: `state_facts.PA(spouse_eligibility_income=...)` is
+  required where the filer's own income allows forgiveness, and
+  `state_facts.PA(separated_from_spouse=True)` selects the unmarried table;
+  absent, the married table is used and reported as
+  `pa.schedule_sp.married_table`.
+- `state_facts.PA(state_wages=...)`, W-2 box 16, replaces `w2_income` on
+  line 1a, so 401(k) and 403(b) deferrals are taxed. PA returns on both
+  backends report `pa.pa_40.line_1a.federal_wages` when wages are nonzero and
+  box 16 is not given, and `pa.pa_40.line_5.federal_gains` when a capital gain
+  or loss is nonzero.
+- Line 29 (overpayment) also subtracts line 27 (penalties and interest).
+- PA joint returns with a business, gain or rental amount report
+  `pa.pa_40.joint_class_household_totals` on the graph as on OTS.
+- [docs/states/PA.md](docs/states/PA.md) is the first state page.
+
 ### Changed (Michigan)
 
 - Michigan 2024-2025 use the graph backend under `auto`; OTS Michigan stays

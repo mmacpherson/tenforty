@@ -365,6 +365,8 @@ def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
         node = fact["node"]
         require_writable_node(form, node, value, validate_discrete=True)
         values[node] = float(value)
+        if "presence_node" in fact:
+            values[fact["presence_node"]] = 1.0
     return values
 
 
@@ -486,11 +488,42 @@ def require_supported_inputs(
         _require_declared_invariants(tax_input)
 
 
+def _require_line_conditional_facts(tax_input: TaxReturnInput, form: dict) -> None:
+    """Refuse an absent state fact whose declared condition line is 1.
+
+    The condition is a computed line (the spouse's income can decide a credit
+    only when the filer's own income is low), so it is read from a runtime
+    holding the return's inputs.
+    """
+    status = tax_input.filing_status.value
+    pending = [
+        (fact, condition)
+        for fact in form["facts"]
+        for condition in fact.get("required_when", ())
+        if "line" in condition
+        and status in condition["statuses"]
+        and tax_input._state_facts.get(fact["field"]) is None
+    ]
+    if not pending:
+        return
+    evaluator, _ = _input_runtime(tax_input)
+    for fact, condition in pending:
+        if evaluator.eval(condition["line"]) >= 0.5:
+            path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
+            raise UnsupportedInputError(
+                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                code="required_fact",
+                identifier=path,
+                details={"criterion": condition["id"], "status": status},
+            )
+
+
 def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
     form = _form_for(tax_input.state, tax_input.year.value)
     if form is None:
         return
     _validate_declared_bound_facts(tax_input, form)
+    _require_line_conditional_facts(tax_input, form)
     status = tax_input.filing_status.value
     ids = [rule["id"] for rule in form["invariants"] if status in rule["statuses"]]
     if not ids:

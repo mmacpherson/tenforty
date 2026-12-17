@@ -77,3 +77,22 @@ def test_a_supplied_addition_fact_suppresses_the_record(
         row, supplied, {"tax_exempt_interest": 5_000.0}
     )
     assert (record is not None) == reported
+
+
+@pytest.mark.parametrize(
+    ("supplied", "reported"),
+    [
+        ({}, True),
+        ({"taxable_exempt_interest": 0}, False),
+        ({"taxable_exempt_interest": 800}, False),
+    ],
+)
+def test_pennsylvania_taxable_exempt_interest_fact_suppresses_the_record(
+    supplied, reported
+):
+    """Pennsylvania supplies its own addition, so the generic record steps aside."""
+    row = state_facts.FactRow(2025, "PA", "Single", "graph")
+    record = state_facts.state_tax_exempt_interest_assumption(
+        row, supplied, {"tax_exempt_interest": 5_000.0}
+    )
+    assert (record is not None) == reported
