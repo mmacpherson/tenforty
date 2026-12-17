@@ -30,6 +30,13 @@
 --   filer's option; this computes the rate schedule.
 -- * Line 17, Spouse Tax Adjustment (pp. 12-13): Filing Status 2 only, from the
 --   STA Worksheet using the spouse's VAGI, at most $259.
+-- * Line 23 and Schedule ADJ lines 10-17 (p. 24): the Credit for Low-Income
+--   Individuals ($300 per Section A exemption when family VAGI is at or under
+--   the poverty guideline), for 2024 the nonrefundable 20% earned income
+--   credit, and the refundable earned income credit (15% for 2024, 20% for
+--   2025). Nobody on a return claiming the age deduction or the 65-or-over
+--   exemption may claim any of them. The filer takes the option worth more;
+--   only a nonrefundable credit enters state_total_tax.
 module VirginiaForm760
   ( VirginiaYear (..),
     virginiaForm760,
@@ -42,6 +49,18 @@ import TenForty
 
 data VirginiaYear = VirginiaYear
   { vyYear :: Int,
+    -- | Poverty guideline for one exemption, and the step per additional one.
+    vyPovertyGuideline :: Rational,
+    vyPovertyStep :: Rational,
+    -- | Schedule ADJ line 15: the nonrefundable earned income credit rate
+    -- (2024: 20%; 2025: reserved, 0).
+    vyNonrefundableEitcRate :: Rational,
+    -- | Schedule ADJ line 16b: the refundable earned income credit rate.
+    vyRefundableEitcRate :: Rational,
+    -- | Federal AGI at and above which no federal earned income credit is
+    -- possible: the three-child completed phase-out, Single and Joint.
+    vyEitcLimitSingle :: Rational,
+    vyEitcLimitJoint :: Rational,
     vyBrackets :: Table,
     vyStandardDeduction :: ByStatus (Amount Dollars),
     vyPersonalExemption :: Amount Dollars,
@@ -57,28 +76,57 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
       source = vyInstructions year
       jointOnly value = byStatusE (byStatus (dollars 0) value (dollars 0) (dollars 0) (dollars 0))
       count flag = ifTrue flag (dollars 1) (dollars 0)
+      zeroIfAbsent = [(status, ZeroIfAbsent) | status <- allFilingStatuses]
   defineTable table
   reportedConvention "va.itemized_deductions.federal_optimum" "standard_or_itemized" "Auto" "Auto chooses the federal deduction using federal amounts, then applies that election to Virginia, which must follow it. It does not optimize combined federal and Virginia tax. Compare explicit Standard and Itemized elections with the prepared Virginia Schedule A amount when choosing a joint federal/state election."
 
   l1 <- keyOutput "L1" "federal_agi" "Federal adjusted gross income" (roundE (importForm us1040L11))
-  l2 <- roundE <$> rawFact DollarsUnit "L2" "additions" "Additions from Schedule ADJ line 3"
+  otherAdditions <- roundE <$> rawFact DollarsUnit "L2" "additions" "Additions from Schedule ADJ line 3 other than line 1 interest, which state_facts.VA.taxable_exempt_interest supplies"
+  exemptInterest <- interior "ExemptInterestRounded" "tax_exempt_interest_rounded" (roundE (importForm us1040L2a))
+  taxableExempt <- stateFact DollarsUnit "AdjL1Prepared" "taxable_exempt_interest" taxableExemptInterestDescription zeroIfAbsent False source
+  declare (NonnegativePublicAmount "taxable_exempt_interest")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.")
+  adjL1 <- interior "AdjL1" "other_state_obligation_interest" (roundE taxableExempt)
+  requireThat (Require "va_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "AdjL1") (IntegerLine "ExemptInterestRounded")] "state_facts.VA.taxable_exempt_interest cannot exceed tax_exempt_interest.")
+  l2 <- interior "L2Total" "total_additions" (otherAdditions .+. adjL1)
   l3 <- interior "L3" "fagi_plus_additions" (l1 .+. l2)
+
+  -- Lines 5 and 6: the part of federal Schedule 1 other income that Virginia
+  -- does not tax. taxable_social_security is the Social Security part of it
+  -- (line 5); the rest is entered on line 6.
+  otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
+  taxableOther <- stateFact DollarsUnit "TaxableOtherIncome" "taxable_other_income" taxableOtherIncomeDescription zeroIfAbsent False source
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.")
+  otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)
+  otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
+  taxableOtherRounded <- interior "TaxableOtherIncomeRounded" "taxable_other_income_rounded" (roundE taxableOther)
+  exemptOther <- interior "ExemptOtherIncome" "exempt_other_income" (otherPositive `subtractNotBelowZero` taxableOtherRounded)
+  taxableSocialSecurity <- stateFact DollarsUnit "TaxableSocialSecurity" "taxable_social_security" taxableSocialSecurityDescription zeroIfAbsent False source
+  declare (NonnegativePublicAmount "taxable_social_security")
+  socialSecurityRounded <- interior "TaxableSocialSecurityRounded" "taxable_social_security_rounded" (roundE taxableSocialSecurity)
+  requireThat (Require "va_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableOtherIncomeRounded") (IntegerLine "Schedule1IncomePositive")] "state_facts.VA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
+  requireThat (Require "va_taxable_social_security_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableSocialSecurityRounded") (IntegerDifference (IntegerLine "Schedule1IncomePositive") (IntegerLine "TaxableOtherIncomeRounded"))] "state_facts.VA.taxable_social_security cannot exceed the part of schedule_1_income Virginia does not tax (schedule_1_income less taxable_other_income).")
+  rawSocialSecurity <- roundE <$> rawFact DollarsUnit "L5" "social_security" "Taxable Social Security and Tier 1 Railroad Retirement benefits not in schedule_1_income"
+  rawRefund <- roundE <$> rawFact DollarsUnit "L6" "state_tax_refund" "State income tax refund or overpayment credit not in schedule_1_income"
+  l5 <- interior "L5Total" "social_security_subtraction" (rawSocialSecurity .+. socialSecurityRounded)
+  l6 <- interior "L6Total" "state_tax_refund_subtraction" (rawRefund .+. (exemptOther .-. socialSecurityRounded))
 
   -- Line 4: age deduction. Married filing separately is refused below, because
   -- its income test uses both spouses' AFAGI.
   filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "You 65 or over box: age 65 on or before January 1 of the following year"
   spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" [MarriedJoint, MarriedSeparate] [Python, Raw] "Spouse 65 or over box (Filing Status 2)"
-  filerBorn1939 <- stateFact BoolUnit "FilerBornBefore1939" "filer_born_on_or_before_january_1_1939" filerBornDescription [(status, SilentBaseline False source uncommonBorn1939) | status <- [Single, MarriedJoint, HeadOfHousehold, QualifyingWidow]] False source
-  spouseBorn1939 <- stateFact BoolUnit "SpouseBornBefore1939" "spouse_born_on_or_before_january_1_1939" spouseBornDescription [(MarriedJoint, SilentBaseline False source uncommonBorn1939)] False source
+  filerBorn1939 <- stateFact BoolUnit "FilerBornBefore1939" "filer_born_on_or_before_january_1_1939" filerBornDescription [(status, SilentBaseline False source uncommonBorn1939) | status <- allFilingStatuses] False source
+  spouseBorn1939 <- stateFact BoolUnit "SpouseBornBefore1939" "spouse_born_on_or_before_january_1_1939" spouseBornDescription [(status, SilentBaseline False source uncommonBorn1939) | status <- [MarriedJoint, MarriedSeparate]] False source
   let spouseAge = jointOnly (count spouse65)
       spouseFlat = jointOnly (count spouseBorn1939)
       flatClaimants = count filerBorn1939 .+. spouseFlat
       incomeClaimants = (count filer65 .-. count filerBorn1939) .+. (spouseAge .-. spouseFlat)
       incomeLimit = byStatusE (byStatus (dollars 50000) (dollars 75000) (dollars 75000) (dollars 50000) (dollars 50000))
-      incomeBased = max0 ((incomeClaimants .*. rate 12000) .-. (l1 `excessOf` incomeLimit))
+  -- AFAGI: federal AGI less taxable Social Security and Tier 1 benefits.
+  ageExcess <- interior "AgeIncomeExcess" "age_income_excess" ((l1 .-. l5) `excessOf` incomeLimit)
+  let incomeBased = max0 ((incomeClaimants .*. rate 12000) .-. ageExcess)
   l4 <- interior "L4" "age_deduction" ((flatClaimants .*. rate 12000) .+. incomeBased)
-  l5 <- roundE <$> rawFact DollarsUnit "L5" "social_security" "Taxable Social Security and Tier 1 Railroad Retirement benefits"
-  l6 <- roundE <$> rawFact DollarsUnit "L6" "state_tax_refund" "State income tax refund or overpayment credit"
   l7 <- roundE <$> rawFact DollarsUnit "L7" "subtractions" "Subtractions from Schedule ADJ line 7"
   l8 <- interior "L8" "total_subtractions" (sumOf [l4, l5, l6, l7])
   l9 <- keyOutput "L9" "va_agi" "Virginia adjusted gross income" (l3 .-. l8)
@@ -123,21 +171,67 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
   l17 <- interior "L17" "spouse_tax_adjustment" (jointOnly adjustment)
   l18 <- keyOutput "L18" "net_tax" "Net amount of tax" (l16 .-. l17)
 
+  -- Schedule ADJ lines 10-17, Form 760 line 23. Family VAGI is line 9: the
+  -- return's VAGI, with dependents taken to have no Virginia income (reported).
+  -- Filing Status 3 adds the spouse's VAGI, which is not an input: no credit.
+  -- Any age deduction or 65-or-over exemption on the return disqualifies it.
+  let disqualified = ifPos (sectionB .+. l4) (dollars 1) (dollars 0)
+      separate = byStatusE (byStatus (dollars 0) (dollars 0) (dollars 1) (dollars 0) (dollars 0))
+      eligible = ifPos disqualified (dollars 0) (dollars 1 .-. separate)
+      povertyFor count = dollars (vyPovertyGuideline year) .+. ((count .-. dollars 1) .*. rate (vyPovertyStep year))
+      ownBoxes = dollars 1 .+. jointOnly (dollars 1)
+  creditCount <- interior "AdjL12" "credit_exemptions" (greaterOf sectionABoxes (floorE ((sectionATotal .+. dollars (1 / 2)) .*. (dollars 1 ./. personal))))
+  guideline <- interior "AdjPovertyGuideline" "poverty_guideline" (povertyFor creditCount)
+  adjL13 <- interior "AdjL13" "low_income_credit" (ifPos eligible (ifGte guideline l9 (creditCount .*. rate 300) (dollars 0)) (dollars 0))
+  federalEitc <- interior "FederalEitc" "federal_eitc" (roundE (importForm usScheduleEicEitc))
+  adjL14 <- interior "AdjL14" "federal_eitc_claimed" (ifPos eligible federalEitc (dollars 0))
+  adjL15 <- interior "AdjL15" "nonrefundable_eitc" (roundE (adjL14 .*. rate (vyNonrefundableEitcRate year)))
+  adjL16a <- interior "AdjL16a" "nonrefundable_option" (greaterOf adjL13 adjL15)
+  adjL16b <- interior "AdjL16b" "refundable_eitc" (roundE (adjL14 .*. rate (vyRefundableEitcRate year)))
+  nonrefundableOption <- interior "NonrefundableOption" "nonrefundable_option_allowed" (minE adjL16a (max0 l18))
+  refundableChosen <- interior "RefundableChosen" "refundable_option_chosen" (ifPos (adjL16b .-. nonrefundableOption) (dollars 1) (dollars 0))
+  _ <- keyOutput "L23" "low_income_or_eic_credit" "Credit for Low-Income Individuals or Virginia earned income credit (Schedule ADJ line 17)" (ifPos refundableChosen adjL16b nonrefundableOption)
+  nonrefundableCredit <- interior "L23Nonrefundable" "nonrefundable_credit" (ifPos refundableChosen (dollars 0) nonrefundableOption)
+  _ <- keyOutput "RefundableCredit" "refundable_eic" "Refundable Virginia earned income credit, a payment outside state_total_tax" (ifPos refundableChosen adjL16b (dollars 0))
+  _ <- keyOutput "TaxAfterCredits" "tax_after_nonrefundable_credits" "Line 18 less the nonrefundable line 23 credit" (l18 .-. nonrefundableCredit)
+
+  -- Indicator lines for the reported assumptions.
+  taxDue <- interior "TaxDue" "tax_due_indicator" (ifPos l18 (dollars 1) (dollars 0))
+  _ <- interior "ReportDependentIncome" "report_dependent_income" (ifPos (creditCount .-. ownBoxes) (ifPos adjL13 taxDue (dollars 0)) (dollars 0))
+  _ <- interior "ReportSeparateSpouseIncome" "report_separate_spouse_income" (ifPos separate (ifPos disqualified (dollars 0) (ifGte (povertyFor (creditCount .+. dollars 1)) l9 taxDue (dollars 0))) (dollars 0))
+  let eitcLimit = byStatusE (byStatus (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitJoint year)) (dollars 0) (dollars (vyEitcLimitSingle year)) (dollars (vyEitcLimitSingle year)))
+  _ <- interior "ReportEicUndetermined" "report_eic_undetermined" (ifPos eligible (ifGte l1 eitcLimit (dollars 0) taxDue) (dollars 0))
+  _ <- interior "ReportAgeBenefitsTaken" "report_age_benefits_taken" (ifPos (dollars 1 .-. separate) (ifPos sectionB (ifPos federalEitc (dollars 1) (ifGte guideline (l9 .+. l4) (dollars 1) (dollars 0))) (dollars 0)) (dollars 0))
+  _ <- interior "ReportFilerBornLater" "report_filer_born_later" (ifPos ageExcess (ifTrue (present "FilerBornBefore1939") (dollars 0) (count filer65)) (dollars 0))
+  _ <- interior "ReportSpouseBornLater" "report_spouse_born_later" (ifPos ageExcess (ifTrue (present "SpouseBornBefore1939") (dollars 0) spouseAge) (dollars 0))
+  _ <- interior "ReportNoSocialSecurity" "report_no_social_security" (ifPos exemptOther (ifPos ageExcess (ifTrue (present "TaxableSocialSecurity") (dollars 0) (ifPos incomeClaimants (dollars 1) (dollars 0))) (dollars 0)) (dollars 0))
+
   _ <- keyOutput "L15BracketRate" "va_bracket_rate" "Rate-schedule bracket at taxable income" (dollars 1 .*. bracketRateAt table l15)
 
-  requireThat (Require "va_mfs_age_deduction" [MarriedSeparate] [] [] [Equal (IntegerLine "Filer65") (IntegerLiteral 0), Equal (IntegerLine "Spouse65") (IntegerLiteral 0)] "Virginia married filing separately with a 65-or-older box is unsupported: the age deduction tests the joint AFAGI of both spouses, and the spouse's income is not an input.")
-  requireThat (Require "va_filer_born_1939_is_65" [Single, MarriedJoint, HeadOfHousehold, QualifyingWidow] [] ["FilerBornBefore1939"] [Equal (IntegerLine "Filer65") (IntegerLiteral 1)] "state_facts.VA.filer_born_on_or_before_january_1_1939=True requires filer_65_or_older=True.")
-  requireThat (Require "va_spouse_born_1939_is_65" [MarriedJoint] [] ["SpouseBornBefore1939"] [Equal (IntegerLine "Spouse65") (IntegerLiteral 1)] "state_facts.VA.spouse_born_on_or_before_january_1_1939=True requires spouse_65_or_older=True.")
+  requireThat (Require "va_mfs_age_deduction" [MarriedSeparate] [] [] [Equal (IntegerDifference (IntegerLine "Filer65") (IntegerLine "FilerBornBefore1939")) (IntegerLiteral 0), Equal (IntegerDifference (IntegerLine "Spouse65") (IntegerLine "SpouseBornBefore1939")) (IntegerLiteral 0)] "Virginia married filing separately with filer_65_or_older or spouse_65_or_older is computed only for a person born on or before January 1, 1939, whose $12,000 age deduction has no income test: pass state_facts.VA(filer_born_on_or_before_january_1_1939=True) or spouse_born_on_or_before_january_1_1939=True if that is so. For anyone born later the deduction tests the couple's joint adjusted federal AGI, and the spouse's income is not an input here: compute the couple as Married/Joint with state_facts.VA(spouse_virginia_adjusted_gross_income=...), or prepare the separate Virginia return elsewhere.")
+  requireThat (Require "va_filer_born_1939_is_65" allFilingStatuses [] ["FilerBornBefore1939"] [Equal (IntegerLine "Filer65") (IntegerLiteral 1)] "state_facts.VA.filer_born_on_or_before_january_1_1939=True requires filer_65_or_older=True.")
+  requireThat (Require "va_spouse_born_1939_is_65" [MarriedJoint, MarriedSeparate] [] ["SpouseBornBefore1939"] [Equal (IntegerLine "Spouse65") (IntegerLiteral 1)] "state_facts.VA.spouse_born_on_or_before_january_1_1939=True requires spouse_65_or_older=True.")
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.")
   planningNeedsOwner "va_perturbation_ownership" [MarriedJoint] ["wages", "taxable-interest", "ordinary-dividends", "qualified-dividends", "short-term-gain", "long-term-gain", "business-income", "rental-income", "other-schedule-1-income"] "VA MFJ state/total-tax income derivatives and solves need to know which spouse owns the hypothetical change, because the Spouse Tax Adjustment depends on the spouse's VAGI, which is a fixed fact. Explicit federal-only outputs are supported."
   publicOutput "state_adjusted_gross_income" "L9"
   publicOutput "state_taxable_income" "L15"
-  publicOutput "state_total_tax" "L18"
+  publicOutput "state_total_tax" "TaxAfterCredits"
   publicOutput "state_tax_bracket" "L15BracketRate"
-  outputs ["L1", "L4", "L9", "L12", "L15", "L16", "L17", "L18"]
+  outputs ["L1", "L4", "L9", "L12", "L15", "L16", "L17", "L18", "L23", "RefundableCredit"]
+  reportedWhenLine "va.credit.dependents_without_virginia_income" "" "ReportDependentIncome" False "The Credit for Low-Income Individuals takes family VAGI as this return's Virginia AGI (Form 760 line 9): the dependents are taken to have no Virginia income of their own. Schedule ADJ line 10 adds each dependent's VAGI; if a dependent had income, family VAGI is larger and the credit may not apply."
+  reportedWhenLine "va.credit.married_separate_spouse_income" "" "ReportSeparateSpouseIncome" False "No Credit for Low-Income Individuals is computed on a married-filing-separately return: Schedule ADJ line 10 adds the spouse's VAGI to family VAGI, and it is not an input. The filer's own VAGI is at or under the poverty guideline, so the credit ($300 per exemption, against the tax) may be available; only one spouse may claim it."
+  reportedWhenLine "va.credit.refundable_eic_chosen" "" "RefundableChosen" False "Virginia's refundable earned income credit (Schedule ADJ line 16b) is worth more than the nonrefundable option, so Schedule ADJ line 17 and Form 760 line 23 take it. It is paid like a payment, so state_total_tax is line 18 with no line 23 credit; the refundable credit is the stated percentage of federal_earned_income_credit (2024: 15%, 2025: 20%)."
+  reportedWhenLine "va.credit.federal_eic_not_determined" "eitc_eligible" "ReportEicUndetermined" True "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: state_total_tax includes only the Credit for Low-Income Individuals. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Pass eitc_eligible and num_eitc_children to compute them."
+  reportedWhenLine "va.credit.age_benefits_claimed" "" "ReportAgeBenefitsTaken" False "The return claims the age deduction and the 65-or-over exemption, which bar the Credit for Low-Income Individuals and both Virginia earned income credits. Virginia lets the filer give up the age benefits to claim a credit instead; that alternative is not computed. Here it might be worth comparing: the return has a federal earned income credit, or its VAGI before the age deduction is at or under the poverty guideline."
+  reportedWhenLine "va.age_deduction.filer_born_after_january_1_1939" "state_facts.VA.filer_born_on_or_before_january_1_1939" "ReportFilerBornLater" False "The filer's age deduction is income-tested and reduced by income: the filer is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(filer_born_on_or_before_january_1_1939=True) if so."
+  reportedWhenLine "va.age_deduction.spouse_born_after_january_1_1939" "state_facts.VA.spouse_born_on_or_before_january_1_1939" "ReportSpouseBornLater" False "The spouse's age deduction is income-tested and reduced by income: the spouse is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(spouse_born_on_or_before_january_1_1939=True) if so."
+  reportedWhenLine "va.age_deduction.no_social_security_in_exempt_income" "state_facts.VA.taxable_social_security" "ReportNoSocialSecurity" False "The age deduction's income test uses adjusted federal AGI, which excludes taxable Social Security and Tier 1 benefits. None of the exempt part of schedule_1_income is taken to be Social Security, so the test uses the full federal AGI and the deduction may be understated. Pass state_facts.VA(taxable_social_security=...) with the Social Security part."
   where
-    filerBornDescription = "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older."
-    spouseBornDescription = "True when the spouse on a Filing Status 2 return was born on or before January 1, 1939: the spouse's age deduction is then $12,000 with no income test. Requires spouse_65_or_older=True. Absent means born later."
+    filerBornDescription = "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older, reported where income reduced it. On married filing separately it is how a 65-or-older filer is computed at all."
+    spouseBornDescription = "True when the spouse was born on or before January 1, 1939. On a Filing Status 2 return the spouse's age deduction is then $12,000 with no income test; on married filing separately the spouse claims it on their own return, and the fact only lets spouse_65_or_older be computed. Requires spouse_65_or_older=True. Absent means born later, reported where income reduced the deduction."
     uncommonBorn1939 = "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start."
+    taxableExemptInterestDescription = "The part of tax_exempt_interest (federal Form 1040 line 2a) that Virginia taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions, added on Schedule ADJ line 1 and so on Form 760 line 2. Interest on Virginia and U.S. obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest."
+    taxableOtherIncomeDescription = "The part of schedule_1_income (federal Schedule 1 other income) that Virginia taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Virginia does not tax Social Security and Tier 1 Railroad Retirement benefits (Form 760 line 5) or state income tax refunds (line 6): the rest of a positive schedule_1_income is subtracted on those lines, the taxable_social_security part on line 5 and the remainder on line 6. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Virginia treats it."
+    taxableSocialSecurityDescription = "The part of schedule_1_income that is taxable Social Security or Tier 1 Railroad Retirement benefits, nonnegative, at most schedule_1_income less taxable_other_income. It is subtracted on Form 760 line 5 and lowers the adjusted federal AGI that the age deduction's income test uses (instructions, Line 4). Optional: absent means none of the exempt part is Social Security, which is reported where it can lower an income-tested age deduction."
     spouseVagiDescription = "The spouse's Virginia adjusted gross income on a Filing Status 2 (joint) return: the amount entered in the Line 17 box, column 2 of the Spouse Tax Adjustment Worksheet line 1 (separate VAGI worksheet line 19). It includes the spouse's share of income, additions and subtractions, including the spouse's age deduction. The filer's VAGI is line 9 less this amount. Finite signed whole dollars; explicit 0 (a one-earner couple) is supplied, None is missing and refused. The Spouse Tax Adjustment is computed from it, at most $259."

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "bc112061b6f13847514832881d0d12ed661cb4b0e33da3c23fd06d2b0c0370bb",
-        "manifest_sha256": "aa7f409ff28117dbe8e3820f5445613411e60c0ab0cca2e9e8f8f417dc814e38"
+        "sha256": "8547061942157cb6c963c51fe3c8d70b76e7374edf5f555978d4f263eae060cd",
+        "manifest_sha256": "7f2f8338825591448703ffe74bc12a98537766eeb1185fd55da785e4475a740a"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "f5b14283388afad897d249397ff0cffa6e67d19492e328cc4bdf410a271d88a1",
-        "manifest_sha256": "0fba06e5d63490424f06e01372f5c516675b7c71cfda6a39645bd2a5c55acb66"
+        "sha256": "f0831c42e9642d22a9e38a94fae23780eae4c3d739b925166882be0696a00c61",
+        "manifest_sha256": "d11a0febc9156eef6e04506ec43b38109d2e98e69a049bf392498759aab30003"
       }
     }
   },
@@ -2352,12 +2352,12 @@
         "2024": {
           "state_adjusted_gross_income": "va_760_L9_va_agi",
           "state_taxable_income": "va_760_L15_va_taxable_income",
-          "state_total_tax": "va_760_L18_net_tax"
+          "state_total_tax": "va_760_TaxAfterCredits"
         },
         "2025": {
           "state_adjusted_gross_income": "va_760_L9_va_agi",
           "state_taxable_income": "va_760_L15_va_taxable_income",
-          "state_total_tax": "va_760_L18_net_tax"
+          "state_total_tax": "va_760_TaxAfterCredits"
         }
       },
       "unsupported_inputs": {
@@ -2381,6 +2381,18 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.VA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.VA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.VA.itemized_deductions",
             "description": "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.",
             "unless_standard": true,
@@ -2388,6 +2400,18 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.VA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.VA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.VA.itemized_deductions",
             "description": "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.",

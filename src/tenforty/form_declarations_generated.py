@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "aa7f409ff28117dbe8e3820f5445613411e60c0ab0cca2e9e8f8f417dc814e38",
+    "manifest_sha256": "7f2f8338825591448703ffe74bc12a98537766eeb1185fd55da785e4475a740a",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -335,41 +335,176 @@ DECLARATIONS_BY_YEAR = {
         "form": "va_760",
         "state_facts": [
           {
-            "description": "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older.",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Virginia taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions, added on Schedule ADJ line 1 and so on Form 760 line 2. Interest on Virginia and U.S. obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "va_760_AdjL1Prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Virginia taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Virginia does not tax Social Security and Tier 1 Railroad Retirement benefits (Form 760 line 5) or state income tax refunds (line 6): the rest of a positive schedule_1_income is subtracted on those lines, the taxable_social_security part on line 5 and the remainder on line 6. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Virginia treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "va_760_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income that is taxable Social Security or Tier 1 Railroad Retirement benefits, nonnegative, at most schedule_1_income less taxable_other_income. It is subtracted on Form 760 line 5 and lowers the adjusted federal AGI that the age deduction's income test uses (instructions, Line 4). Optional: absent means none of the exempt part is Social Security, which is reported where it can lower an income-tested age deduction.",
+            "field": "taxable_social_security",
+            "kind": "state",
+            "node": "va_760_TaxableSocialSecurity",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older, reported where income reduced it. On married filing separately it is how a 65-or-older filer is computed at all.",
             "field": "filer_born_on_or_before_january_1_1939",
             "kind": "state",
             "node": "va_760_FilerBornBefore1939",
             "policies": [
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Single",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               },
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Married/Joint",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               },
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Head_of_House",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               },
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Widow(er)",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               }
             ],
-            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -378,20 +513,27 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "True when the spouse on a Filing Status 2 return was born on or before January 1, 1939: the spouse's age deduction is then $12,000 with no income test. Requires spouse_65_or_older=True. Absent means born later.",
+            "description": "True when the spouse was born on or before January 1, 1939. On a Filing Status 2 return the spouse's age deduction is then $12,000 with no income test; on married filing separately the spouse claims it on their own return, and the fact only lets spouse_65_or_older be computed. Requires spouse_65_or_older=True. Absent means born later, reported where income reduced the deduction.",
             "field": "spouse_born_on_or_before_january_1_1939",
             "kind": "state",
             "node": "va_760_SpouseBornBefore1939",
             "policies": [
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Married/Joint",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               }
             ],
-            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -439,7 +581,7 @@ DECLARATIONS_BY_YEAR = {
                 "unless_standard": true
               }
             ],
-            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -458,7 +600,7 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Married/Joint"
               }
             ],
-            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -471,7 +613,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "0fba06e5d63490424f06e01372f5c516675b7c71cfda6a39645bd2a5c55acb66",
+    "manifest_sha256": "d11a0febc9156eef6e04506ec43b38109d2e98e69a049bf392498759aab30003",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -798,41 +940,176 @@ DECLARATIONS_BY_YEAR = {
         "form": "va_760",
         "state_facts": [
           {
-            "description": "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older.",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Virginia taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions, added on Schedule ADJ line 1 and so on Form 760 line 2. Interest on Virginia and U.S. obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "va_760_AdjL1Prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Virginia taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Virginia does not tax Social Security and Tier 1 Railroad Retirement benefits (Form 760 line 5) or state income tax refunds (line 6): the rest of a positive schedule_1_income is subtracted on those lines, the taxable_social_security part on line 5 and the remainder on line 6. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Virginia treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "va_760_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income that is taxable Social Security or Tier 1 Railroad Retirement benefits, nonnegative, at most schedule_1_income less taxable_other_income. It is subtracted on Form 760 line 5 and lowers the adjusted federal AGI that the age deduction's income test uses (instructions, Line 4). Optional: absent means none of the exempt part is Social Security, which is reported where it can lower an income-tested age deduction.",
+            "field": "taxable_social_security",
+            "kind": "state",
+            "node": "va_760_TaxableSocialSecurity",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older, reported where income reduced it. On married filing separately it is how a 65-or-older filer is computed at all.",
             "field": "filer_born_on_or_before_january_1_1939",
             "kind": "state",
             "node": "va_760_FilerBornBefore1939",
             "policies": [
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Single",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               },
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Married/Joint",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               },
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Head_of_House",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               },
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Widow(er)",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               }
             ],
-            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -841,20 +1118,27 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "True when the spouse on a Filing Status 2 return was born on or before January 1, 1939: the spouse's age deduction is then $12,000 with no income test. Requires spouse_65_or_older=True. Absent means born later.",
+            "description": "True when the spouse was born on or before January 1, 1939. On a Filing Status 2 return the spouse's age deduction is then $12,000 with no income test; on married filing separately the spouse claims it on their own return, and the fact only lets spouse_65_or_older be computed. Requires spouse_65_or_older=True. Absent means born later, reported where income reduced the deduction.",
             "field": "spouse_born_on_or_before_january_1_1939",
             "kind": "state",
             "node": "va_760_SpouseBornBefore1939",
             "policies": [
               {
                 "absence": "silent_baseline",
-                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
                 "status": "Married/Joint",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
                 "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
                 "value": false
               }
             ],
-            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -902,7 +1186,7 @@ DECLARATIONS_BY_YEAR = {
                 "unless_standard": true
               }
             ],
-            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -921,7 +1205,7 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Married/Joint"
               }
             ],
-            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"

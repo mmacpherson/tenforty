@@ -104,14 +104,55 @@ def test_nj_gross_income_threshold_is_inclusive(year, status, threshold, offset)
 @pytest.mark.parametrize("status,threshold", VA_THRESHOLDS)
 @pytest.mark.parametrize("offset", [-1, 0, 1])
 def test_va_vagi_threshold_is_strict(year, status, threshold, offset):
-    """VA exempts VAGI strictly below, not at, its status threshold."""
+    """VA exempts VAGI strictly below, not at, its status threshold.
+
+    The threshold zeroes line 16. At the $11,950 Filing Status 1 threshold the
+    Credit for Low-Income Individuals (Schedule ADJ, line 23) then takes the
+    small tax to 0 as well, so the threshold is read on line 16 itself.
+    """
     result = _scalar_and_zip(
         year=year, state="VA", filing_status=status, w2_income=threshold + offset
     )
+    line_16 = _va_line(
+        "va_760_L16_va_tax",
+        year=year,
+        filing_status=status,
+        w2_income=threshold + offset,
+    )
     if offset < 0:
         assert result.state_total_tax == 0
+        assert line_16 == 0
     else:
-        assert result.state_total_tax > 0
+        assert line_16 == VA_THRESHOLD_LINE_16[status, year]
+        assert result.state_total_tax == (
+            line_16 if status in ("Married/Joint", "Married/Sep") else 0
+        )
+
+
+# Form 760 line 16 at and $1 over the threshold, worked by hand from the rate
+# schedule (instructions p. 35): Filing Status 1 and 3, 11,950 less the
+# standard deduction ($8,500 / $8,750) and $930 is 2,520 / 2,270 at 2% = 50 /
+# 45 (2,521 / 2,271 round to the same). Joint, 23,900 less $17,000 / $17,500
+# and $1,860 is 5,040 / 4,540: $120 + 5% x 40 = 122 and $60 + 3% x 1,540 =
+# 106. Filing Status 1 is at or under the poverty guideline ($15,060 /
+# $15,650), so the $300 Credit for Low-Income Individuals takes the tax to 0
+# (blind derivation va-760-credits-facts-2024-2025, cases G1 and G10 show the
+# same rule); joint is over its $20,440 / $21,150 guideline, and separate
+# returns get no credit.
+VA_THRESHOLD_LINE_16 = {
+    (status, year): {2024: 50, 2025: 45}[year]
+    for status in ("Single", "Married/Sep", "Head_of_House", "Widow(er)")
+    for year in (2024, 2025)
+} | {("Married/Joint", 2024): 122, ("Married/Joint", 2025): 106}
+
+
+def _va_line(node, **inputs):
+    tax_input = TaxReturnInput(state="VA", **inputs)
+    tax_input._state_facts = _fact_values(
+        credit_neutral_facts("VA", inputs["filing_status"])
+    )
+    runtime, _ = GraphBackend()._create_evaluator(tax_input)
+    return runtime.eval(node)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -129,7 +170,19 @@ def test_threshold_uses_income_not_taxable_income(year, state, threshold, offset
     )
     assert result.state_adjusted_gross_income == threshold + offset
     assert result.state_taxable_income < threshold
-    assert result.state_total_tax > 0
+    if state == "NJ":
+        assert result.state_total_tax > 0
+    else:
+        # The low-income credit then takes state_total_tax to 0; see above.
+        line_16 = _va_line(
+            "va_760_L16_va_tax",
+            year=year,
+            filing_status="Single",
+            w2_income=threshold - 100,
+            taxable_interest=100 + offset,
+        )
+        assert line_16 == VA_THRESHOLD_LINE_16["Single", year]
+        assert result.state_total_tax == 0
 
 
 @pytest.mark.parametrize("year", [2024, 2025])

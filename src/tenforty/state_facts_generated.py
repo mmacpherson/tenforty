@@ -39,6 +39,9 @@ class NC(StateFacts):
 class VA(StateFacts):
     """Facts for VA returns."""
 
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    taxable_social_security: float | None = None
     filer_born_on_or_before_january_1_1939: bool | None = None
     spouse_born_on_or_before_january_1_1939: bool | None = None
     itemized_deductions: float | None = None

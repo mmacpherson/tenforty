@@ -1,0 +1,133 @@
+# Virginia (Form 760, 2024 and 2025)
+
+Graph computes Virginia Form 760 for full-year residents in 2024 and 2025,
+and `backend="auto"` sends these returns to graph. OTS computes earlier years.
+
+## What each result means
+
+| Result field | Form 760 line | After which credits |
+|---|---|---|
+| `state_adjusted_gross_income` | Line 9, Virginia AGI | not a tax |
+| `state_taxable_income` | Line 15 | not a tax |
+| `state_total_tax` | Line 18 less the nonrefundable part of line 23 | After the Spouse Tax Adjustment (line 17) and the Credit for Low-Income Individuals or nonrefundable earned income credit (line 23). Before tax paid to other states (line 24) and Schedule CR credits (line 25), which are not inputs |
+
+Below the filing threshold (Virginia AGI under $11,950, or $23,900 on a joint
+return) the tax is 0. Line 16 uses the rate schedule, not the tax table; the
+two can differ by up to $1. Amounts are whole dollars, rounded half up.
+
+Line 23 holds one of three credits, whichever is worth more (Schedule ADJ
+lines 10-17): the Credit for Low-Income Individuals ($300 per exemption when
+Virginia AGI is at or under the poverty guideline), for 2024 a nonrefundable
+20% of the federal earned income credit, or the refundable earned income
+credit (15% for 2024, 20% for 2025). A refundable credit is paid like a
+payment, so it is not subtracted in `state_total_tax`. Nobody on a return
+that claims the age deduction or the 65-or-over exemption may take any of
+them.
+
+## Required facts
+
+| Fact | When | Why |
+|---|---|---|
+| `state_facts.VA(spouse_virginia_adjusted_gross_income=...)` | Every joint return | The Spouse Tax Adjustment (line 17, up to $259) depends on each spouse's Virginia AGI; `w2_income` is a household total. 0 is valid (one earner). |
+| `state_facts.VA(taxable_other_income=...)` | `schedule_1_income` is nonzero | Virginia does not tax Social Security (line 5) or state tax refunds (line 6). Give the part Virginia taxes; 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. |
+| `state_facts.VA(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Virginia taxes interest on other states' bonds (Schedule ADJ line 1). Give that part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
+| `state_facts.VA(itemized_deductions=...)` | The federal return itemizes, or itemized expenses are supplied with the `"Auto"` election | Virginia Schedule A line 19. Virginia itemizes exactly when the federal return does, even below its standard deduction. When the federal return takes the standard deduction, a supplied amount is not used. |
+
+## Optional facts
+
+- `taxable_social_security`: the Social Security part of the untaxed
+  `schedule_1_income`. It also lowers the income used to test the age
+  deduction. Absent means none, reported below where it matters.
+- `filer_born_on_or_before_january_1_1939`,
+  `spouse_born_on_or_before_january_1_1939`: such a person gets the $12,000
+  age deduction with no income test. Each needs the matching 65-or-older
+  flag. Absent means born later, reported below where income reduced the
+  deduction.
+- `eitc_eligible` and `num_eitc_children` (top-level inputs): needed for
+  Virginia's earned income credit options; absent, only the low-income credit
+  is computed, and that is reported.
+
+## Assumptions reported
+
+Each appears in `result.assumptions` only where it can change the result.
+
+- `va.itemized_deductions.federal_optimum`: `"Auto"` picks the federal
+  deduction on federal amounts and Virginia follows it.
+- `va.credit.dependents_without_virginia_income`: the low-income credit takes
+  the return's Virginia AGI as family AGI; dependents are taken to have no
+  Virginia income.
+- `va.credit.married_separate_spouse_income`: no low-income credit on a
+  separate return, because it needs the spouse's Virginia AGI; reported when
+  the filer's own AGI is at or under the guideline.
+- `va.credit.refundable_eic_chosen`: the refundable earned income credit was
+  worth more, so `state_total_tax` is line 18 and the credit is a payment.
+- `va.credit.federal_eic_not_determined`: the federal earned income credit
+  is not determined, so Virginia's earned income credit options count as 0.
+- `va.credit.age_benefits_claimed`: the age deduction and 65-or-over
+  exemption are claimed; giving them up for a credit is not computed.
+  Reported when that alternative might pay.
+- `va.age_deduction.filer_born_after_january_1_1939`,
+  `va.age_deduction.spouse_born_after_january_1_1939`: the person is taken
+  as born after January 1, 1939, where income reduced their age deduction.
+- `va.age_deduction.no_social_security_in_exempt_income`: none of the
+  untaxed `schedule_1_income` is taken as Social Security, where that
+  reduces an income-tested age deduction.
+
+## Inputs refused or not read
+
+- Married filing separately with `filer_65_or_older` or `spouse_65_or_older`
+  is refused unless that person was born on or before January 1, 1939: the
+  income-based age deduction tests the couple's joint income. The error says
+  to pass the 1939 fact, compute the couple as Married/Joint, or prepare the
+  separate return elsewhere.
+- A 1939 birth-date fact without the matching 65-or-older flag is refused.
+- Derivatives and solves of Virginia tax need `eitc_eligible` (and
+  `num_eitc_children`), and on joint returns refuse household income axes,
+  since the fixed spouse AGI does not say whose new income it is.
+
+## Gaps
+
+- U.S. Treasury interest subtraction (tenforty-s48h.91): such interest is
+  taxed; overstates tax by up to 5.75% of it.
+- Credit for tax paid to other states (tenforty-s48h.93): not computed; for
+  income taxed elsewhere, up to the Virginia tax on it.
+- Blindness: the $800 exemption is not taken (about $46 of tax).
+- Disability income and military pay subtractions: not taken; up to 5.75% of
+  the amount subtracted.
+- Dependent filers: a filer claimed on another return gets the full standard
+  deduction and could be shown a credit they cannot claim.
+
+## Differences from OTS
+
+| | OTS | Graph | Why |
+|---|---|---|---|
+| Below the filing threshold | Taxed | 0 | Instructions p. 34: "Enter $0 as your tax" ([upstream report 7](../upstream-ots-reports.md#7-va-760-tax-is-not-zeroed-below-the-filing-threshold-finding-va-ots-below-threshold)) |
+| Line 17 Spouse Tax Adjustment | Not computed | Computed | Needs the spouse's Virginia AGI fact |
+| Line 23 credits | Not computed | Computed | Schedule ADJ lines 10-17 (`tests/va_760_test.py`) |
+| Age boxes, dependents | Refused (tenforty-r91.16, tenforty-r91.22) | Computed | `tests/ots_state_gaps_test.py` |
+
+## Decisions
+
+1. **Joint returns require the spouse's Virginia AGI; 0 is valid**
+   (the maintainer, 2026-12-16). No default: a guessed split would change the
+   Spouse Tax Adjustment by up to $259.
+2. **`state_total_tax` subtracts only a nonrefundable line 23 credit**
+   (review decision, 2026-12-16; Schedule ADJ line 17). The option worth more
+   is taken; a refundable credit is reported, not subtracted.
+3. **Family AGI is the return's Virginia AGI** (review decision, 2026-12-16;
+   instructions p. 24), with dependents' income reported as assumed 0.
+4. **No credit on separate returns** (review decision, 2026-12-16;
+   instructions p. 24: the spouse's AGI is required).
+5. **An undetermined federal earned income credit counts as 0 and is
+   reported** (review decision, 2026-12-16).
+6. **Schedule 1 income and tax-exempt interest need the Virginia-taxable
+   part** (review decision, 2026-12-16; Form 760 lines 5-6, Schedule ADJ
+   line 1). The names and condition ids match the other states.
+7. **Born on or before January 1, 1939 is a fact, not a guess** (review
+   decision, 2026-12-16; instructions pp. 9-10): absent means born later,
+   reported where it changes the result; separate returns accept it.
+8. **Rate schedule, not the tax table** (review decision, 2026-12-16;
+   instructions p. 13 allows either).
+
+Evidence: [age, exemptions and STA derivation](../validation/derivations/va-760-2024-2025.md),
+[credit and facts derivation](../validation/derivations/va-760-credits-facts-2024-2025/).

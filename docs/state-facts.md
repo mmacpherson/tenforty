@@ -136,6 +136,9 @@ are archived in
 
 ## Virginia Spouse Tax Adjustment and age deduction
 
+The Virginia page, [docs/states/VA.md](states/VA.md), lists every Virginia
+fact, assumption, refusal and decision.
+
 `spouse_virginia_adjusted_gross_income` is the spouse's VAGI on a Virginia
 joint return: the amount Form 760 asks for in the line 17 box, from the
 separate-VAGI worksheet (line 19, spouse column). It includes the spouse's
