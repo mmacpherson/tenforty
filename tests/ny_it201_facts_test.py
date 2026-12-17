@@ -244,15 +244,33 @@ def test_nonzero_schedule_1_income_requires_the_taxable_part(year):
         )
 
 
+GENERIC_EXEMPT = "state.tax_exempt_interest.not_added"
+
+
+@pytest.mark.requires_graph
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_supplied_fact_suppresses_the_generic_exempt_interest_record(year):
-    """NY adds the taxable part itself, so state.tax_exempt_interest.not_added stays off."""
-    common = dict(year=year, state="NY", w2_income=50_000, tax_exempt_interest=1_000)
-    graph = evaluate_return(
-        **common, state_facts=NY(taxable_exempt_interest=0), backend="graph"
+    """NY graph adds the taxable part itself, so the generic record stays off."""
+    result = evaluate_return(
+        year=year,
+        state="NY",
+        w2_income=50_000,
+        tax_exempt_interest=1_000,
+        state_facts=NY(taxable_exempt_interest=0),
+        backend="graph",
     )
-    assert "state.tax_exempt_interest.not_added" not in {
-        a.id for a in graph.assumptions
-    }
-    ots = evaluate_return(**common, backend="ots")
-    assert "state.tax_exempt_interest.not_added" in {a.id for a in ots.assumptions}
+    assert GENERIC_EXEMPT not in {a.id for a in result.assumptions}
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ots_reports_the_generic_exempt_interest_record(year):
+    """OTS adds none of it on line 20, and says so."""
+    result = evaluate_return(
+        year=year,
+        state="NY",
+        w2_income=50_000,
+        tax_exempt_interest=1_000,
+        backend="ots",
+    )
+    assert GENERIC_EXEMPT in {a.id for a in result.assumptions}

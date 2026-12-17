@@ -1392,6 +1392,10 @@ def recorded_assumptions(
     nj_age_65 = _facts.nj_age_65_assumption(row, inputs)
     if nj_age_65 is not None:
         records.append(nj_age_65)
+    nj_property_tax = _facts.nj_property_tax_assumption(row, state_facts)
+    if nj_property_tax is not None:
+        records.append(nj_property_tax)
+    records.extend(_facts.nj_line_assumptions(row, inputs, state_facts))
     ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
     if ny_414h is not None:
         records.append(ny_414h)

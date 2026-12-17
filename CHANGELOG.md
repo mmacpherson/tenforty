@@ -31,6 +31,29 @@
   `ny.it201.city_resident_tax_not_included`: `state_total_tax` is New York
   State tax only. See [New York](docs/states/NY.md).
 
+### Changed (New Jersey on graph)
+
+- New Jersey 2024–2025 uses the graph backend under `auto`. NJ-1040 gross
+  income is built by category (wages, interest, dividends, business, Schedule
+  NJ-DOP gains, rents), so a loss offsets nothing outside its category and
+  federal adjustments no longer reduce it. Line 43 is the published Tax Table
+  below $100,000 and the rate schedules above. `num_dependents` and the age
+  boxes add the line 7, 10 and 11 exemptions.
+- `state_facts.NJ(property_tax_deduction=..., medical_expense_deduction=...)`
+  carry NJ-1040 lines 41 and 31; both are required when federal itemized
+  expenses are present. Without them, graph returns report
+  `nj.nj_1040.line_41.property_tax_deduction_not_claimed`.
+- Nonzero `tax_exempt_interest` requires
+  `state_facts.NJ(taxable_exempt_interest=...)`, the other-state part, on line
+  16a; nonzero `schedule_1_income` requires `taxable_other_income`, the
+  NJ-taxable part, on line 26. `property_tax_deduction` above $15,000 and a
+  nonzero `state_adjustment` are refused.
+- Optional `state_facts.NJ(state_wages=...)`, W-2 box 16, replaces
+  `w2_income` on line 15. OTS and graph NJ returns report
+  `nj.nj_1040.line_15.federal_wages` (box 1 used) and
+  `nj.nj_1040.line_19.federal_gains` (no capital loss carryover adjustment).
+  See [docs/states/NJ.md](docs/states/NJ.md).
+
 ### Changed (Ohio)
 
 - Ohio 2024-2025 use the graph backend under `auto`. Married/Joint returns

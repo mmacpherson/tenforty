@@ -562,7 +562,7 @@ def test_ma_batch_rows_carry_the_full_record_as_json(backend):
 @pytest.mark.requires_ots
 def test_federal_and_other_states_report_nothing():
     """No records outside the inventory's scope; never an OH record."""
-    for state in (None, "CA", "OH", "NJ"):
+    for state in (None, "CA", "OH", "VA"):
         result = evaluate_return(
             year=2024,
             state=state,

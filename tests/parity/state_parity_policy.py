@@ -457,6 +457,33 @@ def _nj_ots_taxes_at_threshold(case: dict) -> DeltaModel:
     return {"state_total_tax": DeltaRange(-ots_tax - half_width, -ots_tax + half_width)}
 
 
+def _nj_ots_table_row_edge(case: dict) -> DeltaModel:
+    """OTS prices Tax Table income on a row's lower edge as the row below.
+
+    The NJ Tax Table rows are "At least" / "But less than" $50 bands, so
+    taxable income of exactly a positive multiple of $50 belongs to the row
+    that starts there. ``TaxRateFunction`` subtracts an epsilon before
+    choosing the row (ots_amalgamation.cpp, ``k = (income - 0.000001) / x``),
+    pricing the row below; upstream report 22.
+
+    Bound: the two rows' midpoints are $50 apart, each rounded to the dollar,
+    so graph-OTS is $50 at the marginal rate, give or take a dollar.
+    """
+    if not _nj_case(case) or _nj_no_tax_due(case):
+        return {}
+    taxable = _nj_ots_taxable_income(case)
+    if not (0 < taxable < NJ_TAX_TABLE_CEILING) or taxable % 50:
+        return {}
+    schedule = NJ_SCHEDULE[case["status"]]
+    row = 2 * NJ_TAX_TABLE_HALF_ROW
+    return {
+        "state_total_tax": DeltaRange(
+            _marginal_rate(schedule, taxable - NJ_TAX_TABLE_HALF_ROW) * row - 1.0,
+            _marginal_rate(schedule, taxable + NJ_TAX_TABLE_HALF_ROW) * row + 1.0,
+        )
+    }
+
+
 # --- Massachusetts Form 1 (2024) ---------------------------------------------
 # MA DOR 2024 Form 1 instructions, https://www.mass.gov/doc/2024-form-1-instructions/download
 # (page numbers read from the copy archived at
@@ -837,6 +864,14 @@ SIGNATURES = [
         "upstream report 10",
         _nj_ots_taxes_at_threshold,
         {"state": "NJ", "year": 2024, "status": "Single", "w2": 10_000},
+    ),
+    KnownParityDefect(
+        "NJ-OTS-TABLE-ROW-EDGE",
+        "ots",
+        "upstream report 22",
+        _nj_ots_table_row_edge,
+        # Taxable income $49,000 is the lower edge of the 49,000/49,050 row.
+        {"state": "NJ", "year": 2024, "status": "Single", "w2": 50_000},
     ),
     KnownParityDefect(
         "VA-OTS-BELOW-THRESHOLD",

@@ -187,23 +187,6 @@ def _ca_table_tolerance(low: float, high: float) -> float:
 LA_2024_TABLE_URL = "https://dam.ldr.la.gov/taxforms/IT540(2024)D13%20TT.pdf"
 
 
-def nj_table_gap(rate: float, taxable_income: float, row_low: float) -> KnownDefect:
-    """Signed schedule-minus-table bound for these non-kink $50 NJ rows.
-
-    NJ requires its printed table below $100,000. The blind record establishes
-    each row and its single marginal rate. The schedule prices actual income
-    rather than the midpoint, with at most $0.50 of printed-row rounding.
-    """
-    assert row_low <= taxable_income < row_low + 50
-    center = rate * (taxable_income - (row_low + 25))
-    return KnownDefect(
-        quantity="state_total_tax",
-        minimum=center - 0.50,
-        maximum=center + 0.50,
-        reason="NJ requires the tax-table row; graph uses the schedule (tenforty-tj2.20)",
-    )
-
-
 def vt_table_gap(
     rate: float, taxable_income: float, row_low: float, *, first_bracket: bool
 ) -> KnownDefect:
@@ -3024,7 +3007,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=1619.0,  # Tax Table row 15,400-15,450
         expected_state_tax=438.0,
         expected_federal_agi=30000.0,
-        known_defects=(nj_table_gap(0.0175, 29_000, 29_000),),
         backend="graph",
     ),
     # Blind case 2: 60,000 - 1,000 = 59,000; mandatory NJ row 59,000-59,050.
@@ -3039,7 +3021,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=5219.0,  # Tax Table row 45,400-45,450
         expected_state_tax=1769.0,
         expected_federal_agi=60000.0,
-        known_defects=(nj_table_gap(0.05525, 59_000, 59_000),),
         backend="graph",
     ),
     # Blind case 3: 65,000 - 2,000 = 63,000; NJ joint column, row 63,000-63,050.
@@ -3054,7 +3035,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=3835.0,  # Tax Table row 35,800-35,850
         expected_state_tax=1124.0,
         expected_federal_agi=65000.0,
-        known_defects=(nj_table_gap(0.0245, 63_000, 63_000),),
         backend="graph",
     ),
     # Blind case 4: 100,000 - 1,000 = 99,000; NJ HoH column, below table cutoff.
@@ -3069,7 +3049,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=10547.0,  # Tax Table row 78,100-78,150
         expected_state_tax=2696.0,
         expected_federal_agi=100000.0,
-        known_defects=(nj_table_gap(0.05525, 99_000, 99_000),),
         backend="graph",
     ),
     # Blind case 5: 50,000 - 1,000 = 49,000; independently checked 2025 table.
@@ -3084,7 +3063,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
         expected_state_tax=1216.0,
         expected_federal_agi=50000.0,
-        known_defects=(nj_table_gap(0.05525, 49_000, 49_000),),
         backend="graph",
     ),
     # Blind case 6: TI 40,570; schedule 2,075.275 -> 2,075 (table agrees).
