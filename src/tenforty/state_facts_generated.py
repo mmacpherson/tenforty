@@ -22,6 +22,12 @@ class ME(StateFacts):
     itemized_deductions: float | None = None
 
 
+class MI(StateFacts):
+    """Facts for MI returns."""
+
+    subtractions: float | None = None
+
+
 class MS(StateFacts):
     """Facts for MS returns."""
 

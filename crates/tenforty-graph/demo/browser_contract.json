@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "15b2fcab4a3afbec531a94c50bfba7792e0d35eeb164d824f64e61e1ba281028",
-        "manifest_sha256": "425aa944b92113a355182fa7bcc9628892f13994b7eb97d380ce352e8f6b811e"
+        "sha256": "27e4283d54126a2b49e518670e6476a19e5726f21cea24d4a286a5c2835c89f1",
+        "manifest_sha256": "bb676154ab81adbe6e036414f7d9cdbeb53f75cf374643bf43a6a9c515e642c2"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "75bf7be1a6eb0910568f5f72523a86a799c5bf2eea122dfc4c68dedadf7d1031",
-        "manifest_sha256": "e1a75e2d2d4273e35f8b91ac81b73b7e018ca1d9b784347447fe3e2117bde9cb"
+        "sha256": "056e8a730642ba58a6ed3f67dabc9f3681b9cafedf8f98656cdaa8ac00ee192b",
+        "manifest_sha256": "1434497339cbd4e78446bd479589cbea33bfb25a047dd894cde07153c5508170"
       }
     }
   },
@@ -1285,14 +1285,31 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-s48h.45"],
-        "2025": ["tenforty-s48h.45"]
+        "2024": [],
+        "2025": []
       }
     },
     "MN": {
