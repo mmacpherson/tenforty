@@ -175,3 +175,70 @@ def test_ots_returns_report_city_tax_and_414h(year):
     assert {a.id for a in result.assumptions} == {CITY_TAX, NO_414H}
     (record,) = [a for a in result.assumptions if a.id == NO_414H]
     assert record.input_path is None
+
+
+# (case, year, status, wages, schedule_1_income, taxable part, line 33, line 46)
+OTHER_INCOME = [
+    ("H1", 2025, "Single", 40_000, 6_000, 0, 40_000, 1_597),
+    ("H2", 2024, "Married/Joint", 120_000, 6_500, 4_000, 124_000, 5_713),
+    ("H3", 2024, "Single", 18_500, 2_000, 0, 18_500, 391),
+]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    "case,year,status,wages,other,taxable,agi,tax",
+    OTHER_INCOME,
+    ids=[row[0] for row in OTHER_INCOME],
+)
+def test_exempt_schedule_1_income_is_subtracted(
+    case, year, status, wages, other, taxable, agi, tax
+):
+    """Blind cases, docs/validation/derivations/ny-2024-2025-other-income.md.
+
+    H3's household credit ($40) is from federal AGI 20,500; NY AGI would give $45.
+    """
+    result = evaluate_return(
+        year=year,
+        state="NY",
+        filing_status=status,
+        w2_income=wages,
+        schedule_1_income=other,
+        state_facts=NY(taxable_other_income=taxable),
+        backend="graph",
+    )
+    assert result.state_adjusted_gross_income == agi
+    assert result.state_total_tax == tax
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_nonzero_schedule_1_income_requires_the_taxable_part(year):
+    """The federal aggregate does not say which kinds of income it holds."""
+    with pytest.raises(UnsupportedInputError) as refusal:
+        evaluate_return(
+            year=year,
+            state="NY",
+            w2_income=50_000,
+            schedule_1_income=1_000,
+            backend="graph",
+        )
+    assert refusal.value.identifier == "state_facts.NY.taxable_other_income"
+    with pytest.raises(UnsupportedInputError, match="cannot exceed"):
+        evaluate_return(
+            year=year,
+            state="NY",
+            w2_income=50_000,
+            schedule_1_income=1_000,
+            state_facts=NY(taxable_other_income=1_001),
+            backend="graph",
+        )
+    with pytest.raises(UnsupportedInputError, match="cannot exceed"):
+        evaluate_return(
+            year=year,
+            state="NY",
+            w2_income=50_000,
+            schedule_1_income=-1_000,
+            state_facts=NY(taxable_other_income=1),
+            backend="graph",
+        )

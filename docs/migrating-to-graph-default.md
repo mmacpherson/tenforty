@@ -396,6 +396,7 @@ cause. [New York](states/NY.md) has the full list of facts, assumptions and gaps
 | NY household credit rows | OTS defect | Federal AGI exactly on a household credit table boundary ($5,000, $6,000, $7,000, $20,000, $22,000, $25,000, $28,000) | The published row: the tables read "over ... but not over", and OTS moves to the next row at the boundary |
 | NY separate household credit | OTS defect | Married filing separately with the spouse facts | The published whole-dollar Table 3 amount from both spouses' AGI and dependents; OTS uses half-dollar amounts ($37.50, $32.50) and the filer's own AGI |
 | NY whole dollars | Precision | Every NY return | Line 39 and the money lines in whole dollars, as the form requires; OTS keeps cents |
+| NY Schedule 1 income | Our OTS mapping | NY with `schedule_1_income` | Less NY tax when part of it is exempt (Social Security, a state tax refund): graph subtracts the part outside `state_facts.NY(taxable_other_income=...)`; OTS taxes it all |
 | MAP-NY-DEPENDENTS | Our OTS mapping | NY with `num_dependents` | $1,000 less NY taxable income per dependent (line 36), and a household credit that counts dependents; our OTS map passes neither |
 
 **Outside auto today: `state_adjustment` (tenforty-yu51).** It is deprecated:

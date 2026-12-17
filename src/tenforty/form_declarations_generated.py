@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "a5f6c5a8cb3c83745ef73311e49b2d750b6043d90b535632699ad1caf3fa0009",
+    "manifest_sha256": "845f45d08b1ec5b763b5f8664fbd821155b814a24970c30efd3ae70b74125ee4",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -417,6 +417,52 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New York taxes, nonnegative, at most schedule_1_income; 0 is allowed. Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security benefits (IT-201 line 27), state and local income tax refunds (line 25) and the other subtractions of Form IT-225 (line 31). This graph subtracts the exempt rest of a positive schedule_1_income on line 31: every subtraction line gives the same line 32, line 33 New York AGI and tax, and the household credit still uses federal AGI (line 19). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say which kinds it holds; for a negative schedule_1_income pass 0.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ny_it201_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
             "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
             "field": "itemized_deductions",
             "kind": "state",
@@ -507,7 +553,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "b8ea36d33b63e564531c88a37901ea00675a6d2f40c548fa00dfc1cabee3df44",
+    "manifest_sha256": "0cc8742997e035ab7bd37adc0fbfe724453dcc76f32ba112b569e51977d1b858",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -905,6 +951,52 @@ DECLARATIONS_BY_YEAR = {
               {
                 "absence": "zero",
                 "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New York taxes, nonnegative, at most schedule_1_income; 0 is allowed. Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security benefits (IT-201 line 27), state and local income tax refunds (line 25) and the other subtractions of Form IT-225 (line 31). This graph subtracts the exempt rest of a positive schedule_1_income on line 31: every subtraction line gives the same line 32, line 33 New York AGI and tax, and the household credit still uses federal AGI (line 19). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say which kinds it holds; for a negative schedule_1_income pass 0.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ny_it201_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
               }
             ],
             "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",

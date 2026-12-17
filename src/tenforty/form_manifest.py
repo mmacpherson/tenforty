@@ -17,6 +17,7 @@ INTEGER_SAFE_BOUND = 2**53
 _CONDITIONAL_FACT_CONCEPTS = {
     "state.dependents.count": {"dependent-count"},
     "state.tax_exempt_interest.federal_amount": {"tax-exempt-interest"},
+    "state.schedule_1_income.federal_amount": {"other-schedule-1-income"},
     "state.itemized_deductions.federal_expenses": {
         "itemized-deductions",
         "federal-itemized",

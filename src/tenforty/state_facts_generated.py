@@ -41,6 +41,7 @@ class NY(StateFacts):
 
     taxable_exempt_interest: float | None = None
     public_employee_414h_contributions: float | None = None
+    taxable_other_income: float | None = None
     itemized_deductions: float | None = None
     spouse_federal_agi: float | None = None
     spouse_dependents: int | None = None

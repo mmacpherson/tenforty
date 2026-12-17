@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "ea0054be3a89473c3ed9312b857e1a5734220d4ecca29739f3c7b4db2be16c6a",
-        "manifest_sha256": "a5f6c5a8cb3c83745ef73311e49b2d750b6043d90b535632699ad1caf3fa0009"
+        "sha256": "18717e7e9f0684a9986deed4524e8a237182766c41284cc54ae7c4b003b97128",
+        "manifest_sha256": "845f45d08b1ec5b763b5f8664fbd821155b814a24970c30efd3ae70b74125ee4"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "19567d9b698f0aed3e53654b25badf05a15a2f54efeba6bced664ddd15e09636",
-        "manifest_sha256": "b8ea36d33b63e564531c88a37901ea00675a6d2f40c548fa00dfc1cabee3df44"
+        "sha256": "51fd2eaac5b38218a96ead0542b4d3bafe7a3b44abff8585987236838a88d10b",
+        "manifest_sha256": "0cc8742997e035ab7bd37adc0fbfe724453dcc76f32ba112b569e51977d1b858"
       }
     }
   },
@@ -1928,6 +1928,12 @@
             "inputs": []
           },
           {
+            "field": "state_facts.NY.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.NY.itemized_deductions",
             "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
             "unless_standard": false,
@@ -1940,6 +1946,12 @@
             "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
             "unless_standard": false,
             "inputs": []
+          },
+          {
+            "field": "state_facts.NY.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
           },
           {
             "field": "state_facts.NY.itemized_deductions",

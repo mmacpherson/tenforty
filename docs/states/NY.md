@@ -23,6 +23,7 @@ dollars, rounded half up, as the form requires.
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.NY(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Line 20 adds interest on other states' bonds, not on New York bonds. The federal amount does not say which bonds paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
+| `state_facts.NY(taxable_other_income=...)` | `schedule_1_income` is nonzero | Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security (line 27), state income tax refunds (line 25) and the IT-225 subtractions (line 31). The federal amount does not say which. Give the New York-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income` (pass 0 when it is negative). The exempt rest is subtracted on line 31; every subtraction line gives the same New York AGI and tax, and the household credit still uses federal AGI. |
 | `state_facts.NY(itemized_deductions=...)` | Federal itemized expenses are present, under either federal election | Form IT-196 line 49, the New York itemized deduction. New York chooses between it and its standard deduction on its own. Recompute it whenever federal AGI changes, since IT-196 limits depend on AGI. |
 | `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)` | Optional, married filing separately only; both or neither | The household credit (Table 3) uses both spouses' federal AGI and dependents. The spouse's AGI may be zero or negative. |
 | `state_facts.NY(public_employee_414h_contributions=...)` | Optional | Line 21 adds 414(h) retirement contributions from a New York public employee's Form W-2. |
@@ -46,6 +47,8 @@ dollars, rounded half up, as the form requires.
 
 - A nonzero `tax_exempt_interest` without `taxable_exempt_interest`, or a
   `taxable_exempt_interest` above it.
+- A nonzero `schedule_1_income` without `taxable_other_income`, or a
+  `taxable_other_income` above a positive `schedule_1_income`.
 - Federal itemized expenses without the IT-196 line 49 fact.
 - One spouse fact without the other.
 - A negative or non-finite amount for any fact.
@@ -64,6 +67,7 @@ dollars, rounded half up, as the form requires.
 | Line 39 | Cents | Whole dollars | IT-201-I p. 2 |
 | Line 36 and household size | Dependents not passed | From `num_dependents` | Our OTS map passes neither |
 | `tax_exempt_interest` | Ignored | Read with the required fact | Line 20 |
+| `schedule_1_income` | Taxed in full | Exempt part subtracted, with the required fact | Lines 25, 27 and 31 |
 
 ## Known gaps
 
@@ -72,8 +76,10 @@ dollars, rounded half up, as the form requires.
   no pension input. A retiree who folds pension income into another input pays
   New York tax on the $20,000 exclusion (up to about $1,370) and on New York,
   local and federal government pensions, which New York exempts in full.
-- **Social Security** (line 27). There is no benefits input; benefits put in
-  another input are taxed, though New York exempts them.
+- **Social Security** (line 27). There is no benefits input. Taxable
+  benefits passed in `schedule_1_income` are exempt when
+  `taxable_other_income` leaves them out; put anywhere else (wages, say),
+  they are taxed, though New York exempts them.
 - **U.S. Treasury interest** (line 28). `taxable_interest` is taxed whole;
   New York exempts interest on U.S. obligations, so tax is too high by the
   marginal rate (4% to 10.9%) on it. tenforty-s48h.91.
@@ -109,10 +115,15 @@ All are review decisions, 2026-12-16.
    and 5).
 5. **Tax-exempt interest needs the other-state part** (IT-201-I p. 7). The
    name and the refusal match Massachusetts.
-6. **414(h) contributions are optional and reported when absent**, because
+6. **Schedule 1 other income needs the New York-taxable part**, and the
+   exempt rest goes on line 31 whatever its kind, since every subtraction
+   line gives the same New York AGI (IT-201-I lines 25, 27 and 31; the
+   household credit uses federal AGI, note 1). The name, condition and
+   refusal match Pennsylvania.
+7. **414(h) contributions are optional and reported when absent**, because
    most wage earners have none but the federal return cannot show them
    (IT-201-I p. 8).
-7. **City tax is reported, not computed** until a residence fact exists.
+8. **City tax is reported, not computed** until a residence fact exists.
 
 Evidence: [line 39 cases](../validation/derivations/ny-2024-2025-line39-worksheets.md),
 [lines 20 and 21 cases](../validation/derivations/ny-2024-2025-facts.md),

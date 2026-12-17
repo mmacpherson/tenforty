@@ -42,7 +42,9 @@ nyIT201_2025 = form "ny_it201" 2025 $ do
   l28 <- roundE <$> rawFact DollarsUnit "L28" "ny_sub_us_bond_interest" "Interest income on U.S. government bonds"
   l29 <- roundE <$> rawFact DollarsUnit "L29" "ny_sub_pension_exclusion" "Pension and annuity income exclusion"
   l30 <- roundE <$> rawFact DollarsUnit "L30" "ny_sub_college_tuition" "College choice tuition savings deduction"
-  l31 <- roundE <$> rawFact DollarsUnit "L31" "ny_sub_other" "Other New York subtractions"
+  otherSubtractions <- roundE <$> rawFact DollarsUnit "L31" "ny_sub_other" "Other New York subtractions"
+  exemptOtherIncome <- newYorkOtherIncomeSubtraction "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf"
+  l31 <- interior "L31Total" "ny_sub_other_total" $ otherSubtractions .+. exemptOtherIncome
 
   l32 <-
     interior "L32" "ny_total_subtractions" $
