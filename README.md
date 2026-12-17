@@ -155,9 +155,9 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 |---|---|---|
 | Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
 | 2024–2025, federal only (`state=None`) | Graph | Graph |
-| 2024–2025 in IL, IN, ME, MI, NC, NJ, NY, OH, OR, PA or VA, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
+| 2024–2025 in IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA or VA, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
 | 2025 in MS | Raises: OTS has no Mississippi program, and graph MS 2025 misrounds some half-dollar ties (tenforty-s48h.77) | Raises, naming the reason, unless `allow_unvalidated=True` |
-| 2024–2025 in AZ, CA or MA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
+| 2024–2025 in AZ or CA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024 in MD | Raises: the local income tax is not a public input (tenforty-scvq) | Raises, naming the reason, unless `allow_unvalidated=True` |
 | 2025 in MD | Raises: Form 502CG is pending (tenforty-jusn) and the local income tax is not a public input (tenforty-scvq) | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |
@@ -549,7 +549,7 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 | `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](docs/deduction-choice-contract.md)) |
 | `w2_income`                  | float                    | 0.0                 |                                    |
 | `taxable_interest`           | float                    | 0.0                 |                                    |
-| `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed; counts toward the EIC investment income limit. Graph only |
+| `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed federally; counts toward the EIC investment income limit. Graph only. MA requires `state_facts.MA(taxable_exempt_interest=...)` when nonzero ([Massachusetts](docs/states/MA.md)) |
 | `qualified_dividends`        | float                    | 0.0                 |                                    |
 | `ordinary_dividends`         | float                    | 0.0                 | Total ordinary dividends, including qualified |
 | `short_term_capital_gains`   | float                    | 0.0                 |                                    |
@@ -695,7 +695,7 @@ Compared with the OTS backend:
 - It has forms for many more states: in addition to the OTS states, AL, AR,
   CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
   ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is so far validated for
-  2024 and 2025 federal-only returns, for IL, IN, ME, MI, NC, NJ, NY, OH, OR, PA and VA, for MS in 2024, and for the
+  2024 and 2025 federal-only returns, for IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA and VA, for MS in 2024, and for the
   eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the
   other states, and MS 2025 (tenforty-s48h.77),
   compute only with `allow_unvalidated=True` until they are validated

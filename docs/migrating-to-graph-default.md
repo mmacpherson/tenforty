@@ -23,7 +23,7 @@ backend's computed figures or graph validation scope.
   `get_backend`. A call that names no backend computes on OTS, in every year.
   The graph backend is opt-in (`backend="graph"` or `backend="auto"`). It is
   incomplete: so far validated for 2024 and 2025 federal-only returns and for
-  IL, IN, ME, NC, OR and VA, MS in 2024, and the eight states without an income tax (AK, FL,
+  IL, IN, MA, ME, NC, OR and VA, MS in 2024, and the eight states without an income tax (AK, FL,
   NV, SD, TN, TX, WA and WY). MS 2025 is out of scope until its whole-dollar
   tax rounds every half-dollar tie up (tenforty-s48h.77). Other states refuse unless `allow_unvalidated=True`,
   because they aren't validated yet; tenforty-s48h tracks the work to validate

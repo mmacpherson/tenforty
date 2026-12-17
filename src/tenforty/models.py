@@ -638,7 +638,10 @@ class TaxReturnInput(BaseModel):
             "interest on NJ-1040 line 16a, and the rest is line 16b. The NY "
             "graph reads it with state_facts.NY.taxable_exempt_interest, also "
             "required when this is nonzero, and adds that part on IT-201 line "
-            "20. No other "
+            "20. The MA graph reads it with "
+            "state_facts.MA.taxable_exempt_interest, also required when this "
+            "is nonzero: that part is Massachusetts 5.0% interest income on "
+            "Schedule B. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),

@@ -44,7 +44,7 @@ IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
     | {(state, year) for state in NO_INCOME_TAX_STATES for year in GRAPH_SCOPE_YEARS}
     | {
         (state, year)
-        for state in (S.ME, S.NC, S.NJ, S.NY, S.OH, S.VA)
+        for state in (S.MA, S.ME, S.NC, S.NJ, S.NY, S.OH, S.VA)
         for year in GRAPH_SCOPE_YEARS
     }
 )
@@ -183,7 +183,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
     S.KS: _both_years("tenforty-b72.42", "tenforty-nuc6", "tenforty-tj2.20"),
     S.KY: _both_years("tenforty-b72.42", "tenforty-b72.68", "tenforty-b72.69"),
     S.LA: {2024: ("tenforty-tj2.20",)},
-    S.MA: _both_years("tenforty-b72.40"),
     S.MD: {2024: ("tenforty-scvq",), 2025: ("tenforty-jusn", "tenforty-scvq")},
     S.MN: _both_years(
         "tenforty-b72.42",
@@ -240,7 +239,6 @@ KNOWN_GRAPH_DEFECTS: dict[tuple[OTSState, int], tuple[str, ...]] = {
 UNSIGNED_DEFECT_BEADS: frozenset[str] = frozenset(
     {
         "tenforty-b72.20",
-        "tenforty-b72.40",
         "tenforty-b72.46",
         "tenforty-b72.47",
         "tenforty-b72.68",

@@ -258,7 +258,7 @@ const offered = Object.keys(contract.jurisdictions).filter((code) =>
 );
 assert.deepEqual(
   new Set(offered),
-  new Set(["US", "IL", "IN", "ME", "MI", "NC", "NJ", "NY", "OH", "OR", "PA", "VA", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
+  new Set(["US", "IL", "IN", "MA", "ME", "MI", "NC", "NJ", "NY", "OH", "OR", "PA", "VA", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
   "the calculator offers exactly the validated jurisdictions",
 );
 

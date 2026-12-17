@@ -13,7 +13,13 @@ import pytest
 from pydantic import ValidationError
 
 import tenforty
-from tenforty import core, evaluate_return, evaluate_returns, state_facts
+from tenforty import (
+    FederalItemized,
+    core,
+    evaluate_return,
+    evaluate_returns,
+    state_facts,
+)
 from tenforty.backends import graph as graph_backend
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import (
@@ -515,31 +521,50 @@ def _ma_args(backend, status="Married/Joint"):
 
 
 @pytest.mark.parametrize(
-    "backend", ["ots", pytest.param("graph", marks=requires_graph)]
+    "backend",
+    [
+        pytest.param("ots", marks=pytest.mark.requires_ots),
+        pytest.param("graph", marks=requires_graph),
+    ],
 )
 def test_ma_joint_return_reports_the_one_earner_convention(backend):
     """Each engine that makes the reading reports it, matching the inventory."""
     convention = _ma_convention()
     assert backend in convention.engines
-    (record,) = evaluate_return(**_ma_args(backend)).assumptions
-    assert record.id == MA_ONE_EARNER
+    records = evaluate_return(**_ma_args(backend)).assumptions
+    (record,) = [record for record in records if record.id == MA_ONE_EARNER]
     assert record.state == "MA"
     assert record.input_path is None
     assert record.value == convention.value
     assert record.text == convention.text
 
 
+MA_LINE_IDS = (
+    state_facts.MA_RENTAL_DEDUCTION_ID,
+    state_facts.MA_FEDERAL_WAGES_ID,
+)
+
+
 @pytest.mark.parametrize(
-    "backend", ["ots", pytest.param("graph", marks=requires_graph)]
+    "backend",
+    [
+        pytest.param("ots", marks=pytest.mark.requires_ots),
+        pytest.param("graph", marks=requires_graph),
+    ],
 )
 @pytest.mark.parametrize("status", ["Single", "Married/Sep", "Head_of_House"])
-def test_ma_non_joint_returns_report_nothing(backend, status):
-    """No irrelevant status records."""
-    assert evaluate_return(**_ma_args(backend, status)).assumptions == ()
+def test_ma_non_joint_returns_report_only_wages_and_rent(backend, status):
+    """No one-earner record off a joint return; wages and rent are reported."""
+    records = evaluate_return(**_ma_args(backend, status)).assumptions
+    assert tuple(record.id for record in records) == MA_LINE_IDS
 
 
 @pytest.mark.parametrize(
-    "backend", ["ots", pytest.param("graph", marks=requires_graph)]
+    "backend",
+    [
+        pytest.param("ots", marks=pytest.mark.requires_ots),
+        pytest.param("graph", marks=requires_graph),
+    ],
 )
 def test_ma_batch_rows_carry_the_full_record_as_json(backend):
     """The batch column holds the complete record, decodable to the scalar one."""
@@ -552,11 +577,70 @@ def test_ma_batch_rows_carry_the_full_record_as_json(backend):
         allow_unvalidated=True,
     )
     single, joint = frame["assumptions"].to_list()
-    assert single == []
-    (encoded,) = joint
+    assert [Assumption.from_json(encoded).id for encoded in single] == list(MA_LINE_IDS)
     scalar = evaluate_return(**_ma_args(backend)).assumptions
-    assert Assumption.from_json(encoded) == scalar[0]
-    assert json.loads(encoded) == scalar[0].model_dump()
+    assert [Assumption.from_json(encoded) for encoded in joint] == list(scalar)
+    assert [json.loads(encoded) for encoded in joint] == [
+        record.model_dump() for record in scalar
+    ]
+
+
+@requires_graph
+def test_ma_graph_reports_nothing_once_the_facts_are_given():
+    """Wages, rent and charity are reported only while their facts are absent."""
+    result = evaluate_return(
+        **_ma_args("graph", "Single"),
+        federal_itemized=FederalItemized(regular_tax=20_000.0, amt=20_000.0),
+        state_facts=state_facts.MA(
+            state_wages=90_000, rent_paid=0, charitable_deduction=0
+        ),
+    )
+    assert result.assumptions == ()
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [
+        pytest.param("ots", marks=pytest.mark.requires_ots),
+        pytest.param("graph", marks=requires_graph),
+    ],
+)
+def test_ma_federal_itemized_amount_reports_no_charitable_deduction(backend):
+    """A federal itemized amount may hold contributions Schedule Y line 9c takes."""
+    records = evaluate_return(
+        **_ma_args(backend, "Single"),
+        federal_itemized=FederalItemized(regular_tax=20_000.0, amt=20_000.0),
+    ).assumptions
+    (record,) = [r for r in records if r.id == state_facts.MA_CHARITABLE_ID]
+    assert record.input_path == "state_facts.MA.charitable_deduction"
+    assert record.value == 0
+    assert "charitable_deduction" in record.text
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [
+        pytest.param("ots", marks=pytest.mark.requires_ots),
+        pytest.param("graph", marks=requires_graph),
+    ],
+)
+def test_ma_interest_reports_us_obligation_interest_as_taxed(backend):
+    """Schedule B line 6a excludes U.S. interest no input separates."""
+    records = evaluate_return(
+        **_ma_args(backend, "Single"), taxable_interest=1_000.0
+    ).assumptions
+    (record,) = [r for r in records if r.id == state_facts.MA_US_INTEREST_ID]
+    assert record.value == "taxed"
+    assert "tenforty-s48h.91" in record.text
+
+
+@pytest.mark.requires_ots
+def test_ma_ots_reports_rent_even_when_graph_would_take_it():
+    """OTS takes no MA facts, so a 2023 OTS return reports wages and rent."""
+    records = evaluate_return(
+        year=2023, state="MA", filing_status="Single", w2_income=50_000
+    ).assumptions
+    assert tuple(record.id for record in records) == MA_LINE_IDS
 
 
 @pytest.mark.requires_ots

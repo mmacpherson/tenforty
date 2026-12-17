@@ -40,6 +40,9 @@ language: [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](s
 - silent documented `baselines` by filing status (distinct from assumptions);
 - its source.
 
+Each state with graph facts has a page saying what its results mean, which
+facts it requires and how it differs from OTS: [Massachusetts](states/MA.md).
+
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
 
@@ -47,6 +50,11 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
+| `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
+| `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |
+| `MA` | `rent_paid` | All statuses, 2024–2025 | Optional; rent for a Massachusetts principal residence, line 14a; half, up to $4,000 ($2,000 MFS), is deducted; absent, reported as `ma.form_1.line_14.rental_deduction_not_claimed` | Not taken; reported the same way |
+| `MA` | `charitable_deduction` | All statuses, 2024–2025 | Optional; Schedule Y line 9c, allowed without itemizing; absent on a return with federal itemized amounts, reported as `ma.form_1.schedule_y_line_9c.not_claimed` | Not taken; reported the same way |
 | `NJ` | `property_tax_deduction`, `medical_expense_deduction` | All statuses, 2024–2025 | Optional prepared NJ-1040 lines 41 and 31; **both required** when federal itemized expenses are present; line 41 at most $15,000 | Not taken |
 | `NJ` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added to NJ-1040 line 16a, the rest is line 16b; at most `tax_exempt_interest` | Not taken |
 | `NJ` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the NJ-taxable part (unemployment is exempt), added to NJ-1040 line 26; at most a positive `schedule_1_income` | Not taken |

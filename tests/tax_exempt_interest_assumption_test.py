@@ -120,3 +120,33 @@ def test_virginia_taxable_exempt_interest_fact_suppresses_the_record(year):
         backend="graph",
     )
     assert RECORD not in _ids(result)
+
+
+@pytest.mark.parametrize(
+    ("supplied", "reported"),
+    [
+        ({}, True),
+        ({"taxable_exempt_interest": 0}, False),
+        ({"taxable_exempt_interest": 800}, False),
+    ],
+)
+def test_massachusetts_taxable_exempt_interest_fact_suppresses_the_record(
+    supplied, reported
+):
+    """Massachusetts supplies its own Schedule B part, so the record steps aside."""
+    row = state_facts.FactRow(2025, "MA", "Single", "graph")
+    record = state_facts.state_tax_exempt_interest_assumption(
+        row, supplied, {"tax_exempt_interest": 5_000.0}
+    )
+    assert (record is not None) == reported
+
+
+def test_massachusetts_graph_return_reports_only_its_own_fact_reading():
+    """Graph MA requires and adds the other-state part; no generic record."""
+    result = _evaluate(
+        "MA",
+        backend="graph",
+        tax_exempt_interest=5_000,
+        state_facts=state_facts.MA(taxable_exempt_interest=0),
+    )
+    assert RECORD not in _ids(result)
