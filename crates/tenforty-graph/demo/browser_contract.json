@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "d78718d469d931bb6be74e7199b06d5ea12ce65b3973b4794774c7027499dba1",
-        "manifest_sha256": "27283113959c8472630809f678b6d38e568a4944a91401c26f1aff657e012336"
+        "sha256": "930670d70811b8b32215108057faa7b9754e6d154414baaadba90d69eb28c645",
+        "manifest_sha256": "1229f931364691bf4b0852249c7d5bc25ebab78629bb7935a2fd1baf86255db6"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "d35d116fa20adfebf9f1a9f744fd40f4cf1e4688fef8e67bba52ba1aa5e88044",
-        "manifest_sha256": "1713470153c249807ea1e96a4ad47f47850cc1b631e92c4bdc2bbe08aaa076c5"
+        "sha256": "737c6e1da02ead9067c114a0e78f13e48c3efd8410cdc2929aa97cd694046aee",
+        "manifest_sha256": "57f4c97693277a99850bde73db6f5e607593b9a17916b0dc2ad1624022175c0b"
       }
     }
   },
@@ -972,14 +972,43 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.IN.additional_exemption_children",
+            "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.first_time_additional_exemption_children",
+            "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.IN.additional_exemption_children",
+            "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.first_time_additional_exemption_children",
+            "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+            "unless_standard": false,
+            "inputs": []
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.42"],
-        "2025": ["tenforty-b72.42"]
+        "2024": [],
+        "2025": []
       }
     },
     "KS": {

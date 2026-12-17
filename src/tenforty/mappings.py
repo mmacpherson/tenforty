@@ -431,19 +431,22 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
     ),
     OTSState.IN: StateGraphConfig(
         # IN IT-40 imports federal AGI and applies add-backs/deductions.
-        # The spec derives the Schedule 3 line 1 base: $2,000 MFJ, $1,000 for
-        # every other status. dependent_exemptions is TOTAL Schedule 3 line 7
-        # dollars including that base, not a count or additional dollars; the
-        # spec takes max(base, explicit total). num_dependents stays unmapped:
-        # Indiana's $1,000 per dependent and $1,500 (or first-year $3,000) per
-        # qualifying child are distinct tests one count cannot express
-        # (tenforty-avr.1), so callers supply those dollars in the total.
+        # The spec derives Schedule 3: the status base ($2,000 MFJ, $1,000
+        # otherwise), the age-65 amounts (spouse only on a joint return),
+        # $1,000 per num_dependents and $1,500 per child in the two state
+        # facts. dependent_exemptions is instead the TOTAL line 7 dollars, base
+        # included; supplying both sources is refused. The computed amounts omit
+        # the blind and adopted-child exemptions: a filer with either passes the
+        # full line 7 total as dependent_exemptions instead of num_dependents.
         # IT-40 line 7, Indiana adjusted gross income, is also the income the
-        # flat state rate applies to (line 8 = line 7 x 3.05% in 2024): Indiana
-        # has no separate taxable-income line. state_total_tax is line 8, the
-        # state AGI tax only; line 9 county tax (Schedule CT-40) is excluded.
+        # flat state rate applies to: Indiana has no separate taxable-income
+        # line. state_total_tax is line 8, the state AGI tax only; line 9
+        # county tax (Schedule CT-40) is excluded.
         natural_to_node={
             "dependent_exemptions": "in_it40_L6_exemption_amount",
+            "num_dependents": "in_it40_Dependents",
+            "filer_65_or_older": "in_it40_Filer65",
+            "spouse_65_or_older": "in_it40_Spouse65",
         },
         outputs={
             "state_adjusted_gross_income": "L7_in_agi",

@@ -24,6 +24,7 @@ state therefore declares all of its public result fields, per backend and year.
 """
 
 import json
+from decimal import ROUND_HALF_UP, Decimal
 from functools import cache
 
 import pytest
@@ -456,15 +457,17 @@ def test_indiana_taxes_its_adjusted_gross_income():
     2024 Form IT-40 (State Form 154, R23/9-24), page 1,
     https://forms.in.gov/Download.aspx?id=16344 : line 7 is "Indiana Adjusted
     Gross Income", and line 8, the state tax, is "multiply line 7 by 3.05%". Line
-    7 is both the state AGI and the income the rate applies to.
+    7 is both the state AGI and the income the rate applies to. Line 8 is rounded to
+    the dollar (IT-40 booklet, "Rounding Required").
     """
     result = _graph_both_paths(
         year=2024, state="IN", filing_status="Single", w2_income=100_000
     )
     assert result.state_adjusted_gross_income > 0
     assert result.state_taxable_income == result.state_adjusted_gross_income
+    line_8 = Decimal("0.0305") * Decimal(str(result.state_taxable_income))
     assert result.state_total_tax == pytest.approx(
-        0.0305 * result.state_taxable_income, abs=0.01
+        float(line_8.quantize(Decimal(1), ROUND_HALF_UP)), abs=0.01
     )
 
 

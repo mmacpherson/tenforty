@@ -290,15 +290,6 @@ def ks_worksheet_gap(statute_minus_worksheet: float, rounding: float) -> KnownDe
     )
 
 
-IN_LINE8_ROUNDING_GAP = KnownDefect(
-    quantity="state_total_tax",
-    minimum=-0.50,
-    maximum=0.50,
-    reason="IN IT-40 line 8 rounds to whole dollars (booklet 'Rounding "
-    "Required'); graph is unrounded (tenforty-b72.42)",
-)
-
-
 def hi_table_gap(
     rate: float, taxable_income: float, row_low: float, base_offset: float
 ) -> KnownDefect:
@@ -4615,7 +4606,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=100000.0,
         expected_state_tax=3020.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 2: 50,000 - 1,000 = 49,000; 49,000 x .0305 = 1,494.50 -> 1,495.
@@ -4628,7 +4618,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=50000.0,
         expected_state_tax=1495.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 3: 90,000 - 7,000 = 83,000; 83,000 x .0305 = 2,531.50 -> 2,532.
@@ -4642,7 +4631,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         w2_income=90000.0,
         dependent_exemptions=7000.0,
         expected_state_tax=2532.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 4: 45,000 - 3,500 = 41,500; 41,500 x .0305 = 1,265.75 -> 1,266.
@@ -4656,7 +4644,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         w2_income=45000.0,
         dependent_exemptions=3500.0,
         expected_state_tax=1266.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 5: 40,000 - 1,000 = 39,000; 39,000 x .0305 = 1,189.50 -> 1,190.
@@ -4669,7 +4656,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Married/Sep",
         w2_income=40000.0,
         expected_state_tax=1190.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 6: 70,000 - 3,500 = 66,500; 66,500 x .0305 = 2,028.25 -> 2,028.
@@ -4683,7 +4669,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         w2_income=70000.0,
         dependent_exemptions=3500.0,
         expected_state_tax=2028.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 7: 20,000 - 1,000 = 19,000; 19,000 x .0305 = 579.50 -> 580.
@@ -4696,7 +4681,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=20000.0,
         expected_state_tax=580.0,
-        known_defects=(IN_LINE8_ROUNDING_GAP,),
         backend="graph",
     ),
     # Blind case 4F: 45,000 - 5,000 = 40,000; 40,000 x .0305 = 1,220.00 -> 1,220.
