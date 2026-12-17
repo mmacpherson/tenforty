@@ -1396,6 +1396,9 @@ def recorded_assumptions(
     if nj_property_tax is not None:
         records.append(nj_property_tax)
     records.extend(_facts.nj_line_assumptions(row, inputs, state_facts))
+    ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
+    if ny_414h is not None:
+        records.append(ny_414h)
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)

@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [New Jersey](states/NJ.md), [Pennsylvania](states/PA.md).
+language: [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -56,6 +56,9 @@ gives `()`.
 | `PA` | `separated_from_spouse` | Married/Sep, 2024–2025 | Optional; True selects Schedule SP Table 1 with the filer's income only; absent, Table 2 (reported as `pa.schedule_sp.married_table`) | Not taken |
 | `PA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on PA-40 line 1a (it includes elective deferrals and the option spread); absent with wages, reported as `pa.pa_40.line_1a.federal_wages` | Not taken |
 | `PA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the PA-taxable part, added to PA-40 line 8; at most a positive `schedule_1_income` | Not taken |
+| `NY` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on IT-201 line 20; 0 allowed; at most `tax_exempt_interest` | Not taken |
+| `NY` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the New York-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest is subtracted on IT-201 line 31 | Not taken; `schedule_1_income` is taxed in full |
+| `NY` | `public_employee_414h_contributions` | All statuses, 2024–2025 | Optional, nonnegative; W-2 414(h) contributions added on IT-201 line 21. Absent on a return with wages: 0, reported as `ny.it201.line_21.no_414h_contributions` | Not taken; line 21 is 0, reported the same way |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 | `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
 
@@ -149,8 +152,8 @@ are archived in
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
-through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`, or
-`state_facts.ME(...)`. A nonzero `itemized_deductions`, either amount in
+through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`,
+`state_facts.ME(...)`, or `state_facts.NY(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
 zero baseline. `available()` reports the criterion under `required_when`.
@@ -158,6 +161,7 @@ A missing fact refuses the whole batch and identifies the expanded row.
 
 | State | Prepared amount | Graph calculation |
 | --- | --- | --- |
+| NY | Form IT-196 line 49 | Compare with the New York standard deduction independently of the federal election. |
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
 | ME | Schedule 2 line 7 after the state cap and exclusions | Compare with Maine standard if Form 1040 actually itemized, then apply the Maine AGI phaseout. |
@@ -187,6 +191,18 @@ defaulting to zero. NC's raw `nc_d400_QualifyingChildren` is a typed count.
 Fractional and negative values fail at assignment. The expense-based checks are part of the public request
 contract.
 
+
+## New York household credit on a separate return
+
+A New York married-filing-separately return claims the household credit (IT-201
+line 40, Table 3) from both spouses' federal AGI and dependents, which the
+inputs cannot show. Graph returns for 2024 and 2025 take them as
+`state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`, on
+Married/Sep only: the spouse's federal AGI is signed (IT-201-I note 2 allows
+zero or a loss), and the two come together or not at all. Without them no
+household credit is claimed, and the return reports
+`ny.household_credit.separate_spouse_not_supplied`. The credit is allowed only
+when the spouses' combined federal AGI is $32,000 or less.
 
 ## Mississippi income entries and limits
 
@@ -307,6 +323,9 @@ does not mean the return makes no assumptions.
 | `nj.nj_1040.line_15.federal_wages` | NJ, every year, with nonzero `w2_income` (on graph, while `state_facts.NJ.state_wages` is absent): line 15 is federal W-2 box 1, so retirement contributions New Jersey taxes (plans other than 401(k)) and cafeteria plan amounts are missing | OTS and graph (`w2_box_1`) | `state_facts.NJ.state_wages` (graph) |
 | `nj.nj_1040.line_19.federal_gains` | NJ, every year, with a nonzero `short_term_capital_gains` or `long_term_capital_gains`: line 19 is the federal figure as given, so a federal capital loss carryover (New Jersey allows none) and NJ basis differences are not adjusted | OTS and graph (`federal_figures`) | Schedule NJ-DOP inputs (not yet an input) |
 | `nj.nj_1040.line_41.property_tax_deduction_not_claimed` | NJ graph returns, 2024–2025, without `state_facts.NJ(property_tax_deduction=...)`: no input carries property taxes or rent, so line 41 is zero, as for a filer taking the $50 credit or not eligible; an eligible filer for whom the deduction is the greater benefit owes less | graph (`0`); OTS NJ also computes no line 41 but does not report it | `state_facts.NJ.property_tax_deduction` |
+| `ny.it201.city_resident_tax_not_included` | Every NY return, 2018-2025: `state_total_tax` is IT-201 line 46, New York State tax only; New York City resident tax (about 3.1% to 3.9% of taxable income) and the Yonkers surcharge are not computed | OTS and graph (`not_included`) | a residence fact and the city computation, tenforty-s48h.96 (not yet an input) |
+| `ny.it201.line_21.no_414h_contributions` | NY returns with nonzero `w2_income` that do not supply `state_facts.NY(public_employee_414h_contributions=...)`: IT-201 line 21 is 0 | OTS (no input) and graph 2024-2025 (`0`) | `state_facts.NY.public_employee_414h_contributions` on graph |
+| `ny.household_credit.separate_spouse_not_supplied` | NY Married/Sep, 2024-2025, without the spouse facts: no household credit | graph | `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)` |
 | `federal.itemized_deductions.legacy_amt` | Any return whose Form 1040 itemized with a nonzero deprecated `itemized_deductions` (`state` is null) | OTS (`added_back`) and graph (`allowed`) | `federal_itemized` ([Itemized deductions](itemized-deductions.md)) |
 
 ## Batch columns

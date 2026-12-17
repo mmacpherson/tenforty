@@ -137,6 +137,8 @@ executable tenforty-compile
     NEForm1040N_2024
     NEForm1040N_2025
     NewJerseyTax
+    NewYorkAdditions
+    NewYorkTax
     NHDP10_2024
     NHDP10_2025
     NJ1040_2024
@@ -438,6 +440,8 @@ test-suite tenforty-spec-test
     NEForm1040N_2024
     NEForm1040N_2025
     NewJerseyTax
+    NewYorkAdditions
+    NewYorkTax
     NHDP10_2024
     NHDP10_2025
     NJ1040_2024

@@ -317,8 +317,8 @@ checkObligations form =
           ]
       UnavailableStatus _ ident message ->
         complain "Invalid status refusal" [hasContent ident, hasContent message]
-      ReportedConvention ident field value message ->
-        complain "Invalid reported convention" [hasContent ident, field `elem` contextFields, hasContent value, hasContent message]
+      ReportedConvention ident field value facts message ->
+        complain "Invalid reported convention" [hasContent ident, field `elem` contextFields, hasContent value, all (`elem` stateFields) facts, not (duplicate facts), hasContent message]
       NonnegativePublicAmount field ->
         complain "Invalid public nonnegative amount" [any (\f -> factKind f == StateFact field && factUnit f == "Dollars") facts]
       RequiredWhen field ident cs _ message ->

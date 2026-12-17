@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "1f0f730c22a8e30590af19bcfbfce1694eaba9eb5315f778897c5527e9fc9e3c",
+    "manifest_sha256": "674ae6b40f4917bcda0621bcf89c2425bd4e66788b07a8b2a2cdba534483cbd1",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -613,6 +613,225 @@ DECLARATIONS_BY_YEAR = {
           }
         ]
       },
+      "NY": {
+        "form": "ny_it201",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New York taxes: interest on bonds and obligations of states other than New York and of their local governments, including such interest and dividends from tax-exempt bond mutual funds and money market funds. Interest on New York State and New York local obligations stays exempt. IT-201 line 20 adds this part (IT-201-I p. 7). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 when all of it is from New York obligations. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ny_it201_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The section 414(h) retirement contributions shown on Form W-2 of a public employee of New York State or its local governments (the State and Local, Teachers', New York City and other public retirement systems the instructions list). Federal wages leave them out, and IT-201 line 21 adds them back (IT-201-I p. 8). Optional: without it line 21 is 0, and a return with wages reports that assumption. Nonnegative.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "ny_it201_L21_414h",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New York taxes, nonnegative, at most schedule_1_income; 0 is allowed. Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security benefits (IT-201 line 27), state and local income tax refunds (line 25) and the other subtractions of Form IT-225 (line 31). This graph subtracts the exempt rest of a positive schedule_1_income on line 31: every subtraction line gives the same line 32, line 33 New York AGI and tax, and the household credit still uses federal AGI (line 19). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say which kinds it holds; for a negative schedule_1_income pass 0.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ny_it201_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_L34_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
+            "field": "spouse_federal_agi",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseAgi",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the number of dependents on the spouse's return, for the household credit (IT-201 line 40, Table 3). Supply it with spouse_federal_agi, or neither.",
+            "field": "spouse_dependents",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseDependents",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
       "OH": {
         "form": "oh_it1040",
         "state_facts": [
@@ -870,7 +1089,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "7a7c046e8768435b75e73365c978a923ac46f56cbb4bc9114239c00dcd8599a1",
+    "manifest_sha256": "860e99327e6e37551f177f013b87949fd23dde8cdee63291c1b0383da1ce12f3",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -1471,6 +1690,225 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "NY": {
+        "form": "ny_it201",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New York taxes: interest on bonds and obligations of states other than New York and of their local governments, including such interest and dividends from tax-exempt bond mutual funds and money market funds. Interest on New York State and New York local obligations stays exempt. IT-201 line 20 adds this part (IT-201-I p. 7). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 when all of it is from New York obligations. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ny_it201_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The section 414(h) retirement contributions shown on Form W-2 of a public employee of New York State or its local governments (the State and Local, Teachers', New York City and other public retirement systems the instructions list). Federal wages leave them out, and IT-201 line 21 adds them back (IT-201-I p. 8). Optional: without it line 21 is 0, and a return with wages reports that assumption. Nonnegative.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "ny_it201_L21_414h",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New York taxes, nonnegative, at most schedule_1_income; 0 is allowed. Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security benefits (IT-201 line 27), state and local income tax refunds (line 25) and the other subtractions of Form IT-225 (line 31). This graph subtracts the exempt rest of a positive schedule_1_income on line 31: every subtraction line gives the same line 32, line 33 New York AGI and tax, and the household credit still uses federal AGI (line 19). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say which kinds it holds; for a negative schedule_1_income pass 0.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ny_it201_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_L34_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
+            "field": "spouse_federal_agi",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseAgi",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the number of dependents on the spouse's return, for the household credit (IT-201 line 40, Table 3). Supply it with spouse_federal_agi, or neither.",
+            "field": "spouse_dependents",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseDependents",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
             "whole_dollars": false
           }
         ]

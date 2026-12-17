@@ -700,14 +700,14 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.NY: StateGraphConfig(
-        # The household credit reads total dependents directly, independently
-        # of the federal qualifying-child count. L36 exemption dollars remain
-        # separate (tenforty-b72.49). Natural NY MFS needs spouse information
-        # available only as raw graph inputs and is refused by the backend.
-        natural_to_node={
-            "num_dependents": "ny_it201_HouseholdDependents",
-            "itemized_deductions": "ny_it201_L34_itemized",
-        },
+        # NY IT-201 2024-2025 is declared in the spec, so its form manifest, not
+        # this entry, maps the inputs and outputs; the entry lists NY among the
+        # graph states. num_dependents is the item H count: $1,000 each on line
+        # 36 and the household credit's household size. Lines 20 and 21, the NY
+        # itemized deduction and the MFS spouse's AGI and dependents are
+        # state_facts.NY. state_total_tax is line 46, New York State tax only:
+        # New York City and Yonkers taxes are not computed (tenforty-s48h.96).
+        natural_to_node={"num_dependents": "ny_it201_Dependents"},
         outputs={
             "state_adjusted_gross_income": "L33_ny_agi",
             "state_taxable_income": "L37_ny_taxable_income",

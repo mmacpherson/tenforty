@@ -18,7 +18,6 @@ import pytest
 
 from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends import available_backends
-from tenforty.models import UnsupportedReturnError
 from tests.fixtures.required_facts import credit_neutral_facts
 
 DERIVATION = (
@@ -210,26 +209,31 @@ NY_MFS = [v for v in STATE_VECTORS if (v[0], v[2]) == ("NY", "Married/Sep")]
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-def test_graph_ny_mfs_natural_api_is_refused(year):
-    """#426: NY married filing separately is refused, scalar and batch."""
-    with pytest.raises(UnsupportedReturnError):
+def test_graph_ny_mfs_natural_api_computes_scalar_and_batch_alike(year):
+    """#426: NY married filing separately computes, scalar and batch alike.
+
+    The household credit needs the spouse's facts; without them none is
+    claimed and the return says so (docs/state-facts.md).
+    """
+    scalar = [
         evaluate_return(
             year=year,
             state="NY",
             filing_status="Married/Sep",
-            w2_income=85_000,
+            w2_income=wages,
             backend="graph",
-            allow_unvalidated=True,
         )
-    with pytest.raises(UnsupportedReturnError):
-        evaluate_returns(
-            year=year,
-            state="NY",
-            filing_status="Married/Sep",
-            w2_income=[40_000, 85_000],
-            backend="graph",
-            allow_unvalidated=True,
-        )
+        for wages in (40_000, 85_000)
+    ]
+    batch = evaluate_returns(
+        year=year,
+        state="NY",
+        filing_status="Married/Sep",
+        w2_income=[40_000, 85_000],
+        backend="graph",
+    )
+    assert batch["state_total_tax"].to_list() == [r.state_total_tax for r in scalar]
+    assert batch["state_tax_bracket"].to_list() == [r.state_tax_bracket for r in scalar]
 
 
 @pytest.mark.parametrize(

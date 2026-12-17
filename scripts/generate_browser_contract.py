@@ -322,26 +322,20 @@ PARITY_CASES = [
         },
     },
     {
-        "id": "new-york-business-2025",
+        "id": "new-york-recapture-2025",
         "year": 2025,
         "jurisdiction": "NY",
-        "filing_status": "head_of_household",
+        "filing_status": "single",
         "inputs": {
-            "w2_income": 120000,
-            "self_employment_income": 30000,
-            "rental_income": 10000,
-            "itemized_deductions": 25000,
+            "w2_income": 400000,
         },
+        # Official-value case NY-2025-N5 (independent derivation,
+        # docs/validation/derivations/ny-2024-2025-line39-worksheets.md): IT-201
+        # lines 38 and 46, priced on Tax computation worksheet 8.
         "expected": {
-            "federal_adjusted_gross_income": 157880.5675,
-            "federal_taxable_income": 127304.454,
-            "federal_qbi_deduction": 5576.1135,
-            "federal_se_tax": 4238.865,
-            "federal_total_tax": 25899.93396,
-            "state_adjusted_gross_income": 157880.5675,
-            "state_taxable_income": 132880.5675,
-            "state_total_tax": 7185.95905,
-            "total_tax": 33085.89301,
+            "state_adjusted_gross_income": 400000,
+            "state_taxable_income": 392000,
+            "state_total_tax": 26852,
         },
     },
     {

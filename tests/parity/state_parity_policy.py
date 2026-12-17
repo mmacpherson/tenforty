@@ -275,11 +275,9 @@ NY_RECAPTURE_AGI_FLOOR = 107_650.0
 NY_TAX_TABLE_CEILING = 65_000.0
 NY_TAX_TABLE_HALF_ROW = 25.0
 # The published schedule rounds its bracket base amounts to the dollar (e.g.
-# $600 against an exact $599.50); the graph sums the brackets exactly.
+# $600 against an exact $599.50), so a bound priced on the exact brackets
+# allows half a dollar for them.
 NY_SCHEDULE_BASE_ROUNDING = 0.5
-# Worksheet 7 (Single) and worksheet 1 (Married/Joint) recapture toward a flat
-# 6% and 5.5% of taxable income respectively.
-NY_FIRST_WORKSHEET_RATE = {"Single": 0.06, "Married/Joint": 0.055}
 
 
 def _ny_case(case: dict) -> bool:
@@ -337,38 +335,6 @@ def _ny24_ots_table_above_ceiling(case: dict) -> DeltaModel:
         return {}
     half_width = _ny_table_half_width(case)
     return {"state_total_tax": DeltaRange(-half_width, half_width)}
-
-
-def _ny24_tax_benefit_recapture(case: dict) -> DeltaModel:
-    """Graph omits the tax benefit recapture of the IT-201 worksheets.
-
-    Above $107,650 of NY AGI, line 39 comes from the tax computation
-    worksheets, which phase out the benefit of the lower brackets over $50,000
-    of AGI until all of taxable income bears a flat rate. OTS implements them
-    (ots_amalgamation.cpp:82518-82658, chosen at :82791); the graph spec applies
-    the brackets alone (NYIT201_2024.hs:76). The graph departs from the form
-    (tenforty-b72.4).
-
-    Bound: the recapture is never negative and never exceeds its fully
-    phased-in amount -- the flat rate on all of taxable income less the bracket
-    sum, the flat rate being the first worksheet's rate or the marginal rate,
-    whichever is higher. The graph is lower by that recapture, give or take the
-    schedule's rounded base amounts.
-    """
-    if not _ny_case(case) or case["w2"] <= NY_RECAPTURE_AGI_FLOOR:
-        return {}
-    status = case["status"]
-    taxable_income = _ny_taxable_income(case)
-    schedule = NY_2024_SCHEDULE[status]
-    flat_rate = max(
-        NY_FIRST_WORKSHEET_RATE[status], _marginal_rate(schedule, taxable_income)
-    )
-    full_recapture = flat_rate * taxable_income - _bracket_tax(schedule, taxable_income)
-    return {
-        "state_total_tax": DeltaRange(
-            -full_recapture - NY_SCHEDULE_BASE_ROUNDING, NY_SCHEDULE_BASE_ROUNDING
-        )
-    }
 
 
 # --- New Jersey Form NJ-1040 (2024, 2025) ------------------------------------
@@ -891,13 +857,6 @@ SIGNATURES = [
         _ny24_ots_table_above_ceiling,
         # Taxable income $81,000 prices at its $81,025 row midpoint at 6%.
         {"state": "NY", "year": 2024, "status": "Single", "w2": 89_000},
-    ),
-    KnownParityDefect(
-        "NY-RECAPTURE",
-        "graph",
-        "tenforty-b72.4",
-        _ny24_tax_benefit_recapture,
-        {"state": "NY", "year": 2024, "status": "Single", "w2": 300_000},
     ),
     KnownParityDefect(
         "NJ-OTS-THRESHOLD-BOUNDARY",

@@ -370,6 +370,8 @@ class Convention:
         )
 
 
+NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
+
 _CONVENTIONS: tuple[Convention, ...] = (
     Convention(
         id="ma.form_1.line_11.one_earner",
@@ -388,6 +390,31 @@ _CONVENTIONS: tuple[Convention, ...] = (
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+    ),
+    Convention(
+        id=NY_CITY_TAX_ID,
+        state="NY",
+        statuses=(
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+        ),
+        years=(2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025),
+        engines=("ots", "graph"),
+        value="not_included",
+        text=(
+            "New York state_total_tax is New York State tax only (Form IT-201 "
+            "line 46). New York City and Yonkers resident income taxes (lines "
+            "47-58) are not computed or included: the return is figured as if "
+            "the filer lived outside both cities. A full-year New York City "
+            "resident owes city tax of about 3.1% to 3.9% of New York taxable "
+            "income on top of it (rates 3.078% to 3.876%); a Yonkers resident "
+            "owes a surcharge on the State tax (16.75% of it for 2024 and 2025)."
+        ),
+        input_path=None,
+        future_input="tenforty-s48h.96",
     ),
 )
 
@@ -727,6 +754,47 @@ def nj_line_assumptions(
     return tuple(records)
 
 
+NY_414H_ID = "ny.it201.line_21.no_414h_contributions"
+NY_414H_FACT = "public_employee_414h_contributions"
+_NY_414H_GRAPH_YEARS: tuple[int, ...] = (2024, 2025)
+_NY_414H_TEXT = (
+    "New York Form IT-201 line 21 is 0: no public-employee 414(h) retirement "
+    "contributions are added back. A public employee of New York State or its "
+    "local governments adds the 414(h) contributions shown on Form W-2, which "
+    "federal wages leave out (IT-201-I line 21); each $1,000 of them adds about "
+    "$40 to $109 of State tax, by bracket. "
+)
+
+
+def ny_414h_assumption(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> Assumption | None:
+    """Return the no-414(h) reading on a NY return with wages and no such fact.
+
+    Graph 2024-2025 takes the amount as state_facts.NY.public_employee_414h_contributions;
+    OTS has no input for line 21, so every OTS NY return with wages reports it.
+    """
+    if not (row.state == "NY" and inputs.get("w2_income")):
+        return None
+    graph_fact = row.engine == "graph" and row.year in _NY_414H_GRAPH_YEARS
+    if graph_fact and supplied.get(NY_414H_FACT) is not None:
+        return None
+    remedy = (
+        f"Pass state_facts.NY({NY_414H_FACT}=...) with the W-2 amount, or 0 to "
+        "state that there are none."
+        if graph_fact
+        else "This backend cannot add them; graph 2024-2025 takes them as "
+        f"state_facts.NY({NY_414H_FACT}=...)."
+    )
+    return Assumption(
+        id=NY_414H_ID,
+        state="NY",
+        input_path=f"state_facts.NY.{NY_414H_FACT}" if graph_fact else None,
+        value=0,
+        text=_NY_414H_TEXT + remedy,
+    )
+
+
 RENTAL_QBI_ID = "federal.qbi.rental_not_qualified_ots_pre_2024"
 _RENTAL_QBI_YEARS: tuple[int, ...] = tuple(range(2018, 2024))
 _RENTAL_QBI_TEXT = (
@@ -794,6 +862,7 @@ def oh_business_income_assumption(
 TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "NJ": "taxable_exempt_interest",
+    "NY": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
 }
 """State code to the state fact that supplies its tax-exempt interest addition."""
@@ -862,6 +931,12 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     + " ".join(
                         condition["description"] for condition in fact["required_when"]
                     ),
+                )
+            )
+        elif all(policy["absence"] == "zero" for policy in fact["policies"]):
+            decisions.append(
+                DefaultDecision(
+                    path, "baseline", path, "Zero when absent: no such amount."
                 )
             )
         for policy in fact["policies"]:
@@ -1050,6 +1125,23 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "given, though New Jersey allows no capital loss carryover; reported on "
         "OTS and graph NJ returns with a nonzero gain or loss until Schedule "
         "NJ-DOP inputs exist.",
+    ),
+    DefaultDecision(
+        NY_414H_ID,
+        "transition",
+        f"state_facts.NY.{NY_414H_FACT}",
+        "Review decision, 2026-12-16: 414(h) contributions are common among New "
+        "York public employees and invisible in the federal return, but most "
+        "wage earners have none; no refusal, and reported on every NY return "
+        "with wages that does not supply the graph fact (OTS has no input).",
+    ),
+    DefaultDecision(
+        NY_CITY_TAX_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16: city resident tax is not computed on "
+        "either backend; reported on every NY return until a residence fact "
+        "and the city computation exist (tenforty-s48h.96).",
     ),
     DefaultDecision(
         RENTAL_QBI_ID,
@@ -1298,6 +1390,11 @@ def recorded_assumptions(
     ]
     if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
         for convention in form.get("conventions", ()):
+            if any(
+                supplied.get(field) is not None
+                for field in convention.get("unless_supplied", ())
+            ):
+                continue
             value = (inputs or {}).get(convention["input"])
             if getattr(value, "value", value) == convention["equals"]:
                 records.append(
