@@ -57,9 +57,11 @@ def _runtime(year=2024, status="single", wages=8_000, **facts):
 def test_no_tax_status_includes_the_agi_threshold(year, status, threshold, offset):
     """Qualification includes equality on both public evaluation paths.
 
-    Just above the threshold No Tax Status fails and line 28 is positive, but
-    the Limited Income Credit worksheet (line 3 under $1, so line 5 is $0)
-    credits all of it: the public total after line 29 stays 0.
+    Wages enter line 3 in whole dollars (Whole Dollar Method Required), so
+    one cent above the threshold is the threshold and still qualifies. A
+    dollar above, No Tax Status fails and line 28 is positive, but the
+    Limited Income Credit worksheet (line 3 is $1, so line 5 is $0) credits
+    all of it: the public total after line 29 stays 0.
     """
     inputs = dict(
         year=year, state="MA", filing_status=status, w2_income=threshold + offset
@@ -71,8 +73,8 @@ def test_no_tax_status_includes_the_agi_threshold(year, status, threshold, offse
     assert batch["state_total_tax"][0] == scalar.state_total_tax
     assert scalar.state_total_tax == 0
     runtime, _ = GraphBackend()._create_evaluator(TaxReturnInput(**inputs))
-    assert runtime.eval("ma_1_L27_no_tax_status") == (1 if offset <= 0 else 0)
-    if offset > 0:
+    assert runtime.eval("ma_1_L27_no_tax_status") == (1 if offset < 0.5 else 0)
+    if offset >= 0.5:
         assert runtime.eval("ma_1_L28_ma_total_tax") > 0
         assert runtime.eval("ma_1_L29_limited_income_credit") == runtime.eval(
             "ma_1_L28_ma_total_tax"
@@ -380,7 +382,10 @@ def test_resolved_nts_signature_is_removed_without_retiring_other_findings():
         {"us_schedule_d_L1a_short_term_totals": 100},
         {"us_schedule_d_L8a_long_term_totals": 100},
         {"us_schedule_1_L5_rental_income": 100},
-        {"us_schedule_1_L8z_other_income": 100},
+        {
+            "us_schedule_1_L8z_other_income": 100,
+            "ma_1_L9TaxableOther_taxable_other_income": 100,
+        },
         {
             "us_schedule_1_L3_business_income": 100,
             "us_schedule_se_L2_business_profit": 100,
@@ -390,7 +395,8 @@ def test_resolved_nts_signature_is_removed_without_retiring_other_findings():
 def test_modelled_facts_enter_worksheet_line_7(year, facts):
     """Worksheet line 7 counts each modelled fact once, inclusive at $8,000.
 
-    Line 1 (line 10) takes wages, business, rental and other 5% income; line 5
+    Line 1 (line 10) takes wages, business, rental and other 5% income (the
+    Massachusetts-taxable part of Schedule 1 line 8z, a state fact); line 5
     (Schedule B line 35) interest, dividends and short-term gains; line 6
     (Schedule D line 19) long-term gains (2024 instructions pp.12-13, 2025
     pp.13-14). Single threshold $8,000.

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "92e758f12cd6f4756388d4de9b6bb77cc28196e31ce222e3c51ccde672a86fbf",
-        "manifest_sha256": "11e039dfe583707675301eba41399ef6fc58ce5889dd781b064a2c5b2a8bd2ec"
+        "sha256": "d48afdd6e29f00838eddef6df68c4d7fa4e9b0049b8e95f795f5dbb55a393a94",
+        "manifest_sha256": "6f1be804a5301adfe0ceea54c4f6e136967e8d449588f568dcc1c9dc6715e9c1"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "2df5e3fac813855f9efce7b65a5cd57bab8c958c5b4f8a40ebb127816c78270d",
-        "manifest_sha256": "e55aac6fc4b43430bfe2b93177b45b77461d963860f10398d6fc0bcef2aac897"
+        "sha256": "6ef89d19a0cbbbacb241a5df7625ba754b51dfafe9c2d6270a81c680bbf42ac0",
+        "manifest_sha256": "edda866ab41786326e1eeb23d1634cd59248076ede8b3dae31ce635ac1cfe212"
       }
     }
   },
@@ -1153,6 +1153,12 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.MA.taxable_other_income",
+            "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.MA.taxable_exempt_interest",
             "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
             "unless_standard": false,
@@ -1160,6 +1166,12 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.MA.taxable_other_income",
+            "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.MA.taxable_exempt_interest",
             "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",

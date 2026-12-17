@@ -532,10 +532,13 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # dependent (num_dependents) and $700 per age-65 box (the spouse box on
         # a joint return only); line 2e is federal Schedule A line 4 when Form
         # 1040 itemizes. No Tax Status (line 27) uses the full AGI worksheet,
-        # Schedule B line 35 and Schedule D line 19 included. Nonzero
-        # tax_exempt_interest and the Widow(er) status are refused (form
-        # declarations). State AGI is Massachusetts AGI, line 7 of the line 27
-        # worksheet, as OTS reports it for MA_1 (line 10 plus line 20 there).
+        # Schedule B line 35 and Schedule D line 19 included. The form's
+        # declarations take precedence over this entry: they bind the facts
+        # (tax_exempt_interest with its required taxable part, state wages,
+        # rent, charity, schedule_1_income with its required taxable part),
+        # refuse Widow(er), and name the public outputs, state_total_tax being
+        # line 28 less the line 29 Limited Income Credit. State AGI is
+        # Massachusetts AGI, line 7 of the line 27 worksheet.
         natural_to_node={
             "num_dependents": "ma_1_Dependents",
             "filer_65_or_older": "ma_1_Filer65",
@@ -544,7 +547,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         outputs={
             "state_adjusted_gross_income": "L27_ws7",
             "state_taxable_income": "L19_ma_taxable_income",
-            "state_total_tax": "L28_ma_total_tax",
         },
     ),
     OTSState.MD: StateGraphConfig(

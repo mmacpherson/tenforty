@@ -897,5 +897,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
         year=2024, state="MA", filing_status="Married/Joint", w2_income=90_000
     )
     assert [record.id for record in joint_ma.assumptions] == [
-        "ma.form_1.line_11.one_earner"
+        "ma.form_1.line_11.one_earner",
+        "ma.form_1.line_14.rental_deduction_not_claimed",
+        "ma.form_1.line_3.federal_wages",
     ]

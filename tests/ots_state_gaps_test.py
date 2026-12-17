@@ -57,6 +57,22 @@ ZERO = {
     "federal_itemized": FederalItemized(regular_tax=0.0, amt=0.0),
 }
 
+# Independent derivation from the 2024 and 2025 Form 1 instructions (same
+# rules both years): Single, wages 60,000: line 11 2,000 (the cap), line 17
+# 58,000, line 18 4,400, line 19 53,600, line 22 5% = 2,680 (over $24,000, no
+# table). A short-term gain of 10,000 adds line 23a 8.5% = 850; a long-term
+# gain of 10,000 adds line 24 5% = 500. Filer 65: line 18 5,100, line 19
+# 52,900, tax 2,645. Joint, wages 100,000, spouse 65: line 11 2,000 (one
+# earner), line 18 8,800 + 700 = 9,500, line 19 88,500, tax 4,425. None is
+# eligible for No Tax Status or the Limited Income Credit, or reaches the
+# surtax.
+MA_GRAPH_TOTAL_TAX = {
+    "short_term_capital_gains": 3_530,
+    "long_term_capital_gains": 3_180,
+    "filer_65_or_older": 2_645,
+    "spouse_65_or_older": 4_425,
+}
+
 GAP_CASES = [
     pytest.param(gap, year, id=f"{gap.form_id}-{year}-{gap.name}")
     for gap in OTS_STATE_INPUT_GAPS
@@ -130,7 +146,7 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         result = tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
-        assert result.state_total_tax is not None
+        assert result.state_total_tax == MA_GRAPH_TOTAL_TAX[gap.name]
         return
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(

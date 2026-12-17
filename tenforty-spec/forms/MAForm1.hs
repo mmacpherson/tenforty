@@ -49,6 +49,22 @@ taxableExemptInterestDescription :: Text
 taxableExemptInterestDescription =
   "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest."
 
+stateWagesDescription :: Text
+stateWagesDescription =
+  "Total Massachusetts state wages from W-2 box 16, all W-2s added; nonnegative; 0 is allowed. When given it replaces w2_income (box 1) on Form 1 line 3, which the instructions take from state wages (Line 3): a Massachusetts state, city, town or county employee's contributions to the pension plan are excluded from box 1 but are Massachusetts wages, so box 16 is higher. Line 11 is still estimated from w2_income. Absent, line 3 is w2_income and a return with wages reports ma.form_1.line_3.federal_wages."
+
+taxableOtherIncomeDescription :: Text
+taxableOtherIncomeDescription =
+  "The part of schedule_1_income (federal Schedule 1 line 8z other income) that Massachusetts taxes as 5.0% income, nonnegative, at most a positive schedule_1_income; 0 is allowed. It goes on Form 1 line 9 (Schedule X: alimony, taxable IRA distributions, gambling winnings, fees, prizes and other 5.0% income; instructions, Schedule X). Massachusetts lottery winnings (line 8b) and unemployment (line 8a) are also 5.0% income and may be included here; the tax is the same. Social Security is not Massachusetts income, and a net operating loss or other negative amount is never entered on Schedule X. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Massachusetts treats it."
+
+charitableDeductionDescription :: Text
+charitableDeductionDescription =
+  "Massachusetts charitable contribution deduction, Schedule Y line 9c; nonnegative; 0 is allowed. It is the amount on U.S. Schedule A line 14, or the amount that would be there if the filer itemized, excluding household goods and used clothing (instructions, Schedule Y line 9c); filers who take the federal standard deduction may claim it. It reduces 5.0% income (lines 15-17) but not Massachusetts AGI for No Tax Status and the Limited Income Credit. Absent, no charitable deduction is taken, which a return with federal itemized amounts reports as ma.form_1.schedule_y_line_9c.not_claimed."
+
+rentPaidDescription :: Text
+rentPaidDescription =
+  "Rent paid during the year to a landlord for the filer's principal residence in Massachusetts (Form 1 line 14a), without separately stated charges such as utilities or parking; nonnegative; 0 is allowed. Line 14 deducts half of it, not more than $4,000, or $2,000 married filing separately (instructions, Line 14). A separate filer who claims more than $2,000 under a signed allocation with the spouse is not supported. Absent, no rental deduction is taken, which the return reports as ma.form_1.line_14.rental_deduction_not_claimed."
+
 -- | Rate expressed as a whole-number numerator over 1000 (5% = 50/1000).
 perMille :: Rational -> Rational
 perMille r = r * 1000
@@ -84,18 +100,52 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- Security is exempt, and state income tax refunds (Schedule 1 line 1) are
   -- not Massachusetts income. Interest is treated as non-Massachusetts-bank
   -- (Schedule B); long-term gains as non-collectible (no public input).
+  -- Each line is a whole-dollar entry ("Whole Dollar Method Required"), so
+  -- the No Tax Status and Limited Income Credit tests see whole dollars.
+  --
+  -- Line 3 is W-2 box 16, state wages (instructions, Line 3): it includes the
+  -- pension contributions of Massachusetts public employees, which box 1
+  -- leaves out. Without state_wages, line 3 is federal wages.
+  stateWages <- stateFact DollarsUnit "L3StateWages" "state_wages" stateWagesDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False maSource
+  declare (NonnegativePublicAmount "state_wages")
   wages <-
     interior "L3" "wages" $
-      importForm us1040L1z
+      roundE (ifTrue (present "L3StateWages") stateWages (importForm us1040L1z))
   pensions <-
     interior "L4" "pensions" $
-      importForm us1040L4b .+. importForm us1040L5b
-  otherFivePercentIncome <-
-    interior "L5to9" "other_five_percent_income" $
-      importForm usSchedule1L10 .-. importForm usSchedule1L1
+      roundE (importForm us1040L4b .+. importForm us1040L5b)
+  businessIncome <-
+    interior "L6a" "business_income" $
+      roundE (importForm usSchedule1L3)
+  rentalIncome <-
+    interior "L7" "rental_income" $
+      roundE (importForm usSchedule1L5)
+  -- The other federal Schedule 1 income lines (alimony, Form 4797, farm,
+  -- unemployment and lines 8a-8s) reach graph MA only through raw inputs;
+  -- they are entered as reported and disable No Tax Status below.
+  otherScheduleOneLines <-
+    interior "L5to8_other" "other_schedule_1_lines" $
+      roundE (importForm usSchedule1L10 .-. importForm usSchedule1L1 .-. importForm usSchedule1L3 .-. importForm usSchedule1L5 .-. importForm usSchedule1L8z)
+  -- Line 9: Schedule X, not less than 0. Federal Schedule 1 line 8z is an
+  -- aggregate that can hold amounts Massachusetts does not tax (a net
+  -- operating loss is never entered on Schedule X), so the Massachusetts-
+  -- taxable part is a required state fact when line 8z is nonzero.
+  taxableOther <- stateFact DollarsUnit "L9TaxableOther" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False maSource
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.")
+  otherIncomeRounded <-
+    interior "Schedule1IncomeRounded" "schedule_1_income_rounded" $
+      roundE (importForm usSchedule1L8z)
+  _ <-
+    interior "Schedule1IncomePositive" "schedule_1_income_positive" $
+      ifPos otherIncomeRounded otherIncomeRounded (dollars 0)
+  l9 <-
+    interior "L9" "other_income" $
+      roundE taxableOther
+  requireThat (Require "ma_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L9") (IntegerLine "Schedule1IncomePositive")] "state_facts.MA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
   l10 <-
     keyOutput "L10" "ma_total_income" "Total Massachusetts 5% income" $
-      sumOf [wages, pensions, otherFivePercentIncome]
+      sumOf [wages, pensions, businessIncome, rentalIncome, otherScheduleOneLines, l9]
 
   -- Line 11: Social Security, Medicare and self-employment tax paid, not more
   -- than \$2,000 per person (instructions line 11; c.62 3.B(a)(3)-(4)), in
@@ -106,7 +156,8 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- convention (ma.form_1.line_11.one_earner): a two-earner couple over-pays by
   -- at most the marginal rate on \$2,000: 5%, or 9% once the 4% surtax
   -- applies (\$100 / \$180).
-  let positiveWages = greaterOf wages (dollars 0)
+  -- Line 11 is estimated from federal wages (box 1), as before state_wages.
+  let positiveWages = greaterOf (importForm us1040L1z) (dollars 0)
       socialSecurityWages = smallerOf positiveWages (lit (maSocialSecurityWageBase y))
   ficaPaid <-
     interior "L11_fica" "fica_paid" $
@@ -115,11 +166,32 @@ maForm1 y = form "ma_1" (maYear y) $ do
     interior "L11" "contribution_deduction" $
       smallerOf (roundE (ficaPaid .+. importForm usScheduleSeL10)) (lit (maContributionCap y))
 
-  -- Lines 12-15: other Massachusetts deductions, accepted as a raw total.
-  otherDeductions <- rawFact DollarsUnit "L16" "ma_deductions" "Massachusetts deductions other than line 11 (lines 12-15)"
+  -- Line 14: rental deduction, half the rent paid for a Massachusetts
+  -- principal residence (line 14a), not more than \$4,000, or \$2,000
+  -- married filing separately (instructions, Line 14, 2024 and 2025).
+  rentPaid <- stateFact DollarsUnit "L14a" "rent_paid" rentPaidDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False maSource
+  declare (NonnegativePublicAmount "rent_paid")
+  l14 <-
+    interior "L14" "rental_deduction" $
+      smallerOf
+        (wholeDollarsAt 1 2 (roundE rentPaid))
+        (byStatusE (byStatus (dollars 4000) (dollars 4000) (dollars 2000) (dollars 4000) (dollars 4000)))
+
+  -- Schedule Y line 9c: charitable contributions, allowed without itemizing
+  -- (instructions, Schedule Y line 9c). It is in line 15 (Schedule Y line
+  -- 19) but not in line 2 of the line 27 worksheet (Schedule Y lines 2-9b
+  -- and 10), so it lowers the tax but not Massachusetts AGI.
+  charity <- stateFact DollarsUnit "SchY_L9c" "charitable_deduction" charitableDeductionDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False maSource
+  declare (NonnegativePublicAmount "charitable_deduction")
+  schY9c <-
+    interior "SchY_L9c_Rounded" "charitable_deduction_rounded" $
+      roundE charity
+
+  -- Other deductions on lines 12-15, accepted as a raw total.
+  otherDeductions <- rawFact DollarsUnit "L16" "ma_deductions" "Massachusetts deductions on lines 12-15 other than the line 14 rental deduction and the Schedule Y line 9c charitable deduction"
   deductions <-
     interior "L16_total" "total_deductions" $
-      l11 .+. otherDeductions
+      sumOf [l11, l14, schY9c, otherDeductions]
 
   -- Line 17: 5.0% Income After Deductions
   l17 <-
@@ -195,10 +267,10 @@ maForm1 y = form "ma_1" (maYear y) $ do
   interestDividends <-
     interior "SchB_L9" "interest_dividends" $
       greaterOf
-        (importForm us1040L2b .+. importForm us1040L3b .+. smallerOf taxableExemptRounded exemptInterest)
+        (roundE (importForm us1040L2b) .+. roundE (importForm us1040L3b) .+. smallerOf taxableExemptRounded exemptInterest)
         (dollars 0)
-  netShortTerm <- interior "SchB_ShortTerm" "net_short_term" $ importForm usScheduleDL7
-  netLongTerm <- interior "SchD_LongTerm" "net_long_term" $ importForm usScheduleDL15
+  netShortTerm <- interior "SchB_ShortTerm" "net_short_term" $ roundE (importForm usScheduleDL7)
+  netLongTerm <- interior "SchD_LongTerm" "net_long_term" $ roundE (importForm usScheduleDL15)
   let shortTermGain = greaterOf netShortTerm (dollars 0)
       shortTermLoss = greaterOf (dollars 0 .-. netShortTerm) (dollars 0)
       longTermGain = greaterOf netLongTerm (dollars 0)
@@ -301,7 +373,7 @@ maForm1 y = form "ma_1" (maYear y) $ do
   ntsScheduleY <- rawFact DollarsUnit "NTS_ScheduleY" "eligible_schedule_y" "MA-only Schedule Y lines 2 through 9b and 10"
   ntsFivePercentIncome <-
     interior "NTS_FivePercentIncome" "nts_five_percent_income" $
-      greaterOf (l10 .+. abandonedBuildingAddback) (dollars 0) `subtractNotBelowZero` ntsScheduleY
+      greaterOf (l10 .+. roundE abandonedBuildingAddback) (dollars 0) `subtractNotBelowZero` roundE ntsScheduleY
   ntsMassachusettsAgi <-
     keyOutput "L27_ws7" "massachusetts_agi" "Massachusetts AGI (line 27 worksheet line 7)" $
       ntsFivePercentIncome .+. schB35 .+. schD19

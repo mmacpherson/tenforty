@@ -13,6 +13,10 @@ class IN(StateFacts):
 class MA(StateFacts):
     """Facts for MA returns."""
 
+    state_wages: float | None = None
+    taxable_other_income: float | None = None
+    rent_paid: float | None = None
+    charitable_deduction: float | None = None
     taxable_exempt_interest: float | None = None
 
 

@@ -130,3 +130,47 @@ With wages-only income the worksheet credit reaches 0 before each upper limit, s
 scenarios do not show the limit acting on its own. A rule-derived case where it does (Single,
 wages 6,000 and a short-term gain of 8,000 or 8,001: line 28 $736, credit $136 at line 7
 $14,000, none at $14,001) is in the same test file, labelled as such.
+
+## State facts and rounding (2026-12-16)
+
+- Evidence kind: independent derivation, blind, by two open-weight models working alone
+  (`cold-derive`, run `cold-ma-ma-facts-20261216T225514Z`): DeepSeek-V4.1-Flash-1017 and
+  GLM-5.3-Flash. Request: `ma-facts.md`. Every figure below was rechecked by hand against the
+  official text; the tests use these figures, never tenforty output.
+- Sources: the four Form 1 and instruction captures above, the Schedule B captures above, and
+  Schedule Y, 2024 (https://web.archive.org/web/20250901214039id_/https://www.mass.gov/doc/2024-schedule-y-other-deductions/download,
+  SHA-256 68bb5dff…) and 2025 (https://web.archive.org/web/20260806122426id_/https://www.mass.gov/doc/2025-schedule-y-other-deductions/download,
+  SHA-256 b28afcdd…). Rules used, both years: line 3 is W-2 box 16 for public employees with
+  pension contributions (instructions, Line 3); line 9 is Schedule X line 7, not less than 0,
+  and a net operating loss is never entered on Schedule X; line 14 is half of line 14a, not
+  more than $4,000 ($2,000 married filing separately); Schedule Y line 9c is the Schedule A
+  line 14 amount without household goods or used clothing, allowed without itemizing; line 2
+  of the line 27 worksheet adds Schedule Y lines 2-9b and 10 only, so neither 9c nor line 14
+  changes Massachusetts AGI; every line is in whole dollars, 50 cents up.
+- Tests: `tests/ma_form1_facts_test.py` (`DERIVED`). Both models agree on every figure except
+  M2 line 22: GLM used the row 23,600-23,650 ($1,181); line 21 of 23,600 is "more than 23,550
+  but not more than 23,600", whose printed tax is $1,179 (published table row, both years,
+  `tests/fixtures/ma_tax_table`). $1,179 is used.
+
+Same figures in 2024 and 2025. Single filers unless stated; the standard federal deduction.
+
+| | Facts | L3 | L9 | L14 | L16 | L19 | L22 | WS 7 | L28 | L29 | Owed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| M1 | wages 30,000; 8z 2,500 (prize, executor fees) | 30,000 | 2,500 | 0 | 2,000 | 26,100 | 1,305 | 32,500 | 1,305 | 0 | 1,305 |
+| M2 | wages 30,000; NOL deduction -3,000 | 30,000 | 0 | 0 | 2,000 | 23,600 | 1,179 | 30,000 | 1,179 | 0 | 1,179 |
+| M3 | wages 6,000; short-term gain 8,000.40 | 6,000 | 0 | 0 | 459 | 1,141 | 56 | 14,000 | 736 | 136 | 600 |
+| M4 | HoH, wages 25,200.49 | 25,200 | 0 | 0 | 1,928 | 16,472 | 824 | 25,200 | 824 | 0 | 824 |
+| M5 | box 1 40,000, box 16 43,000 (city pension) | 43,000 | 0 | 0 | 2,000 | 36,600 | 1,830 | 43,000 | 1,830 | 0 | 1,830 |
+| M6 | wages 50,000; cash gifts 2,000, clothing 300 | 50,000 | 0 | 0 | 4,000 | 41,600 | 2,080 | 50,000 | 2,080 | 0 | 2,080 |
+| M7 | wages 9,000; cash gifts 1,000 | 9,000 | 0 | 0 | 1,689 | 2,911 | 146 | 9,000 | 146 | 46 | 100 |
+| M8 | wages 8,200; cash gifts 500 | 8,200 | 0 | 0 | 1,127 | 2,673 | 134 | 8,200 | 134 | 114 | 20 |
+| M9 | wages 60,000; rent 18,000 | 60,000 | 0 | 4,000 | 6,000 | 49,600 | 2,480 | 60,000 | 2,480 | 0 | 2,480 |
+| M10 | MFS, wages 40,000; rent 6,000 | 40,000 | 0 | 2,000 | 4,000 | 31,600 | 1,580 | 40,000 | 1,580 | 0 | 1,580 |
+| M11 | wages 30,000; rent 5,001 | 30,000 | 0 | 2,501 | 4,501 | 21,099 | 1,054 | 30,000 | 1,054 | 0 | 1,054 |
+| M12 | wages 8,300; rent 6,000 | 8,300 | 0 | 3,000 | 3,635 | 265 | 14 | 8,300 | 14 | 0 | 14 |
+
+No return qualifies for No Tax Status. M3 is the reviewer's rounding case: the gain enters
+Schedule B as 8,000, so worksheet line 7 is exactly the $14,000 Single limit and the credit
+applies. M7, M8 and M12 sit just above the No Tax Status threshold: charity and rent lower
+line 28 but not worksheet line 7, so the credit is line 28 less 10% of the excess, and the
+amount owed is the smaller of line 28 and that 10% (M7 $100, M8 $20, M12 $14).
