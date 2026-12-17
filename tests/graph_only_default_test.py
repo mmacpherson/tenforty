@@ -64,7 +64,7 @@ def _request(entry, args):
 @pytest.mark.parametrize("entry", ["get_backend", "scalar", "cross", "zip"])
 @pytest.mark.parametrize(
     ("year", "state"),
-    [(2018, None), (2023, None), (2025, "CA"), (2025, "CO"), (2025, "MI")],
+    [(2018, None), (2023, None), (2025, "CA"), (2025, "CO")],
 )
 def test_graph_only_default_refusal_matches_auto(
     graph_only_install, entry, year, state

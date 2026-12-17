@@ -29,6 +29,8 @@ NO_INCOME_TAX_STATES: frozenset[OTSState] = frozenset(
 
 IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
     {
+        (S.MI, 2024),
+        (S.MI, 2025),
         (S.MS, 2024),
         (S.OR, 2024),
         (S.OR, 2025),
@@ -177,7 +179,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
     S.LA: {2024: ("tenforty-tj2.20",)},
     S.MA: _both_years("tenforty-b72.40"),
     S.MD: {2024: ("tenforty-scvq",), 2025: ("tenforty-jusn", "tenforty-scvq")},
-    S.MI: _both_years("tenforty-s48h.45"),
     S.MN: _both_years(
         "tenforty-b72.42",
         "tenforty-b72.71",

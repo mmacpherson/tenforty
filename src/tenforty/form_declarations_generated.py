@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "a761727153e6df950bbaffb1f5296d8cd308286905d5aefd167b6d0c59e39a9c",
+    "manifest_sha256": "943fd472a5f42da2cc0a6c8a13d3f683f6cf527b93d4e9a73f897bfdfffe2a8d",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -211,6 +211,58 @@ DECLARATIONS_BY_YEAR = {
           }
         ]
       },
+      "MI": {
+        "form": "mi_1040",
+        "state_facts": [
+          {
+            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\": the TOTAL of every Schedule 1 subtraction, not the age-based Michigan Standard Deduction (Schedule 1 line 26) alone",
+            "field": "subtractions",
+            "kind": "state",
+            "node": "mi_1040_L10_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "filer-age-65",
+                  "spouse-age-65"
+                ],
+                "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+                "id": "state.age_65.subtractions",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2024/MI-1040-Instructions.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MS": {
         "form": "ms_80105",
         "state_facts": [
@@ -334,7 +386,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "94c6054dc6d0515d4983670bce14c86e99047a948f4cf17b8dfd845e12d239db",
+    "manifest_sha256": "522c90675b1076e003d15ffd7cea83c758d5bfbc8f645dd3cb464a8dd96bd24f",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -528,6 +580,58 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MI": {
+        "form": "mi_1040",
+        "state_facts": [
+          {
+            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\": the TOTAL of every Schedule 1 subtraction, not the age-based Michigan Standard Deduction (Schedule 1 line 26) alone",
+            "field": "subtractions",
+            "kind": "state",
+            "node": "mi_1040_L10_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "filer-age-65",
+                  "spouse-age-65"
+                ],
+                "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+                "id": "state.age_65.subtractions",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2025/MI-1040-Book.pdf",
             "surfaces": [
               "Python",
               "Raw"
