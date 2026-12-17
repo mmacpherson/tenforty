@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "4f4891c43b293155cdd31b02c806953ed5f3d107dc97e4d94785e8eb8c79b73d",
+    "manifest_sha256": "1f0f730c22a8e30590af19bcfbfce1694eaba9eb5315f778897c5527e9fc9e3c",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -383,6 +383,236 @@ DECLARATIONS_BY_YEAR = {
           }
         ]
       },
+      "NJ": {
+        "form": "nj_1040",
+        "state_facts": [
+          {
+            "description": "Total New Jersey state wages from W-2 box 16, all W-2s added; nonnegative. When given it replaces w2_income (box 1) on NJ-1040 line 15, which the instructions take from box 16 (Line 15, NJ-1040 instructions p. 8 for 2024, p. 9 for 2025): New Jersey taxes employee contributions to retirement plans other than 401(k) plans, such as 403(b) and 457(b) plans, which box 1 leaves out, so box 16 can be higher than box 1. If your employer left a New Jersey-taxable Section 125 cafeteria plan amount out of box 16, add it here, as the instructions say. Absent, line 15 is w2_income and a return with wages reports nj.nj_1040.line_15.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "nj_1040_L15StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "nj_1040_L15StateWagesGiven_state_wages_given",
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New Jersey taxes: interest from obligations of other states and their political subdivisions (NJ-1040 instructions, Line 16a). It is added to NJ-1040 line 16a. The rest, interest from New Jersey and its subdivisions and from direct federal obligations, is New Jersey tax-exempt interest on line 16b, which is not income on line 27. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "nj_1040_L16aTaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. At most a positive schedule_1_income, and 0 when it is not positive. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "nj_1040_L26TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 31: medical expenses over 2% of NJ gross income (Worksheet F), with qualified Archer MSA contributions and self-employed health insurance",
+            "field": "medical_expense_deduction",
+            "kind": "state",
+            "node": "nj_1040_L31_medical_expense_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed. At most $15,000; at most $7,500 for spouses filing separate returns who maintained the same main home (Worksheet H line 2), a limit this graph does not check. Amounts above $15,000 are refused.",
+            "field": "property_tax_deduction",
+            "kind": "state",
+            "node": "nj_1040_L41_property_tax_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "OH": {
         "form": "oh_it1040",
         "state_facts": [
@@ -640,7 +870,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "f4e6e7e5d1c2b8e6016dff359cb4bbd2ddd815af64d8140dc6abe83b98047f8a",
+    "manifest_sha256": "7a7c046e8768435b75e73365c978a923ac46f56cbb4bc9114239c00dcd8599a1",
     "forms": {
       "IN": {
         "form": "in_it40",
@@ -1006,6 +1236,236 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "NJ": {
+        "form": "nj_1040",
+        "state_facts": [
+          {
+            "description": "Total New Jersey state wages from W-2 box 16, all W-2s added; nonnegative. When given it replaces w2_income (box 1) on NJ-1040 line 15, which the instructions take from box 16 (Line 15, NJ-1040 instructions p. 8 for 2024, p. 9 for 2025): New Jersey taxes employee contributions to retirement plans other than 401(k) plans, such as 403(b) and 457(b) plans, which box 1 leaves out, so box 16 can be higher than box 1. If your employer left a New Jersey-taxable Section 125 cafeteria plan amount out of box 16, add it here, as the instructions say. Absent, line 15 is w2_income and a return with wages reports nj.nj_1040.line_15.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "nj_1040_L15StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "nj_1040_L15StateWagesGiven_state_wages_given",
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New Jersey taxes: interest from obligations of other states and their political subdivisions (NJ-1040 instructions, Line 16a). It is added to NJ-1040 line 16a. The rest, interest from New Jersey and its subdivisions and from direct federal obligations, is New Jersey tax-exempt interest on line 16b, which is not income on line 27. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "nj_1040_L16aTaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. At most a positive schedule_1_income, and 0 when it is not positive. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "nj_1040_L26TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 31: medical expenses over 2% of NJ gross income (Worksheet F), with qualified Archer MSA contributions and self-employed health insurance",
+            "field": "medical_expense_deduction",
+            "kind": "state",
+            "node": "nj_1040_L31_medical_expense_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed. At most $15,000; at most $7,500 for spouses filing separate returns who maintained the same main home (Worksheet H line 2), a limit this graph does not check. Amounts above $15,000 are refused.",
+            "field": "property_tax_deduction",
+            "kind": "state",
+            "node": "nj_1040_L41_property_tax_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
             "surfaces": [
               "Python",
               "Raw"

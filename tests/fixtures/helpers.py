@@ -1,12 +1,13 @@
 # ruff: noqa: D100, D103
 from tenforty.core import map_natural_to_ots_input
+from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import (
     NATURAL_FORM_CONFIG,
     STATE_TO_FORM,
     OTSFilingStatus,
     OTSState,
 )
-from tenforty.routing import OTS_REFUSED_RETURNS
+from tenforty.routing import OTS_REFUSED_RETURNS, graph_covers, ots_covers
 
 _OTS_CRASH_FORMS = {"PA_40"}
 
@@ -76,4 +77,29 @@ def federal_tax_table_applies(cases) -> bool:
         backend._create_evaluator(TaxReturnInput(**case))[0].eval("us_1040_qcgws_5")
         < FEDERAL_TAX_TABLE_CEILING
         for case in cases
+    )
+
+
+def out_of_scope_ots_state(year: int) -> str:
+    """Return an OTS-served state graph keeps out of auto scope.
+
+    The witness is the first such state in sorted order, so admitting states to
+    graph scope moves it rather than breaking the tests that use it.
+    """
+    states = sorted(
+        (member for member in OTSState if member is not OTSState.NONE),
+        key=lambda member: member.value,
+    )
+    for state in states:
+        if (
+            STATE_TO_FORM.get(state) is not None
+            and ots_covers(year, state)
+            and is_state_supported(year, state)
+            and graph_covers(year, state)
+            and not graph_state_in_scope(state, year)
+        ):
+            return state.value
+    raise LookupError(
+        f"every OTS-served {year} state is in graph scope; these tests need a "
+        "new out-of-scope witness"
     )

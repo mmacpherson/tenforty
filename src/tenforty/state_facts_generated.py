@@ -42,6 +42,16 @@ class NC(StateFacts):
     itemized_deductions: float | None = None
 
 
+class NJ(StateFacts):
+    """Facts for NJ returns."""
+
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    medical_expense_deduction: float | None = None
+    property_tax_deduction: float | None = None
+
+
 class OH(StateFacts):
     """Facts for OH returns."""
 

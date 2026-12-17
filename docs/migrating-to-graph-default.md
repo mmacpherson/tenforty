@@ -177,7 +177,7 @@ The CHANGELOG has the full wording.
 - OH is in auto graph scope. Its graph Married/Joint return requires the
   `state_facts` joint-credit fact, so such calls without it now raise under
   `backend="auto"`.
-- ME and NC 2024–2025 are in auto graph scope with their
+- ME, NC and NJ 2024–2025 are in auto graph scope with their
   [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
   MD remains out of auto scope: its local income tax is not a public input
   (`tenforty-scvq`), and 2025 also needs Form 502CG (`tenforty-jusn`). NC auto now selects graph and refuses married filing
@@ -196,7 +196,7 @@ dropping it. On the returns auto sends to graph that matters for these inputs:
 
 | Input | OTS today | Auto (graph-routed) |
 |---|---|---|
-| `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Accepted under auto for IN and ME 2024–2025. Explicit unvalidated graph also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, NJ, VA, VT and WV. |
+| `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Accepted under auto for IN, ME and NJ 2024–2025. Explicit unvalidated graph also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VA, VT and WV. |
 | `state_adjustment` | Mapped only for CA, and refused on CA 2018 and 2019 (see below); silently ignored elsewhere | Refused: no state in auto's graph scope maps it (graph maps it only for AL and CA, both outside auto scope) |
 | `incentive_stock_option_gains` | 2018 and 2019: refused (those programs never use it); 2020–2025: used | Used |
 | `self_employment_income`, `rental_income` | 2018: refused (mapped to lines the 2018 template lacks); 2019–2025: used | Used |
