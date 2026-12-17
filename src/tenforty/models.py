@@ -1126,6 +1126,8 @@ class InterpretedTaxReturn(BaseModel):
     _federal_itemizes: bool | None = PrivateAttr(default=None)
     """Whether the engine's Form 1040 used Schedule A; None when not reported.
     Internal: it decides whether the legacy itemized convention was applied."""
+    _reported_lines: tuple[str, ...] = PrivateAttr(default=())
+    """Ids of the graph's line-conditional assumptions whose line was 1."""
 
     total_tax: float = 0.0
 
