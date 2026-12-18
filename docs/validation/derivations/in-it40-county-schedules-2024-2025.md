@@ -12,8 +12,10 @@ repository, no tenforty, no archived answers. Run id
 SHA-256 of the raw submissions as the run wrote them: deepseek
 `5bed911658a1a5b1269c697e2f4fc50922d03489ffd0582aa89f4cf05b10ffa8`, glm
 `3496a1067326e7b67dde859896b29ed52a7f48adcfc2fa290bcc958485b52448`. The
-archived copies may differ only by the trailing newline the repository's
-end-of-file hook adds.
+archived copies differ only by the trailing newline the repository's
+end-of-file hook adds: deepseek
+`cbd8d464a40695383e32b239d113f629baeb1695be2f44eda10b983aca386ba1`, glm
+`4ec4a90263de812c803d7fdcea942a26e0c06bec0c2a9b8a0b8df96f832a255c`.
 
 An earlier run the same day (`cold-in-in-nosurprise-20261218T183332Z`) had
 only the CT-40 and Schedule 1 and 2 files, not Form IT-40, Schedule 3 or the
