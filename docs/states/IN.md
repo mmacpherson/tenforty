@@ -15,8 +15,8 @@ in any year. The facts model is `tenforty.state_facts.IN`.
 Line 8 is line 7 times 3.05% (2024) or 3% (2025). Line 9 is line 7 times the
 rate of the county where the filer lived on January 1, from the chart on the
 back of Schedule CT-40 (0.5% in Porter County to 3% in Randolph County), and
-needs `state_facts.IN(county_code=...)`. Without it line 9 is 0, and the
-result says so (below). Every amount is whole dollars, 50 cents up, as the
+needs `state_facts.IN(county_code=...)`, which every Indiana return must pass.
+Every amount is whole dollars, 50 cents up, as the
 booklet requires. Line 10 (other taxes, Schedule 4: use tax, household
 employment taxes, credit recapture) is not an input.
 
@@ -32,6 +32,7 @@ filing status, `filer_65_or_older`, `spouse_65_or_older` (joint returns only),
 
 | Fact | When | Why |
 |---|---|---|
+| `state_facts.IN(county_code=...)` | Every return | County tax (IT-40 line 9, Schedule CT-40) is part of `state_total_tax` and nearly every resident owes it, 0.5% to 3% of line 7. Pass the code, 1 to 92, of the county where the primary filer lived on January 1 ([list below](#county-codes)); 0 is valid and means the filer lived outside Indiana that day (code 00), so line 9 is 0. Codes 94-99 (states, for the county where you worked) and anything over 92 are refused. A spouse who lived in a different county is not supported (see Gaps). |
 | `state_facts.IN(taxable_other_income=...)` | `schedule_1_income` is nonzero | Indiana deducts the state tax refund (Schedule 2 line 3), taxable Social Security and railroad retirement benefits (lines 5-6) and the nontaxable part of unemployment compensation (line 10). Give the part Indiana taxes; 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. |
 | `state_facts.IN(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Indiana adds back interest on other states' and their localities' obligations acquired after 2011 (Schedule 1 line 3). Give that part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
 | `state_facts.IN(additional_exemption_children=..., first_time_additional_exemption_children=...)` | `num_dependents` is nonzero | Schedule 3 line 3 gives $1,500 for each dependent child who qualifies (Schedule IN-DEP Box E), doubled in the first year it is claimed (Box F). The federal dependent count does not say which dependents qualify. 0 is valid. |
@@ -41,13 +42,6 @@ needed, and that 0 is valid.
 
 ## Optional facts
 
-- `county_code`: the two-digit code of the county where the filer lived on
-  January 1 (1 Adams to 92 Whitley; Marion is 49), from the chart on the
-  back of Schedule CT-40, or 0 if the filer lived outside Indiana that day
-  (code 00, for example military stationed elsewhere). It sets line 9. Absent,
-  line 9 is 0, reported as `in.ct40.county_tax_not_included`. Codes 94-99 name
-  states for the county where you worked and are refused, as is any code over
-  92.
 - `rent_paid`: rent on an Indiana principal residence subject to Indiana
   property tax. Schedule 2 line 1 deducts the lesser of it and $3,000 ($1,500
   married filing separately).
@@ -66,10 +60,6 @@ one, 0 included, ends that record.
 Each appears in `result.assumptions` only where it can change the result, on
 scalar and batch evaluations alike.
 
-- `in.ct40.county_tax_not_included`: `county_code` is absent, so line 9 is 0
-  and `state_total_tax` is the state tax alone. Nearly every Indiana resident
-  owes county tax: 0.5% to 3% of line 7, $300 to $1,800 on $60,000. Reported
-  whenever line 7 is positive.
 - `in.schedule_2.lines_1_2.housing_deductions_not_claimed`: neither housing
   fact is given. A renter or homeowner pays up to about $90 more state tax,
   plus county tax at up to 3% of the same deduction.
@@ -82,7 +72,7 @@ scalar and batch evaluations alike.
 
 ## Inputs refused or not read
 
-- `county_code` above 92 is refused, with the chart's range in the message.
+- A return without `county_code` is refused, and so is a code above 92.
 - `dependent_exemptions` together with `num_dependents` is refused: the
   Schedule 3 total already counts the dependents.
 - `additional_exemption_children` above `num_dependents`, or
@@ -130,14 +120,128 @@ scalar and batch evaluations alike.
 OTS has no Indiana return; `backend="ots"` refuses Indiana in every year and
 names graph as the backend for 2024 and 2025.
 
+## Upgrading
+
+Every Indiana graph call now needs `state_facts.IN(county_code=...)`; without
+it the call is refused with the message above. Before this release Indiana
+results left county tax out: `state_total_tax` was line 8 alone. Pass the
+county's code to get lines 8 plus 9, or `county_code=0` to keep the old
+state-only figure for a filer who truly lived outside Indiana on January 1.
+`marginal_rate`, `solve_for_income` and `evaluate_returns` take the fact the
+same way (`state_facts=IN(county_code=...)`); the marginal rate then includes
+the county rate (3% + 2.02% in Marion County for 2025).
+
+## County codes
+
+The code is the row number on the "Indiana County Income Tax Rates and County
+Codes" chart on the back of Schedule CT-40
+([2024](https://forms.in.gov/Download.aspx?id=16337),
+[2025](https://forms.in.gov/Download.aspx?id=16902)); the codes are the same
+both years. Use the county where the primary filer lived on January 1.
+
+| Code | County | 2024 rate | 2025 rate |
+|---|---|---|---|
+| 1 | Adams | 1.6% | 1.6% |
+| 2 | Allen | 1.59% | 1.59% |
+| 3 | Bartholomew | 1.75% | 1.75% |
+| 4 | Benton | 1.79% | 1.79% |
+| 5 | Blackford | 2.5% | 2.5% |
+| 6 | Boone | 1.7% | 1.7% |
+| 7 | Brown | 2.5234% | 2.5234% |
+| 8 | Carroll | 2.2733% | 2.2733% |
+| 9 | Cass | 2.95% | 2.95% |
+| 10 | Clark | 2% | 2% |
+| 11 | Clay | 2.35% | 2.35% |
+| 12 | Clinton | 2.65% | 2.65% |
+| 13 | Crawford | 1.65% | 1.65% |
+| 14 | Daviess | 1.5% | 1.5% |
+| 15 | Dearborn | 1.4% | 1.4% |
+| 16 | Decatur | 2.4875% | 2.45% |
+| 17 | DeKalb | 2.13% | 2.13% |
+| 18 | Delaware | 1.5% | 1.5% |
+| 19 | Dubois | 1.2% | 1.2% |
+| 20 | Elkhart | 2% | 2% |
+| 21 | Fayette | 2.6325% | 2.82% |
+| 22 | Floyd | 1.39% | 1.89% |
+| 23 | Fountain | 2.1% | 2.1% |
+| 24 | Franklin | 1.7% | 1.7% |
+| 25 | Fulton | 2.73% | 2.88% |
+| 26 | Gibson | 0.9% | 1.3% |
+| 27 | Grant | 2.55% | 2.55% |
+| 28 | Greene | 2.15% | 2.15% |
+| 29 | Hamilton | 1.1% | 1.1% |
+| 30 | Hancock | 1.94% | 1.94% |
+| 31 | Harrison | 1% | 1% |
+| 32 | Hendricks | 1.7% | 1.7% |
+| 33 | Henry | 1.855% | 2.02% |
+| 34 | Howard | 1.95% | 1.95% |
+| 35 | Huntington | 1.95% | 1.95% |
+| 36 | Jackson | 2.1% | 2.1% |
+| 37 | Jasper | 2.864% | 2.864% |
+| 38 | Jay | 2.45% | 2.5% |
+| 39 | Jefferson | 1.03% | 1.03% |
+| 40 | Jennings | 2.5% | 2.5% |
+| 41 | Johnson | 1.4% | 1.4% |
+| 42 | Knox | 1.7% | 1.7% |
+| 43 | Kosciusko | 1% | 1% |
+| 44 | LaGrange | 1.65% | 1.65% |
+| 45 | Lake | 1.5% | 1.5% |
+| 46 | LaPorte | 1.45% | 1.45% |
+| 47 | Lawrence | 1.75% | 1.75% |
+| 48 | Madison | 2.25% | 2.25% |
+| 49 | Marion | 2.02% | 2.02% |
+| 50 | Marshall | 1.25% | 1.25% |
+| 51 | Martin | 2.5% | 2.5% |
+| 52 | Miami | 2.54% | 2.54% |
+| 53 | Monroe | 2.035% | 2.14% |
+| 54 | Montgomery | 2.65% | 2.65% |
+| 55 | Morgan | 2.72% | 2.72% |
+| 56 | Newton | 1% | 1% |
+| 57 | Noble | 1.75% | 1.75% |
+| 58 | Ohio | 2% | 2% |
+| 59 | Orange | 1.75% | 1.75% |
+| 60 | Owen | 2.5% | 2.5% |
+| 61 | Parke | 2.65% | 2.65% |
+| 62 | Perry | 1.4% | 1.4% |
+| 63 | Pike | 1.2% | 1.2% |
+| 64 | Porter | 0.5% | 0.5% |
+| 65 | Posey | 1.45% | 1.45% |
+| 66 | Pulaski | 2.85% | 2.85% |
+| 67 | Putnam | 2.3% | 2.3% |
+| 68 | Randolph | 3% | 3% |
+| 69 | Ripley | 2.38% | 2.38% |
+| 70 | Rush | 2.1% | 2.15% |
+| 71 | St. joseph | 1.75% | 1.75% |
+| 72 | Scott | 2.16% | 2.16% |
+| 73 | Shelby | 1.6% | 1.6% |
+| 74 | Spencer | 0.8% | 0.8% |
+| 75 | Starke | 1.71% | 1.71% |
+| 76 | Steuben | 1.99% | 1.99% |
+| 77 | Sullivan | 1.7% | 1.7% |
+| 78 | Switzerland | 1.25% | 1.45% |
+| 79 | Tippecanoe | 1.28% | 1.28% |
+| 80 | Tipton | 2.6% | 2.6% |
+| 81 | Union | 2% | 2% |
+| 82 | Vanderburgh | 1.25% | 1.25% |
+| 83 | Vermilion | 1.5% | 1.5% |
+| 84 | Vigo | 2% | 2% |
+| 85 | Wabash | 2.9% | 2.9% |
+| 86 | Warren | 2.12% | 2.12% |
+| 87 | Warrick | 1% | 1% |
+| 88 | Washington | 2% | 2% |
+| 89 | Wayne | 1.25% | 1.25% |
+| 90 | Wells | 2.1% | 2.1% |
+| 91 | White | 2.32% | 2.32% |
+| 92 | Whitley | 1.6829% | 1.6829% |
+
 ## Decisions
 
-1. **County tax is computed from `county_code` and is part of
-   `state_total_tax`; absent, it is 0 and reported** (review decision,
-   2026-12-18). Indiana collects it on the state return (IT-40 line 9) and
-   nearly every resident owes it. Whether to require the code on every
-   Indiana return instead is open for the maintainer (see the pull request):
-   requiring it would refuse every current Indiana call that does not pass it.
+1. **County tax is computed from a required `county_code` and is part of
+   `state_total_tax`** (the maintainer, 2026-12-18: "require county_code
+   provided no surprises is observed"). Indiana collects it on the state
+   return (IT-40 line 9) and nearly every resident owes it, so no default is
+   right for most callers; 0 is kept for a filer who lived outside Indiana on
+   January 1.
 2. **The county rate comes from the published chart by county code**, not
    from a rate the caller types (review decision, 2026-12-18): the code is a
    fact the filer knows from the form itself, and tenforty owns the two years'

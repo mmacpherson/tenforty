@@ -17,6 +17,7 @@ from tenforty.backends import GraphBackend, OTSBackend, get_backend
 from tenforty.models import OTSState
 
 from .fixtures.helpers import out_of_scope_ots_state
+from .fixtures.required_facts import credit_neutral_facts
 
 OTS_ONLY_YEARS = (2018, 2019, 2020, 2021, 2022, 2023)
 AUTO_GRAPH_YEARS = (2024, 2025)
@@ -537,6 +538,9 @@ def _engine_accepts(engine: str, year: int, state: OTSState) -> bool:
     tax_input = TaxReturnInput(
         year=year, state=state, w2_income=50_000, eitc_eligible=False
     )
+    required = credit_neutral_facts(state.value, "Single")
+    if required is not None:
+        tax_input._state_facts = required.model_dump(exclude_none=True)
     try:
         if engine == "ots":
             core.evaluate_natural_input_form(
@@ -873,7 +877,9 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
     no_fact = tenforty.evaluate_return(
         year=2024, state="OH", filing_status="Married/Joint", w2_income=90_000
     )
-    assert no_fact.assumptions == ()
+    assert [record.id for record in no_fact.assumptions] == [
+        "oh.ots.joint_filing_credit.not_taken"
+    ]
     assert _engines(engine_calls) == {2024: {"ots"}}
     engine_calls.clear()
 
@@ -904,6 +910,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
         "filing_status": "Married/Joint",
         "w2_income": 90_000,
         "state_facts": fact,
+        "eitc_eligible": False,
         "allow_unvalidated": True,
     }
     assert tenforty.marginal_rate(**oh_mfj) > 0

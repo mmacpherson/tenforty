@@ -7,6 +7,16 @@ module OHIT1040Facts
     otherBusinessIncomeDescription,
     businessIncomeSource,
     rentalRequirement,
+    taxableOtherIncomeDescription,
+    taxableOtherIncomeRequirement,
+    taxableExemptInterestDescription,
+    taxableExemptInterestRequirement,
+    adjustmentsSource,
+    retirementIncomeDescription,
+    creditsSource,
+    usObligationText,
+    eicUndeterminedText,
+    retirementIncomeAbsentText,
   )
 where
 
@@ -51,3 +61,95 @@ rentalRequirement =
   "Nonzero rental_income requires the Ohio business income other than \
   \Schedule C: rent is Ohio business income only when renting is a trade or \
   \business (2025 IT 1040 booklet p. 11)."
+
+taxableOtherIncomeDescription :: Text
+taxableOtherIncomeDescription =
+  "The part of schedule_1_income (federal Schedule 1 other income) that is \
+  \in Ohio adjusted gross income, nonnegative, at most a positive \
+  \schedule_1_income; 0 is allowed. Ohio starts from federal AGI and deducts \
+  \on the Schedule of Adjustments, among others, taxable state and local \
+  \income tax refunds (line 15), taxable Social Security and certain \
+  \railroad benefits (lines 16 and 17) and uniformed services retirement \
+  \income; the rest of a positive schedule_1_income is deducted on IT 1040 \
+  \line 2b. Unemployment compensation, gambling and lottery winnings, and \
+  \pensions or K-1 business income carried in schedule_1_income stay in \
+  \Ohio AGI and belong in this amount. A negative schedule_1_income stays \
+  \in Ohio AGI, with this fact 0. Required whenever schedule_1_income is \
+  \nonzero, because the federal aggregate does not say what it holds."
+
+taxableOtherIncomeRequirement :: Text
+taxableOtherIncomeRequirement =
+  "Nonzero schedule_1_income requires the part in Ohio adjusted gross \
+  \income: Ohio deducts state and local income tax refunds, Social Security \
+  \and certain railroad benefits (Schedule of Adjustments lines 15 to 17), \
+  \which the federal aggregate does not identify."
+
+taxableExemptInterestDescription :: Text
+taxableExemptInterestDescription =
+  "The part of tax_exempt_interest that Ohio taxes: interest and dividends \
+  \on obligations of states other than Ohio and their political \
+  \subdivisions (Schedule of Adjustments line 1), nonnegative, at most \
+  \tax_exempt_interest; 0 is allowed. Interest on Ohio public obligations \
+  \stays exempt. Added on IT 1040 line 2a. Required whenever \
+  \tax_exempt_interest is nonzero, because the federal amount does not say \
+  \which states issued the bonds."
+
+taxableExemptInterestRequirement :: Text
+taxableExemptInterestRequirement =
+  "Nonzero tax_exempt_interest requires the part Ohio taxes (interest on \
+  \other states' obligations, Schedule of Adjustments line 1), which the \
+  \federal amount does not identify."
+
+adjustmentsSource :: Text
+adjustmentsSource =
+  "R.C. 5747.01(A); Ohio Schedule of Adjustments and IT 1040 booklet, \
+  \2024 and 2025: additions line 1, deductions lines 15 to 17"
+
+retirementIncomeDescription :: Text
+retirementIncomeDescription =
+  "Retirement income included in Ohio adjusted gross income, for the \
+  \retirement income credit (Schedule of Credits line 2, Table 2): \
+  \benefits, annuities or distributions from a pension, profit-sharing or \
+  \retirement plan, such as a traditional IRA or 401(k), received on \
+  \account of retirement; on a joint return, both spouses' together; \
+  \nonnegative; 0 is allowed. Amounts deducted on the Schedule of \
+  \Adjustments, such as Social Security and uniformed services retirement \
+  \income, do not count. The income itself must already be in federal AGI \
+  \through another input. The credit is $25 to $200 per return when MAGI \
+  \less exemptions is under $100,000. Give 0 if a lump sum retirement \
+  \credit was ever taken. Absent means none: a return with a filer or \
+  \spouse 65 or older reports \
+  \oh.schedule_of_credits.retirement_income_credit.not_claimed where the \
+  \credit could lower the tax."
+
+creditsSource :: Text
+creditsSource =
+  "R.C. 5747.055(B) and 5747.71; Ohio Schedule of Credits lines 2 and 13, \
+  \IT 1040 booklet 2024 pp. 28-30 and 44, 2025 pp. 28-30 and 44"
+
+usObligationText :: Text
+usObligationText =
+  "The Schedule of Adjustments deduction for interest and dividends on U.S. \
+  \obligations (Treasury bills, notes and bonds, savings bonds, and fund \
+  \dividends from them; 2024 line 25, 2025 line 26) is taken as 0: no input \
+  \says how much of taxable_interest or ordinary_dividends came from them. \
+  \Ohio does not tax that income, so if any of it did, Ohio tax is \
+  \overstated by up to 3.125% of that amount (tenforty-s48h.91)."
+
+eicUndeterminedText :: Text
+eicUndeterminedText =
+  "The federal earned income credit is not determined (eitc_eligible unset, \
+  \or True without num_eitc_children), so the Ohio earned income credit \
+  \(Schedule of Credits line 13: 30% of the federal credit, nonrefundable) \
+  \is computed as 0. The return has dependents or files as head of \
+  \household, federal AGI is under the federal credit's limit for three \
+  \qualifying children, and Ohio tax remains, so the credit could lower \
+  \state_total_tax. Pass eitc_eligible and num_eitc_children to compute it."
+
+retirementIncomeAbsentText :: Text
+retirementIncomeAbsentText =
+  "No retirement income credit is computed (Schedule of Credits line 2, up \
+  \to $200 per return): no input carries pension, annuity or IRA income \
+  \received on account of retirement. The return has a filer or spouse 65 \
+  \or older, MAGI less exemptions under $100,000 and Ohio tax left to reduce. Pass \
+  \state_facts.OH(retirement_income=...) with the amount, or 0."

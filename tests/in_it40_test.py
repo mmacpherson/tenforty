@@ -22,7 +22,10 @@ from .fixtures.in_ct40_county_rates import COUNTY_RATES
 
 pytestmark = pytest.mark.requires_graph
 
-COUNTY_RECORD = "in.ct40.county_tax_not_included"
+# Every IN graph return requires county_code. Tests whose subject is not county
+# tax pass 0 (the filer lived outside Indiana on January 1: no county tax), which
+# keeps state_total_tax at IT-40 line 8, the figure their expectations derive.
+STATE_TAX_ONLY = IN(county_code=0)
 HOUSING_RECORD = "in.schedule_2.lines_1_2.housing_deductions_not_claimed"
 US_INTEREST_RECORD = "in.schedule_2.line_4.us_obligation_interest_taxed"
 
@@ -43,13 +46,18 @@ SCHEDULE_3_LINE_1 = [
 
 def _scalar_and_zip(**inputs):
     scalar = evaluate_return(
-        backend="graph", state="IN", **inputs, allow_unvalidated=True
+        backend="graph",
+        state="IN",
+        **inputs,
+        state_facts=STATE_TAX_ONLY,
+        allow_unvalidated=True,
     )
     batch = evaluate_returns(
         backend="graph",
         mode="zip",
         state=["IN"],
         **{name: [value] for name, value in inputs.items()},
+        state_facts=STATE_TAX_ONLY,
         allow_unvalidated=True,
     )
     for name in (
@@ -68,6 +76,7 @@ def test_raw_graph_derives_schedule_3_line_1(year, status, base):
     tax_input = TaxReturnInput(
         year=year, state="IN", filing_status=status, w2_income=100_000
     )
+    tax_input._state_facts = {"county_code": 0}
     runtime, _ = GraphBackend()._create_evaluator(tax_input)
     assert runtime.eval("in_it40_MandatoryExemptions") == base
     assert runtime.eval("in_it40_L7_in_agi") == 100_000 - base
@@ -100,6 +109,7 @@ def test_line_9_is_county_tax_and_state_total_tax_adds_it(year):
     = 989.80, 990.
     """
     tax_input = TaxReturnInput(year=year, state="IN", w2_income=50_000)
+    tax_input._state_facts = {"county_code": 0}
     runtime, _ = GraphBackend()._create_evaluator(tax_input)
     state_tax = runtime.eval("in_it40_L8_in_state_tax")
     assert state_tax > 0
@@ -108,9 +118,14 @@ def test_line_9_is_county_tax_and_state_total_tax_adds_it(year):
     assert runtime.eval("in_it40_L8_in_state_tax") == state_tax
     assert runtime.eval("in_it40_L9_county_tax") == 990
     assert runtime.eval("in_it40_L10_in_total_tax") == state_tax + 990
-    without = evaluate_return(year=year, state="IN", w2_income=50_000, backend="graph")
-    assert without.state_total_tax == state_tax
-    assert COUNTY_RECORD in _ids(without)
+    outside = evaluate_return(
+        year=year,
+        state="IN",
+        w2_income=50_000,
+        backend="graph",
+        state_facts=IN(county_code=0),
+    )
+    assert outside.state_total_tax == state_tax
     with_county = evaluate_return(
         year=year,
         state="IN",
@@ -119,7 +134,6 @@ def test_line_9_is_county_tax_and_state_total_tax_adds_it(year):
         state_facts=IN(county_code=49),
     )
     assert with_county.state_total_tax == state_tax + 990
-    assert COUNTY_RECORD not in _ids(with_county)
 
 
 def _family(year, **facts):
@@ -129,7 +143,7 @@ def _family(year, **facts):
         filing_status="Married/Joint",
         w2_income=90_000,
         num_dependents=2,
-        state_facts=IN(**facts),
+        state_facts=IN(county_code=0, **facts),
         backend="graph",
     )
 
@@ -188,6 +202,7 @@ def test_dependent_count_and_total_together_are_refused(year):
             num_dependents=1,
             dependent_exemptions=3_500,
             state_facts=IN(
+                county_code=0,
                 additional_exemption_children=1,
                 first_time_additional_exemption_children=0,
             ),
@@ -367,7 +382,6 @@ def test_derived_county_and_schedule_cases(
     assert scalar.state_taxable_income == line_7
     assert scalar.state_total_tax == line_8 + line_9
     assert batch["state_total_tax"][0] == line_8 + line_9
-    assert COUNTY_RECORD not in _ids(scalar)
     no_county = evaluate_return(
         backend="graph", state_facts=IN(county_code=0, **facts), **inputs
     )
@@ -536,7 +550,7 @@ def test_federal_aggregates_need_the_indiana_part(year, inputs, facts, message):
             state="IN",
             w2_income=50_000,
             backend="graph",
-            state_facts=IN(**facts),
+            state_facts=IN(county_code=0, **facts),
             **inputs,
         )
 
@@ -577,3 +591,69 @@ def test_new_facts_are_available():
             "taxable_other_income",
             "taxable_exempt_interest",
         } <= names
+
+
+COUNTY_REFUSAL_PHRASES = [
+    "need county_code, which has no default",
+    "state_facts.IN(county_code=<whole number>)",
+    "IT-40 line 9, Schedule CT-40",
+    "part of state_total_tax",
+    "0.5% to 3% of Indiana AGI",
+    "1 to 92",
+    "lived on January 1",
+    "https://forms.in.gov/Download.aspx?id=16337",
+    "https://forms.in.gov/Download.aspx?id=16902",
+    "Marion 49",
+    "0 is valid: the filer lived outside Indiana on January 1",
+    "is not supported",
+]
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("status", [status for status, _ in SCHEDULE_3_LINE_1])
+def test_missing_county_code_is_refused_with_what_to_pass(year, status):
+    """The refusal says what to pass, why, where to find it, and that 0 is valid."""
+    with pytest.raises(UnsupportedInputError) as refused:
+        evaluate_return(
+            year=year,
+            state="IN",
+            filing_status=status,
+            w2_income=50_000,
+            backend="graph",
+        )
+    message = str(refused.value)
+    missing = [phrase for phrase in COUNTY_REFUSAL_PHRASES if phrase not in message]
+    assert not missing, message
+    with pytest.raises(UnsupportedInputError, match="county_code"):
+        evaluate_returns(
+            year=year,
+            state=["IN"],
+            filing_status=[status],
+            w2_income=[50_000.0],
+            backend="graph",
+            mode="zip",
+        )
+    with pytest.raises(UnsupportedInputError, match="county_code"):
+        marginal_rate(year=year, state="IN", filing_status=status, w2_income=50_000)
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_county_code_is_listed_as_required(year):
+    """state_facts.available shows county_code as required, with its description."""
+    descriptor = next(d for d in available("IN", year) if d.name == "county_code")
+    assert "graph" in descriptor.required_by
+    assert "1 to 92" in descriptor.description
+    assert "0 is valid" in descriptor.description
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_no_county_record_exists_any_more(year):
+    """county_code is required, so no county-tax assumption can be reported."""
+    result = evaluate_return(
+        year=year,
+        state="IN",
+        w2_income=50_000,
+        backend="graph",
+        state_facts=IN(county_code=49),
+    )
+    assert not any("county" in record for record in _ids(result))

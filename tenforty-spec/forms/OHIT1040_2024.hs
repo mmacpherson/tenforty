@@ -24,6 +24,29 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   -- Line 3: Deductions from federal AGI (from Schedule of Adjustments)
   l3 <- rawFact DollarsUnit "L3" "oh_deductions" "Ohio deductions from federal AGI"
 
+  -- Schedule of Adjustments line 1 adds interest on other states' obligations,
+  -- which the federal return excludes; Ohio obligations stay exempt.
+  exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
+  taxableExempt <- stateFact DollarsUnit "TaxableExemptInterest" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False adjustmentsSource
+  exemptRounded <- interior "TaxExemptInterestRounded" "tax_exempt_interest_rounded" (roundE exemptInterest)
+  taxableExemptRounded <- interior "TaxableExemptInterestRounded" "taxable_exempt_interest_rounded" (roundE taxableExempt)
+  declare (NonnegativePublicAmount "taxable_exempt_interest")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False taxableExemptInterestRequirement)
+  requireThat (Require "oh_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableExemptInterestRounded") (IntegerLine "TaxExemptInterestRounded")] "state_facts.OH.taxable_exempt_interest cannot exceed tax_exempt_interest.")
+
+  -- Federal Schedule 1 other income stays in Ohio AGI except what the
+  -- Schedule of Adjustments deducts (state and local tax refunds, Social
+  -- Security and railroad benefits, lines 15 to 17, among others).
+  otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
+  taxableOther <- stateFact DollarsUnit "TaxableOtherIncome" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False adjustmentsSource
+  otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)
+  otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
+  taxableOtherRounded <- interior "TaxableOtherIncomeRounded" "taxable_other_income_rounded" (roundE taxableOther)
+  otherDeducted <- interior "Schedule1IncomeDeducted" "schedule_1_income_deducted" (otherPositive `subtractNotBelowZero` taxableOtherRounded)
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False taxableOtherIncomeRequirement)
+  requireThat (Require "oh_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableOtherIncomeRounded") (IntegerLine "Schedule1IncomePositive")] "state_facts.OH.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
+
   -- Schedule of Business Income (2024 IT 1040 bundle and instructions
   -- pp.26-27). Line 10, total business income, is Schedule C net profit or
   -- loss; lines 1 and 3 to 9 arrive as one signed amount. The deduction, line 13, is
@@ -41,7 +64,7 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   -- Line 4: Ohio Adjusted Gross Income
   l4 <-
     keyOutput "L4" "oh_agi" "Ohio adjusted gross income" $
-      (l1 .+. roundE l2) `subtractNotBelowZero` (roundE l3 .+. businessDeduction)
+      (l1 .+. roundE l2 .+. smallerOf taxableExemptRounded exemptRounded) `subtractNotBelowZero` (roundE l3 .+. otherDeducted .+. businessDeduction)
 
   -- Modified AGI, which sets the exemption amount and the credit limits, adds
   -- the deduction back (instructions p.8).
@@ -120,10 +143,24 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
       ifNeg (magi .-. l8 .-. dollars 100000) anyoneAged (dollars 0)
   -- The joint filing credit (Schedule of Credits line 12) needs each
   -- spouse to have $500 of qualifying income; the filer states whether both do.
+  -- Schedule of Credits line 2: the retirement income credit, Table 2, per
+  -- return, with MAGI less exemptions under $100,000 (booklet pp. 28 and 44).
+  retirementIncome <- stateFact DollarsUnit "RetirementIncome" "retirement_income" retirementIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False creditsSource
+  declare (NonnegativePublicAmount "retirement_income")
+  let retirement = roundE retirementIncome
+      table2 =
+        ifGte retirement (dollars 8001) (dollars 200) $
+          ifGte retirement (dollars 5001) (dollars 130) $
+            ifGte retirement (dollars 3001) (dollars 80) $
+              ifGte retirement (dollars 1501) (dollars 50) $
+                ifGte retirement (dollars 501) (dollars 25) (dollars 0)
+  retirementCredit <-
+    interior "RetirementCredit" "retirement_income_credit" $
+      ifNeg (magi .-. l8 .-. dollars 100000) table2 (dollars 0)
   bothQualify <- stateFact BoolUnit "SpousesBothQualify" "spouses_both_have_qualifying_income" qualifyingIncomeDescription [(MarriedJoint, Required)] False jointFilingCreditSource
   priorJointCredits <- rawFact DollarsUnit "PreJointCredits" "pre_joint_credits" "Other Schedule of Credits lines 2 through 8"
-  let jointCreditBase = l12 `subtractNotBelowZero` sumOf [exemptionCredit, seniorCredit, roundE priorJointCredits]
-      jointCreditRate =
+  jointCreditBase <- interior "CreditsL11" "tax_less_credits" (l12 `subtractNotBelowZero` sumOf [retirementCredit, exemptionCredit, seniorCredit, roundE priorJointCredits])
+  let jointCreditRate =
         ifPos (magi .-. l8 .-. dollars 75000) (rate 0.05) $
           ifPos (magi .-. l8 .-. dollars 50000) (rate 0.10) $
             ifPos (magi .-. l8 .-. dollars 25000) (rate 0.15) (rate 0.20)
@@ -133,6 +170,11 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
     keyOutput "L13" "joint_filing_credit" "Joint filing credit" $
       byStatusE $
         byStatus (dollars 0) eligibleJointCredit (dollars 0) (dollars 0) (dollars 0)
+
+  -- Schedule of Credits line 13: the Ohio earned income credit, 30% of the
+  -- federal credit, nonrefundable (booklet p. 30, R.C. 5747.71).
+  federalEitc <- interior "FederalEitc" "federal_eitc" (roundE (importForm usScheduleEicEitc))
+  earnedIncomeCredit <- interior "EarnedIncomeCredit" "earned_income_credit" (roundE (federalEitc .*. rate 0.30))
 
   -- Line 14: Lump sum retirement credit (from Schedule of Credits)
   l14 <- rawFact DollarsUnit "L14" "lump_sum_retirement_credit" "Lump sum retirement credit"
@@ -158,7 +200,7 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   -- Line 21: Total credits
   l21 <-
     interior "L21" "total_credits" $
-      sumOf [exemptionCredit, seniorCredit, roundE priorJointCredits, l13, roundE l14, roundE l15, roundE l16, roundE l17, roundE l18, roundE l19, roundE l20]
+      sumOf [retirementCredit, exemptionCredit, seniorCredit, roundE priorJointCredits, l13, earnedIncomeCredit, roundE l14, roundE l15, roundE l16, roundE l17, roundE l18, roundE l19, roundE l20]
 
   -- Line 22: Tax after credits
   l22 <-
@@ -211,6 +253,17 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
   _ <-
     keyOutput "L9BracketRate" "oh_bracket_rate" "Rate-schedule bracket at taxable income" $
       dollars 1 .*. bracketRateAt ohioBracketsTable2024 l9
+
+  -- Indicator lines for the reported assumptions.
+  let eitcLimit = byStatusE (byStatus (dollars 59899) (dollars 66819) (dollars 59899) (dollars 59899) (dollars 59899))
+      headOfHousehold = byStatusE (byStatus (dollars 0) (dollars 0) (dollars 0) (dollars 1) (dollars 0))
+      afterJoint = jointCreditBase `subtractNotBelowZero` l13
+  _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (importForm us1040L2b .+. importForm us1040L3b) (ifPos l22 (dollars 1) (dollars 0)) (dollars 0))
+  _ <- interior "ReportEicUndetermined" "report_eic_undetermined" (ifPos (asDollars dependents .+. headOfHousehold) (ifGte l1 eitcLimit (dollars 0) (ifPos afterJoint (dollars 1) (dollars 0))) (dollars 0))
+  _ <- interior "ReportRetirementIncome" "report_retirement_income" (ifTrue (present "RetirementIncome") (dollars 0) (ifPos anyoneAged (ifNeg (magi .-. l8 .-. dollars 100000) (ifPos jointCreditBase (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)))
+  reportedWhenLine "oh.schedule_of_adjustments.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False usObligationText
+  reportedWhenLine "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined" "eitc_eligible" "ReportEicUndetermined" True eicUndeterminedText
+  reportedWhenLine "oh.schedule_of_credits.retirement_income_credit.not_claimed" "state_facts.OH.retirement_income" "ReportRetirementIncome" False retirementIncomeAbsentText
 
   publicOutput "state_adjusted_gross_income" "L4"
   publicOutput "state_taxable_income" "L5"

@@ -1,14 +1,20 @@
 ## [Unreleased]
 
-### Changed (Indiana on the graph)
+### Changed (Indiana on the graph: county tax, now required)
 
-- Indiana 2024–2025 graph returns compute county tax (Form IT-40 line 9,
-  Schedule CT-40) from `state_facts.IN(county_code=...)`, the county where the
-  filer lived on January 1 by its code on the CT-40 chart (Marion is 49; 0 for
-  outside Indiana), and `state_total_tax` is now line 8 plus line 9. Without
-  the code line 9 is 0 as before and the result reports
-  `in.ct40.county_tax_not_included`; a code over 92 is refused. Line 3 of
-  CT-40 is computed exactly at half-dollar ties.
+- **Every Indiana 2024–2025 graph return now requires
+  `state_facts.IN(county_code=...)`** and includes county tax (Form IT-40 line
+  9, Schedule CT-40) in `state_total_tax`, which is now line 8 plus line 9
+  (the maintainer's decision, 2026-12-18). The code is the county where the
+  primary filer lived on January 1, by its number on the CT-40 chart (Allen
+  2, Lake 45, Marion 49; docs/states/IN.md lists all 92); 0 means the filer
+  lived outside Indiana that day and gives no county tax. Before, Indiana
+  results left county tax out. Example, 2025, Single, `w2_income=60_000`:
+  before, `evaluate_return(year=2025, state="IN", w2_income=60_000,
+  backend="graph")` gave `state_total_tax` 1,770; that call is now refused,
+  and `evaluate_return(..., state_facts=IN(county_code=49))` gives 2,962
+  (1,770 state plus 1,192 Marion County tax). A code over 92 is refused.
+  CT-40 line 3 is computed exactly at half-dollar ties.
 - Indiana returns with nonzero `schedule_1_income` now require
   `state_facts.IN(taxable_other_income=...)`, and with nonzero
   `tax_exempt_interest` require `state_facts.IN(taxable_exempt_interest=...)`
@@ -27,6 +33,32 @@
   now carry only the add-backs and deductions the facts above do not, and the
   raw `in_it40_L9_county_tax` input is replaced by the computed line.
   docs/states/IN.md describes every Indiana result, fact, assumption and gap.
+
+### Changed (Ohio: no surprises)
+
+- Ohio 2024–2025 graph returns read `schedule_1_income` and
+  `tax_exempt_interest` with the shared facts
+  `state_facts.OH(taxable_other_income=...)` and `taxable_exempt_interest=...`,
+  each required when its federal amount is nonzero (0 allowed). Ohio deducts
+  state and local tax refunds, Social Security and railroad benefits
+  (Schedule of Adjustments lines 15 to 17) and adds interest on other states'
+  bonds (line 1). Such returns used to keep all of `schedule_1_income` and add
+  no bond interest, silently.
+- `state_total_tax` for Ohio now subtracts the Ohio earned income credit,
+  30% of the federal credit (Schedule of Credits line 13), and the retirement
+  income credit from the new optional `state_facts.OH(retirement_income=...)`
+  (line 2, Table 2, up to $200). An undetermined federal credit counts as 0
+  and is reported as
+  `oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined`;
+  derivatives and solves of Ohio tax now need `eitc_eligible`, as for
+  Virginia.
+- Ohio returns report `oh.schedule_of_adjustments.us_obligation_interest_taxed`
+  and `oh.schedule_of_credits.retirement_income_credit.not_claimed` where they
+  can change the tax. OTS Ohio returns report what OTS leaves out
+  (`oh.ots.*`: the Schedule 1 deductions, business income deduction, joint
+  filing, senior citizen and earned income credits).
+- docs/states/OH.md says what `state_total_tax` leaves out: school district
+  (SD 100) and city income taxes, which are separate returns.
 
 ### Added (California income adjustments)
 

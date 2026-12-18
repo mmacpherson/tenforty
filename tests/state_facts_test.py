@@ -471,13 +471,18 @@ def test_contract_errors_ignore_on_error(on_error):
 
 @requires_graph
 def test_derivatives_require_the_fact_and_hold_it_fixed():
-    """marginal_rate refuses OH MFJ without the fact and accepts it with one."""
+    """marginal_rate refuses OH MFJ without the fact and accepts it with one.
+
+    eitc_eligible=False settles the Ohio earned income credit, which a
+    derivative never takes as 0 while undetermined.
+    """
     with pytest.raises(UnsupportedInputError, match=OH_FIELD):
         tenforty.marginal_rate(
             year=2024,
             state="OH",
             filing_status="Married/Joint",
             w2_income=90_000,
+            eitc_eligible=False,
             allow_unvalidated=True,
         )
     rate = tenforty.marginal_rate(
@@ -485,6 +490,7 @@ def test_derivatives_require_the_fact_and_hold_it_fixed():
         state="OH",
         filing_status="Married/Joint",
         w2_income=90_000,
+        eitc_eligible=False,
         state_facts=OH(spouses_both_have_qualifying_income=True),
         allow_unvalidated=True,
     )
@@ -645,12 +651,13 @@ def test_ma_ots_reports_rent_even_when_graph_would_take_it():
 
 @pytest.mark.requires_ots
 def test_federal_and_other_states_report_nothing():
-    """No records outside the inventory's scope; never an OH record.
+    """No records outside the inventory's scope.
 
     California reports its wage and renter's-credit readings on OTS too
-    (tests/ca_540_graph_test.py), so it is no longer a silent state.
+    (tests/ca_540_graph_test.py), so it is no longer a silent state. Ohio
+    reports the joint filing credit OTS leaves out (tests/oh_no_surprises_test.py).
     """
-    for state in (None, "OH", "VA"):
+    for state in (None, "VA"):
         result = evaluate_return(
             year=2024,
             state=state,
@@ -746,8 +753,15 @@ def test_batch_schema_appends_the_metadata_columns():
 
 def test_available_describes_the_oh_fact():
     """Static discovery: requiredness, capability, no convention."""
-    other, descriptor = state_facts.available("OH", 2024)
-    assert other.name == "other_business_income"
+    descriptors = {fact.name: fact for fact in state_facts.available("OH", 2024)}
+    assert set(descriptors) == {
+        "other_business_income",
+        OH_FIELD,
+        "retirement_income",
+        "taxable_exempt_interest",
+        "taxable_other_income",
+    }
+    descriptor = descriptors[OH_FIELD]
     assert descriptor.name == OH_FIELD
     assert descriptor.input_path == f"state_facts.OH.{OH_FIELD}"
     assert descriptor.value_type == "boolean"
