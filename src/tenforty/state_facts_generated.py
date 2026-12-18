@@ -27,8 +27,13 @@ class CA(StateFacts):
 class IN(StateFacts):
     """Facts for IN returns."""
 
+    taxable_exempt_interest: float | None = None
+    rent_paid: float | None = None
+    property_tax_paid: float | None = None
+    taxable_other_income: float | None = None
     additional_exemption_children: int | None = None
     first_time_additional_exemption_children: int | None = None
+    county_code: int | None = None
 
 
 class MA(StateFacts):

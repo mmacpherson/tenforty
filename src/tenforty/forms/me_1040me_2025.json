@@ -37,11 +37,6 @@
         },
         {
             "form": "us_1040",
-            "line": "L27",
-            "year": 2025
-        },
-        {
-            "form": "us_1040",
             "line": "L1z",
             "year": 2025
         }
@@ -3720,7 +3715,7 @@
             "id": 366,
             "op": {
                 "form": "us_1040",
-                "line": "L27",
+                "line": "L1z",
                 "type": "import",
                 "year": 2025
             }
@@ -3728,11 +3723,8 @@
         "367": {
             "id": 367,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
+                "fact": 5,
+                "type": "present"
             }
         },
         "368": {
@@ -3747,12 +3739,12 @@
         },
         "369": {
             "id": 369,
-            "name": "ReportEarnedIncomeCredit",
             "op": {
-                "cond": 366,
-                "otherwise": 368,
-                "then": 367,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
             }
         },
         "37": {
@@ -3774,65 +3766,29 @@
         "370": {
             "id": 370,
             "op": {
-                "form": "us_1040",
-                "line": "L1z",
-                "type": "import",
-                "year": 2025
+                "cond": 367,
+                "otherwise": 369,
+                "then": 368,
+                "type": "if_positive"
             }
         },
         "371": {
             "id": 371,
             "op": {
-                "fact": 5,
-                "type": "present"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "372": {
             "id": 372,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "373": {
-            "id": 373,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "374": {
-            "id": 374,
-            "op": {
-                "cond": 371,
-                "otherwise": 373,
-                "then": 372,
-                "type": "if_positive"
-            }
-        },
-        "375": {
-            "id": 375,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "376": {
-            "id": 376,
             "name": "ReportMainePers",
             "op": {
-                "cond": 370,
-                "otherwise": 375,
-                "then": 374,
+                "cond": 366,
+                "otherwise": 371,
+                "then": 370,
                 "type": "if_positive"
             }
         },

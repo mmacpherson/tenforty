@@ -1,0 +1,202 @@
+"""Schedule CT-40 county income tax rates, 2024 and 2025 (published table rows).
+
+Transcribed from the "Indiana County Income Tax Rates and County Codes" chart on the
+back of Schedule CT-40: 2024 https://forms.in.gov/Download.aspx?id=16337 (SHA-256
+5398bd554dd786d64395e9365f8dda599002392f2edb03e9ff443dddcd6f82a0) and 2025
+https://forms.in.gov/Download.aspx?id=16902 (SHA-256
+06a3ba4746ea8d966271d42492f87f2193bfa514ed9ba5b7e5801638d2c830b2), retrieved
+2026-12-18. Keys are the two-digit county codes; values are the printed rates.
+"""
+
+from fractions import Fraction
+
+COUNTY_RATES: dict[int, dict[int, Fraction]] = {
+    2024: {
+        1: Fraction("0.016"),  # Adams
+        2: Fraction("0.0159"),  # Allen
+        3: Fraction("0.0175"),  # Bartholomew
+        4: Fraction("0.0179"),  # Benton
+        5: Fraction("0.025"),  # Blackford
+        6: Fraction("0.017"),  # Boone
+        7: Fraction("0.025234"),  # Brown
+        8: Fraction("0.022733"),  # Carroll
+        9: Fraction("0.0295"),  # Cass
+        10: Fraction("0.02"),  # Clark
+        11: Fraction("0.0235"),  # Clay
+        12: Fraction("0.0265"),  # Clinton
+        13: Fraction("0.0165"),  # Crawford
+        14: Fraction("0.015"),  # Daviess
+        15: Fraction("0.014"),  # Dearborn
+        16: Fraction("0.024875"),  # Decatur
+        17: Fraction("0.0213"),  # DeKalb
+        18: Fraction("0.015"),  # Delaware
+        19: Fraction("0.012"),  # Dubois
+        20: Fraction("0.02"),  # Elkhart
+        21: Fraction("0.026325"),  # Fayette
+        22: Fraction("0.0139"),  # Floyd
+        23: Fraction("0.021"),  # Fountain
+        24: Fraction("0.017"),  # Franklin
+        25: Fraction("0.0273"),  # Fulton
+        26: Fraction("0.009"),  # Gibson
+        27: Fraction("0.0255"),  # Grant
+        28: Fraction("0.0215"),  # Greene
+        29: Fraction("0.011"),  # Hamilton
+        30: Fraction("0.0194"),  # Hancock
+        31: Fraction("0.01"),  # Harrison
+        32: Fraction("0.017"),  # Hendricks
+        33: Fraction("0.01855"),  # Henry
+        34: Fraction("0.0195"),  # Howard
+        35: Fraction("0.0195"),  # Huntington
+        36: Fraction("0.021"),  # Jackson
+        37: Fraction("0.02864"),  # Jasper
+        38: Fraction("0.0245"),  # Jay
+        39: Fraction("0.0103"),  # Jefferson
+        40: Fraction("0.025"),  # Jennings
+        41: Fraction("0.014"),  # Johnson
+        42: Fraction("0.017"),  # Knox
+        43: Fraction("0.01"),  # Kosciusko
+        44: Fraction("0.0165"),  # LaGrange
+        45: Fraction("0.015"),  # Lake
+        46: Fraction("0.0145"),  # LaPorte
+        47: Fraction("0.0175"),  # Lawrence
+        48: Fraction("0.0225"),  # Madison
+        49: Fraction("0.0202"),  # Marion
+        50: Fraction("0.0125"),  # Marshall
+        51: Fraction("0.025"),  # Martin
+        52: Fraction("0.0254"),  # Miami
+        53: Fraction("0.02035"),  # Monroe
+        54: Fraction("0.0265"),  # Montgomery
+        55: Fraction("0.0272"),  # Morgan
+        56: Fraction("0.01"),  # Newton
+        57: Fraction("0.0175"),  # Noble
+        58: Fraction("0.02"),  # Ohio
+        59: Fraction("0.0175"),  # Orange
+        60: Fraction("0.025"),  # Owen
+        61: Fraction("0.0265"),  # Parke
+        62: Fraction("0.014"),  # Perry
+        63: Fraction("0.012"),  # Pike
+        64: Fraction("0.005"),  # Porter
+        65: Fraction("0.0145"),  # Posey
+        66: Fraction("0.0285"),  # Pulaski
+        67: Fraction("0.023"),  # Putnam
+        68: Fraction("0.03"),  # Randolph
+        69: Fraction("0.0238"),  # Ripley
+        70: Fraction("0.021"),  # Rush
+        71: Fraction("0.0175"),  # St. joseph
+        72: Fraction("0.0216"),  # Scott
+        73: Fraction("0.016"),  # Shelby
+        74: Fraction("0.008"),  # Spencer
+        75: Fraction("0.0171"),  # Starke
+        76: Fraction("0.0199"),  # Steuben
+        77: Fraction("0.017"),  # Sullivan
+        78: Fraction("0.0125"),  # Switzerland
+        79: Fraction("0.0128"),  # Tippecanoe
+        80: Fraction("0.026"),  # Tipton
+        81: Fraction("0.02"),  # Union
+        82: Fraction("0.0125"),  # Vanderburgh
+        83: Fraction("0.015"),  # Vermillion
+        84: Fraction("0.02"),  # Vigo
+        85: Fraction("0.029"),  # Wabash
+        86: Fraction("0.0212"),  # Warren
+        87: Fraction("0.01"),  # Warrick
+        88: Fraction("0.02"),  # Washington
+        89: Fraction("0.0125"),  # Wayne
+        90: Fraction("0.021"),  # Wells
+        91: Fraction("0.0232"),  # White
+        92: Fraction("0.016829"),  # Whitley
+    },
+    2025: {
+        1: Fraction("0.016"),  # Adams
+        2: Fraction("0.0159"),  # Allen
+        3: Fraction("0.0175"),  # Bartholomew
+        4: Fraction("0.0179"),  # Benton
+        5: Fraction("0.025"),  # Blackford
+        6: Fraction("0.017"),  # Boone
+        7: Fraction("0.025234"),  # Brown
+        8: Fraction("0.022733"),  # Carroll
+        9: Fraction("0.0295"),  # Cass
+        10: Fraction("0.02"),  # Clark
+        11: Fraction("0.0235"),  # Clay
+        12: Fraction("0.0265"),  # Clinton
+        13: Fraction("0.0165"),  # Crawford
+        14: Fraction("0.015"),  # Daviess
+        15: Fraction("0.014"),  # Dearborn
+        16: Fraction("0.0245"),  # Decatur
+        17: Fraction("0.0213"),  # DeKalb
+        18: Fraction("0.015"),  # Delaware
+        19: Fraction("0.012"),  # Dubois
+        20: Fraction("0.02"),  # Elkhart
+        21: Fraction("0.0282"),  # Fayette
+        22: Fraction("0.0189"),  # Floyd
+        23: Fraction("0.021"),  # Fountain
+        24: Fraction("0.017"),  # Franklin
+        25: Fraction("0.0288"),  # Fulton
+        26: Fraction("0.013"),  # Gibson
+        27: Fraction("0.0255"),  # Grant
+        28: Fraction("0.0215"),  # Greene
+        29: Fraction("0.011"),  # Hamilton
+        30: Fraction("0.0194"),  # Hancock
+        31: Fraction("0.01"),  # Harrison
+        32: Fraction("0.017"),  # Hendricks
+        33: Fraction("0.0202"),  # Henry
+        34: Fraction("0.0195"),  # Howard
+        35: Fraction("0.0195"),  # Huntington
+        36: Fraction("0.021"),  # Jackson
+        37: Fraction("0.02864"),  # Jasper
+        38: Fraction("0.025"),  # Jay
+        39: Fraction("0.0103"),  # Jefferson
+        40: Fraction("0.025"),  # Jennings
+        41: Fraction("0.014"),  # Johnson
+        42: Fraction("0.017"),  # Knox
+        43: Fraction("0.01"),  # Kosciusko
+        44: Fraction("0.0165"),  # LaGrange
+        45: Fraction("0.015"),  # Lake
+        46: Fraction("0.0145"),  # LaPorte
+        47: Fraction("0.0175"),  # Lawrence
+        48: Fraction("0.0225"),  # Madison
+        49: Fraction("0.0202"),  # Marion
+        50: Fraction("0.0125"),  # Marshall
+        51: Fraction("0.025"),  # Martin
+        52: Fraction("0.0254"),  # Miami
+        53: Fraction("0.0214"),  # Monroe
+        54: Fraction("0.0265"),  # Montgomery
+        55: Fraction("0.0272"),  # Morgan
+        56: Fraction("0.01"),  # Newton
+        57: Fraction("0.0175"),  # Noble
+        58: Fraction("0.02"),  # Ohio
+        59: Fraction("0.0175"),  # Orange
+        60: Fraction("0.025"),  # Owen
+        61: Fraction("0.0265"),  # Parke
+        62: Fraction("0.014"),  # Perry
+        63: Fraction("0.012"),  # Pike
+        64: Fraction("0.005"),  # Porter
+        65: Fraction("0.0145"),  # Posey
+        66: Fraction("0.0285"),  # Pulaski
+        67: Fraction("0.023"),  # Putnam
+        68: Fraction("0.03"),  # Randolph
+        69: Fraction("0.0238"),  # Ripley
+        70: Fraction("0.0215"),  # Rush
+        71: Fraction("0.0175"),  # St. joseph
+        72: Fraction("0.0216"),  # Scott
+        73: Fraction("0.016"),  # Shelby
+        74: Fraction("0.008"),  # Spencer
+        75: Fraction("0.0171"),  # Starke
+        76: Fraction("0.0199"),  # Steuben
+        77: Fraction("0.017"),  # Sullivan
+        78: Fraction("0.0145"),  # Switzerland
+        79: Fraction("0.0128"),  # Tippecanoe
+        80: Fraction("0.026"),  # Tipton
+        81: Fraction("0.02"),  # Union
+        82: Fraction("0.0125"),  # Vanderburgh
+        83: Fraction("0.015"),  # Vermillion
+        84: Fraction("0.02"),  # Vigo
+        85: Fraction("0.029"),  # Wabash
+        86: Fraction("0.0212"),  # Warren
+        87: Fraction("0.01"),  # Warrick
+        88: Fraction("0.02"),  # Washington
+        89: Fraction("0.0125"),  # Wayne
+        90: Fraction("0.021"),  # Wells
+        91: Fraction("0.0232"),  # White
+        92: Fraction("0.016829"),  # Whitley
+    },
+}
