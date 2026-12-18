@@ -21,15 +21,23 @@ def _evaluate(state, **inputs):
 @pytest.mark.parametrize(
     ("state", "backend"),
     [
-        ("OR", "graph"),
-        ("OR", "auto"),
+        ("WI", "graph"),
+        pytest.param("OR", "ots", marks=pytest.mark.requires_ots),
         pytest.param("CA", "ots", marks=pytest.mark.requires_ots),
     ],
 )
 def test_reported_without_changing_any_figure(state, backend):
-    """Both engines report it, and compute what they computed without it."""
-    without = _evaluate(state, backend=backend)
-    with_interest = _evaluate(state, backend=backend, tax_exempt_interest=5_000)
+    """Both engines report it, and compute what they computed without it.
+
+    Oregon graph returns, which these cases used until 2026-12-18, now require
+    state_facts.OR.taxable_exempt_interest (see the test below); Wisconsin is
+    a graph state without the fact yet.
+    """
+    unvalidated = {"allow_unvalidated": True} if backend == "graph" else {}
+    without = _evaluate(state, backend=backend, **unvalidated)
+    with_interest = _evaluate(
+        state, backend=backend, tax_exempt_interest=5_000, **unvalidated
+    )
     assert RECORD not in _ids(without)
     assert _ids(with_interest).count(RECORD) == 1
     assert with_interest.total_tax == without.total_tax
@@ -47,15 +55,30 @@ def test_nothing_to_report(state, interest):
     assert RECORD not in _ids(result)
 
 
+@pytest.mark.parametrize("backend", ["graph", "auto"])
+def test_oregon_graph_requires_its_addition_instead(backend):
+    """Oregon taxes other states' bond interest (Schedule OR-ASC code 158)."""
+    with pytest.raises(tenforty.UnsupportedInputError, match="taxable_exempt_interest"):
+        _evaluate("OR", backend=backend, tax_exempt_interest=5_000)
+    supplied = _evaluate(
+        "OR",
+        backend=backend,
+        tax_exempt_interest=5_000,
+        state_facts=state_facts.OR(taxable_exempt_interest=0),
+    )
+    assert RECORD not in _ids(supplied)
+
+
 def test_batch_reports_by_row():
     """Each batch row carries its own record."""
     frame = tenforty.evaluate_returns(
         year=2025,
-        state=["OR", "TX", "OR"],
+        state=["WI", "TX", "WI"],
         w2_income=[60_000.0] * 3,
         tax_exempt_interest=[5_000.0, 5_000.0, 0.0],
         backend="graph",
         mode="zip",
+        allow_unvalidated=True,
     )
     reported = [
         any(RECORD in record for record in row)
