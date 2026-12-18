@@ -265,11 +265,16 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.AZ: StateGraphConfig(
-        # AZ Form 140 imports federal AGI and applies state-specific adjustments.
-        # Exemptions are accepted as total dollar inputs (num_dependents cannot map
-        # to dollar amounts due to natural_to_node limitation).
+        # Form 140 imports federal AGI (and, for 2025, Schedule 1-A). The spec
+        # computes the age exemption, the dependent tax credit (box 10a is the
+        # CTC qualifying-child count) and the family income tax credit.
+        # Itemized deductions and the post-2011 long-term gain are prepared
+        # state facts. The blind and other exemptions have no natural input.
         natural_to_node={
-            "itemized_deductions": "az_140_L43_itemized",
+            "num_dependents": "az_140_Dependents",
+            "schedule_8812_qualifying_children": "az_140_Under17",
+            "filer_65_or_older": "az_140_Filer65",
+            "spouse_65_or_older": "az_140_Spouse65",
         },
         outputs={
             "state_adjusted_gross_income": "L42_az_agi",

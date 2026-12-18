@@ -25,7 +25,12 @@ ON_ERROR_POLICIES = ("raise", "warn", "ignore")
 OUT_OF_SCOPE_2024, _ = out_of_scope_ots_state(2024)
 OUT_OF_SCOPE_2025, OUT_OF_SCOPE_2025_REASON = out_of_scope_ots_state(2025)
 
-pytestmark = pytest.mark.requires_graph
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = [
+    pytest.mark.requires_graph,
+    pytest.mark.usefixtures("held_out_ots_witness"),
+]
 
 
 def _expected_engine(backend: str, year: int) -> str | None:

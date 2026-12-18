@@ -21,6 +21,10 @@ from tenforty.models import OTSState, TaxReturnInput
 from .fixtures.helpers import out_of_scope_ots_state
 
 UNVALIDATED_STATE, UNVALIDATED_REASON = out_of_scope_ots_state(2025)
+
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = pytest.mark.usefixtures("held_out_ots_witness")
 UNVALIDATED_WITNESS = {
     "year": 2025,
     "state": UNVALIDATED_STATE,

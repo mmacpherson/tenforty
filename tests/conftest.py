@@ -223,6 +223,18 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 @pytest.fixture
+def held_out_ots_witness(monkeypatch):
+    """Hold the out-of-scope OTS witness state out of graph scope.
+
+    Every OTS-served 2024-2025 state is in graph scope, so tests of routing an
+    out-of-scope OTS state hold one out (tests/fixtures/helpers.py).
+    """
+    from .fixtures.helpers import hold_out_ots_witness
+
+    hold_out_ots_witness(monkeypatch)
+
+
+@pytest.fixture
 def graph_only_install(monkeypatch):
     """Make this install behave as a graph-only one: no OTS extension.
 

@@ -172,6 +172,7 @@ def test_no_income_tax_states_levy_no_state_tax(state, year, w2_income, filing_s
     assert result.state_total_tax == 0.0
 
 
+@pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_auto_routes_by_scope(year):
     """In scope goes to graph; out of scope to OTS where OTS has the state."""
@@ -223,6 +224,7 @@ def test_auto_refusal_cites_the_defect_bead():
         routing.select_backend("auto", 2024, "MT")
 
 
+@pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_explicit_graph_needs_the_opt_in_out_of_scope(year):
     """backend='graph' refuses an out-of-scope state unless the caller opts in."""

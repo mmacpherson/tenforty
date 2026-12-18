@@ -69,14 +69,6 @@ LINES_45_49_52: dict[int, tuple[tuple[int, int, int], ...]] = {
 
 # Scenario 7, 2024: single, age 67, wages 50,000; line 38 is 1 x 2,100.
 SENIOR_2024 = (33_300, 833)
-AGE_65_EXEMPTION = 2_100
-
-# Line 46: "Multiply line 45 by 2.5% (.025)"; no tax table since 2023.
-RATE = 0.025
-
-ROUNDING = "tenforty-b72.42"
-DEPENDENT_CREDIT = "tenforty-b72.61"
-AGE_EXEMPTION = "tenforty-b72.60"
 
 CASES: list[OfficialCase] = [
     case("AZ", year, label, status, (taxable_income, tax), **inputs)
@@ -116,60 +108,148 @@ UNPINNED: list[UnpinnedCase] = [
 ]
 
 
-def _cents_margin(taxable_income: float) -> float:
-    """Half a dollar where line 46 has cents that the form rounds away (p. 4)."""
-    line_46 = taxable_income * RATE
-    return 0.5 if abs(line_46 - round(line_46)) > 1e-6 else 0.0
+SENIOR_AND_GAINS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/az-2025-senior-gains.md",
+    "DeepSeek-V4.1-Flash-1017 and GLM-5.3-Flash separately, 2026-12-16, official "
+    "Arizona and IRS documents only, no software output; recomputed by the "
+    "conductor. The gain cases rest on the DeepSeek derivation alone",
+)
 
 
-def _tax_defect(
-    bead: str, overstatement: float, margin: float, reason: str
-) -> dict[str, GraphDefect]:
-    return {
-        "state_total_tax": GraphDefect(
-            bead,
-            "state_total_tax",
-            overstatement - margin,
-            overstatement + margin,
-            reason,
-        )
-    }
+def _az(
+    year: int,
+    label: str,
+    status: str,
+    outcome: tuple[int, int],
+    **inputs: object,
+) -> OfficialCase:
+    return case(
+        "AZ", year, label, status, outcome, own_evidence=SENIOR_AND_GAINS, **inputs
+    )
 
 
-def _defects(taxable_income: int, credit: int) -> dict[str, GraphDefect]:
-    margin = _cents_margin(taxable_income)
-    if credit:
-        return _tax_defect(
-            DEPENDENT_CREDIT,
-            credit,
-            margin,
-            "line 49 dependent tax credit omitted; line 46 keeps cents",
-        )
-    if margin:
-        return _tax_defect(ROUNDING, 0.0, margin, "line 46 keeps cents")
-    return {}
-
-
-DEFECTS: dict[str, dict[str, GraphDefect]] = {
-    f"AZ-{year}-{label}": defects
-    for year, rows in LINES_45_49_52.items()
-    for (label, _, _), (taxable_income, credit, _) in zip(SCENARIOS, rows, strict=True)
-    if (defects := _defects(taxable_income, credit))
-}
-# Without line 38, line 45 is 2,100 high and unrounded line 46 is 2,100 x .025
-# = 52.50 above the record's unrounded line 46, which the form then rounds.
-DEFECTS["AZ-2024-s7"] = {
-    "state_taxable_income": GraphDefect(
-        AGE_EXEMPTION,
-        "state_taxable_income",
-        AGE_65_EXEMPTION,
-        AGE_65_EXEMPTION,
-        "line 38 age 65 or over exemption omitted",
+# Line 45 and line 52.
+CASES += [
+    _az(
+        2025, "senior-S1", "S", (36_150, 904), w2_income=60_000, filer_65_or_older=True
     ),
-    **_tax_defect(
-        AGE_EXEMPTION,
-        AGE_65_EXEMPTION * RATE,
-        0.5,
-        "line 38 age 65 or over exemption omitted; line 46 keeps cents",
+    _az(
+        2025,
+        "senior-S2",
+        "S",
+        (77_650, 1_941),
+        w2_income=100_000,
+        filer_65_or_older=True,
     ),
-}
+    _az(
+        2025,
+        "senior-S3",
+        "MFJ",
+        (124_700, 3_118),
+        w2_income=170_000,
+        filer_65_or_older=True,
+        spouse_65_or_older=True,
+    ),
+    _az(
+        2025,
+        "senior-S4",
+        "MFJ",
+        (50_400, 1_235),
+        w2_income=90_000,
+        filer_65_or_older=True,
+        num_dependents=1,
+        num_ctc_dependents=0,
+    ),
+    _az(
+        2025,
+        "senior-S5",
+        "MFS",
+        (42_150, 1_054),
+        w2_income=60_000,
+        filer_65_or_older=True,
+    ),
+    _az(
+        2025,
+        "senior-S6",
+        "HoH",
+        (48_575, 1_114),
+        w2_income=80_000,
+        filer_65_or_older=True,
+        num_dependents=1,
+    ),
+    _az(
+        2024,
+        "gain-G1",
+        "S",
+        (52_900, 1_323),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2025,
+        "gain-G1",
+        "S",
+        (51_750, 1_294),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2024,
+        "gain-G2",
+        "S",
+        (54_400, 1_360),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 4_000},
+    ),
+    _az(
+        2025,
+        "gain-G2",
+        "S",
+        (53_250, 1_331),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        state_facts={"post_2011_long_term_capital_gains": 4_000},
+    ),
+    _az(
+        2024,
+        "gain-G4",
+        "S",
+        (48_900, 1_223),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        short_term_capital_gains=-4_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2025,
+        "gain-G4",
+        "S",
+        (47_750, 1_194),
+        w2_income=60_000,
+        long_term_capital_gains=10_000,
+        short_term_capital_gains=-4_000,
+        state_facts={"post_2011_long_term_capital_gains": 10_000},
+    ),
+    _az(
+        2024,
+        "gain-G6",
+        "S",
+        (42_400, 1_060),
+        w2_income=60_000,
+        long_term_capital_gains=-5_000,
+    ),
+    _az(
+        2025,
+        "gain-G6",
+        "S",
+        (41_250, 1_031),
+        w2_income=60_000,
+        long_term_capital_gains=-5_000,
+    ),
+]
+
+DEFECTS: dict[str, dict[str, GraphDefect]] = {}

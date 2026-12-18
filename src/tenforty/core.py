@@ -1390,6 +1390,12 @@ def recorded_assumptions(
     records = list(
         _facts.recorded_assumptions(row, state_facts, inputs, tuple(reported_lines))
     )
+    az_gain = _facts.az_long_term_gain_assumption(row, state_facts, inputs)
+    if az_gain is not None:
+        records.append(az_gain)
+    az_us_interest = _facts.az_us_obligation_interest_assumption(row, inputs)
+    if az_us_interest is not None:
+        records.append(az_us_interest)
     pa_joint_classes = _facts.pa_joint_class_assumption(row, inputs)
     if pa_joint_classes is not None:
         records.append(pa_joint_classes)
