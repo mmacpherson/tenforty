@@ -197,6 +197,21 @@ spec n = do
             void $ stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""
             declare (RequiredWhen "amount" "unknown" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Prepared amount needed")
       lefts [toy] `shouldBe` [InvalidObligation "Invalid conditional fact requirement"]
+    it "accepts a line-conditional requirement only on a declared status and line" $ do
+      let toy statuses lid = form "xy_toy" 2025 $ do
+            amount <- stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(MarriedSeparate, ZeroIfAbsent)] False ""
+            _ <- interior "Needed" "needed" (ifGte (dollars 100) amount (dollars 1) (dollars 0))
+            declare (RequiredWhenLine "amount" "state.xy_amount" statuses lid "Prepared amount needed")
+      lefts [toy [MarriedSeparate] "Needed"] `shouldBe` []
+      lefts [toy [Single] "Needed"] `shouldBe` [InvalidObligation "Invalid line-conditional fact requirement"]
+      lefts [toy [MarriedSeparate] "Missing"] `shouldBe` [InvalidObligation "Invalid line-conditional fact requirement"]
+    it "accepts a fact presence line only when it is a raw Bool fact" $ do
+      let toy unit = form "xy_toy" 2025 $ do
+            void $ stateFact DollarsUnit "Amount" "amount" "Prepared amount" [(Single, ZeroIfAbsent)] False ""
+            void $ rawFactWithPolicies unit "Given" "given" [(Single, ZeroIfAbsent)] "Amount supplied"
+            declare (FactPresence "amount" "Given")
+      lefts [toy BoolUnit] `shouldBe` []
+      lefts [toy DollarsUnit] `shouldBe` [InvalidObligation "Invalid fact presence declaration"]
     it "rejects repeated state fact names" $ do
       let toy = form "xy_toy" 2025 $ do
             void $ stateFact DollarsUnit "First" "amount" "First fact" [(Single, Required)] True ""
@@ -1313,18 +1328,18 @@ spec n = do
             cgImports graph `shouldContain` [("ca_ftb_3514", "L18", caYear cty)]
           Left err -> expectationFailure $ show err
 
-    it "CA Schedule CA 2024 imports QBI deduction from Form 8995" $
+    it "CA Schedule CA 2024 does not import the QBI deduction: it is taken below federal AGI (tenforty-s48h.44)" $
       case caScheduleCA_2024 of
         Right frm -> do
           let graph = compileForm frm
-          cgImports graph `shouldContain` [("us_form_8995", "L16", 2024)]
+          cgImports graph `shouldNotContain` [("us_form_8995", "L16", 2024)]
         Left err -> expectationFailure $ show err
 
-    it "CA Schedule CA 2025 imports QBI deduction from Form 8995" $
+    it "CA Schedule CA 2025 does not import the QBI deduction: it is taken below federal AGI (tenforty-s48h.44)" $
       case caScheduleCA_2025 of
         Right frm -> do
           let graph = compileForm frm
-          cgImports graph `shouldContain` [("us_form_8995", "L16", 2025)]
+          cgImports graph `shouldNotContain` [("us_form_8995", "L16", 2025)]
         Left err -> expectationFailure $ show err
 
     it "CA FTB 3506 2024 imports CA AGI from CA 540" $

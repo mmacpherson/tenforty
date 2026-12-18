@@ -39,7 +39,6 @@ from ..models import (
     FederalItemized,
     InterpretedTaxReturn,
     OTSDeductionType,
-    OTSFilingStatus,
     OTSState,
     TaxReturnInput,
     UnsupportedInputError,
@@ -72,22 +71,6 @@ _OTS_ONLY_DERIVED_FIELDS = {
     "oh_exemption_count",
     *OTS_INPUT_CARRIERS.values(),
 }
-
-
-def _ohio_natural_joint_credit_values(
-    tax_input: TaxReturnInput, value: object
-) -> dict[str, float]:
-    """Encode the supplied eligibility fact in the raw income controls.
-
-    The spec uses these controls only to test each spouse's $500 threshold.
-    They are threshold witnesses, not an inferred or reported income split.
-    The credit's percentage, cap and MAGI limit remain computations in the spec.
-    """
-    qualifying_income = 500.0 if value else 0.0
-    return {
-        "oh_it1040_FilerQualifyingIncome": qualifying_income,
-        "oh_it1040_SpouseQualifyingIncome": qualifying_income,
-    }
 
 
 def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
@@ -145,6 +128,8 @@ FEDERAL_OUTPUT_NODES: dict[str, str] = {
 FEDERAL_BRACKET_RATE_NODE = "us_1040_L15BracketRate_ordinary_bracket_rate"
 USES_ITEMIZED_NODE = "us_1040_UsesItemized"
 FEDERAL_ITEMIZES = "federal_itemizes"
+REPORTED_LINES = "reported_lines"
+_LINE_PREFIX = "__reported_line__"
 """Internal batch column: whether each row's Form 1040 used Schedule A."""
 _FEDERAL_FIELD_TO_NODE = {field: node for node, field in FEDERAL_OUTPUT_NODES.items()}
 
@@ -260,6 +245,12 @@ def _form_for(state: OTSState | None, year: int) -> dict | None:
     return jurisdiction_form(year, state.value if state else None)
 
 
+def _line_conventions(state: OTSState | None, year: int) -> tuple[dict, ...]:
+    """Return the state form's line-conditional assumptions."""
+    form = _form_for(state, year)
+    return tuple(form.get("line_conventions", ())) if form else ()
+
+
 @lru_cache(maxsize=256)
 def _declared_rejection(state: OTSState | None, year: int, name: str) -> dict | None:
     form = _form_for(state, year)
@@ -337,9 +328,7 @@ def unsupported_inputs(
 FactLowering = Callable[[TaxReturnInput, object], dict[str, float]]
 
 
-FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {
-    ("OH", "spouses_both_have_qualifying_income"): _ohio_natural_joint_credit_values,
-}
+FACT_LOWERINGS: dict[tuple[str, str], FactLowering] = {}
 """How each state fact reaches the graph, keyed by (state, field name).
 
 A lowering receives the validated return and the supplied value (only when the
@@ -383,12 +372,20 @@ def _fact_node_values(tax_input: TaxReturnInput) -> dict[str, float]:
         node = fact["node"]
         require_writable_node(form, node, value, validate_discrete=True)
         values[node] = float(value)
+        if "presence_node" in fact:
+            values[fact["presence_node"]] = 1.0
     return values
 
 
 STATES_READING_FEDERAL_EIC = frozenset({OTSState.MO})
 """States whose graph return reads the federal earned income credit (Form 1040
 line 27). Their tax depends on it, so they need the facts that determine it."""
+
+STATES_REPORTING_UNDETERMINED_EIC = frozenset({OTSState.VA})
+"""States whose graph return reads the federal earned income credit only for an
+optional credit: an undetermined credit counts as 0 and the form reports that
+assumption where it can matter (Virginia Schedule ADJ lines 14-16b). Derivatives
+and solves still refuse an undetermined credit."""
 
 
 def _require_eic_facts(tax_input: TaxReturnInput) -> None:
@@ -478,14 +475,6 @@ def _require_supported_inputs_before_invariants(
             tax_input._state_facts,
         )
         _require_declared_state_contract(tax_input, row_index)
-        if (
-            tax_input.state == OTSState.NY
-            and tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
-        ):
-            raise UnsupportedReturnError(
-                "NY married filing separately returns need spouse AGI/dependents, "
-                "available only as raw graph inputs."
-            )
     by_return: dict[tuple[OTSState, int], list[tuple[str, object]]] = {}
     for state, year, name, value in unsupported_inputs(returns):
         by_return.setdefault((state, year), []).append((name, value))
@@ -504,11 +493,42 @@ def require_supported_inputs(
         _require_declared_invariants(tax_input)
 
 
+def _require_line_conditional_facts(tax_input: TaxReturnInput, form: dict) -> None:
+    """Refuse an absent state fact whose declared condition line is 1.
+
+    The condition is a computed line (the spouse's income can decide a credit
+    only when the filer's own income is low), so it is read from a runtime
+    holding the return's inputs.
+    """
+    status = tax_input.filing_status.value
+    pending = [
+        (fact, condition)
+        for fact in form["facts"]
+        for condition in fact.get("required_when", ())
+        if "line" in condition
+        and status in condition["statuses"]
+        and tax_input._state_facts.get(fact["field"]) is None
+    ]
+    if not pending:
+        return
+    evaluator, _ = _input_runtime(tax_input)
+    for fact, condition in pending:
+        if evaluator.eval(condition["line"]) >= 0.5:
+            path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
+            raise UnsupportedInputError(
+                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                code="required_fact",
+                identifier=path,
+                details={"criterion": condition["id"], "status": status},
+            )
+
+
 def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
     form = _form_for(tax_input.state, tax_input.year.value)
     if form is None:
         return
     _validate_declared_bound_facts(tax_input, form)
+    _require_line_conditional_facts(tax_input, form)
     status = tax_input.filing_status.value
     ids = [rule["id"] for rule in form["invariants"] if status in rule["statuses"]]
     if not ids:
@@ -933,6 +953,11 @@ class GraphBackend:
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
+        interpreted._reported_lines = tuple(
+            convention["id"]
+            for convention in _line_conventions(tax_input.state, tax_input.year.value)
+            if evaluator.eval(convention["node"]) >= 0.5
+        )
         return interpreted
 
     def evaluate_batch(
@@ -1067,6 +1092,11 @@ class GraphBackend:
             if state_form:
                 for key, line in state_output_lines(state, year).items():
                     output_pairs.append((_state_output_node(state_form, line), key))
+        conventions = _line_conventions(state, year)
+        for convention in conventions:
+            output_pairs.append(
+                (convention["node"], f"{_LINE_PREFIX}{convention['id']}")
+            )
 
         requested_nodes = list(dict.fromkeys(node for node, _ in output_pairs))
 
@@ -1118,6 +1148,14 @@ class GraphBackend:
         ]
         final_results[FEDERAL_ITEMIZES] = [
             value > 0 for value in final_results[FEDERAL_ITEMIZES]
+        ]
+        flags = {
+            convention["id"]: final_results.pop(f"{_LINE_PREFIX}{convention['id']}")
+            for convention in conventions
+        }
+        final_results[REPORTED_LINES] = [
+            tuple(ident for ident, column in flags.items() if column[row] >= 0.5)
+            for row in range(len(status_col))
         ]
 
         # Derived fields: the same definitions as the single path.

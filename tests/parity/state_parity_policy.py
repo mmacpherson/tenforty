@@ -28,6 +28,7 @@ Cases are W-2-only returns, so federal and state AGI both equal wages.
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
+from fractions import Fraction
 from typing import Literal
 
 from tests.taxcalc.taxcalc_policy import (
@@ -275,11 +276,9 @@ NY_RECAPTURE_AGI_FLOOR = 107_650.0
 NY_TAX_TABLE_CEILING = 65_000.0
 NY_TAX_TABLE_HALF_ROW = 25.0
 # The published schedule rounds its bracket base amounts to the dollar (e.g.
-# $600 against an exact $599.50); the graph sums the brackets exactly.
+# $600 against an exact $599.50), so a bound priced on the exact brackets
+# allows half a dollar for them.
 NY_SCHEDULE_BASE_ROUNDING = 0.5
-# Worksheet 7 (Single) and worksheet 1 (Married/Joint) recapture toward a flat
-# 6% and 5.5% of taxable income respectively.
-NY_FIRST_WORKSHEET_RATE = {"Single": 0.06, "Married/Joint": 0.055}
 
 
 def _ny_case(case: dict) -> bool:
@@ -337,38 +336,6 @@ def _ny24_ots_table_above_ceiling(case: dict) -> DeltaModel:
         return {}
     half_width = _ny_table_half_width(case)
     return {"state_total_tax": DeltaRange(-half_width, half_width)}
-
-
-def _ny24_tax_benefit_recapture(case: dict) -> DeltaModel:
-    """Graph omits the tax benefit recapture of the IT-201 worksheets.
-
-    Above $107,650 of NY AGI, line 39 comes from the tax computation
-    worksheets, which phase out the benefit of the lower brackets over $50,000
-    of AGI until all of taxable income bears a flat rate. OTS implements them
-    (ots_amalgamation.cpp:82518-82658, chosen at :82791); the graph spec applies
-    the brackets alone (NYIT201_2024.hs:76). The graph departs from the form
-    (tenforty-b72.4).
-
-    Bound: the recapture is never negative and never exceeds its fully
-    phased-in amount -- the flat rate on all of taxable income less the bracket
-    sum, the flat rate being the first worksheet's rate or the marginal rate,
-    whichever is higher. The graph is lower by that recapture, give or take the
-    schedule's rounded base amounts.
-    """
-    if not _ny_case(case) or case["w2"] <= NY_RECAPTURE_AGI_FLOOR:
-        return {}
-    status = case["status"]
-    taxable_income = _ny_taxable_income(case)
-    schedule = NY_2024_SCHEDULE[status]
-    flat_rate = max(
-        NY_FIRST_WORKSHEET_RATE[status], _marginal_rate(schedule, taxable_income)
-    )
-    full_recapture = flat_rate * taxable_income - _bracket_tax(schedule, taxable_income)
-    return {
-        "state_total_tax": DeltaRange(
-            -full_recapture - NY_SCHEDULE_BASE_ROUNDING, NY_SCHEDULE_BASE_ROUNDING
-        )
-    }
 
 
 # --- New Jersey Form NJ-1040 (2024, 2025) ------------------------------------
@@ -491,6 +458,33 @@ def _nj_ots_taxes_at_threshold(case: dict) -> DeltaModel:
     return {"state_total_tax": DeltaRange(-ots_tax - half_width, -ots_tax + half_width)}
 
 
+def _nj_ots_table_row_edge(case: dict) -> DeltaModel:
+    """OTS prices Tax Table income on a row's lower edge as the row below.
+
+    The NJ Tax Table rows are "At least" / "But less than" $50 bands, so
+    taxable income of exactly a positive multiple of $50 belongs to the row
+    that starts there. ``TaxRateFunction`` subtracts an epsilon before
+    choosing the row (ots_amalgamation.cpp, ``k = (income - 0.000001) / x``),
+    pricing the row below; upstream report 22.
+
+    Bound: the two rows' midpoints are $50 apart, each rounded to the dollar,
+    so graph-OTS is $50 at the marginal rate, give or take a dollar.
+    """
+    if not _nj_case(case) or _nj_no_tax_due(case):
+        return {}
+    taxable = _nj_ots_taxable_income(case)
+    if not (0 < taxable < NJ_TAX_TABLE_CEILING) or taxable % 50:
+        return {}
+    schedule = NJ_SCHEDULE[case["status"]]
+    row = 2 * NJ_TAX_TABLE_HALF_ROW
+    return {
+        "state_total_tax": DeltaRange(
+            _marginal_rate(schedule, taxable - NJ_TAX_TABLE_HALF_ROW) * row - 1.0,
+            _marginal_rate(schedule, taxable + NJ_TAX_TABLE_HALF_ROW) * row + 1.0,
+        )
+    }
+
+
 # --- Massachusetts Form 1 (2024) ---------------------------------------------
 # MA DOR 2024 Form 1 instructions, https://www.mass.gov/doc/2024-form-1-instructions/download
 # (page numbers read from the copy archived at
@@ -580,15 +574,72 @@ def ma_ots_table_departure(line_21: float) -> int:
     return ma_ots_table_tax(line_21) - ma_published_table_tax(line_21)
 
 
+MA_LIC_LIMIT = {"Single": 14_000, "Head_of_House": 25_200, "Married/Joint": 28_700}
+
+
+def _half_up(amount: Fraction) -> int:
+    return math.floor(amount + Fraction(1, 2))
+
+
+def ma_published_limited_income_credit(case: dict) -> int:
+    """Form 1 line 29 for a W-2-only return, from the published worksheet.
+
+    Line 29 instructions (2024 printed pp.13-14, 2025 printed pp.14-15): Single, HoH
+    and joint only, worksheet line 7 not more than $14,000 / $25,200 /
+    $28,700 (plus $1,750 per dependent; none here). Line 1 is worksheet line 7,
+    here the wages; line 2 the No Tax Status threshold; line 3 = 1 - 2; line 4
+    line 28; line 5 = 10% of line 3; the credit is line 4 - line 5, or 0.
+    Line 28 is the published table row for line 21 = wages - line 11 - line
+    2a, line 11 being 7.65% of wages capped at $2,000, whole dollars half up.
+    """
+    status = case["status"]
+    wages = Fraction(case["w2"]).limit_denominator()
+    threshold = MA_2024_NO_TAX_STATUS_AGI.get(status)
+    if threshold is None or wages <= threshold or wages > MA_LIC_LIMIT[status]:
+        return 0
+    line_11 = min(int(MA_LINE_11_CAP), _half_up(wages * Fraction(765, 10_000)))
+    line_21 = max(
+        0,
+        _half_up(wages) - line_11 - int(MA_2024_PERSONAL_EXEMPTION[status]),
+    )
+    line_28 = ma_published_table_tax(line_21)
+    line_5 = _half_up((wages - Fraction(threshold).limit_denominator()) / 10)
+    return max(0, line_28 - line_5)
+
+
+def _ma_ots_reports_before_lic(case: dict) -> DeltaModel:
+    """OTS reports line 28; graph reports line 28 less the Limited Income Credit.
+
+    Review decision, 2026-12-16: state_total_tax is what the family owes after
+    this kind of credit. OTS MA_1 takes line 29 as a user entry that the
+    tenforty OTS map does not fill, so OTS reports line 28 (tenforty-we49).
+    Bound: exactly the credit the published worksheet gives, computed on the
+    published table row; the table tolerance covers the line 28 difference.
+    """
+    if not _ma_case(case):
+        return {}
+    credit = ma_published_limited_income_credit(case)
+    if credit == 0:
+        return {}
+    return {"state_total_tax": DeltaRange(-credit, -credit)}
+
+
 def _ma_table_tolerance(case: dict) -> float:
     """Taxable income under $24,000 uses the Form 1 Tax Table ($50 rows).
 
-    OTS prices it as ``(int)(0.05 * (income + 25) + 0.5)``
-    (ots_amalgamation.cpp:80853): $25 above taxable income, then rounded.
+    The published table (2024 instructions PDF p.36, 2025 p.38) prints rows
+    "more than X but not more than X + 50" whose tax is 5% of the midpoint
+    X + 25, rounded to whole dollars, and the graph prices that row. OTS
+    prices ``(int)(0.05 * (income + 25) + 0.5)`` (ots_amalgamation.cpp:80853).
+    For an income t in the row, X < t <= X + 50, so (t + 25) - (X + 25) lies
+    in (0, 50]: before rounding the two prices differ by at most 5% x $50 =
+    $2.50. Each side then rounds to whole dollars, moving its price by at most
+    $0.50, which adds $1.00. The bound is the table's own geometry, not an
+    observed difference (MA-OTS-TABLE-INCOME-PLUS-25).
     """
     if _ma_no_tax_status(case) or _ma_taxable_income(case) >= MA_TAX_TABLE_CEILING:
         return 0.0
-    return MA_RATE * MA_TAX_TABLE_HALF_ROW + 0.5
+    return MA_RATE * MA_TAX_TABLE_ROW + 1.0
 
 
 # --- Virginia Form 760 (2024, 2025) ------------------------------------------
@@ -676,6 +727,35 @@ def _va_ots_tax_below_threshold(case: dict) -> DeltaModel:
     ots_tax = _va_schedule_tax(ots_taxable_income)
     if ots_tax == 0.0:
         return {}
+    return {"state_total_tax": DeltaRange.exact(-ots_tax)}
+
+
+VA_POVERTY_GUIDELINE_ONE = {2024: 15_060.0, 2025: 15_650.0}
+
+
+def _va_low_income_credit_representation(case: dict) -> DeltaModel:
+    """Model the graph's line 23 Credit for Low-Income Individuals, which OTS omits.
+
+    Schedule ADJ lines 10-13 (instructions p. 24, both years): $300 per
+    exemption when family VAGI is at or under the poverty guideline (one
+    exemption: $15,060 for 2024, $15,650 for 2025), nonrefundable against line
+    18. The graph's state_total_tax is line 18 less that credit; OTS reports
+    line 18. In this W-2-only sweep (no age boxes, no dependents, federal EIC
+    undetermined) only a Single filer between the $11,950 filing threshold and
+    the guideline qualifies, and $300 exceeds the tax there (at most $152), so
+    the graph owes $0.
+
+    Bound: the graph is lower by exactly OTS's rate-schedule tax.
+    """
+    if not (
+        _va_case(case)
+        and case["status"] == "Single"
+        and VA_FILING_THRESHOLD["Single"]
+        <= case["w2"]
+        <= VA_POVERTY_GUIDELINE_ONE[case["year"]]
+    ):
+        return {}
+    ots_tax = _va_schedule_tax(_va_income_after_deduction(case) - _va_exemptions(case))
     return {"state_total_tax": DeltaRange.exact(-ots_tax)}
 
 
@@ -844,6 +924,13 @@ def _or_table_tolerance(case: dict) -> float:
 
 SIGNATURES = [
     KnownParityDefect(
+        "MA-OTS-LIMITED-INCOME-CREDIT",
+        "representation",
+        "tenforty-we49",
+        _ma_ots_reports_before_lic,
+        {"state": "MA", "year": 2024, "status": "Single", "w2": 8_001},
+    ),
+    KnownParityDefect(
         "NC-OTS-NEGATIVE-TAX",
         "ots",
         "upstream report 6",
@@ -866,18 +953,19 @@ SIGNATURES = [
         {"state": "NY", "year": 2024, "status": "Single", "w2": 89_000},
     ),
     KnownParityDefect(
-        "NY-RECAPTURE",
-        "graph",
-        "tenforty-b72.4",
-        _ny24_tax_benefit_recapture,
-        {"state": "NY", "year": 2024, "status": "Single", "w2": 300_000},
-    ),
-    KnownParityDefect(
         "NJ-OTS-THRESHOLD-BOUNDARY",
         "ots",
         "upstream report 10",
         _nj_ots_taxes_at_threshold,
         {"state": "NJ", "year": 2024, "status": "Single", "w2": 10_000},
+    ),
+    KnownParityDefect(
+        "NJ-OTS-TABLE-ROW-EDGE",
+        "ots",
+        "upstream report 22",
+        _nj_ots_table_row_edge,
+        # Taxable income $49,000 is the lower edge of the 49,000/49,050 row.
+        {"state": "NJ", "year": 2024, "status": "Single", "w2": 50_000},
     ),
     KnownParityDefect(
         "VA-OTS-BELOW-THRESHOLD",
@@ -886,6 +974,13 @@ SIGNATURES = [
         _va_ots_tax_below_threshold,
         # Below the $23,900 joint threshold with positive taxable income.
         {"state": "VA", "year": 2024, "status": "Married/Joint", "w2": 20_000},
+    ),
+    KnownParityDefect(
+        "VA-LOW-INCOME-CREDIT-REPRESENTATION",
+        "representation",
+        "tenforty-h0va",
+        _va_low_income_credit_representation,
+        {"state": "VA", "year": 2024, "status": "Single", "w2": 15_000},
     ),
     KnownParityDefect(
         "VA-TI-REPRESENTATION",
@@ -966,9 +1061,11 @@ def parity_residuals(
 def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
     """Evaluate one W-2-only case on the OTS and graph backends."""
     from tenforty import evaluate_return
+    from tests.fixtures.required_facts import credit_neutral_facts
 
     results = []
     for backend in ("ots", "graph"):
+        facts = credit_neutral_facts(case["state"], case["status"])
         result = evaluate_return(
             year=case["year"],
             state=case["state"],
@@ -976,6 +1073,7 @@ def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
             w2_income=case["w2"],
             backend=backend,
             allow_unvalidated=True,
+            state_facts=facts if backend == "graph" else None,
         )
         results.append({quantity: getattr(result, quantity) for quantity in QUANTITIES})
     return results[0], results[1]

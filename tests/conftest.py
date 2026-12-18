@@ -28,6 +28,7 @@ _ALLOWED_GRAPH_LANE_SKIPS = {
     "Graph backend has no 2023 state form specs yet": "tests/parity/backend_parity_test.py",
     "Graph backend is available": "tests/unified_api_test.py",
     "builds the vendored OTS programs with a POSIX toolchain; tenforty never builds OTS on Windows": "tests/ots_patch_behavior_test.py",
+    "the scope job runs on Linux": "tests/ci_scope_test.py",
 }
 
 
@@ -219,6 +220,18 @@ def pytest_sessionfinish(session, exitstatus):
                 )
                 for skipped in _unexpected_skips:
                     reporter.write_line(f"--require-graph: unexpected skip: {skipped}")
+
+
+@pytest.fixture
+def held_out_ots_witness(monkeypatch):
+    """Hold the out-of-scope OTS witness state out of graph scope.
+
+    Every OTS-served 2024-2025 state is in graph scope, so tests of routing an
+    out-of-scope OTS state hold one out (tests/fixtures/helpers.py).
+    """
+    from .fixtures.helpers import hold_out_ots_witness
+
+    hold_out_ots_witness(monkeypatch)
 
 
 @pytest.fixture

@@ -261,6 +261,10 @@ ALTERNATIVE_READINGS: dict[str, tuple[str, frozenset[str]]] = {
             }
         ),
     ),
+    "NY": (
+        "worksheet money lines rounded or not (adjudication of the N cases)",
+        frozenset({"NY-2024-N7"}),
+    ),
     "RI": (
         "no whole-dollar rule on the Computation Worksheet",
         frozenset(
@@ -354,7 +358,7 @@ def _case(case_id: str) -> OfficialCase:
     return next(case for case in OFFICIAL_CASES if case.case_id == case_id)
 
 
-@pytest.mark.parametrize("case_id", ["CA-2025-s10", "CT-2025-S40", "ND-2024-S150"])
+@pytest.mark.parametrize("case_id", ["CO-2024-T1", "CT-2025-S40", "ND-2024-S150"])
 def test_an_exact_permitted_outcome_retires_a_stale_signature(case_id):
     """An exact match with any permitted outcome fails while a signature remains."""
     case = _case(case_id)

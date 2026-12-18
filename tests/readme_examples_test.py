@@ -153,10 +153,11 @@ def test_every_readme_block_runs_and_shows_its_output():
     assert checked >= 2
 
 
-# CA blocks 1, 2 and 5 and the mixed-year plot (4) route to unavailable OTS;
-# block 7 explicitly requests OTS. Bare federal plots 3 and 6 use auto on a
-# graph-only installation, so those must now compute and draw.
-README_OTS_BLOCKS = frozenset({1, 2, 4, 5, 7})
+# The mixed-year plot (4) routes its pre-2024 years to unavailable OTS; block 7
+# explicitly requests OTS. The 2025 CA blocks 1, 2 and 5 and the bare federal
+# plots 3 and 6 use auto on a graph-only installation, which sends them to
+# graph, so those must compute, draw and match the README.
+README_OTS_BLOCKS = frozenset({4, 7})
 
 
 @pytest.mark.requires_graph

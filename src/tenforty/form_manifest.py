@@ -15,17 +15,42 @@ MANIFEST_VERSION = 2
 GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
 _CONDITIONAL_FACT_CONCEPTS = {
+    "state.age_65.subtractions": {"filer-age-65", "spouse-age-65"},
+    "state.dependents.count": {"dependent-count"},
+    "state.oh.rental_business_income": {"rental-income"},
     "state.itemized_deductions.federal_expenses": {
         "itemized-deductions",
         "federal-itemized",
         "state-and-local-taxes",
     },
+    "ca.alternative_minimum_tax.incentive_stock_options": {
+        "incentive-stock-option-gain",
+    },
+    "state.schedule_1_income.federal_amount": {"other-schedule-1-income"},
+    "state.tax_exempt_interest.federal_amount": {"tax-exempt-interest"},
 }
+_LINE_CONDITIONAL_FACTS = frozenset({"state.spouse_eligibility_income"})
+
+
+def _validate_line_conventions(form: dict) -> None:
+    for convention in form.get("line_conventions", ()):
+        if (
+            set(convention)
+            != {"id", "input", "node", "eitc_undetermined_only", "message"}
+            or not all(
+                isinstance(convention[key], str) and convention[key].strip()
+                for key in ("id", "node", "message")
+            )
+            or not isinstance(convention["input"], str)
+            or type(convention["eitc_undetermined_only"]) is not bool
+        ):
+            raise ValueError("invalid line-conditional assumption")
 
 
 def _validate_conditional_facts(manifest: dict) -> None:
     concepts = {concept["id"] for concept in manifest["concepts"]}
     for form in manifest["forms"]:
+        _validate_line_conventions(form)
         for fact in form["facts"]:
             if "nonnegative_public_amount" in fact and (
                 type(fact["nonnegative_public_amount"]) is not bool
@@ -43,6 +68,18 @@ def _validate_conditional_facts(manifest: dict) -> None:
             ):
                 raise ValueError("conditional requirements must belong to a state fact")
             for condition in conditions:
+                if "line" in condition:
+                    if (
+                        condition["id"] not in _LINE_CONDITIONAL_FACTS
+                        or condition["concepts"] != []
+                        or condition["unless_standard"] is not False
+                        or not isinstance(condition["line"], str)
+                        or not condition["statuses"]
+                        or not isinstance(condition["description"], str)
+                        or not condition["description"].strip()
+                    ):
+                        raise ValueError("invalid line-conditional fact requirement")
+                    continue
                 if (
                     condition["id"] not in _CONDITIONAL_FACT_CONCEPTS
                     or not isinstance(condition["description"], str)

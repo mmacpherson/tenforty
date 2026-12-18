@@ -1,6 +1,10 @@
 """Check which changed paths escalate a pull request's CI coverage."""
 
+import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -124,17 +128,56 @@ def _scope_run():
     )
 
 
-def test_main_pushes_skip_macos_but_release_runs_keep_it():
-    """MacOS waits for dispatches, the schedule and release.yml."""
-    workflow, script = _scope_run()
-    (rule,) = re.findall(r"if \[ \"\$EVENT\" = pull_request \] \|\|[^\n]*", script)
-    assert '"$EVENT" = push' in rule
-    assert '"$REF" = refs/heads/main' in rule
-    assert "macos=false" in script.split(rule, 1)[1].split("fi", 1)[0]
-    excluded = {
-        row["os"]
-        for row in workflow["jobs"]["build-wheels"]["strategy"]["matrix"]["exclude"]
-    }
-    assert all("needs.scope.outputs.macos == 'false'" in os for os in excluded)
-    assert any("'macos-latest'" in os for os in excluded)
-    assert any("'macos-15-intel'" in os for os in excluded)
+def _choose_coverage(tmp_path, event, ref):
+    """Run the scope job's own script and read back the outputs it writes."""
+    _, script = _scope_run()
+    output = tmp_path / "github_output"
+    subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", script],
+        env={
+            "PATH": os.environ["PATH"],
+            "EVENT": event,
+            "REF": ref,
+            "GITHUB_OUTPUT": str(output),
+        },
+        check=True,
+        capture_output=True,
+    )
+    return dict(
+        line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines()
+    )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the scope job runs on Linux")
+@pytest.mark.parametrize(
+    ("event", "ref", "macos"),
+    [
+        ("push", "refs/heads/main", False),
+        ("push", "refs/tags/v2026.1", True),
+        ("schedule", "refs/heads/main", True),
+        ("workflow_dispatch", "refs/heads/main", True),
+    ],
+)
+def test_full_tier_builds_every_wheel_platform(tmp_path, event, ref, macos):
+    """Every full run gets a wheel matrix; only a push to main omits macOS."""
+    outputs = _choose_coverage(tmp_path, event, ref)
+    assert outputs["tier"] == "full"
+    wheels = json.loads(outputs["build-wheels"])
+    mac_runners = {"macos-latest", "macos-15-intel"} if macos else set()
+    expected = {"ubuntu-latest", "ubuntu-24.04-arm", "windows-latest"} | mac_runners
+    assert {row["os"] for row in wheels} == expected
+    for runner in expected:
+        builds = " ".join(row["build"] for row in wheels if row["os"] == runner)
+        assert builds.split() == [f"cp3{minor}-*" for minor in range(10, 16)]
+    assert all("macos_target" in row for row in wheels if row["os"] in mac_runners)
+    validated = {row["os"] for row in json.loads(outputs["validate"])}
+    assert ("macos-latest" in validated) is macos
+
+
+def test_no_matrix_excludes_without_a_vector():
+    """GitHub rejects a matrix whose exclude keys name no vector, with no job run."""
+    workflow, _ = _scope_run()
+    for name, job in workflow["jobs"].items():
+        matrix = job.get("strategy", {}).get("matrix", {})
+        for row in matrix.get("exclude", []):
+            assert set(row) <= set(matrix) - {"include", "exclude"}, name

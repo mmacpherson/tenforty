@@ -14,7 +14,6 @@ from tenforty.graph_scope import (
     KNOWN_GRAPH_DEFECTS,
     NO_INCOME_TAX_STATES,
     OFFICIAL_FIXTURES,
-    OH_REQUIRED_FACT,
     POLICY_EXCLUSIONS,
     UNSIGNED_DEFECT_BEADS,
     exclusion_reasons,
@@ -23,6 +22,7 @@ from tenforty.graph_scope import (
 from tenforty.mappings import STATE_FORM_NAMES
 from tenforty.models import OTSState
 
+from .fixtures.helpers import out_of_scope_ots_state
 from .fixtures.state_official_cases import GRAPH_DEFECTS, OFFICIAL_CASES
 from .fixtures.tax_scenario import TaxScenario
 from .parity.state_parity_policy import SIGNATURES
@@ -56,7 +56,8 @@ def _signed_returns() -> dict[tuple[OTSState, int], set[str]]:
         texts = [defect.reason for defect in scenario.known_defects]
         if scenario.known_failure:
             texts.append(scenario.known_failure)
-        if texts and scenario.state:
+        # An OTS scenario's known failure is about its legacy expected value.
+        if texts and scenario.state and scenario.backend == "graph":
             key = (OTSState(scenario.state), scenario.year)
             beads = signed.setdefault(key, set())
             for text in texts:
@@ -171,6 +172,7 @@ def test_no_income_tax_states_levy_no_state_tax(state, year, w2_income, filing_s
     assert result.state_total_tax == 0.0
 
 
+@pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_auto_routes_by_scope(year):
     """In scope goes to graph; out of scope to OTS where OTS has the state."""
@@ -180,7 +182,10 @@ def test_auto_routes_by_scope(year):
     assert routing.select_backend("auto", year, "IL") == "graph"
     assert routing.select_backend("auto", year, "NC") == "graph"
     assert routing.select_backend("auto", year, "TX") == "graph"
-    assert routing.select_backend("auto", year, "CA") == "ots"
+    assert routing.select_backend("auto", year, "CA") == "graph"
+    assert (
+        routing.select_backend("auto", year, out_of_scope_ots_state(year)[0]) == "ots"
+    )
     assert routing.select_backend("auto", year, None) == "graph"
 
 
@@ -219,10 +224,11 @@ def test_auto_refusal_cites_the_defect_bead():
         routing.select_backend("auto", 2024, "MT")
 
 
+@pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_explicit_graph_needs_the_opt_in_out_of_scope(year):
     """backend='graph' refuses an out-of-scope state unless the caller opts in."""
-    for state in ("CO", "CA"):
+    for state in ("CO", out_of_scope_ots_state(year)[0]):
         with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
             routing.select_backend("graph", year, state)
         assert (
@@ -254,8 +260,7 @@ def test_scope_module_is_the_predicate_routing_uses():
 
 def test_policy_exclusions_are_exactly_the_decided_ones():
     """Dropping or adding a policy exclusion is a decision, so it fails here."""
-    assert set(POLICY_EXCLUSIONS) == {(OTSState.OH, year) for year in GRAPH_SCOPE_YEARS}
-    assert set(POLICY_EXCLUSIONS.values()) == {OH_REQUIRED_FACT}
+    assert POLICY_EXCLUSIONS == {}
 
 
 def test_policy_exclusions_are_not_defect_beads():
@@ -268,13 +273,7 @@ def test_policy_exclusions_are_not_defect_beads():
 
 
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
-def test_ohio_is_excluded_by_decision_and_routes_to_ots(year):
-    """OH carries no defect bead; auto still sends it to OTS."""
-    assert (OTSState.OH, year) not in KNOWN_GRAPH_DEFECTS
-    assert exclusion_reasons(OTSState.OH, year) == (OH_REQUIRED_FACT,)
-    assert routing.select_backend("auto", year, "OH") == "ots"
-    with pytest.raises(UnsupportedReturnError, match="policy: graph Ohio"):
-        routing.select_backend("graph", year, "OH")
-    assert (
-        routing.select_backend("graph", year, "OH", allow_unvalidated=True) == "graph"
-    )
+def test_ohio_is_admitted_with_its_required_fact(year):
+    """Admitted by decision (2026-11-08): auto computes OH on graph."""
+    assert exclusion_reasons(OTSState.OH, year) == ()
+    assert routing.select_backend("auto", year, "OH") == "graph"

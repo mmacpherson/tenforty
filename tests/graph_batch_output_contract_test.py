@@ -11,7 +11,7 @@ These tests assert full-field single/batch parity and pin the specific cases.
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
+from tenforty import evaluate_return, evaluate_returns, state_facts
 from tenforty.models import InterpretedTaxReturn
 
 
@@ -38,7 +38,7 @@ def _batch_row(kw: dict):
     return evaluate_returns(
         backend="graph",
         mode="zip",
-        **{k: [v] for k, v in kw.items()},
+        **{k: v if k == "state_facts" else [v] for k, v in kw.items()},
         allow_unvalidated=True,
     )
 
@@ -58,6 +58,9 @@ def test_batch_matches_single_all_fields(state, filing_status, income):
         long_term_capital_gains=8_000,
         qualified_dividends=2_000,
     )
+    if state == "CA":
+        # California's own AMT is not computed; ISO gains need Form 540 line 61.
+        kw["state_facts"] = state_facts.CA(alternative_minimum_tax=0)
     single = evaluate_return(backend="graph", **kw, allow_unvalidated=True)
     df = _batch_row(kw)
 

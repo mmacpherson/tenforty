@@ -7,6 +7,7 @@ module TablesNJ2025
 
     -- * Personal Exemptions
     njPersonalExemption2025,
+    njSeniorExemption2025,
     njDependentExemption2025,
   )
 where
@@ -75,20 +76,17 @@ njBracketsMfjTable2025 =
     Right bt -> TableBracket "nj_mfj_brackets_2025" bt
     Left err -> error $ "Invalid New Jersey MFJ brackets: " ++ err
 
--- | 2025 New Jersey personal exemption amount
--- Source: New Jersey Revised Statutes Section 54A:3-1
--- \$1,000 personal exemption per taxpayer (unchanged from 2024)
+-- | 2025 NJ-1040 line 6 regular exemption: $1,000 for the filer and, on a
+-- joint return, the spouse (instructions p. 6).
 njPersonalExemption2025 :: Amount Dollars
 njPersonalExemption2025 = 1000
 
--- | 2025 New Jersey dependent exemption amounts (income-phased)
--- Source: New Jersey Division of Taxation, NJ-1040 Instructions (2025)
--- \$1,500 per dependent for AGI ≤ $50,000
--- \$1,000 per dependent for $50,000 < AGI ≤ $100,000
--- \$500 per dependent for $100,000 < AGI ≤ $125,000
--- \$0 per dependent for AGI > $125,000
---
--- Note: This is income-phased and cannot be represented as a simple constant.
--- Form spec will need to use keyInput for dependent exemption amount (unchanged from 2024).
+-- | 2025 NJ-1040 line 7: $1,000 for the filer and, on a joint return, the
+-- spouse 65 or older on December 31 (instructions p. 6).
+njSeniorExemption2025 :: Amount Dollars
+njSeniorExemption2025 = 1000
+
+-- | 2025 NJ-1040 lines 10 and 11: $1,500 for each dependent child and each
+-- other dependent who qualifies as a federal dependent (instructions p. 7).
 njDependentExemption2025 :: Amount Dollars
-njDependentExemption2025 = 1500 -- Maximum amount at lowest income level
+njDependentExemption2025 = 1500

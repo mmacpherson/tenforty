@@ -21,7 +21,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return
+from tenforty import evaluate_return, state_facts
 from tenforty.backends import GraphBackend
 from tenforty.models import TaxReturnInput
 
@@ -109,10 +109,19 @@ REGIONS = {
     },
 }
 
+# California's own AMT (Schedule P) is not computed, so a CA return with
+# incentive stock option gains needs Form 540 line 61. These cells test the
+# federal wiring and the CA regular tax, so line 61 is supplied as 0 on graph
+# calls; OTS computes no California AMT either and takes no state facts.
+# Graph CA also needs the California-taxable part of schedule_1_income. It is
+# held at 0 (all of it exempt, as unemployment or a state tax refund would be),
+# so on graph CA tax does not move with schedule_1_income; OTS taxes all of it.
+_GRAPH_FACTS = state_facts.CA(alternative_minimum_tax=0, taxable_other_income=0)
 _BASE_CASE = {
     "year": 2024,
     "state": "CA",
     "filing_status": "Single",
+    "state_facts": _GRAPH_FACTS,
 }
 _GRAPH_STEP = 1.0
 _OTS_STEP = 100.0
@@ -133,9 +142,10 @@ def _output_at(
     delta: float,
 ) -> float:
     value = float(case.get(wrt, 0.0)) + delta
-    result = evaluate_return(
-        backend=backend, **{**case, wrt: value}, allow_unvalidated=True
-    )
+    probe = {**case, wrt: value}
+    if backend == "ots":
+        probe.pop("state_facts", None)
+    result = evaluate_return(backend=backend, **probe, allow_unvalidated=True)
     return float(getattr(result, output))
 
 
@@ -175,9 +185,15 @@ def _graph_linear_slope(
     return linear_path_slope(case, wrt, output, step, evaluate)
 
 
+def _graph_input(case: dict[str, float | int | str]) -> TaxReturnInput:
+    tax_input = TaxReturnInput(**{k: v for k, v in case.items() if k != "state_facts"})
+    tax_input._state_facts = _GRAPH_FACTS.model_dump(exclude_none=True)
+    return tax_input
+
+
 def _gradient(case: dict[str, float | int | str], wrt: str, output: str) -> float:
     result = GraphBackend().gradient(
-        TaxReturnInput(**case), output, wrt, allow_unvalidated=True
+        _graph_input(case), output, wrt, allow_unvalidated=True
     )
     assert result is not None
     return result
@@ -212,7 +228,10 @@ def test_full_graph_gradient_matrix_matches_evaluation_path():
                 if analytical != pytest.approx(right, abs=_GRAPH_TOLERANCE):
                     failures.append(_failure(region, wrt, output, analytical, right))
 
-    assert checked >= 550, f"matrix coverage fell unexpectedly: {checked} cells"
+    # 549 since graph CA reads schedule_1_income with its taxable part held
+    # at 0: California subtracts a positive amount but keeps a negative one,
+    # a real kink at 0 that leaves one more cell nonlinear.
+    assert checked >= 549, f"matrix coverage fell unexpectedly: {checked} cells"
     assert not failures, "\n".join(failures)
 
 
@@ -242,7 +261,7 @@ def test_regional_gradient_matrix_around_boundaries(region, wrt, output, offset)
 
     analytical = _gradient(case, wrt, output)
     vector = GraphBackend().gradients(
-        TaxReturnInput(**case), output, allow_unvalidated=True
+        _graph_input(case), output, allow_unvalidated=True
     )
     assert vector is not None
     assert vector[wrt] == pytest.approx(analytical, abs=1e-12, rel=0.0), _failure(
@@ -263,6 +282,17 @@ def _known_ots_qbi_gap(
     )
 
 
+def _ca_other_income_reading(wrt: str, output: str) -> bool:
+    """Cells where graph CA exempts schedule_1_income and OTS taxes it.
+
+    The graph holds state_facts.CA.taxable_other_income at 0, so the state
+    part of these slopes is 0 on graph and the CA marginal rate on OTS. The
+    federal cells for the same input are still compared.
+    tests/ca_540_graph_test.py pins the graph reading with the fact supplied.
+    """
+    return wrt == "schedule_1_income" and output in {"total_tax", "state_total_tax"}
+
+
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
 def test_full_gradient_matrix_agrees_with_bounded_ots_oracle():
@@ -280,7 +310,9 @@ def test_full_gradient_matrix_agrees_with_bounded_ots_oracle():
         case = _case(region)
         for wrt in INCOME_NATURALS:
             for output in OUTPUTS:
-                if _known_ots_qbi_gap(case, wrt, output):
+                if _known_ots_qbi_gap(case, wrt, output) or _ca_other_income_reading(
+                    wrt, output
+                ):
                     continue
 
                 graph_backward, graph_forward, _ = _slopes(

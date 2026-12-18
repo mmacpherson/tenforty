@@ -79,6 +79,8 @@ executable tenforty-compile
     CAFTB3506_2025
     CAFTB3514_2024
     CAFTB3514_2025
+    CaliforniaIncome
+    CaliforniaTax
     CAScheduleCA_2024
     CAScheduleCA_2025
     COForm104_2024
@@ -111,6 +113,7 @@ executable tenforty-compile
     KYForm740_2025
     LAIT540_2024
     LAIT540_2025
+    MAForm1
     MAForm1_2024
     MAForm1_2025
     MaineTax
@@ -136,6 +139,9 @@ executable tenforty-compile
     NDForm1_2025
     NEForm1040N_2024
     NEForm1040N_2025
+    NewJerseyTax
+    NewYorkAdditions
+    NewYorkTax
     NHDP10_2024
     NHDP10_2025
     NJ1040_2024
@@ -149,12 +155,14 @@ executable tenforty-compile
     NYIT201_2025
     OHIT1040_2024
     OHIT1040_2025
+    OHIT1040Facts
     OK511_2024
     OK511_2025
     ORForm40_2024
     ORForm40_2025
     PA40_2024
     PA40_2025
+    PA40Common
     RIForm1040_2024
     RIForm1040_2025
     SCForm1040_2024
@@ -306,6 +314,7 @@ executable tenforty-compile
     UTTC40_2025
     VAForm760_2024
     VAForm760_2025
+    VirginiaForm760
     VTIN111_2024
     VTIN111_2025
     WANoTax_2024
@@ -376,6 +385,8 @@ test-suite tenforty-spec-test
     CAFTB3506_2025
     CAFTB3514_2024
     CAFTB3514_2025
+    CaliforniaIncome
+    CaliforniaTax
     CAScheduleCA_2024
     CAScheduleCA_2025
     COForm104_2024
@@ -409,6 +420,7 @@ test-suite tenforty-spec-test
     KYForm740_2025
     LAIT540_2024
     LAIT540_2025
+    MAForm1
     MAForm1_2024
     MAForm1_2025
     MaineTax
@@ -434,6 +446,9 @@ test-suite tenforty-spec-test
     NDForm1_2025
     NEForm1040N_2024
     NEForm1040N_2025
+    NewJerseyTax
+    NewYorkAdditions
+    NewYorkTax
     NHDP10_2024
     NHDP10_2025
     NJ1040_2024
@@ -447,6 +462,7 @@ test-suite tenforty-spec-test
     NYIT201_2025
     OHIT1040_2024
     OHIT1040_2025
+    OHIT1040Facts
     OK511_2024
     OK511_2025
     OperationCorpusReference
@@ -455,6 +471,7 @@ test-suite tenforty-spec-test
     ORForm40_2025
     PA40_2024
     PA40_2025
+    PA40Common
     ReferenceEvaluator
     RIForm1040_2024
     RIForm1040_2025
@@ -607,6 +624,7 @@ test-suite tenforty-spec-test
     UTTC40_2025
     VAForm760_2024
     VAForm760_2025
+    VirginiaForm760
     VTIN111_2024
     VTIN111_2025
     WANoTax_2024

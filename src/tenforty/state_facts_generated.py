@@ -3,6 +3,44 @@
 from .state_facts import StateFacts
 
 
+class AZ(StateFacts):
+    """Facts for AZ returns."""
+
+    taxable_exempt_interest: float | None = None
+    post_2011_long_term_capital_gains: float | None = None
+    taxable_other_income: float | None = None
+    itemized_deductions: float | None = None
+
+
+class CA(StateFacts):
+    """Facts for CA returns."""
+
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    state_wages: float | None = None
+    income_subtractions: float | None = None
+    income_additions: float | None = None
+    itemized_deductions: float | None = None
+    alternative_minimum_tax: float | None = None
+
+
+class IN(StateFacts):
+    """Facts for IN returns."""
+
+    additional_exemption_children: int | None = None
+    first_time_additional_exemption_children: int | None = None
+
+
+class MA(StateFacts):
+    """Facts for MA returns."""
+
+    state_wages: float | None = None
+    taxable_other_income: float | None = None
+    rent_paid: float | None = None
+    charitable_deduction: float | None = None
+    taxable_exempt_interest: float | None = None
+
+
 class MD(StateFacts):
     """Facts for MD returns."""
 
@@ -13,6 +51,12 @@ class ME(StateFacts):
     """Facts for ME returns."""
 
     itemized_deductions: float | None = None
+
+
+class MI(StateFacts):
+    """Facts for MI returns."""
+
+    subtractions: float | None = None
 
 
 class MS(StateFacts):
@@ -27,3 +71,53 @@ class NC(StateFacts):
     """Facts for NC returns."""
 
     itemized_deductions: float | None = None
+
+
+class NJ(StateFacts):
+    """Facts for NJ returns."""
+
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    medical_expense_deduction: float | None = None
+    property_tax_deduction: float | None = None
+
+
+class NY(StateFacts):
+    """Facts for NY returns."""
+
+    taxable_exempt_interest: float | None = None
+    public_employee_414h_contributions: float | None = None
+    taxable_other_income: float | None = None
+    itemized_deductions: float | None = None
+    spouse_federal_agi: float | None = None
+    spouse_dependents: int | None = None
+
+
+class OH(StateFacts):
+    """Facts for OH returns."""
+
+    other_business_income: float | None = None
+    spouses_both_have_qualifying_income: bool | None = None
+
+
+class PA(StateFacts):
+    """Facts for PA returns."""
+
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    spouse_eligibility_income: float | None = None
+    separated_from_spouse: bool | None = None
+
+
+class VA(StateFacts):
+    """Facts for VA returns."""
+
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    taxable_social_security: float | None = None
+    filer_born_on_or_before_january_1_1939: bool | None = None
+    spouse_born_on_or_before_january_1_1939: bool | None = None
+    itemized_deductions: float | None = None
+    spouse_virginia_adjusted_gross_income: float | None = None

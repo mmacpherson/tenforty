@@ -1,0 +1,223 @@
+{
+  "state": "CA",
+  "cases": [
+    {
+      "id": "F1",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 63000,
+        "schedule_ca_line_27_column_b": 60000,
+        "schedule_ca_line_27_column_c": 0,
+        "line_13": 63000,
+        "line_14": 60000,
+        "line_15": 3000,
+        "line_16": 0,
+        "line_17": 60000,
+        "line_18": 5540,
+        "line_19": 54460,
+        "line_31": 1848,
+        "line_32": 149,
+        "line_33": 1699,
+        "line_35": 1699,
+        "line_48": 1699,
+        "line_62": 0,
+        "line_64": 1699
+      },
+      "arithmetic": [
+        "Federal AGI (1040 line 11) = wages 60,000 + unemployment compensation 3,000 (Sch 1 line 7) = 63,000.",
+        "Schedule CA (540) 2024, Section B line 7 (Unemployment compensation): column A 3,000; column B 3,000 ('Enter on line 7, column B the amount of unemployment compensation shown in column A'); column C 0. Section A line 1a column A 60,000, no B/C adjustments. Line 10 = 63,000 (col A), 60,000 (col B), 0 (col C); no Section C adjustments, so line 27 column B = 60,000, column C = 0.",
+        "Form 540: line 13 = 63,000; line 14 = 60,000; line 15 = 63,000 - 60,000 = 3,000; line 16 = 0; line 17 = 3,000 + 0 = 60,000.",
+        "Line 18 = larger of CA itemized deductions (none) and CA standard deduction Single 5,540 = 5,540; line 19 = 60,000 - 5,540 = 54,460.",
+        "Line 31 = Tax Table (taxable income $100,000 or less): row 'At least 54,451 / But Not Over 54,550', filing-status column '1 Or 3' = 1,848.",
+        "Line 7 box = 1 (Single, filing-status box 1) x $149 = 149; line 11 = 149 (no blind/senior); line 32 = 149 (federal AGI 63,000 is not more than $244,857 for Single/MFS, so no AGI Limitation Worksheet).",
+        "Line 33 = 1,848 - 149 = 1,699; line 34 = 0; line 35 = 1,699; line 47 (special credits) = 0; line 48 = 1,699 - 0 = 1,699; line 61 = 0 (no AMT); line 62 = 0 (taxable income 54,460 is not more than $1,000,000); line 63 = 0; line 64 = 1,699."
+      ],
+      "citations": [
+        "7729c31d-2024-540.pdf, Form 540 (2024): line 7 'X $149', line 10 'X $461', line 11 'Exemption amount: Add line 7 through line 10. Transfer this amount to line 32'; line 13 'Enter federal adjusted gross income from federal Form 1040 or 1040-SR, line 11'; lines 14-17, 18 (standard deduction 'Single or Married/RDP filing separately ... $5,540'), line 19 'Subtract line 18 from line 17. This is your taxable income', line 31 'Tax. Check the box if from: Tax Table / Tax Rate Schedule', line 32 'Exemption credits ... If your federal AGI is more than $244,857, see instructions', line 33, line 35 'Add line 33 and line 34', line 48 'Subtract line 47 from line 35', line 62 Mental Health Services Tax, line 64 'Add line 48, line 61, line 62, and line 63. This is your total tax.'",
+        "e6efd18c-2024-540-ca.pdf, Schedule CA (540) 2024, Part I Section B line 7 'Unemployment compensation'; line 27 'Total. Subtract line 26 from line 10 in columns A, B, and C.'",
+        "3914916d-2024-540-ca-instructions.html, Schedule CA (540) instructions, Part I, Section B, Line 7: 'California excludes unemployment compensation from taxable income. Enter on line 7, column B the amount of unemployment compensation shown in column A.' Also: 'Enter in Section A, line 1a through line 7, and Section B, line 1 through line 9a the same amounts entered on your federal Form 1040...'; 'Line 27 - Total: Subtract line 26 from line 10. This amount should match the amount entered on federal Form 1040 or 1040-SR, line 11.'",
+        "44637271-2024-540-booklet.pdf, Instructions: Form 540, Line 32 – Exemption Credits: 'If your filing status is: Single or married/RDP filing separately ... $244,857 ... Yes Complete the AGI Limitation Worksheet that follows.' (Not applicable: AGI 63,000.) Line 62 – Mental Health Services Tax: 'If your taxable income is more than $1,000,000, compute the Mental Health Services Tax...' (Not applicable.)",
+        "91aba43f-2024-540-taxtable.pdf, 2024 California Tax Table, instruction: 'Read down the column labeled \"If Your Taxable Income Is . . .\" to find the range that includes your taxable income from Form 540, line 19 ... Read across the columns labeled \"The Tax For Filing Status\"...' Row: 'At least 54,451 But Not Over 54,550 ... 1,848' (filing status 1 Or 3). Page range containing row '54,451 54,550 1,848 945 945'.",
+        "0a7a5435-f1040--2024.pdf, Form 1040 (2024) lines 1a/1a wages, line 2b taxable interest; Schedule 1 line 7 unemployment compensation.",
+        "Tax-table page instruction note on 44637271-2024-540-booklet / 7729c31d-2024-540.pdf line-amount rule: 'Whole dollars only' (rounded amounts, all whole-dollar entries here).",
+        "2856.../ tax-table threshold rule quoted from 2025 booklet (identical rule in 2024 booklet): 'Tax Table – If your taxable income on line 19 is $100,000 or less, use the tax table.' (2024 equivalent applies; taxable income 54,460 <= 100,000, so Tax Table used.)"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "F2",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 122000,
+        "schedule_ca_line_27_column_b": 1200,
+        "schedule_ca_line_27_column_c": 0,
+        "line_13": 122000,
+        "line_14": 1200,
+        "line_15": 120800,
+        "line_16": 0,
+        "line_17": 120800,
+        "line_18": 11412,
+        "line_19": 109200,
+        "line_31": 3622,
+        "line_32": 306,
+        "line_33": 3316,
+        "line_35": 3316,
+        "line_48": 3316,
+        "line_62": 0,
+        "line_64": 3316
+      },
+      "arithmetic": [
+        "Federal AGI (2025 Form 1040 line 11b) = wages 120,000 + CA income tax refund 1,200 (Sch 1 line 1) + raffle prize 800 (Sch 1 line 8z) = 122,000.",
+        "Schedule CA (540) 2025, Section B line 1: column A 1,200; column B 1,200 ('California does not tax the state income tax refund. Enter in column B the amount of state tax refund entered in column A.'). Section B line 8z: column A 800 (raffle prize, taxable under both laws); no B/C adjustment. Line 10 = 122,000 (col A), 1,200 (col B), 0 (col C); line 27 column B = 1,200, column C = 0.",
+        "Form 540: line 13 = 122,000; line 14 = 1,200; line 15 = 122,000 - 1,200 = 120,800; line 16 = 0; line 17 = 120,800 + 0 = 120,800.",
+        "Line 18 = CA standard deduction Married/RDP filing jointly 11,412; line 19 = 120,800 - 11,412 = 109,200.",
+        "Line 31 = Tax Rate Schedule (taxable income over $100,000), Schedule Y (Married/RDP filing jointly): range 'over $82,904 but not over $115,084': 2,044.02 + 6.00% x (109,200 - 82,904) = 2,044.02 + 0.06 x 26,296 = 2,044.02 + 1,577.76 = 3,621.78. Form 540 is 'Whole dollars only'; rounded to nearest whole dollar = 3,622.",
+        "Line 7 box = 2 (filing-status box 2 is Married/RDP filing jointly) x $153 = 306; line 11 = 306 (no dependents, no blind, no senior); line 32 = 306 (federal AGI 122,000 is not more than $252,203 for MFJ/QSS, so no AGI Limitation Worksheet).",
+        "Line 33 = 3,622 - 306 = 3,316; line 34 = 0; line 35 = 3,316; line 47 = 0; line 48 = 3,316; line 61 = 0; line 62 = 0 (Behavioral Health Services Tax applies only if taxable income is more than $1,000,000); line 63 = 0; line 64 = 3,316."
+      ],
+      "citations": [
+        "3be81dcc-2025-540.pdf, Form 540 (2025): line 7 'X $153', line 10 'X $475', line 13 'Enter federal adjusted gross income from federal Form 1040 or 1040-SR, line 11 / line 11b', line 18 standard deduction MFJ, line 19, line 31, line 32 'If your federal AGI is more than $252,203, see instructions.', line 64.",
+        "0927485b-2025-540-ca.pdf, Schedule CA (540) 2025, Part I Section B line 1 and line 8z, line 27.",
+        "60ab07e7-2025-540-ca-instructions.html (2025 Schedule CA instructions), Part I, Section B, Line 1 – Taxable Refunds, Credits, or Offsets of State and Local Income Taxes: 'California does not tax the state income tax refund. Enter in column B the amount of state tax refund entered in column A.'",
+        "b48ee24b-2025-540-booklet.pdf, Instructions: Form 540, Line 14 – California Adjustments – Subtractions [from Schedule CA (540), Part I, line 27, column B]; California Standard Deduction Chart for Most People: '2 – Married/RDP filing jointly ... $11,412'; '3 – Married/RDP filing separately ... $5,706'; Tax Table vs Rate Schedule: 'Tax Rate Schedules – If your taxable income on line 19 is over $100,000, use the tax rate schedule for your filing status on page 75.'; Line 32: threshold $252,203 for applicable statuses; Line 62 – Behavioral Health Services Tax: 'If your taxable income is more than $1,000,000, compute the Behavioral Health Services Tax using whole dollars only.'",
+        "ad70ee34-2025-540-tax-rate-schedules.pdf, 'Use only if your taxable income on Form 540, line 19 is more than $100,000. If $100,000 or less, use the Tax Table.'; Schedule Y row: 'over $82,904 but not over $115,084: 2,044.02 + 6.00% of the amount over 82,904'; worked example: 'They round the amount from Step 3 to two decimals (if necessary) and add it to the tax amount for their income range ... they will enter $4,768 on Form 540, line 31.'",
+        "Form 540 2025 (3be81dcc-2025-540.pdf): 'Whole dollars only' printed at the amount column; filing-status box 2 = 'Married/RDP filing jointly (even if only one spouse/RDP had income)', and line 7 instruction 'If you checked box 2 or 5, enter 2 in the box.'",
+        "3d31c226-f1040--2025.pdf, Form 1040 (2025) line 11b federal AGI."
+      ],
+      "alternates": [
+        "Raffle prize placement: the scenario fixes it on federal Schedule 1 line 8z, so it is carried to Schedule CA Section B line 8z with no B/C adjustment. Placement on another Schedule 1 line (e.g., 8b gambling or 8i prizes and awards) would not change any dollar result, since California taxes the prize the same way."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "F3",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 71500,
+        "schedule_ca_line_27_column_b": 0,
+        "schedule_ca_line_27_column_c": 0,
+        "line_13": 71500,
+        "line_14": 0,
+        "line_15": 71500,
+        "line_16": 0,
+        "line_17": 71500,
+        "line_18": 5540,
+        "line_19": 65960,
+        "line_31": 2740,
+        "line_32": 149,
+        "line_33": 2591,
+        "line_35": 2591,
+        "line_48": 2591,
+        "line_62": 0,
+        "line_64": 2591
+      },
+      "arithmetic": [
+        "Federal treatment: Oregon general obligation bond interest 1,500 is federally taxable (Form 1040 line 2b); State of California bond interest 500 is federally tax-exempt (included in Form 1040 line 2a tax-exempt interest of 2,000). Federal AGI (1040 line 11) = wages 70,000 + taxable interest 1,500 = 71,500.",
+        "Schedule CA (540) 2024, Section A line 2 (Taxable interest): column A = 1,500 (the federally taxable interest). No column B or column C entry: the column B list covers U.S. obligations and the column C list covers interest identified as tax-exempt on federal Form 1040 line 2a received from non-California state bonds ('Non-California state bonds ... Non-California municipal bonds issued by a county, city, town, or other local government unit') — the Oregon interest was not federally tax-exempt, and the California-bond interest appears in neither column. Line 10 = 71,500 / 0 / 0; no Section C adjustments; line 27 column B = 0, column C = 0.",
+        "Form 540: line 13 = 71,500; line 14 = 0; line 15 = 71,500; line 16 = 0; line 17 = 71,500.",
+        "Line 18 = CA standard deduction Single 5,540; line 19 = 71,500 - 5,540 = 65,960.",
+        "Line 31 = Tax Table: row 'At least 65,951 But Not Over 66,050', filing-status column '1 Or 3' = 2,740.",
+        "Line 7 box = 1 x $149 = 149; line 11 = 149; line 32 = 149 (AGI 71,500 not more than $244,857; no AGI Limitation Worksheet).",
+        "Line 33 = 2,740 - 149 = 2,591; line 34 = 0; line 35 = 2,591; line 47 = 0; line 48 = 2,591; line 61 = 0; line 62 = 0 (65,960 not more than $1,000,000); line 63 = 0; line 64 = 2,591."
+      ],
+      "citations": [
+        "3914916d-2024-540-ca-instructions.html, Schedule CA (540) instructions, Line 2 – Taxable Interest: 'Enter in column B the interest you received from: U.S. savings bonds ... U.S. Treasury bills, notes, and bonds. Any other bonds or obligations of the United States and its territories ...' and 'Enter in column C the interest you identified as tax-exempt interest on your federal Form 1040 or 1040-SR, line 2a, and which you received from: The federally exempt interest dividends from other states, or their municipal obligations ... Non-California state bonds. Non-California municipal bonds issued by a county, city, town, or other local government unit ...'",
+        "e6efd18c-2024-540-ca.pdf, Schedule CA (540) 2024, Part I Section A line 2 'Taxable interest'; line 27.",
+        "7729c31d-2024-540.pdf, Form 540 (2024) lines 13-19, 31-35, 48, 62, 64; standard deduction Single $5,540.",
+        "91aba43f-2024-540-taxtable.pdf, row '65,951 66,050 2,740 1,405 1,410' (filing status 1 Or 3 = 2,740); page containing that row.",
+        "44637271-2024-540-booklet.pdf, Line 32 exemption-credit limitation thresholds ($244,857 for Single/MFS) and Line 62 Mental Health Services Tax $1,000,000 threshold.",
+        "0a7a5435-f1040--2024.pdf, Form 1040 (2024) line 2a tax-exempt interest and line 2b taxable interest."
+      ],
+      "alternates": [
+        "If Oregon GO bond interest were (incorrectly) treated as federally tax-exempt, column C would show a 1,500 addition on Schedule CA line 2 (per the column C list, 'federally exempt interest dividends from other states ... Non-California state bonds') and no change in CA AGI; under the given facts it is federally taxable, so column A already carries it and no adjustment is made. Both readings converge on CA AGI 71,500."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "F4",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 55000,
+        "schedule_ca_line_27_column_b": 0,
+        "schedule_ca_line_27_column_c": 3000,
+        "line_13": 55000,
+        "line_14": 0,
+        "line_15": 55000,
+        "line_16": 3000,
+        "line_17": 58000,
+        "line_18": 11412,
+        "line_19": 46588,
+        "line_31": 710,
+        "line_32": 628,
+        "line_33": 82,
+        "line_35": 82,
+        "line_48": 82,
+        "line_62": 0,
+        "line_64": 82
+      },
+      "arithmetic": [
+        "Federal AGI (2025 Form 1040 line 11b) = wages 55,000 (employer HSA contribution 3,000, W-2 box 12 code W, excluded from box 1 under IRC 106; no Schedule CA change to federal column) = 55,000.",
+        "Schedule CA (540) 2025, Section A line 1h (Other earned income): column C = 3,000 ('Employer health savings account (HSA) contribution – Enter the amount of any employer HSA contribution from federal Form W-2 ... box 12, code W on line 1h, column C.'); no column B entries. Line 10 = 55,000 / 0 / 3,000; line 27 column B = 0, column C = 3,000. (Corroboration: W-2 box 16 California wages are 58,000 = 55,000 + 3,000, entered on Form 540 line 12.)",
+        "Form 540: line 13 = 55,000; line 14 = 0; line 15 = 55,000; line 16 = 3,000; line 17 = 55,000 + 3,000 = 58,000.",
+        "Line 18 = CA standard deduction Head of household 11,412; line 19 = 58,000 - 11,412 = 46,588.",
+        "Line 31 = Tax Table (46,588 <= 100,000): row 'At least 46,551 But Not Over 46,650', filing-status column '4' (Head of Household) = 710.",
+        "Line 7 box = 1 (HoH, filing-status box 4) x $153 = 153; line 10 = 1 dependent x $475 = 475; line 11 = 153 + 475 = 628; line 32 = 628 (federal AGI 55,000 not more than the HoH limitation, so no AGI Limitation Worksheet; 2025 form line-32 threshold shown for single/MFS is $252,203).",
+        "Line 33 = 710 - 628 = 82; line 34 = 0; line 35 = 82; line 47 = 0; line 48 = 82; line 61 = 0; line 62 = 0 (46,588 not more than $1,000,000); line 63 = 0; line 64 = 82."
+      ],
+      "citations": [
+        "60ab07e7-2025-540-ca-instructions.html (2025 Schedule CA instructions), Part I, Section A, Line 1h (Other Earned Income): 'Employer health savings account (HSA) contribution – Enter the amount of any employer HSA contribution from federal Form W-2, Wage and Tax Statement, box 12, code W on line 1h, column C.' Also: 'California law does not recognize HSAs' (Section C, Line 13: 'Line 13 Health Savings Account Deduction – Federal law allows a deduction for contributions to an HSA account. California law does not conform. Enter the amount from line 13, column A, on line 13, column B.')",
+        "0927485b-2025-540-ca.pdf, Schedule CA (540) 2025, Part I Section A line 1h, line 27.",
+        "b48ee24b-2025-540-booklet.pdf: Line 12 – State Wages: 'Enter the total amount of your state wages from all states ... This amount appears on federal Form W-2, box 16.'; California Standard Deduction Chart: '4 – Head of household ... $11,412'; line 10 dependent exemption credit $475 per dependent; line 7 $153 per personal exemption.",
+        "3be81dcc-2025-540.pdf, Form 540 (2025): line 7 'X $153', line 10 'X $475', lines 13-19, 31, 'Whole dollars only'.",
+        "0414ffb0-2025-540-taxtable.pdf, row '46,551 46,650 1,331 710 710' — filing status 4 (Head of Household) = 710.",
+        "Tax-table/rate-schedule selection rule: 'Tax Table – If your taxable income on line 19 is $100,000 or less, use the tax table' (2025 booklet).",
+        "3d31c226-f1040--2025.pdf, Form 1040 (2025)."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "F5",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 52000,
+        "schedule_ca_line_27_column_b": 2000,
+        "schedule_ca_line_27_column_c": 0,
+        "line_13": 52000,
+        "line_14": 2000,
+        "line_15": 50000,
+        "line_16": 0,
+        "line_17": 50000,
+        "line_18": 5540,
+        "line_19": 44460,
+        "line_31": 1248,
+        "line_32": 149,
+        "line_33": 1099,
+        "line_35": 1099,
+        "line_48": 1099,
+        "line_62": 0,
+        "line_64": 1099
+      },
+      "arithmetic": [
+        "Federal AGI (1040 line 11) = wages 50,000 + unemployment compensation 2,000 = 52,000. Tax-exempt interest 1,000 (Los Angeles County bonds) is on 1040 line 2a only and is not in AGI.",
+        "Schedule CA (540) 2024, Section B line 7: column A 2,000, column B 2,000 ('California excludes unemployment compensation from taxable income. Enter on line 7, column B the amount of unemployment compensation shown in column A.'). The Los Angeles County bond interest is interest on municipal bonds of a California county: federally tax-exempt (not in column A) and California-exempt under the column C list, which adds only interest from 'Non-California municipal bonds' — so it appears in neither column. Line 10 = 52,000 / 2,000 / 0; line 27 column B = 2,000, column C = 0.",
+        "Form 540: line 13 = 52,000; line 14 = 2,000; line 15 = 52,000 - 2,000 = 50,000; line 16 = 0; line 17 = 50,000.",
+        "Line 18 = CA standard deduction Married/RDP filing separately 5,540; line 19 = 50,000 - 5,540 = 44,460.",
+        "Line 31 = Tax Table: row 'At least 44,451 But Not Over 44,550', filing-status column '1 Or 3' (status 3 = Married/RDP filing separately) = 1,248.",
+        "Line 7 box = 1 (MFS, filing-status box 3) x $149 = 149; line 11 = 149; line 32 = 149 (federal AGI 52,000 not more than $244,857 for 'Single or married/RDP filing separately'; no AGI Limitation Worksheet).",
+        "Line 33 = 1,248 - 149 = 1,099; line 34 = 0; line 35 = 1,099; line 47 = 0; line 48 = 1,099; line 61 = 0; line 62 = 0 (44,460 not more than $1,000,000); line 63 = 0; line 64 = 1,099."
+      ],
+      "citations": [
+        "3914916d-2024-540-ca-instructions.html, Part I, Section B, Line 7: 'California excludes unemployment compensation from taxable income. Enter on line 7, column B the amount of unemployment compensation shown in column A.'; Line 2 – Taxable Interest, column C list: additions only for interest 'identified as tax-exempt interest on your federal Form 1040 or 1040-SR, line 2a' received from 'Non-California state bonds. Non-California municipal bonds issued by a county, city, town, or other local government unit. Obligations of the District of Columbia ...' (Los Angeles County bonds are not in this list; California-source municipal interest is not a California addition or subtraction).",
+        "e6efd18c-2024-540-ca.pdf, Schedule CA (540) 2024 Section B line 7, line 27; Form 540 2024 (7729c31d-2024-540.pdf) line 18: standard deduction 'Single or Married/RDP filing separately ... $5,540'.",
+        "44637271-2024-540-booklet.pdf, Line 32 limitation: 'Single or married/RDP filing separately ... $244,857'; Line 62 Mental Health Services Tax: applies only if taxable income is more than $1,000,000.",
+        "91aba43f-2024-540-taxtable.pdf, row '44,451 44,550 1,248 675 675' (filing status 1 Or 3 = 1,248).",
+        "0a7a5435-f1040--2024.pdf, Form 1040 (2024) line 2a / line 2b; Schedule 1 line 7."
+      ],
+      "alternates": [],
+      "expressible": true
+    }
+  ],
+  "uncertainties": []
+}

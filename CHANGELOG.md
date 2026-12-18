@@ -1,5 +1,238 @@
 ## [Unreleased]
 
+### Added (California income adjustments)
+
+- `state_facts.CA(income_subtractions=..., income_additions=...)` takes the rest
+  of the Schedule CA (540) Part I line 27 column B and column C totals for
+  2024–2025 graph returns: the totals less the other-state bond interest in
+  `taxable_exempt_interest`, the exempt part of `schedule_1_income` and the
+  `state_wages` difference, which tenforty already enters. A negative total
+  moves to the other Form 540 line as the instructions direct. These replace the
+  income use of the deprecated `state_adjustment` (tenforty-s48h.84).
+
+### Changed (California on the graph)
+
+- California 2024–2025 Form 540 follows the form on the graph backend. Line 31
+  is the published Tax Table row at $100,000 or less, and above that the Tax
+  Rate Schedules with their Step 4 rounding. Line 32 adds the line 10
+  dependent credits and the line 9 senior credits, and phases each group out
+  separately on the AGI Limitation Worksheet. Money lines are whole dollars.
+  Schedule CA no longer adds the federal QBI deduction back to income: federal
+  AGI never subtracted it.
+- California itemizing takes `state_facts.CA(itemized_deductions=...)` (Schedule
+  CA (540) Part II line 29, before the comparison with the standard deduction). It is required when federal itemized expenses are
+  present, under either federal election. Married/RDP filing separately returns
+  report `ca.itemized_deductions.separate_spouse_consistent`, and refuse
+  `spouse_65_or_older=True`.
+- California's own alternative minimum tax (Schedule P) is not computed yet:
+  graph California takes Form 540 line 61 as
+  `state_facts.CA(alternative_minimum_tax=...)`, required with
+  `incentive_stock_option_gains` (tenforty-s48h.86).
+- California graph returns read `tax_exempt_interest` and `schedule_1_income`
+  with the shared facts `state_facts.CA(taxable_exempt_interest=...)` and
+  `taxable_other_income=...`, each required when its federal amount is nonzero
+  (0 allowed): California taxes other states' bond interest and exempts state
+  tax refunds, unemployment, California lottery winnings and Social Security.
+  `state_facts.CA(state_wages=...)`
+  (W-2 box 16) adds California-taxed health savings account contributions.
+- California returns report `ca.schedule_ca.line_1.federal_wages`,
+  `ca.schedule_ca.line_2.us_obligation_interest_taxed` and
+  `ca.form_540.line_46.renters_credit_not_claimed` (OTS and graph), and
+  `ca.schedule_p.alternative_minimum_tax_not_computed` for a California
+  itemizer without line 61 (graph). [docs/states/CA.md](docs/states/CA.md)
+  lists every California fact, assumption and gap.
+### Changed (Arizona)
+
+- Arizona 2024-2025 use the graph backend under `auto`. Entries and tax are
+  whole dollars.
+- Graph computes the age-65 exemption, the dependent tax credit (box 10a is
+  the CTC qualifying-child count), the family income tax credit and, for 2025,
+  the federal Schedule 1-A deductions Arizona allows.
+- A federal qualifying surviving spouse now takes the head-of-household
+  standard deduction, as Form 140 box 5 directs.
+- A return with federal itemized expenses requires
+  `state_facts.AZ(itemized_deductions=...)`.
+- `state_facts.AZ(post_2011_long_term_capital_gains=...)` takes the 25%
+  line 24 subtraction; the value is the amount from line 5 of the Form 140
+  worksheet, taken as given. Without it, long-term gains are treated as acquired
+  before 2012 and the return reports
+  `az.long_term_gain.acquired_before_2012`.
+- Arizona box 10a uses `num_ctc_dependents`, so a child under 17 without an SSN
+  gets the $25 credit rather than $100.
+- Not computed from natural inputs: the blind (line 39), other (line 40) and
+  qualifying parent or grandparent (line 41) exemptions, and the increased
+  standard deduction for charitable contributions (line 44; tenforty-s48h.88).
+- Arizona graph returns read `tax_exempt_interest`: a nonzero amount requires
+  `state_facts.AZ(taxable_exempt_interest=...)`, the part from other states'
+  municipal bonds, which Form 140 line 15 adds (0 allowed, at most
+  `tax_exempt_interest`).
+- Arizona graph returns no longer tax all of `schedule_1_income`: a nonzero
+  amount requires `state_facts.AZ(taxable_other_income=...)`, the
+  Arizona-taxable part (0 allowed, at most a positive `schedule_1_income`); the
+  rest, such as taxable Social Security (line 30), is subtracted. Form 140 has
+  no subtraction for state income tax refunds. See
+  [Arizona](docs/states/AZ.md).
+- Arizona 2024-2025 returns with `taxable_interest` or `ordinary_dividends`,
+  on OTS and graph, report `az.form_140.line_28.us_obligation_interest_taxed`:
+  interest on U.S. obligations, which line 28 subtracts, is taxed because no
+  input separates it (tenforty-s48h.91).
+
+### Changed (New York on the graph)
+
+- New York 2024–2025 IT-201 follows the form on the graph backend: line 39 is
+  the published NYS tax table below $65,000 (New York AGI of $107,650 or less),
+  the rate schedule with its printed bases above it, and the tax computation
+  worksheets 1-16 above $107,650 of New York AGI. Line 36 takes $1,000 for each
+  of `num_dependents`. Money lines are whole dollars. New York 2024 and 2025
+  join graph scope.
+- New York itemizing takes `state_facts.NY(itemized_deductions=...)` (Form
+  IT-196 line 49), required when federal itemized expenses are present, under
+  either federal election.
+- New York married filing separately computes on the graph: the household
+  credit takes `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`,
+  and without them claims none and reports
+  `ny.household_credit.separate_spouse_not_supplied`.
+- New York graph returns read `tax_exempt_interest`: a nonzero amount requires
+  `state_facts.NY(taxable_exempt_interest=...)`, the part from other states'
+  bonds, which IT-201 line 20 adds (0 allowed, at most `tax_exempt_interest`).
+  It was ignored before.
+- New York graph returns no longer tax all of `schedule_1_income`: a nonzero
+  amount requires `state_facts.NY(taxable_other_income=...)`, the New
+  York-taxable part (0 allowed, at most a positive `schedule_1_income`); the
+  rest, such as taxable Social Security or a state tax refund, is subtracted
+  on IT-201 line 31.
+- `state_facts.NY(public_employee_414h_contributions=...)` adds W-2 414(h)
+  contributions on IT-201 line 21. A NY return with wages and no such fact
+  reports `ny.it201.line_21.no_414h_contributions`, on OTS as well.
+- Every NY return, on both backends, reports
+  `ny.it201.city_resident_tax_not_included`: `state_total_tax` is New York
+  State tax only. See [New York](docs/states/NY.md).
+
+### Changed (New Jersey on graph)
+
+- New Jersey 2024–2025 uses the graph backend under `auto`. NJ-1040 gross
+  income is built by category (wages, interest, dividends, business, Schedule
+  NJ-DOP gains, rents), so a loss offsets nothing outside its category and
+  federal adjustments no longer reduce it. Line 43 is the published Tax Table
+  below $100,000 and the rate schedules above. `num_dependents` and the age
+  boxes add the line 7, 10 and 11 exemptions.
+- `state_facts.NJ(property_tax_deduction=..., medical_expense_deduction=...)`
+  carry NJ-1040 lines 41 and 31; both are required when federal itemized
+  expenses are present. Without them, graph returns report
+  `nj.nj_1040.line_41.property_tax_deduction_not_claimed`.
+- Nonzero `tax_exempt_interest` requires
+  `state_facts.NJ(taxable_exempt_interest=...)`, the other-state part, on line
+  16a; nonzero `schedule_1_income` requires `taxable_other_income`, the
+  NJ-taxable part, on line 26. `property_tax_deduction` above $15,000 and a
+  nonzero `state_adjustment` are refused.
+- Optional `state_facts.NJ(state_wages=...)`, W-2 box 16, replaces
+  `w2_income` on line 15. OTS and graph NJ returns report
+  `nj.nj_1040.line_15.federal_wages` (box 1 used) and
+  `nj.nj_1040.line_19.federal_gains` (no capital loss carryover adjustment).
+  See [docs/states/NJ.md](docs/states/NJ.md).
+
+### Changed (Ohio)
+
+- Ohio 2024-2025 use the graph backend under `auto`. Married/Joint returns
+  require `state_facts.OH(spouses_both_have_qualifying_income=...)`.
+- Ohio's Business Income Deduction is computed from `self_employment_income`
+  (the first $250,000, $125,000 married filing separately; 3% above), with
+  modified AGI setting the exemption and credit limits.
+- New `state_facts.OH(other_business_income=...)`: business income other than
+  Schedule C. Required, 0 allowed, with `rental_income`.
+- The $50 senior citizen credit is computed from the age-65 flags.
+- `state_taxable_income` is IT 1040 line 5, the income tax base.
+- Raw graph callers set `oh_it1040_SpousesBothQualify` (0 or 1, required on
+  joint returns) instead of `oh_it1040_FilerQualifyingIncome` and
+  `oh_it1040_SpouseQualifyingIncome`, which are removed.
+
+### Added (tax-exempt interest)
+
+- A state return with an income tax and nonzero `tax_exempt_interest` reports
+  `state.tax_exempt_interest.not_added` in `assumptions`: the interest is not
+  added to state income. No computed figure changes.
+
+### Changed (Indiana)
+
+- Indiana 2024-2025 use the graph backend under `auto`.
+- IT-40 entries and tax are rounded half-up to whole dollars.
+- `filer_65_or_older` and `spouse_65_or_older` (joint returns) add the Schedule 3
+  age exemptions, including the $500 senior amount under the income limit.
+- `num_dependents` adds $1,000 per dependent. Returns with dependents require
+  `state_facts.IN(additional_exemption_children=...,
+  first_time_additional_exemption_children=...)`. Passing `num_dependents`
+  together with `dependent_exemptions` is refused.
+- Indiana blind and adopted-child exemptions are not computed. A filer with
+  either passes the full Schedule 3 line 7 total as `dependent_exemptions`
+  instead of `num_dependents`.
+
+### Changed (Pennsylvania graph)
+
+- Pennsylvania 2024–2025 use the graph backend under `auto`. The graph PA-40
+  now enters `self_employment_income` on line 4, both capital-gain terms on
+  line 5 and `rental_income` on line 6, with losses kept within their class,
+  and rounds each entry and line 12 to whole dollars, half up (PA-40 IN p. 4).
+- A nonzero `tax_exempt_interest` requires
+  `state_facts.PA(taxable_exempt_interest=...)`, the part from other states'
+  obligations that PA taxes (added to line 2), and a nonzero
+  `schedule_1_income` requires `state_facts.PA(taxable_other_income=...)`, its
+  PA-taxable part (added to line 8). `incentive_stock_option_gains` is PA
+  compensation at exercise (line 1a); a negative value is refused.
+- The graph computes Schedule SP Tax Forgiveness, and `state_total_tax` is PA-40
+  line 12 less the line 21 credit; `num_dependents` is the line 19b count. OTS
+  still reports line 12.
+- Married filing separately: `state_facts.PA(spouse_eligibility_income=...)` is
+  required where the filer's own income allows forgiveness, and
+  `state_facts.PA(separated_from_spouse=True)` selects the unmarried table;
+  absent, the married table is used and reported as
+  `pa.schedule_sp.married_table`.
+- `state_facts.PA(state_wages=...)`, W-2 box 16, replaces `w2_income` on
+  line 1a, so 401(k) and 403(b) deferrals are taxed. PA returns on both
+  backends report `pa.pa_40.line_1a.federal_wages` when wages are nonzero and
+  box 16 is not given, and `pa.pa_40.line_5.federal_gains` when a capital gain
+  or loss is nonzero.
+- Line 29 (overpayment) also subtracts line 27 (penalties and interest).
+- PA joint returns with a business, gain or rental amount report
+  `pa.pa_40.joint_class_household_totals` on the graph as on OTS.
+- [docs/states/PA.md](docs/states/PA.md) is the first state page.
+
+### Changed (Michigan)
+
+- Michigan 2024-2025 use the graph backend under `auto`; OTS Michigan stays
+  refused.
+- MI-1040 line 9a exemptions are computed for the filer, the joint-return
+  spouse and `num_dependents`; entries and tax are whole dollars.
+- `filer_65_or_older` or `spouse_65_or_older` requires
+  `state_facts.MI(subtractions=...)`, the MI-1040 line 13 total.
+
+### Changed (Virginia)
+
+- Virginia 2024–2025 uses the graph backend under `auto`. The Form 760 graph
+  now follows the official lines: whole-dollar rate-schedule tax, the age
+  deduction (income-based, or $12,000 flat with
+  `state_facts.VA(filer_born_on_or_before_january_1_1939=True)` and its spouse
+  counterpart), $800 age exemptions, $930 per `num_dependents`, the federal
+  itemizing election, and the Spouse Tax Adjustment.
+- **Virginia joint returns on graph require**
+  `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`, with no default;
+  pass `0` for a one-earner couple. Under `auto` a VA Married/Joint call
+  without it now raises. OTS never computes the adjustment.
+- Itemizing signals on Virginia require `state_facts.VA(itemized_deductions=...)`
+  (Virginia Schedule A line 19) unless the federal election is `Standard`.
+  Virginia married filing separately with a 65-or-older box is refused unless
+  that person was born on or before January 1, 1939: the income-based age
+  deduction needs both spouses' income.
+- Virginia `state_total_tax` is Form 760 line 18 less the nonrefundable line 23
+  credit: the Credit for Low-Income Individuals or, for 2024, the
+  nonrefundable earned income credit, whichever option is worth more. A
+  refundable Virginia earned income credit is reported, not subtracted.
+- A nonzero `schedule_1_income` requires
+  `state_facts.VA(taxable_other_income=...)`, and a nonzero
+  `tax_exempt_interest` requires `state_facts.VA(taxable_exempt_interest=...)`;
+  optional `taxable_social_security` feeds line 5 and the age-deduction income
+  test. [docs/states/VA.md](docs/states/VA.md) lists every Virginia fact,
+  assumption and refusal.
+
 ### Changed (state itemized deductions)
 
 - North Carolina and Maine 2024–2025 use the graph backend under `auto`.

@@ -1,0 +1,341 @@
+{
+ "state": "NY",
+ "cases": [
+  {
+   "id": "F1",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 80000,
+    "line_19": 80000,
+    "line_20": 10000,
+    "line_21": 0,
+    "line_24": 90000,
+    "line_33": 90000,
+    "line_34": 8000,
+    "line_35": 82000,
+    "line_36": 0,
+    "line_37": 82000,
+    "line_38": 82000,
+    "line_39": 4352,
+    "line_40": 0,
+    "line_46": 4352
+   },
+   "arithmetic": [
+    "Tax-exempt interest (Ohio municipal bonds) is not in federal AGI; line 19 = W-2 box 1 wages = 80,000.",
+    "Line 20 addition = 10,000 (Ohio is a state 'other than New York State or its local governments'); line 21 = 0; line 24 = 80,000 + 10,000 = 90,000; subtractions all 0 \u2192 line 33 = 90,000.",
+    "Line 34 standard deduction = 8,000 (Single, item C = No, standard deduction table); line 35 = 90,000 \u2212 8,000 = 82,000; line 36 = 0; line 37 = line 38 = 82,000.",
+    "Line 39 method: NY State tax rate schedule (Single), because line 33 = 90,000 \u2264 107,650 but line 38 = 82,000 \u2265 65,000 (instructions p. 12 and the table's own '$65,000 or more\u2014compute ... using New York State tax rate schedule').",
+    "Single bracket 'over $80,650 but not over $215,400: 4,271 plus 6% of the excess over $80,650': 4,271 + 0.06 \u00d7 (82,000 \u2212 80,650) = 4,271 + 81.00 = 4,352.00 \u2192 line 39 = 4,352 (no cents).",
+    "Line 40 = 0: fed AGI 80,000 is over 28,000 \u2192 table 1 says 'No credit is allowed; do not make an entry on Form IT-201, line 40.'",
+    "Line 44 = 39 \u2212 40 = 4,352; line 45 = 0; line 46 = 44 + 45 = 4,352."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "NY State tax rate schedule row (IT-201-I (2024), p. 33; IT-201-I (2025), p. 33): Single: over $80,650 but not over $215,400 \u2192 4,271 plus 6% of the excess over $80,650"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "F2",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 40000,
+    "line_19": 40000,
+    "line_20": 1200,
+    "line_21": 0,
+    "line_24": 41200,
+    "line_33": 41200,
+    "line_34": 8000,
+    "line_35": 33200,
+    "line_36": 0,
+    "line_37": 33200,
+    "line_38": 33200,
+    "line_39": 1663,
+    "line_40": 0,
+    "line_46": 1663
+   },
+   "arithmetic": [
+    "Tax-exempt interest is not in federal AGI; line 19 = 40,000.",
+    "Line 20 = 1,200 (NJ-city bonds are bonds of a state other than NY or its local governments); the 1,800 NY-State-bond interest is NOT added (rule excludes bonds of NYS or its local governments). Line 24 = 41,200; line 33 = 41,200.",
+    "Line 34 = 8,000; line 35 = 33,200; line 36 = 0; line 37 = line 38 = 33,200.",
+    "Line 39 method: 2024 New York State Tax Table, because line 33 = 41,200 \u2264 107,650 and line 38 = 33,200 < 65,000.",
+    "Tax table row: 'At least 33,200 / But less than 33,250 \u2014 Single or Married filing separately 1,663' \u2192 line 39 = 1,663.",
+    "Line 40 = 0 (table 1: over 28,000 no credit). Line 44 = 1,663; line 45 = 0; line 46 = 1,663."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "2024 NY State Tax Table row (file d57c881e-it201i-2024.htm.html, '2024 New York State Tax Table'): row 'At least 33,200 \u2014 But less than 33,250 \u2014 Single or Married filing separately 1,663' (table row)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "F3",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 50000,
+    "line_19": 50000,
+    "line_20": 2000,
+    "line_21": 0,
+    "line_24": 52000,
+    "line_33": 52000,
+    "line_34": 16050,
+    "line_35": 35950,
+    "line_36": 0,
+    "line_37": 35950,
+    "line_38": 35950,
+    "line_39": 1646,
+    "line_40": 0,
+    "line_46": 1646
+   },
+   "arithmetic": [
+    "Line 19 = 50,000 (California-bond tax-exempt interest is not in federal AGI).",
+    "Line 20 = 2,000 (California bonds); line 24 = 52,000; line 33 = 52,000.",
+    "Line 34 = 16,050 (MFJ); line 35 = 35,950; line 36 = 0; line 37 = line 38 = 35,950.",
+    "Line 39 method: 2025 NY State Tax Table (line 38 = 35,950 < 65,000; line 33 \u2264 107,650).",
+    "Row: 'At least 35,950 / But less than 36,000 \u2014 Married filing jointly 1,646' \u2192 line 39 = 1,646.",
+    "Line 40 = 0 (table 2: over 32,000 no credit). Line 44 = 1,646; line 46 = 1,646."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "2025 NY State Tax Table row (file 9ab6b0c1-it201i-2025.htm-nys.html, '2025 New York State Tax Table'): row 'At least 35,950 \u2014 But less than 36,000 \u2014 Married filing jointly 1,646'"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "F4",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 150000,
+    "line_19": 150000,
+    "line_20": 2000,
+    "line_21": 0,
+    "line_24": 152000,
+    "line_33": 152000,
+    "line_34": 16050,
+    "line_35": 135950,
+    "line_36": 0,
+    "line_37": 135950,
+    "line_38": 135950,
+    "line_39": 7439,
+    "line_40": 0,
+    "line_46": 7439,
+    "worksheet_line_1": 152000,
+    "worksheet_line_2": 135950,
+    "worksheet_line_3": 7477.25,
+    "worksheet_line_4": 7144.75,
+    "worksheet_line_5": 332.5,
+    "worksheet_line_6": 44350,
+    "worksheet_line_7": 0.887,
+    "worksheet_line_8": 294.7475,
+    "worksheet_line_9": 7439.4975
+   },
+   "arithmetic": [
+    "Line 19 = 150,000; line 20 = 2,000 only (Texas bonds are added; NY-county bonds are obligations of a local government of NYS and are NOT added). Line 24 = 152,000; line 33 = 152,000.",
+    "Line 34 = 16,050; line 35 = 135,950; line 36 = 0; line 37 = line 38 = 135,950.",
+    "Line 39 method: Tax computation worksheet 1, because line 33 = 152,000 > 107,650 (and worksheet 1 applies: MFJ, AGI \u2264 25,000,000, taxable income 135,950 \u2264 161,550).",
+    "w1 = 152,000; w2 = 135,950; w3 = .055 \u00d7 135,950 = 7,477.25; Stop rule (line 1 = 152,000 < $157,650) \u2192 continue lines 4\u20138.",
+    "w4 = rate schedule MFJ on 135,950: 1,202 + .055 \u00d7 (135,950 \u2212 27,900) = 7,144.75; w5 = 7,477.25 \u2212 7,144.75 = 332.50; w6 = 152,000 \u2212 107,650 = 44,350; w7 = 44,350 / 50,000 = 0.8870; w8 = 332.50 \u00d7 0.8870 = 294.7475; w9 = 7,144.75 + 294.7475 = 7,439.4975.",
+    "Line 39 = 7,439 (w9 rounded: $0.4975 of cents dropped); line 40 = 0 (table 2 over 32,000); line 44 = 7,439; line 46 = 7,439."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "Tax computation worksheet 1 (IT-201-I (2024), p. 34): 'If your New York adjusted gross income (line 33) is more than $107,650 ... and your taxable income (line 38) is $161,550 or less, then you must calculate your tax using this worksheet.' Lines 3\u20139 quoted with the ('Stop: If the line 1 amount is $157,650 or more, skip lines 4 through 8 and enter the line 3 amount on line 9') rule. Round on line 7: 'Divide line 6 by $50,000 and round the result to the fourth decimal place.'"
+   ],
+   "alternates": [
+    "If the worksheet result were rounded differently (e.g., truncated), line 39 would still be 7,439 because the cent fraction is $0.4975 < $0.50 under the p. 3 rule; no alternate applies."
+   ],
+   "expressible": true
+  },
+  {
+   "id": "F5",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 60000,
+    "line_19": 60000,
+    "line_20": 0,
+    "line_21": 3000,
+    "line_24": 63000,
+    "line_33": 63000,
+    "line_34": 8000,
+    "line_35": 55000,
+    "line_36": 0,
+    "line_37": 55000,
+    "line_38": 55000,
+    "line_39": 2862,
+    "line_40": 0,
+    "line_46": 2862
+   },
+   "arithmetic": [
+    "Line 19 = 60,000 (414(h) contributions are not in W-2 box 1 and not in federal AGI).",
+    "Line 20 = 0; line 21 = 3,000 (414(h) addition); line 24 = 63,000; line 33 = 63,000.",
+    "Line 34 = 8,000; line 35 = 55,000; line 36 = 0; line 37 = line 38 = 55,000.",
+    "Line 39 method: 2025 NY State Tax Table (line 38 = 55,000 < 65,000).",
+    "Row: 'At least 55,000 / But less than 55,050 \u2014 Single 2,862' \u2192 line 39 = 2,862.",
+    "Line 40 = 0 (table 1: over 28,000). Line 44 = 2,862; line 46 = 2,862."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "2025 NY State Tax Table row (file 9ab6b0c1-it201i-2025.htm-nys.html, '2025 New York State Tax Table'): row 'At least 55,000 \u2014 But less than 55,050 \u2014 Single 2,862'"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "F6",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 120000,
+    "line_19": 120000,
+    "line_20": 0,
+    "line_21": 4000,
+    "line_24": 124000,
+    "line_33": 124000,
+    "line_34": 11200,
+    "line_35": 112800,
+    "line_36": 1000,
+    "line_37": 111800,
+    "line_38": 111800,
+    "line_39": 6165,
+    "line_40": 0,
+    "line_46": 6165,
+    "worksheet_line_1": 124000,
+    "worksheet_line_2": 111800,
+    "worksheet_line_3": 6708.0,
+    "worksheet_line_4": 5900.5,
+    "worksheet_line_5": 807.5,
+    "worksheet_line_6": 16350,
+    "worksheet_line_7": 0.327,
+    "worksheet_line_8": 264.0525,
+    "worksheet_line_9": 6164.5525
+   },
+   "arithmetic": [
+    "Line 19 = 120,000; line 20 = 0; line 21 = 4,000; line 24 = 124,000; line 33 = 124,000.",
+    "Line 34 = 11,200 (head of household, standard deduction table); line 35 = 112,800.",
+    "Line 36 = 1,000: IT-201-I (2024) p. 11 'The value of each New York State dependent exemption is $1,000'; the 2025 form states the same computation as 'multiply the number of dependents listed in item H by 1,000'. (The 2024 form's parenthetical literally says 'enter the number of dependents'; see alternates.)",
+    "Line 37 = line 38 = 112,800 \u2212 1,000 = 111,800.",
+    "Line 39 method: Tax computation worksheet 12 (HoH), because line 33 = 124,000 > 107,650 (worksheet 12 applies: HoH, taxable income \u2264 269,300).",
+    "w1 = 124,000; w2 = 111,800; w3 = .06 \u00d7 111,800 = 6,708.00; Stop rule (line 1 = 124,000 < $157,650) \u2192 continue. w4 = HoH schedule on 111,800: 901 + .055 \u00d7 (111,800 \u2212 20,900) = 5,900.50; w5 = 807.50; w6 = 124,000 \u2212 107,650 = 16,350; w7 = 0.3270; w8 = 807.50 \u00d7 0.3270 = 264.0525; w9 = 5,900.50 + 264.0525 = 6,164.5525.",
+    "Line 39 = 6,165 (cents $0.5525 \u2265 $0.50 \u2192 'increase ... to the next dollar'); line 40 = 0 (table 2: fed AGI 120,000 over 32,000); line 44 = 6,165; line 46 = 6,165."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "Tax computation worksheet 12 (IT-201-I (2024), p. 38): HoH worksheet; line 3 'Multiply line 2 by 6% (.06) (Stop: If the line 1 amount is $157,650 or more ...)' with the identical lines 4\u20139 structure; line 7 rounding: 'Divide line 6 by $50,000 and round the result to the fourth decimal place.'",
+    "Line 36 rules: Form IT-201 (2024) line 36 'Dependent exemptions (enter the number of dependents listed in item H)'; IT-201-I (2024) p. 11 'The value of each New York State dependent exemption is $1,000'; Form IT-201 (2025) line 36 'Dependent exemption amount (multiply the number of dependents listed in item H by 1,000)'."
+   ],
+   "alternates": [
+    "Alternate 2024 line-36 reading (as the 2024 form/instructions literally say 'enter the number'): line 36 = 1 (count); line 37 = 112,800 \u2212 1 = 112,799; worksheet 12: w2 = 112,799, w3 = 6,767.94, w4 = 901 + .055 \u00d7 91,899 = 5,955.445, w5 = 812.495, w6 = 16,350, w7 = 0.3270, w8 = 265.685865, w9 = 6,221.130865 \u2192 line 39 = 6,221; line 44 = 46 = 6,221.",
+    "Alternate line-39 rounding (truncation instead of nearest-dollar): w9 = 6,164.5525 \u2192 6,164; lines 44/46 = 6,164. This matters only for F6."
+   ],
+   "expressible": true
+  },
+  {
+   "id": "F7",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 100000,
+    "line_19": 100000,
+    "line_20": 4000,
+    "line_21": 5000,
+    "line_24": 109000,
+    "line_33": 109000,
+    "line_34": 8000,
+    "line_35": 101000,
+    "line_36": 0,
+    "line_37": 101000,
+    "line_38": 101000,
+    "line_39": 5507,
+    "line_40": 0,
+    "line_46": 5507,
+    "worksheet_line_1": 109000,
+    "worksheet_line_2": 101000,
+    "worksheet_line_3": 6060.0,
+    "worksheet_line_4": 5492.0,
+    "worksheet_line_5": 568.0,
+    "worksheet_line_6": 1350,
+    "worksheet_line_7": 0.027,
+    "worksheet_line_8": 15.336,
+    "worksheet_line_9": 5507.336
+   },
+   "arithmetic": [
+    "Line 19 = 100,000. Tax-exempt interest 6,000 (Illinois 4,000; New York City 2,000) is not in federal AGI.",
+    "Line 20 = 4,000 only: the printed rule adds interest from states 'other than New York State or its local governments' \u2014 NYC bonds are obligations of a local government of New York State, so the $2,000 NYC interest is not added. Line 21 = 5,000; line 24 = 109,000; line 33 = 109,000.",
+    "Line 34 = 8,000; line 35 = 101,000; line 36 = 0; line 37 = line 38 = 101,000.",
+    "Line 39 method: Tax computation worksheet 7 (Single), because line 33 = 109,000 > 107,650.",
+    "w1 = 109,000; w2 = 101,000; w3 = .06 \u00d7 101,000 = 6,060.00; Stop rule: line 1 = 109,000 < $157,650 \u2192 continue. w4 = Single schedule on 101,000: 4,271 + .06 \u00d7 (101,000 \u2212 80,650) = 5,492.00; w5 = 568.00; w6 = 109,000 \u2212 107,650 = 1,350; w7 = 0.0270; w8 = 568.00 \u00d7 0.0270 = 15.336; w9 = 5,492.00 + 15.336 = 5,507.336.",
+    "Line 39 = 5,507 (drop $0.336); line 40 = 0 (table 1: over 28,000); line 44 = 5,507; line 46 = 5,507."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "Tax computation worksheet 7 (IT-201-I (2025), p. 36): Single worksheet, 'taxable income (line 38) is $215,400 or less'; line 3 'Multiply line 2 by 6% (0.06) (Stop: If the line 1 amount is $157,650 or more, skip lines 4 through 8 and enter the line 3 amount on line 9)'; line 7 'round the result to the fourth decimal place'."
+   ],
+   "alternates": [
+    "Alternate reading (if NYC-bond interest were added on line 20 too): line 20 = 6,000; line 24 = 111,000; line 33 = 111,000; line 35 = 37 = 38 = 103,000; w1 = 111,000, w2 = 103,000, w3 = 6,180, w4 = 4,271 + .06 \u00d7 22,350 = 5,612, w5 = 568, w6 = 3,350, w7 = 0.0670, w8 = 38.056, w9 = 5,650.056 \u2192 line 39 = 5,650; line 46 = 5,650. Not primary because the printed line-20 rule excludes bonds of NYS and its local governments."
+   ],
+   "expressible": true
+  },
+  {
+   "id": "F8",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 90000,
+    "line_19": 90000,
+    "line_20": 0,
+    "line_21": 2500,
+    "line_24": 92500,
+    "line_33": 92500,
+    "line_34": 16050,
+    "line_35": 76450,
+    "line_36": 0,
+    "line_37": 76450,
+    "line_38": 76450,
+    "line_39": 3872,
+    "line_40": 0,
+    "line_46": 3872
+   },
+   "arithmetic": [
+    "Line 19 = 90,000; line 20 = 0 (bonds of the State of New York are not added \u2014 rule excludes NYS and its local governments); line 21 = 2,500; line 24 = 92,500; line 33 = 92,500.",
+    "Line 34 = 16,050; line 35 = 76,450; line 36 = 0; line 37 = line 38 = 76,450.",
+    "Line 39 method: NY State tax rate schedule (MFJ), because line 33 = 92,500 \u2264 107,650 but line 38 = 76,450 \u2265 65,000.",
+    "MFJ bracket 'over $27,900 but not over $161,550: 1,202 plus 5.5% of the excess over $27,900': 1,202 + 0.055 \u00d7 (76,450 \u2212 27,900) = 1,202 + 2,670.25 = 3,872.25 \u2192 line 39 = 3,872 (drop $0.25).",
+    "Line 40 = 0 (table 2: over 32,000). Line 44 = 3,872; line 46 = 3,872."
+   ],
+   "citations": [
+    "Line 20: Interest income on state and local bonds and obligations \u2014 \"Do you have interest income from state and local bonds and obligations from states other than New York State or its local governments? ... enter any such interest income that you received or that was credited to you during [2024/2025] that was not included in your federal adjusted gross income. This includes interest income on: \u2013 state and local bonds, \u2013 interest and dividend income from tax-exempt bond mutual funds, and \u2013 tax-exempt money market funds that invest in obligations of states other than New York.\" (IT-201-I (2024), p. 7 / IT-201-I (2025), p. 7)",
+    "Line 21: Public employees 414(h) retirement contributions \u2014 \"Are you a public employee of New York State or its local governments? ... enter the amount of 414(h) retirement contributions, if shown on any wage and tax statement, federal Form W-2\" (IT-201-I (2024), p. 8 / IT-201-I (2025), p. 8)",
+    "Line 39 \u2013 New York State tax: \"Is line 33 (your New York adjusted gross income) $107,650 or less? \u2022 If Yes, find your New York State tax using the 20XX New York State Tax Table ...; or if line 38 is $65,000 or more, use the New York State tax rate schedule below. Enter the tax due on line 39. \u2022 If No, see Tax computation \u2013 New York adjusted gross income of more than $107,650 below.\" (IT-201-I (2024), p. 12; IT-201-I (2025), p. 12)",
+    "Rounding: \"When you enter amounts on your return, enter whole dollar amounts only. ... round cents to the nearest dollar using the following rules: \u2022 Drop amounts that are less than 50 cents. For example, $1.39 becomes $1. \u2022 Increase amounts that are 50 cents or more to the next dollar. For example, $2.50 becomes $3.\" (IT-201-I (2024), p. 3; IT-201-I (2025), p. 3)",
+    "NY State tax rate schedule row (IT-201-I (2024), p. 33; IT-201-I (2025), p. 33): MFJ and qualifying surviving spouse: over $27,900 but not over $161,550 \u2192 1,202 plus 5.5% of the excess over $27,900"
+   ],
+   "alternates": [],
+   "expressible": true
+  }
+ ],
+ "uncertainties": [
+  "2024, scenario F6 (line 36): the 2024 documents are internally inconsistent \u2014 Form IT-201 (2024) and IT-201-I (2024) p. 11 both say to enter 'the number' of dependents on line 36, while the same page says 'The value of each New York State dependent exemption is $1,000' and line 37 is computed by subtracting line 36 from line 35; the 2025 form resolves the computation as 'multiply the number of dependents listed in item H by 1,000'. The primary answer uses 1,000 per dependent; the count reading (line 36 = 1, line 39 = 6,221) is in F6's alternates.",
+  "Rounding of the line 39 amount computed by the rate schedule or at a worksheet's 'Enter here and on line 39' step: no instruction beyond the general 'round cents to the nearest dollar' rule (IT-201-I, p. 3, both years) and the worksheets' line-7 fourth-decimal rule was found; the general rule was applied. The only scenario where truncation vs nearest-dollar changes the answer is F6 (6,164 vs 6,165); both are given in F6's alternates."
+ ]
+}

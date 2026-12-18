@@ -28,11 +28,6 @@ EVIDENCE = register_evidence(
     ),
 )
 
-TABLE_BEAD = "tenforty-tj2.20"
-ROUNDING_BEAD = "tenforty-b72.42"
-DEPENDENT_CREDIT_BEAD = "tenforty-b72.54"
-SENIOR_CREDIT_BEAD = "tenforty-s48h.44"
-
 # Line 64 for scenario 10 with the line 62 product truncated instead of rounded
 # to the nearest dollar: the record's uncertainty 1 found no stated rule for
 # that worksheet ("whole dollars only"), so both are permitted.
@@ -108,74 +103,274 @@ CASES: list[OfficialCase] = [
     ),
 ]
 
-UNPINNED: list[UnpinnedCase] = []
-
-# Tax Table rows are $100 wide and priced at the midpoint, so a whole-dollar
-# line 19 is at most $50 from the amount the row prices.
-TABLE_HALF_ROW = 50
-WHOLE_DOLLAR = 0.5
-# Tax Rate Schedule Step 4 rounds the rate product to cents before the base
-# tax is added and the sum is rounded to the dollar.
-STEP_4_CENT = 0.005
-
-# The Schedule X/Y/Z rate at each Tax Table row, from the record's midpoint
-# cross-check; the same in both years.
-TABLE_ROW_RATE = {
-    "s1": 0.04,
-    "s2": 0.093,
-    "s4": 0.06,
-    "s5": 0.06,
-    "s6": 0.02,
-    "s7": 0.06,
-    "s8": 0.08,
-}
-
-# Line 32 dollars the record allows beyond the line 7 personal credits: the
-# line 10 dependent amount (AGI Limitation Worksheet line m where the
-# phase-out applies) and the line 9 senior credit.
-OMITTED_CREDIT = {
-    "CA-2025-s5": (DEPENDENT_CREDIT_BEAD, 950),
-    "CA-2024-s5": (DEPENDENT_CREDIT_BEAD, 922),
-    "CA-2025-s6": (DEPENDENT_CREDIT_BEAD, 475),
-    "CA-2024-s6": (DEPENDENT_CREDIT_BEAD, 461),
-    "CA-2025-s7": (SENIOR_CREDIT_BEAD, 153),
-    "CA-2024-s7": (SENIOR_CREDIT_BEAD, 149),
-    "CA-2025-s9": (DEPENDENT_CREDIT_BEAD, 950),
-    "CA-2024-s9": (DEPENDENT_CREDIT_BEAD, 862),
-    "CA-2025-s9b": (DEPENDENT_CREDIT_BEAD, 866),
-}
+# docs/validation/derivations/ca-2024-2025-qbi-itemized-boundary.md: QBI below
+# AGI (Q), California itemizing (I) and the line 31 table boundary (B). Q1 and
+# Q2 rest on one derivation plus the conductor's adjudication of Schedule SE.
+QBI_ITEMIZED_BOUNDARY = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-qbi-itemized-boundary.md",
+    "Open-weight GLM-5.3 (primary) and DeepSeek v4.1 flash, run cold "
+    "2026-12-16 on FTB and IRS documents only, no repository access or "
+    "software output; Q1/Q2 Schedule SE adjudicated by the conductor",
+)
 
 
-def _line_31_precision(label: str) -> tuple[str, float, str]:
-    if label in TABLE_ROW_RATE:
-        return (
-            TABLE_BEAD,
-            TABLE_ROW_RATE[label] * TABLE_HALF_ROW + WHOLE_DOLLAR,
-            "line 31 uses the rate schedule at exact line 19, not the table row",
-        )
-    # Scenario 10 also carries line 62, a second whole-dollar line.
-    whole_dollar_lines = 2 if label == "s10" else 1
-    return (
-        ROUNDING_BEAD,
-        whole_dollar_lines * WHOLE_DOLLAR + STEP_4_CENT,
-        "cents kept where Form 540 lines 31 and 62 are whole dollars",
+def _blind(year, label, status, outcome, **inputs):
+    return case(
+        "CA", year, label, status, outcome, own_evidence=QBI_ITEMIZED_BOUNDARY, **inputs
     )
 
 
-def _defects(pinned: OfficialCase) -> dict[str, GraphDefect]:
-    label = pinned.case_id.rsplit("-", 1)[1]
-    bead, precision, reason = _line_31_precision(label)
-    omitted = 0
-    if pinned.case_id in OMITTED_CREDIT:
-        bead, omitted = OMITTED_CREDIT[pinned.case_id]
-        reason = f"line 32 omits ${omitted:,} of exemption credits; {reason}"
-    return {
-        "state_total_tax": GraphDefect(
-            bead, "state_total_tax", omitted - precision, omitted + precision, reason
-        )
-    }
+CASES += [
+    _blind(
+        2025,
+        "Q1",
+        "S",
+        (72_881, 3_065),
+        w2_income=60_000,
+        self_employment_income=20_000,
+    ),
+    _blind(
+        2024,
+        "Q2",
+        "S",
+        (73_047, 3_182),
+        w2_income=60_000,
+        self_employment_income=20_000,
+    ),
+    _blind(
+        2024,
+        "I1",
+        "MFJ",
+        (110_000, 2_535),
+        w2_income=150_000,
+        num_dependents=2,
+        state_facts={"itemized_deductions": 40_000},
+    ),
+    _blind(
+        2025,
+        "I2",
+        "MFJ",
+        (110_000, 2_414),
+        w2_income=150_000,
+        num_dependents=2,
+        state_facts={"itemized_deductions": 40_000},
+    ),
+    _blind(
+        2025,
+        "I3",
+        "S",
+        (84_294, 4_126),
+        w2_income=90_000,
+        state_facts={"itemized_deductions": 3_000},
+    ),
+    _blind(
+        2025,
+        "I4",
+        "HoH",
+        (55_000, 300),
+        w2_income=70_000,
+        num_dependents=1,
+        state_facts={"itemized_deductions": 15_000},
+    ),
+    _blind(
+        2025,
+        "B1",
+        "MFJ",
+        (100_000, 1_981),
+        w2_income=111_412,
+        filer_65_or_older=True,
+        spouse_65_or_older=True,
+        num_dependents=1,
+    ),
+    _blind(
+        2025,
+        "B2",
+        "MFJ",
+        (100_001, 1_983),
+        w2_income=111_413,
+        filer_65_or_older=True,
+        spouse_65_or_older=True,
+        num_dependents=1,
+    ),
+    _blind(
+        2024, "B3", "S", (100_000, 5_542), w2_income=105_540, filer_65_or_older=True
+    ),
+    _blind(
+        2024, "B4", "S", (100_001, 5_544), w2_income=105_541, filer_65_or_older=True
+    ),
+]
+
+SCHEDULE_CA_COLUMNS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-schedule-ca-columns.md",
+    "Open-weight GLM-5.3 (primary) and DeepSeek v4.1 flash, run cold "
+    "2026-12-16 on FTB and IRS documents only, no repository access or "
+    "software output; the two agree on every figure",
+)
 
 
-DEFECTS: dict[str, dict[str, GraphDefect]] = {
-    pinned.case_id: _defects(pinned) for pinned in CASES
-}
+def _columns(year, label, status, outcome, subtractions, additions, **inputs):
+    return case(
+        "CA",
+        year,
+        label,
+        status,
+        outcome,
+        own_evidence=SCHEDULE_CA_COLUMNS,
+        state_facts={
+            "income_subtractions": subtractions,
+            "income_additions": additions,
+        },
+        **inputs,
+    )
+
+
+CASES += [
+    _columns(2025, "A1", "S", (68_294, 2_695), 6_000, 0, w2_income=80_000),
+    _columns(2025, "A2", "S", (83_294, 4_033), 0, 9_000, w2_income=80_000),
+    _columns(
+        2024,
+        "A3",
+        "MFJ",
+        (122_920, 3_995),
+        20_000,
+        4_000,
+        w2_income=150_000,
+        num_dependents=1,
+    ),
+    _columns(2025, "A4", "S", (346_496, 28_510), 0, 100_000, w2_income=252_202),
+    _columns(
+        2025, "A5", "HoH", (51_088, 172), -2_500, 0, w2_income=60_000, num_dependents=1
+    ),
+    _columns(2024, "A6", "S", (0, 0), 50_000, 0, w2_income=40_000),
+    _columns(2024, "A7", "S", (81_460, 3_973), 0, -3_000, w2_income=90_000),
+]
+
+UNPINNED: list[UnpinnedCase] = []
+
+DEFECTS: dict[str, dict[str, GraphDefect]] = {}
+
+# docs/validation/derivations/ca-2024-2025-state-facts.md: the Schedule CA
+# (540) entries from taxable_other_income, taxable_exempt_interest and
+# state_wages.
+STATE_FACTS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-state-facts.md",
+    "Open-weight DeepSeek V4.1 Flash (primary) and GLM-5.3 Flash, run cold "
+    "2026-12-18 UTC on FTB and IRS documents only, no repository access or "
+    "software output; GLM's three arithmetic or placement slips settled by hand",
+)
+
+
+def _facts_case(year, label, status, outcome, facts, **inputs):
+    return case(
+        "CA",
+        year,
+        label,
+        status,
+        outcome,
+        own_evidence=STATE_FACTS,
+        state_facts=facts,
+        **inputs,
+    )
+
+
+CASES += [
+    _facts_case(
+        2024,
+        "F1",
+        "S",
+        (54_460, 1_699),
+        {"taxable_other_income": 0},
+        w2_income=60_000,
+        schedule_1_income=3_000,
+    ),
+    _facts_case(
+        2025,
+        "F2",
+        "MFJ",
+        (109_388, 3_327),
+        {"taxable_other_income": 800},
+        w2_income=120_000,
+        schedule_1_income=2_000,
+    ),
+    _facts_case(
+        2024,
+        "F3",
+        "S",
+        (65_960, 2_591),
+        {"taxable_exempt_interest": 1_500},
+        w2_income=70_000,
+        tax_exempt_interest=2_000,
+    ),
+    _facts_case(
+        2025,
+        "F4",
+        "HoH",
+        (46_588, 82),
+        {"state_wages": 58_000},
+        w2_income=55_000,
+        num_dependents=1,
+    ),
+    _facts_case(
+        2024,
+        "F5",
+        "MFS",
+        (44_460, 1_099),
+        {"taxable_other_income": 0, "taxable_exempt_interest": 0},
+        w2_income=50_000,
+        schedule_1_income=2_000,
+        tax_exempt_interest=1_000,
+    ),
+]
+
+# docs/validation/derivations/ca-2024-2025-schedule-ca-combined.md: the line 27
+# totals less what tenforty enters from its own inputs, as income_subtractions
+# and income_additions, beside the facts that make those entries.
+SCHEDULE_CA_COMBINED = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-schedule-ca-combined.md",
+    "Open-weight DeepSeek V4.1 Flash (primary) and GLM-5.3 Flash, run cold "
+    "2026-12-18 on FTB and IRS documents only, no repository access or "
+    "software output; the two agree on every figure",
+)
+
+CASES += [
+    case(
+        "CA",
+        2025,
+        "C1",
+        "S",
+        (80_294, 3_754),
+        own_evidence=SCHEDULE_CA_COMBINED,
+        state_facts={
+            "taxable_other_income": 0,
+            "taxable_exempt_interest": 1_000,
+            "income_subtractions": 1_500,
+            "income_additions": 5_000,
+        },
+        w2_income=80_000,
+        schedule_1_income=5_000,
+        taxable_interest=1_500,
+        tax_exempt_interest=1_000,
+    ),
+    case(
+        "CA",
+        2024,
+        "C2",
+        "MFJ",
+        (132_920, 4_334),
+        own_evidence=SCHEDULE_CA_COMBINED,
+        state_facts={
+            "taxable_other_income": 0,
+            "state_wages": 144_000,
+            "income_subtractions": 2_000,
+            "income_additions": 0,
+        },
+        w2_income=140_000,
+        schedule_1_income=900,
+        taxable_interest=2_000,
+        num_dependents=2,
+    ),
+]
