@@ -25,17 +25,20 @@ ca540_2024 = form "ca_540" 2024 $ do
   -- 16 against box 1), line 2 (other states' bond interest) and the exempt
   -- part of federal Schedule 1 other income.
   (publicColumnB, publicColumnC) <- scheduleCaPublicEntries "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html"
-  let columnB = roundE (importForm caScheduleCaTotalSub) .+. publicColumnB
-      columnC = roundE (importForm caScheduleCaTotalAdd) .+. publicColumnC
+  -- The rest of Part I, as state facts that leave out the entries above.
+  (otherColumnB, otherColumnC) <- scheduleCaOtherColumns "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html"
+  let columnB = roundE (importForm caScheduleCaTotalSub) .+. publicColumnB .+. otherColumnB
+      columnC = roundE (importForm caScheduleCaTotalAdd) .+. publicColumnC .+. otherColumnC
 
-  -- Line 14: California adjustments - subtractions (Schedule CA line 27, column B)
-  l14 <- interior "L14" "ca_subtractions" columnB
+  -- Line 14: Schedule CA line 27, column B. A negative column total moves to
+  -- the other line as a positive amount (Schedule CA instructions, line 27).
+  l14 <- interior "L14" "ca_subtractions" $ max0 columnB .+. max0 (neg columnC)
 
   -- Line 15: Federal AGI minus subtractions
   l15 <- interior "L15" "agi_minus_subtractions" $ l13 .-. l14
 
   -- Line 16: California adjustments - additions (Schedule CA line 27, column C)
-  l16 <- interior "L16" "ca_additions" columnC
+  l16 <- interior "L16" "ca_additions" $ max0 columnC .+. max0 (neg columnB)
 
   -- Line 17: California AGI
   l17 <-
@@ -178,7 +181,7 @@ ca540_2024 = form "ca_540" 2024 $ do
       dollars 1 .*. bracketRateAt californiaBracketsTable2024 l19
 
   requireThat (Require "ca_separate_spouse_senior" [MarriedSeparate] [] ["Spouse65"] [Equal (IntegerLiteral 0) (IntegerLiteral 1)] "CA Married/RDP filing separately: Form 540 line 9 does not settle whether a separate return claims the spouse's senior exemption credit, so spouse_65_or_older=True is refused.")
-  rejects "ca_state_adjustment" ["state-adjustment"] "Graph California does not read the deprecated state_adjustment (tenforty-yu51). OTS reads it as a Schedule CA (540) Part II addition to California itemized deductions; on graph, pass the whole California itemized amount as state_facts.CA(itemized_deductions=...) (Schedule CA Part II line 29)."
+  rejects "ca_state_adjustment" ["state-adjustment"] "Graph California does not read the deprecated state_adjustment (tenforty-yu51). OTS reads it as a Schedule CA (540) Part II addition to California itemized deductions; on graph, pass the whole California itemized amount as state_facts.CA(itemized_deductions=...) (Schedule CA Part II line 29), and Schedule CA Part I income adjustments as state_facts.CA(income_subtractions=..., income_additions=...), leaving out what tenforty enters itself from taxable_exempt_interest, taxable_other_income and state_wages."
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (NonnegativePublicAmount "alternative_minimum_tax")
   declare (RequiredWhen "alternative_minimum_tax" "ca.alternative_minimum_tax.incentive_stock_options" ["incentive-stock-option-gain"] False "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.")

@@ -201,6 +201,52 @@ CASES += [
     ),
 ]
 
+SCHEDULE_CA_COLUMNS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-schedule-ca-columns.md",
+    "Open-weight GLM-5.3 (primary) and DeepSeek v4.1 flash, run cold "
+    "2026-12-16 on FTB and IRS documents only, no repository access or "
+    "software output; the two agree on every figure",
+)
+
+
+def _columns(year, label, status, outcome, subtractions, additions, **inputs):
+    return case(
+        "CA",
+        year,
+        label,
+        status,
+        outcome,
+        own_evidence=SCHEDULE_CA_COLUMNS,
+        state_facts={
+            "income_subtractions": subtractions,
+            "income_additions": additions,
+        },
+        **inputs,
+    )
+
+
+CASES += [
+    _columns(2025, "A1", "S", (68_294, 2_695), 6_000, 0, w2_income=80_000),
+    _columns(2025, "A2", "S", (83_294, 4_033), 0, 9_000, w2_income=80_000),
+    _columns(
+        2024,
+        "A3",
+        "MFJ",
+        (122_920, 3_995),
+        20_000,
+        4_000,
+        w2_income=150_000,
+        num_dependents=1,
+    ),
+    _columns(2025, "A4", "S", (346_496, 28_510), 0, 100_000, w2_income=252_202),
+    _columns(
+        2025, "A5", "HoH", (51_088, 172), -2_500, 0, w2_income=60_000, num_dependents=1
+    ),
+    _columns(2024, "A6", "S", (0, 0), 50_000, 0, w2_income=40_000),
+    _columns(2024, "A7", "S", (81_460, 3_973), 0, -3_000, w2_income=90_000),
+]
+
 UNPINNED: list[UnpinnedCase] = []
 
 DEFECTS: dict[str, dict[str, GraphDefect]] = {}
@@ -276,5 +322,55 @@ CASES += [
         w2_income=50_000,
         schedule_1_income=2_000,
         tax_exempt_interest=1_000,
+    ),
+]
+
+# docs/validation/derivations/ca-2024-2025-schedule-ca-combined.md: the line 27
+# totals less what tenforty enters from its own inputs, as income_subtractions
+# and income_additions, beside the facts that make those entries.
+SCHEDULE_CA_COMBINED = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-schedule-ca-combined.md",
+    "Open-weight DeepSeek V4.1 Flash (primary) and GLM-5.3 Flash, run cold "
+    "2026-12-18 on FTB and IRS documents only, no repository access or "
+    "software output; the two agree on every figure",
+)
+
+CASES += [
+    case(
+        "CA",
+        2025,
+        "C1",
+        "S",
+        (80_294, 3_754),
+        own_evidence=SCHEDULE_CA_COMBINED,
+        state_facts={
+            "taxable_other_income": 0,
+            "taxable_exempt_interest": 1_000,
+            "income_subtractions": 1_500,
+            "income_additions": 5_000,
+        },
+        w2_income=80_000,
+        schedule_1_income=5_000,
+        taxable_interest=1_500,
+        tax_exempt_interest=1_000,
+    ),
+    case(
+        "CA",
+        2024,
+        "C2",
+        "MFJ",
+        (132_920, 4_334),
+        own_evidence=SCHEDULE_CA_COMBINED,
+        state_facts={
+            "taxable_other_income": 0,
+            "state_wages": 144_000,
+            "income_subtractions": 2_000,
+            "income_additions": 0,
+        },
+        w2_income=140_000,
+        schedule_1_income=900,
+        taxable_interest=2_000,
+        num_dependents=2,
     ),
 ]

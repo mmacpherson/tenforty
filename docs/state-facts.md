@@ -56,9 +56,10 @@ gives `()`.
 | `AZ` | `itemized_deductions` | All statuses, 2024–2025 | **Required when federal itemized expenses are present**; prepared Form 140 line 43 itemized amount; the larger of it and the standard deduction is taken | Not taken |
 | `AZ` | `post_2011_long_term_capital_gains` | All statuses, 2024–2025 | Optional; line 5 of the Form 140 worksheet for gains on assets acquired after 2011, 25% subtracted on line 24; absent with a gain, reported as `az.long_term_gain.acquired_before_2012` | Not taken |
 | `CA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on Schedule CA (540) Part I line 2, column C; 0 allowed; at most `tax_exempt_interest` | Not taken |
-| `CA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the California-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (state tax refunds, unemployment, Social Security) is subtracted in Schedule CA column B | Not taken; `schedule_1_income` is taxed in full |
+| `CA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the California-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (state tax refunds, unemployment, California lottery winnings, Social Security) is subtracted in Schedule CA column B | Not taken; `schedule_1_income` is taxed in full |
 | `CA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, all W-2s; box 16 less `w2_income` is a Schedule CA line 1 adjustment (health savings account contributions); absent with wages, reported as `ca.schedule_ca.line_1.federal_wages` | Not taken; reported the same way |
 | `CA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Schedule CA (540) Part II line 29; **required when federal itemized expenses are present**, under either federal election; see below | Not taken |
+| `CA` | `income_subtractions`, `income_additions` | All statuses, 2024–2025 | Optional, signed; Schedule CA (540) Part I line 27 column B and column C less what tenforty enters from `taxable_exempt_interest`, `taxable_other_income` and `state_wages`; a negative total moves to the other line (see below) | Not taken |
 | `CA` | `alternative_minimum_tax` | All statuses, 2024–2025 | Form 540 line 61, Schedule P (540) line 26; **required when `incentive_stock_option_gains` is nonzero**; absent on a California itemizer, reported as `ca.schedule_p.alternative_minimum_tax_not_computed` | Not taken |
 | `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
@@ -269,6 +270,19 @@ zero or a loss), and the two come together or not at all. Without them no
 household credit is claimed, and the return reports
 `ny.household_credit.separate_spouse_not_supplied`. The credit is allowed only
 when the spouses' combined federal AGI is $32,000 or less.
+
+## California income additions and subtractions
+
+Graph California returns for 2024 and 2025 take the rest of the Schedule CA
+(540) Part I line 27 totals as
+`state_facts.CA(income_subtractions=..., income_additions=...)`: column B
+(subtractions) and column C (additions), each zero when absent. They are the totals **less** what tenforty enters itself: leave out the other-state bond interest in `taxable_exempt_interest` (line 2, column C), the exempt part of `schedule_1_income` (`schedule_1_income` less `taxable_other_income`, column B), and the difference between `state_wages` and `w2_income` (line 1). An amount left in is counted twice; tenforty cannot detect that, because each fact is a single total. Either
+total can be negative, and the form's transfer rule builds Form 540 lines 14 and
+16: "If column B is a negative number, transfer the amount as a positive number
+to Form 540, line 16"; "If column C is a negative number, transfer the amount as
+a positive number to Form 540, line 14" (Schedule CA instructions, line 27, both
+years). California AGI (line 17) can be negative. The exemption-credit phase-out
+still keys on federal AGI (line 13).
 
 ## Mississippi income entries and limits
 

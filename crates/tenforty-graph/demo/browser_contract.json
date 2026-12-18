@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "c1931b918ebcd546dee83b2404efeb6ae27c04544947a3ece1bc13f666465e63",
-        "manifest_sha256": "5416c8e65ef27af308e5b8ddabb5230c5600d04fc73fca30c495f417dec1aa88"
+        "sha256": "17c88c4e8cc71c5bfe16a0d5d624697b56e87630909ee45682e052a80bf5070c",
+        "manifest_sha256": "9329ebb011eeba632babeed174e26db0d0a15d71a0e1d25f42caaa946b695f3f"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "f565b48afd9f900dcb81a416ef92ddee34135e1fd98788626aae5c87a3c205ab",
-        "manifest_sha256": "5fcd7c168b288354caf2cbbe3d1b081c0bd65bdaf9a42c55542bb3d607a5e9b7"
+        "sha256": "fef24e70a277d50f5828ca5f579b6c9415b5388d41bbbe8ce0426844e6a7829c",
+        "manifest_sha256": "d94970edb0abceff6b2400ac985af27a17be72e1ec54ac507c246c2defacd4b2"
       }
     }
   },
@@ -573,7 +573,7 @@
           },
           {
             "field": "state_facts.CA.taxable_other_income",
-            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation, California lottery winnings or Social Security benefits.",
             "unless_standard": false,
             "inputs": ["schedule_1_income"]
           },
@@ -599,7 +599,7 @@
           },
           {
             "field": "state_facts.CA.taxable_other_income",
-            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation, California lottery winnings or Social Security benefits.",
             "unless_standard": false,
             "inputs": ["schedule_1_income"]
           },

@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Added (California income adjustments)
+
+- `state_facts.CA(income_subtractions=..., income_additions=...)` takes the rest
+  of the Schedule CA (540) Part I line 27 column B and column C totals for
+  2024–2025 graph returns: the totals less the other-state bond interest in
+  `taxable_exempt_interest`, the exempt part of `schedule_1_income` and the
+  `state_wages` difference, which tenforty already enters. A negative total
+  moves to the other Form 540 line as the instructions direct. These replace the
+  income use of the deprecated `state_adjustment` (tenforty-s48h.84).
+
 ### Changed (California on the graph)
 
 - California 2024–2025 Form 540 follows the form on the graph backend. Line 31
@@ -22,7 +32,8 @@
   with the shared facts `state_facts.CA(taxable_exempt_interest=...)` and
   `taxable_other_income=...`, each required when its federal amount is nonzero
   (0 allowed): California taxes other states' bond interest and exempts state
-  tax refunds, unemployment and Social Security. `state_facts.CA(state_wages=...)`
+  tax refunds, unemployment, California lottery winnings and Social Security.
+  `state_facts.CA(state_wages=...)`
   (W-2 box 16) adds California-taxed health savings account contributions.
 - California returns report `ca.schedule_ca.line_1.federal_wages`,
   `ca.schedule_ca.line_2.us_obligation_interest_taxed` and
