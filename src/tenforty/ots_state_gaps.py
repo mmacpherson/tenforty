@@ -93,6 +93,20 @@ def _itemizing(form_id: str, years: range, bead: str, line: str) -> list[StateIn
     )
 
 
+def _has_ctc_children(natural_form_values: dict[str, Any]) -> bool:
+    ctc_children = natural_form_values.get("num_ctc_dependents")
+    if ctc_children is None:
+        ctc_children = natural_form_values.get("num_dependents")
+    return bool(ctc_children)
+
+
+_NC_CHILDREN_REMEDY = (
+    " If no dependent is a qualifying child for the federal child tax credit, "
+    "pass num_ctc_dependents=0. For 2024 and 2025, backend='graph' computes "
+    "the child deduction."
+)
+
+
 _MA_OTS_TEMPLATE = "(label from the OTS 2024 and 2025 MA_1 templates)"
 _MA_AGE = f"MA Form 1 line 2, the age 65 or over exemption {_MA_OTS_TEMPLATE}"
 _MA_UNMAPPED_YEARS = range(2018, 2024)
@@ -176,6 +190,17 @@ OTS_STATE_INPUT_GAPS: tuple[StateInputGap, ...] = (
         range(2023, 2026),
         "tenforty-r91.17",
         "D-400 line 11, N.C. itemized deductions (Form D-400 Schedule A)",
+    ),
+    *_gaps(
+        "NC_D400",
+        range(2023, 2026),
+        "tenforty-r91.12",
+        {
+            "num_dependents": "D-400 line 10a, qualifying children for the "
+            "line 10b child deduction (up to $3,000 each)",
+        },
+        applies=_has_ctc_children,
+        remedy=_NC_CHILDREN_REMEDY,
     ),
     *_gaps(
         "AZ_140",
