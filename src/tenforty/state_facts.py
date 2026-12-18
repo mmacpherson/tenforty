@@ -1344,6 +1344,57 @@ def mi_line_assumptions(
     return tuple(records)
 
 
+ME_DEPENDENT_CREDIT_ID = "me.schedule_a.line_1.dependent_credit_refundable"
+_ME_DEPENDENT_CREDIT_TEXT = {
+    2024: (
+        "The Maine dependent exemption tax credit (Schedule A line 1) is $300 "
+        "for each qualifying child or dependent for whom the federal child tax "
+        "credit or credit for other dependents can be claimed (Form 1040ME line "
+        "13a), less $7.50 for each $1,000 or part of Maine AGI over $200,000 "
+        "($400,000 married filing jointly). It is refundable for Maine "
+        "residents, so it is paid like a payment: state_total_tax (Form 1040ME "
+        "line 24, net tax) does not subtract it, and it is not computed."
+    ),
+    2025: (
+        "The Maine dependent exemption tax credit (Schedule A line 1) is $305 "
+        "for each qualifying child or dependent (Form 1040ME line 13a) age 6 or "
+        "older and $610 for each under 6 at the end of 2025, less $20 for each "
+        "$500 or part of Maine AGI over $100,000 single, $125,000 head of "
+        "household, $150,000 married filing jointly or qualifying surviving "
+        "spouse, or $75,000 married filing separately. It is refundable for "
+        "Maine residents, so it is paid like a payment: state_total_tax (Form "
+        "1040ME line 24, net tax) does not subtract it, and it is not computed."
+    ),
+}
+
+
+def me_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the ME reading of num_dependents: a refundable credit, not computed.
+
+    Graph only (OTS has no Maine program). Maine has no dependent exemption;
+    dependents earn the refundable dependent exemption tax credit, which
+    state_total_tax (net tax, before refundable credits) leaves out.
+    """
+    if not (
+        row.state == "ME"
+        and row.engine == "graph"
+        and row.year in _ME_DEPENDENT_CREDIT_TEXT
+        and inputs.get("num_dependents")
+    ):
+        return ()
+    return (
+        Assumption(
+            id=ME_DEPENDENT_CREDIT_ID,
+            state="ME",
+            input_path="num_dependents",
+            value="not_subtracted",
+            text=_ME_DEPENDENT_CREDIT_TEXT[row.year],
+        ),
+    )
+
+
 NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
 NC_OTS_OTHER_INCOME_ID = "nc.schedule_s.part_b.ots_other_income_taxed"
 _NC_YEARS: tuple[int, ...] = (2023, 2024, 2025)
@@ -1542,6 +1593,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
     "CA": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
+    "ME": "taxable_exempt_interest",
     "MI": "taxable_exempt_interest",
     "NC": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
@@ -1934,6 +1986,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "city return and is not computed; reported on every graph MI return, "
         "as New York reports its city tax, until a residence fact and the city "
         "computation exist.",
+    ),
+    DefaultDecision(
+        ME_DEPENDENT_CREDIT_ID,
+        "transition",
+        "num_dependents",
+        "Review decision, 2026-12-18: num_dependents gives the Maine dependent "
+        "exemption tax credit, which is refundable for residents and so not in "
+        "state_total_tax (net tax); reported on graph ME returns with "
+        "dependents, not computed (2025 needs each dependent's age).",
     ),
     DefaultDecision(
         NC_US_INTEREST_ID,

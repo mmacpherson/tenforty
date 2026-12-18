@@ -581,8 +581,13 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # return) and phases it out on Maine AGI. dependent_exemptions is TOTAL
         # pre-phase-out dollars including that base, not additional dollars; the
         # spec takes max(base, explicit total) and then applies the phase-out.
-        # Dependents earn a credit, not an exemption. Returns where the filer or
-        # spouse can be claimed as a dependent are unsupported (tenforty-avr.3).
+        # Dependents earn a refundable credit, not an exemption, so they do not
+        # change state_total_tax (net tax); the credit is reported. The age-65
+        # flags add the chart amount per box to the standard deduction. The
+        # form's declarations bind tax_exempt_interest and schedule_1_income to
+        # their required Maine-taxed parts (Schedules 1A line 1 and 1S). Returns
+        # where the filer or spouse can be claimed as a dependent are
+        # unsupported (tenforty-avr.3). See docs/states/ME.md.
         natural_to_node={
             "dependent_exemptions": "me_1040me_L21_total_exemptions",
         },

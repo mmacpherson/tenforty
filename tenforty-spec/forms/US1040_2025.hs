@@ -317,6 +317,7 @@ us1040_2025 = form "us_1040" 2025 $ do
       "L6b",
       "L9",
       "L11",
+      "DeductionChoice",
       "UsesItemized",
       "L12Final",
       "L14",
