@@ -644,7 +644,10 @@ class TaxReturnInput(BaseModel):
             "20. The MA graph reads it with "
             "state_facts.MA.taxable_exempt_interest, also required when this "
             "is nonzero: that part is Massachusetts 5.0% interest income on "
-            "Schedule B. No other "
+            "Schedule B. The AZ graph reads it with "
+            "state_facts.AZ.taxable_exempt_interest, also required when this "
+            "is nonzero: that part (other states' municipal bonds) is added on "
+            "Form 140 line 15. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -721,7 +724,10 @@ class TaxReturnInput(BaseModel):
             "which the aggregate does not identify. The NJ graph requires "
             "state_facts.NJ.taxable_other_income, the part New Jersey taxes, "
             "when this is nonzero, added to NJ-1040 line 26 (unemployment "
-            "compensation is not NJ income)."
+            "compensation is not NJ income). The AZ graph requires "
+            "state_facts.AZ.taxable_other_income, the part Arizona taxes, when "
+            "this is nonzero; the rest (such as taxable Social Security, Form "
+            "140 line 30) is subtracted."
         ),
     )
     itemized_deductions: float = Field(

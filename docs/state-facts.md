@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -41,7 +41,8 @@ language: [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](s
 - its source.
 
 Each state with graph facts has a page saying what its results mean, which
-facts it requires and how it differs from OTS: [Massachusetts](states/MA.md).
+facts it requires and how it differs from OTS: [Arizona](states/AZ.md),
+[Massachusetts](states/MA.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
@@ -50,6 +51,10 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `AZ` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' municipal bonds, added on Form 140 line 15; 0 allowed; at most `tax_exempt_interest` | Not taken |
+| `AZ` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Arizona-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (taxable Social Security, line 30) is subtracted | Not taken; `schedule_1_income` is taxed in full |
+| `AZ` | `itemized_deductions` | All statuses, 2024–2025 | **Required when federal itemized expenses are present**; prepared Form 140 line 43 itemized amount; the larger of it and the standard deduction is taken | Not taken |
+| `AZ` | `post_2011_long_term_capital_gains` | All statuses, 2024–2025 | Optional; line 5 of the Form 140 worksheet for gains on assets acquired after 2011, 25% subtracted on line 24; absent with a gain, reported as `az.long_term_gain.acquired_before_2012` | Not taken |
 | `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
 | `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |
@@ -194,7 +199,7 @@ income test uses both spouses' AFAGI; the error says what to pass instead.
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
-through `state_facts.NC(itemized_deductions=...)`, `state_facts.MD(...)`,
+through `state_facts.AZ(itemized_deductions=...)`, `state_facts.NC(...)`, `state_facts.MD(...)`,
 `state_facts.ME(...)`, `state_facts.NY(...)`, or `state_facts.VA(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
@@ -203,6 +208,7 @@ A missing fact refuses the whole batch and identifies the expanded row.
 
 | State | Prepared amount | Graph calculation |
 | --- | --- | --- |
+| AZ | Form 140 line 43 itemized amount | Compare with the Arizona standard deduction independently of the federal election. |
 | NY | Form IT-196 line 49 | Compare with the New York standard deduction independently of the federal election. |
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |

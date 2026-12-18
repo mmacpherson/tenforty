@@ -132,3 +132,94 @@ def test_line_50_tables(year, status, dependents, limit, credit):
         )
         runtime, _ = GraphBackend()._create_evaluator(tax_input)
         assert runtime.eval("az_140_L50_family_income_tax_credit") == expected
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    "inputs,field",
+    [
+        ({"tax_exempt_interest": 1_000}, "taxable_exempt_interest"),
+        ({"schedule_1_income": 1_000}, "taxable_other_income"),
+        ({"schedule_1_income": -1_000}, "taxable_other_income"),
+    ],
+)
+def test_federal_aggregates_require_the_arizona_part(year, inputs, field):
+    """Lines 15 and 30: the federal amount does not say what Arizona taxes."""
+    with pytest.raises(UnsupportedInputError) as raised:
+        _az(year, w2_income=60_000, **inputs)
+    assert raised.value.code == "required_fact"
+    assert raised.value.identifier == f"state_facts.AZ.{field}"
+    assert "explicit zero" in str(raised.value)
+    _az(year, w2_income=60_000, state_facts=AZ(**{field: 0}), **inputs)
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    "inputs,facts",
+    [
+        ({"tax_exempt_interest": 1_000}, {"taxable_exempt_interest": 1_001}),
+        ({"schedule_1_income": 1_000}, {"taxable_other_income": 1_001}),
+        ({"schedule_1_income": -1_000}, {"taxable_other_income": 1}),
+    ],
+)
+def test_arizona_part_cannot_exceed_the_federal_amount(year, inputs, facts):
+    """The Arizona-taxed part is part of the federal amount."""
+    with pytest.raises(UnsupportedInputError):
+        _az(year, w2_income=60_000, state_facts=AZ(**facts), **inputs)
+
+
+# Independent derivation, docs/validation/derivations/az-facts-2024-2025.md:
+# Form 140 lines 15 (non-Arizona municipal interest added), 30 (taxable Social
+# Security subtracted), 46 (2.5%, rounded half up) and 49 (dependent credit).
+# O2's state tax refund stays in Arizona income: Form 140 has no subtraction
+# for it.
+FACT_CASES = {
+    "X1": (
+        dict(filing_status="Single", w2_income=60_000, tax_exempt_interest=5_000),
+        dict(taxable_exempt_interest=2_000),
+        {2024: (62_000, 47_400, 1_185), 2025: (62_000, 46_250, 1_156)},
+    ),
+    "X2": (
+        dict(
+            filing_status="Married/Joint",
+            w2_income=120_000,
+            num_dependents=2,
+            tax_exempt_interest=4_000,
+        ),
+        dict(taxable_exempt_interest=4_000),
+        {2024: (124_000, 94_800, 2_170), 2025: (124_000, 92_500, 2_113)},
+    ),
+    "O1": (
+        dict(filing_status="Single", w2_income=60_000, schedule_1_income=8_000),
+        dict(taxable_other_income=2_000),
+        {2024: (62_000, 47_400, 1_185), 2025: (62_000, 46_250, 1_156)},
+    ),
+    "O2": (
+        dict(filing_status="Single", w2_income=60_000, schedule_1_income=1_500),
+        dict(taxable_other_income=1_500),
+        {2024: (61_500, 46_900, 1_173), 2025: (61_500, 45_750, 1_144)},
+    ),
+    "O3": (
+        dict(
+            filing_status="Head_of_House",
+            w2_income=40_000,
+            num_dependents=1,
+            schedule_1_income=3_000,
+        ),
+        dict(taxable_other_income=0),
+        {2024: (40_000, 18_100, 353), 2025: (40_000, 16_375, 309)},
+    ),
+}
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("case", sorted(FACT_CASES))
+def test_arizona_parts_match_the_derivation(case, year):
+    """Lines 42, 45 and 52 of the derived returns."""
+    inputs, facts, expected = FACT_CASES[case]
+    result = _az(year, state_facts=AZ(**facts), **inputs)
+    assert (
+        result.state_adjusted_gross_income,
+        result.state_taxable_income,
+        result.state_total_tax,
+    ) == expected[year]
