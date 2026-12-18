@@ -815,7 +815,11 @@ def test_every_default_has_an_explicit_category():
         decision = decisions[convention.id]
         assert decision.category == "transition"
         assert convention.input_path is None
-        assert convention.future_input in {"tenforty-r6ap", "tenforty-s48h.96"}
+        assert convention.future_input in {
+            "tenforty-r6ap",
+            "tenforty-s48h.96",
+            "tenforty-s48h.98",
+        }
     baselines = {d.subject for d in decisions.values() if d.category == "baseline"}
     assert {
         "filer_65_or_older",

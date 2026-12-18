@@ -372,6 +372,8 @@ class Convention:
 
 
 NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
+MI_CITY_TAX_ID = "mi.city_income_tax_not_included"
+MI_CITY_TAX_BEAD = "tenforty-s48h.98"
 
 _CONVENTIONS: tuple[Convention, ...] = (
     Convention(
@@ -391,6 +393,32 @@ _CONVENTIONS: tuple[Convention, ...] = (
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+    ),
+    Convention(
+        id=MI_CITY_TAX_ID,
+        state="MI",
+        statuses=(
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+        ),
+        years=(2024, 2025),
+        engines=("graph",),
+        value="not_included",
+        text=(
+            "Michigan state_total_tax is the state income tax only (MI-1040 "
+            "line 21, plus use tax). Michigan city income taxes, levied by "
+            "Detroit and about two dozen other cities on their residents and on "
+            "nonresidents who work there, are filed on a separate city return "
+            "and are not computed or included: the return is figured as if the "
+            "filer owed no city income tax. A Detroit resident owes 2.4% of "
+            "city taxable income on top of it (1.2% for a nonresident who works "
+            "in Detroit); the other cities' resident rates are 1% to 2%."
+        ),
+        input_path=None,
+        future_input=MI_CITY_TAX_BEAD,
     ),
     Convention(
         id=NY_CITY_TAX_ID,
@@ -1252,6 +1280,70 @@ def az_us_obligation_interest_assumption(
     )
 
 
+MI_US_INTEREST_ID = "mi.schedule_1.line_10.us_obligation_interest_taxed"
+MI_NET_OF_ENTERED_ID = "mi.schedule_1.line_31.net_of_entered_amounts"
+_MI_YEARS: tuple[int, ...] = (2024, 2025)
+_MI_US_INTEREST_TEXT = (
+    "Michigan Schedule 1 line 10 subtracts income from U.S. government "
+    "obligations (Series EE bonds, Treasury bills, notes and bonds, and fund "
+    "dividends from them) included in federal AGI. No input separates it from "
+    "taxable_interest or ordinary_dividends, so none was subtracted: Michigan "
+    "tax is too high by 4.25% of any such income (tenforty-s48h.91). Include "
+    "it in state_facts.MI(subtractions=...), the rest of Schedule 1 line 31; "
+    "supplying that fact, 0 included, settles Schedule 1 and ends this record."
+)
+
+
+def mi_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the MI readings of U.S. obligation income and Schedule 1 line 31.
+
+    Graph only (OTS refuses every Michigan return). U.S. obligation income is
+    reported on a return with interest or dividends while
+    state_facts.MI.subtractions is absent. A nonzero supplied subtractions is
+    read net of the exempt part of schedule_1_income tenforty subtracts itself,
+    which is reported where that part is nonzero.
+    """
+    if not (row.state == "MI" and row.engine == "graph" and row.year in _MI_YEARS):
+        return ()
+    records = []
+    if (inputs.get("taxable_interest") or inputs.get("ordinary_dividends")) and (
+        supplied.get("subtractions") is None
+    ):
+        records.append(
+            Assumption(
+                id=MI_US_INTEREST_ID,
+                state="MI",
+                input_path="state_facts.MI.subtractions",
+                value="taxed",
+                text=_MI_US_INTEREST_TEXT,
+            )
+        )
+    other_income = max(_whole_dollars(inputs.get("schedule_1_income")), 0)
+    exempt_other = max(
+        other_income - _whole_dollars(supplied.get("taxable_other_income")), 0
+    )
+    if supplied.get("subtractions") and exempt_other:
+        records.append(
+            Assumption(
+                id=MI_NET_OF_ENTERED_ID,
+                state="MI",
+                input_path=None,
+                value="net_of_entered_amounts",
+                text=(
+                    f"Michigan Schedule 1 line 31: tenforty subtracted "
+                    f"${exempt_other:,} itself (the part of schedule_1_income "
+                    "that is not taxable_other_income), and "
+                    "state_facts.MI.subtractions was read as the rest of line "
+                    "31. If the supplied total already includes it, that amount "
+                    "is subtracted twice: take it out of the fact."
+                ),
+            )
+        )
+    return tuple(records)
+
+
 def oh_business_income_assumption(
     row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -1284,6 +1376,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
     "CA": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
+    "MI": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
@@ -1645,6 +1738,34 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "U.S. obligations from taxable_interest or ordinary_dividends, so it is "
         "taxed and reported on 2024-2025 OTS and graph AZ returns with interest "
         "or dividends until an input exists (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        MI_US_INTEREST_ID,
+        "transition",
+        "state_facts.MI.subtractions",
+        "Review decision, 2026-12-18: no input separates income from U.S. "
+        "obligations inside taxable_interest or ordinary_dividends, so it is "
+        "taxed and reported on 2024-2025 graph MI returns with interest or "
+        "dividends while state_facts.MI.subtractions, which settles it, is "
+        "absent (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        MI_NET_OF_ENTERED_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: a supplied Schedule 1 line 31 total is "
+        "read net of the exempt part of schedule_1_income tenforty subtracts "
+        "itself; reported on graph MI returns where both are nonzero, since an "
+        "overlap cannot be detected (as CA's column totals).",
+    ),
+    DefaultDecision(
+        MI_CITY_TAX_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: Michigan city income tax is a separate "
+        "city return and is not computed; reported on every graph MI return, "
+        "as New York reports its city tax, until a residence fact and the city "
+        "computation exist.",
     ),
     DefaultDecision(
         MA_US_INTEREST_ID,
