@@ -42,7 +42,8 @@ language: [Arizona](states/AZ.md), [California](states/CA.md), [Michigan](states
 
 Each state with graph facts has a page saying what its results mean, which
 facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md).
+[Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md),
+[Oregon](states/OR.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
