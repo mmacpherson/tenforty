@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "d171a27db0d156885e381daeaa32f46ef012452fd6d3ec11fb2d99bd8c51c998",
+    "manifest_sha256": "9329ebb011eeba632babeed174e26db0d0a15d71a0e1d25f42caaa946b695f3f",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -241,7 +241,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7), California lottery winnings (line 8b; lottery winnings from other states are taxed) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
             "field": "taxable_other_income",
             "kind": "state",
             "node": "ca_540_TaxableOtherIncome",
@@ -273,7 +273,7 @@ DECLARATIONS_BY_YEAR = {
                 "concepts": [
                   "other-schedule-1-income"
                 ],
-                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation, California lottery winnings or Social Security benefits.",
                 "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
@@ -323,7 +323,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations in taxable_interest (line 2) or California lottery winnings and other exclusions outside schedule_1_income. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
             "field": "income_subtractions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnB",
@@ -358,7 +358,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column C (additions to federal income), less the column C amounts tenforty enters itself from other inputs: taxable_exempt_interest (other states' bond interest, line 2) and the amount by which state_wages exceeds w2_income (line 1, such as health savings account contributions). Leave those out: they are already added, and included here they would be added twice, which tenforty cannot detect because this is one total. Everything else in column C belongs here, such as a section 529 rollover to a Roth IRA excluded federally. Signed: the form's rule moves a negative column C to Form 540 line 14 as a positive amount ('If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column C (additions to federal income), less the column C amounts tenforty enters itself from other inputs: taxable_exempt_interest (other states' bond interest, line 2) and the amount by which state_wages exceeds w2_income (line 1, such as health savings account contributions). Leave those out: they are already added, and included here they would be added twice, which tenforty cannot detect because this is one total. Everything else in column C belongs here, such as the federal foreign earned income and housing exclusion (line 8d, column C). A section 529 plan rollover to a Roth IRA excluded federally also belongs here (line 8z, column C), but California adds a 2 1/2% tax on it (Form 540 line 63, form FTB 3805P), which tenforty does not compute. Signed: the form's rule moves a negative column C to Form 540 line 14 as a positive amount ('If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Zero if absent.",
             "field": "income_additions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnC",
@@ -2051,7 +2051,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "b6a21a503440e7f89d188702ac060935da74e97dfd5b14427fa34db1977fc0c7",
+    "manifest_sha256": "d94970edb0abceff6b2400ac985af27a17be72e1ec54ac507c246c2defacd4b2",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2284,7 +2284,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7), California lottery winnings (line 8b; lottery winnings from other states are taxed) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
             "field": "taxable_other_income",
             "kind": "state",
             "node": "ca_540_TaxableOtherIncome",
@@ -2316,7 +2316,7 @@ DECLARATIONS_BY_YEAR = {
                 "concepts": [
                   "other-schedule-1-income"
                 ],
-                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation, California lottery winnings or Social Security benefits.",
                 "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
@@ -2366,7 +2366,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations in taxable_interest (line 2) or California lottery winnings and other exclusions outside schedule_1_income. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, California lottery winnings, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations (U.S. savings bonds, Treasury bills, notes and bonds) inside taxable_interest (line 2, column B). California lottery winnings are not: they are inside schedule_1_income (federal Schedule 1 line 8b), so leave them out of taxable_other_income instead. Supplying this fact, 0 included, states that column B is complete, which ends the ca.schedule_ca.line_2.us_obligation_interest_taxed record. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
             "field": "income_subtractions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnB",
@@ -2401,7 +2401,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column C (additions to federal income), less the column C amounts tenforty enters itself from other inputs: taxable_exempt_interest (other states' bond interest, line 2) and the amount by which state_wages exceeds w2_income (line 1, such as health savings account contributions). Leave those out: they are already added, and included here they would be added twice, which tenforty cannot detect because this is one total. Everything else in column C belongs here, such as a section 529 rollover to a Roth IRA excluded federally. Signed: the form's rule moves a negative column C to Form 540 line 14 as a positive amount ('If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column C (additions to federal income), less the column C amounts tenforty enters itself from other inputs: taxable_exempt_interest (other states' bond interest, line 2) and the amount by which state_wages exceeds w2_income (line 1, such as health savings account contributions). Leave those out: they are already added, and included here they would be added twice, which tenforty cannot detect because this is one total. Everything else in column C belongs here, such as the federal foreign earned income and housing exclusion (line 8d, column C). A section 529 plan rollover to a Roth IRA excluded federally also belongs here (line 8z, column C), but California adds a 2 1/2% tax on it (Form 540 line 63, form FTB 3805P), which tenforty does not compute. Signed: the form's rule moves a negative column C to Form 540 line 14 as a positive amount ('If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Zero if absent.",
             "field": "income_additions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnC",

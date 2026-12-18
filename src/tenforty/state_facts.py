@@ -20,6 +20,7 @@ supplyable input are reported per return in
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Literal
@@ -810,6 +811,82 @@ _CA_US_INTEREST_TEXT = (
     "the rest of Schedule CA column B; supplying that fact, 0 included, settles "
     "column B and ends this record."
 )
+CA_NET_OF_ENTERED_ID = "ca.schedule_ca.line_27.net_of_entered_amounts"
+
+
+def _whole_dollars(value: object) -> int:
+    """Round half up to whole dollars, as the graph's Schedule CA entries do."""
+    return math.floor(float(value or 0) + 0.5)
+
+
+def _ca_own_schedule_ca_entries(
+    inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[int, int]:
+    """Return the Schedule CA Part I column B and C amounts tenforty enters.
+
+    Column B: the exempt part of a positive schedule_1_income and any shortfall
+    of state_wages below w2_income. Column C: taxable_exempt_interest and any
+    excess of state_wages over w2_income.
+    """
+    other_income = max(_whole_dollars(inputs.get("schedule_1_income")), 0)
+    exempt_other = max(
+        other_income - _whole_dollars(supplied.get("taxable_other_income")), 0
+    )
+    wage_difference = 0
+    if supplied.get("state_wages") is not None:
+        wage_difference = _whole_dollars(supplied["state_wages"]) - _whole_dollars(
+            inputs.get("w2_income")
+        )
+    column_b = exempt_other + max(-wage_difference, 0)
+    column_c = _whole_dollars(supplied.get("taxable_exempt_interest")) + max(
+        wage_difference, 0
+    )
+    return column_b, column_c
+
+
+def _ca_net_of_entered_amounts(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> Assumption | None:
+    """Report that a supplied column total was read net of tenforty's entries.
+
+    Reported on a graph return when income_subtractions is supplied and
+    tenforty's own column B entry is nonzero, or income_additions is supplied
+    and its own column C entry is nonzero.
+    """
+    if row.engine != "graph":
+        return None
+    column_b, column_c = _ca_own_schedule_ca_entries(inputs, supplied)
+    parts = []
+    if supplied.get("income_subtractions") is not None and column_b:
+        parts.append(
+            f"column B: tenforty subtracted ${column_b:,} itself (the exempt part "
+            "of schedule_1_income and any shortfall of state_wages below "
+            "w2_income), and state_facts.CA.income_subtractions was read as the "
+            "rest of column B"
+        )
+    if supplied.get("income_additions") is not None and column_c:
+        parts.append(
+            f"column C: tenforty added ${column_c:,} itself "
+            "(taxable_exempt_interest and any excess of state_wages over "
+            "w2_income), and state_facts.CA.income_additions was read as the rest "
+            "of column C"
+        )
+    if not parts:
+        return None
+    return Assumption(
+        id=CA_NET_OF_ENTERED_ID,
+        state="CA",
+        input_path=None,
+        value="net_of_entered_amounts",
+        text=(
+            "Schedule CA (540) Part I line 27: "
+            + "; ".join(parts)
+            + ". If the supplied total already includes the amount tenforty "
+            "entered, that amount is counted twice: take it out of the fact."
+        ),
+    )
+
+
 CA_FEDERAL_WAGES_ID = "ca.schedule_ca.line_1.federal_wages"
 _CA_FEDERAL_WAGES_TEXT = (
     "California wages are taken as w2_income, federal W-2 box 1, with no "
@@ -868,11 +945,18 @@ def ca_line_assumptions(
             Assumption(
                 id=CA_US_INTEREST_ID,
                 state="CA",
-                input_path=None,
+                input_path=(
+                    "state_facts.CA.income_subtractions"
+                    if row.engine == "graph"
+                    else None
+                ),
                 value="taxed",
                 text=_CA_US_INTEREST_TEXT,
             )
         )
+    net_of_entered = _ca_net_of_entered_amounts(row, inputs, supplied)
+    if net_of_entered is not None:
+        records.append(net_of_entered)
     if (
         row.engine == "graph"
         and supplied.get("alternative_minimum_tax") is None
@@ -1535,6 +1619,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "2024-2025 OTS and graph CA returns with taxable_interest; on graph, "
         "state_facts.CA.income_subtractions settles it (PR #530, "
         "tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        CA_NET_OF_ENTERED_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18 (PR #530): a supplied Schedule CA column "
+        "total is read net of the amounts tenforty enters itself in that column; "
+        "reported on graph CA returns where both are nonzero, since an overlap "
+        "cannot be detected.",
     ),
     DefaultDecision(
         CA_AMT_ID,

@@ -737,8 +737,8 @@ class TaxReturnInput(BaseModel):
             "140 line 30) is subtracted. The CA graph requires "
             "state_facts.CA.taxable_other_income, the part California taxes, "
             "when this is nonzero, and subtracts the rest on Schedule CA (540) "
-            "(state tax refunds, unemployment and Social Security are not "
-            "California income)."
+            "(state tax refunds, unemployment, California lottery winnings and "
+            "Social Security are not California income)."
         ),
     )
     itemized_deductions: float = Field(

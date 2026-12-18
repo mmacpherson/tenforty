@@ -32,7 +32,8 @@
   with the shared facts `state_facts.CA(taxable_exempt_interest=...)` and
   `taxable_other_income=...`, each required when its federal amount is nonzero
   (0 allowed): California taxes other states' bond interest and exempts state
-  tax refunds, unemployment and Social Security. `state_facts.CA(state_wages=...)`
+  tax refunds, unemployment, California lottery winnings and Social Security.
+  `state_facts.CA(state_wages=...)`
   (W-2 box 16) adds California-taxed health savings account contributions.
 - California returns report `ca.schedule_ca.line_1.federal_wages`,
   `ca.schedule_ca.line_2.us_obligation_interest_taxed` and

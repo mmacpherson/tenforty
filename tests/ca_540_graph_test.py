@@ -2,8 +2,9 @@
 
 import pytest
 
-from tenforty import evaluate_return, state_facts
-from tenforty.models import UnsupportedInputError
+from tenforty import evaluate_return, evaluate_returns, state_facts
+from tenforty.backends import GraphBackend
+from tenforty.models import Assumption, TaxReturnInput, UnsupportedInputError
 
 pytestmark = pytest.mark.requires_graph
 
@@ -299,7 +300,19 @@ SCHEDULE_CA_COLUMN_CASES = [
     ),
     (2024, "Single", 40_000, 50_000, 0, {}, (50_000, 0, -10_000)),
     (2024, "Single", 90_000, 0, -3_000, {}, (3_000, 0, 87_000)),
+    # Both columns negative: each moves to the other line as a positive amount
+    # (Schedule CA instructions, line 27), so line 14 is 2,000, line 16 is
+    # 1,000 and line 17 is 90,000 - 2,000 + 1,000.
+    (2024, "Single", 90_000, -1_000, -2_000, {}, (2_000, 1_000, 89_000)),
 ]
+
+
+def _ca_lines(year, status, inputs, facts, nodes):
+    """Form 540 lines read from the graph runtime for this return."""
+    tax_input = TaxReturnInput(year=year, state="CA", filing_status=status, **inputs)
+    tax_input._state_facts = facts
+    evaluator, _ = GraphBackend()._create_evaluator(tax_input)
+    return tuple(evaluator.eval(node) for node in nodes)
 
 
 @pytest.mark.parametrize(
@@ -314,7 +327,15 @@ def test_schedule_ca_columns_transfer_to_lines_14_and_16(
     California AGI (line 17) is line 13 less line 14 plus line 16, and can be
     negative (A6).
     """
-    *_, line_17 = lines
+    line_14, line_16, line_17 = lines
+    facts = {"income_subtractions": column_b, "income_additions": column_c}
+    assert _ca_lines(
+        year,
+        status,
+        {**extra, "w2_income": wages},
+        facts,
+        ("ca_540_L14_ca_subtractions", "ca_540_L16_ca_additions"),
+    ) == (line_14, line_16)
     result = _graph(
         year,
         status,
@@ -404,3 +425,118 @@ def test_income_subtractions_settles_us_obligation_interest(year):
     )
     assert US_INTEREST_ASSUMPTION in _ids(absent)
     assert US_INTEREST_ASSUMPTION not in _ids(supplied)
+    record = next(r for r in absent.assumptions if r.id == US_INTEREST_ASSUMPTION)
+    assert record.input_path == "state_facts.CA.income_subtractions"
+    description = next(
+        d.description
+        for d in state_facts.available("CA", year)
+        if d.name == "income_subtractions"
+    )
+    assert US_INTEREST_ASSUMPTION in description
+
+
+def test_california_lottery_winnings_are_the_exempt_part_of_other_income():
+    """Schedule CA line 8b: tenforty subtracts them once, not again as a fact.
+
+    2025 Single, wages 80,000, California lottery winnings 3,000 (federal
+    Schedule 1 line 8b). Line 17 80,000; line 19 80,000 - 5,706 = 74,294; Tax
+    Table row 74,251-74,350, single, 3,349; less the $153 personal credit,
+    3,196. Repeating the 3,000 in income_subtractions subtracts it twice.
+    """
+    right = _graph(
+        2025,
+        "Single",
+        w2_income=80_000,
+        schedule_1_income=3_000,
+        state_facts=state_facts.CA(taxable_other_income=0),
+    )
+    twice = _graph(
+        2025,
+        "Single",
+        w2_income=80_000,
+        schedule_1_income=3_000,
+        state_facts=state_facts.CA(taxable_other_income=0, income_subtractions=3_000),
+    )
+    assert (right.state_taxable_income, right.state_total_tax) == (74_294, 3_196)
+    assert (
+        twice.state_adjusted_gross_income == right.state_adjusted_gross_income - 3_000
+    )
+    assert NET_OF_ENTERED_ASSUMPTION in _ids(twice)
+
+
+NET_OF_ENTERED_ASSUMPTION = "ca.schedule_ca.line_27.net_of_entered_amounts"
+
+
+@pytest.mark.parametrize(
+    ("inputs", "facts", "amount"),
+    [
+        (
+            {"schedule_1_income": 1_000},
+            {"taxable_other_income": 400, "income_subtractions": 0},
+            "$600",
+        ),
+        ({}, {"state_wages": 89_000, "income_subtractions": 250}, "$1,000"),
+        (
+            {"tax_exempt_interest": 700},
+            {"taxable_exempt_interest": 700, "income_additions": 0},
+            "$700",
+        ),
+        ({}, {"state_wages": 92_500, "income_additions": -50}, "$2,500"),
+    ],
+    ids=[
+        "column-b-other-income",
+        "column-b-wages",
+        "column-c-interest",
+        "column-c-wages",
+    ],
+)
+def test_a_total_beside_an_own_entry_is_reported_with_the_amount(inputs, facts, amount):
+    """The column total is read as the rest of its column, and that is said."""
+    for result in (
+        _graph(
+            2025, "Single", **inputs, state_facts=state_facts.CA(**facts)
+        ).assumptions,
+        _batch(2025, inputs, facts),
+    ):
+        records = [r for r in result if r.id == NET_OF_ENTERED_ASSUMPTION]
+        assert len(records) == 1
+        assert amount in records[0].text
+
+
+def _batch(year, inputs, facts):
+    frame = evaluate_returns(
+        year=year,
+        state="CA",
+        filing_status="Single",
+        backend="graph",
+        state_facts=state_facts.CA(**facts),
+        **{"w2_income": [90_000.0]} | {k: [float(v)] for k, v in inputs.items()},
+    )
+    return [
+        Assumption.model_validate_json(record)
+        for record in frame["assumptions"].to_list()[0]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("inputs", "facts"),
+    [
+        ({}, {"income_subtractions": 500, "income_additions": 500}),
+        (
+            {"schedule_1_income": 1_000},
+            {"taxable_other_income": 1_000, "income_subtractions": 0},
+        ),
+        ({"tax_exempt_interest": 700}, {"taxable_exempt_interest": 700}),
+        ({"schedule_1_income": 1_000}, {"taxable_other_income": 0}),
+    ],
+    ids=["no-own-entry", "other-income-all-taxed", "no-additions-fact", "no-fact"],
+)
+def test_no_overlap_record_without_both_a_total_and_an_own_entry(inputs, facts):
+    """Absent when the fact has no own entry beside it, or no fact is given."""
+    for result in (
+        _graph(
+            2025, "Single", **inputs, state_facts=state_facts.CA(**facts)
+        ).assumptions,
+        _batch(2025, inputs, facts),
+    ):
+        assert NET_OF_ENTERED_ASSUMPTION not in {r.id for r in result}

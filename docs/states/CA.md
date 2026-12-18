@@ -23,7 +23,7 @@ Money lines are whole dollars.
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.CA(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | California taxes interest on other states' and their cities' bonds, not on California bonds (Schedule CA (540) Part I line 2, column C). The federal amount does not say which paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
-| `state_facts.CA(taxable_other_income=...)` | `schedule_1_income` is nonzero | California does not tax a state income tax refund, unemployment compensation, Paid Family Leave or Social Security benefits (Schedule CA Part I Section B lines 1 and 7, Section A line 6). Give the part California taxes; 0 is allowed, and it cannot exceed a positive `schedule_1_income` (0 when that is not positive). The rest is subtracted in column B. |
+| `state_facts.CA(taxable_other_income=...)` | `schedule_1_income` is nonzero | California does not tax a state income tax refund, unemployment compensation, Paid Family Leave, California lottery winnings or Social Security benefits (Schedule CA Part I Section B lines 1, 7 and 8b, Section A line 6); lottery winnings from other states are taxed. Give the part California taxes; 0 is allowed, and it cannot exceed a positive `schedule_1_income` (0 when that is not positive). The rest is subtracted in column B. |
 | `state_facts.CA(itemized_deductions=...)` | Federal itemized expenses are present (`federal_itemized`, `itemized_deductions` or `state_and_local_taxes`), under either federal election | Schedule CA (540) Part II line 29. California allows real and personal property taxes without the federal cap and disallows state income tax, SDI and sales tax, which the federal `state_and_local_taxes` mixes. 0 is allowed. |
 | `state_facts.CA(alternative_minimum_tax=...)` | `incentive_stock_option_gains` is nonzero | Form 540 line 61, Schedule P (540) line 26. California has its own alternative minimum tax, which tenforty does not compute (tenforty-s48h.86); the option spread is a Schedule P adjustment. Nonnegative; 0 is allowed. |
 
@@ -35,8 +35,8 @@ Optional facts, 0 allowed:
 | Fact | Schedule CA line | Absent |
 |---|---|---|
 | `state_facts.CA(state_wages=...)` | W-2 box 16, all W-2s added. Box 16 less `w2_income` is added on Part I line 1, column C (or a shortfall subtracted in column B): California taxes employer and pre-tax payroll health savings account contributions (box 12 code W), which box 1 leaves out | No wage adjustment, reported as `ca.schedule_ca.line_1.federal_wages` when wages are nonzero |
-| `state_facts.CA(income_subtractions=...)` | The rest of Part I line 27, column B: the total **less** the column B amounts tenforty enters itself, which are the exempt part of `schedule_1_income` (`schedule_1_income` less `taxable_other_income`) and any shortfall of `state_wages` below `w2_income`. Include, for example, interest on U.S. obligations inside `taxable_interest` (line 2) and California lottery winnings. Signed | 0; with interest, reported as `ca.schedule_ca.line_2.us_obligation_interest_taxed` |
-| `state_facts.CA(income_additions=...)` | The rest of Part I line 27, column C: the total **less** what tenforty enters itself, which is `taxable_exempt_interest` (line 2) and any excess of `state_wages` over `w2_income` (line 1). Include, for example, a section 529 rollover to a Roth IRA excluded federally. Signed | 0 |
+| `state_facts.CA(income_subtractions=...)` | The rest of Part I line 27, column B: the total **less** the column B amounts tenforty enters itself, which are the exempt part of `schedule_1_income` (`schedule_1_income` less `taxable_other_income`) and any shortfall of `state_wages` below `w2_income`. Include, for example, interest on U.S. obligations inside `taxable_interest` (line 2). Not California lottery winnings: they are inside `schedule_1_income` (federal line 8b), so leave them out of `taxable_other_income` instead. Supplying it, 0 included, states that column B is complete. Signed | 0; with interest, reported as `ca.schedule_ca.line_2.us_obligation_interest_taxed` |
+| `state_facts.CA(income_additions=...)` | The rest of Part I line 27, column C: the total **less** what tenforty enters itself, which is `taxable_exempt_interest` (line 2) and any excess of `state_wages` over `w2_income` (line 1). Include, for example, the federal foreign earned income and housing exclusion (line 8d). A section 529 rollover to a Roth IRA excluded federally also goes here (line 8z), but its 2 1/2% additional tax is not computed (see Known gaps). Signed | 0 |
 
 A negative column total moves to the other Form 540 line as a positive amount
 (Schedule CA instructions, line 27): line 14 is column B when positive plus
@@ -51,7 +51,9 @@ cannot detect this, because each fact is a single total, so it is not refused.
 If you have the full line 27 totals from a prepared return, subtract those three
 amounts first, or pass 0 for `taxable_exempt_interest` and
 `taxable_other_income` equal to `schedule_1_income` and leave `state_wages` out,
-so that tenforty enters none of them.
+so that tenforty enters none of them. Where a supplied total sits beside an
+amount tenforty entered in the same column, the result reports
+`ca.schedule_ca.line_27.net_of_entered_amounts` with that amount.
 
 `alternative_minimum_tax` may be given without option gains, and should be
 whenever Schedule P gives a tax.
@@ -70,7 +72,16 @@ Each appears in `result.assumptions` only where it applies.
   on U.S. savings bonds and Treasury bills, notes and bonds in column B; tax is
   overstated by the marginal rate on such interest (tenforty-s48h.91). Reported
   on returns with interest while `income_subtractions` is absent (always on
-  OTS); on graph, include the interest in `income_subtractions`.
+  OTS); on graph, include the interest in `income_subtractions`, which the
+  record names as its `input_path`.
+- `ca.schedule_ca.line_27.net_of_entered_amounts` (graph): a supplied
+  `income_subtractions` or `income_additions` was read as the rest of its
+  column, beside a nonzero amount tenforty entered itself there (the exempt
+  part of `schedule_1_income` or a `state_wages` shortfall in column B;
+  `taxable_exempt_interest` or a `state_wages` excess in column C). The record
+  gives that amount; if the supplied total already included it, it was
+  counted twice. This is the normal, correct combination, so it is reported,
+  not refused.
 - `ca.form_540.line_46.renters_credit_not_claimed` (OTS and graph): no
   renter's credit is claimed, because no input shows whether the filer rented
   a California principal residence for at least half the year. Reported when
@@ -158,6 +169,10 @@ Each is silent unless listed under assumptions above; sizes are rough.
   the rest) are not computed: pass their net as `income_subtractions` and
   `income_additions`. Absent, they are 0 and not reported, since most returns
   have none.
+- **Section 529 rollover to a Roth IRA**: California taxes the rollover
+  (Schedule CA line 8z, column C, through `income_additions`) and adds a
+  2 1/2% tax on it (Form 540 line 63, form FTB 3805P), which tenforty does not
+  compute: $250 on a $10,000 rollover.
 - **Dependent filers**: a filer who can be claimed by someone else gets the
   full standard deduction and personal credit.
 
