@@ -1,5 +1,33 @@
 ## [Unreleased]
 
+### Changed (Indiana on the graph)
+
+- Indiana 2024–2025 graph returns compute county tax (Form IT-40 line 9,
+  Schedule CT-40) from `state_facts.IN(county_code=...)`, the county where the
+  filer lived on January 1 by its code on the CT-40 chart (Marion is 49; 0 for
+  outside Indiana), and `state_total_tax` is now line 8 plus line 9. Without
+  the code line 9 is 0 as before and the result reports
+  `in.ct40.county_tax_not_included`; a code over 92 is refused. Line 3 of
+  CT-40 is computed exactly at half-dollar ties.
+- Indiana returns with nonzero `schedule_1_income` now require
+  `state_facts.IN(taxable_other_income=...)`, and with nonzero
+  `tax_exempt_interest` require `state_facts.IN(taxable_exempt_interest=...)`
+  (0 allowed for each). Indiana deducts state tax refunds, Social Security,
+  railroad retirement benefits and part of unemployment compensation (Schedule
+  2), and adds back other states' bond interest acquired after 2011 (Schedule 1
+  line 3). Before, `schedule_1_income` was taxed in full and tax-exempt
+  interest was left out.
+- New optional `state_facts.IN(rent_paid=..., property_tax_paid=...)` take the
+  renter's deduction (up to $3,000) and homeowner's property tax deduction (up
+  to $2,500), halved for married filing separately. Absent both, the return
+  reports `in.schedule_2.lines_1_2.housing_deductions_not_claimed`. A return
+  with `taxable_interest` reports
+  `in.schedule_2.line_4.us_obligation_interest_taxed`.
+- The raw graph inputs `in_it40_L2_in_add_backs` and `in_it40_L4_in_deductions`
+  now carry only the add-backs and deductions the facts above do not, and the
+  raw `in_it40_L9_county_tax` input is replaced by the computed line.
+  docs/states/IN.md describes every Indiana result, fact, assumption and gap.
+
 ### Added (California income adjustments)
 
 - `state_facts.CA(income_subtractions=..., income_additions=...)` takes the rest

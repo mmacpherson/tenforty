@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [California](states/CA.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [California](states/CA.md), [Indiana](states/IN.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -42,7 +42,7 @@ language: [Arizona](states/AZ.md), [California](states/CA.md), [New Jersey](stat
 
 Each state with graph facts has a page saying what its results mean, which
 facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Massachusetts](states/MA.md).
+[Indiana](states/IN.md), [Massachusetts](states/MA.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
@@ -61,6 +61,11 @@ gives `()`.
 | `CA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Schedule CA (540) Part II line 29; **required when federal itemized expenses are present**, under either federal election; see below | Not taken |
 | `CA` | `income_subtractions`, `income_additions` | All statuses, 2024–2025 | Optional, signed; Schedule CA (540) Part I line 27 column B and column C less what tenforty enters from `taxable_exempt_interest`, `taxable_other_income` and `state_wages`; a negative total moves to the other line (see below) | Not taken |
 | `CA` | `alternative_minimum_tax` | All statuses, 2024–2025 | Form 540 line 61, Schedule P (540) line 26; **required when `incentive_stock_option_gains` is nonzero**; absent on a California itemizer, reported as `ca.schedule_p.alternative_minimum_tax_not_computed` | Not taken |
+| `IN` | `county_code` | All statuses, 2024–2025 | Optional; the CT-40 chart code (1-92, 0 outside Indiana) of the county where the filer lived on January 1; line 9 county tax enters `state_total_tax`; absent, line 9 is 0, reported as `in.ct40.county_tax_not_included` | No IN program |
+| `IN` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Indiana-taxable part, 0 allowed, at most a positive `schedule_1_income`; the rest is deducted on Schedule 2 (lines 3, 5, 6 and 10) | No IN program |
+| `IN` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; other states' obligations acquired after 2011, added back on Schedule 1 line 3; 0 allowed; at most `tax_exempt_interest` | No IN program |
+| `IN` | `rent_paid`, `property_tax_paid` | All statuses, 2024–2025 | Optional; Schedule 2 lines 1 and 2, the lesser of each and $3,000 / $2,500 (halved MFS); absent both, reported as `in.schedule_2.lines_1_2.housing_deductions_not_claimed` | No IN program |
+| `IN` | `additional_exemption_children`, `first_time_additional_exemption_children` | All statuses, 2024–2025 | **Required when `num_dependents` is nonzero**; Schedule 3 line 3 children ($1,500 each, doubled the first year) | No IN program |
 | `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
 | `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |
