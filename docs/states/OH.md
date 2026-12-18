@@ -8,10 +8,18 @@ of the Schedule of Credits, for full-year residents in 2024 and 2025, and
 
 | Result field | IT 1040 line | After which credits |
 |---|---|---|
-| `state_adjusted_gross_income` | Line 3, Ohio AGI: federal AGI less the Business Income Deduction (Schedule of Adjustments line 13) | not a tax |
+| `state_adjusted_gross_income` | Line 3, Ohio AGI: federal AGI plus other states' bond interest (Schedule of Adjustments line 1), less the Business Income Deduction (line 13) and the part of `schedule_1_income` Ohio deducts (lines 15 to 17 and the rest) | not a tax |
 | `state_taxable_income` | Line 5, the Ohio income tax base: line 3 less the line 4 exemptions | not a tax |
 | `state_tax_bracket` | The rate-schedule bracket of line 7, taxable nonbusiness income | not a tax |
-| `state_total_tax` | Line 10: line 8c (the bracket tax on line 7 plus 3% of line 6, taxable business income) less line 9 credits | After the $20 exemption credit, the $50 senior citizen credit and the joint filing credit. Before every other Schedule of Credits line, interest penalty (line 11), use tax (line 12), withholding and payments, none of which is a public input |
+| `state_total_tax` | Line 10: line 8c (the bracket tax on line 7 plus 3% of line 6, taxable business income) less line 9 credits | After the Schedule of Credits lines the inputs determine: the retirement income credit (line 2, from `retirement_income`), the $50 senior citizen credit (line 4), the $20 exemption credit (line 9), the joint filing credit (line 12) and the Ohio earned income credit (line 13, 30% of the federal credit). Before every other Schedule of Credits line, interest penalty (line 11), use tax (line 12), withholding and payments, none of which is a public input |
+
+`state_total_tax` is the state income tax only. It does not include school
+district income tax (form SD 100, a separate return; 201 school districts
+levied it for 2025, at 0.25% to 2% of earned income or of the Ohio income tax
+base, 2025 booklet pp. 49-56) or
+municipal income tax (filed with each city, such as Columbus at 2.5%, with
+hundreds of rates and credits for tax paid to the work city). A resident of a
+taxing school district or city owes those as well; tenforty computes neither.
 
 Every entry is in whole dollars. `num_dependents` counts every dependent
 claimed on the federal return. `self_employment_income` is Schedule C profit
@@ -26,55 +34,138 @@ the exemption amount and the credit limits, adds the deduction back.
 | `state_facts.OH(spouses_both_have_qualifying_income=...)` | Every Married/Joint return | The joint filing credit needs each spouse to have at least $500 of qualifying income: income in Ohio AGI other than interest, dividends, capital gains, rents and royalties. Wages count. The inputs hold household totals, so they cannot say whether both spouses have it. True or False; there is no default. |
 | `state_facts.OH(other_business_income=...)` | `rental_income` is nonzero | Rent is Ohio business income only when renting is a trade or business (a managed rental is; renting out your home for two weeks is not). Give your business income other than Schedule C that is in federal AGI, signed: business rent, K-1 business income, business gains (Schedule of Business Income lines 1 and 3 to 9). 0 is allowed. |
 
-`spouses_both_have_qualifying_income` has no default: it is required on every
-Married/Joint return.
+| `state_facts.OH(taxable_other_income=...)` | `schedule_1_income` is nonzero | Ohio starts from federal AGI and deducts state and local income tax refunds (Schedule of Adjustments line 15), taxable Social Security and certain railroad benefits (lines 16 and 17) and other listed amounts. Give the part of `schedule_1_income` that stays in Ohio AGI (unemployment, gambling winnings, pensions or K-1 income carried there); 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. |
+| `state_facts.OH(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Ohio adds interest on other states' bonds (Schedule of Adjustments line 1); Ohio bonds stay exempt. Give the other-state part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
 
-`other_business_income` may also be given without rental income, for example
-for K-1 business income inside `schedule_1_income`. It is 0 when absent.
+`spouses_both_have_qualifying_income` has no default: it is required on every
+Married/Joint return. The missing-fact error and the fact's description both
+state the test: each spouse separately has at least $500 of qualifying income
+(exactly $500 qualifies, $499 does not), and amounts deducted on the Schedule
+of Adjustments, such as Social Security, do not count. A missing fact raises
+`UnsupportedInputError` naming the field, why it is needed and that 0 (or
+False) is valid.
+
+## Optional facts
+
+- `other_business_income` may also be given without rental income, for
+  example for K-1 business income inside `schedule_1_income` (then also part
+  of `taxable_other_income`). It is 0 when absent.
+- `retirement_income`: retirement income in Ohio AGI (pensions, annuities and
+  IRA or 401(k) distributions received on account of retirement), both
+  spouses together. It gives the retirement income credit from Table 2: $25
+  for $501 to $1,500, up to $200 for $8,001 or more, when MAGI less exemptions
+  is under $100,000. The income itself must be in federal AGI through another
+  input. Absent means none, reported below where it matters.
+- `eitc_eligible` and `num_eitc_children` (top-level inputs) determine the
+  federal earned income credit, 30% of which is the Ohio credit. Absent, the
+  Ohio credit is 0 and that is reported.
 
 ## Assumptions reported
 
+Each appears in `result.assumptions` only where it can change the result.
+
 - `oh.it_1040.other_business_income` (graph): when `schedule_1_income` is
-  nonzero and `other_business_income` is absent, none of it is treated as Ohio
-  business income, so it gets no Business Income Deduction. Pass the business
-  part as `other_business_income` to change that.
+  nonzero, part of it is in Ohio AGI (`taxable_other_income` above 0) and
+  `other_business_income` is absent, none of it is treated as Ohio business
+  income, so it gets no Business Income Deduction. Pass the business part as
+  `other_business_income` to change that.
+- `oh.schedule_of_adjustments.us_obligation_interest_taxed`: the deduction for
+  interest and dividends on U.S. obligations (Schedule of Adjustments 2024
+  line 25, 2025 line 26) is taken as 0 on a return with taxable interest or
+  ordinary dividends and Ohio tax left after credits (see Known gaps).
+- `oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined`:
+  the federal earned income credit is not determined (`eitc_eligible` unset,
+  or True without `num_eitc_children`), so the Ohio earned income credit is 0.
+  Reported when the return has dependents or files as head of household,
+  federal AGI is under the federal credit's three-child limit ($59,899 Single,
+  $66,819 joint for 2024; $61,555 and $68,675 for 2025) and Ohio tax remains
+  after the joint filing credit.
+- `oh.schedule_of_credits.retirement_income_credit.not_claimed`: no
+  `retirement_income` was given, the filer (or, on a joint return, either
+  spouse) is 65 or older, MAGI less exemptions is under $100,000 and tax
+  remains before the joint filing credit, so a retirement income credit of up
+  to $200 may be missed.
+
+On `backend="ots"` (2024 and 2025 when asked for, and earlier years by
+default) Ohio reports what OTS leaves out, each where the inputs show it can
+apply: `oh.ots.schedule_1_income.not_deducted` (nonzero
+`schedule_1_income`), `oh.ots.business_income_deduction.not_taken`
+(Schedule C or rental income), `oh.ots.joint_filing_credit.not_taken` (every
+joint return), `oh.ots.senior_citizen_credit.not_taken` (a filer or joint
+spouse 65 or older), `oh.ots.earned_income_credit.not_taken`
+(`eitc_eligible=True`) and
+`oh.schedule_of_adjustments.us_obligation_interest_taxed` (interest or
+dividends). Tax-exempt interest on OTS is reported as
+`state.tax_exempt_interest.not_added`.
 
 ## Inputs refused or not read
 
 - Refused when nonzero: `dependent_exemptions` (use `num_dependents`) and
   `state_adjustment`.
 - `rental_income` is refused without `other_business_income`.
-- Not read for Ohio beyond federal AGI: `tax_exempt_interest`, itemized
-  deductions, `state_and_local_taxes`, the federal tips, overtime and
-  vehicle-loan deductions, and the QBI inputs.
-- Schedule of Adjustments additions and deductions (lines 2a and 2b), other
-  Schedule of Credits lines (retirement income, lump sum, child care, earned
-  income and the rest), use tax, school district tax and payments are raw
-  graph inputs only.
-
-## Differences from OTS
-
-| | OTS | Graph | Why |
-|---|---|---|---|
-| Business Income Deduction | None: Schedule C profit taxed as nonbusiness income | Deducted up to the limit; the rest taxed at 3% | Schedule of Business Income; IT 1040 lines 6 and 8b (booklet pp. 26-27) |
-| Joint filing credit | Not taken | Computed from the required fact | Schedule of Credits line 12; R.C. 5747.05(E) |
-| Senior citizen credit | Not taken | $50 from the age-65 flags | Schedule of Credits line 4; R.C. 5747.055(F) |
-| Amounts | Cents | Whole dollars | The form's entries are whole dollars |
-| State facts | Not accepted | Both facts above | Graph-only state facts |
+- `schedule_1_income` is refused without `taxable_other_income`, and
+  `tax_exempt_interest` without `taxable_exempt_interest`.
+- Not read for Ohio beyond federal AGI: itemized deductions,
+  `state_and_local_taxes`, the federal tips, overtime and vehicle-loan
+  deductions, and the QBI inputs. `filer_blind` and `spouse_blind` do not
+  exist as inputs; Ohio has no blindness exemption or credit.
+- Other Schedule of Adjustments additions and deductions (lines 2a and 2b),
+  other Schedule of Credits lines (lump sum, child care, displaced worker and
+  the rest), use tax, school district tax and payments are raw graph inputs
+  only.
 
 ## Known gaps
 
 - **Self-employment tax on joint returns.** A joint return does not say whose
   wages `w2_income` is, so Schedule SE line 8a stays 0 and half the SE tax can
   be too high, which lowers federal and Ohio AGI. Tracked in tenforty-bga3.
-- **Out-of-state municipal interest.** Ohio adds back interest from other
-  states' bonds (Schedule of Adjustments line 1). `tax_exempt_interest` is not
-  added, so such a return is taxed too little. Tracked in tenforty-s48h.89.
-- **U.S. Treasury interest.** Ohio deducts interest on U.S. obligations
-  (Schedule of Adjustments line 10). `taxable_interest` is not split, so a
-  return with Treasury interest is taxed too much. Tracked in tenforty-s48h.91.
-- A filer who can be claimed as someone else's dependent gets the full
-  exemption; that case is not modelled.
+- **U.S. Treasury interest.** Ohio deducts interest and dividends on U.S.
+  obligations (Schedule of Adjustments 2024 line 25, 2025 line 26).
+  `taxable_interest` is not split, so a return with Treasury or savings-bond
+  interest is taxed too much, by up to the top rate (3.5% for 2024, 3.125%
+  for 2025) of that interest. Reported as
+  `oh.schedule_of_adjustments.us_obligation_interest_taxed`; tracked in
+  tenforty-s48h.91.
+- **City and school district income tax.** Not computed and not in
+  `state_total_tax` (see above). For a Columbus resident earning $60,000 the
+  city tax alone is about $1,500, more than the Ohio tax; a 1.75% school
+  district tax on the same wages is about $1,050.
+- **Credit for tax paid to other states** (resident credit, Schedule of
+  Credits line 39, Ohio IT RC): no input (tenforty-s48h.93). A resident with
+  income taxed elsewhere can owe much less than reported, up to the Ohio tax
+  on that income.
+- **Child and dependent care credit** (Schedule of Credits line 6): no input
+  for federal Form 2441. Only filers with MAGI under $40,000 qualify, where
+  Ohio tax is at most a few hundred dollars; the credit can remove it.
+- **Lump sum retirement and lump sum distribution credits** (lines 3 and 5)
+  and the other certificate-based credits: raw inputs only. Rare.
+- **Other Schedule of Adjustments deductions**: 529 plan contributions (up to
+  $4,000 per beneficiary), unreimbursed medical and health insurance
+  premiums, uniformed services retirement income, disability and survivorship
+  benefits and the rest are raw inputs only; each lowers Ohio tax by up to the
+  top rate of the amount. A pension of this kind inside `schedule_1_income`
+  is handled by leaving it out of `taxable_other_income`.
+- **Dependent filers.** A filer who can be claimed as someone else's
+  dependent gets the full exemption here; Ohio allows them none when their
+  exemption is claimed elsewhere, so tax can be understated by up to $66.
+- **Ohio earned income credit for a qualifying child who is not a
+  dependent** on a non-head-of-household return: computed when
+  `eitc_eligible` is given, but an undetermined credit is not reported for
+  such a return.
+
+## Differences from OTS
+
+| | OTS | Graph | Why |
+|---|---|---|---|
+| Business Income Deduction | None: Schedule C profit taxed as nonbusiness income; reported | Deducted up to the limit; the rest taxed at 3% | Schedule of Business Income; IT 1040 lines 6 and 8b (booklet pp. 26-27) |
+| Joint filing credit | Not taken, reported on joint returns | Computed from the required fact | Schedule of Credits line 12; R.C. 5747.05(E) |
+| Senior citizen credit | Not taken, reported with a 65-or-older flag | $50 from the age-65 flags | Schedule of Credits line 4; R.C. 5747.055(F) |
+| Amounts | Cents | Whole dollars | The form's entries are whole dollars |
+| `schedule_1_income` | Kept in Ohio AGI, reported as `oh.ots.schedule_1_income.not_deducted` | Deducted except `taxable_other_income` | Schedule of Adjustments lines 15 to 17 |
+| `tax_exempt_interest` | Not added, reported as `state.tax_exempt_interest.not_added` | Other states' part added | Schedule of Adjustments line 1 |
+| Retirement income credit | Not taken | From `retirement_income` | Schedule of Credits line 2, Table 2 |
+| Ohio earned income credit | Not taken, reported when `eitc_eligible=True` | 30% of the federal credit | Schedule of Credits line 13; R.C. 5747.71 |
+| State facts | Not accepted | Every fact above | Graph-only state facts |
 
 ## Decisions
 
@@ -101,7 +192,27 @@ for K-1 business income inside `schedule_1_income`. It is 0 when absent.
    the form now declares it as a Boolean input, and raw callers set
    `oh_it1040_SpousesBothQualify`.
 
+7. **Schedule 1 income and tax-exempt interest need the Ohio part**
+   (review decision, 2026-12-18; Schedule of Adjustments lines 1 and 15 to
+   17). The names and condition ids match the other states; 0 is valid.
+8. **The Ohio earned income credit is computed, and an undetermined federal
+   credit counts as 0 and is reported** (review decision, 2026-12-18;
+   Schedule of Credits line 13), as for Virginia. Derivatives and solves of
+   Ohio tax refuse an undetermined credit: pass `eitc_eligible`.
+9. **The retirement income credit is an optional fact, reported when absent
+   on a return with someone 65 or older** (review decision, 2026-12-18;
+   Schedule of Credits line 2). No input carries pension income, and age is
+   the best signal the inputs have.
+10. **City and school district tax are documented, not reported** (review
+    decision, 2026-12-18). They are separate returns and do not change
+    `state_total_tax`, so an assumption record would say nothing about the
+    result.
+11. **OTS returns report what OTS leaves out** (review decision, 2026-12-18).
+    OTS is still the default for Ohio before 2024 and its vendored logic is
+    not changed; each record says graph computes the rule for 2024 and 2025.
+
 Evidence: [official fixtures](../validation/state-fixtures/OH-2024-2025.md),
 [age-65 credit](../validation/derivations/oh-2024-2025-age-65.md),
 [business income](../validation/derivations/oh-2024-2025-business-income.md),
-[joint filing credit](../validation/derivations/oh-joint-filing-credit-2024-2025.md).
+[joint filing credit](../validation/derivations/oh-joint-filing-credit-2024-2025.md),
+[adjustments and credits](../validation/derivations/oh-no-surprises-2024-2025.md).
