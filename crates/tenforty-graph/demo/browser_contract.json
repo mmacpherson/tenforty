@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "995f5abe30400fb972b99a2233f9fc8f701d18694885080a66561e556cde6607",
-        "manifest_sha256": "e751d90ba8d61f3ac85ffd7b279c1d506834564aca60c7265fbb1773fe47b9d4"
+        "sha256": "bfb97ed595ed6999e638b7804c3aa584b7affe922f1b7c497359d3f42696edca",
+        "manifest_sha256": "b99458bb04346b9b6f87e40f1602dd60d5017a5ad9501da8dac2a8ba6b778746"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "1a6210c18578355d65b4d61d1bdcc252341d37a25a4370f04579beb2a2350665",
-        "manifest_sha256": "72e6b0088976b1ef5878ebc4a864cebddd868424b0c4b4e004aa3577f6c7798e"
+        "sha256": "6a1bf39222a51324869b8472f238de849ffd392f81add24ab5d804b5208aa136",
+        "manifest_sha256": "c3b6503b95ba1b5254a88e9156028d6ae624efb4194282bf04b03f0b09fab39b"
       }
     }
   },
@@ -1615,8 +1615,8 @@
         }
       },
       "unsupported_inputs": {
-        "2024": ["itemized_deductions", "schedule_1_income"],
-        "2025": ["itemized_deductions", "schedule_1_income"]
+        "2024": [],
+        "2025": []
       },
       "refused_statuses": {
         "2024": {
@@ -1649,8 +1649,46 @@
         }
       },
       "required_facts": {
-        "2024": [],
-        "2025": []
+        "2024": [
+          {
+            "field": "state_facts.MS.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.MS.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.MS.itemized_deductions",
+            "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MS.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.MS.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.MS.itemized_deductions",
+            "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
       },
       "validated": {
         "2024": true,

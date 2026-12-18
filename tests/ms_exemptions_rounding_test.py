@@ -388,13 +388,15 @@ def test_independent_ms_returns(case, year, backend):
         tax24,
         tax25,
     ) = case
+    # W-2 box 16 equals box 1, stated so the line 38 reading is not reported.
     fact = (
         state_facts.MS(
             taxpayer_adjusted_gross_income=rounded_agi - spouse,
             spouse_adjusted_gross_income=spouse,
+            state_wages=agi,
         )
         if status == "J"
-        else None
+        else state_facts.MS(state_wages=agi)
     )
 
     def call():
@@ -517,7 +519,9 @@ def test_fact_projects_to_joint_rows_in_batches(mode, year, taxes):
         filing_status=["Single", "Married/Joint"],
         w2_income=[50_000, 50_000] if mode == "zip" else 50_000,
         state_facts=state_facts.MS(
-            taxpayer_adjusted_gross_income=25_000, spouse_adjusted_gross_income=25_000
+            taxpayer_adjusted_gross_income=25_000,
+            spouse_adjusted_gross_income=25_000,
+            state_wages=50_000,
         ),
         **ms_kwargs("graph"),
         mode=mode,

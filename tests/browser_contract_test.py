@@ -76,8 +76,9 @@ def test_browser_refuses_what_python_refuses_on_the_graph():
     """The raw-graph browser path carries Python's refusals (contract probes).
 
     Mississippi needs facts the browser cannot supply for Married/Joint and
-    Widow(er), and a dependent for Head_of_House; its ambiguous aggregates are
-    refused, as on Python's graph path.
+    Widow(er), and a dependent for Head_of_House. Schedule 1 income and
+    itemized deductions need Mississippi facts the browser has no input for,
+    so it declines them, as Python's graph path requires the facts.
     """
     for year in ("2024", "2025"):
         ms = CONTRACT["jurisdictions"]["MS"]
@@ -90,9 +91,11 @@ def test_browser_refuses_what_python_refuses_on_the_graph():
             assert "Python library" in refusal["message"]
             assert "state_facts" not in refusal["message"]
             assert refusal["detail"]
-        assert {"schedule_1_income", "itemized_deductions"} <= set(
-            ms["unsupported_inputs"][year]
-        )
+        required = {
+            fact["field"]: fact["inputs"] for fact in ms["required_facts"][year]
+        }
+        assert "schedule_1_income" in required["state_facts.MS.taxable_other_income"]
+        assert "itemized_deductions" in required["state_facts.MS.itemized_deductions"]
         for code in ("US", "IL", "OR", "TX"):
             spec = CONTRACT["jurisdictions"][code]
             assert spec["refused_statuses"][year] == {}, code

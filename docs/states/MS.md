@@ -1,0 +1,195 @@
+# Mississippi (Form 80-105, 2024 and 2025)
+
+Graph computes Mississippi Form 80-105, the resident return, for full-year
+residents. 2024 is in graph scope, and `backend="auto"` sends 2024 returns to
+graph. 2025 is out of graph scope (tenforty-s48h.77): line 17 multiplies the
+taxed balance by 4.4% in binary floating point before rounding, so some exact
+half-dollar ties come out $1 low. `backend="auto"` refuses Mississippi 2025;
+`backend="graph", allow_unvalidated=True` computes it. OTS has no Mississippi
+return in any year, so there is no OTS comparison.
+
+## What each result means
+
+| Result field | Form 80-105 line | After which credits |
+|---|---|---|
+| `state_adjusted_gross_income` | Line 13, Mississippi AGI (13A plus 13B): page 2 line 66, the total of lines 38 to 48 less the adjustments on lines 50 to 64 | not a tax |
+| `state_taxable_income` | Line 16 (16A plus 16B), not below 0: line 13 less the line 14 deduction and the line 15 exemptions | not a tax |
+| `state_total_tax` | Line 17, income tax due from the Schedule of Tax Computation: 0% on the first $10,000 and 4.7% (2024) or 4.4% (2025) on the rest, in whole dollars. With the public inputs this equals line 20, net income tax due | The inputs determine no credit. It is before the credit for tax paid to another state (line 18) and other credits (line 19, Form 80-401), none of which is a public input. It leaves out consumer use tax (line 21) and catastrophe savings tax (line 22). Mississippi has no earned income credit |
+
+Mississippi does not start from federal AGI. Page 2 builds income from its
+own lines, each a whole-dollar entry (50 cents and over rounds up):
+
+| Line | From |
+|---|---|
+| 38 Wages | `state_facts.MS.state_wages` (W-2 box 16) when given, else `w2_income` |
+| 39 Business income | `self_employment_income` (Schedule C) |
+| 40 Capital gain or loss | federal Schedule D line 21, the same $3,000 ($1,500 married filing separately) loss limit ("Capital loss deductions are subject to the same limitations as federal", instructions, Line 40) |
+| 41 Rents, royalties, partnerships | `rental_income` |
+| 43 Interest | `taxable_interest` plus `state_facts.MS.taxable_exempt_interest` |
+| 44 Dividends | `ordinary_dividends` (qualified dividends are part of them) |
+| 45 to 48 Alimony, taxable pensions, unemployment, other income | `state_facts.MS.taxable_other_income`, the taxable part of `schedule_1_income`, as one whole-dollar sum |
+| 61 Self-employment tax deduction | the federal deduction for half of self-employment tax |
+
+Line 10 gives $1,500 for each of `num_dependents` and for each of
+`filer_65_or_older` and `spouse_65_or_older` (the spouse box on married
+returns). Line 11 is $6,000 Single, $12,000 married (joint, combined or
+separate), $8,000 Head of Family. Married filing separately halves line 12 on
+line 15. The standard deduction is $2,300 Single and married filing
+separately, $4,600 married joint or combined, $3,400 Head of Family. The
+amounts are the same for 2024 and 2025 (instructions p. 5-6).
+
+Mississippi has no city, county or school district income tax, so there is
+no local income tax to add.
+
+### Married filing joint or combined
+
+On a married return the Schedule of Tax Computation has a column for each
+spouse, and each column has its own $10,000 at 0%. The couple may divide the
+deduction and the exemptions between the columns in any amount (instructions,
+Line 14 and Line 17). So the split of income between the spouses changes the
+tax: wages of $50,000, 2024, give line 16 of $33,400 either way, but a
+one-earner couple (columns $50,000 and $0) pays $1,100 and two equal earners
+($25,000 each) pay $630, because only one column can use its $10,000 band in
+the first case.
+
+tenforty does not guess the split. A Married/Joint return requires
+`state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`,
+the two line 13 columns in whole dollars, and computes the lowest lawful tax
+by spending the deduction and exemptions on each column's excess over $10,000
+first. See [state facts](../state-facts.md) for the consistency check on the
+two columns.
+
+## Required facts
+
+Mississippi facts: `taxpayer_adjusted_gross_income`,
+`spouse_adjusted_gross_income`, `head_of_family_eligible`,
+`taxable_other_income`, `taxable_exempt_interest`, `itemized_deductions` and
+`state_wages` (optional).
+
+| Fact | When | Why |
+|---|---|---|
+| `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)` | Every Married/Joint return | The two line 13 columns set each spouse's $10,000 zero band (see above). Whole dollars; 0 is valid |
+| `state_facts.MS(head_of_family_eligible=...)` | Widow(er) (required); Head_of_House (optional, silent baseline True) | Mississippi Head of Family needs a qualifying dependent in the home; False computes Single amounts |
+| `state_facts.MS(taxable_other_income=...)` | `schedule_1_income` is nonzero | Mississippi exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems: pensions, annuities and IRA or 401(k) distributions received on retirement (instructions, Line 46). Mississippi casino winnings reported on Form W-2G are not Mississippi income (instructions, question 7). Give the part Form 80-105 lines 45 to 48 tax: alimony received under an agreement made before 2019, early or excess distributions taxable under Form 5329, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars; 0 is valid; at most a positive `schedule_1_income` |
+| `state_facts.MS(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Interest on obligations of other states, their cities and subdivisions, and other countries is taxable; Mississippi and U.S. obligations stay exempt (instructions, Line 43). Give the taxable part; 0 is valid; at most `tax_exempt_interest` |
+| `state_facts.MS(itemized_deductions=...)` | `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` is nonzero | Mississippi itemized deductions (Form 80-108 Schedule A line 8) leave out state income taxes, taxes in lieu of them and Mississippi gaming losses. Line 14 takes the larger of this and the standard deduction; 0 is valid and means the standard deduction |
+
+A missing fact raises `UnsupportedInputError` naming the field, the reason
+and that 0 is valid. Inputs where a filer has Social Security or a pension:
+pass them in `schedule_1_income` as for the federal return, and pass
+`taxable_other_income` without them. For example, $8,000 of taxable Social
+Security, a $12,000 state retirement pension and $3,000 of unemployment are
+`schedule_1_income=23_000` with `taxable_other_income=3_000`.
+
+## Optional facts
+
+- `state_wages`: total W-2 box 16 ("State wages, tips, etc."), which line 38
+  takes (instructions, Line 38). It replaces `w2_income` on line 38 only;
+  federal tax still uses `w2_income`. Absent, line 38 is `w2_income`, reported
+  below.
+- `itemized_deductions` may be given without federal itemized amounts:
+  Mississippi allows itemizing when the federal return takes the standard
+  deduction.
+
+## Assumptions reported
+
+Each appears in `result.assumptions` only where it can change the result.
+
+- `ms.form_80105.line_38.federal_wages`: `state_wages` was not given on a
+  return with wages, so line 38 is W-2 box 1. Where box 16 differs (for
+  example wages a Mississippi resident earned in another state and the
+  employer reported only to that state), Mississippi tax moves by 4.7% (2024)
+  or 4.4% (2025) of the difference.
+- `ms.form_80108.part_ii.us_obligation_interest_taxed`: Form 80-108 Part II
+  subtracts interest on U.S. obligations (Schedule B line 2) and the part of
+  dividends paid from it (line 5). No input separates it, so none is
+  subtracted; reported on a return with taxable interest or ordinary
+  dividends and a taxed balance above $10,000.
+- `state.tax_exempt_interest.not_added` is no longer reported on graph
+  Mississippi returns: the required fact adds the taxable part.
+
+## Inputs refused or not read
+
+- Refused when nonzero: `dependent_exemptions` (use `num_dependents`, with
+  the age-65 flags) and `state_adjustment` (no Mississippi line; use
+  `taxable_other_income` or `itemized_deductions`). The message says to pass
+  0.
+- Not read: the federal QBI inputs, `incentive_stock_option_gains`, and for
+  2025 `qualified_tips`, `qualified_overtime` and `vehicle_loan_interest`:
+  each is a federal deduction below AGI or an AMT item with no Mississippi
+  line. `num_ctc_dependents`, `num_eitc_children` and `eitc_eligible` have no
+  Mississippi effect.
+- `filer_blind` and `spouse_blind` do not exist as inputs (see Known gaps).
+- Raw graph inputs only: farm income (line 42), the line 45 to 48 split, the
+  line 50 to 64 adjustments other than the self-employment tax deduction,
+  prepared line 10 exemptions, credits and payments.
+
+## Known gaps
+
+- **Credit for tax paid to another state** (line 18, Form 80-160): no input
+  (tenforty-s48h.93). A resident with income taxed by another state can owe
+  much less than reported, up to the Mississippi tax on that income.
+- **U.S. obligation interest** (Form 80-108 Part II lines 2 and 5): taxed,
+  reported above; Mississippi tax is too high by 4.7% (2024) or 4.4% (2025)
+  of it (tenforty-s48h.91).
+- **Blindness**: line 8 gives $1,500 for a blind filer and a blind spouse. No
+  input carries blindness, so tax can be too high by $70.50 (2024) or $66
+  (2025) per box, at most two boxes. Raw graph callers can set the prepared
+  line 10 amount (tenforty-s48h.117).
+- **Married filing separately, spouse itemizes**: when one spouse itemizes
+  on the Mississippi return, the other must too (instructions, Deductions).
+  tenforty takes the larger of `itemized_deductions` and the standard
+  deduction, so a separate filer whose spouse itemizes and whose own itemized
+  deductions are below $2,300 is undertaxed by at most 4.7% of $2,300, $108
+  (tenforty-s48h.117).
+- **Losses on Schedule N**: `taxable_other_income` cannot be negative, so a
+  Mississippi net operating loss carryforward or other Schedule N loss is not
+  expressible; a negative `schedule_1_income` has no Mississippi effect
+  (tenforty-s48h.117).
+- **Other credits** (line 19, Form 80-401) and the catastrophe savings and
+  use taxes: raw inputs only.
+- **Raw line names**: the graph's raw nodes after line 17 (`L18` to `L25`)
+  are not numbered as on the form; `state_total_tax` is right for the public
+  inputs (tenforty-s48h.118).
+- **Self-employment tax on joint returns**: a joint return does not say whose
+  wages `w2_income` is, so federal Schedule SE line 8a stays 0 and the line 61
+  deduction can be too high (tenforty-bga3).
+- **State income tax refunds**: Form 80-105 has no line for one and the
+  instructions do not address it. Mississippi allows no deduction for state
+  income tax, so leaving a refund out of `taxable_other_income` is the usual
+  reading; tenforty takes whatever the fact says.
+
+## Differences from OTS
+
+OTS has no Mississippi return for any year, so nothing to compare.
+`backend="ots"` refuses Mississippi.
+
+## Decisions
+
+1. **Married/Joint returns require both line 13 columns** (earlier review,
+   [ms-pr447-review-independent.md](../validation/derivations/ms-pr447-review-independent.md)).
+   The split changes tax materially and the inputs hold household totals.
+2. **Mississippi 2025 is out of graph scope until the tie rounding is exact**
+   (the maintainer, 2026-11-11, tenforty-s48h.77). Re-admitting it is the
+   maintainer's decision.
+3. **Schedule 1 income, tax-exempt interest and federal itemized amounts need
+   the Mississippi part** (review decision, 2026-12-18). They used to be
+   refused outright (Schedule 1 income, itemized amounts) or silently left
+   out (other states' bond interest). The names and condition ids match the
+   other states; 0 is valid.
+4. **`taxable_other_income` is whole dollars** (review decision,
+   2026-12-18): it is the sum of the whole-dollar entries on lines 45 to 48,
+   so the married column check needs no extra rounding allowance.
+5. **`state_wages` is optional and reported when absent** (review decision,
+   2026-12-18), as for Massachusetts, California, New Jersey and
+   Pennsylvania: box 16 usually equals box 1, and the default never departs
+   from what the W-2 shows.
+6. **U.S. obligation interest is taxed and reported** (review decision,
+   2026-12-18) until an input separates it (tenforty-s48h.91).
+7. **The married-filing-separately itemizing rule is documented, not
+   reported** (review decision, 2026-12-18): the case is rare, at most $108,
+   and no fact could silence the record.
+
+Evidence: [independent derivation](../validation/derivations/ms-no-surprises-2024-2025.md),
+[exemptions and rounding](../validation/derivations/ms-2024-2025-exemptions-rounding.md),
+[page 2 rounding](../validation/derivations/ms-page2-rounding-source-audit.md).
