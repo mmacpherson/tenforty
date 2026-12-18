@@ -906,6 +906,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
         "filing_status": "Married/Joint",
         "w2_income": 90_000,
         "state_facts": fact,
+        "eitc_eligible": False,
         "allow_unvalidated": True,
     }
     assert tenforty.marginal_rate(**oh_mfj) > 0

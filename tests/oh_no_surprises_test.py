@@ -409,4 +409,5 @@ def test_missing_joint_fact_error_states_the_500_test():
 def test_ots_reports_what_it_leaves_out(year, status, inputs, expected):
     """OTS computes Ohio without these lines; each record says so."""
     result = _oh(year, status, backend="ots", **inputs)
-    assert sorted(_ids(result)) == sorted(expected)
+    ohio = [record.id for record in result.assumptions if record.state == "OH"]
+    assert sorted(ohio) == sorted(expected)

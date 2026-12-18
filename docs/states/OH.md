@@ -33,7 +33,6 @@ the exemption amount and the credit limits, adds the deduction back.
 |---|---|---|
 | `state_facts.OH(spouses_both_have_qualifying_income=...)` | Every Married/Joint return | The joint filing credit needs each spouse to have at least $500 of qualifying income: income in Ohio AGI other than interest, dividends, capital gains, rents and royalties. Wages count. The inputs hold household totals, so they cannot say whether both spouses have it. True or False; there is no default. |
 | `state_facts.OH(other_business_income=...)` | `rental_income` is nonzero | Rent is Ohio business income only when renting is a trade or business (a managed rental is; renting out your home for two weeks is not). Give your business income other than Schedule C that is in federal AGI, signed: business rent, K-1 business income, business gains (Schedule of Business Income lines 1 and 3 to 9). 0 is allowed. |
-
 | `state_facts.OH(taxable_other_income=...)` | `schedule_1_income` is nonzero | Ohio starts from federal AGI and deducts state and local income tax refunds (Schedule of Adjustments line 15), taxable Social Security and certain railroad benefits (lines 16 and 17) and other listed amounts. Give the part of `schedule_1_income` that stays in Ohio AGI (unemployment, gambling winnings, pensions or K-1 income carried there); 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. |
 | `state_facts.OH(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Ohio adds interest on other states' bonds (Schedule of Adjustments line 1); Ohio bonds stay exempt. Give the other-state part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
 
@@ -129,14 +128,15 @@ dividends). Tax-exempt interest on OTS is reported as
 - **City and school district income tax.** Not computed and not in
   `state_total_tax` (see above). For a Columbus resident earning $60,000 the
   city tax alone is about $1,500, more than the Ohio tax; a 1.75% school
-  district tax on the same wages is about $1,050.
+  district tax on the same wages is about $1,050 (tenforty-s48h.102).
 - **Credit for tax paid to other states** (resident credit, Schedule of
-  Credits line 39, Ohio IT RC): no input (tenforty-s48h.93). A resident with
+  Credits 2024 line 38, 2025 line 39, Ohio IT RC): no input (tenforty-s48h.93). A resident with
   income taxed elsewhere can owe much less than reported, up to the Ohio tax
   on that income.
 - **Child and dependent care credit** (Schedule of Credits line 6): no input
   for federal Form 2441. Only filers with MAGI under $40,000 qualify, where
-  Ohio tax is at most a few hundred dollars; the credit can remove it.
+  Ohio tax is at most a few hundred dollars; the credit can remove it
+  (tenforty-s48h.103).
 - **Lump sum retirement and lump sum distribution credits** (lines 3 and 5)
   and the other certificate-based credits: raw inputs only. Rare.
 - **Other Schedule of Adjustments deductions**: 529 plan contributions (up to
@@ -144,10 +144,11 @@ dividends). Tax-exempt interest on OTS is reported as
   premiums, uniformed services retirement income, disability and survivorship
   benefits and the rest are raw inputs only; each lowers Ohio tax by up to the
   top rate of the amount. A pension of this kind inside `schedule_1_income`
-  is handled by leaving it out of `taxable_other_income`.
+  is handled by leaving it out of `taxable_other_income` (tenforty-s48h.104).
 - **Dependent filers.** A filer who can be claimed as someone else's
   dependent gets the full exemption here; Ohio allows them none when their
-  exemption is claimed elsewhere, so tax can be understated by up to $66.
+  exemption is claimed elsewhere, so tax can be understated by up to $66
+  (tenforty-s48h.105).
 - **Ohio earned income credit for a qualifying child who is not a
   dependent** on a non-head-of-household return: computed when
   `eitc_eligible` is given, but an undetermined credit is not reported for
@@ -191,7 +192,6 @@ dividends). Tax-exempt interest on OTS is reported as
    2026-12-16). It used to be written into two raw income nodes as $500 each;
    the form now declares it as a Boolean input, and raw callers set
    `oh_it1040_SpousesBothQualify`.
-
 7. **Schedule 1 income and tax-exempt interest need the Ohio part**
    (review decision, 2026-12-18; Schedule of Adjustments lines 1 and 15 to
    17). The names and condition ids match the other states; 0 is valid.
