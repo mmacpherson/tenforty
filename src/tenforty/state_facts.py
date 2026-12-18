@@ -1344,6 +1344,56 @@ def mi_line_assumptions(
     return tuple(records)
 
 
+IL_NET_OF_ENTERED_ID = "il.schedule_m.line_42.net_of_entered_amounts"
+_IL_YEARS: tuple[int, ...] = (2024, 2025)
+
+
+def il_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the IL reading of a supplied other_subtractions (line 7).
+
+    Graph only (OTS has no Illinois return). tenforty subtracts the part of
+    tax_exempt_interest that is not taxable_exempt_interest and the part of a
+    positive schedule_1_income that is not taxable_other_income itself, so a
+    nonzero other_subtractions is read as the rest of the subtractions, and
+    that reading is reported with the amount tenforty entered.
+    """
+    if not (row.state == "IL" and row.engine == "graph" and row.year in _IL_YEARS):
+        return ()
+    if not supplied.get("other_subtractions"):
+        return ()
+    exempt_interest = max(
+        _whole_dollars(inputs.get("tax_exempt_interest"))
+        - _whole_dollars(supplied.get("taxable_exempt_interest")),
+        0,
+    )
+    other_income = max(_whole_dollars(inputs.get("schedule_1_income")), 0)
+    exempt_other = max(
+        other_income - _whole_dollars(supplied.get("taxable_other_income")), 0
+    )
+    entered = exempt_interest + exempt_other
+    if not entered:
+        return ()
+    return (
+        Assumption(
+            id=IL_NET_OF_ENTERED_ID,
+            state="IL",
+            input_path=None,
+            value="net_of_entered_amounts",
+            text=(
+                f"Illinois subtractions: tenforty subtracted ${entered:,} itself "
+                "(the part of tax_exempt_interest that is not "
+                "taxable_exempt_interest, and the part of schedule_1_income "
+                "that is not taxable_other_income, on IL-1040 lines 5 to 7), "
+                "and state_facts.IL.other_subtractions was read as the rest. If "
+                "the supplied amount already includes it, that amount is "
+                "subtracted twice: take it out of the fact."
+            ),
+        ),
+    )
+
+
 NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
 NC_OTS_OTHER_INCOME_ID = "nc.schedule_s.part_b.ots_other_income_taxed"
 _NC_YEARS: tuple[int, ...] = (2023, 2024, 2025)
@@ -1541,6 +1591,7 @@ TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
     "CA": "taxable_exempt_interest",
+    "IL": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
     "MI": "taxable_exempt_interest",
     "NC": "taxable_exempt_interest",
@@ -1906,6 +1957,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "U.S. obligations from taxable_interest or ordinary_dividends, so it is "
         "taxed and reported on 2024-2025 OTS and graph AZ returns with interest "
         "or dividends until an input exists (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        IL_NET_OF_ENTERED_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: a supplied IL-1040 line 7 amount is read "
+        "net of the exempt parts of tax_exempt_interest and schedule_1_income "
+        "tenforty subtracts itself; reported on graph IL returns where both are "
+        "nonzero, since an overlap cannot be detected (as MI's line 31).",
     ),
     DefaultDecision(
         MI_US_INTEREST_ID,

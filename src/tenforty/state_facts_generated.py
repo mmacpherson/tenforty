@@ -24,6 +24,16 @@ class CA(StateFacts):
     alternative_minimum_tax: float | None = None
 
 
+class IL(StateFacts):
+    """Facts for IL returns."""
+
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    other_subtractions: float | None = None
+    property_tax_paid: float | None = None
+    k12_education_expenses: float | None = None
+
+
 class IN(StateFacts):
     """Facts for IN returns."""
 

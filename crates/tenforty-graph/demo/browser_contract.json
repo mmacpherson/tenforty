@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "995f5abe30400fb972b99a2233f9fc8f701d18694885080a66561e556cde6607",
-        "manifest_sha256": "e751d90ba8d61f3ac85ffd7b279c1d506834564aca60c7265fbb1773fe47b9d4"
+        "sha256": "ec42be8605947a6f3d4527856f6b059f79bec7503f618aca4ab4dc1d03cdad6a",
+        "manifest_sha256": "ff18113ec7bbff25fa57a86b2b3c204e00e39357dc935cf826f1b22e4dae56b4"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "1a6210c18578355d65b4d61d1bdcc252341d37a25a4370f04579beb2a2350665",
-        "manifest_sha256": "72e6b0088976b1ef5878ebc4a864cebddd868424b0c4b4e004aa3577f6c7798e"
+        "sha256": "c892fc49865398072cb2288ca1e81a2360fb3d1c1a42a0a6d0d963e51bacee93",
+        "manifest_sha256": "d016d69dab5e8c29c12e51442f3557010556d375ee28fd74a6afb0fdf0fcefd8"
       }
     }
   },
@@ -978,12 +978,12 @@
         "2024": {
           "state_adjusted_gross_income": "il_1040_L9_il_base_income",
           "state_taxable_income": "il_1040_L11_il_net_income",
-          "state_total_tax": "il_1040_L12_il_tax"
+          "state_total_tax": "il_1040_L19_tax_after_nonrefundable_credits"
         },
         "2025": {
           "state_adjusted_gross_income": "il_1040_L9_il_base_income",
           "state_taxable_income": "il_1040_L11_il_net_income",
-          "state_total_tax": "il_1040_L12_il_tax"
+          "state_total_tax": "il_1040_L19_tax_after_nonrefundable_credits"
         }
       },
       "unsupported_inputs": {
@@ -994,7 +994,36 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.IL.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IL.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.IL.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IL.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true

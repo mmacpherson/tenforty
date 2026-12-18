@@ -1412,6 +1412,7 @@ def recorded_assumptions(
         records.append(ny_414h)
     records.extend(_facts.ma_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.ca_line_assumptions(row, inputs, state_facts))
+    records.extend(_facts.il_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.mi_line_assumptions(row, inputs, state_facts))
     records.extend(_facts.nc_line_assumptions(row, inputs))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)

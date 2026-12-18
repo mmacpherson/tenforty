@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "e751d90ba8d61f3ac85ffd7b279c1d506834564aca60c7265fbb1773fe47b9d4",
+    "manifest_sha256": "ff18113ec7bbff25fa57a86b2b3c204e00e39357dc935cf826f1b22e4dae56b4",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -479,6 +479,211 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2024/2024-540-p.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "IL": {
+        "form": "il_1040",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Illinois taxes. Illinois adds back all federally tax-exempt interest and dividends on IL-1040 line 2, including interest on Illinois state and local bonds and exempt-interest dividends from mutual funds. Schedule M subtracts only interest on the obligations its instructions list as exempt: bonds of listed Illinois authorities, such as the Illinois Housing Development Authority and the Illinois Sports Facilities Authority, owned directly and not through a mutual fund (line 34), and bonds of Guam, Puerto Rico, the U.S. Virgin Islands, American Samoa and the Northern Mariana Islands, and mutual mortgage insurance fund bonds (line 35). For most filers this is all of tax_exempt_interest. Required whenever tax_exempt_interest is nonzero. 0 is allowed; at most tax_exempt_interest. tenforty subtracts the rest of tax_exempt_interest on line 7 itself: do not count it again in other_subtractions.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "il_1040_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Illinois taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Illinois starts from federal adjusted gross income and subtracts: federally taxed Social Security and railroad retirement benefits, and distributions from qualified employee benefit plans (including 401(k) plans), IRAs, self-employed retirement plans and government retirement and disability plans (IL-1040 line 5, Publication 120); an Illinois income tax refund (line 6); other states' income tax refunds and other recoveries of amounts deducted on a prior year's federal Schedule A (Schedule M line 25); and railroad sick pay and railroad unemployment compensation (Schedule M line 37). Leave those out. Unemployment compensation, gambling and lottery winnings, prizes and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on lines 5 to 7; do not count it again in other_subtractions. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "il_1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "IL-1040 line 7, Other subtractions (Schedule M line 42), less what tenforty subtracts itself: the part of tax_exempt_interest that is not taxable_exempt_interest (Schedule M lines 34 and 35) and the part of a positive schedule_1_income that is not taxable_other_income. Leave those out, or they are subtracted twice. Include, for example, interest and dividends from U.S. Treasury bonds, bills, notes and savings bonds and U.S. agency obligations inside taxable_interest or ordinary_dividends (Schedule M line 22), Bright Start and Bright Directions contributions (line 13), Illinois ABLE contributions (line 20) and military pay (line 21). Government retirement or disability pay reported as federal wages (an IL-1040 line 5 amount) may be included here too. Supplying it, 0 included, states that the subtractions are complete, which ends the il.schedule_m.line_22.us_obligation_interest_taxed record. Zero if absent.",
+            "field": "other_subtractions",
+            "kind": "state",
+            "node": "il_1040_L7_other_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Illinois property tax paid during the tax year on the principal residence the filer owned, with any adjoining lots (Schedule ICR line 4a), less the part deductible as a business expense (line 4e), nonnegative; 0 is allowed. Not a vacation home, rental property, vacant lot or property outside Illinois. Schedule ICR Section A credits 5% of it against Illinois tax, nonrefundable, and allows none when federal AGI is greater than $250,000 ($500,000 married filing jointly). Absent, no property tax credit is taken and il.schedule_icr.line_4.property_tax_credit_not_claimed is reported where the credit could reduce the tax.",
+            "field": "property_tax_paid",
+            "kind": "state",
+            "node": "il_1040_IcrL4f",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Qualified K-12 education expenses paid during the tax year (Schedule ICR line 7a, worksheet line 15): tuition, book fees and lab fees for a full-time student under 21 at the close of the school year who attended kindergarten through twelfth grade at an Illinois public or nonpublic school, or a home school, while the filer was the student's parent or legal guardian, nonnegative; 0 is allowed. Schedule ICR Section B credits 25% of the amount over $250, at most $750, nonrefundable, and allows none above the federal AGI limit ($250,000; $500,000 married filing jointly). Absent, no education expense credit is taken and il.schedule_icr.line_7.education_expense_credit_not_claimed is reported where a dependent could qualify and the credit could reduce the tax.",
+            "field": "k12_education_expenses",
+            "kind": "state",
+            "node": "il_1040_IcrL7a",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -2363,7 +2568,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "72e6b0088976b1ef5878ebc4a864cebddd868424b0c4b4e004aa3577f6c7798e",
+    "manifest_sha256": "d016d69dab5e8c29c12e51442f3557010556d375ee28fd74a6afb0fdf0fcefd8",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2834,6 +3039,211 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "IL": {
+        "form": "il_1040",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Illinois taxes. Illinois adds back all federally tax-exempt interest and dividends on IL-1040 line 2, including interest on Illinois state and local bonds and exempt-interest dividends from mutual funds. Schedule M subtracts only interest on the obligations its instructions list as exempt: bonds of listed Illinois authorities, such as the Illinois Housing Development Authority and the Illinois Sports Facilities Authority, owned directly and not through a mutual fund (line 34), and bonds of Guam, Puerto Rico, the U.S. Virgin Islands, American Samoa and the Northern Mariana Islands, and mutual mortgage insurance fund bonds (line 35). For most filers this is all of tax_exempt_interest. Required whenever tax_exempt_interest is nonzero. 0 is allowed; at most tax_exempt_interest. tenforty subtracts the rest of tax_exempt_interest on line 7 itself: do not count it again in other_subtractions.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "il_1040_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Illinois taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Illinois starts from federal adjusted gross income and subtracts: federally taxed Social Security and railroad retirement benefits, and distributions from qualified employee benefit plans (including 401(k) plans), IRAs, self-employed retirement plans and government retirement and disability plans (IL-1040 line 5, Publication 120); an Illinois income tax refund (line 6); other states' income tax refunds and other recoveries of amounts deducted on a prior year's federal Schedule A (Schedule M line 25); and railroad sick pay and railroad unemployment compensation (Schedule M line 37). Leave those out. Unemployment compensation, gambling and lottery winnings, prizes and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on lines 5 to 7; do not count it again in other_subtractions. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "il_1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "IL-1040 line 7, Other subtractions (Schedule M line 42), less what tenforty subtracts itself: the part of tax_exempt_interest that is not taxable_exempt_interest (Schedule M lines 34 and 35) and the part of a positive schedule_1_income that is not taxable_other_income. Leave those out, or they are subtracted twice. Include, for example, interest and dividends from U.S. Treasury bonds, bills, notes and savings bonds and U.S. agency obligations inside taxable_interest or ordinary_dividends (Schedule M line 22), Bright Start and Bright Directions contributions (line 13), Illinois ABLE contributions (line 20) and military pay (line 21). Government retirement or disability pay reported as federal wages (an IL-1040 line 5 amount) may be included here too. Supplying it, 0 included, states that the subtractions are complete, which ends the il.schedule_m.line_22.us_obligation_interest_taxed record. Zero if absent.",
+            "field": "other_subtractions",
+            "kind": "state",
+            "node": "il_1040_L7_other_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Illinois property tax paid during the tax year on the principal residence the filer owned, with any adjoining lots (Schedule ICR line 4a), less the part deductible as a business expense (line 4e), nonnegative; 0 is allowed. Not a vacation home, rental property, vacant lot or property outside Illinois. Schedule ICR Section A credits 5% of it against Illinois tax, nonrefundable, and allows none when federal AGI is greater than $250,000 ($500,000 married filing jointly). Absent, no property tax credit is taken and il.schedule_icr.line_4.property_tax_credit_not_claimed is reported where the credit could reduce the tax.",
+            "field": "property_tax_paid",
+            "kind": "state",
+            "node": "il_1040_IcrL4f",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Qualified K-12 education expenses paid during the tax year (Schedule ICR line 7a, worksheet line 15): tuition, book fees and lab fees for a full-time student under 21 at the close of the school year who attended kindergarten through twelfth grade at an Illinois public or nonpublic school, or a home school, while the filer was the student's parent or legal guardian, nonnegative; 0 is allowed. Schedule ICR Section B credits 25% of the amount over $250, at most $750, nonrefundable, and allows none above the federal AGI limit ($250,000; $500,000 married filing jointly). Absent, no education expense credit is taken and il.schedule_icr.line_7.education_expense_credit_not_claimed is reported where a dependent could qualify and the credit could reduce the tax.",
+            "field": "k12_education_expenses",
+            "kind": "state",
+            "node": "il_1040_IcrL7a",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
