@@ -143,8 +143,8 @@ Each appears in `result.assumptions` only where it can change the result.
   $125,000 head of household, $150,000 joint, $75,000 separate) is refundable
   for residents, so `state_total_tax` leaves it out and it is not computed.
   The 2025 credit depends on each dependent's age, which is not an input.
-- `me.schedule_a.line_4.earned_income_credit_refundable`, on a return with a
-  federal earned income credit: the Maine credit, 25% of the federal credit
+- `me.schedule_a.line_4.earned_income_credit_refundable`, on a return with
+  `eitc_eligible=True`: the Maine credit, 25% of the federal credit
   (50% with no qualifying child), is refundable, so `state_total_tax` leaves
   it out and it is not computed.
 

@@ -1368,31 +1368,56 @@ _ME_DEPENDENT_CREDIT_TEXT = {
 }
 
 
+ME_EARNED_INCOME_CREDIT_ID = "me.schedule_a.line_4.earned_income_credit_refundable"
+_ME_EARNED_INCOME_CREDIT_TEXT = (
+    "The Maine earned income tax credit (Schedule A line 4) is 25% of the "
+    "federal earned income credit, or 50% for a filer with no qualifying "
+    "child. It is refundable for Maine residents, so it is paid like a "
+    "payment: state_total_tax (Form 1040ME line 24, net tax) does not "
+    "subtract it, and it is not computed."
+)
+
+
 def me_line_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
-    """Return the ME reading of num_dependents: a refundable credit, not computed.
+    """Return the ME readings of dependents and the earned income credit.
 
     Graph only (OTS has no Maine program). Maine has no dependent exemption;
-    dependents earn the refundable dependent exemption tax credit, which
-    state_total_tax (net tax, before refundable credits) leaves out.
+    dependents earn the refundable dependent exemption tax credit, and
+    eitc_eligible=True the refundable Maine earned income tax credit. Neither
+    is in state_total_tax (net tax, before refundable credits), and neither is
+    computed. The Maine form does not read the federal credit, so the record
+    follows the eligibility input rather than the credit's amount.
     """
     if not (
         row.state == "ME"
         and row.engine == "graph"
         and row.year in _ME_DEPENDENT_CREDIT_TEXT
-        and inputs.get("num_dependents")
     ):
         return ()
-    return (
-        Assumption(
-            id=ME_DEPENDENT_CREDIT_ID,
-            state="ME",
-            input_path="num_dependents",
-            value="not_subtracted",
-            text=_ME_DEPENDENT_CREDIT_TEXT[row.year],
-        ),
-    )
+    records = []
+    if inputs.get("num_dependents"):
+        records.append(
+            Assumption(
+                id=ME_DEPENDENT_CREDIT_ID,
+                state="ME",
+                input_path="num_dependents",
+                value="not_subtracted",
+                text=_ME_DEPENDENT_CREDIT_TEXT[row.year],
+            )
+        )
+    if inputs.get("eitc_eligible") is True:
+        records.append(
+            Assumption(
+                id=ME_EARNED_INCOME_CREDIT_ID,
+                state="ME",
+                input_path="eitc_eligible",
+                value="not_subtracted",
+                text=_ME_EARNED_INCOME_CREDIT_TEXT,
+            )
+        )
+    return tuple(records)
 
 
 NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
@@ -1995,6 +2020,14 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "exemption tax credit, which is refundable for residents and so not in "
         "state_total_tax (net tax); reported on graph ME returns with "
         "dependents, not computed (2025 needs each dependent's age).",
+    ),
+    DefaultDecision(
+        ME_EARNED_INCOME_CREDIT_ID,
+        "transition",
+        "eitc_eligible",
+        "Review decision, 2026-12-18: the Maine earned income tax credit is "
+        "refundable for residents and so not in state_total_tax (net tax); "
+        "reported on graph ME returns with eitc_eligible=True, not computed.",
     ),
     DefaultDecision(
         NC_US_INTEREST_ID,

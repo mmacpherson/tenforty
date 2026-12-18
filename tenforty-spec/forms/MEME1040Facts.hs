@@ -15,7 +15,6 @@ module MEME1040Facts
     itemizedDeductionsRequirement,
     federalOptimumText,
     usObligationText,
-    earnedIncomeCreditText,
     mainePersDescription,
     mainePersAbsentText,
   )
@@ -109,14 +108,6 @@ usObligationText =
   \from taxable_interest or ordinary_dividends, so none was subtracted: \
   \Maine tax is too high by 5.8% to 7.15% of any such income ($58 to $71.50 \
   \per $1,000; tenforty-s48h.91)."
-
-earnedIncomeCreditText :: Text
-earnedIncomeCreditText =
-  "The Maine earned income tax credit (Schedule A line 4) is 25% of the \
-  \federal earned income credit, or 50% for a filer with no qualifying \
-  \child. It is refundable for Maine residents, so it is paid like a \
-  \payment: state_total_tax (Form 1040ME line 24, net tax) does not \
-  \subtract it, and it is not computed."
 
 mainePersDescription :: Text
 mainePersDescription =

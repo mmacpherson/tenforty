@@ -21,7 +21,7 @@
   `me.schedule_1s.line_1.us_obligation_interest_taxed` (interest or dividends
   with tax due), `me.schedule_a.line_1.dependent_credit_refundable` (with
   `num_dependents`) and `me.schedule_a.line_4.earned_income_credit_refundable`
-  (with a federal earned income credit): both credits are refundable and not
+  (with `eitc_eligible=True`): both credits are refundable and not
   in `state_total_tax`. `me.itemized_deductions.federal_optimum` is now
   reported only when federal Schedule A has an amount, not on every Auto
   return. See [docs/states/ME.md](docs/states/ME.md).

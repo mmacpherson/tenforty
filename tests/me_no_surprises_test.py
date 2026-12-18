@@ -238,7 +238,7 @@ def test_dependents_report_the_refundable_credit_only_when_present(year):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_federal_earned_income_credit_reports_the_refundable_maine_credit(year):
-    """A federal EIC means a refundable Maine EIC, which net tax leaves out."""
+    """EIC eligibility means a refundable Maine EIC, which net tax leaves out."""
     eic = _me(
         year,
         "Head_of_House",
@@ -247,8 +247,12 @@ def test_federal_earned_income_credit_reports_the_refundable_maine_credit(year):
         eitc_eligible=True,
         num_eitc_children=1,
     )
-    assert EARNED_INCOME_CREDIT in _ids(eic)
-    assert EARNED_INCOME_CREDIT not in _ids(_me(year, w2_income=200_000))
+    record = next(r for r in eic.assumptions if r.id == EARNED_INCOME_CREDIT)
+    assert record.input_path == "eitc_eligible"
+    assert EARNED_INCOME_CREDIT not in _ids(_me(year, w2_income=20_000))
+    assert EARNED_INCOME_CREDIT not in _ids(
+        _me(year, w2_income=20_000, eitc_eligible=False)
+    )
 
 
 @pytest.mark.parametrize("year", [2024, 2025])

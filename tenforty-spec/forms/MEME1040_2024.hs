@@ -221,12 +221,10 @@ meme1040_2024 = form "me_1040me" 2024 $ do
   let choice = importForm us1040DeductionChoice
   _ <- interior "ReportFederalOptimum" "report_federal_optimum" (ifPos (importForm usScheduleAL17) (ifPos choice (dollars 0) (ifPos (dollars 0 .-. choice) (dollars 0) (dollars 1))) (dollars 0))
   _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (importForm us1040L2b .+. importForm us1040L3b) (ifPos l32 (dollars 1) (dollars 0)) (dollars 0))
-  _ <- interior "ReportEarnedIncomeCredit" "report_earned_income_credit" (ifPos (importForm us1040L27) (dollars 1) (dollars 0))
   _ <- interior "ReportMainePers" "report_mainepers_contributions" (ifPos (importForm us1040L1z) (ifTrue (present "MainePersContributions") (dollars 0) (dollars 1)) (dollars 0))
   reportedWhenLine "me.schedule_1a.line_3.no_mainepers_contributions" "state_facts.ME.public_employee_414h_contributions" "ReportMainePers" False mainePersAbsentText
   reportedWhenLine "me.itemized_deductions.federal_optimum" "standard_or_itemized" "ReportFederalOptimum" False federalOptimumText
   reportedWhenLine "me.schedule_1s.line_1.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False usObligationText
-  reportedWhenLine "me.schedule_a.line_4.earned_income_credit_refundable" "" "ReportEarnedIncomeCredit" False earnedIncomeCreditText
   publicOutput "state_adjusted_gross_income" "L16"
   publicOutput "state_taxable_income" "L22"
   publicOutput "state_total_tax" "L32"
