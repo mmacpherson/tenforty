@@ -1344,6 +1344,66 @@ def mi_line_assumptions(
     return tuple(records)
 
 
+NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
+NC_OTS_OTHER_INCOME_ID = "nc.schedule_s.part_b.ots_other_income_taxed"
+_NC_YEARS: tuple[int, ...] = (2023, 2024, 2025)
+_NC_US_INTEREST_TEXT = (
+    "North Carolina D-400 Schedule S line 18 deducts interest on U.S. "
+    "obligations, such as savings bonds and Treasury bills and notes, included "
+    "in federal income. No input separates it from taxable_interest, or from "
+    "fund dividends paid from it in ordinary_dividends, so none was deducted: "
+    "North Carolina tax is too high by the flat rate (4.75% for 2023, 4.5% for "
+    "2024, 4.25% for 2025) times any such interest (tenforty-s48h.91). There "
+    "is no input for it yet."
+)
+_NC_OTS_OTHER_INCOME_TEXT = (
+    "OTS taxes all of schedule_1_income on the North Carolina return. D-400 "
+    "Schedule S deducts state and local income tax refunds (line 17) and "
+    "taxable Social Security and railroad retirement benefits (line 19), and "
+    "the OTS NC_D400 map takes no deduction, so North Carolina tax is too high "
+    "by the flat rate times any such amount. backend='graph' (2024 and 2025) "
+    "deducts the part outside state_facts.NC(taxable_other_income=...)."
+)
+
+
+def nc_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the NC readings of U.S. obligation interest and OTS other income.
+
+    Both engines tax U.S. obligation interest inside taxable_interest and
+    ordinary_dividends, so both report it. OTS also takes no Schedule S
+    deduction for the untaxed part of schedule_1_income, which the graph
+    computes from its required fact.
+    """
+    if not (
+        row.state == "NC" and row.engine in ("ots", "graph") and row.year in _NC_YEARS
+    ):
+        return ()
+    records = []
+    if inputs.get("taxable_interest") or inputs.get("ordinary_dividends"):
+        records.append(
+            Assumption(
+                id=NC_US_INTEREST_ID,
+                state="NC",
+                input_path=None,
+                value="taxed",
+                text=_NC_US_INTEREST_TEXT,
+            )
+        )
+    if row.engine == "ots" and inputs.get("schedule_1_income"):
+        records.append(
+            Assumption(
+                id=NC_OTS_OTHER_INCOME_ID,
+                state="NC",
+                input_path="schedule_1_income",
+                value="taxed",
+                text=_NC_OTS_OTHER_INCOME_TEXT,
+            )
+        )
+    return tuple(records)
+
+
 def oh_business_income_assumption(
     row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -1483,6 +1543,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "CA": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
     "MI": "taxable_exempt_interest",
+    "NC": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
     "OH": "taxable_exempt_interest",
@@ -1873,6 +1934,25 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "city return and is not computed; reported on every graph MI return, "
         "as New York reports its city tax, until a residence fact and the city "
         "computation exist.",
+    ),
+    DefaultDecision(
+        NC_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18 (tenforty-s48h.95): no input separates "
+        "interest on U.S. obligations from taxable_interest or "
+        "ordinary_dividends, so it is taxed and reported on 2023-2025 OTS and "
+        "graph NC returns with interest or dividends until an input exists "
+        "(tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        NC_OTS_OTHER_INCOME_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18 (tenforty-s48h.95): the OTS NC_D400 map "
+        "takes no Schedule S deduction, so all of schedule_1_income is taxed; "
+        "reported on OTS NC returns with schedule_1_income. The graph requires "
+        "state_facts.NC.taxable_other_income instead.",
     ),
     DefaultDecision(
         MA_US_INTEREST_ID,
