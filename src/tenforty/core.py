@@ -1411,6 +1411,7 @@ def recorded_assumptions(
     if ny_414h is not None:
         records.append(ny_414h)
     records.extend(_facts.ma_line_assumptions(row, inputs, state_facts))
+    records.extend(_facts.ca_line_assumptions(row, inputs, state_facts))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)
@@ -1462,8 +1463,10 @@ def _evaluate_with_engine(
                 tax_input.model_dump(exclude={"year", "state"}),
             )
             itemizes = values.pop(FEDERAL_ITEMIZES, None)
-            reported_lines: tuple[str, ...] = ()
             result = InterpretedTaxReturn(**values)
+            reported_lines: tuple[str, ...] = _facts.ca_ots_reported_lines(
+                row, result.state_adjusted_gross_income, result.state_total_tax
+            )
         else:
             from .backends.graph import GraphBackend
 

@@ -76,20 +76,21 @@ without a backend argument.
   `allow_unvalidated=True`.
 - **What refuses:** a valid route needing OTS raises `BackendUnavailableError`
   before computing, under every `on_error` policy. Examples include 2018–2023
-  returns, CA returns that `auto` keeps on OTS, an explicit `backend="ots"`
+  returns, OTS-state returns that `auto` keeps on OTS, an explicit `backend="ots"`
   for a supported OTS return, and `tenforty.core.evaluate_form`.
   Routing refusals happen first: Michigan returns on OTS and an explicit
   `backend="ots"` for Illinois raise `UnsupportedReturnError`, as does an
   explicit graph request outside validated state scope without opt-in.
   Required-fact and unsupported-input checks can raise `UnsupportedInputError`
   too.
-- **The examples below:** five need OTS, as checked by the graph-only README
-  test. The Quick Start, the tax table and the capital-gains plot are CA
-  returns, the federal-tax-over-time plot spans 2018–2025, and
+- **The examples below:** two need OTS, as checked by the graph-only README
+  test: the federal-tax-over-time plot spans 2018–2025, and
   [The Graph Backend](#the-graph-backend) compares against `backend="ots"`.
-  A 2024–2025 example using a federal-only return or a validated state such
-  as `state="IL"` needs no backend argument on Windows; the explicit OTS
-  comparison still requires an install with OTS.
+  The Quick Start, the tax table and the capital-gains plot are 2025
+  California returns, which are in graph scope. A 2024–2025 example using a
+  federal-only return or a validated state such as `state="CA"` needs no
+  backend argument on Windows; the explicit OTS comparison still requires an
+  install with OTS.
 
 ### Graph-only installations
 
@@ -155,9 +156,8 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 |---|---|---|
 | Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
 | 2024–2025, federal only (`state=None`) | Graph | Graph |
-| 2024–2025 in AZ, IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA or VA, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
+| 2024–2025 in AZ, CA, IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA or VA, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
 | 2025 in MS | Raises: OTS has no Mississippi program, and graph MS 2025 misrounds some half-dollar ties (tenforty-s48h.77) | Raises, naming the reason, unless `allow_unvalidated=True` |
-| 2024–2025 in CA | OTS | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024 in MD | Raises: the local income tax is not a public input (tenforty-scvq) | Raises, naming the reason, unless `allow_unvalidated=True` |
 | 2025 in MD | Raises: Form 502CG is pending (tenforty-jusn) and the local income tax is not a public input (tenforty-scvq) | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |
@@ -167,7 +167,7 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
   known graph-side defects are closed and official values support it. The other
   states stay out for a named reason: an open defect, missing evidence, or a
   decision. [Graph state scope](./docs/error-handling.md#graph-state-scope-under-auto)
-  has the reasons. MD, ME, NC and NY use
+  has the reasons. CA, MD, ME, NC and NY use
   [prepared state itemized amounts](docs/state-facts.md#prepared-state-itemized-deductions).
   NC married-filing-separately graph returns refuse until the spouse's state
   deduction election is representable (tenforty-nbkr); auto selects graph and
@@ -181,8 +181,7 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 - **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
   state outside graph scope raises `UnsupportedReturnError` before computing,
   naming the reasons, because the graph is not yet validated there and its
-  figure may be wrong (graph California, for one, does not yet apply the
-  dependent exemption credit, `tenforty-b72.54`). Pass
+  figure may be wrong. Pass
   `allow_unvalidated=True` to compute it on the graph backend anyway. The same
   rule applies to `evaluate_returns` (one such row refuses the whole batch),
   `marginal_rate`, `marginal_rates` and `solve_for_income`. It never affects
@@ -253,7 +252,35 @@ This results in the following:
  'state_total_tax': 1130.0,
  'state_tax_bracket': 6.0,
  'state_effective_tax_rate': 1.2755677969928207,
- 'assumptions': ()}
+ 'assumptions': ({'id': 'ca.form_540.line_46.renters_credit_not_claimed',
+                  'state': 'CA',
+                  'input_path': None,
+                  'value': None,
+                  'text': "No nonrefundable renter's credit (Form 540 line 46) is "
+                          'claimed: no input shows whether the filer paid rent for at '
+                          'least half of 2025 on a California principal residence, and '
+                          'the other Qualification Record conditions. California AGI '
+                          '(line 17) is within its limit ($53,994 single or '
+                          'married/RDP filing separately, $107,988 otherwise), so a '
+                          'qualifying renter owes less: $60 single, $120 joint, head '
+                          'of household or qualifying surviving spouse/RDP, and $60 or '
+                          "$120 married/RDP filing separately by the Record's rule for "
+                          'spouses; line 48 is not less than 0. See the Nonrefundable '
+                          "Renter's Credit Qualification Record in the Form 540 "
+                          'booklet.'},
+                 {'id': 'ca.schedule_ca.line_1.federal_wages',
+                  'state': 'CA',
+                  'input_path': 'state_facts.CA.state_wages',
+                  'value': 'w2_box_1',
+                  'text': 'California wages are taken as w2_income, federal W-2 box 1, '
+                          'with no Schedule CA (540) line 1 adjustment. California '
+                          'taxes employer and pre-tax payroll health savings account '
+                          'contributions (W-2 box 12 code W), which box 1 leaves out '
+                          'and Schedule CA line 1h adds in column C; W-2 box 16 '
+                          'usually includes them. With such contributions, California '
+                          'tax is understated by the marginal rate on them. Pass '
+                          'state_facts.CA(state_wages=...) with W-2 box 16, all W-2s '
+                          'added; the graph backend takes it and OTS does not.'})}
 ```
 
 No `year=` argument was specified here, so the default year, 2025, was used,
@@ -261,6 +288,9 @@ and no `backend=`, so on the full install used here it was computed on OTS. The
 output is a pydantic model, and we've called its `.model_dump()` method to
 show the result as a dictionary. Every argument and output field is listed in
 the [API Reference](#api-reference).
+`assumptions` lists each choice the library made for you that could change
+the result, with how to replace it: here, California W-2 box 16 wages and the
+renter's credit ([California](docs/states/CA.md)).
 
 
 ## Previewing Your Own Return with a Coding Agent
@@ -579,14 +609,14 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 
 `state_adjustment` is a legacy escape hatch with no single meaning, and a
 nonzero value emits a `DeprecationWarning`. We recommend against new use; named
-single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2). CA and
-AL stay out of `backend="auto"` graph scope while it means different things on
-the two backends (tenforty-yu51).
+single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2). AL stays
+out of `backend="auto"` graph scope while it means different things on the two
+backends (tenforty-yu51).
 
 | Backend and state | What `state_adjustment` does |
 |---|---|
 | OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
-| Graph, CA | Schedule CA Part I addition to income (`ca_schedule_ca_A22_24`): the opposite direction |
+| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)` |
 | Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
 | Everywhere else | OTS ignores it; the graph refuses a nonzero value |
 
@@ -695,7 +725,7 @@ Compared with the OTS backend:
 - It has forms for many more states: in addition to the OTS states, AL, AR,
   CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
   ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is so far validated for
-  2024 and 2025 federal-only returns, for AZ, IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA and VA, for MS in 2024, and for the
+  2024 and 2025 federal-only returns, for AZ, CA, IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA and VA, for MS in 2024, and for the
   eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the
   other states, and MS 2025 (tenforty-s48h.77),
   compute only with `allow_unvalidated=True` until they are validated

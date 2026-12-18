@@ -39,11 +39,8 @@ backend's computed figures or graph validation scope.
   for it.
 - **Explicit `backend="graph"` now refuses a state outside graph scope.** It
   raises `UnsupportedReturnError` before computing, naming the reasons, unless
-  you pass `allow_unvalidated=True`. In 2025.13 it computed any state silently:
-  for a 2025 California Married/Joint return with $100,000 of wages and two
-  dependents, graph gives $2,079.06 of state tax and OTS $1,130, because graph
-  California does not yet apply the dependent exemption credit
-  (tenforty-b72.54). The same rule covers `evaluate_returns` (one such row
+  you pass `allow_unvalidated=True`. In 2025.13 it computed any state silently,
+  including states whose graph figure was not yet validated. The same rule covers `evaluate_returns` (one such row
   refuses the whole batch), `marginal_rate`, `marginal_rates`,
   `solve_for_income` and `get_backend`. A federal-only return, or a state in
   graph scope, needs no opt-in.
@@ -128,7 +125,7 @@ default; read "the default" there as `backend="auto"`.
 - **`backend="auto"`** computes a 2024 or 2025 return on the graph backend when
   it is in graph scope, and on OTS otherwise.
 - **Graph scope (2024–2025):** federal-only returns; the eight states without
-  an income tax (AK, FL, NV, SD, TN, TX, WA, WY); IL, IN, ME, NC, NY and OR; and MS 2024. Other
+  an income tax (AK, FL, NV, SD, TN, TX, WA, WY); CA, IL, IN, ME, NC, NY and OR; and MS 2024. Other
   states use OTS where covered, or raise `UnsupportedReturnError`. Years
   2018–2023 stay on OTS. `src/tenforty/graph_scope.py`
   is the list, and each excluded state names the open defect, missing evidence
@@ -202,7 +199,7 @@ dropping it. On the returns auto sends to graph that matters for these inputs:
 | Input | OTS today | Auto (graph-routed) |
 |---|---|---|
 | `dependent_exemptions` | No OTS form maps it; refused everywhere (it used to be silently ignored) | Accepted under auto for IN, ME, NJ and VA 2024–2025. Explicit unvalidated graph also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VT and WV. |
-| `state_adjustment` | Mapped only for CA, and refused on CA 2018 and 2019 (see below); silently ignored elsewhere | Refused: no state in auto's graph scope maps it (graph maps it only for AL and CA, both outside auto scope) |
+| `state_adjustment` | Mapped only for CA, and refused on CA 2018 and 2019 (see below); silently ignored elsewhere | Refused: no state in auto's graph scope maps it (graph maps it only for AL, outside auto scope; graph CA refuses it) |
 | `incentive_stock_option_gains` | 2018 and 2019: refused (those programs never use it); 2020–2025: used | Used |
 | `self_employment_income`, `rental_income` | 2018: refused (mapped to lines the 2018 template lacks); 2019–2025: used | Used |
 | `schedule_1_income`, `itemized_deductions`, `state_and_local_taxes`, and a nonzero `federal_itemized` regular-tax amount | Used | Used, except refused for MS, where the aggregates cannot identify a Mississippi amount ([State facts](state-facts.md)) |
@@ -411,10 +408,11 @@ Its meaning depends on the state and the backend:
 | Backend and state | What `state_adjustment` does |
 |---|---|
 | OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
-| Graph, CA | Schedule CA Part I addition to income (`ca_schedule_ca_A22_24`): the opposite direction |
+| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)` |
 | Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
 | Everywhere else | OTS ignores it; the graph refuses a nonzero value |
 
 In CA the same value moves taxable income in opposite directions on the two
-backends. CA and AL stay out of graph scope under auto until this is resolved.
+backends. AL stays out of graph scope under auto until this is resolved; graph
+CA refuses a nonzero value.
 Named single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2).

@@ -34,11 +34,13 @@ def test_state_total_marginal_matches_finite_difference():
     """The default marginal rate includes the selected state's tax.
 
     Wages put federal taxable income above the $100,000 Tax Table ceiling, where
-    the reported federal tax is continuous and a finite difference is a valid
-    oracle: 24% federal plus California's 9.3%.
+    the reported federal tax is continuous: 24% federal plus California's 9.3%.
+    California line 31 is whole dollars (Tax Rate Schedules, Step 4), so each
+    total is within $0.50 of the continuous one and the central difference is
+    within 1 / (2 x step) of the slope; both points stay in the same brackets.
     """
     wages = 130_000.0
-    step = 1.0
+    step = 1_000.0
     finite_difference = (
         _total_tax_at_wages("CA", wages + step)
         - _total_tax_at_wages("CA", wages - step)
@@ -52,7 +54,7 @@ def test_state_total_marginal_matches_finite_difference():
         allow_unvalidated=True,
     )
 
-    assert rate == pytest.approx(finite_difference, abs=1e-9)
+    assert rate == pytest.approx(finite_difference, abs=1 / (2 * step))
     assert rate == pytest.approx(0.333, abs=1e-9)
 
 
@@ -132,8 +134,12 @@ def test_state_mapped_interest_survives_federal_kink_probe():
 
 
 def test_state_total_solver_roundtrips_public_total():
-    """Income solving targets the public federal-plus-state total."""
-    target = 20_000.0
+    """Income solving targets the public federal-plus-state total.
+
+    Federal and California Tax Tables make the total a step function below
+    their $100,000 ceilings, so the target is a total some return reaches.
+    """
+    target = _total_tax_at_wages("CA", 90_000.0)
     solved_wages = solve_for_income(
         target_tax=target,
         year=2024,

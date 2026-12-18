@@ -148,18 +148,39 @@ def _graph_loader(graph):
         yield
 
 
+def _tax_input(case: dict) -> TaxReturnInput:
+    """Build the graph input for a case, attaching any ``state_facts`` model in it."""
+    facts = case.get("state_facts")
+    tax_input = TaxReturnInput(**{k: v for k, v in case.items() if k != "state_facts"})
+    if facts is not None:
+        tax_input._state_facts = facts.model_dump(exclude_none=True)
+    return tax_input
+
+
 def _case_evaluator(case: dict, graph):
-    with _graph_loader(graph):
-        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(
-            TaxReturnInput(**case)
-        )
+    """Return the evaluator for ``case`` on ``graph``, checked on the legal graph.
+
+    A form's declared invariants compare whole-dollar lines, which the twin
+    leaves fractional, so the case is checked once against the legal graph
+    and the twin evaluator is built without repeating the check.
+    """
+    tax_input = _tax_input(case)
+    with _graph_loader(resolved_twin(case["year"]).legal_graph):
+        graph_backend.require_supported_inputs([tax_input])
+    with (
+        _graph_loader(graph),
+        mock.patch.object(
+            graph_backend, "_require_declared_invariants", lambda _tax_input: None
+        ),
+    ):
+        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(tax_input)
     return evaluator
 
 
 def row_offsets(case: dict, output: str = "total_tax") -> dict[str, float]:
     """Freeze the quantizer offsets of the public output under test."""
     twin = resolved_twin(case["year"])
-    outputs = graph_backend.GraphBackend()._output_nodes(TaxReturnInput(**case), output)
+    outputs = graph_backend.GraphBackend()._output_nodes(_tax_input(case), output)
     return twin.offsets(_case_evaluator(case, twin.legal_graph), outputs)
 
 
@@ -168,9 +189,7 @@ def twin_output(case: dict, output: str, offsets: dict[str, float]) -> float:
     evaluator = _case_evaluator(case, resolved_twin(case["year"]).graph)
     for name, value in offsets.items():
         evaluator.set(name, value)
-    output_nodes = graph_backend.GraphBackend()._output_nodes(
-        TaxReturnInput(**case), output
-    )
+    output_nodes = graph_backend.GraphBackend()._output_nodes(_tax_input(case), output)
     return sum(evaluator.eval(node) for node in output_nodes)
 
 
@@ -186,8 +205,10 @@ def linear_path_slope(
 ) -> float | None:
     """Slope of the evaluation path where it is linear around ``case``, else None.
 
-    Where the Tax Table prices line 16 the path is the planning twin frozen at
-    ``case``; elsewhere ``evaluate(probe)`` gives the public output. The path is
+    Where the Tax Table prices line 16, or a state return quantizes its own
+    lines (state tables and whole-dollar entries), the path is the planning
+    twin frozen at ``case``; elsewhere ``evaluate(probe)`` gives the public
+    output. The path is
     taken as linear only when the forward and backward slopes over ``step`` and
     over ``SMALL_STEP`` all agree. Comparing the step-wide slopes alone misses a
     jump on each side that happens to match (tenforty-fd1j: the twin switches
@@ -201,7 +222,7 @@ def linear_path_slope(
     value = float(case.get(wrt, 0.0))
     deltas = (-step, -SMALL_STEP, 0.0, SMALL_STEP, step)
     probes = [{**case, wrt: value + delta} for delta in deltas]
-    if federal_tax_table_applies(probes):
+    if case.get("state") or federal_tax_table_applies(probes):
         offsets = row_offsets(case, output)
         values = [twin_output(p, output, offsets) for p in probes]
     else:

@@ -621,7 +621,11 @@ class TaxReturnInput(BaseModel):
             "it as NJ-1040 line 15 and report nj.nj_1040.line_15.federal_wages, "
             "since line 15 is W-2 box 16, which also holds retirement "
             "contributions New Jersey taxes; the NJ graph takes box 16 as "
-            "state_facts.NJ.state_wages."
+            "state_facts.NJ.state_wages. California returns report "
+            "ca.schedule_ca.line_1.federal_wages, since California taxes health "
+            "savings account contributions box 1 leaves out; the CA graph adds "
+            "box 16 less box 1 on Schedule CA (540) line 1 when "
+            "state_facts.CA.state_wages is given."
         ),
     )
     taxable_interest: float = 0.0
@@ -647,7 +651,10 @@ class TaxReturnInput(BaseModel):
             "Schedule B. The AZ graph reads it with "
             "state_facts.AZ.taxable_exempt_interest, also required when this "
             "is nonzero: that part (other states' municipal bonds) is added on "
-            "Form 140 line 15. No other "
+            "Form 140 line 15. The CA graph reads it with "
+            "state_facts.CA.taxable_exempt_interest, also required when this "
+            "is nonzero, and adds that part on Schedule CA (540) line 2, column "
+            "C. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -727,7 +734,11 @@ class TaxReturnInput(BaseModel):
             "compensation is not NJ income). The AZ graph requires "
             "state_facts.AZ.taxable_other_income, the part Arizona taxes, when "
             "this is nonzero; the rest (such as taxable Social Security, Form "
-            "140 line 30) is subtracted."
+            "140 line 30) is subtracted. The CA graph requires "
+            "state_facts.CA.taxable_other_income, the part California taxes, "
+            "when this is nonzero, and subtracts the rest on Schedule CA (540) "
+            "(state tax refunds, unemployment and Social Security are not "
+            "California income)."
         ),
     )
     itemized_deductions: float = Field(
@@ -853,9 +864,9 @@ class TaxReturnInput(BaseModel):
             "Deprecated legacy escape hatch; avoid in new code. Its meaning depends "
             "on the state and the backend, and a nonzero value emits a "
             "DeprecationWarning (tenforty-yu51). OTS CA: Schedule CA Part II "
-            "itemized-deduction addition (CA540_P2_Add_6). Graph CA: Schedule CA "
-            "Part I income addition (ca_schedule_ca_A22_24), so the same value moves "
-            "CA taxable income the opposite way. Graph AL: the Form 40 standard "
+            "itemized-deduction addition (CA540_P2_Add_6). Graph CA refuses a nonzero "
+            "value; California itemized deductions go in "
+            "state_facts.CA(itemized_deductions=...). Graph AL: the Form 40 standard "
             "deduction amount (al_40_L12_std). Everywhere else OTS ignores it and "
             "the graph refuses it. Named single-meaning inputs will replace it "
             "(tenforty-tj2.1, tenforty-tj2.2)."

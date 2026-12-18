@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "f2ea78a2177c77386e1736db243ef714d574752eb751b5272a7ac5061215fa7d",
-        "manifest_sha256": "38aa5fd53782614c454bf7f2b9c54520250b70699e218e140aee3dcc50693e71"
+        "sha256": "c1931b918ebcd546dee83b2404efeb6ae27c04544947a3ece1bc13f666465e63",
+        "manifest_sha256": "5416c8e65ef27af308e5b8ddabb5230c5600d04fc73fca30c495f417dec1aa88"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "52de981bc36e1fe5a8e3808b9a812f5208231cf5c4cdb8cdf780ea99dbbf573e",
-        "manifest_sha256": "36364539d3033e8e0ace701894ac4976e165ad779a7cfda0eb4a89efd7646be9"
+        "sha256": "f565b48afd9f900dcb81a416ef92ddee34135e1fd98788626aae5c87a3c205ab",
+        "manifest_sha256": "5fcd7c168b288354caf2cbbe3d1b081c0bd65bdaf9a42c55542bb3d607a5e9b7"
       }
     }
   },
@@ -540,12 +540,8 @@
       "name": "California",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["ca_540_L18_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["ca_540_L18_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -567,28 +563,67 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
-      "validated": {
-        "2024": false,
-        "2025": false
-      },
-      "exclusion_reasons": {
+      "required_facts": {
         "2024": [
-          "tenforty-b72.42",
-          "tenforty-b72.54",
-          "tenforty-nuc6",
-          "tenforty-s48h.44",
-          "tenforty-tj2.20",
-          "tenforty-yu51"
+          {
+            "field": "state_facts.CA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.CA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.CA.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.CA.alternative_minimum_tax",
+            "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+            "unless_standard": false,
+            "inputs": ["incentive_stock_option_gains"]
+          }
         ],
         "2025": [
-          "tenforty-b72.42",
-          "tenforty-b72.54",
-          "tenforty-nuc6",
-          "tenforty-s48h.44",
-          "tenforty-tj2.20",
-          "tenforty-yu51"
+          {
+            "field": "state_facts.CA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.CA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.CA.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          },
+          {
+            "field": "state_facts.CA.alternative_minimum_tax",
+            "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+            "unless_standard": false,
+            "inputs": ["incentive_stock_option_gains"]
+          }
         ]
+      },
+      "validated": {
+        "2024": true,
+        "2025": true
+      },
+      "exclusion_reasons": {
+        "2024": [],
+        "2025": []
       }
     },
     "CO": {
@@ -3017,26 +3052,17 @@
       }
     },
     {
-      "id": "california-mixed-2024",
+      "id": "california-wages-2024",
       "year": 2024,
       "jurisdiction": "CA",
-      "filing_status": "married_joint",
+      "filing_status": "single",
       "inputs": {
-        "w2_income": 180000,
-        "taxable_interest": 2500,
-        "ordinary_dividends": 3500,
-        "qualified_dividends": 2000,
-        "long_term_capital_gains": 15000,
-        "itemized_deductions": 30000
+        "w2_income": 150000
       },
       "expected": {
-        "federal_adjusted_gross_income": 201000,
-        "federal_taxable_income": 171000,
-        "federal_total_tax": 26536,
-        "state_adjusted_gross_income": 201000,
-        "state_taxable_income": 171000,
-        "state_total_tax": 8689.724,
-        "total_tax": 35225.724
+        "state_adjusted_gross_income": 150000,
+        "state_taxable_income": 144460,
+        "state_total_tax": 9828
       }
     },
     {

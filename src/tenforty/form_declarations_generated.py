@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "38aa5fd53782614c454bf7f2b9c54520250b70699e218e140aee3dcc50693e71",
+    "manifest_sha256": "5416c8e65ef27af308e5b8ddabb5230c5600d04fc73fca30c495f417dec1aa88",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -182,6 +182,233 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "CA": {
+        "form": "ca_540",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that California taxes: interest and exempt-interest dividends from obligations of other states and their political subdivisions (non-California state and municipal bonds, District of Columbia obligations issued after December 27, 1973, and funds that do not meet California's 50% rule). It is added on Schedule CA (540) Part I line 2, column C, and so on Form 540 line 16. Interest on California obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaL2TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ca_540_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Total state wages from W-2 box 16, all W-2s added (Form 540 line 12: \"your state wages from all states\"); nonnegative. Box 16 differs from box 1 where California taxes pay that federal law excludes, chiefly employer and pre-tax payroll health savings account contributions (W-2 box 12 code W), which Schedule CA (540) Part I line 1h adds in column C. The excess of box 16 over w2_income (box 1) is added in column C, and a shortfall subtracted in column B, reaching Form 540 lines 16 and 14. Absent, no wage adjustment is made, and a return with wages reports ca.schedule_ca.line_1.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaStateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ca_540_L18_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form 540 line 61, California alternative minimum tax: Schedule P (540) line 26. California has its own AMT, which tenforty does not compute yet. Required with incentive stock option gains; itemizers with large property taxes or other Schedule P adjustments can also owe it without any, so supply it whenever Schedule P gives a tax.",
+            "field": "alternative_minimum_tax",
+            "kind": "state",
+            "node": "ca_540_L61_alternative_minimum_tax",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "incentive-stock-option-gain"
+                ],
+                "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+                "id": "ca.alternative_minimum_tax.incentive_stock_options",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-p.pdf",
             "surfaces": [
               "Python",
               "Raw"
@@ -1754,7 +1981,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "36364539d3033e8e0ace701894ac4976e165ad779a7cfda0eb4a89efd7646be9",
+    "manifest_sha256": "5fcd7c168b288354caf2cbbe3d1b081c0bd65bdaf9a42c55542bb3d607a5e9b7",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -1928,6 +2155,233 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "CA": {
+        "form": "ca_540",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that California taxes: interest and exempt-interest dividends from obligations of other states and their political subdivisions (non-California state and municipal bonds, District of Columbia obligations issued after December 27, 1973, and funds that do not meet California's 50% rule). It is added on Schedule CA (540) Part I line 2, column C, and so on Form 540 line 16. Interest on California obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaL2TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ca_540_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Total state wages from W-2 box 16, all W-2s added (Form 540 line 12: \"your state wages from all states\"); nonnegative. Box 16 differs from box 1 where California taxes pay that federal law excludes, chiefly employer and pre-tax payroll health savings account contributions (W-2 box 12 code W), which Schedule CA (540) Part I line 1h adds in column C. The excess of box 16 over w2_income (box 1) is added in column C, and a shortfall subtracted in column B, reaching Form 540 lines 16 and 14. Absent, no wage adjustment is made, and a return with wages reports ca.schedule_ca.line_1.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaStateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ca_540_L18_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form 540 line 61, California alternative minimum tax: Schedule P (540) line 26. California has its own AMT, which tenforty does not compute yet. Required with incentive stock option gains; itemizers with large property taxes or other Schedule P adjustments can also owe it without any, so supply it whenever Schedule P gives a tax.",
+            "field": "alternative_minimum_tax",
+            "kind": "state",
+            "node": "ca_540_L61_alternative_minimum_tax",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "incentive-stock-option-gain"
+                ],
+                "description": "California has its own alternative minimum tax, which tenforty does not compute yet (Schedule P (540)). Incentive stock option gains need Form 540 line 61 from Schedule P (540) line 26.",
+                "id": "ca.alternative_minimum_tax.incentive_stock_options",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf",
             "surfaces": [
               "Python",
               "Raw"

@@ -23,6 +23,9 @@ _CONDITIONAL_FACT_CONCEPTS = {
         "federal-itemized",
         "state-and-local-taxes",
     },
+    "ca.alternative_minimum_tax.incentive_stock_options": {
+        "incentive-stock-option-gain",
+    },
     "state.schedule_1_income.federal_amount": {"other-schedule-1-income"},
     "state.tax_exempt_interest.federal_amount": {"tax-exempt-interest"},
 }

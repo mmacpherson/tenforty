@@ -12,6 +12,16 @@ class AZ(StateFacts):
     itemized_deductions: float | None = None
 
 
+class CA(StateFacts):
+    """Facts for CA returns."""
+
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    state_wages: float | None = None
+    itemized_deductions: float | None = None
+    alternative_minimum_tax: float | None = None
+
+
 class IN(StateFacts):
     """Facts for IN returns."""
 

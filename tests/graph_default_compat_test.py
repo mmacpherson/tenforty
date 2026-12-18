@@ -17,6 +17,7 @@ See docs/migrating-to-graph-default.md for the caller-facing account.
 """
 
 import functools
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -41,6 +42,7 @@ from tests.parity.state_parity_policy import (
     OR_TAX_TABLE_TOLERANCE,
 )
 
+from .fixtures.helpers import out_of_scope_ots_state
 from .fixtures.ms_scope import assert_ms_scope_refusal
 
 pytestmark = pytest.mark.requires_graph
@@ -121,7 +123,9 @@ OTS_ROUTED_CASES = tuple(
     for year in YEARS
     for state in OTSState
     if exclusion_reasons(state, year) and ots_covers(year, state)
-)
+) or tuple((year, out_of_scope_ots_state(year)[0]) for year in YEARS)
+"""OTS-served states auto keeps off graph; once every one is in graph scope,
+each year's witness, held out by the held_out_ots_witness fixture."""
 GRAPH_ONLY_CASES = tuple(
     (year, state.value)
     for year in YEARS
@@ -578,6 +582,7 @@ def test_auto_differs_from_ots_only_as_the_ledger_explains(
 @pytest.mark.parametrize("year,state", OTS_ROUTED_CASES)
 @pytest.mark.parametrize("status", ("Single", "Married/Joint"))
 @pytest.mark.requires_ots
+@pytest.mark.usefixtures("held_out_ots_witness")
 def test_auto_equals_ots_outside_graph_scope(year, state, status):
     """A state outside graph scope computes on OTS under auto: identical results.
 
@@ -737,6 +742,10 @@ def test_batch_frames_share_schema_and_match_scalars(mode):
             for field, value in scalar.items():
                 if value is None:
                     assert row[field] is None, (backend, field)
+                elif field == "assumptions":
+                    assert [json.loads(record) for record in row[field]] == list(
+                        value
+                    ), (backend, field)
                 else:
                     assert row[field] == pytest.approx(value, abs=1e-6), (
                         backend,

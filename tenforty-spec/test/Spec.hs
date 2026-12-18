@@ -1328,18 +1328,18 @@ spec n = do
             cgImports graph `shouldContain` [("ca_ftb_3514", "L18", caYear cty)]
           Left err -> expectationFailure $ show err
 
-    it "CA Schedule CA 2024 imports QBI deduction from Form 8995" $
+    it "CA Schedule CA 2024 does not import the QBI deduction: it is taken below federal AGI (tenforty-s48h.44)" $
       case caScheduleCA_2024 of
         Right frm -> do
           let graph = compileForm frm
-          cgImports graph `shouldContain` [("us_form_8995", "L16", 2024)]
+          cgImports graph `shouldNotContain` [("us_form_8995", "L16", 2024)]
         Left err -> expectationFailure $ show err
 
-    it "CA Schedule CA 2025 imports QBI deduction from Form 8995" $
+    it "CA Schedule CA 2025 does not import the QBI deduction: it is taken below federal AGI (tenforty-s48h.44)" $
       case caScheduleCA_2025 of
         Right frm -> do
           let graph = compileForm frm
-          cgImports graph `shouldContain` [("us_form_8995", "L16", 2025)]
+          cgImports graph `shouldNotContain` [("us_form_8995", "L16", 2025)]
         Left err -> expectationFailure $ show err
 
     it "CA FTB 3506 2024 imports CA AGI from CA 540" $

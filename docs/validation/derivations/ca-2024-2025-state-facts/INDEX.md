@@ -1,0 +1,22 @@
+| file | url | sha256 |
+|---|---|---|
+| 2f5056fc-2024-540-booklet.html | https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html | 2f5056fc9bfb85523cd15132abeabbf7b85bc4b2228f456b991563a607caf1bc |
+| 44637271-2024-540-booklet.pdf | https://www.ftb.ca.gov/forms/2024/2024-540-booklet.pdf | 446372719f6e1ce90132d550c268d7804fc44cefcf13514e09bf9ac9907ee374 |
+| 3914916d-2024-540-ca-instructions.html | https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html | 3914916d57acad4c295f6c082f9dbcfee7d69f374355babe94844548698b3410 |
+| e6efd18c-2024-540-ca.pdf | https://www.ftb.ca.gov/forms/2024/2024-540-ca.pdf | e6efd18c0b45a09725dfb8867e80b9731e14489052be28cbbf88bd629cc7ca8b |
+| 12be016b-2024-540-p-instructions.html | https://www.ftb.ca.gov/forms/2024/2024-540-p-instructions.html | 12be016b5abe1b08f18527cfdffbfc33b913d264fc175f897cfd907c8c689ad8 |
+| 6ee39a55-2024-540-p.pdf | https://www.ftb.ca.gov/forms/2024/2024-540-p.pdf | 6ee39a5527888843e45b3b402267c4bb69208cc1d3e9c9a93784d77939e8f260 |
+| 80d4cb7e-2024-540-tax-rate-schedules.pdf | https://www.ftb.ca.gov/forms/2024/2024-540-tax-rate-schedules.pdf | 80d4cb7e90a0c069ecf02c633f1823567162e825f2440e8a08d6d23cbbd60e16 |
+| 91aba43f-2024-540-taxtable.pdf | https://www.ftb.ca.gov/forms/2024/2024-540-taxtable.pdf | 91aba43f1ab8f78058b3d2ded759ba7d905aaf480942abca50a8c7810998ddb0 |
+| 7729c31d-2024-540.pdf | https://www.ftb.ca.gov/forms/2024/2024-540.pdf | 7729c31d62b474ccc9ae5d1351d5ff72cf5fe5ddcd647f3fb954c0703de49c05 |
+| 2856af24-2025-540-booklet.html | https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html | 2856af240927a893808bed0fe1bf739eaf4be19f981543f1ec41c45a4c091815 |
+| b48ee24b-2025-540-booklet.pdf | https://www.ftb.ca.gov/forms/2025/2025-540-booklet.pdf | b48ee24bd2f9b9e74fe9a5bbc548d15bae0bd1ce53306bef1ff33fc76f8078c1 |
+| 60ab07e7-2025-540-ca-instructions.html | https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html | 60ab07e731911ac34c84e3c2600255de38ed6bd1c38300e96b565e8505cf62d6 |
+| 0927485b-2025-540-ca.pdf | https://www.ftb.ca.gov/forms/2025/2025-540-ca.pdf | 0927485bff61e49f21623c2df4f1e92b3b4d20ed52377814684f9bf814980660 |
+| 3395e5de-2025-540-p-instructions.html | https://www.ftb.ca.gov/forms/2025/2025-540-p-instructions.html | 3395e5def1125989b448d400f1c8ab5a970922736c87120bc34d03c909dedb01 |
+| 87b27d16-2025-540-p.pdf | https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf | 87b27d1611d4085da26b9f68e4957f9cbe08592c14eefc4b7ff35d12de0475ef |
+| ad70ee34-2025-540-tax-rate-schedules.pdf | https://www.ftb.ca.gov/forms/2025/2025-540-tax-rate-schedules.pdf | ad70ee345aa7daf5788b64419e04280c76fbebd0c15856820ccea71f3534a8c6 |
+| 0414ffb0-2025-540-taxtable.pdf | https://www.ftb.ca.gov/forms/2025/2025-540-taxtable.pdf | 0414ffb02dbcd209966f5fe9bbdfeffd55816cc8d86a08501fd9ef7d79e7087d |
+| 3be81dcc-2025-540.pdf | https://www.ftb.ca.gov/forms/2025/2025-540.pdf | 3be81dcc5d2be3d303596f6fa528e8fdb7cda6644afac6ccf869fc5ebeb7bf1c |
+| 0a7a5435-f1040--2024.pdf | https://www.irs.gov/pub/irs-prior/f1040--2024.pdf | 0a7a54354283044cb41373c6faabfa50955d44bdf91b4b76fa1ca2bf13f6d718 |
+| 3d31c226-f1040--2025.pdf | https://www.irs.gov/pub/irs-prior/f1040--2025.pdf | 3d31c226df0d189ced80e039d01cf0f8820c1019681a0f0ca6264de277b7e982 |

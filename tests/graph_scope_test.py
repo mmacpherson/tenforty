@@ -22,6 +22,7 @@ from tenforty.graph_scope import (
 from tenforty.mappings import STATE_FORM_NAMES
 from tenforty.models import OTSState
 
+from .fixtures.helpers import out_of_scope_ots_state
 from .fixtures.state_official_cases import GRAPH_DEFECTS, OFFICIAL_CASES
 from .fixtures.tax_scenario import TaxScenario
 from .parity.state_parity_policy import SIGNATURES
@@ -171,6 +172,7 @@ def test_no_income_tax_states_levy_no_state_tax(state, year, w2_income, filing_s
     assert result.state_total_tax == 0.0
 
 
+@pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_auto_routes_by_scope(year):
     """In scope goes to graph; out of scope to OTS where OTS has the state."""
@@ -180,7 +182,10 @@ def test_auto_routes_by_scope(year):
     assert routing.select_backend("auto", year, "IL") == "graph"
     assert routing.select_backend("auto", year, "NC") == "graph"
     assert routing.select_backend("auto", year, "TX") == "graph"
-    assert routing.select_backend("auto", year, "CA") == "ots"
+    assert routing.select_backend("auto", year, "CA") == "graph"
+    assert (
+        routing.select_backend("auto", year, out_of_scope_ots_state(year)[0]) == "ots"
+    )
     assert routing.select_backend("auto", year, None) == "graph"
 
 
@@ -219,10 +224,11 @@ def test_auto_refusal_cites_the_defect_bead():
         routing.select_backend("auto", 2024, "MT")
 
 
+@pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_explicit_graph_needs_the_opt_in_out_of_scope(year):
     """backend='graph' refuses an out-of-scope state unless the caller opts in."""
-    for state in ("CO", "CA"):
+    for state in ("CO", out_of_scope_ots_state(year)[0]):
         with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
             routing.select_backend("graph", year, state)
         assert (

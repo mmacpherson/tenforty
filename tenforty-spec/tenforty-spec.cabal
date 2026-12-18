@@ -79,6 +79,8 @@ executable tenforty-compile
     CAFTB3506_2025
     CAFTB3514_2024
     CAFTB3514_2025
+    CaliforniaIncome
+    CaliforniaTax
     CAScheduleCA_2024
     CAScheduleCA_2025
     COForm104_2024
@@ -383,6 +385,8 @@ test-suite tenforty-spec-test
     CAFTB3506_2025
     CAFTB3514_2024
     CAFTB3514_2025
+    CaliforniaIncome
+    CaliforniaTax
     CAScheduleCA_2024
     CAScheduleCA_2025
     COForm104_2024

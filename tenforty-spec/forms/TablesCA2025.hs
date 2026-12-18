@@ -2,6 +2,7 @@ module TablesCA2025
   ( -- * California Income Tax Brackets
     californiaBrackets2025,
     californiaBracketsTable2025,
+    californiaSchedule2025,
 
     -- * Standard Deduction
     caStandardDeduction2025,
@@ -34,6 +35,7 @@ module TablesCA2025
   )
 where
 
+import CaliforniaTax (ScheduleRow (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import TenForty.Table
 import TenForty.Types
@@ -144,3 +146,19 @@ caDepCarePhaseoutStart2025 = 41280
 -- | AGI where credit phases out completely
 caDepCarePhaseoutEnd2025 :: Amount Dollars
 caDepCarePhaseoutEnd2025 = 103200
+
+-- | 2025 California Tax Rate Schedules X (Single, MFS), Y (MFJ, QSS) and Z
+-- (HoH), as printed: each base is rounded to cents.
+-- Source: https://www.ftb.ca.gov/forms/2025/2025-540-tax-rate-schedules.pdf
+californiaSchedule2025 :: [ScheduleRow]
+californiaSchedule2025 =
+  [ ScheduleRow (byStatus 0 0 0 0 0) (byStatus 0.00 0.00 0.00 0.00 0.00) 10,
+    ScheduleRow (byStatus 11079 22158 11079 22173 22158) (byStatus 110.79 221.58 110.79 221.73 221.58) 20,
+    ScheduleRow (byStatus 26264 52528 26264 52530 52528) (byStatus 414.49 828.98 414.49 828.87 828.98) 40,
+    ScheduleRow (byStatus 41452 82904 41452 67716 82904) (byStatus 1022.01 2044.02 1022.01 1436.31 2044.02) 60,
+    ScheduleRow (byStatus 57542 115084 57542 83805 115084) (byStatus 1987.41 3974.82 1987.41 2401.65 3974.82) 80,
+    ScheduleRow (byStatus 72724 145448 72724 98990 145448) (byStatus 3201.97 6403.94 3201.97 3616.45 6403.94) 93,
+    ScheduleRow (byStatus 371479 742958 371479 505208 742958) (byStatus 30986.19 61972.37 30986.19 41394.72 61972.37) 103,
+    ScheduleRow (byStatus 445771 891542 445771 606251 891542) (byStatus 38638.27 77276.52 38638.27 51802.15 77276.52) 113,
+    ScheduleRow (byStatus 742953 1485906 742953 1010417 1485906) (byStatus 72219.84 144439.65 72219.84 97472.91 144439.65) 123
+  ]

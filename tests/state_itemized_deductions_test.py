@@ -29,7 +29,7 @@ def _return(state, year, **kwargs):
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-@pytest.mark.parametrize("state", ["NC", "MD", "ME", "NY"])
+@pytest.mark.parametrize("state", ["CA", "NC", "MD", "ME", "NY"])
 @pytest.mark.parametrize(
     "expenses",
     [
@@ -58,9 +58,9 @@ def test_forced_federal_standard_exempts_the_prepared_state_amount(state, year):
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-@pytest.mark.parametrize("state", ["NC", "NY"])
+@pytest.mark.parametrize("state", ["CA", "NC", "NY"])
 def test_state_election_is_independent_of_forced_federal_standard(state, year):
-    """NC and NY can itemize independently of the federal election."""
+    """CA, NC and NY can itemize independently of the federal election."""
     with pytest.raises(UnsupportedInputError, match="itemized_deductions"):
         _return(
             state, year, standard_or_itemized="Standard", state_and_local_taxes=1000
@@ -114,12 +114,18 @@ def test_me_phaseout_after_electing_the_prepared_amount(year, wages, taxable):
 @pytest.mark.parametrize("value", [-1, math.inf, math.nan, True, "1000"])
 def test_prepared_amount_is_finite_nonnegative_and_strict(value):
     """Invalid public amounts fail before the election can ignore them."""
-    for model in (state_facts.MD, state_facts.ME, state_facts.NC, state_facts.NY):
+    for model in (
+        state_facts.CA,
+        state_facts.MD,
+        state_facts.ME,
+        state_facts.NC,
+        state_facts.NY,
+    ):
         with pytest.raises(ValidationError):
             model(itemized_deductions=value)
 
 
-@pytest.mark.parametrize("state", ["NC", "MD", "ME", "NY"])
+@pytest.mark.parametrize("state", ["CA", "NC", "MD", "ME", "NY"])
 def test_conditional_requirement_is_discoverable(state):
     """The registry exposes conditional and unconditional presence separately."""
     (descriptor,) = [
@@ -131,7 +137,7 @@ def test_conditional_requirement_is_discoverable(state):
     (condition,) = descriptor.required_when
     assert condition.id == "state.itemized_deductions.federal_expenses"
     assert condition.engine == "graph"
-    assert condition.unless_federal_standard == (state not in {"NC", "NY"})
+    assert condition.unless_federal_standard == (state not in {"CA", "NC", "NY"})
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -208,7 +214,7 @@ def test_md_2025_published_deduction_examples(status, wages, prepared, deduction
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
-@pytest.mark.parametrize("state", ["NC", "MD", "ME", "NY"])
+@pytest.mark.parametrize("state", ["CA", "NC", "MD", "ME", "NY"])
 def test_legacy_expense_also_requires_state_amount(state, year):
     """The legacy scalar still signals expenses independently of its warning."""
     with (

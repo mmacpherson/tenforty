@@ -83,7 +83,7 @@ applies the same selection.
 **graph scope**: its known graph-side defects are closed and official-value
 fixtures support it. For 2024 and 2025 that is currently:
 
-- Arizona, Illinois, Indiana, Maine, Massachusetts, Michigan, New Jersey, New York, North Carolina, Ohio, Oregon, Pennsylvania and Virginia, both years;
+- Arizona, California, Illinois, Indiana, Maine, Massachusetts, Michigan, New Jersey, New York, North Carolina, Ohio, Oregon, Pennsylvania and Virginia, both years;
 - Mississippi 2024 only: MS 2025 is out of scope until its line-17 tax rounds
   every half-dollar tie up (tenforty-s48h.77), and `"auto"` refuses it, since
   OTS has no Mississippi program;
@@ -93,7 +93,7 @@ fixtures support it. For 2024 and 2025 that is currently:
 A federal-only return (`state=None`) is always in scope.
 
 For any other state, `"auto"` uses OTS if OTS computes that state's return
-(California; Michigan is in graph scope, and OTS
+(for 2024 and 2025 none remains outside graph scope: Michigan is in graph scope, and OTS
 Michigan, which applies no personal exemption, is refused). Otherwise it raises
 `UnsupportedReturnError`, and the message names the reason: the open defect
 (a `tenforty-...` issue), `evidence: tenforty-b72.12` (no official-value
@@ -119,8 +119,7 @@ eligibility inputs are unavailable (`tenforty-nbkr`).
 `UnsupportedReturnError` before computing, naming the same reasons, unless the
 caller passes `allow_unvalidated=True`; then the graph computes it. Pass it
 only when you accept that the graph is not yet validated for that state: its
-figure may be wrong (graph California, for one, does not yet apply the
-dependent exemption credit, `tenforty-b72.54`). The rule covers every way in:
+figure may be wrong. The rule covers every way in:
 `evaluate_return`, `evaluate_returns` (one such row refuses the whole batch
 before any row runs), `marginal_rate`, `marginal_rates`, `solve_for_income` and
 `get_backend`. `allow_unvalidated` has no effect on `"ots"` or `"auto"`.

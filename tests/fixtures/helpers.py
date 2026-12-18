@@ -1,6 +1,8 @@
 # ruff: noqa: D100, D103
+import re
+
 from tenforty.core import map_natural_to_ots_input
-from tenforty.graph_scope import graph_state_in_scope
+from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
 from tenforty.models import (
     NATURAL_FORM_CONFIG,
     STATE_TO_FORM,
@@ -80,26 +82,60 @@ def federal_tax_table_applies(cases) -> bool:
     )
 
 
-def out_of_scope_ots_state(year: int) -> str:
-    """Return an OTS-served state graph keeps out of auto scope.
+HELD_OUT_REASON = "policy: test witness held out of graph scope"
+"""The reason the ``held_out_ots_witness`` fixture gives its held-out state."""
+
+
+def _ots_served_graph_states(year: int) -> list[OTSState]:
+    return [
+        state
+        for state in sorted(
+            (member for member in OTSState if member is not OTSState.NONE),
+            key=lambda member: member.value,
+        )
+        if STATE_TO_FORM.get(state) is not None
+        and ots_covers(year, state)
+        and is_state_supported(year, state)
+        and graph_covers(year, state)
+    ]
+
+
+def out_of_scope_ots_state(year: int) -> tuple[str, str]:
+    """Return an OTS-served state graph keeps out of auto scope, and its regex.
 
     The witness is the first such state in sorted order, so admitting states to
-    graph scope moves it rather than breaking the tests that use it.
+    graph scope moves it rather than breaking the tests that use it. The regex
+    matches the first of its exclusion reasons. Once every OTS-served state is
+    in scope, the witness is the first OTS-served state, held out of scope by
+    the ``held_out_ots_witness`` fixture with ``HELD_OUT_REASON``; a test that
+    uses this witness needs that fixture.
     """
-    states = sorted(
-        (member for member in OTSState if member is not OTSState.NONE),
-        key=lambda member: member.value,
-    )
-    for state in states:
-        if (
-            STATE_TO_FORM.get(state) is not None
-            and ots_covers(year, state)
-            and is_state_supported(year, state)
-            and graph_covers(year, state)
-            and not graph_state_in_scope(state, year)
-        ):
-            return state.value
-    raise LookupError(
-        f"every OTS-served {year} state is in graph scope; these tests need a "
-        "new out-of-scope witness"
-    )
+    served = _ots_served_graph_states(year)
+    for state in served:
+        if not graph_state_in_scope(state, year):
+            return state.value, re.escape(exclusion_reasons(state, year)[0])
+    if not served:
+        raise LookupError(f"no OTS-served {year} state has a graph form")
+    return served[0].value, re.escape(HELD_OUT_REASON)
+
+
+def hold_out_ots_witness(monkeypatch, years=(2024, 2025)) -> None:
+    """Hold each year's ``out_of_scope_ots_state`` witness out of graph scope.
+
+    Routing reads ``graph_scope.IN_SCOPE`` and ``POLICY_EXCLUSIONS`` on each
+    call, so removing the witness from one and naming it in the other gives an
+    OTS-served state that ``auto`` routes to OTS and ``backend="graph"``
+    refuses, exactly as for a state held out by a real decision. Nothing
+    changes when a real out-of-scope state exists.
+    """
+    from tenforty import graph_scope
+
+    in_scope = set(graph_scope.IN_SCOPE)
+    exclusions = dict(graph_scope.POLICY_EXCLUSIONS)
+    for year in years:
+        state = OTSState(out_of_scope_ots_state(year)[0])
+        if (state, year) in in_scope:
+            in_scope.discard((state, year))
+            exclusions[(state, year)] = HELD_OUT_REASON
+    monkeypatch.setattr(graph_scope, "IN_SCOPE", frozenset(in_scope))
+    monkeypatch.setattr(graph_scope, "POLICY_EXCLUSIONS", exclusions)

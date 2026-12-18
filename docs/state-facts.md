@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [California](states/CA.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -41,7 +41,7 @@ language: [Arizona](states/AZ.md), [New Jersey](states/NJ.md), [New York](states
 - its source.
 
 Each state with graph facts has a page saying what its results mean, which
-facts it requires and how it differs from OTS: [Arizona](states/AZ.md),
+facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
 [Massachusetts](states/MA.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
@@ -55,6 +55,11 @@ gives `()`.
 | `AZ` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Arizona-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (taxable Social Security, line 30) is subtracted | Not taken; `schedule_1_income` is taxed in full |
 | `AZ` | `itemized_deductions` | All statuses, 2024–2025 | **Required when federal itemized expenses are present**; prepared Form 140 line 43 itemized amount; the larger of it and the standard deduction is taken | Not taken |
 | `AZ` | `post_2011_long_term_capital_gains` | All statuses, 2024–2025 | Optional; line 5 of the Form 140 worksheet for gains on assets acquired after 2011, 25% subtracted on line 24; absent with a gain, reported as `az.long_term_gain.acquired_before_2012` | Not taken |
+| `CA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on Schedule CA (540) Part I line 2, column C; 0 allowed; at most `tax_exempt_interest` | Not taken |
+| `CA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the California-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (state tax refunds, unemployment, Social Security) is subtracted in Schedule CA column B | Not taken; `schedule_1_income` is taxed in full |
+| `CA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, all W-2s; box 16 less `w2_income` is a Schedule CA line 1 adjustment (health savings account contributions); absent with wages, reported as `ca.schedule_ca.line_1.federal_wages` | Not taken; reported the same way |
+| `CA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Schedule CA (540) Part II line 29; **required when federal itemized expenses are present**, under either federal election; see below | Not taken |
+| `CA` | `alternative_minimum_tax` | All statuses, 2024–2025 | Form 540 line 61, Schedule P (540) line 26; **required when `incentive_stock_option_gains` is nonzero**; absent on a California itemizer, reported as `ca.schedule_p.alternative_minimum_tax_not_computed` | Not taken |
 | `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
 | `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |
@@ -199,7 +204,7 @@ income test uses both spouses' AFAGI; the error says what to pass instead.
 ## Prepared state itemized deductions
 
 Graph returns for 2024 and 2025 take one finite, nonnegative prepared amount
-through `state_facts.AZ(itemized_deductions=...)`, `state_facts.NC(...)`, `state_facts.MD(...)`,
+through `state_facts.AZ(itemized_deductions=...)`, `state_facts.CA(...)`, `state_facts.NC(...)`, `state_facts.MD(...)`,
 `state_facts.ME(...)`, `state_facts.NY(...)`, or `state_facts.VA(...)`. A nonzero `itemized_deductions`, either amount in
 `federal_itemized`, or `state_and_local_taxes` makes the state fact mandatory.
 Explicit zero counts as supplied. With no expense signal, omission has a
@@ -209,6 +214,7 @@ A missing fact refuses the whole batch and identifies the expanded row.
 | State | Prepared amount | Graph calculation |
 | --- | --- | --- |
 | AZ | Form 140 line 43 itemized amount | Compare with the Arizona standard deduction independently of the federal election. |
+| CA | Schedule CA (540) Part II line 29: itemized deductions after the federal-AGI limitation, before the line 30 comparison with the standard deduction | Compare with the California standard deduction independently of the federal election. Married/RDP filing separately reports `ca.itemized_deductions.separate_spouse_consistent`: both spouses must make the same choice, and the return assumes they do. |
 | NY | Form IT-196 line 49 | Compare with the New York standard deduction independently of the federal election. |
 | NC | D-400 line 11, after Schedule A limits | Compare with the NC standard deduction independently of the federal election. |
 | MD | Form 502 line 17a less 17b | Apply the 2025 federal-AGI reduction, then compare with Maryland standard if Form 1040 actually itemized. |
@@ -230,7 +236,8 @@ above $15,000, the Worksheet H limit, is refused; the $7,500 limit for spouses
 filing separately who share a main home is not checked.
 
 For MD, ME and VA, forcing federal `"Standard"` waives the input requirement.
-`"Auto"` still requires the prepared amount when expenses are present. NC
+`"Auto"` still requires the prepared amount when expenses are present. CA, NC
+and NY require it under either federal election. NC
 married-filing-separately graph returns are unavailable until the inputs can
 represent the spouse's NC election and federal standard eligibility
 (`tenforty-nbkr`). Prepared amounts are held fixed during derivatives and solves.
@@ -241,6 +248,16 @@ Fractional and negative values fail at assignment. The expense-based checks are 
 contract.
 
 
+## California alternative minimum tax
+
+California has its own alternative minimum tax (Schedule P (540)), which
+tenforty does not compute yet (tenforty-s48h.86). Graph California returns
+for 2024 and 2025 take Form 540 line 61, the Schedule P (540) line 26 amount,
+as `state_facts.CA(alternative_minimum_tax=...)`: finite and nonnegative, with
+an explicit zero counting as supplied. A nonzero `incentive_stock_option_gains`
+makes it required. Itemizers with large property taxes or other Schedule P
+adjustments can owe it without any, so supply it whenever Schedule P gives a
+tax; absent, it is zero.
 ## New York household credit on a separate return
 
 A New York married-filing-separately return claims the household credit (IT-201

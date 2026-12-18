@@ -20,9 +20,16 @@ from tenforty import BackendUnavailableError, _ots_extension, core
 from tenforty.backends import OTSBackend, available_backends, get_backend
 from tenforty.models import TaxReturnInput
 
+from .fixtures.helpers import out_of_scope_ots_state
+
 ON_ERROR = ["raise", "warn", "ignore"]
 RETURN = {"filing_status": "Single", "w2_income": 75_000.0}
 REPO = Path(__file__).resolve().parents[1]
+OUT_OF_SCOPE_2025, _ = out_of_scope_ots_state(2025)
+
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = pytest.mark.usefixtures("held_out_ots_witness")
 
 
 @pytest.fixture
@@ -91,9 +98,14 @@ def test_explicit_ots_names_the_graph_remedy(
 def test_explicit_ots_for_a_state_auto_keeps_off_graph_offers_graph_alone(
     graph_only_install, no_evaluation
 ):
-    """backend='ots' for 2025/CA: auto would refuse too, so only graph is offered."""
+    """backend='ots' for an out-of-scope 2025 state offers only graph.
+
+    Auto would refuse the return too, since it keeps the state off graph.
+    """
     with pytest.raises(BackendUnavailableError) as raised:
-        tenforty.evaluate_return(year=2025, state="CA", backend="ots", **RETURN)
+        tenforty.evaluate_return(
+            year=2025, state=OUT_OF_SCOPE_2025, backend="ots", **RETURN
+        )
     message = str(raised.value)
     assert "only backend='graph' with allow_unvalidated=True computes it" in message
     assert "backend='auto' computes" not in message
@@ -106,9 +118,11 @@ def test_auto_state_off_graph_names_why_and_the_remedy(
 ):
     """An auto route kept on OTS says why, and how graph would compute it."""
     with pytest.raises(BackendUnavailableError) as raised:
-        tenforty.evaluate_return(year=2025, state="CA", backend="auto", **RETURN)
+        tenforty.evaluate_return(
+            year=2025, state=OUT_OF_SCOPE_2025, backend="auto", **RETURN
+        )
     message = str(raised.value)
-    assert "keeps the 2025/CA" in message
+    assert f"keeps the 2025/{OUT_OF_SCOPE_2025}" in message
     assert "backend='graph' with allow_unvalidated=True computes it" in message
 
 

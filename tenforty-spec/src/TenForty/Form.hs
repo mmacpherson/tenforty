@@ -356,7 +356,8 @@ checkObligations form =
         ("state.dependents.count", ["dependent-count"]),
         ("state.oh.rental_business_income", ["rental-income"]),
         ("state.schedule_1_income.federal_amount", ["other-schedule-1-income"]),
-        ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"])
+        ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"]),
+        ("ca.alternative_minimum_tax.incentive_stock_options", ["incentive-stock-option-gain"])
       ]
     validBinding f = case factKind f of
       Bound c ->

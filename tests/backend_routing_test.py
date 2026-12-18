@@ -16,12 +16,21 @@ from tenforty import (
 from tenforty.backends import GraphBackend, OTSBackend, get_backend
 from tenforty.models import OTSState
 
+from .fixtures.helpers import out_of_scope_ots_state
+
 OTS_ONLY_YEARS = (2018, 2019, 2020, 2021, 2022, 2023)
 AUTO_GRAPH_YEARS = (2024, 2025)
 ALL_YEARS = OTS_ONLY_YEARS + AUTO_GRAPH_YEARS
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
+OUT_OF_SCOPE_2024, _ = out_of_scope_ots_state(2024)
+OUT_OF_SCOPE_2025, OUT_OF_SCOPE_2025_REASON = out_of_scope_ots_state(2025)
 
-pytestmark = pytest.mark.requires_graph
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = [
+    pytest.mark.requires_graph,
+    pytest.mark.usefixtures("held_out_ots_witness"),
+]
 
 
 def _expected_engine(backend: str, year: int) -> str | None:
@@ -168,7 +177,7 @@ AUTO_ROUTING_CASES = [
 ] + [
     pytest.param(2024, "MS", "graph", id="2024-MS-in-scope"),
     pytest.param(2025, "TX", "graph", id="2025-TX-no-income-tax"),
-    pytest.param(2024, "CA", "ots", id="2024-CA-out-of-scope"),
+    pytest.param(2024, OUT_OF_SCOPE_2024, "ots", id="2024-out-of-scope"),
     pytest.param(2023, "CA", "ots", id="2023-CA"),
 ]
 
@@ -220,10 +229,9 @@ def test_omitted_backend_equals_explicit_ots():
 def test_default_ca_joint_return_with_dependents_is_the_ots_return():
     """The 2025.13 regression: graph CA ignored dependent exemption credits.
 
-    tenforty-b72.54 keeps CA out of graph scope; with "auto" as the default this
-    return still went to OTS, but an explicit backend="graph" computed it
-    silently. Under the "ots" default the call is OTS's return, and explicit
-    graph refuses it unless the caller opts in.
+    Under the "ots" default the call is OTS's return. Graph CA now claims the
+    line 10 credits too, and its state tax is the official figure for this
+    return (CA-2025-s5, docs/validation/derivations/ca-2024-2025.md: 1,130).
     """
     call = {
         "year": 2025,
@@ -235,8 +243,7 @@ def test_default_ca_joint_return_with_dependents_is_the_ots_return():
     assert tenforty.evaluate_return(**call) == tenforty.evaluate_return(
         **call, backend="ots"
     )
-    with pytest.raises(UnsupportedReturnError, match=r"tenforty-b72\.54"):
-        tenforty.evaluate_return(**call, backend="graph")
+    assert tenforty.evaluate_return(**call, backend="graph").state_total_tax == 1_130
 
 
 @pytest.mark.parametrize("year", AUTO_GRAPH_YEARS)
@@ -587,7 +594,11 @@ def test_explicit_graph_out_of_scope_refuses_before_computing(engine_calls, on_e
     """No on_error policy turns an unvalidated graph return into a result."""
     with pytest.raises(UnsupportedReturnError, match="not yet validated"):
         tenforty.evaluate_return(
-            year=2025, state="CA", w2_income=50_000, backend="graph", on_error=on_error
+            year=2025,
+            state=OUT_OF_SCOPE_2025,
+            w2_income=50_000,
+            backend="graph",
+            on_error=on_error,
         )
     assert engine_calls == []
 
@@ -598,10 +609,10 @@ def test_graph_batch_with_one_unvalidated_state_refuses_whole(
     engine_calls, mode, on_error
 ):
     """One out-of-scope row refuses the whole explicit-graph batch up front."""
-    with pytest.raises(UnsupportedReturnError, match="CA 2025"):
+    with pytest.raises(UnsupportedReturnError, match=f"{OUT_OF_SCOPE_2025} 2025"):
         tenforty.evaluate_returns(
             year=2025,
-            state=["IL", "CA"],
+            state=["IL", OUT_OF_SCOPE_2025],
             w2_income=[50_000.0, 60_000.0],
             backend="graph",
             mode=mode,
@@ -615,7 +626,7 @@ def test_graph_batch_opt_in_computes_every_row(engine_calls, mode):
     """With the opt-in, the mixed batch computes on graph, row for row."""
     frame = tenforty.evaluate_returns(
         year=2025,
-        state=["IL", "CA"],
+        state=["IL", OUT_OF_SCOPE_2025],
         w2_income=[50_000.0, 60_000.0],
         backend="graph",
         mode=mode,
@@ -625,13 +636,15 @@ def test_graph_batch_opt_in_computes_every_row(engine_calls, mode):
     assert _engines(engine_calls) == {2025: {"graph"}}
     single = tenforty.evaluate_return(
         year=2025,
-        state="CA",
+        state=OUT_OF_SCOPE_2025,
         w2_income=60_000.0,
         backend="graph",
         allow_unvalidated=True,
     )
-    ca_row = frame.filter((pl.col("state") == "CA") & (pl.col("w2_income") == 60_000.0))
-    assert ca_row["total_tax"].item() == single.total_tax
+    unvalidated_row = frame.filter(
+        (pl.col("state") == OUT_OF_SCOPE_2025) & (pl.col("w2_income") == 60_000.0)
+    )
+    assert unvalidated_row["total_tax"].item() == single.total_tax
 
 
 GRAPH_ONLY_FUNCTIONS = [
@@ -647,8 +660,8 @@ GRAPH_ONLY_FUNCTIONS = [
 @pytest.mark.parametrize("function", GRAPH_ONLY_FUNCTIONS)
 def test_graph_only_apis_refuse_unvalidated_states(function):
     """Autodiff and the solver apply the explicit-graph scope rule."""
-    with pytest.raises(UnsupportedReturnError, match=r"tenforty-b72\.54"):
-        function(year=2025, state="CA", w2_income=50_000.0)
+    with pytest.raises(UnsupportedReturnError, match=OUT_OF_SCOPE_2025_REASON):
+        function(year=2025, state=OUT_OF_SCOPE_2025, w2_income=50_000.0)
 
 
 def _solve_at_own_tax(**kw):
@@ -672,7 +685,11 @@ FEDERAL = {"output": "federal_total_tax"}
 def test_graph_only_apis_compute_unvalidated_states_on_request(function):
     """The opt-in lets autodiff and the solver run on an out-of-scope state."""
     assert function(
-        year=2025, state="CA", w2_income=50_000.0, allow_unvalidated=True, **FEDERAL
+        year=2025,
+        state=OUT_OF_SCOPE_2025,
+        w2_income=50_000.0,
+        allow_unvalidated=True,
+        **FEDERAL,
     )
 
 
@@ -685,9 +702,11 @@ def test_graph_only_apis_compute_in_scope_states_as_before(function):
 def test_get_backend_applies_the_scope_rule():
     """get_backend("graph") refuses an out-of-scope state unless opted in."""
     with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
-        get_backend("graph", year=2025, state="CA")
+        get_backend("graph", year=2025, state=OUT_OF_SCOPE_2025)
     assert isinstance(
-        get_backend("graph", year=2025, state="CA", allow_unvalidated=True),
+        get_backend(
+            "graph", year=2025, state=OUT_OF_SCOPE_2025, allow_unvalidated=True
+        ),
         GraphBackend,
     )
     assert isinstance(get_backend("graph", year=2025, state="IL"), GraphBackend)
@@ -697,7 +716,7 @@ def test_get_backend_applies_the_scope_rule():
 @pytest.mark.requires_ots
 def test_opt_in_changes_nothing_off_explicit_graph(backend):
     """allow_unvalidated only affects backend="graph"."""
-    for state in ("CA", None):
+    for state in (OUT_OF_SCOPE_2025, None):
         assert routing.select_backend(
             backend, 2025, state, allow_unvalidated=True
         ) == routing.select_backend(backend, 2025, state)
