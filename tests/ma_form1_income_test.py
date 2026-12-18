@@ -22,9 +22,9 @@ then long-term gains; capital losses never offset wages.
 
 Precision: the form is whole dollars, half-up ("Whole Dollar Method Required");
 the graph keeps cents, so line 11 can differ by $0.50 and the tax by 5% of that.
-Below $24,000 of line 21, line 22 is the $50-row tax table; the graph prices the
-rate, a separate known difference (tenforty-tj2.20) bounded by half a row at 5%
-plus the row's whole-dollar rounding.
+Below $24,000 of line 21, line 22 is the $50-row tax table, which the graph
+uses (tests/ma_form1_tax_table_test.py); the table cases keep their original
+half-row tolerance, which the exact table satisfies.
 """
 
 import pytest

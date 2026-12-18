@@ -92,9 +92,19 @@ data Obligation
   | DeclaredPlanning Planning
   | DeclaredInvariant Invariant
   | DeclaredIgnored Ignored
-  | ReportedConvention Text Text Text Text
+  | ReportedConvention Text Text Text [Text] Text
   | UnavailableStatus FilingStatus Text Text
   | NonnegativePublicAmount Text
   | RequiredWhen Text Text [Text] Bool Text
+  | -- | Assumption id, its input path (empty for none), a 0/1 line, whether
+    -- it is reported only while the federal earned income credit is not
+    -- determined, and the text: the assumption is reported when the line is 1.
+    ReportedWhenLine Text Text LineId Bool Text
+  | -- | Field, criterion id, statuses, a 0/1 line and the reason: the state
+    -- fact is required on those statuses when it is absent and the line is 1.
+    RequiredWhenLine Text Text [FilingStatus] LineId Text
+  | -- | A state fact and a raw Bool line set to 1 when the fact is supplied,
+    -- so the graph can tell an absent fact from a supplied zero.
+    FactPresence Text LineId
   | PublicOutput Text LineId
   deriving stock (Eq, Show)

@@ -5,6 +5,7 @@ module AZForm140_2024
   )
 where
 
+import Data.Text (Text)
 import FormRefs
 import TablesAZ2024
 import TenForty

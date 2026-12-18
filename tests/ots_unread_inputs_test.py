@@ -32,7 +32,11 @@ from tenforty.models import (
 )
 from tenforty.routing import OTS_REFUSED_RETURNS, ots_covers
 
+from .fixtures.helpers import out_of_scope_ots_state
+
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
+OUT_OF_SCOPE_2024 = OTSState(out_of_scope_ots_state(2024))
+OUT_OF_SCOPE_2025 = OTSState(out_of_scope_ots_state(2025))
 OTS_YEARS = sorted(
     {year for year, form_id in NATURAL_FORM_CONFIG if form_id == "US_1040"}
 )
@@ -113,7 +117,7 @@ def test_explicit_ots_refuses_nonzero_dependent_exemptions(case, on_error, ots_c
 
 @pytest.mark.parametrize(
     "case",
-    [(2025, OTSState.CA), (2024, OTSState.NJ), (2023, OTSState.NONE)],
+    [(2025, OUT_OF_SCOPE_2025), (2024, OUT_OF_SCOPE_2024), (2023, OTSState.NONE)],
     ids=_ots_return_id,
 )
 @pytest.mark.requires_ots
@@ -140,10 +144,10 @@ def test_batch_preflight_refuses_before_any_ots_return_runs(
     backend, on_error, ots_calls
 ):
     """A later refused row stops the batch before the earlier rows compute."""
-    with pytest.raises(UnsupportedInputError, match="CA 2025"):
+    with pytest.raises(UnsupportedInputError, match=f"{OUT_OF_SCOPE_2025.value} 2025"):
         tenforty.evaluate_returns(
             year=[2022, 2025],
-            state=["NY", "CA"],
+            state=["NY", OUT_OF_SCOPE_2025.value],
             w2_income=[60_000.0, 60_000.0],
             dependent_exemptions=[0.0, 4_000.0],
             mode="zip",
@@ -157,7 +161,7 @@ def test_batch_preflight_refuses_before_any_ots_return_runs(
 @pytest.mark.parametrize("backend", ("ots", "auto"))
 @pytest.mark.parametrize(
     "case",
-    [(2025, OTSState.CA), (2021, OTSState.MA), (2023, OTSState.NONE)],
+    [(2025, OUT_OF_SCOPE_2025), (2021, OTSState.MA), (2023, OTSState.NONE)],
     ids=_ots_return_id,
 )
 @pytest.mark.requires_ots
