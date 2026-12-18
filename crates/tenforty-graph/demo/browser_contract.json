@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "995f5abe30400fb972b99a2233f9fc8f701d18694885080a66561e556cde6607",
-        "manifest_sha256": "e751d90ba8d61f3ac85ffd7b279c1d506834564aca60c7265fbb1773fe47b9d4"
+        "sha256": "b20c4e92a491c087c46fe219b323bb4031d2f6bb8eb5d8810b3d16a260ba122a",
+        "manifest_sha256": "ef670b284d132d091971247b8f245d7ddc100a5e4d79cbe803736e8fd23bb569"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "1a6210c18578355d65b4d61d1bdcc252341d37a25a4370f04579beb2a2350665",
-        "manifest_sha256": "72e6b0088976b1ef5878ebc4a864cebddd868424b0c4b4e004aa3577f6c7798e"
+        "sha256": "6ac3738d796d2f789b0010645831f605c7b315b05d1da992b8c91c5108073da7",
+        "manifest_sha256": "5d24364a18f26c999f153a748a6cde3cc1713bbbf9ef634ec8f7cf4e69d86561"
       }
     }
   },
@@ -2399,7 +2399,36 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.OR.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OR.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.OR.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OR.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true

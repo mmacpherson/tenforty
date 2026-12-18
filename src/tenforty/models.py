@@ -1309,6 +1309,16 @@ def _oregon_regular_spouse_box(
     )
 
 
+def _oregon_filer_65_box(value: bool) -> tuple[str, str]:
+    """OR-40 line 17a: $1,200 or $1,000 more standard deduction."""
+    return ("CkL17a", "Yes" if value else "No")
+
+
+def _oregon_spouse_65_box(value: bool) -> tuple[str, str]:
+    """OR-40 line 17c; spouse_65_or_older is accepted only on married statuses."""
+    return ("CkL17c", "Yes" if value else "No")
+
+
 def _spouse_65_box(value):
     return ("Spouse_65+Over?", "Y" if value else "N")
 
@@ -1621,7 +1631,12 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2024,
         "form_id": "OR_40",
-        "input_map": {"filing_status": _oregon_regular_spouse_box},
+        "input_map": {
+            "filing_status": _oregon_regular_spouse_box,
+            "num_dependents": "L6c",
+            "filer_65_or_older": _oregon_filer_65_box,
+            "spouse_65_or_older": _oregon_spouse_65_box,
+        },
         "output_map": {
             "L7": "adjusted_gross_income",
             "L19": "taxable_income",
@@ -1812,7 +1827,12 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2025,
         "form_id": "OR_40",
-        "input_map": {"filing_status": _oregon_regular_spouse_box},
+        "input_map": {
+            "filing_status": _oregon_regular_spouse_box,
+            "num_dependents": "L6c",
+            "filer_65_or_older": _oregon_filer_65_box,
+            "spouse_65_or_older": _oregon_spouse_65_box,
+        },
         "output_map": {
             "L7": "adjusted_gross_income",
             "L19": "taxable_income",
