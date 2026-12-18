@@ -75,6 +75,9 @@ def _prepare_foreign_tax_credit_return(runtime, value):
     for name in _WAGES:
         runtime.set(name, value)
     runtime.set("us_schedule_3_L1_foreign_tax_credit", 1_042.75)
+    # The resolved graph holds every state; IN requires county_code on every
+    # return. 0 (no county tax) is a federal no-op.
+    runtime.set("in_it40_County", 0)
 
 
 def test_twin_base_values_equal_every_legal_node_value():

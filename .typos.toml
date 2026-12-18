@@ -28,3 +28,6 @@ PN = "PN"
 # "Pease" names the pre-2018 overall limitation on itemized deductions
 # (IRC 68), cited in the archived Form 6251 derivations.
 Pease = "Pease"
+# Vermillion County, Indiana (Schedule CT-40 county code 83); typos rewrites it
+# to "Vermilion".
+Vermillion = "Vermillion"

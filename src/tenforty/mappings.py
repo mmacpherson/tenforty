@@ -440,8 +440,9 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # full line 7 total as dependent_exemptions instead of num_dependents.
         # IT-40 line 7, Indiana adjusted gross income, is also the income the
         # flat state rate applies to: Indiana has no separate taxable-income
-        # line. state_total_tax is line 8, the state AGI tax only; line 9
-        # county tax (Schedule CT-40) is excluded.
+        # line. state_total_tax is line 8 plus line 9, the county tax from
+        # Schedule CT-40 for state_facts.IN.county_code; without that fact
+        # line 9 is 0 and the return reports it (docs/states/IN.md).
         natural_to_node={
             "dependent_exemptions": "in_it40_L6_exemption_amount",
             "num_dependents": "in_it40_Dependents",
@@ -451,7 +452,7 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         outputs={
             "state_adjusted_gross_income": "L7_in_agi",
             "state_taxable_income": "L7_in_agi",
-            "state_total_tax": "L8_in_state_tax",
+            "state_total_tax": "L10_in_total_tax",
         },
     ),
     OTSState.KS: StateGraphConfig(

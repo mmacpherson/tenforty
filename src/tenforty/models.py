@@ -656,7 +656,10 @@ class TaxReturnInput(BaseModel):
             "is nonzero, and adds that part on Schedule CA (540) line 2, column "
             "C. The OH graph reads it with state_facts.OH.taxable_exempt_interest, "
             "also required when this is nonzero, and adds that part (other "
-            "states' obligations) on the Schedule of Adjustments line 1. No other "
+            "states' obligations) on the Schedule of Adjustments line 1. The IN "
+            "graph reads it with state_facts.IN.taxable_exempt_interest, also "
+            "required when this is nonzero: that part (other states' obligations "
+            "acquired after 2011) is added back on Schedule 1 line 3. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -743,7 +746,12 @@ class TaxReturnInput(BaseModel):
             "Social Security are not California income). The OH graph requires "
             "state_facts.OH.taxable_other_income, the part in Ohio AGI, when "
             "this is nonzero, and deducts the rest on IT 1040 line 2b (state "
-            "and local tax refunds, Social Security and railroad benefits)."
+            "and local tax refunds, Social Security and railroad benefits). The "
+            "IN graph requires state_facts.IN.taxable_other_income, the part "
+            "Indiana taxes, when this is nonzero, and deducts the rest on "
+            "Schedule 2 (state tax refunds, Social Security and railroad "
+            "retirement benefits, and the nontaxable part of unemployment "
+            "compensation)."
         ),
     )
     itemized_deductions: float = Field(
