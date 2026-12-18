@@ -8,7 +8,7 @@ state_official_batch2/az.py.
 
 import pytest
 
-from tenforty import evaluate_return
+from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import TaxReturnInput, UnsupportedInputError
 from tenforty.state_facts import AZ
@@ -223,3 +223,43 @@ def test_arizona_parts_match_the_derivation(case, year):
         result.state_taxable_income,
         result.state_total_tax,
     ) == expected[year]
+
+
+US_INTEREST = "az.form_140.line_28.us_obligation_interest_taxed"
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    "income,reported",
+    [
+        ({"taxable_interest": 1_000}, True),
+        ({"ordinary_dividends": 1_000}, True),
+        ({}, False),
+    ],
+)
+def test_us_obligation_interest_is_reported(year, income, reported):
+    """Line 28 is not an input; the return says it may hold taxed U.S. interest."""
+    result = _az(year, w2_income=60_000, **income)
+    assert (US_INTEREST in _assumption_ids(result)) is reported
+
+
+@pytest.mark.parametrize(
+    "backend",
+    ["graph", pytest.param("ots", marks=pytest.mark.requires_ots)],
+)
+def test_us_obligation_interest_is_reported_by_row(backend):
+    """Each batch row carries its own record, on either engine."""
+    frame = evaluate_returns(
+        year=2025,
+        state="AZ",
+        w2_income=[60_000.0] * 3,
+        taxable_interest=[1_000.0, 0.0, 0.0],
+        ordinary_dividends=[0.0, 0.0, 500.0],
+        backend=backend,
+        mode="zip",
+    )
+    reported = [
+        any(US_INTEREST in record for record in row)
+        for row in frame["assumptions"].to_list()
+    ]
+    assert reported == [True, False, True]

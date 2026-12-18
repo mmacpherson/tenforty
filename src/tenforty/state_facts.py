@@ -1005,6 +1005,42 @@ def az_long_term_gain_assumption(
     )
 
 
+AZ_US_INTEREST_ID = "az.form_140.line_28.us_obligation_interest_taxed"
+_AZ_US_INTEREST_YEARS: tuple[int, ...] = (2024, 2025)
+_AZ_US_INTEREST_TEXT = (
+    "Arizona Form 140 line 28 subtracts interest on U.S. Government "
+    "obligations, such as savings bonds and Treasury bills, included in "
+    "federal income. No input separates it from taxable_interest, or from "
+    "fund dividends paid from it in ordinary_dividends, so none was "
+    "subtracted: Arizona tax is too high by 2.5% of any such interest "
+    "(tenforty-s48h.91). There is no input for it yet."
+)
+
+
+def az_us_obligation_interest_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the line 28 reading on a 2024-2025 AZ return with interest or dividends.
+
+    Both engines tax U.S. obligation interest inside taxable_interest and
+    ordinary_dividends, so both report it.
+    """
+    if not (
+        row.state == "AZ"
+        and row.engine in ("ots", "graph")
+        and row.year in _AZ_US_INTEREST_YEARS
+        and (inputs.get("taxable_interest") or inputs.get("ordinary_dividends"))
+    ):
+        return None
+    return Assumption(
+        id=AZ_US_INTEREST_ID,
+        state="AZ",
+        input_path=None,
+        value="taxed",
+        text=_AZ_US_INTEREST_TEXT,
+    )
+
+
 def oh_business_income_assumption(
     row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -1352,6 +1388,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "Massachusetts public employees' pension contributions; reported on OTS "
         "and graph MA returns with wages while W-2 box 16 (state_wages) is not "
         "supplied, matching NJ and PA.",
+    ),
+    DefaultDecision(
+        AZ_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-17 (PR #524): no input separates interest on "
+        "U.S. obligations from taxable_interest or ordinary_dividends, so it is "
+        "taxed and reported on 2024-2025 OTS and graph AZ returns with interest "
+        "or dividends until an input exists (tenforty-s48h.91).",
     ),
     DefaultDecision(
         MA_US_INTEREST_ID,

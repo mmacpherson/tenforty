@@ -54,6 +54,9 @@ Each appears in `result.assumptions` only where it can change the result.
 - `az.long_term_gain.acquired_before_2012` (graph): a positive
   `long_term_capital_gains` without `post_2011_long_term_capital_gains`
   takes no line 24 subtraction.
+- `az.form_140.line_28.us_obligation_interest_taxed` (OTS and graph): on a
+  return with `taxable_interest` or `ordinary_dividends`, none of it is taken
+  as interest on U.S. obligations, which line 28 subtracts (see Known gaps).
 - `state.tax_exempt_interest.not_added` (OTS only): OTS does not add
   `tax_exempt_interest` to Arizona income. Graph requires the fact instead.
 
@@ -74,7 +77,9 @@ Each appears in `result.assumptions` only where it can change the result.
 
 - **U.S. obligation interest** (line 28; tenforty-s48h.91). Treasury and
   savings-bond interest in `taxable_interest` is taxed; Arizona subtracts it.
-  Tax is too high by 2.5% of that interest ($25 per $1,000).
+  Tax is too high by 2.5% of that interest ($25 per $1,000). Reported as
+  `az.form_140.line_28.us_obligation_interest_taxed` whenever the return has
+  interest or dividends.
 - **Credit for tax paid to other states** (Form 309 via Form 301, line 51;
   tenforty-s48h.93). Not computed; up to the Arizona tax on the income taxed
   elsewhere.
@@ -130,6 +135,9 @@ Each appears in `result.assumptions` only where it can change the result.
    (review decision, 2026-12-17; lines 15 and 30). The names and condition
    ids match the other states. Form 140 has no subtraction for state income
    tax refunds, so none is assumed.
+8. **U.S. obligation interest is taxed and reported** (review decision,
+   2026-12-17; line 28, instructions p. 14), on both engines, until an input
+   exists (tenforty-s48h.91).
 
 Evidence: [official-value fixtures](../validation/state-fixtures/AZ-2024-2025.md),
 [senior deduction and gains derivation](../validation/derivations/az-2025-senior-gains.md),

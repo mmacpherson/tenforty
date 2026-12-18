@@ -31,6 +31,10 @@
   rest, such as taxable Social Security (line 30), is subtracted. Form 140 has
   no subtraction for state income tax refunds. See
   [Arizona](docs/states/AZ.md).
+- Arizona 2024-2025 returns with `taxable_interest` or `ordinary_dividends`,
+  on OTS and graph, report `az.form_140.line_28.us_obligation_interest_taxed`:
+  interest on U.S. obligations, which line 28 subtracts, is taxed because no
+  input separates it (tenforty-s48h.91).
 
 ### Changed (New York on the graph)
 
