@@ -101,9 +101,14 @@ def _has_ctc_children(natural_form_values: dict[str, Any]) -> bool:
 
 
 _NC_CHILDREN_REMEDY = (
-    " If no dependent is a qualifying child for the federal child tax credit, "
-    "pass num_ctc_dependents=0. For 2024 and 2025, backend='graph' computes "
-    "the child deduction."
+    " Earlier releases computed this return on OTS with no line 10b child "
+    "deduction (up to $3,000 per child, by filing status and federal AGI), so "
+    "North Carolina tax was overstated by the flat rate on it (up to $142.50 "
+    "per child for 2023). If no dependent is a qualifying child for the "
+    "federal child tax credit, pass num_ctc_dependents=0. For 2024 and 2025, "
+    "backend='auto' or 'graph' computes the child deduction; for 2023 there "
+    "is no graph North Carolina return, so compute the child deduction "
+    "outside tenforty."
 )
 
 
