@@ -14,7 +14,9 @@
   backend="graph")` gave `state_total_tax` 1,770; that call is now refused,
   and `evaluate_return(..., state_facts=IN(county_code=49))` gives 2,962
   (1,770 state plus 1,192 Marion County tax). A code over 92 is refused.
-  CT-40 line 3 is computed exactly at half-dollar ties.
+  CT-40 line 3 is computed exactly at half-dollar ties. The browser
+  calculator does not collect the county code yet, so it now declines
+  Indiana returns, saying the Python library computes them.
 - Indiana returns with nonzero `schedule_1_income` now require
   `state_facts.IN(taxable_other_income=...)`, and with nonzero
   `tax_exempt_interest` require `state_facts.IN(taxable_exempt_interest=...)`

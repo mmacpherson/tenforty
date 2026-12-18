@@ -129,7 +129,9 @@ county's code to get lines 8 plus 9, or `county_code=0` to keep the old
 state-only figure for a filer who truly lived outside Indiana on January 1.
 `marginal_rate`, `solve_for_income` and `evaluate_returns` take the fact the
 same way (`state_facts=IN(county_code=...)`); the marginal rate then includes
-the county rate (3% + 2.02% in Marion County for 2025).
+the county rate (3% + 2.02% in Marion County for 2025). The browser
+calculator does not collect a county code yet, so it now declines Indiana
+returns and says the Python library computes them.
 
 ## County codes
 
