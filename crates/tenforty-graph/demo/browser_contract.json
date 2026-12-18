@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "17c88c4e8cc71c5bfe16a0d5d624697b56e87630909ee45682e052a80bf5070c",
-        "manifest_sha256": "9329ebb011eeba632babeed174e26db0d0a15d71a0e1d25f42caaa946b695f3f"
+        "sha256": "1d6a5756fc41ba8ad0fc429e77964acaa037b8f812f3dd86bc5153399c8a964e",
+        "manifest_sha256": "80d3fffc545f6659a443e855b60d6c98dff560acb440f96e29350f387bd2e543"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "fef24e70a277d50f5828ca5f579b6c9415b5388d41bbbe8ce0426844e6a7829c",
-        "manifest_sha256": "d94970edb0abceff6b2400ac985af27a17be72e1ec54ac507c246c2defacd4b2"
+        "sha256": "40dffdcdc2ee082bb5d264a8ea47e4a7d14dc202e5fda064443497135d042e14",
+        "manifest_sha256": "8aa0e5dc4148a081a79d13a083bb27467df63bf7e09211c91129382418f7cb75"
       }
     }
   },
@@ -2211,6 +2211,18 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.OH.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Ohio taxes (interest on other states' obligations, Schedule of Adjustments line 1), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OH.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part in Ohio adjusted gross income: Ohio deducts state and local income tax refunds, Social Security and certain railroad benefits (Schedule of Adjustments lines 15 to 17), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.OH.other_business_income",
             "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
             "unless_standard": false,
@@ -2218,6 +2230,18 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.OH.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Ohio taxes (interest on other states' obligations, Schedule of Adjustments line 1), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OH.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part in Ohio adjusted gross income: Ohio deducts state and local income tax refunds, Social Security and certain railroad benefits (Schedule of Adjustments lines 15 to 17), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.OH.other_business_income",
             "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",

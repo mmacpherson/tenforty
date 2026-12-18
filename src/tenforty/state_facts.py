@@ -1257,14 +1257,18 @@ def oh_business_income_assumption(
 ) -> Assumption | None:
     """Return the Schedule 1 convention where graph applied it to Ohio.
 
-    schedule_1_income may hold K-1 or other business income the inputs cannot
-    separate; without the fact none of it is treated as Ohio business income.
+    The part of schedule_1_income in Ohio AGI (taxable_other_income) may hold
+    K-1 or other business income the inputs cannot separate; without the fact
+    none of it is treated as Ohio business income. When none of it is in Ohio
+    AGI there is no business income deduction to miss.
     """
+    taxable_other = supplied.get("taxable_other_income")
     if not (
         row.engine == "graph"
         and row.state == "OH"
         and inputs.get("schedule_1_income")
         and supplied.get("other_business_income") is None
+        and not (isinstance(taxable_other, int | float) and taxable_other <= 0)
     ):
         return None
     return Assumption(
@@ -1273,9 +1277,111 @@ def oh_business_income_assumption(
         input_path="state_facts.OH.other_business_income",
         value=0,
         text=(
-            "None of schedule_1_income was treated as Ohio business income. Pass "
+            "None of schedule_1_income was treated as Ohio business income, so "
+            "none of it took the business income deduction. Pass "
             "state_facts.OH(other_business_income=...) with the part that is."
         ),
+    )
+
+
+OH_US_INTEREST_ID = "oh.schedule_of_adjustments.us_obligation_interest_taxed"
+_OH_OTS_REMEDY = " backend='graph' computes it for 2024 and 2025."
+_OH_OTS_GAPS: tuple[tuple[str, str], ...] = (
+    (
+        "oh.ots.schedule_1_income.not_deducted",
+        (
+            "OTS keeps all of schedule_1_income in Ohio AGI. Ohio deducts state and "
+            "local income tax refunds, Social Security and certain railroad "
+            "benefits (Schedule of Adjustments), so Ohio tax is overstated by up to "
+            "the year's top rate (3.125% for 2025) of any such amount."
+        ),
+    ),
+    (
+        "oh.ots.business_income_deduction.not_taken",
+        (
+            "OTS takes no business income deduction: Schedule C and rental profit "
+            "are taxed as nonbusiness income. Ohio deducts the first $250,000 "
+            "($125,000 married filing separately) of business income and taxes the "
+            "rest at 3% (Schedule of Business Income), so Ohio tax can be "
+            "overstated."
+        ),
+    ),
+    (
+        "oh.ots.joint_filing_credit.not_taken",
+        (
+            "OTS takes no joint filing credit (Schedule of Credits line 12): 5% to "
+            "20% of the tax, up to $650, when each spouse has at least $500 of "
+            "qualifying income such as wages. Ohio tax is overstated for such a "
+            "couple."
+        ),
+    ),
+    (
+        "oh.ots.senior_citizen_credit.not_taken",
+        (
+            "OTS takes no senior citizen credit (Schedule of Credits line 4): $50 "
+            "per return with a filer 65 or older and MAGI less exemptions under "
+            "$100,000. Ohio tax is overstated by up to $50."
+        ),
+    ),
+    (
+        "oh.ots.earned_income_credit.not_taken",
+        (
+            "OTS takes no Ohio earned income credit (Schedule of Credits line 13): "
+            "30% of the federal earned income credit, nonrefundable. Ohio tax is "
+            "overstated by up to that amount."
+        ),
+    ),
+    (
+        OH_US_INTEREST_ID,
+        (
+            "The Schedule of Adjustments deduction for interest and dividends on "
+            "U.S. obligations (Treasury bills, notes and bonds, savings bonds, and "
+            "fund dividends from them) is taken as 0: no input says how much of "
+            "taxable_interest or ordinary_dividends came from them. Ohio does not "
+            "tax that income, so if any of it did, Ohio tax is overstated by up to "
+            "the year's top rate (3.125% for 2025) of that amount (tenforty-s48h.91)."
+        ),
+    ),
+)
+
+
+def oh_ots_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the Ohio rules an OTS return leaves out, where they apply.
+
+    The OTS map passes none of these lines, so OTS computes without them and
+    says nothing. Each is reported where the inputs show the return could have
+    it; the graph computes or reports each itself.
+    """
+    if not (row.engine == "ots" and row.state == "OH"):
+        return ()
+    joint = row.status == "Married/Joint"
+    applies = {
+        "oh.ots.schedule_1_income.not_deducted": bool(inputs.get("schedule_1_income")),
+        "oh.ots.business_income_deduction.not_taken": bool(
+            inputs.get("self_employment_income") or inputs.get("rental_income")
+        ),
+        "oh.ots.joint_filing_credit.not_taken": joint,
+        "oh.ots.senior_citizen_credit.not_taken": bool(
+            inputs.get("filer_65_or_older")
+            or (joint and inputs.get("spouse_65_or_older"))
+        ),
+        "oh.ots.earned_income_credit.not_taken": inputs.get("eitc_eligible") is True,
+        OH_US_INTEREST_ID: bool(
+            inputs.get("taxable_interest") or inputs.get("ordinary_dividends")
+        ),
+    }
+    return tuple(
+        Assumption(
+            id=ident,
+            state="OH",
+            input_path=None,
+            value=None,
+            text=text if ident == OH_US_INTEREST_ID else text + _OH_OTS_REMEDY,
+        )
+        for ident, text in _OH_OTS_GAPS
+        if applies[ident]
     )
 
 
@@ -1286,6 +1392,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "MA": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
+    "OH": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
     "VA": "taxable_exempt_interest",
 }

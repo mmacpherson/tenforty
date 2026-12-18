@@ -4,6 +4,21 @@
             "form": "us_1040",
             "line": "L11",
             "year": 2024
+        },
+        {
+            "form": "us_schedule_eic",
+            "line": "EITC",
+            "year": 2024
+        },
+        {
+            "form": "us_1040",
+            "line": "L2b",
+            "year": 2024
+        },
+        {
+            "form": "us_1040",
+            "line": "L3b",
+            "year": 2024
         }
     ],
     "inputs": [
@@ -29,9 +44,71 @@
         19,
         20,
         21,
-        22
+        22,
+        23,
+        24,
+        25,
+        26,
+        27
     ],
-    "invariants": [],
+    "invariants": [
+        {
+            "id": "oh_taxable_exempt_interest_bound",
+            "message": "state_facts.OH.taxable_exempt_interest cannot exceed tax_exempt_interest.",
+            "owner": "oh_it1040",
+            "predicates": [
+                {
+                    "left": {
+                        "node": 31,
+                        "type": "node"
+                    },
+                    "op": "le",
+                    "right": {
+                        "node": 30,
+                        "type": "node"
+                    }
+                }
+            ],
+            "statuses": [
+                "single",
+                "married_joint",
+                "married_separate",
+                "head_of_household",
+                "qualifying_widow"
+            ],
+            "type": "require",
+            "when_present": [],
+            "when_true": []
+        },
+        {
+            "id": "oh_taxable_other_income_bound",
+            "message": "state_facts.OH.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.",
+            "owner": "oh_it1040",
+            "predicates": [
+                {
+                    "left": {
+                        "node": 35,
+                        "type": "node"
+                    },
+                    "op": "le",
+                    "right": {
+                        "node": 34,
+                        "type": "node"
+                    }
+                }
+            ],
+            "statuses": [
+                "single",
+                "married_joint",
+                "married_separate",
+                "head_of_household",
+                "qualifying_widow"
+            ],
+            "type": "require",
+            "when_present": [],
+            "when_true": []
+        }
+    ],
     "meta": {
         "form_id": "oh_it1040",
         "generated_by": "tenforty-dsl",
@@ -103,7 +180,7 @@
         },
         "10": {
             "id": 10,
-            "name": "L15_senior_citizen_credit",
+            "name": "Spouse65",
             "op": {
                 "policies": [
                     {
@@ -128,27 +205,24 @@
                     }
                 ],
                 "type": "fact",
-                "unit": "Dollars",
+                "unit": "Bool",
                 "whole_dollars": false
             }
         },
         "100": {
             "id": 100,
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 98,
-                    "married_joint": 96,
-                    "married_separate": 97,
-                    "qualifying_widow": 99,
-                    "single": 95
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
                 }
             }
         },
         "101": {
             "id": 101,
             "op": {
-                "left": 77,
+                "left": 94,
                 "right": 100,
                 "type": "sub"
             }
@@ -158,8 +232,8 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "200",
-                    "n": "7"
+                    "d": "25",
+                    "n": "59858"
                 }
             }
         },
@@ -168,18 +242,17 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "400",
-                    "n": "11"
+                    "d": "1",
+                    "n": "100000"
                 }
             }
         },
         "104": {
             "id": 104,
             "op": {
-                "cond": 101,
-                "otherwise": 103,
-                "then": 102,
-                "type": "if_positive"
+                "left": 94,
+                "right": 103,
+                "type": "sub"
             }
         },
         "105": {
@@ -188,46 +261,53 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "26050"
                 }
             }
         },
         "106": {
             "id": 106,
             "op": {
-                "cond": 94,
-                "otherwise": 105,
-                "then": 104,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
             }
         },
         "107": {
             "id": 107,
             "op": {
-                "left": 87,
-                "right": 106,
-                "type": "mul"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
             }
         },
         "108": {
             "id": 108,
             "op": {
-                "left": 85,
-                "right": 107,
-                "type": "add"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
             }
         },
         "109": {
             "id": 109,
             "op": {
-                "income": 77,
-                "table": "oh_brackets_2024",
-                "type": "bracket_tax"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
             }
         },
         "11": {
             "id": 11,
-            "name": "L16_child_care_credit",
+            "name": "RetirementIncome",
             "op": {
                 "policies": [
                     {
@@ -259,193 +339,26 @@
         "110": {
             "id": 110,
             "op": {
-                "left": 109,
-                "right": 82,
-                "type": "add"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 108,
+                    "married_joint": 106,
+                    "married_separate": 107,
+                    "qualifying_widow": 109,
+                    "single": 105
+                }
             }
         },
         "111": {
             "id": 111,
             "op": {
-                "cond": 84,
-                "otherwise": 110,
-                "then": 108,
-                "type": "if_positive"
+                "left": 94,
+                "right": 110,
+                "type": "sub"
             }
         },
         "112": {
             "id": 112,
-            "name": "L10_oh_nonbusiness_tax",
-            "op": {
-                "arg": 111,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
-            }
-        },
-        "113": {
-            "id": 113,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "100",
-                    "n": "3"
-                }
-            }
-        },
-        "114": {
-            "id": 114,
-            "op": {
-                "left": 74,
-                "right": 113,
-                "type": "mul"
-            }
-        },
-        "115": {
-            "id": 115,
-            "name": "L11_oh_business_tax",
-            "op": {
-                "arg": 114,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
-            }
-        },
-        "116": {
-            "id": 116,
-            "name": "L12_oh_total_tax",
-            "op": {
-                "left": 112,
-                "right": 115,
-                "type": "add"
-            }
-        },
-        "117": {
-            "id": 117,
-            "op": {
-                "left": 45,
-                "right": 67,
-                "type": "sub"
-            }
-        },
-        "118": {
-            "id": 118,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "30000"
-                }
-            }
-        },
-        "119": {
-            "id": 119,
-            "op": {
-                "left": 117,
-                "right": 118,
-                "type": "sub"
-            }
-        },
-        "12": {
-            "id": 12,
-            "name": "L17_displaced_worker_credit",
-            "op": {
-                "policies": [
-                    {
-                        "absence": "zero",
-                        "status": "single"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_joint"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_separate"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "head_of_household"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "qualifying_widow"
-                    }
-                ],
-                "type": "fact",
-                "unit": "Dollars",
-                "whole_dollars": false
-            }
-        },
-        "120": {
-            "id": 120,
-            "op": {
-                "arg": 119,
-                "type": "neg"
-            }
-        },
-        "121": {
-            "id": 121,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "20"
-                }
-            }
-        },
-        "122": {
-            "id": 122,
-            "op": {
-                "left": 55,
-                "right": 121,
-                "type": "mul"
-            }
-        },
-        "123": {
-            "id": 123,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "124": {
-            "id": 124,
-            "name": "ExemptionCredit",
-            "op": {
-                "cond": 120,
-                "otherwise": 123,
-                "then": 122,
-                "type": "if_positive"
-            }
-        },
-        "125": {
-            "id": 125,
-            "op": {
-                "left": 45,
-                "right": 67,
-                "type": "sub"
-            }
-        },
-        "126": {
-            "id": 126,
             "op": {
                 "type": "literal",
                 "value": {
@@ -454,34 +367,191 @@
                 }
             }
         },
+        "113": {
+            "id": 113,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "114": {
+            "id": 114,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "115": {
+            "id": 115,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "116": {
+            "id": 116,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "117": {
+            "id": 117,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 115,
+                    "married_joint": 113,
+                    "married_separate": 114,
+                    "qualifying_widow": 116,
+                    "single": 112
+                }
+            }
+        },
+        "118": {
+            "id": 118,
+            "op": {
+                "left": 94,
+                "right": 117,
+                "type": "sub"
+            }
+        },
+        "119": {
+            "id": 119,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "200",
+                    "n": "7"
+                }
+            }
+        },
+        "12": {
+            "id": 12,
+            "name": "SpousesBothQualify",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "required",
+                        "status": "married_joint"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Bool",
+                "whole_dollars": false
+            }
+        },
+        "120": {
+            "id": 120,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "400",
+                    "n": "11"
+                }
+            }
+        },
+        "121": {
+            "id": 121,
+            "op": {
+                "cond": 118,
+                "otherwise": 120,
+                "then": 119,
+                "type": "if_positive"
+            }
+        },
+        "122": {
+            "id": 122,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "123": {
+            "id": 123,
+            "op": {
+                "cond": 111,
+                "otherwise": 122,
+                "then": 121,
+                "type": "if_positive"
+            }
+        },
+        "124": {
+            "id": 124,
+            "op": {
+                "left": 104,
+                "right": 123,
+                "type": "mul"
+            }
+        },
+        "125": {
+            "id": 125,
+            "op": {
+                "left": 102,
+                "right": 124,
+                "type": "add"
+            }
+        },
+        "126": {
+            "id": 126,
+            "op": {
+                "income": 94,
+                "table": "oh_brackets_2024",
+                "type": "bracket_tax"
+            }
+        },
         "127": {
             "id": 127,
             "op": {
-                "left": 125,
-                "right": 126,
-                "type": "sub"
+                "left": 126,
+                "right": 99,
+                "type": "add"
             }
         },
         "128": {
             "id": 128,
             "op": {
-                "arg": 127,
-                "type": "neg"
+                "cond": 101,
+                "otherwise": 127,
+                "then": 125,
+                "type": "if_positive"
             }
         },
         "129": {
             "id": 129,
+            "name": "L10_oh_nonbusiness_tax",
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 128,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
-                    "n": "50"
-                }
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "13": {
             "id": 13,
-            "name": "L18_campaign_contribution_credit",
+            "name": "PreJointCredits",
             "op": {
                 "policies": [
                     {
@@ -515,76 +585,76 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1",
-                    "n": "0"
+                    "d": "100",
+                    "n": "3"
                 }
             }
         },
         "131": {
             "id": 131,
             "op": {
-                "cond": 5,
-                "otherwise": 130,
-                "then": 129,
-                "type": "if_positive"
+                "left": 91,
+                "right": 130,
+                "type": "mul"
             }
         },
         "132": {
             "id": 132,
+            "name": "L11_oh_business_tax",
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 131,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
-                    "n": "50"
-                }
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "133": {
             "id": 133,
+            "name": "L12_oh_total_tax",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
+                "left": 129,
+                "right": 132,
+                "type": "add"
             }
         },
         "134": {
             "id": 134,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 62,
+                "right": 84,
+                "type": "sub"
             }
         },
         "135": {
             "id": 135,
             "op": {
-                "cond": 6,
-                "otherwise": 134,
-                "then": 133,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "30000"
+                }
             }
         },
         "136": {
             "id": 136,
             "op": {
-                "cond": 5,
-                "otherwise": 135,
-                "then": 132,
-                "type": "if_positive"
+                "left": 134,
+                "right": 135,
+                "type": "sub"
             }
         },
         "137": {
             "id": 137,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
+                "arg": 136,
+                "type": "neg"
             }
         },
         "138": {
@@ -593,22 +663,21 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "20"
                 }
             }
         },
         "139": {
             "id": 139,
             "op": {
-                "cond": 5,
-                "otherwise": 138,
-                "then": 137,
-                "type": "if_positive"
+                "left": 72,
+                "right": 138,
+                "type": "mul"
             }
         },
         "14": {
             "id": 14,
-            "name": "L19_opportunity_zone_credit",
+            "name": "L14_lump_sum_retirement_credit",
             "op": {
                 "policies": [
                     {
@@ -643,27 +712,26 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "0"
                 }
             }
         },
         "141": {
             "id": 141,
+            "name": "ExemptionCredit",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 137,
+                "otherwise": 140,
+                "then": 139,
+                "type": "if_positive"
             }
         },
         "142": {
             "id": 142,
             "op": {
-                "cond": 5,
-                "otherwise": 141,
-                "then": 140,
-                "type": "if_positive"
+                "left": 62,
+                "right": 84,
+                "type": "sub"
             }
         },
         "143": {
@@ -672,39 +740,32 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "100000"
                 }
             }
         },
         "144": {
             "id": 144,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 142,
+                "right": 143,
+                "type": "sub"
             }
         },
         "145": {
             "id": 145,
             "op": {
-                "cond": 5,
-                "otherwise": 144,
-                "then": 143,
-                "type": "if_positive"
+                "arg": 144,
+                "type": "neg"
             }
         },
         "146": {
             "id": 146,
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 142,
-                    "married_joint": 136,
-                    "married_separate": 139,
-                    "qualifying_widow": 145,
-                    "single": 131
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
                 }
             }
         },
@@ -720,9 +781,8 @@
         },
         "148": {
             "id": 148,
-            "name": "SeniorCredit",
             "op": {
-                "cond": 128,
+                "cond": 9,
                 "otherwise": 147,
                 "then": 146,
                 "type": "if_positive"
@@ -734,13 +794,13 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "50"
                 }
             }
         },
         "15": {
             "id": 15,
-            "name": "L20_other_nonrefundable_credits",
+            "name": "L15_senior_citizen_credit",
             "op": {
                 "policies": [
                     {
@@ -775,7 +835,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "650"
+                    "n": "50"
                 }
             }
         },
@@ -792,57 +852,58 @@
         "152": {
             "id": 152,
             "op": {
-                "arg": 8,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "cond": 10,
+                "otherwise": 151,
+                "then": 150,
+                "type": "if_positive"
             }
         },
         "153": {
             "id": 153,
             "op": {
-                "left": 148,
-                "right": 152,
-                "type": "add"
+                "cond": 9,
+                "otherwise": 152,
+                "then": 149,
+                "type": "if_positive"
             }
         },
         "154": {
             "id": 154,
             "op": {
-                "left": 124,
-                "right": 153,
-                "type": "add"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
+                }
             }
         },
         "155": {
             "id": 155,
             "op": {
-                "left": 116,
-                "right": 154,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "156": {
             "id": 156,
             "op": {
-                "left": 151,
-                "right": 155,
-                "type": "max"
+                "cond": 9,
+                "otherwise": 155,
+                "then": 154,
+                "type": "if_positive"
             }
         },
         "157": {
             "id": 157,
             "op": {
-                "left": 45,
-                "right": 67,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
+                }
             }
         },
         "158": {
@@ -851,21 +912,22 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "75000"
+                    "n": "0"
                 }
             }
         },
         "159": {
             "id": 159,
             "op": {
-                "left": 157,
-                "right": 158,
-                "type": "sub"
+                "cond": 9,
+                "otherwise": 158,
+                "then": 157,
+                "type": "if_positive"
             }
         },
         "16": {
             "id": 16,
-            "name": "L23_use_tax",
+            "name": "L16_child_care_credit",
             "op": {
                 "policies": [
                     {
@@ -899,35 +961,41 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "20",
-                    "n": "1"
+                    "d": "1",
+                    "n": "50"
                 }
             }
         },
         "161": {
             "id": 161,
             "op": {
-                "left": 45,
-                "right": 67,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "162": {
             "id": 162,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50000"
-                }
+                "cond": 9,
+                "otherwise": 161,
+                "then": 160,
+                "type": "if_positive"
             }
         },
         "163": {
             "id": 163,
             "op": {
-                "left": 161,
-                "right": 162,
-                "type": "sub"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 159,
+                    "married_joint": 153,
+                    "married_separate": 156,
+                    "qualifying_widow": 162,
+                    "single": 148
+                }
             }
         },
         "164": {
@@ -935,60 +1003,57 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "10",
-                    "n": "1"
+                    "d": "1",
+                    "n": "0"
                 }
             }
         },
         "165": {
             "id": 165,
+            "name": "SeniorCredit",
             "op": {
-                "left": 45,
-                "right": 67,
-                "type": "sub"
+                "cond": 145,
+                "otherwise": 164,
+                "then": 163,
+                "type": "if_positive"
             }
         },
         "166": {
             "id": 166,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "25000"
-                }
+                "left": 62,
+                "right": 84,
+                "type": "sub"
             }
         },
         "167": {
             "id": 167,
             "op": {
-                "left": 165,
-                "right": 166,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
             }
         },
         "168": {
             "id": 168,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "20",
-                    "n": "3"
-                }
+                "left": 166,
+                "right": 167,
+                "type": "sub"
             }
         },
         "169": {
             "id": 169,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "5",
-                    "n": "1"
-                }
+                "arg": 168,
+                "type": "neg"
             }
         },
         "17": {
             "id": 17,
-            "name": "L24_school_district_tax",
+            "name": "L17_displaced_worker_credit",
             "op": {
                 "policies": [
                     {
@@ -1020,42 +1085,51 @@
         "170": {
             "id": 170,
             "op": {
-                "cond": 167,
-                "otherwise": 169,
-                "then": 168,
-                "type": "if_positive"
+                "arg": 11,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "171": {
             "id": 171,
             "op": {
-                "cond": 163,
-                "otherwise": 170,
-                "then": 164,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "8001"
+                }
             }
         },
         "172": {
             "id": 172,
             "op": {
-                "cond": 159,
-                "otherwise": 171,
-                "then": 160,
-                "type": "if_positive"
+                "left": 171,
+                "right": 170,
+                "type": "sub"
             }
         },
         "173": {
             "id": 173,
             "op": {
-                "left": 156,
-                "right": 172,
-                "type": "mul"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "200"
+                }
             }
         },
         "174": {
             "id": 174,
             "op": {
-                "arg": 173,
+                "arg": 11,
                 "mode": "round",
                 "output_offset": {
                     "d": "1",
@@ -1071,38 +1145,45 @@
         "175": {
             "id": 175,
             "op": {
-                "left": 150,
-                "right": 174,
-                "type": "min"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "5001"
+                }
             }
         },
         "176": {
             "id": 176,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 175,
+                "right": 174,
+                "type": "sub"
             }
         },
         "177": {
             "id": 177,
             "op": {
-                "cond": 7,
-                "otherwise": 176,
-                "then": 175,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "130"
+                }
             }
         },
         "178": {
             "id": 178,
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 11,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
                     "n": "0"
-                }
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "179": {
@@ -1111,13 +1192,13 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "3001"
                 }
             }
         },
         "18": {
             "id": 18,
-            "name": "L26_oh_tax_withheld",
+            "name": "L18_campaign_contribution_credit",
             "op": {
                 "policies": [
                     {
@@ -1149,31 +1230,25 @@
         "180": {
             "id": 180,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 179,
+                "right": 178,
+                "type": "sub"
             }
         },
         "181": {
             "id": 181,
-            "name": "L13_joint_filing_credit",
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 179,
-                    "married_joint": 177,
-                    "married_separate": 178,
-                    "qualifying_widow": 180,
-                    "single": 149
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "80"
                 }
             }
         },
         "182": {
             "id": 182,
             "op": {
-                "arg": 8,
+                "arg": 11,
                 "mode": "round",
                 "output_offset": {
                     "d": "1",
@@ -1189,55 +1264,35 @@
         "183": {
             "id": 183,
             "op": {
-                "arg": 9,
-                "mode": "round",
-                "output_offset": {
+                "type": "literal",
+                "value": {
                     "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                    "n": "1501"
+                }
             }
         },
         "184": {
             "id": 184,
             "op": {
-                "arg": 10,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "left": 183,
+                "right": 182,
+                "type": "sub"
             }
         },
         "185": {
             "id": 185,
             "op": {
-                "arg": 11,
-                "mode": "round",
-                "output_offset": {
+                "type": "literal",
+                "value": {
                     "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                    "n": "50"
+                }
             }
         },
         "186": {
             "id": 186,
             "op": {
-                "arg": 12,
+                "arg": 11,
                 "mode": "round",
                 "output_offset": {
                     "d": "1",
@@ -1253,54 +1308,34 @@
         "187": {
             "id": 187,
             "op": {
-                "arg": 13,
-                "mode": "round",
-                "output_offset": {
+                "type": "literal",
+                "value": {
                     "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                    "n": "501"
+                }
             }
         },
         "188": {
             "id": 188,
             "op": {
-                "arg": 14,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "left": 187,
+                "right": 186,
+                "type": "sub"
             }
         },
         "189": {
             "id": 189,
             "op": {
-                "arg": 15,
-                "mode": "round",
-                "output_offset": {
+                "type": "literal",
+                "value": {
                     "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                    "n": "25"
+                }
             }
         },
         "19": {
             "id": 19,
-            "name": "L27_estimated_payments",
+            "name": "L19_opportunity_zone_credit",
             "op": {
                 "policies": [
                     {
@@ -1332,87 +1367,107 @@
         "190": {
             "id": 190,
             "op": {
-                "left": 188,
-                "right": 189,
-                "type": "add"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "191": {
             "id": 191,
             "op": {
-                "left": 187,
-                "right": 190,
-                "type": "add"
+                "cond": 188,
+                "otherwise": 189,
+                "then": 190,
+                "type": "if_positive"
             }
         },
         "192": {
             "id": 192,
             "op": {
-                "left": 186,
-                "right": 191,
-                "type": "add"
+                "cond": 184,
+                "otherwise": 185,
+                "then": 191,
+                "type": "if_positive"
             }
         },
         "193": {
             "id": 193,
             "op": {
-                "left": 185,
-                "right": 192,
-                "type": "add"
+                "cond": 180,
+                "otherwise": 181,
+                "then": 192,
+                "type": "if_positive"
             }
         },
         "194": {
             "id": 194,
             "op": {
-                "left": 184,
-                "right": 193,
-                "type": "add"
+                "cond": 176,
+                "otherwise": 177,
+                "then": 193,
+                "type": "if_positive"
             }
         },
         "195": {
             "id": 195,
             "op": {
-                "left": 183,
-                "right": 194,
-                "type": "add"
+                "cond": 172,
+                "otherwise": 173,
+                "then": 194,
+                "type": "if_positive"
             }
         },
         "196": {
             "id": 196,
             "op": {
-                "left": 181,
-                "right": 195,
-                "type": "add"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "197": {
             "id": 197,
+            "name": "RetirementCredit",
             "op": {
-                "left": 182,
-                "right": 196,
-                "type": "add"
+                "cond": 169,
+                "otherwise": 196,
+                "then": 195,
+                "type": "if_positive"
             }
         },
         "198": {
             "id": 198,
             "op": {
-                "left": 148,
-                "right": 197,
-                "type": "add"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "199": {
             "id": 199,
-            "name": "L21_total_credits",
             "op": {
-                "left": 124,
-                "right": 198,
-                "type": "add"
+                "arg": 13,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "2": {
             "id": 2,
-            "name": "L5a_business_income",
+            "name": "TaxExemptInterest",
             "op": {
                 "policies": [
                     {
@@ -1443,7 +1498,7 @@
         },
         "20": {
             "id": 20,
-            "name": "L28_extension_payment",
+            "name": "L20_other_nonrefundable_credits",
             "op": {
                 "policies": [
                     {
@@ -1475,82 +1530,46 @@
         "200": {
             "id": 200,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 165,
+                "right": 199,
+                "type": "add"
             }
         },
         "201": {
             "id": 201,
             "op": {
-                "left": 116,
-                "right": 199,
-                "type": "sub"
+                "left": 141,
+                "right": 200,
+                "type": "add"
             }
         },
         "202": {
             "id": 202,
-            "name": "L22_tax_after_credits",
             "op": {
-                "left": 200,
+                "left": 197,
                 "right": 201,
-                "type": "max"
+                "type": "add"
             }
         },
         "203": {
             "id": 203,
             "op": {
-                "left": 16,
-                "right": 17,
-                "type": "add"
+                "left": 133,
+                "right": 202,
+                "type": "sub"
             }
         },
         "204": {
             "id": 204,
-            "name": "L25_total_tax_liability",
+            "name": "CreditsL11",
             "op": {
-                "left": 202,
+                "left": 198,
                 "right": 203,
-                "type": "add"
+                "type": "max"
             }
         },
         "205": {
             "id": 205,
-            "op": {
-                "left": 21,
-                "right": 22,
-                "type": "add"
-            }
-        },
-        "206": {
-            "id": 206,
-            "op": {
-                "left": 20,
-                "right": 205,
-                "type": "add"
-            }
-        },
-        "207": {
-            "id": 207,
-            "op": {
-                "left": 19,
-                "right": 206,
-                "type": "add"
-            }
-        },
-        "208": {
-            "id": 208,
-            "name": "L31_total_payments",
-            "op": {
-                "left": 18,
-                "right": 207,
-                "type": "add"
-            }
-        },
-        "209": {
-            "id": 209,
             "op": {
                 "type": "literal",
                 "value": {
@@ -1559,9 +1578,45 @@
                 }
             }
         },
+        "206": {
+            "id": 206,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "650"
+                }
+            }
+        },
+        "207": {
+            "id": 207,
+            "op": {
+                "left": 62,
+                "right": 84,
+                "type": "sub"
+            }
+        },
+        "208": {
+            "id": 208,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "75000"
+                }
+            }
+        },
+        "209": {
+            "id": 209,
+            "op": {
+                "left": 207,
+                "right": 208,
+                "type": "sub"
+            }
+        },
         "21": {
             "id": 21,
-            "name": "L29_pte_withholding",
+            "name": "L23_use_tax",
             "op": {
                 "policies": [
                     {
@@ -1593,33 +1648,36 @@
         "210": {
             "id": 210,
             "op": {
-                "left": 204,
-                "right": 208,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "20",
+                    "n": "1"
+                }
             }
         },
         "211": {
             "id": 211,
-            "name": "L32_amount_owed",
             "op": {
-                "left": 209,
-                "right": 210,
-                "type": "max"
+                "left": 62,
+                "right": 84,
+                "type": "sub"
             }
         },
         "212": {
             "id": 212,
             "op": {
-                "left": 208,
-                "right": 204,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50000"
+                }
             }
         },
         "213": {
             "id": 213,
             "op": {
-                "left": 208,
-                "right": 204,
+                "left": 211,
+                "right": 212,
                 "type": "sub"
             }
         },
@@ -1628,19 +1686,17 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1",
-                    "n": "0"
+                    "d": "10",
+                    "n": "1"
                 }
             }
         },
         "215": {
             "id": 215,
-            "name": "L33_overpayment",
             "op": {
-                "cond": 212,
-                "otherwise": 214,
-                "then": 213,
-                "type": "if_positive"
+                "left": 62,
+                "right": 84,
+                "type": "sub"
             }
         },
         "216": {
@@ -1649,18 +1705,16 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "1"
+                    "n": "25000"
                 }
             }
         },
         "217": {
             "id": 217,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
+                "left": 215,
+                "right": 216,
+                "type": "sub"
             }
         },
         "218": {
@@ -1668,8 +1722,8 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1",
-                    "n": "26050"
+                    "d": "20",
+                    "n": "3"
                 }
             }
         },
@@ -1678,14 +1732,14 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1",
-                    "n": "26050"
+                    "d": "5",
+                    "n": "1"
                 }
             }
         },
         "22": {
             "id": 22,
-            "name": "L30_other_refundable_credits",
+            "name": "L24_school_district_tax",
             "op": {
                 "policies": [
                     {
@@ -1717,62 +1771,60 @@
         "220": {
             "id": 220,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
+                "cond": 217,
+                "otherwise": 219,
+                "then": 218,
+                "type": "if_positive"
             }
         },
         "221": {
             "id": 221,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
+                "cond": 213,
+                "otherwise": 220,
+                "then": 214,
+                "type": "if_positive"
             }
         },
         "222": {
             "id": 222,
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 220,
-                    "married_joint": 218,
-                    "married_separate": 219,
-                    "qualifying_widow": 221,
-                    "single": 217
-                }
+                "cond": 209,
+                "otherwise": 221,
+                "then": 210,
+                "type": "if_positive"
             }
         },
         "223": {
             "id": 223,
             "op": {
-                "left": 77,
+                "left": 204,
                 "right": 222,
-                "type": "sub"
+                "type": "mul"
             }
         },
         "224": {
             "id": 224,
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 223,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
-                    "n": "100000"
-                }
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "225": {
             "id": 225,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
+                "left": 206,
+                "right": 224,
+                "type": "min"
             }
         },
         "226": {
@@ -1781,18 +1833,17 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "100000"
+                    "n": "0"
                 }
             }
         },
         "227": {
             "id": 227,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
+                "cond": 12,
+                "otherwise": 226,
+                "then": 225,
+                "type": "if_positive"
             }
         },
         "228": {
@@ -1801,25 +1852,700 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "100000"
+                    "n": "0"
                 }
             }
         },
         "229": {
             "id": 229,
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 227,
-                    "married_joint": 225,
-                    "married_separate": 226,
-                    "qualifying_widow": 228,
-                    "single": 224
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
                 }
             }
         },
         "23": {
             "id": 23,
+            "name": "L26_oh_tax_withheld",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "230": {
+            "id": 230,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "231": {
+            "id": 231,
+            "name": "L13_joint_filing_credit",
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 229,
+                    "married_joint": 227,
+                    "married_separate": 228,
+                    "qualifying_widow": 230,
+                    "single": 205
+                }
+            }
+        },
+        "232": {
+            "id": 232,
+            "op": {
+                "form": "us_schedule_eic",
+                "line": "EITC",
+                "type": "import",
+                "year": 2024
+            }
+        },
+        "233": {
+            "id": 233,
+            "name": "FederalEitc",
+            "op": {
+                "arg": 232,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "234": {
+            "id": 234,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "10",
+                    "n": "3"
+                }
+            }
+        },
+        "235": {
+            "id": 235,
+            "op": {
+                "left": 233,
+                "right": 234,
+                "type": "mul"
+            }
+        },
+        "236": {
+            "id": 236,
+            "name": "EarnedIncomeCredit",
+            "op": {
+                "arg": 235,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "237": {
+            "id": 237,
+            "op": {
+                "arg": 13,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "238": {
+            "id": 238,
+            "op": {
+                "arg": 14,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "239": {
+            "id": 239,
+            "op": {
+                "arg": 15,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "24": {
+            "id": 24,
+            "name": "L27_estimated_payments",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "240": {
+            "id": 240,
+            "op": {
+                "arg": 16,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "241": {
+            "id": 241,
+            "op": {
+                "arg": 17,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "242": {
+            "id": 242,
+            "op": {
+                "arg": 18,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "243": {
+            "id": 243,
+            "op": {
+                "arg": 19,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "244": {
+            "id": 244,
+            "op": {
+                "arg": 20,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "245": {
+            "id": 245,
+            "op": {
+                "left": 243,
+                "right": 244,
+                "type": "add"
+            }
+        },
+        "246": {
+            "id": 246,
+            "op": {
+                "left": 242,
+                "right": 245,
+                "type": "add"
+            }
+        },
+        "247": {
+            "id": 247,
+            "op": {
+                "left": 241,
+                "right": 246,
+                "type": "add"
+            }
+        },
+        "248": {
+            "id": 248,
+            "op": {
+                "left": 240,
+                "right": 247,
+                "type": "add"
+            }
+        },
+        "249": {
+            "id": 249,
+            "op": {
+                "left": 239,
+                "right": 248,
+                "type": "add"
+            }
+        },
+        "25": {
+            "id": 25,
+            "name": "L28_extension_payment",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "250": {
+            "id": 250,
+            "op": {
+                "left": 238,
+                "right": 249,
+                "type": "add"
+            }
+        },
+        "251": {
+            "id": 251,
+            "op": {
+                "left": 236,
+                "right": 250,
+                "type": "add"
+            }
+        },
+        "252": {
+            "id": 252,
+            "op": {
+                "left": 231,
+                "right": 251,
+                "type": "add"
+            }
+        },
+        "253": {
+            "id": 253,
+            "op": {
+                "left": 237,
+                "right": 252,
+                "type": "add"
+            }
+        },
+        "254": {
+            "id": 254,
+            "op": {
+                "left": 165,
+                "right": 253,
+                "type": "add"
+            }
+        },
+        "255": {
+            "id": 255,
+            "op": {
+                "left": 141,
+                "right": 254,
+                "type": "add"
+            }
+        },
+        "256": {
+            "id": 256,
+            "name": "L21_total_credits",
+            "op": {
+                "left": 197,
+                "right": 255,
+                "type": "add"
+            }
+        },
+        "257": {
+            "id": 257,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "258": {
+            "id": 258,
+            "op": {
+                "left": 133,
+                "right": 256,
+                "type": "sub"
+            }
+        },
+        "259": {
+            "id": 259,
+            "name": "L22_tax_after_credits",
+            "op": {
+                "left": 257,
+                "right": 258,
+                "type": "max"
+            }
+        },
+        "26": {
+            "id": 26,
+            "name": "L29_pte_withholding",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "260": {
+            "id": 260,
+            "op": {
+                "left": 21,
+                "right": 22,
+                "type": "add"
+            }
+        },
+        "261": {
+            "id": 261,
+            "name": "L25_total_tax_liability",
+            "op": {
+                "left": 259,
+                "right": 260,
+                "type": "add"
+            }
+        },
+        "262": {
+            "id": 262,
+            "op": {
+                "left": 26,
+                "right": 27,
+                "type": "add"
+            }
+        },
+        "263": {
+            "id": 263,
+            "op": {
+                "left": 25,
+                "right": 262,
+                "type": "add"
+            }
+        },
+        "264": {
+            "id": 264,
+            "op": {
+                "left": 24,
+                "right": 263,
+                "type": "add"
+            }
+        },
+        "265": {
+            "id": 265,
+            "name": "L31_total_payments",
+            "op": {
+                "left": 23,
+                "right": 264,
+                "type": "add"
+            }
+        },
+        "266": {
+            "id": 266,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "267": {
+            "id": 267,
+            "op": {
+                "left": 261,
+                "right": 265,
+                "type": "sub"
+            }
+        },
+        "268": {
+            "id": 268,
+            "name": "L32_amount_owed",
+            "op": {
+                "left": 266,
+                "right": 267,
+                "type": "max"
+            }
+        },
+        "269": {
+            "id": 269,
+            "op": {
+                "left": 265,
+                "right": 261,
+                "type": "sub"
+            }
+        },
+        "27": {
+            "id": 27,
+            "name": "L30_other_refundable_credits",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "270": {
+            "id": 270,
+            "op": {
+                "left": 265,
+                "right": 261,
+                "type": "sub"
+            }
+        },
+        "271": {
+            "id": 271,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "272": {
+            "id": 272,
+            "name": "L33_overpayment",
+            "op": {
+                "cond": 269,
+                "otherwise": 271,
+                "then": 270,
+                "type": "if_positive"
+            }
+        },
+        "273": {
+            "id": 273,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "274": {
+            "id": 274,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
+            }
+        },
+        "275": {
+            "id": 275,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
+            }
+        },
+        "276": {
+            "id": 276,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
+            }
+        },
+        "277": {
+            "id": 277,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
+            }
+        },
+        "278": {
+            "id": 278,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "26050"
+                }
+            }
+        },
+        "279": {
+            "id": 279,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 277,
+                    "married_joint": 275,
+                    "married_separate": 276,
+                    "qualifying_widow": 278,
+                    "single": 274
+                }
+            }
+        },
+        "28": {
+            "id": 28,
             "op": {
                 "form": "us_1040",
                 "line": "L11",
@@ -1827,16 +2553,87 @@
                 "year": 2024
             }
         },
-        "230": {
-            "id": 230,
+        "280": {
+            "id": 280,
             "op": {
-                "left": 77,
-                "right": 229,
+                "left": 94,
+                "right": 279,
                 "type": "sub"
             }
         },
-        "231": {
-            "id": 231,
+        "281": {
+            "id": 281,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "282": {
+            "id": 282,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "283": {
+            "id": 283,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "284": {
+            "id": 284,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "285": {
+            "id": 285,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "286": {
+            "id": 286,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 284,
+                    "married_joint": 282,
+                    "married_separate": 283,
+                    "qualifying_widow": 285,
+                    "single": 281
+                }
+            }
+        },
+        "287": {
+            "id": 287,
+            "op": {
+                "left": 94,
+                "right": 286,
+                "type": "sub"
+            }
+        },
+        "288": {
+            "id": 288,
             "op": {
                 "type": "literal",
                 "value": {
@@ -1845,8 +2642,8 @@
                 }
             }
         },
-        "232": {
-            "id": 232,
+        "289": {
+            "id": 289,
             "op": {
                 "type": "literal",
                 "value": {
@@ -1855,17 +2652,34 @@
                 }
             }
         },
-        "233": {
-            "id": 233,
+        "29": {
+            "id": 29,
+            "name": "L1_federal_agi",
             "op": {
-                "cond": 230,
-                "otherwise": 232,
-                "then": 231,
+                "arg": 28,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "290": {
+            "id": 290,
+            "op": {
+                "cond": 287,
+                "otherwise": 289,
+                "then": 288,
                 "type": "if_positive"
             }
         },
-        "234": {
-            "id": 234,
+        "291": {
+            "id": 291,
             "op": {
                 "type": "literal",
                 "value": {
@@ -1874,43 +2688,62 @@
                 }
             }
         },
-        "235": {
-            "id": 235,
+        "292": {
+            "id": 292,
             "op": {
-                "cond": 223,
-                "otherwise": 234,
-                "then": 233,
+                "cond": 280,
+                "otherwise": 291,
+                "then": 290,
                 "type": "if_positive"
             }
         },
-        "236": {
-            "id": 236,
+        "293": {
+            "id": 293,
             "name": "L9BracketRate_oh_bracket_rate",
             "op": {
-                "left": 216,
-                "right": 235,
+                "left": 273,
+                "right": 292,
                 "type": "mul"
             }
         },
-        "24": {
-            "id": 24,
-            "name": "L1_federal_agi",
+        "294": {
+            "id": 294,
             "op": {
-                "arg": 23,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "form": "us_1040",
+                "line": "L2b",
+                "type": "import",
+                "year": 2024
             }
         },
-        "25": {
-            "id": 25,
+        "295": {
+            "id": 295,
+            "op": {
+                "form": "us_1040",
+                "line": "L3b",
+                "type": "import",
+                "year": 2024
+            }
+        },
+        "296": {
+            "id": 296,
+            "op": {
+                "left": 294,
+                "right": 295,
+                "type": "add"
+            }
+        },
+        "297": {
+            "id": 297,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "298": {
+            "id": 298,
             "op": {
                 "type": "literal",
                 "value": {
@@ -1919,57 +2752,18 @@
                 }
             }
         },
-        "26": {
-            "id": 26,
+        "299": {
+            "id": 299,
             "op": {
-                "arg": 2,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
-            }
-        },
-        "27": {
-            "id": 27,
-            "op": {
-                "arg": 3,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
-            }
-        },
-        "28": {
-            "id": 28,
-            "op": {
-                "left": 26,
-                "right": 27,
-                "type": "add"
-            }
-        },
-        "29": {
-            "id": 29,
-            "op": {
-                "left": 28,
-                "right": 24,
-                "type": "min"
+                "cond": 259,
+                "otherwise": 298,
+                "then": 297,
+                "type": "if_positive"
             }
         },
         "3": {
             "id": 3,
-            "name": "OtherBusinessIncome",
+            "name": "TaxableExemptInterest",
             "op": {
                 "policies": [
                     {
@@ -2000,30 +2794,345 @@
         },
         "30": {
             "id": 30,
-            "name": "BusinessInAgi",
+            "name": "TaxExemptInterestRounded",
             "op": {
-                "left": 25,
-                "right": 29,
-                "type": "max"
+                "arg": 2,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "300": {
+            "id": 300,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "301": {
+            "id": 301,
+            "name": "ReportUsObligationIncome",
+            "op": {
+                "cond": 296,
+                "otherwise": 300,
+                "then": 299,
+                "type": "if_positive"
+            }
+        },
+        "302": {
+            "id": 302,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "303": {
+            "id": 303,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "304": {
+            "id": 304,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "305": {
+            "id": 305,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "306": {
+            "id": 306,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "307": {
+            "id": 307,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 305,
+                    "married_joint": 303,
+                    "married_separate": 304,
+                    "qualifying_widow": 306,
+                    "single": 302
+                }
+            }
+        },
+        "308": {
+            "id": 308,
+            "op": {
+                "left": 8,
+                "right": 307,
+                "type": "add"
+            }
+        },
+        "309": {
+            "id": 309,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "59899"
+                }
             }
         },
         "31": {
             "id": 31,
+            "name": "TaxableExemptInterestRounded",
+            "op": {
+                "arg": 3,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "310": {
+            "id": 310,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "250000"
+                    "n": "66819"
                 }
+            }
+        },
+        "311": {
+            "id": 311,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "59899"
+                }
+            }
+        },
+        "312": {
+            "id": 312,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "59899"
+                }
+            }
+        },
+        "313": {
+            "id": 313,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "59899"
+                }
+            }
+        },
+        "314": {
+            "id": 314,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 312,
+                    "married_joint": 310,
+                    "married_separate": 311,
+                    "qualifying_widow": 313,
+                    "single": 309
+                }
+            }
+        },
+        "315": {
+            "id": 315,
+            "op": {
+                "left": 314,
+                "right": 29,
+                "type": "sub"
+            }
+        },
+        "316": {
+            "id": 316,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "317": {
+            "id": 317,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "318": {
+            "id": 318,
+            "op": {
+                "left": 204,
+                "right": 231,
+                "type": "sub"
+            }
+        },
+        "319": {
+            "id": 319,
+            "op": {
+                "left": 317,
+                "right": 318,
+                "type": "max"
             }
         },
         "32": {
             "id": 32,
+            "name": "Schedule1IncomeRounded",
+            "op": {
+                "arg": 4,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "320": {
+            "id": 320,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "250000"
+                    "n": "1"
+                }
+            }
+        },
+        "321": {
+            "id": 321,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "322": {
+            "id": 322,
+            "op": {
+                "cond": 319,
+                "otherwise": 321,
+                "then": 320,
+                "type": "if_positive"
+            }
+        },
+        "323": {
+            "id": 323,
+            "op": {
+                "cond": 315,
+                "otherwise": 316,
+                "then": 322,
+                "type": "if_positive"
+            }
+        },
+        "324": {
+            "id": 324,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "325": {
+            "id": 325,
+            "name": "ReportEicUndetermined",
+            "op": {
+                "cond": 308,
+                "otherwise": 324,
+                "then": 323,
+                "type": "if_positive"
+            }
+        },
+        "326": {
+            "id": 326,
+            "op": {
+                "fact": 11,
+                "type": "present"
+            }
+        },
+        "327": {
+            "id": 327,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "328": {
+            "id": 328,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
+                }
+            }
+        },
+        "329": {
+            "id": 329,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
                 }
             }
         },
@@ -2033,54 +3142,41 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "125000"
+                    "n": "0"
                 }
             }
         },
-        "34": {
-            "id": 34,
+        "330": {
+            "id": 330,
+            "op": {
+                "cond": 9,
+                "otherwise": 329,
+                "then": 328,
+                "type": "if_positive"
+            }
+        },
+        "331": {
+            "id": 331,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "250000"
+                    "n": "50"
                 }
             }
         },
-        "35": {
-            "id": 35,
+        "332": {
+            "id": 332,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "250000"
+                    "n": "50"
                 }
             }
         },
-        "36": {
-            "id": 36,
-            "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 34,
-                    "married_joint": 32,
-                    "married_separate": 33,
-                    "qualifying_widow": 35,
-                    "single": 31
-                }
-            }
-        },
-        "37": {
-            "id": 37,
-            "name": "BusinessDeduction",
-            "op": {
-                "left": 30,
-                "right": 36,
-                "type": "min"
-            }
-        },
-        "38": {
-            "id": 38,
+        "333": {
+            "id": 333,
             "op": {
                 "type": "literal",
                 "value": {
@@ -2089,8 +3185,501 @@
                 }
             }
         },
+        "334": {
+            "id": 334,
+            "op": {
+                "cond": 10,
+                "otherwise": 333,
+                "then": 332,
+                "type": "if_positive"
+            }
+        },
+        "335": {
+            "id": 335,
+            "op": {
+                "cond": 9,
+                "otherwise": 334,
+                "then": 331,
+                "type": "if_positive"
+            }
+        },
+        "336": {
+            "id": 336,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
+                }
+            }
+        },
+        "337": {
+            "id": 337,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "338": {
+            "id": 338,
+            "op": {
+                "cond": 9,
+                "otherwise": 337,
+                "then": 336,
+                "type": "if_positive"
+            }
+        },
+        "339": {
+            "id": 339,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
+                }
+            }
+        },
+        "34": {
+            "id": 34,
+            "name": "Schedule1IncomePositive",
+            "op": {
+                "cond": 32,
+                "otherwise": 33,
+                "then": 32,
+                "type": "if_positive"
+            }
+        },
+        "340": {
+            "id": 340,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "341": {
+            "id": 341,
+            "op": {
+                "cond": 9,
+                "otherwise": 340,
+                "then": 339,
+                "type": "if_positive"
+            }
+        },
+        "342": {
+            "id": 342,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "50"
+                }
+            }
+        },
+        "343": {
+            "id": 343,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "344": {
+            "id": 344,
+            "op": {
+                "cond": 9,
+                "otherwise": 343,
+                "then": 342,
+                "type": "if_positive"
+            }
+        },
+        "345": {
+            "id": 345,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 341,
+                    "married_joint": 335,
+                    "married_separate": 338,
+                    "qualifying_widow": 344,
+                    "single": 330
+                }
+            }
+        },
+        "346": {
+            "id": 346,
+            "op": {
+                "left": 62,
+                "right": 84,
+                "type": "sub"
+            }
+        },
+        "347": {
+            "id": 347,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "100000"
+                }
+            }
+        },
+        "348": {
+            "id": 348,
+            "op": {
+                "left": 346,
+                "right": 347,
+                "type": "sub"
+            }
+        },
+        "349": {
+            "id": 349,
+            "op": {
+                "arg": 348,
+                "type": "neg"
+            }
+        },
+        "35": {
+            "id": 35,
+            "name": "TaxableOtherIncomeRounded",
+            "op": {
+                "arg": 5,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "350": {
+            "id": 350,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "351": {
+            "id": 351,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "352": {
+            "id": 352,
+            "op": {
+                "cond": 204,
+                "otherwise": 351,
+                "then": 350,
+                "type": "if_positive"
+            }
+        },
+        "353": {
+            "id": 353,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "354": {
+            "id": 354,
+            "op": {
+                "cond": 349,
+                "otherwise": 353,
+                "then": 352,
+                "type": "if_positive"
+            }
+        },
+        "355": {
+            "id": 355,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "356": {
+            "id": 356,
+            "op": {
+                "cond": 345,
+                "otherwise": 355,
+                "then": 354,
+                "type": "if_positive"
+            }
+        },
+        "357": {
+            "id": 357,
+            "name": "ReportRetirementIncome",
+            "op": {
+                "cond": 326,
+                "otherwise": 356,
+                "then": 327,
+                "type": "if_positive"
+            }
+        },
+        "36": {
+            "id": 36,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "37": {
+            "id": 37,
+            "op": {
+                "left": 34,
+                "right": 35,
+                "type": "sub"
+            }
+        },
+        "38": {
+            "id": 38,
+            "name": "Schedule1IncomeDeducted",
+            "op": {
+                "left": 36,
+                "right": 37,
+                "type": "max"
+            }
+        },
         "39": {
             "id": 39,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "4": {
+            "id": 4,
+            "name": "Schedule1Income",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "40": {
+            "id": 40,
+            "op": {
+                "arg": 6,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "41": {
+            "id": 41,
+            "op": {
+                "arg": 7,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "42": {
+            "id": 42,
+            "op": {
+                "left": 40,
+                "right": 41,
+                "type": "add"
+            }
+        },
+        "43": {
+            "id": 43,
+            "op": {
+                "left": 42,
+                "right": 29,
+                "type": "min"
+            }
+        },
+        "44": {
+            "id": 44,
+            "name": "BusinessInAgi",
+            "op": {
+                "left": 39,
+                "right": 43,
+                "type": "max"
+            }
+        },
+        "45": {
+            "id": 45,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "250000"
+                }
+            }
+        },
+        "46": {
+            "id": 46,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "250000"
+                }
+            }
+        },
+        "47": {
+            "id": 47,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "125000"
+                }
+            }
+        },
+        "48": {
+            "id": 48,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "250000"
+                }
+            }
+        },
+        "49": {
+            "id": 49,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "250000"
+                }
+            }
+        },
+        "5": {
+            "id": 5,
+            "name": "TaxableOtherIncome",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "50": {
+            "id": 50,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 48,
+                    "married_joint": 46,
+                    "married_separate": 47,
+                    "qualifying_widow": 49,
+                    "single": 45
+                }
+            }
+        },
+        "51": {
+            "id": 51,
+            "name": "BusinessDeduction",
+            "op": {
+                "left": 44,
+                "right": 50,
+                "type": "min"
+            }
+        },
+        "52": {
+            "id": 52,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "53": {
+            "id": 53,
             "op": {
                 "arg": 0,
                 "mode": "round",
@@ -2105,8 +3694,324 @@
                 "type": "tax_table_quantize"
             }
         },
-        "4": {
-            "id": 4,
+        "54": {
+            "id": 54,
+            "op": {
+                "left": 29,
+                "right": 53,
+                "type": "add"
+            }
+        },
+        "55": {
+            "id": 55,
+            "op": {
+                "left": 31,
+                "right": 30,
+                "type": "min"
+            }
+        },
+        "56": {
+            "id": 56,
+            "op": {
+                "left": 54,
+                "right": 55,
+                "type": "add"
+            }
+        },
+        "57": {
+            "id": 57,
+            "op": {
+                "arg": 1,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "58": {
+            "id": 58,
+            "op": {
+                "left": 57,
+                "right": 38,
+                "type": "add"
+            }
+        },
+        "59": {
+            "id": 59,
+            "op": {
+                "left": 58,
+                "right": 51,
+                "type": "add"
+            }
+        },
+        "6": {
+            "id": 6,
+            "name": "L5a_business_income",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "60": {
+            "id": 60,
+            "op": {
+                "left": 56,
+                "right": 59,
+                "type": "sub"
+            }
+        },
+        "61": {
+            "id": 61,
+            "name": "L4_oh_agi",
+            "op": {
+                "left": 52,
+                "right": 60,
+                "type": "max"
+            }
+        },
+        "62": {
+            "id": 62,
+            "name": "MAGI",
+            "op": {
+                "left": 61,
+                "right": 51,
+                "type": "add"
+            }
+        },
+        "63": {
+            "id": 63,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "64": {
+            "id": 64,
+            "op": {
+                "arg": 8,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "65": {
+            "id": 65,
+            "op": {
+                "left": 63,
+                "right": 64,
+                "type": "max"
+            }
+        },
+        "66": {
+            "id": 66,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "67": {
+            "id": 67,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "2"
+                }
+            }
+        },
+        "68": {
+            "id": 68,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "69": {
+            "id": 69,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "7": {
+            "id": 7,
+            "name": "OtherBusinessIncome",
+            "op": {
+                "policies": [
+                    {
+                        "absence": "zero",
+                        "status": "single"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_joint"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "married_separate"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "head_of_household"
+                    },
+                    {
+                        "absence": "zero",
+                        "status": "qualifying_widow"
+                    }
+                ],
+                "type": "fact",
+                "unit": "Dollars",
+                "whole_dollars": false
+            }
+        },
+        "70": {
+            "id": 70,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "71": {
+            "id": 71,
+            "op": {
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 69,
+                    "married_joint": 67,
+                    "married_separate": 68,
+                    "qualifying_widow": 70,
+                    "single": 66
+                }
+            }
+        },
+        "72": {
+            "id": 72,
+            "name": "ExemptionCount",
+            "op": {
+                "left": 65,
+                "right": 71,
+                "type": "add"
+            }
+        },
+        "73": {
+            "id": 73,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "40000"
+                }
+            }
+        },
+        "74": {
+            "id": 74,
+            "op": {
+                "left": 62,
+                "right": 73,
+                "type": "sub"
+            }
+        },
+        "75": {
+            "id": 75,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "2400"
+                }
+            }
+        },
+        "76": {
+            "id": 76,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "80000"
+                }
+            }
+        },
+        "77": {
+            "id": 77,
+            "op": {
+                "left": 62,
+                "right": 76,
+                "type": "sub"
+            }
+        },
+        "78": {
+            "id": 78,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "2150"
+                }
+            }
+        },
+        "79": {
+            "id": 79,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1900"
+                }
+            }
+        },
+        "8": {
+            "id": 8,
             "name": "Dependents",
             "op": {
                 "policies": [
@@ -2136,110 +4041,98 @@
                 "whole_dollars": false
             }
         },
-        "40": {
-            "id": 40,
+        "80": {
+            "id": 80,
             "op": {
-                "left": 24,
-                "right": 39,
-                "type": "add"
+                "cond": 77,
+                "otherwise": 78,
+                "then": 79,
+                "type": "if_positive"
             }
         },
-        "41": {
-            "id": 41,
+        "81": {
+            "id": 81,
             "op": {
-                "arg": 1,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
+                "cond": 74,
+                "otherwise": 75,
+                "then": 80,
+                "type": "if_positive"
+            }
+        },
+        "82": {
+            "id": 82,
+            "op": {
+                "type": "literal",
+                "value": {
                     "d": "1",
                     "n": "1"
-                },
-                "type": "tax_table_quantize"
+                }
             }
         },
-        "42": {
-            "id": 42,
+        "83": {
+            "id": 83,
             "op": {
-                "left": 41,
-                "right": 37,
-                "type": "add"
+                "left": 81,
+                "right": 82,
+                "type": "div"
             }
         },
-        "43": {
-            "id": 43,
+        "84": {
+            "id": 84,
+            "name": "L8_personal_exemptions",
             "op": {
-                "left": 40,
-                "right": 42,
+                "left": 72,
+                "right": 83,
+                "type": "mul"
+            }
+        },
+        "85": {
+            "id": 85,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "86": {
+            "id": 86,
+            "op": {
+                "left": 61,
+                "right": 84,
                 "type": "sub"
             }
         },
-        "44": {
-            "id": 44,
-            "name": "L4_oh_agi",
+        "87": {
+            "id": 87,
+            "name": "L5_oh_income_tax_base",
             "op": {
-                "left": 38,
-                "right": 43,
+                "left": 85,
+                "right": 86,
                 "type": "max"
             }
         },
-        "45": {
-            "id": 45,
-            "name": "MAGI",
+        "88": {
+            "id": 88,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "89": {
+            "id": 89,
             "op": {
                 "left": 44,
-                "right": 37,
-                "type": "add"
+                "right": 51,
+                "type": "sub"
             }
         },
-        "46": {
-            "id": 46,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "47": {
-            "id": 47,
-            "op": {
-                "arg": 4,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
-            }
-        },
-        "48": {
-            "id": 48,
-            "op": {
-                "left": 46,
-                "right": 47,
-                "type": "max"
-            }
-        },
-        "49": {
-            "id": 49,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "5": {
-            "id": 5,
+        "9": {
+            "id": 9,
             "name": "Filer65",
             "op": {
                 "policies": [
@@ -2269,508 +4162,21 @@
                 "whole_dollars": false
             }
         },
-        "50": {
-            "id": 50,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "2"
-                }
-            }
-        },
-        "51": {
-            "id": 51,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "52": {
-            "id": 52,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "53": {
-            "id": 53,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "54": {
-            "id": 54,
-            "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 52,
-                    "married_joint": 50,
-                    "married_separate": 51,
-                    "qualifying_widow": 53,
-                    "single": 49
-                }
-            }
-        },
-        "55": {
-            "id": 55,
-            "name": "ExemptionCount",
-            "op": {
-                "left": 48,
-                "right": 54,
-                "type": "add"
-            }
-        },
-        "56": {
-            "id": 56,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "40000"
-                }
-            }
-        },
-        "57": {
-            "id": 57,
-            "op": {
-                "left": 45,
-                "right": 56,
-                "type": "sub"
-            }
-        },
-        "58": {
-            "id": 58,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "2400"
-                }
-            }
-        },
-        "59": {
-            "id": 59,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "80000"
-                }
-            }
-        },
-        "6": {
-            "id": 6,
-            "name": "Spouse65",
-            "op": {
-                "policies": [
-                    {
-                        "absence": "zero",
-                        "status": "single"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_joint"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_separate"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "head_of_household"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "qualifying_widow"
-                    }
-                ],
-                "type": "fact",
-                "unit": "Bool",
-                "whole_dollars": false
-            }
-        },
-        "60": {
-            "id": 60,
-            "op": {
-                "left": 45,
-                "right": 59,
-                "type": "sub"
-            }
-        },
-        "61": {
-            "id": 61,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "2150"
-                }
-            }
-        },
-        "62": {
-            "id": 62,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1900"
-                }
-            }
-        },
-        "63": {
-            "id": 63,
-            "op": {
-                "cond": 60,
-                "otherwise": 61,
-                "then": 62,
-                "type": "if_positive"
-            }
-        },
-        "64": {
-            "id": 64,
-            "op": {
-                "cond": 57,
-                "otherwise": 58,
-                "then": 63,
-                "type": "if_positive"
-            }
-        },
-        "65": {
-            "id": 65,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "66": {
-            "id": 66,
-            "op": {
-                "left": 64,
-                "right": 65,
-                "type": "div"
-            }
-        },
-        "67": {
-            "id": 67,
-            "name": "L8_personal_exemptions",
-            "op": {
-                "left": 55,
-                "right": 66,
-                "type": "mul"
-            }
-        },
-        "68": {
-            "id": 68,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "69": {
-            "id": 69,
-            "op": {
-                "left": 44,
-                "right": 67,
-                "type": "sub"
-            }
-        },
-        "7": {
-            "id": 7,
-            "name": "SpousesBothQualify",
-            "op": {
-                "policies": [
-                    {
-                        "absence": "required",
-                        "status": "married_joint"
-                    }
-                ],
-                "type": "fact",
-                "unit": "Bool",
-                "whole_dollars": false
-            }
-        },
-        "70": {
-            "id": 70,
-            "name": "L5_oh_income_tax_base",
-            "op": {
-                "left": 68,
-                "right": 69,
-                "type": "max"
-            }
-        },
-        "71": {
-            "id": 71,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "72": {
-            "id": 72,
-            "op": {
-                "left": 30,
-                "right": 37,
-                "type": "sub"
-            }
-        },
-        "73": {
-            "id": 73,
-            "op": {
-                "left": 71,
-                "right": 72,
-                "type": "max"
-            }
-        },
-        "74": {
-            "id": 74,
-            "name": "TaxableBusiness",
-            "op": {
-                "left": 73,
-                "right": 70,
-                "type": "min"
-            }
-        },
-        "75": {
-            "id": 75,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "76": {
-            "id": 76,
-            "op": {
-                "left": 70,
-                "right": 74,
-                "type": "sub"
-            }
-        },
-        "77": {
-            "id": 77,
-            "name": "L9_oh_taxable_nonbusiness_income",
-            "op": {
-                "left": 75,
-                "right": 76,
-                "type": "max"
-            }
-        },
-        "78": {
-            "id": 78,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
-            }
-        },
-        "79": {
-            "id": 79,
-            "op": {
-                "left": 77,
-                "right": 78,
-                "type": "sub"
-            }
-        },
-        "8": {
-            "id": 8,
-            "name": "PreJointCredits",
-            "op": {
-                "policies": [
-                    {
-                        "absence": "zero",
-                        "status": "single"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_joint"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_separate"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "head_of_household"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "qualifying_widow"
-                    }
-                ],
-                "type": "fact",
-                "unit": "Dollars",
-                "whole_dollars": false
-            }
-        },
-        "80": {
-            "id": 80,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "100",
-                    "n": "36069"
-                }
-            }
-        },
-        "81": {
-            "id": 81,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "82": {
-            "id": 82,
-            "name": "oh_base_tax",
-            "op": {
-                "cond": 79,
-                "otherwise": 81,
-                "then": 80,
-                "type": "if_positive"
-            }
-        },
-        "83": {
-            "id": 83,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
-            }
-        },
-        "84": {
-            "id": 84,
-            "op": {
-                "left": 77,
-                "right": 83,
-                "type": "sub"
-            }
-        },
-        "85": {
-            "id": 85,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "25",
-                    "n": "59858"
-                }
-            }
-        },
-        "86": {
-            "id": 86,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
-            }
-        },
-        "87": {
-            "id": 87,
-            "op": {
-                "left": 77,
-                "right": 86,
-                "type": "sub"
-            }
-        },
-        "88": {
-            "id": 88,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
-            }
-        },
-        "89": {
-            "id": 89,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
-            }
-        },
-        "9": {
-            "id": 9,
-            "name": "L14_lump_sum_retirement_credit",
-            "op": {
-                "policies": [
-                    {
-                        "absence": "zero",
-                        "status": "single"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_joint"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "married_separate"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "head_of_household"
-                    },
-                    {
-                        "absence": "zero",
-                        "status": "qualifying_widow"
-                    }
-                ],
-                "type": "fact",
-                "unit": "Dollars",
-                "whole_dollars": false
-            }
-        },
         "90": {
             "id": 90,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
+                "left": 88,
+                "right": 89,
+                "type": "max"
             }
         },
         "91": {
             "id": 91,
+            "name": "TaxableBusiness",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "26050"
-                }
+                "left": 90,
+                "right": 87,
+                "type": "min"
             }
         },
         "92": {
@@ -2779,29 +4185,25 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "26050"
+                    "n": "0"
                 }
             }
         },
         "93": {
             "id": 93,
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 91,
-                    "married_joint": 89,
-                    "married_separate": 90,
-                    "qualifying_widow": 92,
-                    "single": 88
-                }
+                "left": 87,
+                "right": 91,
+                "type": "sub"
             }
         },
         "94": {
             "id": 94,
+            "name": "L9_oh_taxable_nonbusiness_income",
             "op": {
-                "left": 77,
+                "left": 92,
                 "right": 93,
-                "type": "sub"
+                "type": "max"
             }
         },
         "95": {
@@ -2810,18 +4212,16 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "100000"
+                    "n": "26050"
                 }
             }
         },
         "96": {
             "id": 96,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
+                "left": 94,
+                "right": 95,
+                "type": "sub"
             }
         },
         "97": {
@@ -2829,8 +4229,8 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1",
-                    "n": "100000"
+                    "d": "100",
+                    "n": "36069"
                 }
             }
         },
@@ -2840,35 +4240,35 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "100000"
+                    "n": "0"
                 }
             }
         },
         "99": {
             "id": 99,
+            "name": "oh_base_tax",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
+                "cond": 96,
+                "otherwise": 98,
+                "then": 97,
+                "type": "if_positive"
             }
         }
     },
     "outputs": [
-        24,
-        112,
-        116,
-        181,
-        204,
-        208,
-        211,
-        215,
-        44,
-        70,
-        67,
-        77,
-        236
+        29,
+        129,
+        133,
+        231,
+        261,
+        265,
+        268,
+        272,
+        61,
+        87,
+        84,
+        94,
+        293
     ],
     "tables": {
         "oh_brackets_2024": {

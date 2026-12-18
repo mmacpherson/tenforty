@@ -654,7 +654,9 @@ class TaxReturnInput(BaseModel):
             "Form 140 line 15. The CA graph reads it with "
             "state_facts.CA.taxable_exempt_interest, also required when this "
             "is nonzero, and adds that part on Schedule CA (540) line 2, column "
-            "C. No other "
+            "C. The OH graph reads it with state_facts.OH.taxable_exempt_interest, "
+            "also required when this is nonzero, and adds that part (other "
+            "states' obligations) on the Schedule of Adjustments line 1. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -738,7 +740,10 @@ class TaxReturnInput(BaseModel):
             "state_facts.CA.taxable_other_income, the part California taxes, "
             "when this is nonzero, and subtracts the rest on Schedule CA (540) "
             "(state tax refunds, unemployment, California lottery winnings and "
-            "Social Security are not California income)."
+            "Social Security are not California income). The OH graph requires "
+            "state_facts.OH.taxable_other_income, the part in Ohio AGI, when "
+            "this is nonzero, and deducts the rest on IT 1040 line 2b (state "
+            "and local tax refunds, Social Security and railroad benefits)."
         ),
     )
     itemized_deductions: float = Field(
