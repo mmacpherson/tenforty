@@ -78,6 +78,18 @@ VA_GRAPH_GAP_TAX = {
     ("num_dependents", 2025): 2_529,
 }
 
+# D-400 line 15 for the NC num_dependents gap on the graph, worked by hand from
+# the 2024 and 2025 D-401 instructions (p. 13 Child Deduction Table, p. 14
+# standard deduction chart and line 15 rate). Independent derivation;
+# tenforty-s48h.95, 2026-12-18. Single, wages 60,000, two children for whom a
+# federal child tax credit was allowed: federal AGI 60,000 is in the "Over
+# $50,000 - Up to $60,000" row, $1,000 each, line 10b 2,000; line 11 12,750;
+# line 14 45,250; tax 4.5% = 2,036.25 (2024) / 4.25% = 1,923.125 (2025).
+NC_GRAPH_GAP_TAX = {
+    ("num_dependents", 2024): 2_036,
+    ("num_dependents", 2025): 1_923,
+}
+
 # Independent derivation from the 2024 and 2025 Form 1 instructions (same
 # rules both years): Single, wages 60,000: line 11 2,000 (the cap), line 17
 # 58,000, line 18 4,400, line 19 53,600, line 22 5% = 2,680 (over $24,000, no
@@ -179,6 +191,14 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
             **choice,
         )
         assert result.state_total_tax == VA_GRAPH_GAP_TAX[gap.name, year]
+        return
+    if graph_auto and gap.form_id == "NC_D400" and gap.name not in ITEMIZING_INPUTS:
+        # NC 2024-2025 auto routes to the graph, which computes the line 10b
+        # child deduction instead of refusing num_dependents.
+        result = tenforty.evaluate_return(
+            year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
+        )
+        assert result.state_total_tax == NC_GRAPH_GAP_TAX[gap.name, year]
         return
     if (
         backend == "auto"

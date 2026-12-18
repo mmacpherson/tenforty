@@ -75,6 +75,8 @@ class MS(StateFacts):
 class NC(StateFacts):
     """Facts for NC returns."""
 
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
     itemized_deductions: float | None = None
 
 

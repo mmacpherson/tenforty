@@ -1,0 +1,399 @@
+{
+ "state": "NC",
+ "cases": [
+  {
+   "id": "X1",
+   "year": 2024,
+   "lines": {
+    "line_6": 60000,
+    "line_7": 2000,
+    "line_8": 62000,
+    "line_9": 0,
+    "line_10a": 0,
+    "line_10b": 0,
+    "line_11": 12750,
+    "line_12a": 12750,
+    "line_12b": 49250,
+    "line_14": 49250,
+    "line_15": 2216,
+    "s_line_1": 2000,
+    "s_line_16": 2000,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 0
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 60000",
+    "line_7 = Schedule S line_16 = 2000",
+    "line_8 = line_6 + line_7 = 60000 + 2000 = 62000",
+    "line_9 = Schedule S line_41 = 0",
+    "line_10a = 0; line_10b = 0 x 0 = 0",
+    "line_11 = NC standard deduction = 12750",
+    "line_12a = line_9 + line_10b + line_11 = 0 + 0 + 12750 = 12750",
+    "line_12b = line_8 - line_12a = 62000 - 12750 = 49250",
+    "line_14 = line_12b (full-year resident) = 49250",
+    "line_15 = 49250 x 0.0450 = 2216.25, rounded to nearest whole dollar = 2216"
+   ],
+   "citations": [
+    "2024 D-401 (f135ceb9-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "X1",
+   "year": 2025,
+   "lines": {
+    "line_6": 60000,
+    "line_7": 2000,
+    "line_8": 62000,
+    "line_9": 0,
+    "line_10a": 0,
+    "line_10b": 0,
+    "line_11": 12750,
+    "line_12a": 12750,
+    "line_12b": 49250,
+    "line_14": 49250,
+    "line_15": 2093,
+    "s_line_1": 2000,
+    "s_line_16": 2000,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 0
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 60000",
+    "line_7 = Schedule S line_16 = 2000",
+    "line_8 = line_6 + line_7 = 60000 + 2000 = 62000",
+    "line_9 = Schedule S line_41 = 0",
+    "line_10a = 0; line_10b = 0 x 0 = 0",
+    "line_11 = NC standard deduction = 12750",
+    "line_12a = line_9 + line_10b + line_11 = 0 + 0 + 12750 = 12750",
+    "line_12b = line_8 - line_12a = 62000 - 12750 = 49250",
+    "line_14 = line_12b (full-year resident) = 49250",
+    "line_15 = 49250 x 0.0425 = 2093.125, rounded to nearest whole dollar = 2093"
+   ],
+   "citations": [
+    "2025 D-401 (ceaade92-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "X2",
+   "year": 2024,
+   "lines": {
+    "line_6": 120000,
+    "line_7": 4000,
+    "line_8": 124000,
+    "line_9": 0,
+    "line_10a": 2,
+    "line_10b": 2000,
+    "line_11": 25500,
+    "line_12a": 27500,
+    "line_12b": 96500,
+    "line_14": 96500,
+    "line_15": 4343,
+    "s_line_1": 4000,
+    "s_line_16": 4000,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 0
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 120000",
+    "line_7 = Schedule S line_16 = 4000",
+    "line_8 = line_6 + line_7 = 120000 + 4000 = 124000",
+    "line_9 = Schedule S line_41 = 0",
+    "line_10a = 2; line_10b = 2 x 1000 = 2000",
+    "line_11 = NC standard deduction = 25500",
+    "line_12a = line_9 + line_10b + line_11 = 0 + 2000 + 25500 = 27500",
+    "line_12b = line_8 - line_12a = 124000 - 27500 = 96500",
+    "line_14 = line_12b (full-year resident) = 96500",
+    "line_15 = 96500 x 0.0450 = 4342.5, rounded to nearest whole dollar = 4343"
+   ],
+   "citations": [
+    "2024 D-401 (f135ceb9-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "X2",
+   "year": 2025,
+   "lines": {
+    "line_6": 120000,
+    "line_7": 4000,
+    "line_8": 124000,
+    "line_9": 0,
+    "line_10a": 2,
+    "line_10b": 2000,
+    "line_11": 25500,
+    "line_12a": 27500,
+    "line_12b": 96500,
+    "line_14": 96500,
+    "line_15": 4101,
+    "s_line_1": 4000,
+    "s_line_16": 4000,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 0
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 120000",
+    "line_7 = Schedule S line_16 = 4000",
+    "line_8 = line_6 + line_7 = 120000 + 4000 = 124000",
+    "line_9 = Schedule S line_41 = 0",
+    "line_10a = 2; line_10b = 2 x 1000 = 2000",
+    "line_11 = NC standard deduction = 25500",
+    "line_12a = line_9 + line_10b + line_11 = 0 + 2000 + 25500 = 27500",
+    "line_12b = line_8 - line_12a = 124000 - 27500 = 96500",
+    "line_14 = line_12b (full-year resident) = 96500",
+    "line_15 = 96500 x 0.0425 = 4101.25, rounded to nearest whole dollar = 4101"
+   ],
+   "citations": [
+    "2025 D-401 (ceaade92-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "O1",
+   "year": 2024,
+   "lines": {
+    "line_6": 67000,
+    "line_7": 0,
+    "line_8": 67000,
+    "line_9": 6000,
+    "line_10a": 0,
+    "line_10b": 0,
+    "line_11": 12750,
+    "line_12a": 18750,
+    "line_12b": 48250,
+    "line_14": 48250,
+    "line_15": 2171,
+    "s_line_1": 0,
+    "s_line_16": 0,
+    "s_line_17": 0,
+    "s_line_19": 6000,
+    "s_line_41": 6000
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 67000",
+    "line_7 = Schedule S line_16 = 0",
+    "line_8 = line_6 + line_7 = 67000 + 0 = 67000",
+    "line_9 = Schedule S line_41 = 6000",
+    "line_10a = 0; line_10b = 0 x 0 = 0",
+    "line_11 = NC standard deduction = 12750",
+    "line_12a = line_9 + line_10b + line_11 = 6000 + 0 + 12750 = 18750",
+    "line_12b = line_8 - line_12a = 67000 - 18750 = 48250",
+    "line_14 = line_12b (full-year resident) = 48250",
+    "line_15 = 48250 x 0.0450 = 2171.25, rounded to nearest whole dollar = 2171"
+   ],
+   "citations": [
+    "2024 D-401 (f135ceb9-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "O1",
+   "year": 2025,
+   "lines": {
+    "line_6": 67000,
+    "line_7": 0,
+    "line_8": 67000,
+    "line_9": 6000,
+    "line_10a": 0,
+    "line_10b": 0,
+    "line_11": 12750,
+    "line_12a": 18750,
+    "line_12b": 48250,
+    "line_14": 48250,
+    "line_15": 2051,
+    "s_line_1": 0,
+    "s_line_16": 0,
+    "s_line_17": 0,
+    "s_line_19": 6000,
+    "s_line_41": 6000
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 67000",
+    "line_7 = Schedule S line_16 = 0",
+    "line_8 = line_6 + line_7 = 67000 + 0 = 67000",
+    "line_9 = Schedule S line_41 = 6000",
+    "line_10a = 0; line_10b = 0 x 0 = 0",
+    "line_11 = NC standard deduction = 12750",
+    "line_12a = line_9 + line_10b + line_11 = 6000 + 0 + 12750 = 18750",
+    "line_12b = line_8 - line_12a = 67000 - 18750 = 48250",
+    "line_14 = line_12b (full-year resident) = 48250",
+    "line_15 = 48250 x 0.0425 = 2050.625, rounded to nearest whole dollar = 2051"
+   ],
+   "citations": [
+    "2025 D-401 (ceaade92-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "O2",
+   "year": 2024,
+   "lines": {
+    "line_6": 91500,
+    "line_7": 0,
+    "line_8": 91500,
+    "line_9": 1500,
+    "line_10a": 1,
+    "line_10b": 1500,
+    "line_11": 25500,
+    "line_12a": 28500,
+    "line_12b": 63000,
+    "line_14": 63000,
+    "line_15": 2835,
+    "s_line_1": 0,
+    "s_line_16": 0,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 1500
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 91500",
+    "line_7 = Schedule S line_16 = 0",
+    "line_8 = line_6 + line_7 = 91500 + 0 = 91500",
+    "line_9 = Schedule S line_41 = 1500",
+    "line_10a = 1; line_10b = 1 x 1500 = 1500",
+    "line_11 = NC standard deduction = 25500",
+    "line_12a = line_9 + line_10b + line_11 = 1500 + 1500 + 25500 = 28500",
+    "line_12b = line_8 - line_12a = 91500 - 28500 = 63000",
+    "line_14 = line_12b (full-year resident) = 63000",
+    "line_15 = 63000 x 0.0450 = 2835.0, rounded to nearest whole dollar = 2835"
+   ],
+   "citations": [
+    "2024 D-401 (f135ceb9-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "O2",
+   "year": 2025,
+   "lines": {
+    "line_6": 91500,
+    "line_7": 0,
+    "line_8": 91500,
+    "line_9": 1500,
+    "line_10a": 1,
+    "line_10b": 1500,
+    "line_11": 25500,
+    "line_12a": 28500,
+    "line_12b": 63000,
+    "line_14": 63000,
+    "line_15": 2678,
+    "s_line_1": 0,
+    "s_line_16": 0,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 1500
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 91500",
+    "line_7 = Schedule S line_16 = 0",
+    "line_8 = line_6 + line_7 = 91500 + 0 = 91500",
+    "line_9 = Schedule S line_41 = 1500",
+    "line_10a = 1; line_10b = 1 x 1500 = 1500",
+    "line_11 = NC standard deduction = 25500",
+    "line_12a = line_9 + line_10b + line_11 = 1500 + 1500 + 25500 = 28500",
+    "line_12b = line_8 - line_12a = 91500 - 28500 = 63000",
+    "line_14 = line_12b (full-year resident) = 63000",
+    "line_15 = 63000 x 0.0425 = 2677.5, rounded to nearest whole dollar = 2678"
+   ],
+   "citations": [
+    "2025 D-401 (ceaade92-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "O3",
+   "year": 2024,
+   "lines": {
+    "line_6": 43000,
+    "line_7": 0,
+    "line_8": 43000,
+    "line_9": 0,
+    "line_10a": 1,
+    "line_10b": 2500,
+    "line_11": 19125,
+    "line_12a": 21625,
+    "line_12b": 21375,
+    "line_14": 21375,
+    "line_15": 962,
+    "s_line_1": 0,
+    "s_line_16": 0,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 0
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 43000",
+    "line_7 = Schedule S line_16 = 0",
+    "line_8 = line_6 + line_7 = 43000 + 0 = 43000",
+    "line_9 = Schedule S line_41 = 0",
+    "line_10a = 1; line_10b = 1 x 2500 = 2500",
+    "line_11 = NC standard deduction = 19125",
+    "line_12a = line_9 + line_10b + line_11 = 0 + 2500 + 19125 = 21625",
+    "line_12b = line_8 - line_12a = 43000 - 21625 = 21375",
+    "line_14 = line_12b (full-year resident) = 21375",
+    "line_15 = 21375 x 0.0450 = 961.875, rounded to nearest whole dollar = 962"
+   ],
+   "citations": [
+    "2024 D-401 (f135ceb9-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "O3",
+   "year": 2025,
+   "lines": {
+    "line_6": 43000,
+    "line_7": 0,
+    "line_8": 43000,
+    "line_9": 0,
+    "line_10a": 1,
+    "line_10b": 2500,
+    "line_11": 19125,
+    "line_12a": 21625,
+    "line_12b": 21375,
+    "line_14": 21375,
+    "line_15": 908,
+    "s_line_1": 0,
+    "s_line_16": 0,
+    "s_line_17": 0,
+    "s_line_19": 0,
+    "s_line_41": 0
+   },
+   "arithmetic": [
+    "line_6 = federal AGI = 43000",
+    "line_7 = Schedule S line_16 = 0",
+    "line_8 = line_6 + line_7 = 43000 + 0 = 43000",
+    "line_9 = Schedule S line_41 = 0",
+    "line_10a = 1; line_10b = 1 x 2500 = 2500",
+    "line_11 = NC standard deduction = 19125",
+    "line_12a = line_9 + line_10b + line_11 = 0 + 2500 + 19125 = 21625",
+    "line_12b = line_8 - line_12a = 43000 - 21625 = 21375",
+    "line_14 = line_12b (full-year resident) = 21375",
+    "line_15 = 21375 x 0.0425 = 908.4375000000001, rounded to nearest whole dollar = 908"
+   ],
+   "citations": [
+    "2025 D-401 (ceaade92-open.pdf) p.13-14 (Lines 6-15, Standard Deduction Chart, Child Deduction Table), p.4 (rounding rule), p.17-18, p.20 (Schedule S)"
+   ],
+   "alternates": [],
+   "expressible": true
+  }
+ ],
+ "uncertainties": [
+  "The 2024 and 2025 D-401 instructions do not print or quote the arithmetic labels of Form D-400 Lines 8, 12a, or 12b; the instructions only state that Line 14 = Line 12b for full-year residents and that Line 9 = Schedule S Line 41 total deductions. We therefore derived line_8 = line_6 + line_7 and line_12a = line_9 + line_10b + line_11 as the only reading consistent with the instructions' statement that Line 14 (equal to Line 12b) equals federal AGI increased by Schedule S additions and reduced by the Schedule S deductions, the child deduction (Line 10b), and the N.C. standard deduction (Line 11).",
+  "No document states any limitation (e.g., federal itemizers-only/tax-benefit limitation) on Schedule S, Part B, Line 17 (state or local income tax refund); the quoted instruction is unconditional, so the full refund amount was deducted."
+ ]
+}
