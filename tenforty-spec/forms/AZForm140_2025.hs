@@ -9,6 +9,14 @@ import FormRefs
 import TablesAZ2025
 import TenForty
 
+taxableExemptInterestDescription :: Text
+taxableExemptInterestDescription =
+  "The part of tax_exempt_interest (federal Form 1040 line 2a) that Arizona taxes: interest from municipal bonds of states and their subdivisions other than Arizona, less any expenses to carry them that were not deductible federally (Form 140 instructions, Line 15 - Non-Arizona Municipal Interest). Interest from Arizona municipal bonds stays exempt. Added to Form 140 line 15. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest."
+
+taxableOtherIncomeDescription :: Text
+taxableOtherIncomeDescription =
+  "The part of schedule_1_income (federal Schedule 1 other income) that Arizona taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Arizona starts from federal adjusted gross income, so other income stays taxed unless Form 140 subtracts it: U.S. Social Security and railroad retirement benefits included federally (line 30) and the items on the Other Subtractions schedule (line 36). The rest of a positive schedule_1_income is subtracted. Form 140 has no subtraction for state income tax refunds, so a refund included federally is part of this amount. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds."
+
 azForm140_2025 :: Either FormError Form
 azForm140_2025 = form "az_140" 2025 $ do
   -- Every entry is a whole dollar, 50 cents rounding up (instructions, "Tips
@@ -31,6 +39,13 @@ azForm140_2025 = form "az_140" 2025 $ do
 
   -- Lines 15-18: Additions to federal adjusted gross income
   l15 <- roundE <$> rawFact DollarsUnit "L15" "addition_interest" "Interest income from non-Arizona state/local bonds"
+  -- Line 15 adds back interest from other states' municipal bonds that the
+  -- federal return excludes; Arizona bonds stay exempt (instructions, Line 15).
+  exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
+  taxableExempt <- stateFact DollarsUnit "L15TaxableExempt" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf"
+  exemptRounded <- interior "TaxExemptInterestRounded" "tax_exempt_interest_rounded" (roundE exemptInterest)
+  taxableExemptRounded <- interior "L15TaxableExemptRounded" "taxable_exempt_interest_rounded" (roundE taxableExempt)
+  l15Total <- interior "L15Total" "non_arizona_municipal_interest" (l15 .+. smallerOf taxableExemptRounded exemptRounded)
   l16 <- roundE <$> rawFact DollarsUnit "L16" "addition_depreciation" "Depreciation adjustment"
   l17 <- roundE <$> rawFact DollarsUnit "L17" "addition_other_1" "Other additions from Form 140-ADD line 38"
   l18 <- roundE <$> rawFact DollarsUnit "L18" "addition_other_2" "Other additions from Form 140-ADD line 39"
@@ -38,7 +53,7 @@ azForm140_2025 = form "az_140" 2025 $ do
   -- Line 19: Subtotal (Modified AGI plus additions)
   l19 <-
     interior "L19" "subtotal_with_additions" $
-      sumOf [l14, l15, l16, l17, l18]
+      sumOf [l14, l15Total, l16, l17, l18]
 
   -- Lines 24-34c: Subtractions from income
   -- (Simplified - key common subtractions)
@@ -57,6 +72,17 @@ azForm140_2025 = form "az_140" 2025 $ do
   l33 <- roundE <$> rawFact DollarsUnit "L33" "sub_adoption" "Adoption fees"
   l34 <- roundE <$> rawFact DollarsUnit "L34" "sub_other" "Other subtractions"
 
+  -- Federal Schedule 1 other income stays in Arizona income except what Arizona
+  -- subtracts: Social Security and railroad retirement benefits (line 30) and
+  -- the Other Subtractions schedule (line 36). Form 140 has no subtraction for
+  -- state income tax refunds.
+  otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
+  taxableOther <- stateFact DollarsUnit "TaxableOtherIncome" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf"
+  otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)
+  otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
+  taxableOtherRounded <- interior "TaxableOtherIncomeRounded" "taxable_other_income_rounded" (roundE taxableOther)
+  otherExempt <- interior "Schedule1IncomeExempt" "schedule_1_income_exempt" (otherPositive `subtractNotBelowZero` taxableOtherRounded)
+
   -- Line 36, item V: the Middle Class Tax Cuts Package deductions, the federal
   -- Schedule 1-A tips, overtime, car loan interest and senior amounts
   -- (https://azdor.gov/forms/individual/middle-class-tax-cuts-package-mctcp-worksheet).
@@ -66,7 +92,7 @@ azForm140_2025 = form "az_140" 2025 $ do
   -- Line 35: Total subtractions
   l35 <-
     interior "L35" "total_subtractions" $
-      sumOf [l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, mctcp]
+      sumOf [l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, otherExempt, mctcp]
 
   -- Line 36: Arizona gross income (Line 19 minus Line 35)
   l36 <-
@@ -187,6 +213,12 @@ azForm140_2025 = form "az_140" 2025 $ do
 
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (NonnegativePublicAmount "post_2011_long_term_capital_gains")
+  declare (NonnegativePublicAmount "taxable_exempt_interest")
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False "Nonzero tax_exempt_interest requires the part Arizona taxes (interest from other states' municipal bonds, Form 140 line 15), which the federal amount does not identify.")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False "Nonzero schedule_1_income requires the part Arizona taxes: Social Security and railroad retirement benefits are subtracted (Form 140 line 30), which the federal aggregate does not identify.")
+  requireThat (Require "az_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L15TaxableExemptRounded") (IntegerLine "TaxExemptInterestRounded")] "state_facts.AZ.taxable_exempt_interest cannot exceed tax_exempt_interest.")
+  requireThat (Require "az_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableOtherIncomeRounded") (IntegerLine "Schedule1IncomePositive")] "state_facts.AZ.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
   declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "Nonzero federal itemized expenses require the separately prepared state amount.")
   publicOutput "state_adjusted_gross_income" "L42"
   publicOutput "state_taxable_income" "L45"
