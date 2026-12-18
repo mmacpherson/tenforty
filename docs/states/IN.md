@@ -223,7 +223,7 @@ both years. Use the county where the primary filer lived on January 1.
 | 80 | Tipton | 2.6% | 2.6% |
 | 81 | Union | 2% | 2% |
 | 82 | Vanderburgh | 1.25% | 1.25% |
-| 83 | Vermilion | 1.5% | 1.5% |
+| 83 | Vermillion | 1.5% | 1.5% |
 | 84 | Vigo | 2% | 2% |
 | 85 | Wabash | 2.9% | 2.9% |
 | 86 | Warren | 2.12% | 2.12% |
