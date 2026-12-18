@@ -1,0 +1,102 @@
+{
+  "state": "CA",
+  "cases": [
+    {
+      "id": "C1",
+      "year": 2025,
+      "lines": {
+        "federal_agi": 86500,
+        "schedule_ca_line_27_column_b": 6500,
+        "schedule_ca_line_27_column_c": 6000,
+        "line_13": 86500,
+        "line_14": 6500,
+        "line_15": 80000,
+        "line_16": 6000,
+        "line_17": 86000,
+        "line_18": 5706,
+        "line_19": 80294,
+        "line_31": 3907,
+        "line_32": 153,
+        "line_33": 3754,
+        "line_35": 3754,
+        "line_48": 3754,
+        "line_62": 0,
+        "line_64": 3754
+      },
+      "arithmetic": [
+        "federal AGI (1040 line 11b) = wages 80,000 + taxable interest 1,500 (Treasury notes) + Schedule 1 line 7 unemployment 2,000 + Schedule 1 line 8b CA lottery 3,000 = 86,500; Oregon bond tax-exempt interest 1,000 and 529->Roth rollover 5,000 are excluded federally so not in AGI",
+        "Schedule CA Part I: line 1a col A 80,000; line 2 col A 1,500, col B 1,500 (U.S. Treasury note interest subtracted), col C 1,000 (Oregon state bond interest added); Sec B line 7 col A 2,000, col B 2,000 (unemployment excluded); Sec B line 8b col A 3,000, col B 3,000 (CA lottery winnings excluded); Sec B line 8z col C 5,000 (529-to-Roth rollover includible in CA, excluded federally); line 26 all zero",
+        "Schedule CA line 27 col B = 1,500+2,000+3,000 = 6,500; col C = 1,000+5,000 = 6,000; (col A total 86,500 = line 10 minus line 26 = federal AGI)",
+        "Form 540 line 13 = 86,500; line 14 = 6,500; line 15 = 86,500-6,500 = 80,000; line 16 = 6,000; line 17 = 80,000+6,000 = 86,000",
+        "line 18 = CA standard deduction Single 5,706 (standard deduction used, not itemizing) ; line 19 = 86,000-5,706 = 80,294",
+        "line 31: taxable income 80,294 <= 100,000 so Tax Table; row 'At least 80,251 / But not over 80,350', filing status 1 (Single) = 3,907; line 32 = exemption credit = line 11 = line 7: 1 x $153 = 153 (AGI 86,500 not more than 252,203, credits not limited); line 33 = 3,907-153 = 3,754; line 35 = 3,754 + line 34 (blank, 0) = 3,754; line 48 = 3,754 - line 47 (0) = 3,754; line 62 = 0 (Behavioral Health Services Tax applies only to income over $1,000,000); line 64 = 3,754 + 61 (0) + 62 (0) + 63 (0) = 3,754",
+        "rounding: all Form 540 entries whole dollars; line 31 taken directly from the whole-dollar Tax Table row, no rounding needed"
+      ],
+      "citations": [
+        "Form 540 2025 (3be81dcc-2025-540.pdf), Side 1: line 13 'Enter federal adjusted gross income (AGI) from federal Form 1040 or 1040-SR, line 11b'; line 18 Single standard deduction $5,706; line 7 'X $153'; 'Whole dollars only'",
+        "f1040--2025 (3d31c226-f1040--2025.pdf): line 11b 'Amount from line 11a (adjusted gross income)'",
+        "2025 booklet (b48ee24b-2025-540-booklet.pdf), Schedule CA instructions: 'Line 7 \u2013 Unemployment Compensation: California excludes unemployment compensation from taxable income. Enter on line 7, column B the amount of unemployment compensation shown in column A.'",
+        "2025 booklet, Schedule CA instructions, Line 8b: 'California lottery winnings \u2013 California excludes California lottery winnings from taxable income. Enter in column B the amount of California lottery winnings included in the federal amount on line 8b, column A.'",
+        "2025 booklet, Schedule CA instructions, Line 8z (Special rules for certain distributions from qualified IRC Section 529 tuition plans): 'California law does not conform to this federal provision. Rollover distribution from an IRC Section 529 plan to a Roth IRA is includible in California taxable income. For California purposes, enter the rollover distribution amount from an IRC Section 529 plan to a Roth IRA that was excluded from income for federal purposes on line 8z, column C.'",
+        "2025 booklet, Schedule CA instructions, Line 2 \u2013 Taxable Interest: 'Enter in column B the interest you received from: ... U.S. Treasury bills, notes, and bonds...' and 'Enter in column C the interest you identified as tax-exempt interest on your federal Form 1040 or 1040-SR, line 2a, and which you received from: ... Non-California state bonds.'",
+        "Schedule CA (540) 2025 (0927485b-2025-540-ca.pdf): line 10 total instruction and line 27 'Total. Subtract line 26 from line 10 in columns A, B, and C.'",
+        "2025 booklet, Form 540 instructions: 'Tax Table \u2013 If your taxable income on line 19 is $100,000 or less, use the tax table...'",
+        "2025 Tax Table (0414ffb0-2025-540-taxtable.pdf), row '80,251 | 80,350 | 3,907 (Single) | 1,940 (2 or 5) | 2,191 (HOH)'",
+        "2025 booklet, Line 32 \u2013 Exemption Credits: 'If your federal AGI on line 13 is more than the amount shown below for your filing status, your credits will be limited. ... Single ... $252,203 ... No Follow the instructions on Form 540, line 32.'",
+        "2025 booklet, Form 540 instructions line 62 (Behavioral Health Services Tax): limited-income basis; C1 income below threshold, so 0"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "C2",
+      "year": 2024,
+      "lines": {
+        "federal_agi": 142900,
+        "schedule_ca_line_27_column_b": 2900,
+        "schedule_ca_line_27_column_c": 4000,
+        "line_13": 142900,
+        "line_14": 2900,
+        "line_15": 140000,
+        "line_16": 4000,
+        "line_17": 144000,
+        "line_18": 11080,
+        "line_19": 132920,
+        "line_31": 5554,
+        "line_32": 1220,
+        "line_33": 4334,
+        "line_35": 4334,
+        "line_48": 4334,
+        "line_62": 0,
+        "line_64": 4334
+      },
+      "arithmetic": [
+        "federal AGI (1040 line 11) = wages (box 1) 140,000 + Schedule 1 line 1 CA refund 900 (taxable federally) + Schedule 1 line 2b U.S. savings bond interest 2,000 = 142,900; employer HSA 4,000 (W-2 box 12 code W) excluded federally; W-2 box 16 CA wages 144,000 (Form 540 line 12)",
+        "Schedule CA Part I: line 1a col A 140,000; line 1h col C 4,000 (employer HSA contribution per instruction); Sec A line 2 col A 2,000, col B 2,000 (U.S. savings bond interest subtracted); Sec B line 1 col A 900, col B 900 (CA does not tax the state income tax refund); line 26 all zero",
+        "Schedule CA line 27 col B = 2,000+900 = 2,900; col C = 4,000; (col A total 140,000+2,000+900 = 142,900 = federal AGI)",
+        "Form 540 line 13 = 142,900; line 14 = 2,900; line 15 = 142,900-2,900 = 140,000; line 16 = 4,000; line 17 = 140,000+4,000 = 144,000 (equals W-2 box 16)",
+        "line 18 = CA standard deduction MFJ 11,080; line 19 = 144,000-11,080 = 132,920",
+        "line 31: taxable income 132,920 > 100,000 so Tax Rate Schedule Y (2024): row 'over 111,732 / but not over 141,212: 3,859.04 + 8.00% of the amount over 111,732'; 3,859.04 + 0.08 x (132,920-111,732 = 13,188) = 3,859.04 + 1,695.04 = 5,554.08, rounded to whole dollars = 5,554",
+        "line 32 = line 11 = line 7: 2 x $149 = 298, plus line 10: 2 dependents x $461 = 922; total 1,220 (AGI 142,900 not more than 244,857, credits not limited, no AGI Limitation Worksheet); line 33 = 5,554-1,220 = 4,334; line 35 = 4,334 + line 34 (blank, 0) = 4,334; line 48 = 4,334 - line 47 (0) = 4,334; line 62 = 0 (Mental Health Services Tax only if taxable income more than $1,000,000); line 64 = 4,334 + 61 (0) + 62 (0) + 63 (0) = 4,334",
+        "rounding: rate-schedule Step 4 rounds the two-decimal result ($5,554.08) to whole dollars for line 31 ($5,554), matching the schedule's own worked example; all other entries whole dollars"
+      ],
+      "citations": [
+        "Form 540 2024 (7729c31d-2024-540.pdf), Side 1: line 13 'Enter federal adjusted gross income from federal Form 1040 or 1040-SR, line 11'; line 18 'Married/RDP filing jointly ... $11,080'; line 7 'X $149'; line 10 'X $461'; line 12 'State wages from your federal Form(s) W-2, box 16'; 'Whole dollars only'",
+        "f1040--2024 (0a7a5435-f1040--2024.pdf): line 11 'Subtract line 10 from line 9. This is your adjusted gross income'",
+        "2024 booklet (44637271-2024-540-booklet.pdf), Schedule CA instructions, Section A \u2013 Line 1h: 'Employer health savings account (HSA) contribution \u2013 Enter the amount of any employer HSA contribution from federal Form W-2, Wage and Tax Statement, box 12, code W on line 1h, column C.'",
+        "2024 booklet, Schedule CA instructions, Line 2 \u2013 Taxable Interest: 'Enter in column B the interest you received from: \u2022 U.S. savings bonds (except for interest from series EE U.S. savings bonds issued after 1989 that qualified for the Education Savings Bond Program exclusion).'",
+        "2024 booklet, Schedule CA instructions, Section B, Line 1: 'California does not tax the state income tax refund. Enter in column B the amount of state tax refund entered in column A.'",
+        "Schedule CA (540) 2024 (e6efd18c-2024-540-ca.pdf): line 27 'Total. Subtract line 26 from line 10 in columns A, B, and C.'",
+        "2024 Tax Rate Schedules (80d4cb7e-2024-540-tax-rate-schedules.pdf), Schedule Y: '111,732 | 141,212 | 3,859.04 + 8.00% | of the amount over 111,732'; worked example: 'They round the amount from Step 3 to two decimals ... after rounding ... enter $4,768 on Form 540, line 31'",
+        "2024 booklet, Form 540 instructions: taxable income over $100,000 -> use Tax Rate Schedules on page 75",
+        "2024 booklet, Line 32 exemption credits: threshold Single $244,857 / MFJ $489,719; 'No Follow the instructions on Form 540, line 32'",
+        "2024 booklet, Line 62 \u2013 Mental Health Services Tax: 'If your taxable income is more than $1,000,000, compute the Mental Health Services Tax' \u2014 not applicable, 0"
+      ],
+      "alternates": [],
+      "expressible": true
+    }
+  ],
+  "uncertainties": [
+    "C1 (2025): The Schedule CA (2025) line 8z instructions send 529-to-Roth rollover amounts to line 8z column C and separately reference form FTB 3805P for the additional tax on such distributions, which would be reported on Form 540 line 63. The scenario stipulates 'no line 34 or line 63 amounts', and no plan/earnings data (e.g., basis vs. earnings in the $5,000) is provided, so the full 5,000 is added in Schedule CA line 8z column C while line 63 is reported as 0 per the scenario premise; the supplied documents do not confirm whether FTB 3805P would in fact be required. This does not affect any reported line: line 63 is a payment-adjacent 'Other taxes' line added at line 64 and the scenario fixes it at zero."
+  ]
+}

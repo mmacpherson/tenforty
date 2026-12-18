@@ -13,7 +13,12 @@ from tenforty.backends import OTSBackend, get_backend
 
 from .fixtures.helpers import out_of_scope_ots_state
 
-pytestmark = pytest.mark.requires_graph
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = [
+    pytest.mark.requires_graph,
+    pytest.mark.usefixtures("held_out_ots_witness"),
+]
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -71,7 +76,6 @@ def _request(entry, args):
         (2023, None),
         (2025, out_of_scope_ots_state(2025)[0]),
         (2025, "CO"),
-        (2025, "MI"),
     ],
 )
 def test_graph_only_default_refusal_matches_auto(

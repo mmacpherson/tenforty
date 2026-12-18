@@ -250,3 +250,127 @@ CASES += [
 UNPINNED: list[UnpinnedCase] = []
 
 DEFECTS: dict[str, dict[str, GraphDefect]] = {}
+
+# docs/validation/derivations/ca-2024-2025-state-facts.md: the Schedule CA
+# (540) entries from taxable_other_income, taxable_exempt_interest and
+# state_wages.
+STATE_FACTS = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-state-facts.md",
+    "Open-weight DeepSeek V4.1 Flash (primary) and GLM-5.3 Flash, run cold "
+    "2026-12-18 UTC on FTB and IRS documents only, no repository access or "
+    "software output; GLM's three arithmetic or placement slips settled by hand",
+)
+
+
+def _facts_case(year, label, status, outcome, facts, **inputs):
+    return case(
+        "CA",
+        year,
+        label,
+        status,
+        outcome,
+        own_evidence=STATE_FACTS,
+        state_facts=facts,
+        **inputs,
+    )
+
+
+CASES += [
+    _facts_case(
+        2024,
+        "F1",
+        "S",
+        (54_460, 1_699),
+        {"taxable_other_income": 0},
+        w2_income=60_000,
+        schedule_1_income=3_000,
+    ),
+    _facts_case(
+        2025,
+        "F2",
+        "MFJ",
+        (109_388, 3_327),
+        {"taxable_other_income": 800},
+        w2_income=120_000,
+        schedule_1_income=2_000,
+    ),
+    _facts_case(
+        2024,
+        "F3",
+        "S",
+        (65_960, 2_591),
+        {"taxable_exempt_interest": 1_500},
+        w2_income=70_000,
+        tax_exempt_interest=2_000,
+    ),
+    _facts_case(
+        2025,
+        "F4",
+        "HoH",
+        (46_588, 82),
+        {"state_wages": 58_000},
+        w2_income=55_000,
+        num_dependents=1,
+    ),
+    _facts_case(
+        2024,
+        "F5",
+        "MFS",
+        (44_460, 1_099),
+        {"taxable_other_income": 0, "taxable_exempt_interest": 0},
+        w2_income=50_000,
+        schedule_1_income=2_000,
+        tax_exempt_interest=1_000,
+    ),
+]
+
+# docs/validation/derivations/ca-2024-2025-schedule-ca-combined.md: the line 27
+# totals less what tenforty enters from its own inputs, as income_subtractions
+# and income_additions, beside the facts that make those entries.
+SCHEDULE_CA_COMBINED = TaxEvidence(
+    EvidenceKind.INDEPENDENT,
+    "docs/validation/derivations/ca-2024-2025-schedule-ca-combined.md",
+    "Open-weight DeepSeek V4.1 Flash (primary) and GLM-5.3 Flash, run cold "
+    "2026-12-18 on FTB and IRS documents only, no repository access or "
+    "software output; the two agree on every figure",
+)
+
+CASES += [
+    case(
+        "CA",
+        2025,
+        "C1",
+        "S",
+        (80_294, 3_754),
+        own_evidence=SCHEDULE_CA_COMBINED,
+        state_facts={
+            "taxable_other_income": 0,
+            "taxable_exempt_interest": 1_000,
+            "income_subtractions": 1_500,
+            "income_additions": 5_000,
+        },
+        w2_income=80_000,
+        schedule_1_income=5_000,
+        taxable_interest=1_500,
+        tax_exempt_interest=1_000,
+    ),
+    case(
+        "CA",
+        2024,
+        "C2",
+        "MFJ",
+        (132_920, 4_334),
+        own_evidence=SCHEDULE_CA_COMBINED,
+        state_facts={
+            "taxable_other_income": 0,
+            "state_wages": 144_000,
+            "income_subtractions": 2_000,
+            "income_additions": 0,
+        },
+        w2_income=140_000,
+        schedule_1_income=900,
+        taxable_interest=2_000,
+        num_dependents=2,
+    ),
+]

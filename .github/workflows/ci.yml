@@ -69,6 +69,7 @@ jobs:
       tier: ${{ steps.choose.outputs.tier }}
       validate: ${{ steps.choose.outputs.validate }}
       wheel-install: ${{ steps.choose.outputs.wheel-install }}
+      build-wheels: ${{ steps.choose.outputs.build-wheels }}
       macos: ${{ steps.choose.outputs.macos }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -158,10 +159,29 @@ jobs:
         wheel_install=$(jq -c '[.[] | {os: ., "venv-python": (if . == "windows-latest" then ".venv/Scripts/python.exe" else ".venv/bin/python" end),
           backends: (if . == "windows-latest" then "graph" else "ots graph" end),
           "pytest-args": (if . == "windows-latest" then "--graph-only" else "" end)}]' <<<"$wheel_os")
+        # The release wheels, built only by the full tier. Each runner builds
+        # its native architecture: ubuntu-latest x86_64, ubuntu-24.04-arm
+        # aarch64, macos-latest arm64, macos-15-intel x86_64, windows-latest
+        # AMD64. Linux builds one Python at a time in containers, and Windows
+        # builds the Rust extension once per Python, so each of their versions
+        # gets its own job; each macOS runner stays one job, since few macOS
+        # runners run at once. Windows wheels are graph-only (setup.py never
+        # builds OTS there; see docs/windows-build-research.md).
+        # rustc's minimum macOS target is 10.12 on x86_64 and 11.0 on arm64;
+        # cibuildwheel defaults x86_64 to 10.9, which delocate then rejects.
+        build_wheels=$(jq -nc --arg macos "$macos" '
+          ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*", "cp315-*"] as $builds
+          | [("ubuntu-latest", "ubuntu-24.04-arm", "windows-latest") as $os
+             | $builds[] | {os: $os, build: .}]
+          + if $macos == "true" then
+              [{os: "macos-latest", build: ($builds | join(" ")), macos_target: "11.0"},
+               {os: "macos-15-intel", build: ($builds | join(" ")), macos_target: "10.12"}]
+            else [] end')
         {
           echo "tier=$tier"
           echo "validate=$(jq -c . <<<"$validate")"
           echo "wheel-install=$wheel_install"
+          echo "build-wheels=$build_wheels"
           echo "macos=$macos"
         } >> "$GITHUB_OUTPUT"
 
@@ -558,42 +578,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # The macOS rows run only where scope allows macOS (not on a push to
-        # main); 'none' matches no row.
-        exclude:
-        - os: ${{ needs.scope.outputs.macos == 'false' && 'macos-latest' || 'none' }}
-        - os: ${{ needs.scope.outputs.macos == 'false' && 'macos-15-intel' || 'none' }}
-        # Each runner builds its native architecture: ubuntu-latest x86_64,
-        # ubuntu-24.04-arm aarch64, macos-latest arm64, macos-15-intel x86_64,
-        # windows-latest AMD64. Linux builds one Python at a time in
-        # containers, and Windows builds the Rust extension once per Python,
-        # so each of their versions gets its own job; each macOS runner stays
-        # one job, since few macOS runners run at once. Windows wheels are
-        # graph-only (setup.py never builds OTS there; see
-        # docs/windows-build-research.md).
-        include:
-        - {os: ubuntu-latest, build: cp310-*}
-        - {os: ubuntu-latest, build: cp311-*}
-        - {os: ubuntu-latest, build: cp312-*}
-        - {os: ubuntu-latest, build: cp313-*}
-        - {os: ubuntu-latest, build: cp314-*}
-        - {os: ubuntu-latest, build: cp315-*}
-        - {os: ubuntu-24.04-arm, build: cp310-*}
-        - {os: ubuntu-24.04-arm, build: cp311-*}
-        - {os: ubuntu-24.04-arm, build: cp312-*}
-        - {os: ubuntu-24.04-arm, build: cp313-*}
-        - {os: ubuntu-24.04-arm, build: cp314-*}
-        - {os: ubuntu-24.04-arm, build: cp315-*}
-        # rustc's minimum macOS target is 10.12 on x86_64 and 11.0 on arm64;
-        # cibuildwheel defaults x86_64 to 10.9, which delocate then rejects.
-        - {os: macos-latest, build: cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*, macos_target: '11.0'}
-        - {os: macos-15-intel, build: cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*, macos_target: '10.12'}
-        - {os: windows-latest, build: cp310-*}
-        - {os: windows-latest, build: cp311-*}
-        - {os: windows-latest, build: cp312-*}
-        - {os: windows-latest, build: cp313-*}
-        - {os: windows-latest, build: cp314-*}
-        - {os: windows-latest, build: cp315-*}
+        include: ${{ fromJSON(needs.scope.outputs.build-wheels) }}
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

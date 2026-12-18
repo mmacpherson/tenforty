@@ -265,11 +265,16 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.AZ: StateGraphConfig(
-        # AZ Form 140 imports federal AGI and applies state-specific adjustments.
-        # Exemptions are accepted as total dollar inputs (num_dependents cannot map
-        # to dollar amounts due to natural_to_node limitation).
+        # Form 140 imports federal AGI (and, for 2025, Schedule 1-A). The spec
+        # computes the age exemption, the dependent tax credit (box 10a is the
+        # CTC qualifying-child count) and the family income tax credit.
+        # Itemized deductions and the post-2011 long-term gain are prepared
+        # state facts. The blind and other exemptions have no natural input.
         natural_to_node={
-            "itemized_deductions": "az_140_L43_itemized",
+            "num_dependents": "az_140_Dependents",
+            "schedule_8812_qualifying_children": "az_140_Under17",
+            "filer_65_or_older": "az_140_Filer65",
+            "spouse_65_or_older": "az_140_Spouse65",
         },
         outputs={
             "state_adjusted_gross_income": "L42_az_agi",
@@ -426,19 +431,22 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
     ),
     OTSState.IN: StateGraphConfig(
         # IN IT-40 imports federal AGI and applies add-backs/deductions.
-        # The spec derives the Schedule 3 line 1 base: $2,000 MFJ, $1,000 for
-        # every other status. dependent_exemptions is TOTAL Schedule 3 line 7
-        # dollars including that base, not a count or additional dollars; the
-        # spec takes max(base, explicit total). num_dependents stays unmapped:
-        # Indiana's $1,000 per dependent and $1,500 (or first-year $3,000) per
-        # qualifying child are distinct tests one count cannot express
-        # (tenforty-avr.1), so callers supply those dollars in the total.
+        # The spec derives Schedule 3: the status base ($2,000 MFJ, $1,000
+        # otherwise), the age-65 amounts (spouse only on a joint return),
+        # $1,000 per num_dependents and $1,500 per child in the two state
+        # facts. dependent_exemptions is instead the TOTAL line 7 dollars, base
+        # included; supplying both sources is refused. The computed amounts omit
+        # the blind and adopted-child exemptions: a filer with either passes the
+        # full line 7 total as dependent_exemptions instead of num_dependents.
         # IT-40 line 7, Indiana adjusted gross income, is also the income the
-        # flat state rate applies to (line 8 = line 7 x 3.05% in 2024): Indiana
-        # has no separate taxable-income line. state_total_tax is line 8, the
-        # state AGI tax only; line 9 county tax (Schedule CT-40) is excluded.
+        # flat state rate applies to: Indiana has no separate taxable-income
+        # line. state_total_tax is line 8, the state AGI tax only; line 9
+        # county tax (Schedule CT-40) is excluded.
         natural_to_node={
             "dependent_exemptions": "in_it40_L6_exemption_amount",
+            "num_dependents": "in_it40_Dependents",
+            "filer_65_or_older": "in_it40_Filer65",
+            "spouse_65_or_older": "in_it40_Spouse65",
         },
         outputs={
             "state_adjusted_gross_income": "L7_in_agi",
@@ -521,20 +529,29 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # not federal AGI, and routes interest, dividends and capital gains
         # through Schedules B and D: 5% on interest/dividends and long-term
         # gains, 8.5% on short-term gains, 12% on collectibles (raw input only),
-        # plus a 4% surtax over $1,053,750 (2024) / $1,083,150 (2025). Line 11,
+        # plus a 4% surtax over $1,053,750 (2024) / $1,083,150 (2025). Line 22
+        # uses the $50-row tax table up to $24,000 of line 21. Line 11,
         # Social Security/Medicare/SE tax paid capped at $2,000 per person, is
         # derived; w2_income is a household aggregate, so a joint return takes
-        # the one-earner reading: for two earners at most the marginal rate on
-        # $2,000 high, $100 at 5% or $180 once the 4% surtax applies.
-        # Exemptions are filing-status based (Single: $4,400, MFJ: $8,800,
-        # HoH: $6,800); other exemptions are accepted as total input
-        # (num_dependents cannot map to dollar amounts). State AGI is line 10,
-        # the figure OTS reports for MA_1.
-        natural_to_node={},
+        # the reported one-earner convention. Line 2 counts $1,000 per
+        # dependent (num_dependents) and $700 per age-65 box (the spouse box on
+        # a joint return only); line 2e is federal Schedule A line 4 when Form
+        # 1040 itemizes. No Tax Status (line 27) uses the full AGI worksheet,
+        # Schedule B line 35 and Schedule D line 19 included. The form's
+        # declarations take precedence over this entry: they bind the facts
+        # (tax_exempt_interest with its required taxable part, state wages,
+        # rent, charity, schedule_1_income with its required taxable part),
+        # refuse Widow(er), and name the public outputs, state_total_tax being
+        # line 28 less the line 29 Limited Income Credit. State AGI is
+        # Massachusetts AGI, line 7 of the line 27 worksheet.
+        natural_to_node={
+            "num_dependents": "ma_1_Dependents",
+            "filer_65_or_older": "ma_1_Filer65",
+            "spouse_65_or_older": "ma_1_Spouse65",
+        },
         outputs={
-            "state_adjusted_gross_income": "L10_ma_total_income",
+            "state_adjusted_gross_income": "L27_ws7",
             "state_taxable_income": "L19_ma_taxable_income",
-            "state_total_tax": "L28_ma_total_tax",
         },
     ),
     OTSState.MD: StateGraphConfig(
@@ -576,11 +593,14 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.MI: StateGraphConfig(
-        # MI-1040 imports federal AGI and applies additions/subtractions.
-        # Exemptions are accepted as total input (num_dependents cannot map to
-        # dollar amounts). Michigan has no itemized deduction system for most
-        # taxpayers (only age-based standard deductions for 67+).
-        natural_to_node={},
+        # MI-1040 imports federal AGI. The spec computes line 9a exemptions
+        # from the filing status and num_dependents; the lines 9b-9e special
+        # exemptions have no input. Schedule 1 subtractions come from the
+        # prepared state fact, required with either age-65 flag because the
+        # age deduction starts at 67. Entries and tax are whole dollars.
+        natural_to_node={
+            "num_dependents": "mi_1040_Dependents",
+        },
         outputs={
             "state_adjusted_gross_income": "L11_mi_agi",
             "state_taxable_income": "L13_mi_taxable_income",
@@ -679,22 +699,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_total_tax": "L8_nh_tax",
         },
     ),
-    OTSState.NJ: StateGraphConfig(
-        # NJ-1040 imports federal AGI and applies exemptions/deductions.
-        # The spec derives $1,000 taxpayer / $2,000 joint regular exemptions.
-        # dependent_exemptions is TOTAL dollars including that base, not a count
-        # or additional dollars; the spec takes max(base, explicit total), so a
-        # below-base additional-only amount receives the personal/spouse base.
-        natural_to_node={
-            "dependent_exemptions": "nj_1040_L30_personal_exemptions",
-        },
-        outputs={
-            "state_adjusted_gross_income": "L14_federal_agi",
-            "state_taxable_income": "L39_nj_taxable_income",
-            "state_tax_bracket": "L39BracketRate_nj_bracket_rate",
-            "state_total_tax": "L46_nj_total_tax",
-        },
-    ),
     OTSState.NM: StateGraphConfig(
         # NM PIT-1 imports federal AGI and applies state-specific deductions and
         # exemptions. NM uses federal standard/itemized deductions. 2024 has 5
@@ -710,36 +714,19 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.NY: StateGraphConfig(
-        # The household credit reads total dependents directly, independently
-        # of the federal qualifying-child count. L36 exemption dollars remain
-        # separate (tenforty-b72.49). Natural NY MFS needs spouse information
-        # available only as raw graph inputs and is refused by the backend.
-        natural_to_node={
-            "num_dependents": "ny_it201_HouseholdDependents",
-            "itemized_deductions": "ny_it201_L34_itemized",
-        },
+        # NY IT-201 2024-2025 is declared in the spec, so its form manifest, not
+        # this entry, maps the inputs and outputs; the entry lists NY among the
+        # graph states. num_dependents is the item H count: $1,000 each on line
+        # 36 and the household credit's household size. Lines 20 and 21, the NY
+        # itemized deduction and the MFS spouse's AGI and dependents are
+        # state_facts.NY. state_total_tax is line 46, New York State tax only:
+        # New York City and Yonkers taxes are not computed (tenforty-s48h.96).
+        natural_to_node={"num_dependents": "ny_it201_Dependents"},
         outputs={
             "state_adjusted_gross_income": "L33_ny_agi",
             "state_taxable_income": "L37_ny_taxable_income",
             "state_tax_bracket": "L38BracketRate_ny_bracket_rate",
             "state_total_tax": "L46_ny_total_state_tax",
-        },
-    ),
-    OTSState.PA: StateGraphConfig(
-        # These fields intentionally duplicate federal NATURAL_TO_NODE entries.
-        # PA requires income on both the federal 1040 and the state PA-40,
-        # and _create_evaluator applies both mappings when a field appears in each.
-        natural_to_node={
-            "w2_income": "pa_40_L1a_gross_compensation",
-            "taxable_interest": "pa_40_L2_interest_income",
-            "ordinary_dividends": "pa_40_L3_dividend_income",
-        },
-        outputs={
-            # PA has no AGI concept. L9 is the sum of zero-floored income
-            # classes, used here as the closest equivalent.
-            "state_adjusted_gross_income": "L9_total_pa_taxable_income",
-            "state_taxable_income": "L11_adjusted_pa_taxable_income",
-            "state_total_tax": "L12_pa_tax_liability",
         },
     ),
     OTSState.RI: StateGraphConfig(
@@ -785,13 +772,20 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # OH IT-1040 imports federal AGI and applies state additions/deductions.
         # The spec tiers personal/spouse and total dependent exemptions by MAGI.
         # num_dependents is independent of the federal Schedule 8812 CTC subset.
-        # dependent_exemptions is not mapped. Claimable-filer cases and business
-        # income/deduction adjustments are outside this ordinary-income surface.
-        # Joint-credit spouse qualifying incomes remain raw graph controls.
-        natural_to_node={"num_dependents": "oh_it1040_Dependents"},
+        # dependent_exemptions is not mapped. Claimable-filer cases are outside
+        # this surface. self_employment_income feeds the Business Income
+        # Deduction.
+        # The form declares its inputs; the joint-credit eligibility and other
+        # business income are state facts.
+        natural_to_node={
+            "num_dependents": "oh_it1040_Dependents",
+            "self_employment_income": "oh_it1040_L5a_business_income",
+            "filer_65_or_older": "oh_it1040_Filer65",
+            "spouse_65_or_older": "oh_it1040_Spouse65",
+        },
         outputs={
             "state_adjusted_gross_income": "L4_oh_agi",
-            "state_taxable_income": "L9_oh_taxable_nonbusiness_income",
+            "state_taxable_income": "L5_oh_income_tax_base",
             "state_tax_bracket": "L9BracketRate_oh_bracket_rate",
             "state_total_tax": "L25_total_tax_liability",
         },
@@ -822,23 +816,6 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
             "state_taxable_income": "L23_or_taxable_income",
             "state_tax_bracket": "L24BracketRate_or_bracket_rate",
             "state_total_tax": "L32_or_total_tax",
-        },
-    ),
-    OTSState.VA: StateGraphConfig(
-        # VA Form 760 imports federal AGI and applies additions/subtractions.
-        # The spec derives $930 taxpayer / $1,860 joint exemptions. Federal
-        # HoH/QW use VA Single. dependent_exemptions is TOTAL dollars including
-        # the personal/spouse base, not additional dollars. A below-base total
-        # receives the base; age/blind exemptions remain a separate raw graph input.
-        natural_to_node={
-            "itemized_deductions": "va_760_L9_itemized",
-            "dependent_exemptions": "va_760_L10_personal_exemptions",
-        },
-        outputs={
-            "state_adjusted_gross_income": "L8_va_agi",
-            "state_taxable_income": "L13_va_taxable_income",
-            "state_tax_bracket": "L13BracketRate_va_bracket_rate",
-            "state_total_tax": "L18_total_tax",
         },
     ),
     OTSState.VT: StateGraphConfig(

@@ -498,23 +498,27 @@ class TaxReturnInput(BaseModel):
             "credit. The earned income credit is reported separately "
             "(federal_earned_income_credit; see num_eitc_children and "
             "eitc_eligible). Some state returns also read this "
-            "count as their dependent count (graph: CA, IL, MS, NY, OH, OR and WI; OTS: the state "
+            "count as their dependent count (graph: AZ, CA, IL, IN, MS, NJ, NY, OH, OR, VA and WI; OTS: the state "
             "forms that map it); graph returns for other states take dependents "
             "through dependent_exemptions. The OR graph uses it for its regular "
             "exemption credit and derives the taxpayer/spouse base from filing "
             "status; dependent_exemptions is not mapped for OR, and additional "
             "Oregon exemptions, including severe-disability exemptions, are "
-            "unsupported. The NY graph uses the same total independently for its "
-            "household credit. The OH graph uses the total for MAGI-tiered "
+            "unsupported. The NY graph takes $1,000 per dependent on IT-201 line "
+            "36 and counts the same total in its household credit. The OH graph uses the total for MAGI-tiered "
             "personal/dependent exemptions and the exemption credit, adding the "
             "filing-status taxpayer/spouse base; dependent_exemptions is not "
             "mapped for OH. OH claimable-filer and business-income adjustments "
             "are unsupported. The MS graph adds $1,500 per total dependent to "
             "the additional exemption amount, with the form's half-share rule "
-            "for MFS. Conversion to NY line 36 exemption dollars is not "
-            "mapped. Natural NY graph MFS returns require spouse AGI/dependents "
-            "available only as raw graph inputs and are unsupported. Claimable "
-            "filer and A6 household-credit controls are also raw graph only."
+            "for MFS. The IN graph adds $1,000 per total dependent and requires "
+            "the two IN additional-exemption child counts. It does not include IN "
+            "blind or adopted-child exemptions: a filer with either passes the full "
+            "Schedule 3 line 7 total as dependent_exemptions instead of "
+            "num_dependents. A NY graph married-filing-separately return takes "
+            "the spouse's dependents for its household credit as "
+            "state_facts.NY(spouse_dependents=...). The NY claimable-filer and "
+            "A6 household-credit controls are raw graph inputs only."
         ),
     )
     num_ctc_dependents: int | None = Field(
@@ -533,6 +537,9 @@ class TaxReturnInput(BaseModel):
             "The NC graph uses this same qualifying-child count for D-400 line "
             "10a and its income-tiered line 10b child deduction; other dependents "
             "do not qualify. The default to num_dependents applies there too. "
+            "The AZ graph enters this count in Form 140 box 10a ($100 each) and "
+            "the other dependents in box 10b ($25), so a child under 17 without "
+            "an SSN is credited $25 there rather than $100. "
             "Must not exceed num_dependents (ValueError). For 2025, OBBBA also "
             "requires an SSN for the filer (at least one spouse on a joint "
             "return) to claim the child tax credit; that is not checked."
@@ -603,7 +610,24 @@ class TaxReturnInput(BaseModel):
             "their own itemized deduction from the federal Schedule A."
         ),
     )
-    w2_income: float = 0.0
+    w2_income: float = Field(
+        default=0.0,
+        description=(
+            "Wages, salaries and tips (federal W-2 box 1). Pennsylvania returns "
+            "take it as PA-40 line 1a compensation and report "
+            "pa.pa_40.line_1a.federal_wages, since PA also taxes elective "
+            "deferrals box 1 leaves out; the PA graph takes W-2 box 16 instead "
+            "when state_facts.PA.state_wages is given. New Jersey returns take "
+            "it as NJ-1040 line 15 and report nj.nj_1040.line_15.federal_wages, "
+            "since line 15 is W-2 box 16, which also holds retirement "
+            "contributions New Jersey taxes; the NJ graph takes box 16 as "
+            "state_facts.NJ.state_wages. California returns report "
+            "ca.schedule_ca.line_1.federal_wages, since California taxes health "
+            "savings account contributions box 1 leaves out; the CA graph adds "
+            "box 16 less box 1 on Schedule CA (540) line 1 when "
+            "state_facts.CA.state_wages is given."
+        ),
+    )
     taxable_interest: float = 0.0
     tax_exempt_interest: float = Field(
         default=0.0,
@@ -611,8 +635,28 @@ class TaxReturnInput(BaseModel):
         description=(
             "Tax-exempt interest (Form 1040 line 2a). Not taxed and not in AGI; "
             "it counts as investment income for the earned income credit's "
-            "limit (Pub 596 Worksheet 1). Graph backend only; no state return "
-            "reads it."
+            "limit (Pub 596 Worksheet 1), on the graph backend. The PA graph "
+            "reads it with state_facts.PA.taxable_exempt_interest, required "
+            "when this is nonzero: that part (other states' obligations) is "
+            "PA-taxable, interest on PA-40 line 2 and exempt-interest "
+            "dividends on line 3; the graph adds the whole part to line 2. The "
+            "NJ graph reads it with state_facts.NJ.taxable_exempt_interest, "
+            "also required when this is nonzero: that part is NJ-taxable "
+            "interest on NJ-1040 line 16a, and the rest is line 16b. The NY "
+            "graph reads it with state_facts.NY.taxable_exempt_interest, also "
+            "required when this is nonzero, and adds that part on IT-201 line "
+            "20. The MA graph reads it with "
+            "state_facts.MA.taxable_exempt_interest, also required when this "
+            "is nonzero: that part is Massachusetts 5.0% interest income on "
+            "Schedule B. The AZ graph reads it with "
+            "state_facts.AZ.taxable_exempt_interest, also required when this "
+            "is nonzero: that part (other states' municipal bonds) is added on "
+            "Form 140 line 15. The CA graph reads it with "
+            "state_facts.CA.taxable_exempt_interest, also required when this "
+            "is nonzero, and adds that part on Schedule CA (540) line 2, column "
+            "C. No other "
+            "state return adds it to state income; such a return with a "
+            "nonzero amount reports that in assumptions."
         ),
     )
     qualified_dividends: float = 0.0
@@ -624,12 +668,17 @@ class TaxReturnInput(BaseModel):
             "unchanged as the state amount. OTS NJ enters it with "
             "long_term_capital_gains on NJ-1040 line 19: no NJ basis, "
             "taxability or business-property difference on Schedule NJ-DOP is "
-            "modeled. OTS PA enters it with long_term_capital_gains on PA-40 "
+            "modeled; graph NJ does the same, and a NJ return with a nonzero "
+            "gain or loss reports nj.nj_1040.line_19.federal_gains, since New "
+            "Jersey allows no capital loss carryover. OTS PA enters it with "
+            "long_term_capital_gains on PA-40 "
             "line 5, taking the household federal amount as the PA amount: PA "
             "basis differences are not modeled, and on a joint return PA's rule "
             "that one spouse's loss cannot offset the other's gain is not "
             "applied; such a return reports the assumption "
-            "pa.pa_40.joint_class_household_totals."
+            "pa.pa_40.joint_class_household_totals. The PA graph does the same, "
+            "rounding the line 5 sum to whole dollars. A PA return with a "
+            "nonzero gain or loss reports pa.pa_40.line_5.federal_gains."
         ),
     )
     long_term_capital_gains: float = Field(
@@ -649,10 +698,12 @@ class TaxReturnInput(BaseModel):
             "state amount. OTS NJ enters it on NJ-1040 line 18: the NJ-BUS-1 "
             "Part I adjustments to the federal figure and the NJ-BUS-2 "
             "alternative business calculation (including loss carryforwards) "
-            "are not modeled. OTS PA enters it on PA-40 line 4: PA Schedule C "
+            "are not modeled; graph NJ does the same, and neither backend lets a "
+            "net loss offset other NJ income. OTS PA enters it on PA-40 line 4: PA Schedule C "
             "adjustments are not modeled, and on a joint return one spouse's "
             "business loss is netted against the other's profit, which PA does "
-            "not allow (reported as pa.pa_40.joint_class_household_totals)."
+            "not allow (reported as pa.pa_40.joint_class_household_totals). "
+            "The PA graph enters it the same way."
         ),
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
@@ -666,10 +717,30 @@ class TaxReturnInput(BaseModel):
             "no other income, and on a joint return the household total is "
             "taken, so one spouse's loss is netted against the other's income, "
             "which PA does not allow (reported as "
-            "pa.pa_40.joint_class_household_totals)."
+            "pa.pa_40.joint_class_household_totals). The PA graph enters it the "
+            "same way."
         ),
     )
-    schedule_1_income: float = 0.0
+    schedule_1_income: float = Field(
+        default=0.0,
+        description=(
+            "Other income (federal Schedule 1 line 8z). The PA graph requires "
+            "state_facts.PA.taxable_other_income, the PA-taxable part, when "
+            "this is nonzero: PA classifies such income by source "
+            "(compensation, gambling and lottery winnings, or not taxable), "
+            "which the aggregate does not identify. The NJ graph requires "
+            "state_facts.NJ.taxable_other_income, the part New Jersey taxes, "
+            "when this is nonzero, added to NJ-1040 line 26 (unemployment "
+            "compensation is not NJ income). The AZ graph requires "
+            "state_facts.AZ.taxable_other_income, the part Arizona taxes, when "
+            "this is nonzero; the rest (such as taxable Social Security, Form "
+            "140 line 30) is subtracted. The CA graph requires "
+            "state_facts.CA.taxable_other_income, the part California taxes, "
+            "when this is nonzero, and subtracts the rest on Schedule CA (540) "
+            "(state tax refunds, unemployment and Social Security are not "
+            "California income)."
+        ),
+    )
     itemized_deductions: float = Field(
         default=0.0,
         description=(
@@ -763,9 +834,12 @@ class TaxReturnInput(BaseModel):
             "married filing jointly), not for married filing separately. The senior "
             "deduction is taken with either the standard or itemized deduction and "
             "is added back for the AMT. Blindness and dependent-filer limits are not "
-            "modeled. The IL graph also adds the $1,000 age-65 exemption allowance, "
+            "modeled. The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
+            "OTS NJ does. The IL graph also adds the $1,000 age-65 exemption allowance, "
             "subject to its federal-AGI limit. The MS graph adds the $1,500 "
-            "age exemption before the MFS half-share rule."
+            "age exemption before the MFS half-share rule. The VA graph adds the "
+            "$800 Form 760 exemption and the income-based age deduction; VA "
+            "married filing separately with either age box is refused."
         ),
     )
     spouse_65_or_older: bool = Field(
@@ -798,7 +872,16 @@ class TaxReturnInput(BaseModel):
             "(tenforty-tj2.1, tenforty-tj2.2)."
         ),
     )
-    incentive_stock_option_gains: float = 0.0
+    incentive_stock_option_gains: float = Field(
+        default=0.0,
+        description=(
+            "Bargain element of incentive stock options exercised and held "
+            "(Form 6251 line 2i), an AMT adjustment federally. The PA graph adds "
+            "it to PA-40 line 1a compensation, where PA taxes the spread at "
+            "exercise (PA Personal Income Tax Guide, Gross Compensation), and "
+            "refuses a negative value."
+        ),
+    )
     dependent_exemptions: float = Field(
         default=0.0,
         description=(
@@ -806,13 +889,19 @@ class TaxReturnInput(BaseModel):
             "graphs do not map this field; use num_dependents for IL personal/dependent "
             "allowances, MS additional exemptions, OH exemptions/credit and the OR "
             "regular exemption credit. "
-            "For NJ, VA, HI, IN, KS, "
+            "For NJ the effective total is max(lines 6, 7, 10 and 11 as the "
+            "inputs establish them, explicit total): pass the line 13 total to "
+            "add lines 8, 9 or 12. For VA, HI, IN, KS, "
             "MD, ME, VT, and LA 2024 graph returns, this is the total including the "
             "mandatory personal and spouse baseline (and KS's head-of-household "
-            "extra), not additional-only dollars. The effective total is "
+            "extra), not additional-only dollars. For VA it is the Form 760 "
+            "Section A total; the graph already counts $930 per num_dependents, "
+            "so the explicit total applies only when larger. The effective total is "
             "max(baseline, explicit total); an omitted or below-baseline amount "
             "receives the baseline. For HI, IN, KS, MD and VT the total must include "
-            "dependents' exemptions; num_dependents is not mapped there. For ME the "
+            "dependents' exemptions; num_dependents is not mapped there, except "
+            "that IN computes them from num_dependents and two state facts "
+            "and refuses both together. For ME the "
             "explicit total is the pre-phase-out amount (worksheet line 6); the graph "
             "then applies the income phase-out, so do not pass an already-phased "
             "figure. For MD the baseline follows the Chart 10A federal-AGI tiers. An "
@@ -1116,6 +1205,8 @@ class InterpretedTaxReturn(BaseModel):
     _federal_itemizes: bool | None = PrivateAttr(default=None)
     """Whether the engine's Form 1040 used Schedule A; None when not reported.
     Internal: it decides whether the legacy itemized convention was applied."""
+    _reported_lines: tuple[str, ...] = PrivateAttr(default=())
+    """Ids of the graph's line-conditional assumptions whose line was 1."""
 
     total_tax: float = 0.0
 

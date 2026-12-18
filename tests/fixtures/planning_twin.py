@@ -158,8 +158,22 @@ def _tax_input(case: dict) -> TaxReturnInput:
 
 
 def _case_evaluator(case: dict, graph):
-    with _graph_loader(graph):
-        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(_tax_input(case))
+    """Return the evaluator for ``case`` on ``graph``, checked on the legal graph.
+
+    A form's declared invariants compare whole-dollar lines, which the twin
+    leaves fractional, so the case is checked once against the legal graph
+    and the twin evaluator is built without repeating the check.
+    """
+    tax_input = _tax_input(case)
+    with _graph_loader(resolved_twin(case["year"]).legal_graph):
+        graph_backend.require_supported_inputs([tax_input])
+    with (
+        _graph_loader(graph),
+        mock.patch.object(
+            graph_backend, "_require_declared_invariants", lambda _tax_input: None
+        ),
+    ):
+        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(tax_input)
     return evaluator
 
 

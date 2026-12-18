@@ -3,6 +3,9 @@
 No expected tax value here was calculated with either backend. The natural
 single/dependent cases and raw spouse-split cases use the archive's whole
 returns; the exemption-band checks use its published component amounts.
+
+Raw joint returns state the joint-credit fact on its graph node,
+oh_it1040_SpousesBothQualify, as the natural API does.
 """
 
 import json
@@ -30,12 +33,15 @@ def _component_graph(year):
     return Graph.from_json(json.dumps(data))
 
 
-def _runtime(year, status, agi, dependents=0, filer_income=0, spouse_income=0):
+BOTH_QUALIFY = "oh_it1040_SpousesBothQualify"
+
+
+def _runtime(year, status, agi, dependents=0, both_qualify=None):
     runtime = Runtime(_component_graph(year), FilingStatus.from_str(status))
     runtime.set("us_1040_L11_agi", agi)
     runtime.set("oh_it1040_Dependents", dependents)
-    runtime.set("oh_it1040_FilerQualifyingIncome", filer_income)
-    runtime.set("oh_it1040_SpouseQualifyingIncome", spouse_income)
+    if both_qualify is not None:
+        runtime.set(BOTH_QUALIFY, float(both_qualify))
     return runtime
 
 
@@ -94,7 +100,7 @@ def test_archived_split_earner_returns_through_raw_controls(
     year, agi, dependents, taxable, tax
 ):
     """Blind cases 5-7, 9, 20-21; explicitly stipulated equal spouse wages."""
-    runtime = _runtime(year, "married_joint", agi, dependents, agi / 2, agi / 2)
+    runtime = _runtime(year, "married_joint", agi, dependents, both_qualify=True)
     assert runtime.eval("oh_it1040_L9_oh_taxable_nonbusiness_income") == taxable
     assert runtime.eval("oh_it1040_L25_total_tax_liability") == tax
 
@@ -173,12 +179,24 @@ def test_real_fact_lowering_in_mixed_status_batches(
 
 
 @pytest.mark.parametrize("year,one,two", [(2024, 1176, 1058), (2025, 1157, 1041)])
-@pytest.mark.parametrize("spouse", [0, 499, 500])
-def test_each_spouse_needs_at_least_500_qualifying_income(year, one, two, spouse):
-    """Archive joint-credit rule and cases 5/5b: threshold includes exactly 500."""
-    runtime = _runtime(year, "married_joint", 60_000, 0, 60_000 - spouse, spouse)
+@pytest.mark.parametrize("both_qualify", [False, True])
+def test_the_fact_decides_the_joint_credit(year, one, two, both_qualify):
+    """Archive cases 5/5b: one earner gets no credit, two earners get it."""
+    runtime = _runtime(year, "married_joint", 60_000, both_qualify=both_qualify)
     assert runtime.eval("oh_it1040_L25_total_tax_liability") == (
-        two if spouse >= 500 else one
+        two if both_qualify else one
+    )
+
+
+def test_the_fact_states_the_500_threshold_for_each_spouse():
+    """Archive joint-credit rule: each spouse separately has at least $500.
+
+    The graph no longer tests the two incomes against $500; the fact's meaning
+    carries the threshold, including exactly $500.
+    """
+    description = OH.model_fields["spouses_both_have_qualifying_income"].description
+    assert "each spouse separately has at least $500 of qualifying income" in (
+        description
     )
 
 
@@ -220,7 +238,7 @@ def test_published_exemption_bands_and_filing_status_counts(
 @pytest.mark.parametrize("year,expected", [(2024, 650), (2025, 0)])
 def test_published_joint_credit_cap_and_2025_magi_limit(year, expected):
     """Archived p.29: credit capped at 650; 2025 excludes MAGI >=750000."""
-    runtime = _runtime(year, "married_joint", 1_000_000, 0, 500_000, 500_000)
+    runtime = _runtime(year, "married_joint", 1_000_000, both_qualify=True)
     assert runtime.eval("oh_it1040_L13_joint_filing_credit") == expected
 
 
@@ -230,7 +248,7 @@ def test_published_joint_credit_cap_and_2025_magi_limit(year, expected):
 )
 def test_joint_credit_is_only_for_joint_filing_status(year, status):
     """Archived p.29 eligibility: two qualifying incomes alone do not make MFJ."""
-    runtime = _runtime(year, status, 60_000, 0, 30_000, 30_000)
+    runtime = _runtime(year, status, 60_000, both_qualify=True)
     assert runtime.eval("oh_it1040_L13_joint_filing_credit") == 0
 
 
@@ -255,13 +273,12 @@ def test_natural_zip_preserves_total_dependent_exemptions(year, tax):
 
 
 @pytest.mark.parametrize("year,one,two", [(2024, 1176, 1058), (2025, 1157, 1041)])
-def test_raw_zip_keeps_spouse_qualifying_incomes_per_row(year, one, two):
+def test_raw_zip_keeps_the_fact_per_row(year, one, two):
     """Archived cases 5/5b as separate raw scenarios, without a natural split."""
     _, _, outputs = _component_graph(year).eval_scenarios_zip(
         {
             "us_1040_L11_agi": [60_000, 60_000],
-            "oh_it1040_FilerQualifyingIncome": [60_000, 30_000],
-            "oh_it1040_SpouseQualifyingIncome": [0, 30_000],
+            BOTH_QUALIFY: [0, 1],
         },
         ["married_joint", "married_joint"],
         ["oh_it1040_L25_total_tax_liability"],

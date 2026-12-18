@@ -301,6 +301,7 @@ us1040_2024 = form "us_1040" 2024 $ do
       "L7",
       "NonWageIncomeMagnitude",
       "L2b",
+      "L3a",
       "L3b",
       "L4b",
       "L5b",

@@ -29,14 +29,26 @@ NO_INCOME_TAX_STATES: frozenset[OTSState] = frozenset(
 
 IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
     {
+        (S.AZ, 2024),
+        (S.AZ, 2025),
+        (S.MI, 2024),
+        (S.MI, 2025),
         (S.MS, 2024),
         (S.OR, 2024),
         (S.OR, 2025),
         (S.IL, 2024),
         (S.IL, 2025),
+        (S.IN, 2024),
+        (S.IN, 2025),
+        (S.PA, 2024),
+        (S.PA, 2025),
     }
     | {(state, year) for state in NO_INCOME_TAX_STATES for year in GRAPH_SCOPE_YEARS}
-    | {(state, year) for state in (S.CA, S.ME, S.NC) for year in GRAPH_SCOPE_YEARS}
+    | {
+        (state, year)
+        for state in (S.CA, S.MA, S.ME, S.NC, S.NJ, S.NY, S.OH, S.VA)
+        for year in GRAPH_SCOPE_YEARS
+    }
 )
 
 OFFICIAL_FIXTURES: frozenset[tuple[OTSState, int]] = frozenset(
@@ -132,18 +144,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
             "tenforty-tj2.20",
         ),
     },
-    S.AZ: {
-        2024: (
-            "tenforty-b72.60",
-            "tenforty-b72.61",
-            "tenforty-nuc6",
-        ),
-        2025: (
-            "tenforty-b72.42",
-            "tenforty-b72.61",
-            "tenforty-nuc6",
-        ),
-    },
     S.CO: _both_years("tenforty-b72.42", "tenforty-b72.51", "tenforty-tj2.20"),
     S.CT: _both_years("tenforty-b72.62"),
     S.DC: _both_years("tenforty-b72.64", "tenforty-s48h.73", "tenforty-tj2.20"),
@@ -162,13 +162,10 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
             "tenforty-s48h.53",
         ),
     },
-    S.IN: _both_years("tenforty-b72.42"),
     S.KS: _both_years("tenforty-b72.42", "tenforty-nuc6", "tenforty-tj2.20"),
     S.KY: _both_years("tenforty-b72.42", "tenforty-b72.68", "tenforty-b72.69"),
     S.LA: {2024: ("tenforty-tj2.20",)},
-    S.MA: _both_years("tenforty-b72.40"),
     S.MD: {2024: ("tenforty-scvq",), 2025: ("tenforty-jusn", "tenforty-scvq")},
-    S.MI: _both_years("tenforty-s48h.45"),
     S.MN: _both_years(
         "tenforty-b72.42",
         "tenforty-b72.71",
@@ -185,17 +182,8 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
         "tenforty-b72.42", "tenforty-b72.73", "tenforty-b72.74", "tenforty-tj2.20"
     ),
     S.NE: _both_years("tenforty-b72.42", "tenforty-b72.75", "tenforty-b72.76"),
-    S.NJ: _both_years("tenforty-b72.38", "tenforty-tj2.20"),
     S.NM: _both_years("tenforty-b72.77", "tenforty-s48h.62", "tenforty-tj2.20"),
-    S.NY: _both_years(
-        "tenforty-b72.4",
-        "tenforty-b72.42",
-        "tenforty-b72.49",
-        "tenforty-nuc6",
-        "tenforty-tj2.20",
-    ),
     S.OK: _both_years("tenforty-b72.42", "tenforty-b72.78", "tenforty-tj2.20"),
-    S.PA: _both_years("tenforty-b72.42", "tenforty-s48h.46"),
     S.RI: _both_years("tenforty-b72.85", "tenforty-b72.86"),
     S.SC: {
         2024: (
@@ -212,7 +200,6 @@ _DEFECTS_BY_STATE: dict[OTSState, dict[int, tuple[str, ...]]] = {
         ),
     },
     S.UT: _both_years("tenforty-b72.83", "tenforty-b72.84"),
-    S.VA: _both_years("tenforty-b72.37", "tenforty-b72.42", "tenforty-nuc6"),
     S.VT: _both_years(
         "tenforty-b72.20",
         "tenforty-b72.42",
@@ -234,9 +221,6 @@ KNOWN_GRAPH_DEFECTS: dict[tuple[OTSState, int], tuple[str, ...]] = {
 UNSIGNED_DEFECT_BEADS: frozenset[str] = frozenset(
     {
         "tenforty-b72.20",
-        "tenforty-b72.37",
-        "tenforty-b72.38",
-        "tenforty-b72.40",
         "tenforty-b72.46",
         "tenforty-b72.47",
         "tenforty-b72.68",
@@ -256,15 +240,7 @@ so the scope test notices when its last signature goes away.
 """
 
 
-OH_REQUIRED_FACT = (
-    "policy: graph Ohio Married/Joint requires the explicit state_facts OH "
-    "joint-credit fact, which has no default (decided 2026-11-04); admitting "
-    "OH to auto scope is a separate decision"
-)
-
-POLICY_EXCLUSIONS: dict[tuple[OTSState, int], str] = {
-    (S.OH, year): OH_REQUIRED_FACT for year in GRAPH_SCOPE_YEARS
-}
+POLICY_EXCLUSIONS: dict[tuple[OTSState, int], str] = {}
 """Returns held out of scope by decision, not by a defect.
 
 These are not defect beads: closing a bead never admits them, and the

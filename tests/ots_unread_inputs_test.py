@@ -35,7 +35,12 @@ from tenforty.routing import OTS_REFUSED_RETURNS, ots_covers
 from .fixtures.helpers import out_of_scope_ots_state
 
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
+OUT_OF_SCOPE_2024 = OTSState(out_of_scope_ots_state(2024)[0])
 OUT_OF_SCOPE_2025 = OTSState(out_of_scope_ots_state(2025)[0])
+
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = pytest.mark.usefixtures("held_out_ots_witness")
 OTS_YEARS = sorted(
     {year for year, form_id in NATURAL_FORM_CONFIG if form_id == "US_1040"}
 )
@@ -116,7 +121,7 @@ def test_explicit_ots_refuses_nonzero_dependent_exemptions(case, on_error, ots_c
 
 @pytest.mark.parametrize(
     "case",
-    [(2025, OUT_OF_SCOPE_2025), (2024, OTSState.NJ), (2023, OTSState.NONE)],
+    [(2025, OUT_OF_SCOPE_2025), (2024, OUT_OF_SCOPE_2024), (2023, OTSState.NONE)],
     ids=_ots_return_id,
 )
 @pytest.mark.requires_ots

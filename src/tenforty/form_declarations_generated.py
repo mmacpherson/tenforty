@@ -8,13 +8,322 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "a5df43997663d465c0fc16181b0b0f084a252edd58005cd3593ad78797be5c85",
+    "manifest_sha256": "d171a27db0d156885e381daeaa32f46ef012452fd6d3ec11fb2d99bd8c51c998",
     "forms": {
+      "AZ": {
+        "form": "az_140",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Arizona taxes: interest from municipal bonds of states and their subdivisions other than Arizona, less any expenses to carry them that were not deductible federally (Form 140 instructions, Line 15 - Non-Arizona Municipal Interest). Interest from Arizona municipal bonds stays exempt. Added to Form 140 line 15. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "az_140_L15TaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Arizona taxes (interest from other states' municipal bonds, Form 140 line 15), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form 140 line 23: the amount from line 5 of the Form 140 Worksheet for Net Long-Term Capital Gain Subtraction for Assets Acquired After December 31, 2011, taken as given",
+            "field": "post_2011_long_term_capital_gains",
+            "kind": "state",
+            "node": "az_140_L23_post_2011_long_term_capital_gains",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Arizona taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Arizona starts from federal adjusted gross income, so other income stays taxed unless Form 140 subtracts it: U.S. Social Security and railroad retirement benefits included federally (line 30) and the items on the Other Subtractions schedule (line 36). The rest of a positive schedule_1_income is subtracted. Form 140 has no subtraction for state income tax refunds, so a refund included federally is part of this amount. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "az_140_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Arizona taxes: Social Security and railroad retirement benefits are subtracted (Form 140 line 30), which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared Form 140 line 43 Arizona itemized deductions",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "az_140_L43_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "CA": {
         "form": "ca_540",
         "state_facts": [
           {
-            "description": "Schedule CA (540) Part I line 27, column B: total subtractions from federal income ('transfer the amount from: Line 27, column B to Form 540, line 14. If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Signed; zero if absent.",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that California taxes: interest and exempt-interest dividends from obligations of other states and their political subdivisions (non-California state and municipal bonds, District of Columbia obligations issued after December 27, 1973, and funds that do not meet California's 50% rule). It is added on Schedule CA (540) Part I line 2, column C, and so on Form 540 line 16. Interest on California obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaL2TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ca_540_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Total state wages from W-2 box 16, all W-2s added (Form 540 line 12: \"your state wages from all states\"); nonnegative. Box 16 differs from box 1 where California taxes pay that federal law excludes, chiefly employer and pre-tax payroll health savings account contributions (W-2 box 12 code W), which Schedule CA (540) Part I line 1h adds in column C. The excess of box 16 over w2_income (box 1) is added in column C, and a shortfall subtracted in column B, reaching Form 540 lines 16 and 14. Absent, no wage adjustment is made, and a return with wages reports ca.schedule_ca.line_1.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaStateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations in taxable_interest (line 2) or California lottery winnings and other exclusions outside schedule_1_income. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
             "field": "income_subtractions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnB",
@@ -49,7 +358,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column C: total additions to federal income ('Line 27, column C to Form 540, line 16. If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Signed; zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column C (additions to federal income), less the column C amounts tenforty enters itself from other inputs: taxable_exempt_interest (other states' bond interest, line 2) and the amount by which state_wages exceeds w2_income (line 1, such as health savings account contributions). Leave those out: they are already added, and included here they would be added twice, which tenforty cannot detect because this is one total. Everything else in column C belongs here, such as a section 529 rollover to a Roth IRA excluded federally. Signed: the form's rule moves a negative column C to Form 540 line 14 as a positive amount ('If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Zero if absent.",
             "field": "income_additions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnC",
@@ -179,6 +488,306 @@ DECLARATIONS_BY_YEAR = {
           }
         ]
       },
+      "IN": {
+        "form": "in_it40",
+        "state_facts": [
+          {
+            "description": "Dependent children who qualify for the Schedule 3 line 3 additional exemption: your child, stepchild, foster child or child under your legal guardianship, under 19 at year end or a full-time student under 24 (Schedule IN-DEP Box E)",
+            "field": "additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_AdditionalChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16379",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Of those children, how many are claimed for the additional exemption for the first time (Schedule IN-DEP Box F), which doubles it for that year",
+            "field": "first_time_additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_FirstTimeChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16379",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MA": {
+        "form": "ma_1",
+        "state_facts": [
+          {
+            "description": "Total Massachusetts state wages from W-2 box 16, all W-2s added; nonnegative; 0 is allowed. When given it replaces w2_income (box 1) on Form 1 line 3, which the instructions take from state wages (Line 3): a Massachusetts state, city, town or county employee's contributions to the pension plan are excluded from box 1 but are Massachusetts wages, so box 16 is higher. Line 11 is still estimated from w2_income. Absent, line 3 is w2_income and a return with wages reports ma.form_1.line_3.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ma_1_L3StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 line 8z other income) that Massachusetts taxes as 5.0% income, nonnegative, at most a positive schedule_1_income; 0 is allowed. It goes on Form 1 line 9 (Schedule X: alimony, taxable IRA distributions, gambling winnings, fees, prizes and other 5.0% income; instructions, Schedule X). Massachusetts lottery winnings (line 8b) and unemployment (line 8a) are also 5.0% income and may be included here; the tax is the same. Social Security is not Massachusetts income, and a net operating loss or other negative amount is never entered on Schedule X. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Massachusetts treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ma_1_L9TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Rent paid during the year to a landlord for the filer's principal residence in Massachusetts (Form 1 line 14a), without separately stated charges such as utilities or parking; nonnegative; 0 is allowed. Line 14 deducts half of it, not more than $4,000, or $2,000 married filing separately (instructions, Line 14). A separate filer who claims more than $2,000 under a signed allocation with the spouse is not supported. Absent, no rental deduction is taken, which the return reports as ma.form_1.line_14.rental_deduction_not_claimed.",
+            "field": "rent_paid",
+            "kind": "state",
+            "node": "ma_1_L14a_rent_paid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Massachusetts charitable contribution deduction, Schedule Y line 9c; nonnegative; 0 is allowed. It is the amount on U.S. Schedule A line 14, or the amount that would be there if the filer itemized, excluding household goods and used clothing (instructions, Schedule Y line 9c); filers who take the federal standard deduction may claim it. It reduces 5.0% income (lines 15-17) but not Massachusetts AGI for No Tax Status and the Limited Income Credit. Absent, no charitable deduction is taken, which a return with federal itemized amounts reports as ma.form_1.schedule_y_line_9c.not_claimed.",
+            "field": "charitable_deduction",
+            "kind": "state",
+            "node": "ma_1_SchY_L9c",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ma_1_SchB_TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [
@@ -276,6 +885,58 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2024",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MI": {
+        "form": "mi_1040",
+        "state_facts": [
+          {
+            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\": the TOTAL of every Schedule 1 subtraction, not the age-based Michigan Standard Deduction (Schedule 1 line 26) alone",
+            "field": "subtractions",
+            "kind": "state",
+            "node": "mi_1040_L10_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "filer-age-65",
+                  "spouse-age-65"
+                ],
+                "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+                "id": "state.age_65.subtractions",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2024/MI-1040-Instructions.pdf",
             "surfaces": [
               "Python",
               "Raw"
@@ -404,17 +1065,1308 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           }
         ]
+      },
+      "NJ": {
+        "form": "nj_1040",
+        "state_facts": [
+          {
+            "description": "Total New Jersey state wages from W-2 box 16, all W-2s added; nonnegative. When given it replaces w2_income (box 1) on NJ-1040 line 15, which the instructions take from box 16 (Line 15, NJ-1040 instructions p. 8 for 2024, p. 9 for 2025): New Jersey taxes employee contributions to retirement plans other than 401(k) plans, such as 403(b) and 457(b) plans, which box 1 leaves out, so box 16 can be higher than box 1. If your employer left a New Jersey-taxable Section 125 cafeteria plan amount out of box 16, add it here, as the instructions say. Absent, line 15 is w2_income and a return with wages reports nj.nj_1040.line_15.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "nj_1040_L15StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "nj_1040_L15StateWagesGiven_state_wages_given",
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New Jersey taxes: interest from obligations of other states and their political subdivisions (NJ-1040 instructions, Line 16a). It is added to NJ-1040 line 16a. The rest, interest from New Jersey and its subdivisions and from direct federal obligations, is New Jersey tax-exempt interest on line 16b, which is not income on line 27. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "nj_1040_L16aTaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. At most a positive schedule_1_income, and 0 when it is not positive. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "nj_1040_L26TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 31: medical expenses over 2% of NJ gross income (Worksheet F), with qualified Archer MSA contributions and self-employed health insurance",
+            "field": "medical_expense_deduction",
+            "kind": "state",
+            "node": "nj_1040_L31_medical_expense_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed. At most $15,000; at most $7,500 for spouses filing separate returns who maintained the same main home (Worksheet H line 2), a limit this graph does not check. Amounts above $15,000 are refused.",
+            "field": "property_tax_deduction",
+            "kind": "state",
+            "node": "nj_1040_L41_property_tax_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "NY": {
+        "form": "ny_it201",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New York taxes: interest on bonds and obligations of states other than New York and of their local governments, including such interest and dividends from tax-exempt bond mutual funds and money market funds. Interest on New York State and New York local obligations stays exempt. IT-201 line 20 adds this part (IT-201-I p. 7). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 when all of it is from New York obligations. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ny_it201_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The section 414(h) retirement contributions shown on Form W-2 of a public employee of New York State or its local governments (the State and Local, Teachers', New York City and other public retirement systems the instructions list). Federal wages leave them out, and IT-201 line 21 adds them back (IT-201-I p. 8). Optional: without it line 21 is 0, and a return with wages reports that assumption. Nonnegative.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "ny_it201_L21_414h",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New York taxes, nonnegative, at most schedule_1_income; 0 is allowed. Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security benefits (IT-201 line 27), state and local income tax refunds (line 25) and the other subtractions of Form IT-225 (line 31). This graph subtracts the exempt rest of a positive schedule_1_income on line 31: every subtraction line gives the same line 32, line 33 New York AGI and tax, and the household credit still uses federal AGI (line 19). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say which kinds it holds; for a negative schedule_1_income pass 0.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ny_it201_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_L34_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
+            "field": "spouse_federal_agi",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseAgi",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the number of dependents on the spouse's return, for the household credit (IT-201 line 40, Table 3). Supply it with spouse_federal_agi, or neither.",
+            "field": "spouse_dependents",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseDependents",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "OH": {
+        "form": "oh_it1040",
+        "state_facts": [
+          {
+            "description": "Ohio business income other than Schedule C that is included in federal AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to the Schedule C amount (self_employment_income) on line 10. Rental income belongs here only when renting is a trade or business (2025 IT 1040 booklet p. 11: a managed rental qualifies, a two-week home rental does not); so do K-1 or other business income carried in schedule_1_income and business capital gains. Required, explicit 0 allowed, with nonzero rental_income; otherwise 0 when absent.",
+            "field": "other_business_income",
+            "kind": "state",
+            "node": "oh_it1040_OtherBusinessIncome",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "rental-income"
+                ],
+                "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+                "id": "state.oh.rental_business_income",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet pp. 11-12, 26-27, 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when, on an Ohio married-filing-jointly return, each spouse separately has at least $500 of qualifying income: income included in Ohio adjusted gross income other than interest, dividends and distributions, capital gains, and rents and royalties. Amounts deducted on the Ohio Schedule of Adjustments (for example business income under the business income deduction, Social Security, state and local tax refunds) are not in Ohio AGI and do not count; wages do. It states a fact about the spouses' income, not whether the credit is allowed: the credit's percentage, its $650 cap and the 2025 MAGI limit are computed.",
+            "field": "spouses_both_have_qualifying_income",
+            "kind": "state",
+            "node": "oh_it1040_SpousesBothQualify",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 (Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; docs/validation/derivations/oh-joint-filing-credit-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "PA": {
+        "form": "pa_40",
+        "state_facts": [
+          {
+            "description": "Total Pennsylvania compensation from W-2 box 16 (state wages), all W-2s added; nonnegative. When given it replaces w2_income (box 1) on PA-40 line 1a: box 16 usually shows PA compensation, which includes employee elective deferrals to 401(k), 403(b) and similar plans that box 1 leaves out (PA-40 IN, Line 1a: such contributions \"are PA-taxable compensation\"). It also includes the spread on incentive stock options exercised in the year, which the employer must report as PA compensation (PA Personal Income Tax Guide, Gross Compensation: stock options \"are subject to withholding and reporting in the year that they are exercised\"), so incentive_stock_option_gains is not added again; if an employer left the spread out of box 16, include it here. Absent, line 1a is w2_income plus incentive_stock_option_gains and a return with wages reports pa.pa_40.line_1a.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "pa_40_L1aStateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "pa_40_L1aStateWagesGiven_state_wages_given",
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest, and exempt-interest dividends, from obligations of other states and their subdivisions. Interest and dividends from direct obligations of Pennsylvania, its political subdivisions and the U.S. government are PA-exempt (PA-40 IN, PA Schedules A and B). PA puts the interest on PA-40 line 2 (Schedule A) and the exempt-interest dividends on line 3 (Schedule B line 7); this graph adds the whole PA-taxable part to line 2 and does not separate the two. Lines 2 and 3 are taxed alike, so the tax and line 9 are unchanged; only the line 2 and line 3 amounts differ from the form when the part includes dividends. The rest is nontaxable income counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "pa_40_L2TaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Pennsylvania taxes, nonnegative, at most schedule_1_income; 0 is allowed. PA classifies such income by source: compensation goes on PA-40 line 1a, gambling and lottery winnings on line 8, and some (alimony, for one) is not PA-taxable but counts in Schedule SP eligibility income (PA-40 IN, lines 1a and 8; PA-40 SP IN). This graph adds the PA-taxable part to line 8: with the public inputs (no line 1b expenses, no other line 8 amount) every placement gives the same line 9 and tax, and line 8 is never reduced by a loss in another class. The nontaxable rest of a positive schedule_1_income is added to Schedule SP eligibility income. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how PA classifies it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "pa_40_L8TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's Schedule SP eligibility income (Section III Column C, line 11), in whole dollars. A married claimant filing separately uses both spouses' eligibility income with Eligibility Income Table 2 (PA-40 SP IN). Required on a Married/Sep return only when the filer's own eligibility income is low enough for Tax Forgiveness under Table 2 and separated_from_spouse is not True; otherwise it cannot change the tax and is ignored. Nonnegative.",
+            "field": "spouse_eligibility_income",
+            "kind": "state",
+            "node": "pa_40_SPSpouseEligibilityIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+                "id": "state.spouse_eligibility_income",
+                "line": "pa_40_SPSpouseIncomeNeeded",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True when the filer is separated from the spouse under a written separation agreement, or lived apart from the spouse for all of the last six months of the year (Schedule SP Section I oval 2). Such a filer uses Column A and Eligibility Income Table 1, without the spouse's income. Absent, the married Table 2 with both spouses' income is used; where that choice can matter (spouse_eligibility_income supplied), the return reports pa.schedule_sp.married_table.",
+            "field": "separated_from_spouse",
+            "kind": "state",
+            "node": "pa_40_SPSeparated",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "VA": {
+        "form": "va_760",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Virginia taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions, added on Schedule ADJ line 1 and so on Form 760 line 2. Interest on Virginia and U.S. obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "va_760_AdjL1Prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Virginia taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Virginia does not tax Social Security and Tier 1 Railroad Retirement benefits (Form 760 line 5) or state income tax refunds (line 6): the rest of a positive schedule_1_income is subtracted on those lines, the taxable_social_security part on line 5 and the remainder on line 6. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Virginia treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "va_760_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income that is taxable Social Security or Tier 1 Railroad Retirement benefits, nonnegative, at most schedule_1_income less taxable_other_income. It is subtracted on Form 760 line 5 and lowers the adjusted federal AGI that the age deduction's income test uses (instructions, Line 4). Optional: absent means none of the exempt part is Social Security, which is reported where it can lower an income-tested age deduction.",
+            "field": "taxable_social_security",
+            "kind": "state",
+            "node": "va_760_TaxableSocialSecurity",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older, reported where income reduced it. On married filing separately it is how a 65-or-older filer is computed at all.",
+            "field": "filer_born_on_or_before_january_1_1939",
+            "kind": "state",
+            "node": "va_760_FilerBornBefore1939",
+            "policies": [
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Single",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Joint",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Head_of_House",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Widow(er)",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when the spouse was born on or before January 1, 1939. On a Filing Status 2 return the spouse's age deduction is then $12,000 with no income test; on married filing separately the spouse claims it on their own return, and the fact only lets spouse_65_or_older be computed. Requires spouse_65_or_older=True. Absent means born later, reported where income reduced the deduction.",
+            "field": "spouse_born_on_or_before_january_1_1939",
+            "kind": "state",
+            "node": "va_760_SpouseBornBefore1939",
+            "policies": [
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Joint",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared Virginia Schedule A line 19",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "va_760_L10_prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The spouse's Virginia adjusted gross income on a Filing Status 2 (joint) return: the amount entered in the Line 17 box, column 2 of the Spouse Tax Adjustment Worksheet line 1 (separate VAGI worksheet line 19). It includes the spouse's share of income, additions and subtractions, including the spouse's age deduction. The filer's VAGI is line 9 less this amount. Finite signed whole dollars; explicit 0 (a one-earner couple) is supplied, None is missing and refused. The Spouse Tax Adjustment is computed from it, at most $259.",
+            "field": "spouse_virginia_adjusted_gross_income",
+            "kind": "state",
+            "node": "va_760_SpouseVAGI",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "Virginia 2024 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": true
+          }
+        ]
       }
     }
   },
   "2025": {
-    "manifest_sha256": "72c131879a135ccd83fe2c5188c49a1319494c96add71df8ccc8047e61821f03",
+    "manifest_sha256": "b6a21a503440e7f89d188702ac060935da74e97dfd5b14427fa34db1977fc0c7",
     "forms": {
+      "AZ": {
+        "form": "az_140",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Arizona taxes: interest from municipal bonds of states and their subdivisions other than Arizona, less any expenses to carry them that were not deductible federally (Form 140 instructions, Line 15 - Non-Arizona Municipal Interest). Interest from Arizona municipal bonds stays exempt. Added to Form 140 line 15. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "az_140_L15TaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Arizona taxes (interest from other states' municipal bonds, Form 140 line 15), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form 140 line 23: the amount from line 5 of the Form 140 Worksheet for Net Long-Term Capital Gain Subtraction for Assets Acquired After December 31, 2011, taken as given",
+            "field": "post_2011_long_term_capital_gains",
+            "kind": "state",
+            "node": "az_140_L23_post_2011_long_term_capital_gains",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Arizona taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Arizona starts from federal adjusted gross income, so other income stays taxed unless Form 140 subtracts it: U.S. Social Security and railroad retirement benefits included federally (line 30) and the items on the Other Subtractions schedule (line 36). The rest of a positive schedule_1_income is subtracted. Form 140 has no subtraction for state income tax refunds, so a refund included federally is part of this amount. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "az_140_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Arizona taxes: Social Security and railroad retirement benefits are subtracted (Form 140 line 30), which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared Form 140 line 43 Arizona itemized deductions",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "az_140_L43_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "CA": {
         "form": "ca_540",
         "state_facts": [
           {
-            "description": "Schedule CA (540) Part I line 27, column B: total subtractions from federal income ('transfer the amount from: Line 27, column B to Form 540, line 14. If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Signed; zero if absent.",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that California taxes: interest and exempt-interest dividends from obligations of other states and their political subdivisions (non-California state and municipal bonds, District of Columbia obligations issued after December 27, 1973, and funds that do not meet California's 50% rule). It is added on Schedule CA (540) Part I line 2, column C, and so on Form 540 line 16. Interest on California obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaL2TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ca_540_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Total state wages from W-2 box 16, all W-2s added (Form 540 line 12: \"your state wages from all states\"); nonnegative. Box 16 differs from box 1 where California taxes pay that federal law excludes, chiefly employer and pre-tax payroll health savings account contributions (W-2 box 12 code W), which Schedule CA (540) Part I line 1h adds in column C. The excess of box 16 over w2_income (box 1) is added in column C, and a shortfall subtracted in column B, reaching Form 540 lines 16 and 14. Absent, no wage adjustment is made, and a return with wages reports ca.schedule_ca.line_1.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaStateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Schedule CA (540) Part I line 27, column B (subtractions from federal income), less the column B amounts tenforty enters itself from other inputs: the part of a positive schedule_1_income that is not taxable_other_income (a state tax refund, unemployment, Social Security), and the amount by which state_wages falls short of w2_income. Leave those out: they are already subtracted, and included here they would be subtracted twice, which tenforty cannot detect because this is one total. Everything else in column B belongs here, such as interest on U.S. obligations in taxable_interest (line 2) or California lottery winnings and other exclusions outside schedule_1_income. Signed: the form's rule moves a negative column B to Form 540 line 16 as a positive amount ('If column B is a negative number, transfer the amount as a positive number to Form 540, line 16'). Zero if absent.",
             "field": "income_subtractions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnB",
@@ -449,7 +2401,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Schedule CA (540) Part I line 27, column C: total additions to federal income ('Line 27, column C to Form 540, line 16. If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Signed; zero if absent.",
+            "description": "Schedule CA (540) Part I line 27, column C (additions to federal income), less the column C amounts tenforty enters itself from other inputs: taxable_exempt_interest (other states' bond interest, line 2) and the amount by which state_wages exceeds w2_income (line 1, such as health savings account contributions). Leave those out: they are already added, and included here they would be added twice, which tenforty cannot detect because this is one total. Everything else in column C belongs here, such as a section 529 rollover to a Roth IRA excluded federally. Signed: the form's rule moves a negative column C to Form 540 line 14 as a positive amount ('If column C is a negative number, transfer the amount as a positive number to Form 540, line 14'). Zero if absent.",
             "field": "income_additions",
             "kind": "state",
             "node": "ca_540_ScheduleCaColumnC",
@@ -579,6 +2531,306 @@ DECLARATIONS_BY_YEAR = {
           }
         ]
       },
+      "IN": {
+        "form": "in_it40",
+        "state_facts": [
+          {
+            "description": "Dependent children who qualify for the Schedule 3 line 3 additional exemption: your child, stepchild, foster child or child under your legal guardianship, under 19 at year end or a full-time student under 24 (Schedule IN-DEP Box E)",
+            "field": "additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_AdditionalChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16915",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Of those children, how many are claimed for the additional exemption for the first time (Schedule IN-DEP Box F), which doubles it for that year",
+            "field": "first_time_additional_exemption_children",
+            "kind": "state",
+            "node": "in_it40_FirstTimeChildren",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "dependent-count"
+                ],
+                "description": "IN returns with dependents need the number of children claimed for the additional exemption for the first time.",
+                "id": "state.dependents.count",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16915",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MA": {
+        "form": "ma_1",
+        "state_facts": [
+          {
+            "description": "Total Massachusetts state wages from W-2 box 16, all W-2s added; nonnegative; 0 is allowed. When given it replaces w2_income (box 1) on Form 1 line 3, which the instructions take from state wages (Line 3): a Massachusetts state, city, town or county employee's contributions to the pension plan are excluded from box 1 but are Massachusetts wages, so box 16 is higher. Line 11 is still estimated from w2_income. Absent, line 3 is w2_income and a return with wages reports ma.form_1.line_3.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ma_1_L3StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 line 8z other income) that Massachusetts taxes as 5.0% income, nonnegative, at most a positive schedule_1_income; 0 is allowed. It goes on Form 1 line 9 (Schedule X: alimony, taxable IRA distributions, gambling winnings, fees, prizes and other 5.0% income; instructions, Schedule X). Massachusetts lottery winnings (line 8b) and unemployment (line 8a) are also 5.0% income and may be included here; the tax is the same. Social Security is not Massachusetts income, and a net operating loss or other negative amount is never entered on Schedule X. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Massachusetts treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ma_1_L9TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income (federal Schedule 1 line 8z) requires the part Massachusetts taxes as 5.0% income on Form 1 line 9 (Schedule X lines 1-4), which the federal aggregate does not identify: Massachusetts does not tax Social Security, and a net operating loss or other negative amount is never entered on Schedule X. 0 is valid when none of it is Massachusetts-taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Rent paid during the year to a landlord for the filer's principal residence in Massachusetts (Form 1 line 14a), without separately stated charges such as utilities or parking; nonnegative; 0 is allowed. Line 14 deducts half of it, not more than $4,000, or $2,000 married filing separately (instructions, Line 14). A separate filer who claims more than $2,000 under a signed allocation with the spouse is not supported. Absent, no rental deduction is taken, which the return reports as ma.form_1.line_14.rental_deduction_not_claimed.",
+            "field": "rent_paid",
+            "kind": "state",
+            "node": "ma_1_L14a_rent_paid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Massachusetts charitable contribution deduction, Schedule Y line 9c; nonnegative; 0 is allowed. It is the amount on U.S. Schedule A line 14, or the amount that would be there if the filer itemized, excluding household goods and used clothing (instructions, Schedule Y line 9c); filers who take the federal standard deduction may claim it. It reduces 5.0% income (lines 15-17) but not Massachusetts AGI for No Tax Status and the Limited Income Credit. Absent, no charitable deduction is taken, which a return with federal itemized amounts reports as ma.form_1.schedule_y_line_9c.not_claimed.",
+            "field": "charitable_deduction",
+            "kind": "state",
+            "node": "ma_1_SchY_L9c",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Massachusetts taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions. Interest on U.S. and Massachusetts (Commonwealth) debt obligations is excluded on Schedule B line 6a. Schedule B line 1 includes Form 1040 line 2a, so the Massachusetts-taxable part is 5.0% interest income on Schedule B and enters the line 27 Massachusetts AGI worksheet through Schedule B line 35. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ma_1_SchB_TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Massachusetts taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Massachusetts Form 1, Schedule B and Form 1 instructions 2024/2025; docs/validation/derivations/ma-2024-2025-worksheets.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "MD": {
         "form": "md_502",
         "state_facts": [
@@ -676,6 +2928,58 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "MI": {
+        "form": "mi_1040",
+        "state_facts": [
+          {
+            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\": the TOTAL of every Schedule 1 subtraction, not the age-based Michigan Standard Deduction (Schedule 1 line 26) alone",
+            "field": "subtractions",
+            "kind": "state",
+            "node": "mi_1040_L10_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "filer-age-65",
+                  "spouse-age-65"
+                ],
+                "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+                "id": "state.age_65.subtractions",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2025/MI-1040-Book.pdf",
             "surfaces": [
               "Python",
               "Raw"
@@ -802,6 +3106,988 @@ DECLARATIONS_BY_YEAR = {
             ],
             "unit": "Dollars",
             "whole_dollars": false
+          }
+        ]
+      },
+      "NJ": {
+        "form": "nj_1040",
+        "state_facts": [
+          {
+            "description": "Total New Jersey state wages from W-2 box 16, all W-2s added; nonnegative. When given it replaces w2_income (box 1) on NJ-1040 line 15, which the instructions take from box 16 (Line 15, NJ-1040 instructions p. 8 for 2024, p. 9 for 2025): New Jersey taxes employee contributions to retirement plans other than 401(k) plans, such as 403(b) and 457(b) plans, which box 1 leaves out, so box 16 can be higher than box 1. If your employer left a New Jersey-taxable Section 125 cafeteria plan amount out of box 16, add it here, as the instructions say. Absent, line 15 is w2_income and a return with wages reports nj.nj_1040.line_15.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "nj_1040_L15StateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "nj_1040_L15StateWagesGiven_state_wages_given",
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New Jersey taxes: interest from obligations of other states and their political subdivisions (NJ-1040 instructions, Line 16a). It is added to NJ-1040 line 16a. The rest, interest from New Jersey and its subdivisions and from direct federal obligations, is New Jersey tax-exempt interest on line 16b, which is not income on line 27. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "nj_1040_L16aTaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New Jersey taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New Jersey taxes, nonnegative; 0 is allowed. Unemployment compensation from the state is not New Jersey income (NJ-1040 instructions, Exempt Income). Prizes and awards and other income go on NJ-1040 line 26; gambling winnings belong on line 24 and alimony on line 25. This graph adds the whole part to line 26: lines 15 to 26 enter line 27 alike, so every placement gives the same lines 27, 29 and 42 and the same tax. At most a positive schedule_1_income, and 0 when it is not positive. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how New Jersey treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "nj_1040_L26TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 31: medical expenses over 2% of NJ gross income (Worksheet F), with qualified Archer MSA contributions and self-employed health insurance",
+            "field": "medical_expense_deduction",
+            "kind": "state",
+            "node": "nj_1040_L31_medical_expense_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed. At most $15,000; at most $7,500 for spouses filing separate returns who maintained the same main home (Worksheet H line 2), a limit this graph does not check. Amounts above $15,000 are refused.",
+            "field": "property_tax_deduction",
+            "kind": "state",
+            "node": "nj_1040_L41_property_tax_deduction",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2025/1040i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "NY": {
+        "form": "ny_it201",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that New York taxes: interest on bonds and obligations of states other than New York and of their local governments, including such interest and dividends from tax-exempt bond mutual funds and money market funds. Interest on New York State and New York local obligations stays exempt. IT-201 line 20 adds this part (IT-201-I p. 7). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 when all of it is from New York obligations. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ny_it201_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part New York taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The section 414(h) retirement contributions shown on Form W-2 of a public employee of New York State or its local governments (the State and Local, Teachers', New York City and other public retirement systems the instructions list). Federal wages leave them out, and IT-201 line 21 adds them back (IT-201-I p. 8). Optional: without it line 21 is 0, and a return with wages reports that assumption. Nonnegative.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "ny_it201_L21_414h",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that New York taxes, nonnegative, at most schedule_1_income; 0 is allowed. Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security benefits (IT-201 line 27), state and local income tax refunds (line 25) and the other subtractions of Form IT-225 (line 31). This graph subtracts the exempt rest of a positive schedule_1_income on line 31: every subtraction line gives the same line 32, line 33 New York AGI and tax, and the household credit still uses federal AGI (line 19). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say which kinds it holds; for a negative schedule_1_income pass 0.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ny_it201_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part New York taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Form IT-196 line 49: the New York itemized deduction, compared on IT-201 line 34 with the New York standard deduction.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_L34_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
+            "field": "spouse_federal_agi",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseAgi",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the number of dependents on the spouse's return, for the household credit (IT-201 line 40, Table 3). Supply it with spouse_federal_agi, or neither.",
+            "field": "spouse_dependents",
+            "kind": "state",
+            "node": "ny_it201_HouseholdSpouseDependents",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "OH": {
+        "form": "oh_it1040",
+        "state_facts": [
+          {
+            "description": "Ohio business income other than Schedule C that is included in federal AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to the Schedule C amount (self_employment_income) on line 10. Rental income belongs here only when renting is a trade or business (2025 IT 1040 booklet p. 11: a managed rental qualifies, a two-week home rental does not); so do K-1 or other business income carried in schedule_1_income and business capital gains. Required, explicit 0 allowed, with nonzero rental_income; otherwise 0 when absent.",
+            "field": "other_business_income",
+            "kind": "state",
+            "node": "oh_it1040_OtherBusinessIncome",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "rental-income"
+                ],
+                "description": "Nonzero rental_income requires the Ohio business income other than Schedule C: rent is Ohio business income only when renting is a trade or business (2025 IT 1040 booklet p. 11).",
+                "id": "state.oh.rental_business_income",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet pp. 11-12, 26-27, 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when, on an Ohio married-filing-jointly return, each spouse separately has at least $500 of qualifying income: income included in Ohio adjusted gross income other than interest, dividends and distributions, capital gains, and rents and royalties. Amounts deducted on the Ohio Schedule of Adjustments (for example business income under the business income deduction, Social Security, state and local tax refunds) are not in Ohio AGI and do not count; wages do. It states a fact about the spouses' income, not whether the credit is allowed: the credit's percentage, its $650 cap and the 2025 MAGI limit are computed.",
+            "field": "spouses_both_have_qualifying_income",
+            "kind": "state",
+            "node": "oh_it1040_SpousesBothQualify",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 (Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; docs/validation/derivations/oh-joint-filing-credit-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "PA": {
+        "form": "pa_40",
+        "state_facts": [
+          {
+            "description": "Total Pennsylvania compensation from W-2 box 16 (state wages), all W-2s added; nonnegative. When given it replaces w2_income (box 1) on PA-40 line 1a: box 16 usually shows PA compensation, which includes employee elective deferrals to 401(k), 403(b) and similar plans that box 1 leaves out (PA-40 IN, Line 1a: such contributions \"are PA-taxable compensation\"). It also includes the spread on incentive stock options exercised in the year, which the employer must report as PA compensation (PA Personal Income Tax Guide, Gross Compensation: stock options \"are subject to withholding and reporting in the year that they are exercised\"), so incentive_stock_option_gains is not added again; if an employer left the spread out of box 16, include it here. Absent, line 1a is w2_income plus incentive_stock_option_gains and a return with wages reports pa.pa_40.line_1a.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "pa_40_L1aStateWages_state_wages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "presence_node": "pa_40_L1aStateWagesGiven_state_wages_given",
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Pennsylvania taxes: interest, and exempt-interest dividends, from obligations of other states and their subdivisions. Interest and dividends from direct obligations of Pennsylvania, its political subdivisions and the U.S. government are PA-exempt (PA-40 IN, PA Schedules A and B). PA puts the interest on PA-40 line 2 (Schedule A) and the exempt-interest dividends on line 3 (Schedule B line 7); this graph adds the whole PA-taxable part to line 2 and does not separate the two. Lines 2 and 3 are taxed alike, so the tax and line 9 are unchanged; only the line 2 and line 3 amounts differ from the form when the part includes dividends. The rest is nontaxable income counted in Schedule SP eligibility income (line 2). Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "pa_40_L2TaxableExempt_taxable_exempt_interest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Pennsylvania taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Pennsylvania taxes, nonnegative, at most schedule_1_income; 0 is allowed. PA classifies such income by source: compensation goes on PA-40 line 1a, gambling and lottery winnings on line 8, and some (alimony, for one) is not PA-taxable but counts in Schedule SP eligibility income (PA-40 IN, lines 1a and 8; PA-40 SP IN). This graph adds the PA-taxable part to line 8: with the public inputs (no line 1b expenses, no other line 8 amount) every placement gives the same line 9 and tax, and line 8 is never reduced by a loss in another class. The nontaxable rest of a positive schedule_1_income is added to Schedule SP eligibility income. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how PA classifies it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "pa_40_L8TaxableOther_taxable_other_income",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Pennsylvania taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 IN 2024/2025 pp. 4, 14-21 and 39; PA-40 SP IN 2024/2025 pp. 1-6; docs/validation/derivations/pa-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: the spouse's Schedule SP eligibility income (Section III Column C, line 11), in whole dollars. A married claimant filing separately uses both spouses' eligibility income with Eligibility Income Table 2 (PA-40 SP IN). Required on a Married/Sep return only when the filer's own eligibility income is low enough for Tax Forgiveness under Table 2 and separated_from_spouse is not True; otherwise it cannot change the tax and is ignored. Nonnegative.",
+            "field": "spouse_eligibility_income",
+            "kind": "state",
+            "node": "pa_40_SPSpouseEligibilityIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [],
+                "description": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit.",
+                "id": "state.spouse_eligibility_income",
+                "line": "pa_40_SPSpouseIncomeNeeded",
+                "statuses": [
+                  "Married/Sep"
+                ],
+                "unless_standard": false
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True when the filer is separated from the spouse under a written separation agreement, or lived apart from the spouse for all of the last six months of the year (Schedule SP Section I oval 2). Such a filer uses Column A and Eligibility Income Table 1, without the spouse's income. Absent, the married Table 2 with both spouses' income is used; where that choice can matter (spouse_eligibility_income supplied), the return reports pa.schedule_sp.married_table.",
+            "field": "separated_from_spouse",
+            "kind": "state",
+            "node": "pa_40_SPSeparated",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "PA-40 SP 2024/2025, Section I ovals 1-3 and Section III Columns A-C; PA-40 SP IN pp. 1-4, Eligibility Income Tables 1 and 2",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "VA": {
+        "form": "va_760",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Virginia taxes: interest and exempt-interest dividends from obligations of other states and their subdivisions, added on Schedule ADJ line 1 and so on Form 760 line 2. Interest on Virginia and U.S. obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "va_760_AdjL1Prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Virginia taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Virginia taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Virginia does not tax Social Security and Tier 1 Railroad Retirement benefits (Form 760 line 5) or state income tax refunds (line 6): the rest of a positive schedule_1_income is subtracted on those lines, the taxable_social_security part on line 5 and the remainder on line 6. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Virginia treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "va_760_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Virginia taxes, which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income that is taxable Social Security or Tier 1 Railroad Retirement benefits, nonnegative, at most schedule_1_income less taxable_other_income. It is subtracted on Form 760 line 5 and lowers the adjusted federal AGI that the age deduction's income test uses (instructions, Line 4). Optional: absent means none of the exempt part is Social Security, which is reported where it can lower an income-tested age deduction.",
+            "field": "taxable_social_security",
+            "kind": "state",
+            "node": "va_760_TaxableSocialSecurity",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when the filer was born on or before January 1, 1939: the Virginia age deduction is then $12,000 with no income test (Form 760 instructions, Line 4). Requires filer_65_or_older=True. Absent means born later: the income-based age deduction applies to a filer 65 or older, reported where income reduced it. On married filing separately it is how a 65-or-older filer is computed at all.",
+            "field": "filer_born_on_or_before_january_1_1939",
+            "kind": "state",
+            "node": "va_760_FilerBornBefore1939",
+            "policies": [
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Single",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Joint",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Head_of_House",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Widow(er)",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "True when the spouse was born on or before January 1, 1939. On a Filing Status 2 return the spouse's age deduction is then $12,000 with no income test; on married filing separately the spouse claims it on their own return, and the fact only lets spouse_65_or_older be computed. Requires spouse_65_or_older=True. Absent means born later, reported where income reduced the deduction.",
+            "field": "spouse_born_on_or_before_january_1_1939",
+            "kind": "state",
+            "node": "va_760_SpouseBornBefore1939",
+            "policies": [
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Joint",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              },
+              {
+                "absence": "silent_baseline",
+                "citation": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+                "status": "Married/Sep",
+                "uncommon_because": "Filers 86 or older are an uncommon special circumstance the caller knows; the difference arises only above the income-based phase-out start.",
+                "value": false
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Prepared Virginia Schedule A line 19",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "va_760_L10_prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the prepared Virginia Schedule A line 19 amount.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The spouse's Virginia adjusted gross income on a Filing Status 2 (joint) return: the amount entered in the Line 17 box, column 2 of the Spouse Tax Adjustment Worksheet line 1 (separate VAGI worksheet line 19). It includes the spouse's share of income, additions and subtractions, including the spouse's age deduction. The filer's VAGI is line 9 less this amount. Finite signed whole dollars; explicit 0 (a one-earner couple) is supplied, None is missing and refused. The Spouse Tax Adjustment is computed from it, at most $259.",
+            "field": "spouse_virginia_adjusted_gross_income",
+            "kind": "state",
+            "node": "va_760_SpouseVAGI",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              }
+            ],
+            "source": "Virginia 2025 Form 760 instructions, https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf, pp. 8-13, 24 and 35; docs/validation/derivations/va-760-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": true
           }
         ]
       }

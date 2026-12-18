@@ -21,6 +21,10 @@ from tenforty.models import OTSState, TaxReturnInput
 from .fixtures.helpers import out_of_scope_ots_state
 
 UNVALIDATED_STATE, UNVALIDATED_REASON = out_of_scope_ots_state(2025)
+
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = pytest.mark.usefixtures("held_out_ots_witness")
 UNVALIDATED_WITNESS = {
     "year": 2025,
     "state": UNVALIDATED_STATE,
@@ -160,9 +164,6 @@ def test_graph_entry_point_requires_a_real_bool(name, value):
 OTS_ENTRY_POINTS = {
     "evaluate_return": lambda **kw: tenforty.evaluate_return(backend="ots", **kw),
     "evaluate_return(default)": lambda **kw: tenforty.evaluate_return(**kw),
-    "evaluate_return(auto)": lambda **kw: tenforty.evaluate_return(
-        backend="auto", **kw
-    ),
     "evaluate_returns": lambda **kw: tenforty.evaluate_returns(backend="ots", **kw),
     "OTSBackend().evaluate": lambda **kw: OTSBackend().evaluate(TaxReturnInput(**kw)),
     "get_backend('ots').evaluate": lambda **kw: get_backend("ots").evaluate(
@@ -187,10 +188,13 @@ def test_ots_entry_point_refuses_michigan(name):
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("name", sorted(OTS_ENTRY_POINTS))
 def test_ots_entry_point_refuses_an_undelivered_state_input(name):
-    """No public OTS path drops MA long-term gains silently."""
+    """No public OTS path drops MA long-term gains silently.
+
+    MA 2023 is OTS-only, so auto reaches the same OTS refusal.
+    """
     with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
         OTS_ENTRY_POINTS[name](
-            year=2025, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
+            year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
         )
 
 

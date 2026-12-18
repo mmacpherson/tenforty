@@ -36,7 +36,7 @@ from pydantic import (
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
 from .form_manifest import jurisdiction_form
-from .graph_scope import graph_state_in_scope
+from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
 from .models import (
     Assumption,
     OTSFilingStatus,
@@ -86,39 +86,12 @@ class StateFacts(BaseModel):
         return canonical_json({"state": self.state, **supplied})
 
 
-QUALIFYING_INCOME = (
-    "True when, on an Ohio married-filing-jointly return, each spouse separately "
-    "has at least $500 of qualifying income: income included in Ohio adjusted "
-    "gross income other than interest, dividends and distributions, capital "
-    "gains, and rents and royalties. Amounts deducted on the Ohio Schedule of "
-    "Adjustments (for example business income under the business income "
-    "deduction, Social Security, state and local tax refunds) are not in Ohio "
-    "AGI and do not count; wages do. It states a fact about the spouses' "
-    "income, not whether the credit is allowed: the credit's percentage, its "
-    "$650 cap and the 2025 MAGI limit are computed."
-)
-OH_JOINT_FILING_CREDIT_SOURCE = (
-    "R.C. 5747.05(E); Ohio IT 1040 booklet, Schedule of Credits line 12 "
-    "(Joint Filing Credit), 2024 pp. 29-30 and 2025 p. 29; "
-    "docs/validation/derivations/oh-joint-filing-credit-2024-2025.md"
-)
-
-
-class OH(StateFacts):
-    """Facts for the Ohio IT 1040."""
-
-    state: ClassVar[str] = "OH"
-
-    spouses_both_have_qualifying_income: bool | None = Field(
-        default=None, description=QUALIFYING_INCOME
-    )
-
-
 if TYPE_CHECKING:
     from .state_facts_generated import MD as MD
     from .state_facts_generated import ME as ME
     from .state_facts_generated import MS as MS
     from .state_facts_generated import NC as NC
+    from .state_facts_generated import OH as OH
 
 
 def _declared_state_facts() -> dict[tuple[str, str], list[tuple[int, dict]]]:
@@ -182,7 +155,7 @@ def _generated_models() -> dict[str, type[StateFacts]]:
     return {state: _fact_model(state, facts) for state, facts in by_state.items()}
 
 
-MODELS: dict[str, type[StateFacts]] = {"OH": OH} | _generated_models()
+MODELS: dict[str, type[StateFacts]] = _generated_models()
 globals().update(MODELS)
 
 
@@ -300,19 +273,6 @@ _DESCRIPTORS: tuple[FactDescriptor, ...] = (
         _manifest_descriptor(state, name, rows)
         for (state, name), rows in _DECLARED_FACTS.items()
     ),
-    FactDescriptor(
-        state="OH",
-        name="spouses_both_have_qualifying_income",
-        value_type="boolean",
-        constraints=(),
-        statuses=("Married/Joint",),
-        years=(2024, 2025),
-        convention=None,
-        honoured_by=("graph",),
-        required_by=("graph",),
-        description=QUALIFYING_INCOME,
-        source=OH_JOINT_FILING_CREDIT_SOURCE,
-    ),
 )
 
 
@@ -410,6 +370,8 @@ class Convention:
         )
 
 
+NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
+
 _CONVENTIONS: tuple[Convention, ...] = (
     Convention(
         id="ma.form_1.line_11.one_earner",
@@ -428,6 +390,31 @@ _CONVENTIONS: tuple[Convention, ...] = (
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+    ),
+    Convention(
+        id=NY_CITY_TAX_ID,
+        state="NY",
+        statuses=(
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+        ),
+        years=(2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025),
+        engines=("ots", "graph"),
+        value="not_included",
+        text=(
+            "New York state_total_tax is New York State tax only (Form IT-201 "
+            "line 46). New York City and Yonkers resident income taxes (lines "
+            "47-58) are not computed or included: the return is figured as if "
+            "the filer lived outside both cities. A full-year New York City "
+            "resident owes city tax of about 3.1% to 3.9% of New York taxable "
+            "income on top of it (rates 3.078% to 3.876%); a Yonkers resident "
+            "owes a surcharge on the State tax (16.75% of it for 2024 and 2025)."
+        ),
+        input_path=None,
+        future_input="tenforty-s48h.96",
     ),
 )
 
@@ -495,17 +482,15 @@ _PA_JOINT_CLASSES_TEXT = (
 def pa_joint_class_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
-    """Return the PA household-totals convention where OTS applied it.
+    """Return the PA household-totals convention where an engine applied it.
 
-    It applies to an OTS PA Married/Joint return with a nonzero business,
-    capital-gain or rental amount: those reach PA-40 lines 4, 5 and 6 as
-    household totals.
-    The graph's PA program does not read them, so it makes no such reading.
+    It applies to a PA Married/Joint return with a nonzero business,
+    capital-gain or rental amount, on OTS and on the graph alike: both enter
+    those on PA-40 lines 4, 5 and 6 as household totals.
     """
     if not (
         row.state == "PA"
         and row.status == "Married/Joint"
-        and row.engine == "ots"
         and row.year in _PA_JOINT_CLASSES_YEARS
         and any(inputs.get(name) for name in PA_CLASS_INPUTS)
     ):
@@ -517,6 +502,117 @@ def pa_joint_class_assumption(
         value="household_totals",
         text=_PA_JOINT_CLASSES_TEXT,
     )
+
+
+PA_FEDERAL_WAGES_ID = "pa.pa_40.line_1a.federal_wages"
+_PA_FEDERAL_WAGES_TEXT = (
+    "PA-40 line 1a compensation is taken as w2_income, federal W-2 box 1. "
+    "Pennsylvania also taxes employee elective deferrals to 401(k), 403(b) and "
+    "similar plans, which box 1 leaves out; W-2 box 16 usually shows PA "
+    "compensation (PA-40 IN, Line 1a). With such deferrals, PA tax is "
+    "understated. "
+)
+_PA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.PA(state_wages=...) with W-2 box 16.",
+    "ots": (
+        "OTS cannot take box 16; backend='graph' takes it as "
+        "state_facts.PA(state_wages=...)."
+    ),
+}
+PA_FEDERAL_GAINS_ID = "pa.pa_40.line_5.federal_gains"
+_PA_FEDERAL_GAINS_TEXT = (
+    "PA-40 line 5 takes short_term_capital_gains plus long_term_capital_gains "
+    "as given. Not adjusted: a federal capital loss carryover, which PA does "
+    "not allow; capital gain distributions, which PA taxes as dividends on "
+    "line 3; and differences between PA and federal basis (PA-40 IN, Line 5 "
+    "and PA Schedule D)."
+)
+PA_MARRIED_TABLE_ID = "pa.schedule_sp.married_table"
+_PA_MARRIED_TABLE_TEXT = (
+    "Schedule SP Tax Forgiveness uses the married Eligibility Income Table 2 "
+    "with both spouses' eligibility income. A filer separated under a written "
+    "agreement, or who lived apart from the spouse for all of the last six "
+    "months of the year, uses Table 1 with only their own income instead "
+    "(Schedule SP Section I oval 2), which can change the credit. Pass "
+    "state_facts.PA(separated_from_spouse=...)."
+)
+PA_DEPENDENTS_ARE_CHILDREN_ID = "pa.schedule_sp.dependents_are_children"
+_PA_DEPENDENTS_ARE_CHILDREN_TEXT = (
+    "Schedule SP line 19b counts dependent children only (your children, "
+    "grandchildren or foster children claimed as federal dependents), but "
+    "num_dependents counts every federal dependent, so a dependent parent or "
+    "other relative raises the Tax Forgiveness credit too far. If the federal "
+    "figures allow it, pass num_dependents as the number of dependent children "
+    "only. That also changes the federal return: a dependent parent or other "
+    "relative is dropped from the $500 credit for other dependents, so "
+    "federal_child_tax_credit falls by $500 each, and a lower num_dependents "
+    "must still be at least num_ctc_dependents."
+)
+
+
+def pa_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the PA readings of federal wages, gains and the SP table.
+
+    Wages and gains apply on OTS and the graph alike: both enter w2_income on
+    PA-40 line 1a and the federal gains on line 5. The graph reports the wage
+    reading only while state_facts.PA.state_wages is absent.
+    The married-table reading is the graph's, on a Married/Sep return that
+    supplies spouse_eligibility_income, which the graph requires exactly where
+    the filer's own income allows forgiveness, without separated_from_spouse.
+    """
+    if not (row.state == "PA" and row.engine and row.year in _PA_JOINT_CLASSES_YEARS):
+        return ()
+    records = []
+    if inputs.get("w2_income") and (
+        row.engine == "ots" or supplied.get("state_wages") is None
+    ):
+        records.append(
+            Assumption(
+                id=PA_FEDERAL_WAGES_ID,
+                state="PA",
+                input_path="state_facts.PA.state_wages",
+                value="w2_box_1",
+                text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_REMEDY[row.engine],
+            )
+        )
+    if inputs.get("short_term_capital_gains") or inputs.get("long_term_capital_gains"):
+        records.append(
+            Assumption(
+                id=PA_FEDERAL_GAINS_ID,
+                state="PA",
+                input_path=None,
+                value="federal_figures",
+                text=_PA_FEDERAL_GAINS_TEXT,
+            )
+        )
+    if (
+        row.engine == "graph"
+        and row.status == "Married/Sep"
+        and supplied.get("spouse_eligibility_income") is not None
+        and supplied.get("separated_from_spouse") is None
+    ):
+        records.append(
+            Assumption(
+                id=PA_MARRIED_TABLE_ID,
+                state="PA",
+                input_path="state_facts.PA.separated_from_spouse",
+                value=False,
+                text=_PA_MARRIED_TABLE_TEXT,
+            )
+        )
+    if row.engine == "graph" and inputs.get("num_dependents"):
+        records.append(
+            Assumption(
+                id=PA_DEPENDENTS_ARE_CHILDREN_ID,
+                state="PA",
+                input_path=None,
+                value="all_dependents",
+                text=_PA_DEPENDENTS_ARE_CHILDREN_TEXT,
+            )
+        )
+    return tuple(records)
 
 
 NJ_AGE_65_ID = "nj.nj_1040.age_65_from_federal_flag"
@@ -537,14 +633,14 @@ _NJ_AGE_65_TEXT = (
 def nj_age_65_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
-    """Return the NJ age convention where an age flag reached line 7 on OTS.
+    """Return the NJ age convention where an age flag reached line 7.
 
     The filer's flag always reaches line 7; the spouse's only on a joint
-    return, where OTS counts it.
+    return, where both engines count it.
     """
     if not (
         row.state == "NJ"
-        and row.engine == "ots"
+        and row.engine in ("ots", "graph")
         and row.year in _NJ_AGE_65_YEARS
         and (
             inputs.get("filer_65_or_older")
@@ -558,6 +654,412 @@ def nj_age_65_assumption(
         input_path=None,
         value="federal_flag",
         text=_NJ_AGE_65_TEXT,
+    )
+
+
+MA_FEDERAL_WAGES_ID = "ma.form_1.line_3.federal_wages"
+_MA_FEDERAL_WAGES_TEXT = (
+    "Massachusetts Form 1 line 3 wages are taken as w2_income, federal W-2 box 1. "
+    "The instructions take line 3 from state wages, W-2 box 16: a Massachusetts "
+    "state, city, town or county employee's pension contributions are excluded "
+    "from box 1 but are Massachusetts wages (Form 1 instructions, Line 3). With "
+    "such contributions, Massachusetts tax is understated by 5% of them. "
+)
+_MA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.MA(state_wages=...) with W-2 box 16.",
+    "ots": (
+        "OTS cannot take box 16; backend='graph' takes it as "
+        "state_facts.MA(state_wages=...) for 2024 and 2025."
+    ),
+}
+MA_RENTAL_DEDUCTION_ID = "ma.form_1.line_14.rental_deduction_not_claimed"
+_MA_RENTAL_DEDUCTION_TEXT = (
+    "Massachusetts Form 1 line 14 deducts half the rent paid for a Massachusetts "
+    "principal residence, up to a limit ($4,000, or $2,000 married filing "
+    "separately, in 2024 and 2025). No input carried rent, so no rental deduction "
+    "was taken. A renter's Massachusetts tax is overstated by up to 5% of the "
+    "deduction ($200 at the limit). "
+)
+_MA_RENTAL_DEDUCTION_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.MA(rent_paid=...) with the rent paid, or 0.",
+    "ots": (
+        "OTS cannot take rent; backend='graph' takes it as "
+        "state_facts.MA(rent_paid=...) for 2024 and 2025."
+    ),
+}
+MA_CHARITABLE_ID = "ma.form_1.schedule_y_line_9c.not_claimed"
+_MA_CHARITABLE_YEARS: tuple[int, ...] = (2024, 2025)
+_MA_CHARITABLE_TEXT = (
+    "Massachusetts Schedule Y line 9c deducts charitable contributions, the "
+    "federal Schedule A line 14 amount without household goods or used clothing, "
+    "whether or not the filer itemizes (Form 1 instructions, Schedule Y line 9c). "
+    "The federal itemized inputs do not identify contributions, so no charitable "
+    "deduction was taken, and Massachusetts tax is overstated by up to 5% of the "
+    "contributions. "
+)
+_MA_CHARITABLE_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.MA(charitable_deduction=...) with line 9c, or 0.",
+    "ots": (
+        "OTS cannot take it; backend='graph' takes it as "
+        "state_facts.MA(charitable_deduction=...)."
+    ),
+}
+MA_US_INTEREST_ID = "ma.schedule_b.line_6a.us_obligation_interest_taxed"
+_MA_US_INTEREST_YEARS: tuple[int, ...] = (2024, 2025)
+_MA_US_INTEREST_TEXT = (
+    "Massachusetts Schedule B line 6a excludes interest on U.S. obligations "
+    "(Treasury bills, notes and bonds, U.S. savings bonds), which federal "
+    "taxable_interest includes. No input separates it, so all of "
+    "taxable_interest was taxed as Massachusetts 5.0% interest income: "
+    "Massachusetts tax is overstated by 5% of any U.S. obligation interest, and "
+    "No Tax Status and the Limited Income Credit see it as income "
+    "(tenforty-s48h.91). There is no input for it yet."
+)
+_FEDERAL_ITEMIZED_INPUTS: tuple[str, ...] = (
+    "federal_itemized",
+    "itemized_deductions",
+    "state_and_local_taxes",
+)
+
+
+def _federal_itemized_amount(value: object) -> bool:
+    if isinstance(value, Mapping):
+        return bool(value.get("regular_tax") or value.get("amt"))
+    return bool(value)
+
+
+def ma_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the MA readings of wages, rent and charitable contributions.
+
+    OTS takes none of the three facts, so it reports each wherever it applies;
+    the graph reports each only while its state fact is absent. Wages apply to
+    a return with w2_income; rent to every return; charitable contributions to
+    a 2024 or 2025 return with a federal itemized amount. Interest on U.S.
+    obligations inside taxable_interest is taxed and reported on 2024 and 2025
+    returns, where both engines read interest.
+    """
+    if not (row.state == "MA" and row.engine in ("ots", "graph")):
+        return ()
+
+    def absent(field: str) -> bool:
+        return row.engine == "ots" or supplied.get(field) is None
+
+    records = []
+    if inputs.get("w2_income") and absent("state_wages"):
+        records.append(
+            Assumption(
+                id=MA_FEDERAL_WAGES_ID,
+                state="MA",
+                input_path="state_facts.MA.state_wages",
+                value="w2_box_1",
+                text=_MA_FEDERAL_WAGES_TEXT + _MA_FEDERAL_WAGES_REMEDY[row.engine],
+            )
+        )
+    if absent("rent_paid"):
+        records.append(
+            Assumption(
+                id=MA_RENTAL_DEDUCTION_ID,
+                state="MA",
+                input_path="state_facts.MA.rent_paid",
+                value=0,
+                text=_MA_RENTAL_DEDUCTION_TEXT
+                + _MA_RENTAL_DEDUCTION_REMEDY[row.engine],
+            )
+        )
+    if (
+        row.year in _MA_CHARITABLE_YEARS
+        and any(
+            _federal_itemized_amount(inputs.get(name))
+            for name in _FEDERAL_ITEMIZED_INPUTS
+        )
+        and absent("charitable_deduction")
+    ):
+        records.append(
+            Assumption(
+                id=MA_CHARITABLE_ID,
+                state="MA",
+                input_path="state_facts.MA.charitable_deduction",
+                value=0,
+                text=_MA_CHARITABLE_TEXT + _MA_CHARITABLE_REMEDY[row.engine],
+            )
+        )
+    if row.year in _MA_US_INTEREST_YEARS and inputs.get("taxable_interest"):
+        records.append(
+            Assumption(
+                id=MA_US_INTEREST_ID,
+                state="MA",
+                input_path=None,
+                value="taxed",
+                text=_MA_US_INTEREST_TEXT,
+            )
+        )
+    return tuple(records)
+
+
+CA_US_INTEREST_ID = "ca.schedule_ca.line_2.us_obligation_interest_taxed"
+_CA_YEARS: tuple[int, ...] = (2024, 2025)
+_CA_US_INTEREST_TEXT = (
+    "California Schedule CA (540) Part I line 2 subtracts interest on U.S. "
+    "obligations (U.S. savings bonds, Treasury bills, notes and bonds) in "
+    "column B, which federal taxable_interest includes. No input separates it, "
+    "so all of taxable_interest was taxed: California tax is overstated by the "
+    "marginal rate (1% to 12.3%) on any such interest (tenforty-s48h.91). On "
+    "the graph backend, include it in state_facts.CA(income_subtractions=...), "
+    "the rest of Schedule CA column B; supplying that fact, 0 included, settles "
+    "column B and ends this record."
+)
+CA_FEDERAL_WAGES_ID = "ca.schedule_ca.line_1.federal_wages"
+_CA_FEDERAL_WAGES_TEXT = (
+    "California wages are taken as w2_income, federal W-2 box 1, with no "
+    "Schedule CA (540) line 1 adjustment. California taxes employer and pre-tax "
+    "payroll health savings account contributions (W-2 box 12 code W), which "
+    "box 1 leaves out and Schedule CA line 1h adds in column C; W-2 box 16 "
+    "usually includes them. With such contributions, California tax is "
+    "understated by the marginal rate on them. Pass "
+    "state_facts.CA(state_wages=...) with W-2 box 16, all W-2s added; the "
+    "graph backend takes it and OTS does not."
+)
+CA_AMT_ID = "ca.schedule_p.alternative_minimum_tax_not_computed"
+_CA_AMT_TEXT = (
+    "California's alternative minimum tax (Schedule P (540), Form 540 line 61) "
+    "is not computed (tenforty-s48h.86) and was taken as 0. This return "
+    "itemizes on California: property taxes and other itemized taxes are added "
+    "back on Schedule P, so a large itemized amount can produce California AMT "
+    "even without incentive stock options. If Schedule P line 26 gives a tax, "
+    "pass state_facts.CA(alternative_minimum_tax=...) with it, or 0 to settle it."
+)
+
+
+def ca_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the CA readings of wages, U.S. obligation interest and Schedule P.
+
+    Both engines take w2_income (box 1) as California wages, the graph only
+    while state_facts.CA.state_wages is absent, and both tax all of
+    taxable_interest, on 2024-2025 returns, the graph only while
+    state_facts.CA.income_subtractions is absent. The graph
+    takes line 61 as 0 without state_facts.CA.alternative_minimum_tax, and
+    reports that where the return itemizes on California, the common way to
+    owe California AMT without incentive stock options (which require the
+    fact).
+    """
+    if not (row.state == "CA" and row.year in _CA_YEARS and row.engine):
+        return ()
+    records = []
+    if inputs.get("w2_income") and (
+        row.engine == "ots" or supplied.get("state_wages") is None
+    ):
+        records.append(
+            Assumption(
+                id=CA_FEDERAL_WAGES_ID,
+                state="CA",
+                input_path="state_facts.CA.state_wages",
+                value="w2_box_1",
+                text=_CA_FEDERAL_WAGES_TEXT,
+            )
+        )
+    if inputs.get("taxable_interest") and (
+        row.engine == "ots" or supplied.get("income_subtractions") is None
+    ):
+        records.append(
+            Assumption(
+                id=CA_US_INTEREST_ID,
+                state="CA",
+                input_path=None,
+                value="taxed",
+                text=_CA_US_INTEREST_TEXT,
+            )
+        )
+    if (
+        row.engine == "graph"
+        and supplied.get("alternative_minimum_tax") is None
+        and supplied.get("itemized_deductions")
+    ):
+        records.append(
+            Assumption(
+                id=CA_AMT_ID,
+                state="CA",
+                input_path="state_facts.CA.alternative_minimum_tax",
+                value=0,
+                text=_CA_AMT_TEXT,
+            )
+        )
+    return tuple(records)
+
+
+CA_RENTERS_CREDIT_ID = "ca.form_540.line_46.renters_credit_not_claimed"
+_CA_RENTERS_CREDIT_AGI_LIMITS: dict[int, tuple[int, int]] = {
+    2024: (52_421, 104_842),
+    2025: (53_994, 107_988),
+}
+"""Nonrefundable Renter's Credit Qualification Record, question 2, by year:
+single or married/RDP filing separately, and every other status."""
+
+
+def ca_ots_reported_lines(
+    row: FactRow, state_adjusted_gross_income: float | None, state_tax: float | None
+) -> tuple[str, ...]:
+    """Return the CA line-conditional ids the graph test selects, for OTS.
+
+    OTS claims no renter's credit either. The graph reports it when line 17 is
+    within the Qualification Record's limit and line 35 is positive; on OTS,
+    with no line 34, line 61 or other credit, line 35 is positive exactly when
+    state_total_tax is.
+    """
+    limits = _CA_RENTERS_CREDIT_AGI_LIMITS.get(row.year)
+    if not (
+        row.state == "CA"
+        and row.engine == "ots"
+        and limits is not None
+        and state_adjusted_gross_income is not None
+        and state_tax
+    ):
+        return ()
+    low, high = limits
+    limit = low if row.status in ("Single", "Married/Sep") else high
+    if state_adjusted_gross_income <= limit:
+        return (CA_RENTERS_CREDIT_ID,)
+    return ()
+
+
+NJ_PROPERTY_TAX_ID = "nj.nj_1040.line_41.property_tax_deduction_not_claimed"
+_NJ_PROPERTY_TAX_YEARS: tuple[int, ...] = (2024, 2025)
+_NJ_PROPERTY_TAX_TEXT = (
+    "New Jersey NJ-1040 line 41 deducts property taxes paid on a New Jersey "
+    "main home, by a homeowner or, as 18% of rent, by a tenant (Worksheet H; "
+    "instructions, lines 40a-41). No input carries property taxes or rent, so "
+    "without state_facts.NJ(property_tax_deduction=...) the return claims no "
+    "deduction, as a filer taking the $50 property tax credit (line 56, a "
+    "payment) or not eligible would. An eligible filer for whom the deduction "
+    "is the greater benefit owes less New Jersey tax than reported."
+)
+
+
+def nj_property_tax_assumption(
+    row: FactRow, supplied: Mapping[str, object]
+) -> Assumption | None:
+    """Return the NJ line 41 convention on graph returns that omit the fact."""
+    if not (
+        row.state == "NJ"
+        and row.engine == "graph"
+        and row.year in _NJ_PROPERTY_TAX_YEARS
+        and supplied.get("property_tax_deduction") is None
+    ):
+        return None
+    return Assumption(
+        id=NJ_PROPERTY_TAX_ID,
+        state="NJ",
+        input_path="state_facts.NJ.property_tax_deduction",
+        value=0,
+        text=_NJ_PROPERTY_TAX_TEXT,
+    )
+
+
+NJ_FEDERAL_WAGES_ID = "nj.nj_1040.line_15.federal_wages"
+_NJ_FEDERAL_WAGES_TEXT = (
+    "NJ-1040 line 15 wages are taken as w2_income, federal W-2 box 1. The "
+    "instructions take line 15 from W-2 box 16, state wages: New Jersey taxes "
+    "employee contributions to retirement plans other than 401(k) plans (such "
+    "as 403(b) and 457(b) plans), and some Section 125 cafeteria plan "
+    "amounts, which box 1 leaves out (NJ-1040 instructions, Line 15). With "
+    "such contributions, New Jersey tax is understated. "
+)
+_NJ_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
+    "graph": "Pass state_facts.NJ(state_wages=...) with W-2 box 16.",
+    "ots": (
+        "OTS cannot take box 16; backend='graph' takes it as "
+        "state_facts.NJ(state_wages=...)."
+    ),
+}
+NJ_FEDERAL_GAINS_ID = "nj.nj_1040.line_19.federal_gains"
+_NJ_FEDERAL_GAINS_TEXT = (
+    "NJ-1040 line 19 (Schedule NJ-DOP) takes short_term_capital_gains plus "
+    "long_term_capital_gains as given. New Jersey allows no carryback or "
+    "carryover of losses (NJ-1040 instructions, Reporting Losses; Schedule "
+    "NJ-DOP), so a federal net gain or loss that includes a capital loss "
+    "carryover understates line 19 and New Jersey tax. Differences between "
+    "New Jersey and federal basis are not adjusted either."
+)
+
+
+def nj_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the NJ readings of federal wages and gains.
+
+    Both apply on OTS and the graph alike: both enter w2_income on NJ-1040
+    line 15 and the federal gains on line 19. The graph reports the wage
+    reading only while state_facts.NJ.state_wages is absent.
+    """
+    if not (row.state == "NJ" and row.engine):
+        return ()
+    records = []
+    if inputs.get("w2_income") and (
+        row.engine == "ots" or supplied.get("state_wages") is None
+    ):
+        records.append(
+            Assumption(
+                id=NJ_FEDERAL_WAGES_ID,
+                state="NJ",
+                input_path="state_facts.NJ.state_wages",
+                value="w2_box_1",
+                text=_NJ_FEDERAL_WAGES_TEXT + _NJ_FEDERAL_WAGES_REMEDY[row.engine],
+            )
+        )
+    if inputs.get("short_term_capital_gains") or inputs.get("long_term_capital_gains"):
+        records.append(
+            Assumption(
+                id=NJ_FEDERAL_GAINS_ID,
+                state="NJ",
+                input_path=None,
+                value="federal_figures",
+                text=_NJ_FEDERAL_GAINS_TEXT,
+            )
+        )
+    return tuple(records)
+
+
+NY_414H_ID = "ny.it201.line_21.no_414h_contributions"
+NY_414H_FACT = "public_employee_414h_contributions"
+_NY_414H_GRAPH_YEARS: tuple[int, ...] = (2024, 2025)
+_NY_414H_TEXT = (
+    "New York Form IT-201 line 21 is 0: no public-employee 414(h) retirement "
+    "contributions are added back. A public employee of New York State or its "
+    "local governments adds the 414(h) contributions shown on Form W-2, which "
+    "federal wages leave out (IT-201-I line 21); each $1,000 of them adds about "
+    "$40 to $109 of State tax, by bracket. "
+)
+
+
+def ny_414h_assumption(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> Assumption | None:
+    """Return the no-414(h) reading on a NY return with wages and no such fact.
+
+    Graph 2024-2025 takes the amount as state_facts.NY.public_employee_414h_contributions;
+    OTS has no input for line 21, so every OTS NY return with wages reports it.
+    """
+    if not (row.state == "NY" and inputs.get("w2_income")):
+        return None
+    graph_fact = row.engine == "graph" and row.year in _NY_414H_GRAPH_YEARS
+    if graph_fact and supplied.get(NY_414H_FACT) is not None:
+        return None
+    remedy = (
+        f"Pass state_facts.NY({NY_414H_FACT}=...) with the W-2 amount, or 0 to "
+        "state that there are none."
+        if graph_fact
+        else "This backend cannot add them; graph 2024-2025 takes them as "
+        f"state_facts.NY({NY_414H_FACT}=...)."
+    )
+    return Assumption(
+        id=NY_414H_ID,
+        state="NY",
+        input_path=f"state_facts.NY.{NY_414H_FACT}" if graph_fact else None,
+        value=0,
+        text=_NY_414H_TEXT + remedy,
     )
 
 
@@ -598,6 +1100,145 @@ def rental_qbi_assumption(
     )
 
 
+AZ_GAIN_ID = "az.long_term_gain.acquired_before_2012"
+_AZ_GAIN_FIELD = "post_2011_long_term_capital_gains"
+_AZ_GAIN_TEXT = (
+    'Arizona Form 140 line 23 instructions: "If the date of acquisition cannot '
+    "be determined, the asset is considered to have been acquired before "
+    'January 1, 2012." The long-term gains are so treated, with no line 24 '
+    "subtraction. 25% of gains on assets verifiably acquired after December 31, "
+    "2011 can be subtracted if "
+    f"state_facts.AZ({_AZ_GAIN_FIELD}=...) is supplied."
+)
+
+
+def az_long_term_gain_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the line 23 assumption where a gain has no acquisition-date amount."""
+    if not (
+        row.state == "AZ"
+        and row.engine == "graph"
+        and supplied.get(_AZ_GAIN_FIELD) is None
+        and (inputs.get("long_term_capital_gains") or 0) > 0
+    ):
+        return None
+    return Assumption(
+        id=AZ_GAIN_ID,
+        state="AZ",
+        input_path=f"state_facts.AZ.{_AZ_GAIN_FIELD}",
+        value=0,
+        text=_AZ_GAIN_TEXT,
+    )
+
+
+AZ_US_INTEREST_ID = "az.form_140.line_28.us_obligation_interest_taxed"
+_AZ_US_INTEREST_YEARS: tuple[int, ...] = (2024, 2025)
+_AZ_US_INTEREST_TEXT = (
+    "Arizona Form 140 line 28 subtracts interest on U.S. Government "
+    "obligations, such as savings bonds and Treasury bills, included in "
+    "federal income. No input separates it from taxable_interest, or from "
+    "fund dividends paid from it in ordinary_dividends, so none was "
+    "subtracted: Arizona tax is too high by 2.5% of any such interest "
+    "(tenforty-s48h.91). There is no input for it yet."
+)
+
+
+def az_us_obligation_interest_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the line 28 reading on a 2024-2025 AZ return with interest or dividends.
+
+    Both engines tax U.S. obligation interest inside taxable_interest and
+    ordinary_dividends, so both report it.
+    """
+    if not (
+        row.state == "AZ"
+        and row.engine in ("ots", "graph")
+        and row.year in _AZ_US_INTEREST_YEARS
+        and (inputs.get("taxable_interest") or inputs.get("ordinary_dividends"))
+    ):
+        return None
+    return Assumption(
+        id=AZ_US_INTEREST_ID,
+        state="AZ",
+        input_path=None,
+        value="taxed",
+        text=_AZ_US_INTEREST_TEXT,
+    )
+
+
+def oh_business_income_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the Schedule 1 convention where graph applied it to Ohio.
+
+    schedule_1_income may hold K-1 or other business income the inputs cannot
+    separate; without the fact none of it is treated as Ohio business income.
+    """
+    if not (
+        row.engine == "graph"
+        and row.state == "OH"
+        and inputs.get("schedule_1_income")
+        and supplied.get("other_business_income") is None
+    ):
+        return None
+    return Assumption(
+        id="oh.it_1040.other_business_income",
+        state="OH",
+        input_path="state_facts.OH.other_business_income",
+        value=0,
+        text=(
+            "None of schedule_1_income was treated as Ohio business income. Pass "
+            "state_facts.OH(other_business_income=...) with the part that is."
+        ),
+    )
+
+
+TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
+TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
+    "AZ": "taxable_exempt_interest",
+    "CA": "taxable_exempt_interest",
+    "MA": "taxable_exempt_interest",
+    "NJ": "taxable_exempt_interest",
+    "NY": "taxable_exempt_interest",
+    "PA": "taxable_exempt_interest",
+    "VA": "taxable_exempt_interest",
+}
+"""State code to the state fact that supplies its tax-exempt interest addition."""
+_TAX_EXEMPT_INTEREST_TEXT = (
+    "Tax-exempt interest was not added to state income. Most states with an "
+    "income tax tax interest on other states' bonds, and some tax their own, so "
+    "state tax may be understated."
+)
+
+
+def state_tax_exempt_interest_assumption(
+    row: FactRow, supplied: Mapping[str, object], inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the record for tax-exempt interest a state return left out.
+
+    Either backend: neither adds it to state income. A supplied addition fact,
+    an explicit 0 included, settles the amount and suppresses the record.
+    """
+    if not (
+        row.state
+        and OTSState(row.state) not in NO_INCOME_TAX_STATES
+        and inputs.get("tax_exempt_interest")
+    ):
+        return None
+    fact = TAX_EXEMPT_ADDITION_FACTS.get(row.state)
+    if fact is not None and supplied.get(fact) is not None:
+        return None
+    return Assumption(
+        id=TAX_EXEMPT_INTEREST_ID,
+        state=row.state,
+        input_path="tax_exempt_interest",
+        value=0,
+        text=_TAX_EXEMPT_INTEREST_TEXT,
+    )
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -626,9 +1267,10 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                     path,
                     "baseline",
                     path,
-                    "Zero unless "
-                    + ", ".join(c["id"] for c in fact["required_when"])
-                    + " makes it required.",
+                    "Zero when no signal makes the amount required: "
+                    + " ".join(
+                        condition["description"] for condition in fact["required_when"]
+                    ),
                 )
             )
         elif all(policy["absence"] == "zero" for policy in fact["policies"]):
@@ -636,6 +1278,14 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
                 DefaultDecision(
                     path, "baseline", path, "Zero when absent: no such amount."
                 )
+            )
+        absences = {policy["absence"] for policy in fact["policies"]}
+        if not fact.get("required_when") and absences <= {
+            "baseline",
+            "silent_baseline",
+        }:
+            decisions.append(
+                DefaultDecision(path, "baseline", path, fact["description"])
             )
         for policy in fact["policies"]:
             absence = policy["absence"]
@@ -657,6 +1307,15 @@ def _generated_default_decisions() -> tuple[DefaultDecision, ...]:
 
 DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
     *_generated_default_decisions(),
+    DefaultDecision(
+        "state_facts.VA.taxable_social_security",
+        "baseline",
+        "state_facts.VA.taxable_social_security",
+        "0 when absent: none of the exempt schedule_1_income is Social Security. "
+        "Reported as va.age_deduction.no_social_security_in_exempt_income where "
+        "it can lower an income-tested age deduction (review decision, "
+        "2026-12-16).",
+    ),
     DefaultDecision(
         "filer_65_or_older",
         "baseline",
@@ -692,8 +1351,9 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "tax_exempt_interest",
         "baseline",
         "tax_exempt_interest",
-        "No tax-exempt interest unless set (counts only toward the EIC's "
-        "investment income limit).",
+        "No tax-exempt interest unless set. It counts toward the EIC's "
+        "investment income limit and is not added to state income, which is "
+        "reported on state returns.",
     ),
     DefaultDecision(
         "num_eitc_children",
@@ -724,20 +1384,61 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "Schedule A follow-ups land.",
     ),
     DefaultDecision(
-        "state_facts.OH.spouses_both_have_qualifying_income",
-        "required",
-        None,
-        "Mike, 2026-11-04: no default between two common situations with a "
-        "material effect; graph refuses OH MFJ without it.",
-    ),
-    DefaultDecision(
         PA_JOINT_CLASSES_ID,
         "transition",
         None,
         "Conductor decision 2026-11-07, following Mike's MA one-earner "
         "precedent: no refusal, since household totals cannot reveal a split; "
-        "reported on OTS PA joint returns with a business, gain or rental amount until "
+        "reported on OTS and graph PA joint returns with a business, gain or "
+        "rental amount until "
         "per-spouse PA class inputs (tenforty-s48h.75) exist.",
+    ),
+    DefaultDecision(
+        PA_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.PA.state_wages",
+        "Review decision, 2026-12-16 (PR #528): federal box 1 wages leave out PA-taxable "
+        "elective deferrals; reported on OTS and graph PA returns with wages "
+        "while W-2 box 16 (state_wages) is not supplied.",
+    ),
+    DefaultDecision(
+        "state_facts.PA.state_wages",
+        "baseline",
+        "state_facts.PA.state_wages",
+        f"w2_income (box 1) when absent, reported as {PA_FEDERAL_WAGES_ID} on a "
+        "return with wages (review decision, 2026-12-16).",
+    ),
+    DefaultDecision(
+        PA_FEDERAL_GAINS_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16 (PR #528): the federal gains are used as given; "
+        "reported on OTS and graph PA returns with a nonzero gain or loss until "
+        "PA Schedule D inputs exist.",
+    ),
+    DefaultDecision(
+        PA_MARRIED_TABLE_ID,
+        "transition",
+        "state_facts.PA.separated_from_spouse",
+        "Review decision, 2026-12-16 (PR #528): absent the separation fact, a Married/Sep "
+        "return uses Schedule SP Table 2, reported where the spouse's income "
+        "is supplied.",
+    ),
+    DefaultDecision(
+        PA_DEPENDENTS_ARE_CHILDREN_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16 (PR #528): num_dependents is taken as the "
+        "dependent children on Schedule SP line 19b; reported on graph PA "
+        "returns with a nonzero num_dependents, since a dependent parent or "
+        "other relative would overstate forgiveness.",
+    ),
+    DefaultDecision(
+        "state_facts.PA.separated_from_spouse",
+        "baseline",
+        "state_facts.PA.separated_from_spouse",
+        f"False (married Table 2) when absent, reported as {PA_MARRIED_TABLE_ID} "
+        "where it can change the credit (review decision, 2026-12-16).",
     ),
     DefaultDecision(
         NJ_AGE_65_ID,
@@ -745,8 +1446,59 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         None,
         "Coordinator decision 2026-11-25 (astra review of r91.20): no refusal, "
         "since the flag carries no birth date and the January 1 case is rare; "
-        "reported on OTS NJ returns where an age flag reaches line 7, until a "
-        "birth-year input exists.",
+        "reported on OTS and graph NJ returns where an age flag reaches line 7, "
+        "until a birth-year input exists.",
+    ),
+    DefaultDecision(
+        NJ_PROPERTY_TAX_ID,
+        "transition",
+        "state_facts.NJ.property_tax_deduction",
+        "Graph NJ admission, 2026-12-16 (tenforty-b72.38): homeowners and "
+        "tenants who deduct and filers who take the credit or are ineligible "
+        "are all common, so the zero deduction OTS also computes is reported "
+        "on every graph NJ return that does not supply the prepared line 41.",
+    ),
+    DefaultDecision(
+        NJ_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.NJ.state_wages",
+        "Review decision, 2026-12-16: federal box 1 wages leave out "
+        "NJ-taxable retirement contributions other than 401(k) and cafeteria "
+        "plan amounts; reported on OTS and graph NJ returns with wages while "
+        "W-2 box 16 (state_wages) is not supplied.",
+    ),
+    DefaultDecision(
+        "state_facts.NJ.state_wages",
+        "baseline",
+        "state_facts.NJ.state_wages",
+        f"w2_income (box 1) when absent, reported as {NJ_FEDERAL_WAGES_ID} on a "
+        "return with wages (review decision, 2026-12-16).",
+    ),
+    DefaultDecision(
+        NJ_FEDERAL_GAINS_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16: the federal gains are used as "
+        "given, though New Jersey allows no capital loss carryover; reported on "
+        "OTS and graph NJ returns with a nonzero gain or loss until Schedule "
+        "NJ-DOP inputs exist.",
+    ),
+    DefaultDecision(
+        NY_414H_ID,
+        "transition",
+        f"state_facts.NY.{NY_414H_FACT}",
+        "Review decision, 2026-12-16: 414(h) contributions are common among New "
+        "York public employees and invisible in the federal return, but most "
+        "wage earners have none; no refusal, and reported on every NY return "
+        "with wages that does not supply the graph fact (OTS has no input).",
+    ),
+    DefaultDecision(
+        NY_CITY_TAX_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-16: city resident tax is not computed on "
+        "either backend; reported on every NY return until a residence fact "
+        "and the city computation exist (tenforty-s48h.96).",
     ),
     DefaultDecision(
         RENTAL_QBI_ID,
@@ -755,6 +1507,98 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "OTS 2018-2023 computes no QBI deduction (tenforty-nt4h), so a rental is "
         "treated as not qualified; reported on every such return with a nonzero "
         "rental_income until Form 8995 is orchestrated there.",
+    ),
+    DefaultDecision(
+        MA_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.MA.state_wages",
+        "Review decision, 2026-12-16 (PR #531): federal box 1 wages leave out "
+        "Massachusetts public employees' pension contributions; reported on OTS "
+        "and graph MA returns with wages while W-2 box 16 (state_wages) is not "
+        "supplied, matching NJ and PA.",
+    ),
+    DefaultDecision(
+        CA_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.CA.state_wages",
+        "Review decision, 2026-12-17 (PR #525): federal box 1 wages leave out "
+        "health savings account contributions California taxes; reported on OTS "
+        "and graph CA returns with wages while W-2 box 16 (state_wages) is not "
+        "supplied.",
+    ),
+    DefaultDecision(
+        CA_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-17 (PR #525): no input separates interest on "
+        "U.S. obligations from taxable_interest, so it is taxed and reported on "
+        "2024-2025 OTS and graph CA returns with taxable_interest; on graph, "
+        "state_facts.CA.income_subtractions settles it (PR #530, "
+        "tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        CA_AMT_ID,
+        "transition",
+        "state_facts.CA.alternative_minimum_tax",
+        "Review decision, 2026-12-17 (PR #525): Schedule P is not computed "
+        "(tenforty-s48h.86); line 61 is 0 unless supplied, reported on graph CA "
+        "returns that itemize on California without the fact.",
+    ),
+    DefaultDecision(
+        AZ_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-17 (PR #524): no input separates interest on "
+        "U.S. obligations from taxable_interest or ordinary_dividends, so it is "
+        "taxed and reported on 2024-2025 OTS and graph AZ returns with interest "
+        "or dividends until an input exists (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        MA_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-17 (PR #531): no input separates interest on "
+        "U.S. obligations from taxable_interest, so it is taxed and reported on "
+        "2024-2025 OTS and graph MA returns with taxable_interest until an input "
+        "exists (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        "state_facts.MA.state_wages",
+        "baseline",
+        "state_facts.MA.state_wages",
+        f"w2_income (box 1) when absent, reported as {MA_FEDERAL_WAGES_ID} on a "
+        "return with wages (review decision, 2026-12-16).",
+    ),
+    DefaultDecision(
+        MA_RENTAL_DEDUCTION_ID,
+        "transition",
+        "state_facts.MA.rent_paid",
+        "Review decision, 2026-12-16 (PR #531): renters and owners are both "
+        "common, so the zero rental deduction is reported on every OTS MA return "
+        "and every graph MA return without rent_paid, as NJ reports its "
+        "property tax deduction.",
+    ),
+    DefaultDecision(
+        "state_facts.MA.rent_paid",
+        "baseline",
+        "state_facts.MA.rent_paid",
+        f"No rent when absent, reported as {MA_RENTAL_DEDUCTION_ID} "
+        "(review decision, 2026-12-16).",
+    ),
+    DefaultDecision(
+        MA_CHARITABLE_ID,
+        "transition",
+        "state_facts.MA.charitable_deduction",
+        "Review decision, 2026-12-16 (PR #531): no charitable deduction when "
+        "absent; reported on 2024-2025 OTS and graph MA returns with a federal "
+        "itemized amount, which suggests contributions the inputs cannot identify.",
+    ),
+    DefaultDecision(
+        "state_facts.MA.charitable_deduction",
+        "baseline",
+        "state_facts.MA.charitable_deduction",
+        f"Zero when absent, reported as {MA_CHARITABLE_ID} on a return with a "
+        "federal itemized amount (review decision, 2026-12-16).",
     ),
     DefaultDecision(
         "ma.form_1.line_11.one_earner",
@@ -979,12 +1823,28 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
             )
 
 
+def _eitc_determined(inputs: Mapping[str, object]) -> bool:
+    eligible = inputs.get("eitc_eligible")
+    return eligible is False or (
+        eligible is True and inputs.get("num_eitc_children") is not None
+    )
+
+
 def recorded_assumptions(
     row: FactRow,
     supplied: Mapping[str, object],
     inputs: Mapping[str, object] | None = None,
+    reported_lines: tuple[str, ...] = (),
 ) -> tuple[Assumption, ...]:
-    """Return the conventions and declared reported baselines used by this row."""
+    """Return the conventions and declared reported baselines used by this row.
+
+    ``reported_lines`` holds the ids of the form's line-conditional
+    assumptions whose line was 1; one marked ``eitc_undetermined_only`` is
+    reported only while the inputs leave the federal earned income credit
+    undetermined. On OTS it holds the graph form's line-conditional ids that
+    the same test applied to the OTS result selected (ca_ots_reported_lines),
+    reported with the graph's text.
+    """
     records = [
         convention.record()
         for convention in _CONVENTIONS
@@ -993,8 +1853,29 @@ def recorded_assumptions(
         and row.year in convention.years
         and row.engine in convention.engines
     ]
+    if (
+        row.engine == "ots"
+        and reported_lines
+        and (form := jurisdiction_form(row.year, row.state))
+    ):
+        records.extend(
+            Assumption(
+                id=convention["id"],
+                state=row.state,
+                input_path=convention["input"] or None,
+                value=None,
+                text=convention["message"],
+            )
+            for convention in form.get("line_conventions", ())
+            if convention["id"] in reported_lines
+        )
     if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
         for convention in form.get("conventions", ()):
+            if any(
+                supplied.get(field) is not None
+                for field in convention.get("unless_supplied", ())
+            ):
+                continue
             value = (inputs or {}).get(convention["input"])
             if getattr(value, "value", value) == convention["equals"]:
                 records.append(
@@ -1006,6 +1887,20 @@ def recorded_assumptions(
                         text=convention["message"],
                     )
                 )
+        for convention in form.get("line_conventions", ()):
+            if convention["id"] not in reported_lines or (
+                convention["eitc_undetermined_only"] and _eitc_determined(inputs or {})
+            ):
+                continue
+            records.append(
+                Assumption(
+                    id=convention["id"],
+                    state=row.state,
+                    input_path=convention["input"] or None,
+                    value=None,
+                    text=convention["message"],
+                )
+            )
         for fact in form["facts"]:
             if fact["kind"] != "state" or supplied.get(fact["field"]) is not None:
                 continue

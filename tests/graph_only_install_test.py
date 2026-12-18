@@ -27,6 +27,10 @@ RETURN = {"filing_status": "Single", "w2_income": 75_000.0}
 REPO = Path(__file__).resolve().parents[1]
 OUT_OF_SCOPE_2025, _ = out_of_scope_ots_state(2025)
 
+# Every OTS-served 2024-2025 state is in graph scope, so the out-of-scope OTS
+# witness is held out by a fixture (tests/fixtures/helpers.py).
+pytestmark = pytest.mark.usefixtures("held_out_ots_witness")
+
 
 @pytest.fixture
 def no_evaluation(monkeypatch):
