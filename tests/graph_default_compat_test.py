@@ -44,6 +44,7 @@ from tests.parity.state_parity_policy import (
 
 from .fixtures.helpers import out_of_scope_ots_state
 from .fixtures.ms_scope import assert_ms_scope_refusal
+from .fixtures.required_facts import credit_neutral_facts
 
 pytestmark = pytest.mark.requires_graph
 
@@ -646,7 +647,9 @@ def test_auto_computes_states_ots_cannot(year, state):
     args = _case_args(year, state, "Single", {"w2_income": 85_000})
     with pytest.raises(UnsupportedReturnError):
         evaluate_return(**args, backend="ots")
-    result = evaluate_return(**args, backend="auto")
+    result = evaluate_return(
+        **args, backend="auto", state_facts=credit_neutral_facts(state, "Single")
+    )
     assert result.state_total_tax > 0
     _assert_identities(result.model_dump(), "auto", state)
 

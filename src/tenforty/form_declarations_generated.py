@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "ef670b284d132d091971247b8f245d7ddc100a5e4d79cbe803736e8fd23bb569",
+    "manifest_sha256": "326aa743641bf00fb189ae21a7ea3978b0742bb2de125f37159c724b30c63432",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -492,6 +492,170 @@ DECLARATIONS_BY_YEAR = {
         "form": "in_it40",
         "state_facts": [
           {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Indiana taxes: interest on direct obligations of states other than Indiana and their political subdivisions acquired after December 31, 2011, added back on Schedule 1 line 3. Interest on Indiana obligations, on obligations acquired before 2012, and on obligations of Puerto Rico, Guam, the Virgin Islands and American Samoa stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. Nonnegative, at most tax_exempt_interest; 0 is valid.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "in_it40_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Indiana taxes: interest on other states' and their localities' obligations acquired after 2011 is added back (Schedule 1 line 3), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16352",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Rent paid during the year on the filer's Indiana principal place of residence, where the rented property was subject to Indiana property tax (not government-owned, nonprofit, student or cooperative housing). Schedule 2 line 1 deducts the lesser of this and $3,000 ($1,500 married filing separately). Nonnegative; 0 is valid. Absent, no renter's deduction is taken and that is reported unless property_tax_paid is given.",
+            "field": "rent_paid",
+            "kind": "state",
+            "node": "in_it40_RentPaid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16353",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Indiana property tax paid during the year on the filer's principal place of residence, less any part deducted on federal Schedule C, E or F. Schedule 2 line 2 deducts the lesser of this and $2,500 ($1,250 married filing separately). Leave it out (or 0) when claiming the Lake County residential income tax credit. Nonnegative; 0 is valid. Absent, no homeowner's deduction is taken and that is reported unless rent_paid is given.",
+            "field": "property_tax_paid",
+            "kind": "state",
+            "node": "in_it40_PropertyTaxPaid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16353",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Indiana taxes, nonnegative, at most a positive schedule_1_income; 0 is valid. The rest of a positive schedule_1_income is deducted on Schedule 2: the state tax refund reported on federal Schedule 1 line 1 (line 3), taxable Social Security (line 5) and railroad retirement benefits (line 6), and the nontaxable part of unemployment compensation from the Unemployment Compensation Worksheet (line 10). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Indiana treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "in_it40_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Indiana taxes: state tax refunds, taxable Social Security and railroad retirement benefits, and part of unemployment compensation are deducted (Schedule 2 lines 3, 5, 6 and 10), which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16353",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
             "description": "Dependent children who qualify for the Schedule 3 line 3 additional exemption: your child, stepchild, foster child or child under your legal guardianship, under 19 at year end or a full-time student under 24 (Schedule IN-DEP Box E)",
             "field": "additional_exemption_children",
             "kind": "state",
@@ -574,6 +738,41 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://forms.in.gov/Download.aspx?id=16379",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported.",
+            "field": "county_code",
+            "kind": "state",
+            "node": "in_it40_County",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Single"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "required",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "required",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16337",
             "surfaces": [
               "Python",
               "Raw"
@@ -2496,7 +2695,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "5d24364a18f26c999f153a748a6cde3cc1713bbbf9ef634ec8f7cf4e69d86561",
+    "manifest_sha256": "5167ef688fe24443c259976002c29f3db5a4c3cb654b407e0bb8b70a5802b6f5",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2980,6 +3179,170 @@ DECLARATIONS_BY_YEAR = {
         "form": "in_it40",
         "state_facts": [
           {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Indiana taxes: interest on direct obligations of states other than Indiana and their political subdivisions acquired after December 31, 2011, added back on Schedule 1 line 3. Interest on Indiana obligations, on obligations acquired before 2012, and on obligations of Puerto Rico, Guam, the Virgin Islands and American Samoa stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it. Nonnegative, at most tax_exempt_interest; 0 is valid.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "in_it40_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Indiana taxes: interest on other states' and their localities' obligations acquired after 2011 is added back (Schedule 1 line 3), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16932",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Rent paid during the year on the filer's Indiana principal place of residence, where the rented property was subject to Indiana property tax (not government-owned, nonprofit, student or cooperative housing). Schedule 2 line 1 deducts the lesser of this and $3,000 ($1,500 married filing separately). Nonnegative; 0 is valid. Absent, no renter's deduction is taken and that is reported unless property_tax_paid is given.",
+            "field": "rent_paid",
+            "kind": "state",
+            "node": "in_it40_RentPaid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16933",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Indiana property tax paid during the year on the filer's principal place of residence, less any part deducted on federal Schedule C, E or F. Schedule 2 line 2 deducts the lesser of this and $2,500 ($1,250 married filing separately). Leave it out (or 0) when claiming the Lake County residential income tax credit. Nonnegative; 0 is valid. Absent, no homeowner's deduction is taken and that is reported unless rent_paid is given.",
+            "field": "property_tax_paid",
+            "kind": "state",
+            "node": "in_it40_PropertyTaxPaid",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16933",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Indiana taxes, nonnegative, at most a positive schedule_1_income; 0 is valid. The rest of a positive schedule_1_income is deducted on Schedule 2: the state tax refund reported on federal Schedule 1 line 1 (line 3), taxable Social Security (line 5) and railroad retirement benefits (line 6), and the nontaxable part of unemployment compensation from the Unemployment Compensation Worksheet (line 10). Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how Indiana treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "in_it40_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Indiana taxes: state tax refunds, taxable Social Security and railroad retirement benefits, and part of unemployment compensation are deducted (Schedule 2 lines 3, 5, 6 and 10), which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16933",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
             "description": "Dependent children who qualify for the Schedule 3 line 3 additional exemption: your child, stepchild, foster child or child under your legal guardianship, under 19 at year end or a full-time student under 24 (Schedule IN-DEP Box E)",
             "field": "additional_exemption_children",
             "kind": "state",
@@ -3062,6 +3425,41 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://forms.in.gov/Download.aspx?id=16915",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Count",
+            "whole_dollars": false
+          },
+          {
+            "description": "Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported.",
+            "field": "county_code",
+            "kind": "state",
+            "node": "in_it40_County",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Single"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "required",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "required",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://forms.in.gov/Download.aspx?id=16902",
             "surfaces": [
               "Python",
               "Raw"

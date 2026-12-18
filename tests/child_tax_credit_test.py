@@ -133,6 +133,7 @@ def test_state_returns_keep_the_federal_credit(backend, state, year):
     """
     facts = (
         IN(
+            county_code=0,  # required; the check is the federal credit
             additional_exemption_children=2,
             first_time_additional_exemption_children=0,
         )

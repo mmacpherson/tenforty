@@ -24,6 +24,41 @@
   (Metro and Multnomah County) income taxes not included above their
   $125,000 / $200,000 thresholds, Schedule OR-A not supplied, and the OTS
   readings. See [docs/states/OR.md](docs/states/OR.md).
+### Changed (Indiana on the graph: county tax, now required)
+
+- **Every Indiana 2024–2025 graph return now requires
+  `state_facts.IN(county_code=...)`** and includes county tax (Form IT-40 line
+  9, Schedule CT-40) in `state_total_tax`, which is now line 8 plus line 9
+  (the maintainer's decision, 2026-12-18). The code is the county where the
+  primary filer lived on January 1, by its number on the CT-40 chart (Allen
+  2, Lake 45, Marion 49; docs/states/IN.md lists all 92); 0 means the filer
+  lived outside Indiana that day and gives no county tax. Before, Indiana
+  results left county tax out. Example, 2025, Single, `w2_income=60_000`:
+  before, `evaluate_return(year=2025, state="IN", w2_income=60_000,
+  backend="graph")` gave `state_total_tax` 1,770; that call is now refused,
+  and `evaluate_return(..., state_facts=IN(county_code=49))` gives 2,962
+  (1,770 state plus 1,192 Marion County tax). A code over 92 is refused.
+  CT-40 line 3 is computed exactly at half-dollar ties. The browser
+  calculator does not collect the county code yet, so it now declines
+  Indiana returns, saying the Python library computes them.
+- Indiana returns with nonzero `schedule_1_income` now require
+  `state_facts.IN(taxable_other_income=...)`, and with nonzero
+  `tax_exempt_interest` require `state_facts.IN(taxable_exempt_interest=...)`
+  (0 allowed for each). Indiana deducts state tax refunds, Social Security,
+  railroad retirement benefits and part of unemployment compensation (Schedule
+  2), and adds back other states' bond interest acquired after 2011 (Schedule 1
+  line 3). Before, `schedule_1_income` was taxed in full and tax-exempt
+  interest was left out.
+- New optional `state_facts.IN(rent_paid=..., property_tax_paid=...)` take the
+  renter's deduction (up to $3,000) and homeowner's property tax deduction (up
+  to $2,500), halved for married filing separately. Absent both, the return
+  reports `in.schedule_2.lines_1_2.housing_deductions_not_claimed`. A return
+  with `taxable_interest` reports
+  `in.schedule_2.line_4.us_obligation_interest_taxed`.
+- The raw graph inputs `in_it40_L2_in_add_backs` and `in_it40_L4_in_deductions`
+  now carry only the add-backs and deductions the facts above do not, and the
+  raw `in_it40_L9_county_tax` input is replaced by the computed line.
+  docs/states/IN.md describes every Indiana result, fact, assumption and gap.
 
 ### Changed (Michigan no-surprises pass)
 

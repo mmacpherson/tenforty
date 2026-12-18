@@ -10,8 +10,9 @@ Also includes range-based sanity checks and monotonicity tests.
 import pytest
 
 from tenforty import evaluate_return
-from tenforty.state_facts import MS, OH, VA
+from tenforty.state_facts import IN, MS, OH, VA
 
+from .fixtures.required_facts import credit_neutral_facts
 from .fixtures.scenarios import (
     REGRESSION_SCENARIOS,
     TaxScenario,
@@ -1217,7 +1218,13 @@ def test_il_tax_ranges(scenario):
 )
 def test_in_tax_ranges(scenario):
     """Sanity check: IN tax falls within expected ranges (graph backend)."""
-    scenario_with_backend = {**scenario, "backend": "graph", "allow_unvalidated": True}
+    # county_code is required; 0 (no county tax) keeps the ranges' state tax only.
+    scenario_with_backend = {
+        **scenario,
+        "backend": "graph",
+        "allow_unvalidated": True,
+        "state_facts": IN(county_code=0),
+    }
     _run_range_scenario(scenario_with_backend)
 
 
@@ -2182,6 +2189,7 @@ def test_state_tax_increases_with_income(state, backend):
         eitc_eligible=False,
         backend=backend or "ots",
         allow_unvalidated=True,
+        state_facts=credit_neutral_facts(state, "Single"),
     )
 
     results = [evaluate_return(w2_income=income, **kwargs_base) for income in incomes]
