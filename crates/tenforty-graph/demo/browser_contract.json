@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "d69340cd7a5dce3c632609bea6a0ab1ccd2c65bb8eae2d018558887c851853ab",
-        "manifest_sha256": "5b320754cf3b0332cf36f9a8fbeaf7867f5d3f1369f49f394363af84c02d915e"
+        "sha256": "b96c2a1416320859f7999395ac4d07f0568d884abc1df61246d66685d67c86e9",
+        "manifest_sha256": "3a300efba39ee6a59f42877ccb97f852073fad763857940cf8c6978a52357c0f"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "f3ad9b71a507123cd859440c2a81064b8725cbb97d10056882a7f860b1bcd4ca",
-        "manifest_sha256": "10f696e796dc8372ff70ee884983fc5e067a76d947e073a7f4ed87bb9276e89a"
+        "sha256": "7bb5c5edfac078ff4b23e9ed9f24b730717cb4d2bddfed0d877b4d75a5e282eb",
+        "manifest_sha256": "1ec2933febdd587f58d3dc555ba46a0dcf224f9a9f2dff5c6f083850c754f28c"
       }
     }
   },
@@ -529,6 +529,18 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.CA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.CA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.CA.itemized_deductions",
             "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
             "unless_standard": false,
@@ -542,6 +554,18 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.CA.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.CA.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.CA.itemized_deductions",
             "description": "Nonzero federal itemized expenses require California's own itemized deductions: pass state_facts.CA(itemized_deductions=...) with Schedule CA (540) Part II line 29. The federal inputs cannot identify it: state_and_local_taxes mixes state income tax, which California disallows, with property tax, which it allows without the federal cap. California chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",

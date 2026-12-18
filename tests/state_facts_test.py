@@ -645,8 +645,12 @@ def test_ma_ots_reports_rent_even_when_graph_would_take_it():
 
 @pytest.mark.requires_ots
 def test_federal_and_other_states_report_nothing():
-    """No records outside the inventory's scope; never an OH record."""
-    for state in (None, "CA", "OH", "VA"):
+    """No records outside the inventory's scope; never an OH record.
+
+    California reports its wage and renter's-credit readings on OTS too
+    (tests/ca_540_graph_test.py), so it is no longer a silent state.
+    """
+    for state in (None, "OH", "VA"):
         result = evaluate_return(
             year=2024,
             state=state,

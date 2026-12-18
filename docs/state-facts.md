@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
+language: [California](states/CA.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -41,7 +41,8 @@ language: [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](s
 - its source.
 
 Each state with graph facts has a page saying what its results mean, which
-facts it requires and how it differs from OTS: [Massachusetts](states/MA.md).
+facts it requires and how it differs from OTS: [California](states/CA.md),
+[Massachusetts](states/MA.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
@@ -50,6 +51,11 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `CA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, added on Schedule CA (540) Part I line 2, column C; 0 allowed; at most `tax_exempt_interest` | Not taken |
+| `CA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the California-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (state tax refunds, unemployment, Social Security) is subtracted in Schedule CA column B | Not taken; `schedule_1_income` is taxed in full |
+| `CA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, all W-2s; box 16 less `w2_income` is a Schedule CA line 1 adjustment (health savings account contributions); absent with wages, reported as `ca.schedule_ca.line_1.federal_wages` | Not taken; reported the same way |
+| `CA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Schedule CA (540) Part II line 29; **required when federal itemized expenses are present**, under either federal election; see below | Not taken |
+| `CA` | `alternative_minimum_tax` | All statuses, 2024–2025 | Form 540 line 61, Schedule P (540) line 26; **required when `incentive_stock_option_gains` is nonzero**; absent on a California itemizer, reported as `ca.schedule_p.alternative_minimum_tax_not_computed` | Not taken |
 | `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
 | `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |

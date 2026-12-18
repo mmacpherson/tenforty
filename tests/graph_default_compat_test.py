@@ -17,6 +17,7 @@ See docs/migrating-to-graph-default.md for the caller-facing account.
 """
 
 import functools
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -737,6 +738,10 @@ def test_batch_frames_share_schema_and_match_scalars(mode):
             for field, value in scalar.items():
                 if value is None:
                     assert row[field] is None, (backend, field)
+                elif field == "assumptions":
+                    assert [json.loads(record) for record in row[field]] == list(
+                        value
+                    ), (backend, field)
                 else:
                     assert row[field] == pytest.approx(value, abs=1e-6), (
                         backend,

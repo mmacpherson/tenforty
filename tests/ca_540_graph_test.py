@@ -96,3 +96,179 @@ def test_the_california_amt_is_nonnegative():
     """Schedule P line 26 is never negative."""
     with pytest.raises(ValueError):
         state_facts.CA(alternative_minimum_tax=-1)
+
+
+WAGES_ASSUMPTION = "ca.schedule_ca.line_1.federal_wages"
+US_INTEREST_ASSUMPTION = "ca.schedule_ca.line_2.us_obligation_interest_taxed"
+AMT_ASSUMPTION = "ca.schedule_p.alternative_minimum_tax_not_computed"
+RENTERS_ASSUMPTION = "ca.form_540.line_46.renters_credit_not_claimed"
+# Nonrefundable Renter's Credit Qualification Record, question 2 (2024 and
+# 2025 Form 540 booklets): single or married/RDP filing separately, and the
+# other statuses.
+RENTERS_LIMITS = {2024: (52_421, 104_842), 2025: (53_994, 107_988)}
+
+
+def _ids(result):
+    return {record.id for record in result.assumptions}
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    ("inputs", "field", "criterion"),
+    [
+        (
+            {"schedule_1_income": 1_000},
+            "taxable_other_income",
+            "state.schedule_1_income.federal_amount",
+        ),
+        (
+            {"schedule_1_income": -1_000},
+            "taxable_other_income",
+            "state.schedule_1_income.federal_amount",
+        ),
+        (
+            {"tax_exempt_interest": 1_000},
+            "taxable_exempt_interest",
+            "state.tax_exempt_interest.federal_amount",
+        ),
+    ],
+)
+def test_federal_aggregates_need_the_california_part(year, inputs, field, criterion):
+    """The error names the fact and says 0 is allowed; 0 then computes."""
+    with pytest.raises(UnsupportedInputError, match=field) as refused:
+        _graph(year, "Single", **inputs)
+    assert "explicit zero" in str(refused.value)
+    condition = next(
+        condition
+        for descriptor in state_facts.available("CA", year)
+        if descriptor.name == field
+        for condition in descriptor.required_when
+    )
+    assert condition.id == criterion
+    _graph(year, "Single", **inputs, state_facts=state_facts.CA(**{field: 0}))
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    ("inputs", "facts"),
+    [
+        ({"schedule_1_income": 1_000}, {"taxable_other_income": 1_001}),
+        ({"schedule_1_income": -1_000}, {"taxable_other_income": 1}),
+        ({"tax_exempt_interest": 1_000}, {"taxable_exempt_interest": 1_001}),
+    ],
+)
+def test_the_california_part_is_bounded_by_the_federal_amount(year, inputs, facts):
+    """At most a positive schedule_1_income, or tax_exempt_interest."""
+    with pytest.raises(UnsupportedInputError, match="cannot exceed"):
+        _graph(year, "Single", **inputs, state_facts=state_facts.CA(**facts))
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_schedule_ca_entries_move_california_agi(year):
+    """The exempt part of other income leaves line 17; the taxed parts enter it."""
+    base = _graph(year, "Single").state_adjusted_gross_income
+    exempt = _graph(
+        year,
+        "Single",
+        schedule_1_income=1_000,
+        state_facts=state_facts.CA(taxable_other_income=300),
+    )
+    interest = _graph(
+        year,
+        "Single",
+        tax_exempt_interest=1_000,
+        state_facts=state_facts.CA(taxable_exempt_interest=400),
+    )
+    loss = _graph(
+        year,
+        "Single",
+        schedule_1_income=-1_000,
+        state_facts=state_facts.CA(taxable_other_income=0),
+    )
+    higher = _graph(year, "Single", state_facts=state_facts.CA(state_wages=92_500))
+    lower = _graph(year, "Single", state_facts=state_facts.CA(state_wages=89_000))
+    assert exempt.state_adjusted_gross_income - base == 300
+    assert interest.state_adjusted_gross_income - base == 400
+    assert loss.state_adjusted_gross_income - base == -1_000
+    assert higher.state_adjusted_gross_income - base == 2_500
+    assert lower.state_adjusted_gross_income - base == -1_000
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_wages_reading_is_reported_until_box_16_is_given(year):
+    """Absent state_wages, box 1 is taken and reported; given, it is not."""
+    assert WAGES_ASSUMPTION in _ids(_graph(year, "Single"))
+    assert WAGES_ASSUMPTION not in _ids(
+        _graph(year, "Single", state_facts=state_facts.CA(state_wages=90_000))
+    )
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_us_obligation_interest_is_reported_with_interest(year):
+    """Schedule CA line 2 column B is not taken (tenforty-s48h.91)."""
+    assert US_INTEREST_ASSUMPTION not in _ids(_graph(year, "Single"))
+    assert US_INTEREST_ASSUMPTION in _ids(_graph(year, "Single", taxable_interest=500))
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_california_itemizer_is_told_about_schedule_p(year):
+    """Itemizing on California without line 61 reports that AMT was taken as 0."""
+    itemizing = _graph(
+        year,
+        "Single",
+        state_and_local_taxes=20_000,
+        state_facts=state_facts.CA(itemized_deductions=30_000),
+    )
+    settled = _graph(
+        year,
+        "Single",
+        state_and_local_taxes=20_000,
+        state_facts=state_facts.CA(
+            itemized_deductions=30_000, alternative_minimum_tax=0
+        ),
+    )
+    assert AMT_ASSUMPTION in _ids(itemizing)
+    assert AMT_ASSUMPTION not in _ids(settled)
+    assert AMT_ASSUMPTION not in _ids(_graph(year, "Single"))
+
+
+def _renters(year, status, wages, backend="graph"):
+    return evaluate_return(
+        year=year, state="CA", filing_status=status, w2_income=wages, backend=backend
+    )
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(
+    ("status", "limit_index"),
+    [("Single", 0), ("Married/Sep", 0), ("Married/Joint", 1), ("Head_of_House", 1)],
+)
+@pytest.mark.parametrize(
+    "backend", ["graph", pytest.param("ots", marks=pytest.mark.requires_ots)]
+)
+def test_renters_credit_is_reported_up_to_the_agi_limit(
+    year, status, limit_index, backend
+):
+    """Reported at California AGI at the limit, not a dollar above it."""
+    limit = RENTERS_LIMITS[year][limit_index]
+    at_limit = _renters(year, status, limit, backend)
+    above = _renters(year, status, limit + 1, backend)
+    assert at_limit.state_adjusted_gross_income == limit
+    assert RENTERS_ASSUMPTION in _ids(at_limit)
+    assert RENTERS_ASSUMPTION not in _ids(above)
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_renters_credit_is_not_reported_without_tax_to_reduce(year):
+    """A nonrefundable credit cannot help a return with no line 35 tax."""
+    assert RENTERS_ASSUMPTION not in _ids(_renters(year, "Single", 10_000))
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", YEARS)
+def test_ots_reports_the_same_california_readings(year):
+    """OTS takes no CA facts and claims no renter's credit: the same records."""
+    graph = _renters(year, "Married/Joint", 90_000)
+    ots = _renters(year, "Married/Joint", 90_000, backend="ots")
+    assert ots.assumptions == graph.assumptions
+    assert _ids(ots) == {WAGES_ASSUMPTION, RENTERS_ASSUMPTION}

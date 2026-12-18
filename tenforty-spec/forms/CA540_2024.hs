@@ -5,6 +5,7 @@ module CA540_2024
   )
 where
 
+import CaliforniaIncome
 import CaliforniaTax
 import FormRefs
 import TablesCA2024
@@ -20,14 +21,21 @@ ca540_2024 = form "ca_540" 2024 $ do
   let federalAgi = importForm us1040L11
   l13 <- keyOutput "L13" "federal_agi" "Federal adjusted gross income" $ roundE federalAgi
 
-  -- Line 14: California adjustments - subtractions (from Schedule CA)
-  l14 <- interior "L14" "ca_subtractions" $ roundE (importForm caScheduleCaTotalSub)
+  -- Schedule CA (540) Part I entries from the public inputs: line 1 (W-2 box
+  -- 16 against box 1), line 2 (other states' bond interest) and the exempt
+  -- part of federal Schedule 1 other income.
+  (publicColumnB, publicColumnC) <- scheduleCaPublicEntries "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html"
+  let columnB = roundE (importForm caScheduleCaTotalSub) .+. publicColumnB
+      columnC = roundE (importForm caScheduleCaTotalAdd) .+. publicColumnC
+
+  -- Line 14: California adjustments - subtractions (Schedule CA line 27, column B)
+  l14 <- interior "L14" "ca_subtractions" columnB
 
   -- Line 15: Federal AGI minus subtractions
   l15 <- interior "L15" "agi_minus_subtractions" $ l13 .-. l14
 
-  -- Line 16: California adjustments - additions (from Schedule CA)
-  l16 <- interior "L16" "ca_additions" $ roundE (importForm caScheduleCaTotalAdd)
+  -- Line 16: California adjustments - additions (Schedule CA line 27, column C)
+  l16 <- interior "L16" "ca_additions" columnC
 
   -- Line 17: California AGI
   l17 <-
@@ -87,6 +95,18 @@ ca540_2024 = form "ca_540" 2024 $ do
 
   -- Line 35: Subtotal (L33 + L34)
   l35 <- interior "L35" "tax_subtotal" $ l33 .+. l34
+
+  -- Line 46, the nonrefundable renter's credit: no input shows whether the
+  -- filer rented a California principal residence, so none is claimed. It is
+  -- reported where California AGI is within the Qualification Record's limit
+  -- and there is tax for it to reduce.
+  rentersCreditLimit <-
+    interior "RentersCreditLimit" "renters_credit_agi_limit" $
+      byStatusE (byStatus (dollars 52421) (dollars 104842) (dollars 52421) (dollars 104842) (dollars 104842))
+  _ <-
+    interior "ReportRentersCredit" "report_renters_credit" $
+      ifPos l35 (ifGte rentersCreditLimit l17 (dollars 1) (dollars 0)) (dollars 0)
+  reportedWhenLine "ca.form_540.line_46.renters_credit_not_claimed" "" "ReportRentersCredit" False "No nonrefundable renter's credit (Form 540 line 46) is claimed: no input shows whether the filer paid rent for at least half of 2024 on a California principal residence, and the other Qualification Record conditions. California AGI (line 17) is within its limit ($52,421 single or married/RDP filing separately, $104,842 otherwise), so a qualifying renter owes less: $60 single, $120 joint, head of household or qualifying surviving spouse/RDP, and $60 or $120 married/RDP filing separately by the Record's rule for spouses; line 48 is not less than 0. See the Nonrefundable Renter's Credit Qualification Record in the Form 540 booklet."
 
   -- Lines 40-47: Nonrefundable credits (simplified as single total)
   l47 <- roundE <$> rawFact DollarsUnit "L47" "total_credits" "Total nonrefundable credits"

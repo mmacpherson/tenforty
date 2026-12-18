@@ -798,6 +798,128 @@ def ma_line_assumptions(
     return tuple(records)
 
 
+CA_US_INTEREST_ID = "ca.schedule_ca.line_2.us_obligation_interest_taxed"
+_CA_YEARS: tuple[int, ...] = (2024, 2025)
+_CA_US_INTEREST_TEXT = (
+    "California Schedule CA (540) Part I line 2 subtracts interest on U.S. "
+    "obligations (U.S. savings bonds, Treasury bills, notes and bonds) in "
+    "column B, which federal taxable_interest includes. No input separates it, "
+    "so all of taxable_interest was taxed: California tax is overstated by the "
+    "marginal rate (1% to 12.3%) on any such interest (tenforty-s48h.91). There "
+    "is no input for it yet."
+)
+CA_FEDERAL_WAGES_ID = "ca.schedule_ca.line_1.federal_wages"
+_CA_FEDERAL_WAGES_TEXT = (
+    "California wages are taken as w2_income, federal W-2 box 1, with no "
+    "Schedule CA (540) line 1 adjustment. California taxes employer and pre-tax "
+    "payroll health savings account contributions (W-2 box 12 code W), which "
+    "box 1 leaves out and Schedule CA line 1h adds in column C; W-2 box 16 "
+    "usually includes them. With such contributions, California tax is "
+    "understated by the marginal rate on them. Pass "
+    "state_facts.CA(state_wages=...) with W-2 box 16, all W-2s added; the "
+    "graph backend takes it and OTS does not."
+)
+CA_AMT_ID = "ca.schedule_p.alternative_minimum_tax_not_computed"
+_CA_AMT_TEXT = (
+    "California's alternative minimum tax (Schedule P (540), Form 540 line 61) "
+    "is not computed (tenforty-s48h.86) and was taken as 0. This return "
+    "itemizes on California: property taxes and other itemized taxes are added "
+    "back on Schedule P, so a large itemized amount can produce California AMT "
+    "even without incentive stock options. If Schedule P line 26 gives a tax, "
+    "pass state_facts.CA(alternative_minimum_tax=...) with it, or 0 to settle it."
+)
+
+
+def ca_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the CA readings of wages, U.S. obligation interest and Schedule P.
+
+    Both engines take w2_income (box 1) as California wages, the graph only
+    while state_facts.CA.state_wages is absent, and both tax all of
+    taxable_interest, on 2024-2025 returns. The graph
+    takes line 61 as 0 without state_facts.CA.alternative_minimum_tax, and
+    reports that where the return itemizes on California, the common way to
+    owe California AMT without incentive stock options (which require the
+    fact).
+    """
+    if not (row.state == "CA" and row.year in _CA_YEARS and row.engine):
+        return ()
+    records = []
+    if inputs.get("w2_income") and (
+        row.engine == "ots" or supplied.get("state_wages") is None
+    ):
+        records.append(
+            Assumption(
+                id=CA_FEDERAL_WAGES_ID,
+                state="CA",
+                input_path="state_facts.CA.state_wages",
+                value="w2_box_1",
+                text=_CA_FEDERAL_WAGES_TEXT,
+            )
+        )
+    if inputs.get("taxable_interest"):
+        records.append(
+            Assumption(
+                id=CA_US_INTEREST_ID,
+                state="CA",
+                input_path=None,
+                value="taxed",
+                text=_CA_US_INTEREST_TEXT,
+            )
+        )
+    if (
+        row.engine == "graph"
+        and supplied.get("alternative_minimum_tax") is None
+        and supplied.get("itemized_deductions")
+    ):
+        records.append(
+            Assumption(
+                id=CA_AMT_ID,
+                state="CA",
+                input_path="state_facts.CA.alternative_minimum_tax",
+                value=0,
+                text=_CA_AMT_TEXT,
+            )
+        )
+    return tuple(records)
+
+
+CA_RENTERS_CREDIT_ID = "ca.form_540.line_46.renters_credit_not_claimed"
+_CA_RENTERS_CREDIT_AGI_LIMITS: dict[int, tuple[int, int]] = {
+    2024: (52_421, 104_842),
+    2025: (53_994, 107_988),
+}
+"""Nonrefundable Renter's Credit Qualification Record, question 2, by year:
+single or married/RDP filing separately, and every other status."""
+
+
+def ca_ots_reported_lines(
+    row: FactRow, state_adjusted_gross_income: float | None, state_tax: float | None
+) -> tuple[str, ...]:
+    """Return the CA line-conditional ids the graph test selects, for OTS.
+
+    OTS claims no renter's credit either. The graph reports it when line 17 is
+    within the Qualification Record's limit and line 35 is positive; on OTS,
+    with no line 34, line 61 or other credit, line 35 is positive exactly when
+    state_total_tax is.
+    """
+    limits = _CA_RENTERS_CREDIT_AGI_LIMITS.get(row.year)
+    if not (
+        row.state == "CA"
+        and row.engine == "ots"
+        and limits is not None
+        and state_adjusted_gross_income is not None
+        and state_tax
+    ):
+        return ()
+    low, high = limits
+    limit = low if row.status in ("Single", "Married/Sep") else high
+    if state_adjusted_gross_income <= limit:
+        return (CA_RENTERS_CREDIT_ID,)
+    return ()
+
+
 NJ_PROPERTY_TAX_ID = "nj.nj_1040.line_41.property_tax_deduction_not_claimed"
 _NJ_PROPERTY_TAX_YEARS: tuple[int, ...] = (2024, 2025)
 _NJ_PROPERTY_TAX_TEXT = (
@@ -1002,6 +1124,7 @@ def oh_business_income_assumption(
 
 TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
+    "CA": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
@@ -1321,6 +1444,32 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "supplied, matching NJ and PA.",
     ),
     DefaultDecision(
+        CA_FEDERAL_WAGES_ID,
+        "transition",
+        "state_facts.CA.state_wages",
+        "Review decision, 2026-12-17 (PR #525): federal box 1 wages leave out "
+        "health savings account contributions California taxes; reported on OTS "
+        "and graph CA returns with wages while W-2 box 16 (state_wages) is not "
+        "supplied.",
+    ),
+    DefaultDecision(
+        CA_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-17 (PR #525): no input separates interest on "
+        "U.S. obligations from taxable_interest, so it is taxed and reported on "
+        "2024-2025 OTS and graph CA returns with taxable_interest until an input "
+        "exists (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        CA_AMT_ID,
+        "transition",
+        "state_facts.CA.alternative_minimum_tax",
+        "Review decision, 2026-12-17 (PR #525): Schedule P is not computed "
+        "(tenforty-s48h.86); line 61 is 0 unless supplied, reported on graph CA "
+        "returns that itemize on California without the fact.",
+    ),
+    DefaultDecision(
         MA_US_INTEREST_ID,
         "transition",
         None,
@@ -1608,7 +1757,9 @@ def recorded_assumptions(
     ``reported_lines`` holds the ids of the form's line-conditional
     assumptions whose line was 1; one marked ``eitc_undetermined_only`` is
     reported only while the inputs leave the federal earned income credit
-    undetermined.
+    undetermined. On OTS it holds the graph form's line-conditional ids that
+    the same test applied to the OTS result selected (ca_ots_reported_lines),
+    reported with the graph's text.
     """
     records = [
         convention.record()
@@ -1618,6 +1769,22 @@ def recorded_assumptions(
         and row.year in convention.years
         and row.engine in convention.engines
     ]
+    if (
+        row.engine == "ots"
+        and reported_lines
+        and (form := jurisdiction_form(row.year, row.state))
+    ):
+        records.extend(
+            Assumption(
+                id=convention["id"],
+                state=row.state,
+                input_path=convention["input"] or None,
+                value=None,
+                text=convention["message"],
+            )
+            for convention in form.get("line_conventions", ())
+            if convention["id"] in reported_lines
+        )
     if row.engine == "graph" and (form := jurisdiction_form(row.year, row.state)):
         for convention in form.get("conventions", ()):
             if any(

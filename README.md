@@ -253,7 +253,35 @@ This results in the following:
  'state_total_tax': 1130.0,
  'state_tax_bracket': 6.0,
  'state_effective_tax_rate': 1.2755677969928207,
- 'assumptions': ()}
+ 'assumptions': ({'id': 'ca.form_540.line_46.renters_credit_not_claimed',
+                  'state': 'CA',
+                  'input_path': None,
+                  'value': None,
+                  'text': "No nonrefundable renter's credit (Form 540 line 46) is "
+                          'claimed: no input shows whether the filer paid rent for at '
+                          'least half of 2025 on a California principal residence, and '
+                          'the other Qualification Record conditions. California AGI '
+                          '(line 17) is within its limit ($53,994 single or '
+                          'married/RDP filing separately, $107,988 otherwise), so a '
+                          'qualifying renter owes less: $60 single, $120 joint, head '
+                          'of household or qualifying surviving spouse/RDP, and $60 or '
+                          "$120 married/RDP filing separately by the Record's rule for "
+                          'spouses; line 48 is not less than 0. See the Nonrefundable '
+                          "Renter's Credit Qualification Record in the Form 540 "
+                          'booklet.'},
+                 {'id': 'ca.schedule_ca.line_1.federal_wages',
+                  'state': 'CA',
+                  'input_path': 'state_facts.CA.state_wages',
+                  'value': 'w2_box_1',
+                  'text': 'California wages are taken as w2_income, federal W-2 box 1, '
+                          'with no Schedule CA (540) line 1 adjustment. California '
+                          'taxes employer and pre-tax payroll health savings account '
+                          'contributions (W-2 box 12 code W), which box 1 leaves out '
+                          'and Schedule CA line 1h adds in column C; W-2 box 16 '
+                          'usually includes them. With such contributions, California '
+                          'tax is understated by the marginal rate on them. Pass '
+                          'state_facts.CA(state_wages=...) with W-2 box 16, all W-2s '
+                          'added; the graph backend takes it and OTS does not.'})}
 ```
 
 No `year=` argument was specified here, so the default year, 2025, was used,
@@ -261,6 +289,9 @@ and no `backend=`, so on the full install used here it was computed on OTS. The
 output is a pydantic model, and we've called its `.model_dump()` method to
 show the result as a dictionary. Every argument and output field is listed in
 the [API Reference](#api-reference).
+`assumptions` lists each choice the library made for you that could change
+the result, with how to replace it: here, California W-2 box 16 wages and the
+renter's credit ([California](docs/states/CA.md)).
 
 
 ## Previewing Your Own Return with a Coding Agent

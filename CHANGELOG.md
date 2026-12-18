@@ -18,6 +18,18 @@
   graph California takes Form 540 line 61 as
   `state_facts.CA(alternative_minimum_tax=...)`, required with
   `incentive_stock_option_gains` (tenforty-s48h.86).
+- California graph returns read `tax_exempt_interest` and `schedule_1_income`
+  with the shared facts `state_facts.CA(taxable_exempt_interest=...)` and
+  `taxable_other_income=...`, each required when its federal amount is nonzero
+  (0 allowed): California taxes other states' bond interest and exempts state
+  tax refunds, unemployment and Social Security. `state_facts.CA(state_wages=...)`
+  (W-2 box 16) adds California-taxed health savings account contributions.
+- California returns report `ca.schedule_ca.line_1.federal_wages`,
+  `ca.schedule_ca.line_2.us_obligation_interest_taxed` and
+  `ca.form_540.line_46.renters_credit_not_claimed` (OTS and graph), and
+  `ca.schedule_p.alternative_minimum_tax_not_computed` for a California
+  itemizer without line 61 (graph). [docs/states/CA.md](docs/states/CA.md)
+  lists every California fact, assumption and gap.
 ### Changed (New York on the graph)
 
 - New York 2024–2025 IT-201 follows the form on the graph backend: line 39 is

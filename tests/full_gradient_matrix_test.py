@@ -113,7 +113,10 @@ REGIONS = {
 # incentive stock option gains needs Form 540 line 61. These cells test the
 # federal wiring and the CA regular tax, so line 61 is supplied as 0 on graph
 # calls; OTS computes no California AMT either and takes no state facts.
-_GRAPH_FACTS = state_facts.CA(alternative_minimum_tax=0)
+# Graph CA also needs the California-taxable part of schedule_1_income. It is
+# held at 0 (all of it exempt, as unemployment or a state tax refund would be),
+# so on graph CA tax does not move with schedule_1_income; OTS taxes all of it.
+_GRAPH_FACTS = state_facts.CA(alternative_minimum_tax=0, taxable_other_income=0)
 _BASE_CASE = {
     "year": 2024,
     "state": "CA",
@@ -225,7 +228,10 @@ def test_full_graph_gradient_matrix_matches_evaluation_path():
                 if analytical != pytest.approx(right, abs=_GRAPH_TOLERANCE):
                     failures.append(_failure(region, wrt, output, analytical, right))
 
-    assert checked >= 550, f"matrix coverage fell unexpectedly: {checked} cells"
+    # 549 since graph CA reads schedule_1_income with its taxable part held
+    # at 0: California subtracts a positive amount but keeps a negative one,
+    # a real kink at 0 that leaves one more cell nonlinear.
+    assert checked >= 549, f"matrix coverage fell unexpectedly: {checked} cells"
     assert not failures, "\n".join(failures)
 
 
@@ -276,6 +282,17 @@ def _known_ots_qbi_gap(
     )
 
 
+def _ca_other_income_reading(wrt: str, output: str) -> bool:
+    """Cells where graph CA exempts schedule_1_income and OTS taxes it.
+
+    The graph holds state_facts.CA.taxable_other_income at 0, so the state
+    part of these slopes is 0 on graph and the CA marginal rate on OTS. The
+    federal cells for the same input are still compared.
+    tests/ca_540_graph_test.py pins the graph reading with the fact supplied.
+    """
+    return wrt == "schedule_1_income" and output in {"total_tax", "state_total_tax"}
+
+
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
 def test_full_gradient_matrix_agrees_with_bounded_ots_oracle():
@@ -293,7 +310,9 @@ def test_full_gradient_matrix_agrees_with_bounded_ots_oracle():
         case = _case(region)
         for wrt in INCOME_NATURALS:
             for output in OUTPUTS:
-                if _known_ots_qbi_gap(case, wrt, output):
+                if _known_ots_qbi_gap(case, wrt, output) or _ca_other_income_reading(
+                    wrt, output
+                ):
                     continue
 
                 graph_backward, graph_forward, _ = _slopes(

@@ -8,11 +8,139 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "5b320754cf3b0332cf36f9a8fbeaf7867f5d3f1369f49f394363af84c02d915e",
+    "manifest_sha256": "3a300efba39ee6a59f42877ccb97f852073fad763857940cf8c6978a52357c0f",
     "forms": {
       "CA": {
         "form": "ca_540",
         "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that California taxes: interest and exempt-interest dividends from obligations of other states and their political subdivisions (non-California state and municipal bonds, District of Columbia obligations issued after December 27, 1973, and funds that do not meet California's 50% rule). It is added on Schedule CA (540) Part I line 2, column C, and so on Form 540 line 16. Interest on California obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaL2TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ca_540_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Total state wages from W-2 box 16, all W-2s added (Form 540 line 12: \"your state wages from all states\"); nonnegative. Box 16 differs from box 1 where California taxes pay that federal law excludes, chiefly employer and pre-tax payroll health savings account contributions (W-2 box 12 code W), which Schedule CA (540) Part I line 1h adds in column C. The excess of box 16 over w2_income (box 1) is added in column C, and a shortfall subtracted in column B, reaching Form 540 lines 16 and 14. Absent, no wage adjustment is made, and a return with wages reports ca.schedule_ca.line_1.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaStateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
           {
             "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
             "field": "itemized_deductions",
@@ -1672,11 +1800,139 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "10f696e796dc8372ff70ee884983fc5e067a76d947e073a7f4ed87bb9276e89a",
+    "manifest_sha256": "1ec2933febdd587f58d3dc555ba46a0dcf224f9a9f2dff5c6f083850c754f28c",
     "forms": {
       "CA": {
         "form": "ca_540",
         "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that California taxes: interest and exempt-interest dividends from obligations of other states and their political subdivisions (non-California state and municipal bonds, District of Columbia obligations issued after December 27, 1973, and funds that do not meet California's 50% rule). It is added on Schedule CA (540) Part I line 2, column C, and so on Form 540 line 16. Interest on California obligations stays exempt. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which obligations paid it; 0 is allowed. At most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaL2TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part California taxes (other states' obligations), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that California taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. California does not tax a state income tax refund (Schedule CA (540) Part I Section B line 1), unemployment compensation or Paid Family Leave (line 7) or Social Security benefits (Section A line 6): the rest of a positive schedule_1_income is subtracted in column B and so on Form 540 line 14. A negative schedule_1_income is taken as California's, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how California treats it.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ca_540_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part California taxes, which the federal aggregate does not identify: California does not tax a state income tax refund, unemployment compensation or Social Security benefits.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Total state wages from W-2 box 16, all W-2s added (Form 540 line 12: \"your state wages from all states\"); nonnegative. Box 16 differs from box 1 where California taxes pay that federal law excludes, chiefly employer and pre-tax payroll health savings account contributions (W-2 box 12 code W), which Schedule CA (540) Part I line 1h adds in column C. The excess of box 16 over w2_income (box 1) is added in column C, and a shortfall subtracted in column B, reaching Form 540 lines 16 and 14. Absent, no wage adjustment is made, and a return with wages reports ca.schedule_ca.line_1.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ca_540_ScheduleCaStateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-ca-instructions.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
           {
             "description": "Schedule CA (540) Part II line 29: the line 28 total, or the Itemized Deductions Worksheet result when federal AGI exceeds the form's threshold ('No. Transfer the amount on line 28 to line 29. Yes. Complete the Itemized Deductions Worksheet'). Before line 30's comparison with the standard deduction. Real and personal property taxes count; state income, SDI and sales taxes do not (line 5a), and the federal SALT cap does not apply.",
             "field": "itemized_deductions",

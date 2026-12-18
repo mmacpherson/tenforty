@@ -618,7 +618,11 @@ class TaxReturnInput(BaseModel):
             "it as NJ-1040 line 15 and report nj.nj_1040.line_15.federal_wages, "
             "since line 15 is W-2 box 16, which also holds retirement "
             "contributions New Jersey taxes; the NJ graph takes box 16 as "
-            "state_facts.NJ.state_wages."
+            "state_facts.NJ.state_wages. California returns report "
+            "ca.schedule_ca.line_1.federal_wages, since California taxes health "
+            "savings account contributions box 1 leaves out; the CA graph adds "
+            "box 16 less box 1 on Schedule CA (540) line 1 when "
+            "state_facts.CA.state_wages is given."
         ),
     )
     taxable_interest: float = 0.0
@@ -641,7 +645,10 @@ class TaxReturnInput(BaseModel):
             "20. The MA graph reads it with "
             "state_facts.MA.taxable_exempt_interest, also required when this "
             "is nonzero: that part is Massachusetts 5.0% interest income on "
-            "Schedule B. No other "
+            "Schedule B. The CA graph reads it with "
+            "state_facts.CA.taxable_exempt_interest, also required when this "
+            "is nonzero, and adds that part on Schedule CA (540) line 2, column "
+            "C. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -718,7 +725,11 @@ class TaxReturnInput(BaseModel):
             "which the aggregate does not identify. The NJ graph requires "
             "state_facts.NJ.taxable_other_income, the part New Jersey taxes, "
             "when this is nonzero, added to NJ-1040 line 26 (unemployment "
-            "compensation is not NJ income)."
+            "compensation is not NJ income). The CA graph requires "
+            "state_facts.CA.taxable_other_income, the part California taxes, "
+            "when this is nonzero, and subtracts the rest on Schedule CA (540) "
+            "(state tax refunds, unemployment and Social Security are not "
+            "California income)."
         ),
     )
     itemized_deductions: float = Field(
