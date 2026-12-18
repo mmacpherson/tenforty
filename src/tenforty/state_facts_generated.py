@@ -3,6 +3,15 @@
 from .state_facts import StateFacts
 
 
+class AZ(StateFacts):
+    """Facts for AZ returns."""
+
+    taxable_exempt_interest: float | None = None
+    post_2011_long_term_capital_gains: float | None = None
+    taxable_other_income: float | None = None
+    itemized_deductions: float | None = None
+
+
 class IN(StateFacts):
     """Facts for IN returns."""
 

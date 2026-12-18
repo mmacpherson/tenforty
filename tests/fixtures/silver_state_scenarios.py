@@ -531,7 +531,8 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # Fed AGI: $75,000
     # AZ AGI: $75,000
     # AZ Taxable: $75,000 - $21,900 = $53,100
-    # AZ Tax: $53,100 * 0.025 = $1,327.50
+    # AZ Tax: $53,100 * 0.025 = $1,327.50 -> $1,328 (2024 Form 140 instructions
+    # p.4: "If 50 cents or more, round up to the next dollar")
     # Federal taxable: $75,000 - $21,900 = $53,100
     # Federal tax: $6,041 (OTS calculation)
     TaxScenario(
@@ -542,7 +543,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Head_of_House",
         w2_income=75000.0,
         expected_federal_tax=6044.0,  # Tax Table row 53,100-53,150
-        expected_state_tax=1327.50,
+        expected_state_tax=1328.00,
         expected_federal_agi=75000.0,
         backend="graph",
     ),
@@ -553,7 +554,8 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     # Fed AGI: $50,000
     # AZ AGI: $50,000
     # AZ Taxable: $50,000 - $15,750 = $34,250
-    # AZ Tax: $34,250 * 0.025 = $856.25
+    # AZ Tax: $34,250 * 0.025 = $856.25 -> $856 (2025 Form 140 instructions p.4:
+    # "If less than 50 cents, round down")
     # Federal 2025: Std ded $15,000, taxable $35,000
     # Federal tax: $11,925 x 0.10 + $23,075 x 0.12 = $1,192.50 + $2,769 = $3,961.50
     TaxScenario(
@@ -564,7 +566,7 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=50000.0,
         expected_federal_tax=3875.0,  # Tax Table row 34,250-34,300
-        expected_state_tax=856.25,
+        expected_state_tax=856.00,
         expected_federal_agi=50000.0,
         backend="graph",
     ),

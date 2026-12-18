@@ -1,5 +1,41 @@
 ## [Unreleased]
 
+### Changed (Arizona)
+
+- Arizona 2024-2025 use the graph backend under `auto`. Entries and tax are
+  whole dollars.
+- Graph computes the age-65 exemption, the dependent tax credit (box 10a is
+  the CTC qualifying-child count), the family income tax credit and, for 2025,
+  the federal Schedule 1-A deductions Arizona allows.
+- A federal qualifying surviving spouse now takes the head-of-household
+  standard deduction, as Form 140 box 5 directs.
+- A return with federal itemized expenses requires
+  `state_facts.AZ(itemized_deductions=...)`.
+- `state_facts.AZ(post_2011_long_term_capital_gains=...)` takes the 25%
+  line 24 subtraction; the value is the amount from line 5 of the Form 140
+  worksheet, taken as given. Without it, long-term gains are treated as acquired
+  before 2012 and the return reports
+  `az.long_term_gain.acquired_before_2012`.
+- Arizona box 10a uses `num_ctc_dependents`, so a child under 17 without an SSN
+  gets the $25 credit rather than $100.
+- Not computed from natural inputs: the blind (line 39), other (line 40) and
+  qualifying parent or grandparent (line 41) exemptions, and the increased
+  standard deduction for charitable contributions (line 44; tenforty-s48h.88).
+- Arizona graph returns read `tax_exempt_interest`: a nonzero amount requires
+  `state_facts.AZ(taxable_exempt_interest=...)`, the part from other states'
+  municipal bonds, which Form 140 line 15 adds (0 allowed, at most
+  `tax_exempt_interest`).
+- Arizona graph returns no longer tax all of `schedule_1_income`: a nonzero
+  amount requires `state_facts.AZ(taxable_other_income=...)`, the
+  Arizona-taxable part (0 allowed, at most a positive `schedule_1_income`); the
+  rest, such as taxable Social Security (line 30), is subtracted. Form 140 has
+  no subtraction for state income tax refunds. See
+  [Arizona](docs/states/AZ.md).
+- Arizona 2024-2025 returns with `taxable_interest` or `ordinary_dividends`,
+  on OTS and graph, report `az.form_140.line_28.us_obligation_interest_taxed`:
+  interest on U.S. obligations, which line 28 subtracts, is taxed because no
+  input separates it (tenforty-s48h.91).
+
 ### Changed (New York on the graph)
 
 - New York 2024–2025 IT-201 follows the form on the graph backend: line 39 is

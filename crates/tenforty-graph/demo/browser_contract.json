@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "2c2e4b2db228a66400f024a2485eb20df225576640362737da64136355ccba6d",
-        "manifest_sha256": "bcae1cf5a935a993727a712497ac14ecdc7c46c6910e668c0b343de1389a2440"
+        "sha256": "f2ea78a2177c77386e1736db243ef714d574752eb751b5272a7ac5061215fa7d",
+        "manifest_sha256": "38aa5fd53782614c454bf7f2b9c54520250b70699e218e140aee3dcc50693e71"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "6e77a1f52e820f6a9d6da08bd6761431fdcce9bd6ee7184c7a991ad025b0b3e0",
-        "manifest_sha256": "adb254332e3989d24425298cc3f6fa7ab5f96815ad35e22c01055bcb18318654"
+        "sha256": "52de981bc36e1fe5a8e3808b9a812f5208231cf5c4cdb8cdf780ea99dbbf573e",
+        "manifest_sha256": "36364539d3033e8e0ace701894ac4976e165ad779a7cfda0eb4a89efd7646be9"
       }
     }
   },
@@ -462,12 +462,8 @@
       "name": "Arizona",
       "kind": "state_income_tax",
       "input_nodes": {
-        "2024": {
-          "itemized_deductions": ["az_140_L43_itemized"]
-        },
-        "2025": {
-          "itemized_deductions": ["az_140_L43_itemized"]
-        }
+        "2024": {},
+        "2025": {}
       },
       "output_nodes": {
         "2024": {
@@ -489,14 +485,55 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.AZ.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Arizona taxes (interest from other states' municipal bonds, Form 140 line 15), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.AZ.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Arizona taxes: Social Security and railroad retirement benefits are subtracted (Form 140 line 30), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.AZ.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.AZ.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Arizona taxes (interest from other states' municipal bonds, Form 140 line 15), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.AZ.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Arizona taxes: Social Security and railroad retirement benefits are subtracted (Form 140 line 30), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.AZ.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
-        "2024": false,
-        "2025": false
+        "2024": true,
+        "2025": true
       },
       "exclusion_reasons": {
-        "2024": ["tenforty-b72.60", "tenforty-b72.61", "tenforty-nuc6"],
-        "2025": ["tenforty-b72.42", "tenforty-b72.61", "tenforty-nuc6"]
+        "2024": [],
+        "2025": []
       }
     },
     "CA": {
