@@ -8,16 +8,18 @@ https://forms.in.gov/Download.aspx?id=16354 and
 https://forms.in.gov/Download.aspx?id=16936 (line 1: $2,000 MFJ, otherwise $1,000).
 """
 
+import json
 from fractions import Fraction
 
 import pytest
 
 from tenforty import evaluate_return, evaluate_returns, marginal_rate
 from tenforty.backends.graph import GraphBackend, _load_resolved_graph
-from tenforty.graphlib import FilingStatus, Runtime
+from tenforty.graphlib import FilingStatus, Graph, Runtime
 from tenforty.models import TaxReturnInput, UnsupportedInputError
 from tenforty.state_facts import IN, available
 
+from .fixtures.graph_json import literal
 from .fixtures.in_ct40_county_rates import COUNTY_RATES
 
 pytestmark = pytest.mark.requires_graph
@@ -134,6 +136,26 @@ def test_line_9_is_county_tax_and_state_total_tax_adds_it(year):
         state_facts=IN(county_code=49),
     )
     assert with_county.state_total_tax == state_tax + 990
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_removing_the_base_reintroduces_the_original_gap(year):
+    """An in-memory negative control must fail the base-exemption witness."""
+    data = json.loads(_load_resolved_graph(year).to_json())
+    base = next(
+        node
+        for node in data["nodes"].values()
+        if node.get("name") == "in_it40_MandatoryExemptions"
+    )
+    base["op"] = literal(0.0)
+    amounts = []
+    for graph in (_load_resolved_graph(year), Graph.from_json(json.dumps(data))):
+        runtime = Runtime(graph, FilingStatus.single())
+        runtime.set("us_1040_L1a_wages", 100_000)
+        # county_code is required; 0 (no county tax) does not touch line 7.
+        runtime.set("in_it40_County", 0)
+        amounts.append(runtime.eval("in_it40_L7_in_agi"))
+    assert amounts[1] - amounts[0] == 1_000
 
 
 def _family(year, **facts):
