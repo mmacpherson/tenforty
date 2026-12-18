@@ -22,8 +22,10 @@ from tenforty import (
     ots_state_gaps,
     routing,
 )
+from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import STATE_TO_FORM, OTSState
 from tenforty.ots_state_gaps import ITEMIZING_INPUTS, OTS_STATE_INPUT_GAPS
+from tests.fixtures.required_facts import credit_neutral_facts
 
 pytestmark = [
     pytest.mark.requires_ots,
@@ -54,6 +56,42 @@ ZERO = {
     "filer_65_or_older": False,
     "spouse_65_or_older": False,
     "federal_itemized": FederalItemized(regular_tax=0.0, amt=0.0),
+}
+
+# Form 760 line 18 (no line 23 credit applies) for the VA gap inputs on the
+# graph, worked by hand from the 2024 and 2025 Form 760 instructions (pp. 8-13
+# and the p. 35 rate schedule). Independent derivation; review-va, 2026-12-16.
+# filer_65_or_older, Single $60,000: age deduction 12,000 - (60,000 - 50,000)
+#   = 2,000; L9 58,000; L12 930 + 800; L15 47,770 (2024) / 47,520 (2025);
+#   tax 720 + 5.75% of the excess over 17,000 = 2,489.275 / 2,474.90.
+# spouse_65_or_older, joint $100,000, spouse VAGI 0: joint AFAGI exceeds 75,000
+#   by 25,000, so no age deduction; L12 1,860 + 800; L15 80,340 / 79,840;
+#   tax 4,362.05 / 4,333.30; no Spouse Tax Adjustment (spouse VAGI 0).
+# num_dependents=2, Single $60,000: L12 3 x 930; L15 48,710 / 48,460;
+#   tax 2,543.325 / 2,528.95.
+VA_GRAPH_GAP_TAX = {
+    ("filer_65_or_older", 2024): 2_489,
+    ("filer_65_or_older", 2025): 2_475,
+    ("spouse_65_or_older", 2024): 4_362,
+    ("spouse_65_or_older", 2025): 4_333,
+    ("num_dependents", 2024): 2_543,
+    ("num_dependents", 2025): 2_529,
+}
+
+# Independent derivation from the 2024 and 2025 Form 1 instructions (same
+# rules both years): Single, wages 60,000: line 11 2,000 (the cap), line 17
+# 58,000, line 18 4,400, line 19 53,600, line 22 5% = 2,680 (over $24,000, no
+# table). A short-term gain of 10,000 adds line 23a 8.5% = 850; a long-term
+# gain of 10,000 adds line 24 5% = 500. Filer 65: line 18 5,100, line 19
+# 52,900, tax 2,645. Joint, wages 100,000, spouse 65: line 11 2,000 (one
+# earner), line 18 8,800 + 700 = 9,500, line 19 88,500, tax 4,425. None is
+# eligible for No Tax Status or the Limited Income Credit, or reaches the
+# surtax.
+MA_GRAPH_TOTAL_TAX = {
+    "short_term_capital_gains": 3_530,
+    "long_term_capital_gains": 3_180,
+    "filer_65_or_older": 2_645,
+    "spouse_65_or_older": 4_425,
 }
 
 GAP_CASES = [
@@ -115,14 +153,43 @@ def test_gaps_are_unique():
 @pytest.mark.parametrize(("gap", "year"), GAP_CASES)
 @pytest.mark.parametrize("backend", ["ots", "auto", None])
 def test_a_nonzero_gap_input_is_refused(gap, year, backend):
-    """Each route refuses unsupported inputs with its own capability reason."""
+    """Each route refuses unsupported inputs with its own capability reason.
+
+    Auto sends a state and year in graph scope to graph, which computes the
+    input instead (MA 2024-2025, tenforty-b72.40).
+    """
     choice = {} if backend is None else {"backend": backend}
+    graph_auto = backend == "auto" and year in (2024, 2025)
+    if graph_auto and gap.form_id == "VA_760" and gap.name not in ITEMIZING_INPUTS:
+        # VA 2024-2025 auto routes to the graph, which computes the age boxes
+        # and dependents (tests/va_760_test.py) instead of refusing them.
+        inputs = _with(gap, NONZERO[gap.name])
+        result = tenforty.evaluate_return(
+            year=year,
+            state=_state(gap),
+            state_facts=credit_neutral_facts(_state(gap), inputs["filing_status"]),
+            **inputs,
+            **choice,
+        )
+        assert result.state_total_tax == VA_GRAPH_GAP_TAX[gap.name, year]
+        return
+    if (
+        backend == "auto"
+        and gap.form_id == "MA_1"
+        and graph_state_in_scope(OTSState.MA, year)
+    ):
+        result = tenforty.evaluate_return(
+            year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
+        )
+        assert result.state_total_tax == MA_GRAPH_TOTAL_TAX[gap.name]
+        return
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
-    if backend == "auto" and gap.form_id == "NC_D400" and year in (2024, 2025):
-        assert refusal.value.identifier == "state_facts.NC.itemized_deductions"
+    if graph_auto and gap.form_id in ("NC_D400", "VA_760"):
+        state = _state(gap)
+        assert refusal.value.identifier == f"state_facts.{state}.itemized_deductions"
         assert refusal.value.details["input"] == gap.name
         return
     message = str(refusal.value)
@@ -192,7 +259,10 @@ def test_itemizing_refusal_names_the_standard_remedy(form_id):
 @pytest.mark.parametrize("mode", ["cross", "zip"])
 @pytest.mark.parametrize("backend", ["ots", "auto"])
 def test_one_refused_row_refuses_the_whole_batch(monkeypatch, mode, backend):
-    """The batch preflight refuses before any row is evaluated."""
+    """The batch preflight refuses before any row is evaluated.
+
+    MA 2023 is OTS-only, so auto reaches the same OTS refusal.
+    """
     from tenforty import core
 
     calls = []
@@ -205,7 +275,7 @@ def test_one_refused_row_refuses_the_whole_batch(monkeypatch, mode, backend):
     monkeypatch.setattr(core, "evaluate_natural_input_form", recording)
     with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
         tenforty.evaluate_returns(
-            year=2025,
+            year=2023,
             state="MA",
             w2_income=[60_000.0, 70_000.0],
             long_term_capital_gains=[0.0, 10_000.0],
@@ -259,10 +329,10 @@ def test_only_michigan_is_refused_whole():
 
 
 @pytest.mark.parametrize("year", MI_YEARS)
-@pytest.mark.parametrize("backend", ["ots", "auto", None])
+@pytest.mark.parametrize("backend", ["ots", None])
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
 def test_ots_michigan_is_refused(year, backend, on_error):
-    """Default, OTS and auto refuse MI under every on_error, naming the reason."""
+    """OTS and the OTS default refuse MI under every on_error, naming the reason."""
     choice = {} if backend is None else {"backend": backend}
     with pytest.raises(UnsupportedReturnError) as refusal:
         tenforty.evaluate_return(
@@ -270,12 +340,12 @@ def test_ots_michigan_is_refused(year, backend, on_error):
         )
     message = str(refusal.value)
     assert "OTS Michigan applies no personal exemption" in message
-    assert "tenforty-s48h.45" in message
-    assert "not yet validated" in message
+    assert "tenforty-r91.10" in message
+    assert "backend='graph'" in message
 
 
 @pytest.mark.parametrize("year", MI_YEARS)
-@pytest.mark.parametrize("backend", ["ots", "auto"])
+@pytest.mark.parametrize("backend", ["ots"])
 def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
     """One MI row refuses the batch before any row runs."""
     with pytest.raises(UnsupportedReturnError, match="OTS refuses the MI"):
@@ -290,13 +360,10 @@ def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("year", MI_YEARS)
-def test_graph_michigan_needs_the_opt_in(year):
-    """Graph MI is not validated either: refused unless allow_unvalidated=True."""
-    with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
-        tenforty.evaluate_return(year=year, state="MI", backend="graph", **SINGLE)
-    result = tenforty.evaluate_return(
-        year=year, state="MI", backend="graph", allow_unvalidated=True, **SINGLE
-    )
+@pytest.mark.parametrize("backend", ["graph", "auto"])
+def test_graph_computes_michigan_without_the_opt_in(year, backend):
+    """Graph MI is in scope, so graph and auto compute it."""
+    result = tenforty.evaluate_return(year=year, state="MI", backend=backend, **SINGLE)
     assert result.state_total_tax > 0
 
 

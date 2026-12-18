@@ -1,0 +1,359 @@
+{
+  "state": "VA",
+  "cases": [
+    {
+      "id": "S1",
+      "year": 2024,
+      "lines": {
+        "line_1": 55000,
+        "line_4": 7000,
+        "line_9": 48000,
+        "line_10": 0,
+        "line_11": 8500,
+        "line_12": 1730,
+        "line_15": 37770,
+        "line_16": 1914,
+        "spouse_vagi": 0,
+        "line_17": 0,
+        "line_18": 1914
+      },
+      "arithmetic": [
+        "L1 = federal AGI = W-2 wages = 55,000.",
+        "L4 age deduction: single AFAGI = 55,000; 12,000 - (55,000 - 50,000) = 7,000.",
+        "L9 = L1 - L4 = 55,000 - 7,000 = 48,000.",
+        "L10 = 0 (no Virginia itemized deductions).",
+        "L11 = 2024 Filing Status 1 standard deduction = 8,500.",
+        "L12 = Section A (1 x $930) + Section B (age 65 or over, 1 x $800) = 930 + 800 = 1,730.",
+        "L15 = L9 - (L10 + L11 + L12 + L13) = 48,000 - (0 + 8,500 + 1,730 + 0) = 37,770.",
+        "L16 = 720 + 5.75% x (37,770 - 17,000) = 720 + 1,194.275 = 1,914.275, rounded to 1,914.",
+        "Filing Status 1: spouse VAGI box = 0; L17 STA = 0; L18 = 1,914 - 0 = 1,914."
+      ],
+      "citations": [
+        "2024 Form 760 (f1a34462-760-2024.pdf), PDF p. 1, lines 1, 4, 9-12 and 15.",
+        "2024 Form 760 (f1a34462-760-2024.pdf), PDF p. 2, lines 16-18.",
+        "2024 Virginia Form 760 Instructions (c71985e5-2024-760-instructions.pdf), PDF p. 15 (printed p. 9), Lines 1 and 4; tax year born-on-or-before-January-1-1960 rule and $50,000 single threshold.",
+        "2024 Instructions, PDF p. 16 (printed p. 10), Age 65 and Older Deduction Worksheet, lines 8-14.",
+        "2024 Instructions, PDF p. 17 (printed p. 11), Lines 9-12 and 15; standard deduction table: Filing Status 1 Enter $8,500.",
+        "2024 Instructions, PDF p. 15 (printed p. 9), Exemptions: multiply Section A exemptions by $930 and age-65/blind exemptions by $800.",
+        "2024 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S2",
+      "year": 2024,
+      "lines": {
+        "line_1": 90000,
+        "line_4": 12000,
+        "line_9": 78000,
+        "line_10": 0,
+        "line_11": 8500,
+        "line_12": 1730,
+        "line_15": 67770,
+        "line_16": 3639,
+        "spouse_vagi": 0,
+        "line_17": 0,
+        "line_18": 3639
+      },
+      "arithmetic": [
+        "L1 = federal AGI = W-2 wages = 90,000.",
+        "L4 age deduction: born June 10, 1938, i.e. on or before January 1, 1939, so the full $12,000 applies without the income reduction.",
+        "L9 = 90,000 - 12,000 = 78,000.",
+        "L10 = 0; L11 = 8,500 (2024 single standard deduction).",
+        "L12 = 1 x $930 + 1 x $800 (age 65 or over) = 1,730.",
+        "L15 = 78,000 - (0 + 8,500 + 1,730 + 0) = 67,770.",
+        "L16 = 720 + 5.75% x (67,770 - 17,000) = 720 + 2,919.275 = 3,639.275, rounded to 3,639.",
+        "Filing Status 1: spouse VAGI = 0; L17 = 0; L18 = 3,639 - 0 = 3,639."
+      ],
+      "citations": [
+        "2024 Form 760 (f1a34462-760-2024.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2024 Instructions (c71985e5-2024-760-instructions.pdf), PDF p. 15 (printed p. 9), Line 4: 'On or before January 1, 1939: You may claim an age deduction of $12,000.'",
+        "2024 Instructions, PDF p. 16 (printed p. 10), Age 65 and Older Deduction Worksheet, lines 8-14.",
+        "2024 Instructions, PDF p. 17 (printed p. 11), Lines 9-12 and 15; standard deduction table: Filing Status 1 Enter $8,500.",
+        "2024 Instructions, PDF p. 15 (printed p. 9), Exemptions: Section A at $930 each and Section B at $800 each.",
+        "2024 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S3",
+      "year": 2025,
+      "lines": {
+        "line_1": 70000,
+        "line_4": 0,
+        "line_9": 70000,
+        "line_10": 0,
+        "line_11": 17500,
+        "line_12": 1860,
+        "line_15": 50640,
+        "line_16": 2654,
+        "spouse_vagi": 10000,
+        "line_17": 197,
+        "line_18": 2457
+      },
+      "arithmetic": [
+        "L1 = 60,000 taxpayer wages + 10,000 spouse wages = 70,000.",
+        "L4 = 0; both spouses were born in 1980, after January 1, 1961, so neither qualifies for the 2025 age deduction.",
+        "L9 = 70,000 - 0 = 70,000.",
+        "L10 = 0; L11 = 17,500 (2025 Filing Status 2 standard deduction).",
+        "L12 = Section A 2 x $930 + Section B 0 = 1,860.",
+        "L15 = 70,000 - (0 + 17,500 + 1,860 + 0) = 50,640.",
+        "L16 = 720 + 5.75% x (50,640 - 17,000) = 720 + 1,934.30 = 2,654.30, rounded to 2,654.",
+        "STA worksheet: You VAGI 60,000, spouse VAGI 10,000; line 2 personal exemptions 930 each; line 3 = 59,070 and 9,070; line 4 = 50,640; line 5 = 9,070; line 6 = 41,570; line 7 = 25,320.",
+        "STA lines 8 and 9: tax(9,070) = 120 + 5% x 4,070 = 323.50 -> 324; tax(41,570) = 720 + 5.75% x 24,570 = 2,132.775 -> 2,133; line 10 = 324 + 2,133 = 2,457.",
+        "STA L17 = L16 2,654 - STA line 10 2,457 = 197. L18 = 2,654 - 197 = 2,457. Spouse VAGI box = 10,000."
+      ],
+      "citations": [
+        "2025 Form 760 (bb271a15-760-2025.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2025 Virginia Form 760 Instructions (175a71bb-2025-760-instructions.pdf), PDF p. 15 (printed p. 9), Line 4: taxpayers born on or before January 1, 1961, may qualify; both spouses born 1980 do not.",
+        "2025 Instructions, PDF p. 17 (printed p. 11), Line 11; standard deduction table: Filing Status 2 Enter $17,500.",
+        "2025 Instructions, PDF p. 15 (printed p. 9), Exemptions: $930 per Section A exemption and $800 per age-65/blind exemption.",
+        "2025 Instructions, PDF p. 18 (printed p. 12), Spouse Tax Adjustment Worksheet, lines 1-12 and 'The Spouse Tax Adjustment cannot exceed $259'.",
+        "2025 Instructions, PDF p. 19 (printed p. 13), Line 17: STA and spouse's VAGI entry.",
+        "2025 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S4",
+      "year": 2025,
+      "lines": {
+        "line_1": 80000,
+        "line_4": 7000,
+        "line_9": 73000,
+        "line_10": 0,
+        "line_11": 17500,
+        "line_12": 2660,
+        "line_15": 52840,
+        "line_16": 2781,
+        "spouse_vagi": 30000,
+        "line_17": 259,
+        "line_18": 2522
+      },
+      "arithmetic": [
+        "L1 = 50,000 taxpayer wages + 30,000 spouse wages = 80,000.",
+        "L4: taxpayer born April 2, 1958 is within January 2, 1939-January 1, 1961; combined AFAGI 80,000 exceeds the married threshold 75,000 by 5,000; one spouse claiming: 12,000 - 5,000 = 7,000.",
+        "L9 = 80,000 - 7,000 = 73,000.",
+        "L10 = 0; L11 = 17,500 (2025 Filing Status 2 standard deduction).",
+        "L12 = Section A 2 x $930 + Section B (taxpayer age 65 or over) 1 x $800 = 1,860 + 800 = 2,660.",
+        "L15 = 73,000 - (0 + 17,500 + 2,660 + 0) = 52,840.",
+        "L16 = 720 + 5.75% x (52,840 - 17,000) = 720 + 2,060.80 = 2,780.80, rounded to 2,781.",
+        "Separate VAGI: taxpayer 50,000 - 7,000 age deduction = 43,000; spouse 30,000. Spouse VAGI box = 30,000.",
+        "STA: line 3 = (43,000 - 1,730) = 41,270 and (30,000 - 930) = 29,070; line 5 = 29,070, which is over 17,000 while line 4 52,840 is over 34,000, so the worksheet says skip to line 12 and enter $259.",
+        "L17 = 259; L18 = 2,781 - 259 = 2,522."
+      ],
+      "citations": [
+        "2025 Form 760 (bb271a15-760-2025.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2025 Instructions (175a71bb-2025-760-instructions.pdf), PDF p. 15 (printed p. 9), Line 4 and 'For all married taxpayers ... $12,000 each is reduced $1 for every $1 the married taxpayers' joint AFAGI exceeds $75,000.'",
+        "2025 Instructions, PDF p. 16 (printed p. 10), Age 65 and Older Deduction Worksheet, lines 8-14 (one spouse claiming).",
+        "2025 Instructions, PDF p. 17 (printed p. 11), Lines 11-12; standard deduction table: Filing Status 2 Enter $17,500.",
+        "2025 Instructions, PDF p. 18 (printed p. 12), Spouse Tax Adjustment Worksheet, lines 1-12, including the over-$17,000/over-$34,000 $259 rule.",
+        "2025 Instructions, PDF p. 19 (printed p. 13), Line 17.",
+        "2025 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S5",
+      "year": 2024,
+      "lines": {
+        "line_1": 80000,
+        "line_4": 19000,
+        "line_9": 61000,
+        "line_10": 0,
+        "line_11": 17000,
+        "line_12": 3460,
+        "line_15": 40540,
+        "line_16": 2074,
+        "spouse_vagi": 20500,
+        "line_17": 259,
+        "line_18": 1815
+      },
+      "arithmetic": [
+        "L1 = 50,000 taxpayer wages + 30,000 spouse wages = 80,000.",
+        "L4: both spouses are within January 2, 1939-January 1, 1960; combined AFAGI 80,000 exceeds 75,000 by 5,000; maximum 2 x 12,000 = 24,000; joint deduction 24,000 - 5,000 = 19,000, allocated 9,500 each.",
+        "L9 = 80,000 - 19,000 = 61,000.",
+        "L10 = 0; L11 = 17,000 (2024 Filing Status 2 standard deduction).",
+        "L12 = Section A 2 x $930 + Section B 2 x $800 = 1,860 + 1,600 = 3,460.",
+        "L15 = 61,000 - (0 + 17,000 + 3,460 + 0) = 40,540.",
+        "L16 = 720 + 5.75% x (40,540 - 17,000) = 720 + 1,353.55 = 2,073.55, rounded to 2,074.",
+        "Separate VAGI: taxpayer 50,000 - 9,500 = 40,500; spouse 30,000 - 9,500 = 20,500. Spouse VAGI box = 20,500.",
+        "STA: line 3 = (40,500 - 1,730) = 38,770 and (20,500 - 1,730) = 18,770; line 5 = 18,770, over 17,000 while line 4 40,540 is over 34,000, so skip to line 12 and enter $259.",
+        "L17 = 259; L18 = 2,074 - 259 = 1,815."
+      ],
+      "citations": [
+        "2024 Form 760 (f1a34462-760-2024.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2024 Instructions (c71985e5-2024-760-instructions.pdf), PDF p. 15 (printed p. 9), Line 4 and the married $75,000 joint AFAGI reduction rule.",
+        "2024 Instructions, PDF p. 16 (printed p. 10), Age 65 and Older Deduction Worksheet, lines 8-15 (both spouses claiming; divide line 14 by 2).",
+        "2024 Instructions, PDF p. 17 (printed p. 11), Lines 11-12; standard deduction table: Filing Status 2 Enter $17,000.",
+        "2024 Instructions, PDF p. 18 (printed p. 12), Spouse Tax Adjustment Worksheet, lines 1-12, including the over-$17,000/over-$34,000 $259 rule; separate-VAGI worksheet lines 14-19.",
+        "2024 Instructions, PDF p. 19 (printed p. 13), Line 17.",
+        "2024 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S6",
+      "year": 2025,
+      "lines": {
+        "line_1": 40000,
+        "line_4": 0,
+        "line_9": 40000,
+        "line_10": 0,
+        "line_11": 8750,
+        "line_12": 2790,
+        "line_15": 28460,
+        "line_16": 1379,
+        "spouse_vagi": 0,
+        "line_17": 0,
+        "line_18": 1379
+      },
+      "arithmetic": [
+        "L1 = federal AGI = W-2 wages = 40,000.",
+        "L4 = 0; born 1985, after January 1, 1961.",
+        "L9 = 40,000.",
+        "L10 = 0; L11 = 8,750 (2025 Filing Status 1 standard deduction, also used for federal head of household with the Virginia Filing Status 1/HOH oval).",
+        "L12 = Section A (You 1 + dependents 2 = 3) x $930 + Section B 0 = 2,790.",
+        "L15 = 40,000 - (0 + 8,750 + 2,790 + 0) = 28,460.",
+        "L16 = 720 + 5.75% x (28,460 - 17,000) = 720 + 658.95 = 1,378.95, rounded to 1,379.",
+        "Filing Status 1: spouse VAGI box = 0; L17 = 0; L18 = 1,379."
+      ],
+      "citations": [
+        "2025 Form 760 (bb271a15-760-2025.pdf), PDF p. 1, filing-status block ('Federal head of household? Filing Status 1 only') and lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2025 Instructions (175a71bb-2025-760-instructions.pdf), PDF p. 15 (printed p. 9), 'Fill in the Head of Household oval if your filing status is Single and you checked the Head of Household box on your federal return.'",
+        "2025 Instructions, PDF p. 15 (printed p. 9), Exemptions: dependents may be claimed and each Section A exemption is $930.",
+        "2025 Instructions, PDF p. 17 (printed p. 11), Line 11; standard deduction table: Filing Status 1 Enter $8,750.",
+        "2025 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S7",
+      "year": 2024,
+      "lines": {
+        "line_1": 120000,
+        "line_4": 0,
+        "line_9": 120000,
+        "line_10": 15000,
+        "line_11": 0,
+        "line_12": 930,
+        "line_15": 104070,
+        "line_16": 5727,
+        "spouse_vagi": 0,
+        "line_17": 0,
+        "line_18": 5727
+      },
+      "arithmetic": [
+        "L1 = federal AGI = W-2 wages = 120,000.",
+        "L4 = 0; born 1980, after January 1, 1960.",
+        "L9 = 120,000.",
+        "L10 = completed Virginia Schedule A line 19 = 15,000. Because the federal return itemized, Virginia itemized deductions are required; L11 standard deduction = 0.",
+        "L12 = Section A 1 x $930 + Section B 0 = 930.",
+        "L15 = 120,000 - (15,000 + 0 + 930 + 0) = 104,070.",
+        "L16 = 720 + 5.75% x (104,070 - 17,000) = 720 + 5,006.525 = 5,726.525, rounded to 5,727.",
+        "Filing Status 1: spouse VAGI = 0; L17 = 0; L18 = 5,727."
+      ],
+      "citations": [
+        "2024 Form 760 (f1a34462-760-2024.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2024 Instructions (c71985e5-2024-760-instructions.pdf), PDF p. 17 (printed p. 11), Line 10: 'You must claim itemized deductions on your Virginia return if you claimed itemized deductions on your federal return.'",
+        "2024 Instructions, PDF p. 17 (printed p. 11), Line 10 also says to enter the amount from Line 19 of Virginia Schedule A; Line 11 applies only if not claiming itemized deductions.",
+        "2024 Instructions, PDF p. 15 (printed p. 9), Exemptions: $930 per Section A exemption.",
+        "2024 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S8",
+      "year": 2024,
+      "lines": {
+        "line_1": 120000,
+        "line_4": 0,
+        "line_9": 120000,
+        "line_10": 7000,
+        "line_11": 0,
+        "line_12": 930,
+        "line_15": 112070,
+        "line_16": 6187,
+        "spouse_vagi": 0,
+        "line_17": 0,
+        "line_18": 6187
+      },
+      "arithmetic": [
+        "L1 = federal AGI = W-2 wages = 120,000.",
+        "L4 = 0; born 1980, after January 1, 1960.",
+        "L9 = 120,000.",
+        "L10 = completed Virginia Schedule A line 19 = 7,000. Federal itemizing requires Virginia itemizing; L11 standard deduction = 0 even though the standard deduction would be larger.",
+        "L12 = Section A 1 x $930 + Section B 0 = 930.",
+        "L15 = 120,000 - (7,000 + 0 + 930 + 0) = 112,070.",
+        "L16 = 720 + 5.75% x (112,070 - 17,000) = 720 + 5,466.525 = 6,186.525, rounded to 6,187.",
+        "Filing Status 1: spouse VAGI = 0; L17 = 0; L18 = 6,187."
+      ],
+      "citations": [
+        "2024 Form 760 (f1a34462-760-2024.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2024 Instructions (c71985e5-2024-760-instructions.pdf), PDF p. 17 (printed p. 11), Line 10: 'You must claim itemized deductions on your Virginia return if you claimed itemized deductions on your federal return.'",
+        "2024 Instructions, PDF p. 17 (printed p. 11), Line 10 enters Virginia Schedule A line 19; Line 11 is not used when itemizing.",
+        "2024 Instructions, PDF p. 15 (printed p. 9), Exemptions: $930 per Section A exemption.",
+        "2024 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "S9",
+      "year": 2025,
+      "lines": {
+        "line_1": 48001,
+        "line_4": 0,
+        "line_9": 48001,
+        "line_10": 0,
+        "line_11": 17500,
+        "line_12": 2790,
+        "line_15": 27711,
+        "line_16": 1336,
+        "spouse_vagi": 8000,
+        "line_17": 183,
+        "line_18": 1153
+      },
+      "arithmetic": [
+        "L1 = 40,001 taxpayer wages + 8,000 spouse wages = 48,001.",
+        "L4 = 0; both spouses born 1980, after January 1, 1961.",
+        "L9 = 48,001.",
+        "L10 = 0; L11 = 17,500 (2025 Filing Status 2 standard deduction).",
+        "L12 = Section A (You 1 + spouse 1 + dependent 1 = 3) x $930 + Section B 0 = 2,790.",
+        "L15 = 48,001 - (0 + 17,500 + 2,790 + 0) = 27,711.",
+        "L16 = 720 + 5.75% x (27,711 - 17,000) = 720 + 615.8825 = 1,335.8825, rounded to 1,336.",
+        "STA: You VAGI 40,001; spouse VAGI 8,000. Following the worksheet literally, line 2 personal exemption is 930 for each spouse (no 65/blind box); line 3 = 39,071 and 7,070; line 4 = 27,711; line 5 = 7,070; line 6 = 20,641; line 7 = 13,856 (27,711 / 2 rounded).",
+        "STA lines 8 and 9: tax(7,070) = 120 + 5% x 2,070 = 223.50 -> 224; tax(20,641) = 720 + 5.75% x 3,641 = 929.3575 -> 929; line 10 = 224 + 929 = 1,153.",
+        "L17 = 1,336 - 1,153 = 183; L18 = 1,336 - 183 = 1,153. Spouse VAGI box = 8,000."
+      ],
+      "citations": [
+        "2025 Form 760 (bb271a15-760-2025.pdf), PDF p. 1, lines 1, 4, 9-12 and 15; PDF p. 2, lines 16-18.",
+        "2025 Instructions (175a71bb-2025-760-instructions.pdf), PDF p. 15 (printed p. 9), Line 4 (born after January 1, 1961, no deduction) and Exemptions ($930 each for You, Spouse, Dependents).",
+        "2025 Instructions, PDF p. 17 (printed p. 11), Line 11; standard deduction table: Filing Status 2 Enter $17,500.",
+        "2025 Instructions, PDF p. 18 (printed p. 12), Spouse Tax Adjustment Worksheet, lines 1-12; line 2 is the separate 'personal exemption amounts' using $800 age/blind additions plus $930.",
+        "2025 Instructions, PDF p. 19 (printed p. 13), Line 17.",
+        "2025 Instructions, PDF p. 41 (printed p. 35), Tax Rate Schedule, row '$17,000 ... $ 720 + 5.75 % ... $17,000'."
+      ],
+      "alternates": [
+        {
+          "description": "If one reads STA worksheet line 2 as also requiring the dependent's $930 exemption to be allocated to the lower-income spouse, then spouse line 3 = 8,000 - 1,860 = 6,140; line 5 = 6,140; line 6 = 21,571; line 8 tax = 177; line 9 tax = 983; line 10 = 1,160; L17 = 176; L18 = 1,160.",
+          "lines": {
+            "line_17": 176,
+            "line_18": 1160
+          }
+        }
+      ],
+      "expressible": true
+    }
+  ],
+  "uncertainties": [
+    "S9: The Spouse Tax Adjustment Worksheet's line 2 instructs only 'Enter separate personal exemption amounts' with a $800 age/blind component plus $930; it does not state how the dependent's $930 Section A exemption is allocated between spouses (or whether it enters line 2 at all). The primary answer follows the worksheet literally (no dependent amount in line 2), giving L17 = 183. If the dependent exemption is allocated to the lower-income spouse, L17 = 176 (shown in alternates). The documents do not resolve this allocation."
+  ]
+}

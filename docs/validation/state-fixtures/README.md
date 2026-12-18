@@ -60,14 +60,12 @@ Their inputs and federal expectations are unchanged.
 | WV 2024–2025, 20 returns pinned, 2 unpinned | Independent derivation; blind Claude subagent, 2026-11-11, official sources only (b72.12 batch 2) | [WV 2024–2025](WV-2024-2025.md) |
 
 For the two VA joint cases, wages are attributed entirely to the primary filer,
-so the official Spouse Tax Adjustment is zero. The simplified graph's
-`L18_total_tax` is schedule tax less nonrefundable credits plus other taxes;
-its line numbers do not mirror official Form 760. With both inputs zero here,
-it corresponds to official lines 16 and 18 under that one-earner assumption.
-The graph does not implement a general Spouse Tax Adjustment (tenforty-b72.37,
-blocked on avr.1's spouse-wage input). VA permits either
-the table or schedule; these expectations use the rounded schedule. Remaining
-unrounded schedule residuals are rounding-only xew defects, not table-band gaps.
+so the official Spouse Tax Adjustment is zero; the fixtures state that with
+`state_facts.VA(spouse_virginia_adjusted_gross_income=0)`. The graph now uses
+official Form 760 line numbers and computes the Spouse Tax Adjustment from that
+fact (tenforty-b72.37); `state_total_tax` is line 18. VA permits either the
+table or schedule; these expectations use the rounded schedule, which the graph
+now computes in whole dollars (tenforty-b72.42).
 
 A whole-return answer obtained by subtracting deductions/exemptions and then
 looking up a table row is **not** an official worked example. The source supplies

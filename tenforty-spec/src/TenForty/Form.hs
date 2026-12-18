@@ -317,20 +317,48 @@ checkObligations form =
           ]
       UnavailableStatus _ ident message ->
         complain "Invalid status refusal" [hasContent ident, hasContent message]
-      ReportedConvention ident field value message ->
-        complain "Invalid reported convention" [hasContent ident, field `elem` contextFields, hasContent value, hasContent message]
+      ReportedConvention ident field value facts message ->
+        complain "Invalid reported convention" [hasContent ident, field `elem` contextFields, hasContent value, all (`elem` stateFields) facts, not (duplicate facts), hasContent message]
       NonnegativePublicAmount field ->
         complain "Invalid public nonnegative amount" [any (\f -> factKind f == StateFact field && factUnit f == "Dollars") facts]
       RequiredWhen field ident cs _ message ->
         complain
           "Invalid conditional fact requirement"
           [ field `elem` stateFields,
-            fmap Set.fromList (lookup ident conditionalCriteria) == Just (Set.fromList cs),
+            maybe False ((== Set.fromList cs) . Set.fromList) (lookup ident conditionalFactConcepts),
             not (duplicate cs),
             hasContent message
           ]
+      ReportedWhenLine ident _ lid _ message ->
+        complain "Invalid line-conditional assumption" [hasContent ident, hasContent message, Map.member lid (formLineMap form)]
+      RequiredWhenLine field ident statuses lid message ->
+        complain
+          "Invalid line-conditional fact requirement"
+          [ field `elem` stateFields,
+            hasContent ident,
+            ident `notElem` map fst conditionalFactConcepts,
+            not (null statuses),
+            Map.member lid (formLineMap form),
+            any (\f -> factKind f == StateFact field && all (`elem` map fst (factPolicies f)) statuses) facts,
+            hasContent message
+          ]
+      FactPresence field lid ->
+        complain
+          "Invalid fact presence declaration"
+          [ field `elem` stateFields,
+            any (\f -> factLine f == lid && factKind f == RawFact && factUnit f == "Bool") facts
+          ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
+    conditionalFactConcepts =
+      [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
+        ("state.age_65.subtractions", ["filer-age-65", "spouse-age-65"]),
+        ("state.dependents.count", ["dependent-count"]),
+        ("state.oh.rental_business_income", ["rental-income"]),
+        ("state.schedule_1_income.federal_amount", ["other-schedule-1-income"]),
+        ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"]),
+        ("ca.alternative_minimum_tax.incentive_stock_options", ["incentive-stock-option-gain"])
+      ]
     validBinding f = case factKind f of
       Bound c ->
         maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)
@@ -546,13 +574,3 @@ lineImports ln = case lineType ln of
   LineInput -> Set.empty
   LineComputed expr -> E.extractImports expr
   LineWorksheet _ ws -> foldMap (E.extractImports . wsStepExpr) ws
-
--- | The criteria a state fact may be conditionally required on, each with the
--- concepts whose nonzero value triggers it (mirrored in
--- tenforty.form_manifest._CONDITIONAL_FACT_CONCEPTS).
-conditionalCriteria :: [(Text, [Text])]
-conditionalCriteria =
-  [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
-    ("state.dependents.count", ["dependent-count"]),
-    ("ca.alternative_minimum_tax.incentive_stock_options", ["incentive-stock-option-gain"])
-  ]

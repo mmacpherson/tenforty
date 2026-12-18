@@ -131,6 +131,7 @@ _EFFECTIVE_RE = re.compile(r"you are paying an effective (\d+(\.\d+)?)% tax")
 _DEDUCTION_CHOICE_LINES = {"Itemizing.": 1, "Use standard deduction.": 0}
 _ITEMIZING_FIELD = "Itemizing"
 FEDERAL_ITEMIZES = "federal_itemizes"
+REPORTED_LINES = "reported_lines"
 """Key of evaluate_natural_input_form's internal itemizing flag (not a field)."""
 
 
@@ -1375,6 +1376,7 @@ def recorded_assumptions(
     itemizes: bool | None,
     inputs: Mapping[str, object],
     state_facts: Mapping[str, object],
+    reported_lines: Iterable[str] = (),
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1382,18 +1384,38 @@ def recorded_assumptions(
     nonzero and the engine's Form 1040 itemized. An engine that does not report
     its choice is a defect, not a reason to stay silent. ``inputs`` are the
     return's natural inputs, for conventions that apply only when an amount is
-    present.
+    present. ``reported_lines`` are the ids of the graph's line-conditional
+    assumptions whose line was 1 for this return.
     """
-    records = list(_facts.recorded_assumptions(row, state_facts, inputs))
+    records = list(
+        _facts.recorded_assumptions(row, state_facts, inputs, tuple(reported_lines))
+    )
     pa_joint_classes = _facts.pa_joint_class_assumption(row, inputs)
     if pa_joint_classes is not None:
         records.append(pa_joint_classes)
+    records.extend(_facts.pa_line_assumptions(row, inputs, state_facts))
     nj_age_65 = _facts.nj_age_65_assumption(row, inputs)
     if nj_age_65 is not None:
         records.append(nj_age_65)
+    nj_property_tax = _facts.nj_property_tax_assumption(row, state_facts)
+    if nj_property_tax is not None:
+        records.append(nj_property_tax)
+    records.extend(_facts.nj_line_assumptions(row, inputs, state_facts))
+    ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
+    if ny_414h is not None:
+        records.append(ny_414h)
+    records.extend(_facts.ma_line_assumptions(row, inputs, state_facts))
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)
+    oh_business = _facts.oh_business_income_assumption(row, state_facts, inputs)
+    if oh_business is not None:
+        records.append(oh_business)
+    exempt_interest = _facts.state_tax_exempt_interest_assumption(
+        row, state_facts, inputs
+    )
+    if exempt_interest is not None:
+        records.append(exempt_interest)
     if legacy_itemized != 0:
         if itemizes is None:
             raise RuntimeError(
@@ -1434,12 +1456,14 @@ def _evaluate_with_engine(
                 tax_input.model_dump(exclude={"year", "state"}),
             )
             itemizes = values.pop(FEDERAL_ITEMIZES, None)
+            reported_lines: tuple[str, ...] = ()
             result = InterpretedTaxReturn(**values)
         else:
             from .backends.graph import GraphBackend
 
             result = GraphBackend().evaluate(tax_input, allow_unvalidated=True)
             itemizes = result._federal_itemizes
+            reported_lines = result._reported_lines
         return result.model_copy(
             update={
                 "assumptions": recorded_assumptions(
@@ -1449,6 +1473,7 @@ def _evaluate_with_engine(
                     itemizes,
                     tax_input.model_dump(),
                     tax_input._state_facts,
+                    reported_lines,
                 )
             }
         )
@@ -1994,6 +2019,7 @@ def evaluate_returns(
                                 output[FEDERAL_ITEMIZES],
                                 params,
                                 facts,
+                                output.get(REPORTED_LINES, ()),
                             )
                         ]
                     }
@@ -2233,7 +2259,10 @@ def _graph_batch_outputs(
             allow_unvalidated=True,
         )
         return [
-            {field: batch[field][i] for field in (*_OUTPUT_COLUMNS, FEDERAL_ITEMIZES)}
+            {
+                field: batch[field][i]
+                for field in (*_OUTPUT_COLUMNS, FEDERAL_ITEMIZES, REPORTED_LINES)
+            }
             for i in range(len(rows))
         ]
     except (UnsupportedReturnError, BackendUnavailableError):

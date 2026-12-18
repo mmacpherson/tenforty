@@ -51,7 +51,7 @@ OTS_REFUSED_RETURNS: dict[tuple[OTSState, int], str] = {
         "OTS Michigan applies no personal exemption: tenforty's MI_1040 map "
         "passes no exemption count, so MI-1040 line 9a ($5,600 per exemption "
         "in 2024, $5,800 in 2025, for the filer, the spouse and each dependent) "
-        "is zero for every return (tenforty-s48h.45, tenforty-r91.10)"
+        "is zero for every return (tenforty-r91.10)"
     )
     for year in (2024, 2025)
 }
@@ -124,12 +124,15 @@ def ots_serves(year: int, state: OTSState | None) -> bool:
 
 
 def _refuse_ots_return(year: int, state: OTSState) -> UnsupportedReturnError:
-    graph = (
-        " The graph backend is not yet validated for it either; backend='graph' "
-        "with allow_unvalidated=True computes it there."
-        if graph_covers(year, state) and not graph_state_in_scope(state, year)
-        else ""
-    )
+    if not graph_covers(year, state):
+        graph = ""
+    elif graph_state_in_scope(state, year):
+        graph = " Use backend='graph' or backend='auto' for it."
+    else:
+        graph = (
+            " The graph backend is not yet validated for it either; "
+            "backend='graph' with allow_unvalidated=True computes it there."
+        )
     return UnsupportedReturnError(
         f"OTS refuses the {state.value} {year} return: "
         f"{OTS_REFUSED_RETURNS[(state, year)]}.{graph}"

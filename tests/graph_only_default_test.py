@@ -71,7 +71,6 @@ def _request(entry, args):
         (2023, None),
         (2025, out_of_scope_ots_state(2025)[0]),
         (2025, "CO"),
-        (2025, "MI"),
     ],
 )
 def test_graph_only_default_refusal_matches_auto(
