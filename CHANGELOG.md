@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+### Changed (Ohio: no surprises)
+
+- Ohio 2024–2025 graph returns read `schedule_1_income` and
+  `tax_exempt_interest` with the shared facts
+  `state_facts.OH(taxable_other_income=...)` and `taxable_exempt_interest=...`,
+  each required when its federal amount is nonzero (0 allowed). Ohio deducts
+  state and local tax refunds, Social Security and railroad benefits
+  (Schedule of Adjustments lines 15 to 17) and adds interest on other states'
+  bonds (line 1). Such returns used to keep all of `schedule_1_income` and add
+  no bond interest, silently.
+- `state_total_tax` for Ohio now subtracts the Ohio earned income credit,
+  30% of the federal credit (Schedule of Credits line 13), and the retirement
+  income credit from the new optional `state_facts.OH(retirement_income=...)`
+  (line 2, Table 2, up to $200). An undetermined federal credit counts as 0
+  and is reported as
+  `oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined`;
+  derivatives and solves of Ohio tax now need `eitc_eligible`, as for
+  Virginia.
+- Ohio returns report `oh.schedule_of_adjustments.us_obligation_interest_taxed`
+  and `oh.schedule_of_credits.retirement_income_credit.not_claimed` where they
+  can change the tax. OTS Ohio returns report what OTS leaves out
+  (`oh.ots.*`: the Schedule 1 deductions, business income deduction, joint
+  filing, senior citizen and earned income credits).
+- docs/states/OH.md says what `state_total_tax` leaves out: school district
+  (SD 100) and city income taxes, which are separate returns.
+
 ### Added (California income adjustments)
 
 - `state_facts.CA(income_subtractions=..., income_additions=...)` takes the rest

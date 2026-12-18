@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "9329ebb011eeba632babeed174e26db0d0a15d71a0e1d25f42caaa946b695f3f",
+    "manifest_sha256": "80d3fffc545f6659a443e855b60d6c98dff560acb440f96e29350f387bd2e543",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -1519,6 +1519,98 @@ DECLARATIONS_BY_YEAR = {
         "form": "oh_it1040",
         "state_facts": [
           {
+            "description": "The part of tax_exempt_interest that Ohio taxes: interest and dividends on obligations of states other than Ohio and their political subdivisions (Schedule of Adjustments line 1), nonnegative, at most tax_exempt_interest; 0 is allowed. Interest on Ohio public obligations stays exempt. Added on IT 1040 line 2a. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which states issued the bonds.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "oh_it1040_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Ohio taxes (interest on other states' obligations, Schedule of Adjustments line 1), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(A); Ohio Schedule of Adjustments and IT 1040 booklet, 2024 and 2025: additions line 1, deductions lines 15 to 17",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that is in Ohio adjusted gross income, nonnegative, at most a positive schedule_1_income; 0 is allowed. Ohio starts from federal AGI and deducts on the Schedule of Adjustments, among others, taxable state and local income tax refunds (line 15), taxable Social Security and certain railroad benefits (lines 16 and 17) and uniformed services retirement income; the rest of a positive schedule_1_income is deducted on IT 1040 line 2b. Unemployment compensation, gambling and lottery winnings, and pensions or K-1 business income carried in schedule_1_income stay in Ohio AGI and belong in this amount. A negative schedule_1_income stays in Ohio AGI, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "oh_it1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part in Ohio adjusted gross income: Ohio deducts state and local income tax refunds, Social Security and certain railroad benefits (Schedule of Adjustments lines 15 to 17), which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(A); Ohio Schedule of Adjustments and IT 1040 booklet, 2024 and 2025: additions line 1, deductions lines 15 to 17",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
             "description": "Ohio business income other than Schedule C that is included in federal AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to the Schedule C amount (self_employment_income) on line 10. Rental income belongs here only when renting is a trade or business (2025 IT 1040 booklet p. 11: a managed rental qualifies, a two-week home rental does not); so do K-1 or other business income carried in schedule_1_income and business capital gains. Required, explicit 0 allowed, with nonzero rental_income; otherwise 0 when absent.",
             "field": "other_business_income",
             "kind": "state",
@@ -1556,6 +1648,42 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet pp. 11-12, 26-27, 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Retirement income included in Ohio adjusted gross income, for the retirement income credit (Schedule of Credits line 2, Table 2): benefits, annuities or distributions from a pension, profit-sharing or retirement plan, such as a traditional IRA or 401(k), received on account of retirement; on a joint return, both spouses' together; nonnegative; 0 is allowed. Amounts deducted on the Schedule of Adjustments, such as Social Security and uniformed services retirement income, do not count. The income itself must already be in federal AGI through another input. The credit is $25 to $200 per return when MAGI less exemptions is under $100,000. Give 0 if a lump sum retirement credit was ever taken. Absent means none: a return with a filer or spouse 65 or older reports oh.schedule_of_credits.retirement_income_credit.not_claimed where the credit could lower the tax.",
+            "field": "retirement_income",
+            "kind": "state",
+            "node": "oh_it1040_RetirementIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "R.C. 5747.055(B) and 5747.71; Ohio Schedule of Credits lines 2 and 13, IT 1040 booklet 2024 pp. 28-30 and 44, 2025 pp. 28-30 and 44",
             "surfaces": [
               "Python",
               "Raw"
@@ -2051,7 +2179,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "d94970edb0abceff6b2400ac985af27a17be72e1ec54ac507c246c2defacd4b2",
+    "manifest_sha256": "8aa0e5dc4148a081a79d13a083bb27467df63bf7e09211c91129382418f7cb75",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3562,6 +3690,98 @@ DECLARATIONS_BY_YEAR = {
         "form": "oh_it1040",
         "state_facts": [
           {
+            "description": "The part of tax_exempt_interest that Ohio taxes: interest and dividends on obligations of states other than Ohio and their political subdivisions (Schedule of Adjustments line 1), nonnegative, at most tax_exempt_interest; 0 is allowed. Interest on Ohio public obligations stays exempt. Added on IT 1040 line 2a. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which states issued the bonds.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "oh_it1040_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Ohio taxes (interest on other states' obligations, Schedule of Adjustments line 1), which the federal amount does not identify.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(A); Ohio Schedule of Adjustments and IT 1040 booklet, 2024 and 2025: additions line 1, deductions lines 15 to 17",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that is in Ohio adjusted gross income, nonnegative, at most a positive schedule_1_income; 0 is allowed. Ohio starts from federal AGI and deducts on the Schedule of Adjustments, among others, taxable state and local income tax refunds (line 15), taxable Social Security and certain railroad benefits (lines 16 and 17) and uniformed services retirement income; the rest of a positive schedule_1_income is deducted on IT 1040 line 2b. Unemployment compensation, gambling and lottery winnings, and pensions or K-1 business income carried in schedule_1_income stay in Ohio AGI and belong in this amount. A negative schedule_1_income stays in Ohio AGI, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "oh_it1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part in Ohio adjusted gross income: Ohio deducts state and local income tax refunds, Social Security and certain railroad benefits (Schedule of Adjustments lines 15 to 17), which the federal aggregate does not identify.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "R.C. 5747.01(A); Ohio Schedule of Adjustments and IT 1040 booklet, 2024 and 2025: additions line 1, deductions lines 15 to 17",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
             "description": "Ohio business income other than Schedule C that is included in federal AGI: Schedule of Business Income lines 1 and 3 to 9, signed. It adds to the Schedule C amount (self_employment_income) on line 10. Rental income belongs here only when renting is a trade or business (2025 IT 1040 booklet p. 11: a managed rental qualifies, a two-week home rental does not); so do K-1 or other business income carried in schedule_1_income and business capital gains. Required, explicit 0 allowed, with nonzero rental_income; otherwise 0 when absent.",
             "field": "other_business_income",
             "kind": "state",
@@ -3599,6 +3819,42 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "R.C. 5747.01(B); Ohio Schedule of Business Income and IT 1040 booklet pp. 11-12, 26-27, 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Retirement income included in Ohio adjusted gross income, for the retirement income credit (Schedule of Credits line 2, Table 2): benefits, annuities or distributions from a pension, profit-sharing or retirement plan, such as a traditional IRA or 401(k), received on account of retirement; on a joint return, both spouses' together; nonnegative; 0 is allowed. Amounts deducted on the Schedule of Adjustments, such as Social Security and uniformed services retirement income, do not count. The income itself must already be in federal AGI through another input. The credit is $25 to $200 per return when MAGI less exemptions is under $100,000. Give 0 if a lump sum retirement credit was ever taken. Absent means none: a return with a filer or spouse 65 or older reports oh.schedule_of_credits.retirement_income_credit.not_claimed where the credit could lower the tax.",
+            "field": "retirement_income",
+            "kind": "state",
+            "node": "oh_it1040_RetirementIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "R.C. 5747.055(B) and 5747.71; Ohio Schedule of Credits lines 2 and 13, IT 1040 booklet 2024 pp. 28-30 and 44, 2025 pp. 28-30 and 44",
             "surfaces": [
               "Python",
               "Raw"
