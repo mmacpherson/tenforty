@@ -654,7 +654,10 @@ class TaxReturnInput(BaseModel):
             "Form 140 line 15. The CA graph reads it with "
             "state_facts.CA.taxable_exempt_interest, also required when this "
             "is nonzero, and adds that part on Schedule CA (540) line 2, column "
-            "C. No other "
+            "C. The IN graph reads it with state_facts.IN.taxable_exempt_interest, "
+            "also required when this is nonzero: that part (other states' "
+            "obligations acquired after 2011) is added back on Schedule 1 line "
+            "3. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -738,7 +741,11 @@ class TaxReturnInput(BaseModel):
             "state_facts.CA.taxable_other_income, the part California taxes, "
             "when this is nonzero, and subtracts the rest on Schedule CA (540) "
             "(state tax refunds, unemployment, California lottery winnings and "
-            "Social Security are not California income)."
+            "Social Security are not California income). The IN graph requires "
+            "state_facts.IN.taxable_other_income, the part Indiana taxes, when "
+            "this is nonzero, and deducts the rest on Schedule 2 (state tax "
+            "refunds, Social Security and railroad retirement benefits, and the "
+            "nontaxable part of unemployment compensation)."
         ),
     )
     itemized_deductions: float = Field(

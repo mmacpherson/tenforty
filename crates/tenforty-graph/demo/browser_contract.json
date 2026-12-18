@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "17c88c4e8cc71c5bfe16a0d5d624697b56e87630909ee45682e052a80bf5070c",
-        "manifest_sha256": "9329ebb011eeba632babeed174e26db0d0a15d71a0e1d25f42caaa946b695f3f"
+        "sha256": "24f07c27e2690af06859f8829a54ca777e31f8dedc1f4b23256b928ace61973b",
+        "manifest_sha256": "95c939cc2fe73b1989a6d731f4af0b8766d19db158b1d7b80f82757eff411f14"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "fef24e70a277d50f5828ca5f579b6c9415b5388d41bbbe8ce0426844e6a7829c",
-        "manifest_sha256": "d94970edb0abceff6b2400ac985af27a17be72e1ec54ac507c246c2defacd4b2"
+        "sha256": "66912ad298d65b2b83a56f7a5f74057e63c863496b32020bc4a3e9683ed14c3d",
+        "manifest_sha256": "414a480bcca016f1333626f83941b7eaade55ce7ac864535cf839a97ed5ea911"
       }
     }
   },
@@ -1015,12 +1015,12 @@
         "2024": {
           "state_adjusted_gross_income": "in_it40_L7_in_agi",
           "state_taxable_income": "in_it40_L7_in_agi",
-          "state_total_tax": "in_it40_L8_in_state_tax"
+          "state_total_tax": "in_it40_L10_in_total_tax"
         },
         "2025": {
           "state_adjusted_gross_income": "in_it40_L7_in_agi",
           "state_taxable_income": "in_it40_L7_in_agi",
-          "state_total_tax": "in_it40_L8_in_state_tax"
+          "state_total_tax": "in_it40_L10_in_total_tax"
         }
       },
       "unsupported_inputs": {
@@ -1033,6 +1033,18 @@
       },
       "required_facts": {
         "2024": [
+          {
+            "field": "state_facts.IN.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Indiana taxes: interest on other states' and their localities' obligations acquired after 2011 is added back (Schedule 1 line 3), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Indiana taxes: state tax refunds, taxable Social Security and railroad retirement benefits, and part of unemployment compensation are deducted (Schedule 2 lines 3, 5, 6 and 10), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.IN.additional_exemption_children",
             "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
@@ -1047,6 +1059,18 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.IN.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Indiana taxes: interest on other states' and their localities' obligations acquired after 2011 is added back (Schedule 1 line 3), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Indiana taxes: state tax refunds, taxable Social Security and railroad retirement benefits, and part of unemployment compensation are deducted (Schedule 2 lines 3, 5, 6 and 10), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.IN.additional_exemption_children",
             "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
