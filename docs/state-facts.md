@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [California](states/CA.md), [Michigan](states/MI.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Michigan](states/MI.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -42,7 +42,7 @@ language: [Arizona](states/AZ.md), [California](states/CA.md), [Michigan](states
 
 Each state with graph facts has a page saying what its results mean, which
 facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md).
+[Illinois](states/IL.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
@@ -61,6 +61,10 @@ gives `()`.
 | `CA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Schedule CA (540) Part II line 29; **required when federal itemized expenses are present**, under either federal election; see below | Not taken |
 | `CA` | `income_subtractions`, `income_additions` | All statuses, 2024–2025 | Optional, signed; Schedule CA (540) Part I line 27 column B and column C less what tenforty enters from `taxable_exempt_interest`, `taxable_other_income` and `state_wages`; a negative total moves to the other line (see below) | Not taken |
 | `CA` | `alternative_minimum_tax` | All statuses, 2024–2025 | Form 540 line 61, Schedule P (540) line 26; **required when `incentive_stock_option_gains` is nonzero**; absent on a California itemizer, reported as `ca.schedule_p.alternative_minimum_tax_not_computed` | Not taken |
+| `IL` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part Illinois taxes, usually all of it: line 2 adds back all federally tax-exempt interest, Illinois bonds included, and Schedule M lines 34-35 subtract only the listed exempt obligations; 0 allowed; at most `tax_exempt_interest` | No IL program |
+| `IL` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Illinois-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (taxable Social Security, qualified retirement income, state income tax refunds) is subtracted on IL-1040 lines 5-7 | No IL program |
+| `IL` | `other_subtractions` | All statuses, 2024–2025 | Optional; IL-1040 line 7 **less** what tenforty subtracts itself from the two facts above; supplying it ends `il.schedule_m.line_22.us_obligation_interest_taxed`; an overlap is reported as `il.schedule_m.line_42.net_of_entered_amounts` | No IL program |
+| `IL` | `property_tax_paid`, `k12_education_expenses` | All statuses, 2024–2025 | Optional; Schedule ICR lines 4a less 4e and 7a: 5% of property tax, and 25% of K-12 expenses over $250 up to $750, nonrefundable, none above the federal AGI limit; absent, reported where the credit could apply | No IL program |
 | `MA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, 5.0% interest income on Schedule B; at most `tax_exempt_interest` | Not taken |
 | `MA` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Massachusetts-taxable part, 0 allowed, on Form 1 line 9; at most a positive `schedule_1_income` | Not taken; `schedule_1_income` is ignored |
 | `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |
