@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "17c88c4e8cc71c5bfe16a0d5d624697b56e87630909ee45682e052a80bf5070c",
-        "manifest_sha256": "9329ebb011eeba632babeed174e26db0d0a15d71a0e1d25f42caaa946b695f3f"
+        "sha256": "63e983017f392db17b6e9fcd8de974fff46abeecefaf06075e90de0ac6709496",
+        "manifest_sha256": "26f996c6a155ad0b331243d71405e52f33e498720e018776b61f77e780c80ce8"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "fef24e70a277d50f5828ca5f579b6c9415b5388d41bbbe8ce0426844e6a7829c",
-        "manifest_sha256": "d94970edb0abceff6b2400ac985af27a17be72e1ec54ac507c246c2defacd4b2"
+        "sha256": "616fae962a2766fd4b3ecec684e6cafee2dbf092beaeee1165beff625196855f",
+        "manifest_sha256": "0854a01f5b0ef6cbbe5f9bf380e24e9d1ac9a8b0dec8af6fc0db6e259e86fa98"
       }
     }
   },
@@ -1399,18 +1399,42 @@
       "required_facts": {
         "2024": [
           {
-            "field": "state_facts.MI.subtractions",
-            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "field": "state_facts.MI.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Michigan taxes (interest from other states' bonds, Schedule 1 line 1), which the federal amount does not identify. Michigan bonds stay exempt.",
             "unless_standard": false,
             "inputs": []
-          }
-        ],
-        "2025": [
+          },
           {
             "field": "state_facts.MI.subtractions",
             "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
             "unless_standard": false,
             "inputs": []
+          },
+          {
+            "field": "state_facts.MI.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Michigan taxes: Schedule 1 subtracts taxable Social Security (line 14), Michigan income tax refunds (line 16) and qualifying retirement benefits (lines 11 and 27), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MI.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Michigan taxes (interest from other states' bonds, Schedule 1 line 1), which the federal amount does not identify. Michigan bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.MI.subtractions",
+            "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.MI.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Michigan taxes: Schedule 1 subtracts taxable Social Security (line 14), Michigan income tax refunds (line 16) and qualifying retirement benefits (lines 11 and 27), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
           }
         ]
       },
