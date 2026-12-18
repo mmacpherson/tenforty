@@ -48,6 +48,7 @@ from tenforty.models import (
     OTSState,
     SubordinateFormConfig,
 )
+from tenforty.state_facts import IN
 
 OTS_FORM_IDS = {
     "schedule_se": "US_1040_Sched_SE",
@@ -437,12 +438,15 @@ def test_ots_refuses_a_state_it_does_not_map(state):
         )
 
 
-def _graph_both_paths(**kw):
-    single = evaluate_return(backend="graph", **kw, allow_unvalidated=True)
+def _graph_both_paths(state_facts=None, **kw):
+    single = evaluate_return(
+        backend="graph", **kw, state_facts=state_facts, allow_unvalidated=True
+    )
     batch = evaluate_returns(
         backend="graph",
         mode="zip",
         **{k: [v] for k, v in kw.items()},
+        state_facts=state_facts,
         allow_unvalidated=True,
     )
     for field in STATE_RESULT_FIELDS:
@@ -461,7 +465,12 @@ def test_indiana_taxes_its_adjusted_gross_income():
     the dollar (IT-40 booklet, "Rounding Required").
     """
     result = _graph_both_paths(
-        year=2024, state="IN", filing_status="Single", w2_income=100_000
+        year=2024,
+        state="IN",
+        filing_status="Single",
+        w2_income=100_000,
+        # county_code is required; 0 (no county tax) leaves line 8 alone.
+        state_facts=IN(county_code=0),
     )
     assert result.state_adjusted_gross_income > 0
     assert result.state_taxable_income == result.state_adjusted_gross_income

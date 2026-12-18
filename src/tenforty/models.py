@@ -660,7 +660,10 @@ class TaxReturnInput(BaseModel):
             "graph adds all of it on IL-1040 line 2, Illinois bonds included, and "
             "requires state_facts.IL.taxable_exempt_interest when this is "
             "nonzero: the rest (Schedule M lines 34-35, listed exempt "
-            "obligations) is subtracted. No other "
+            "obligations) is subtracted. The IN "
+            "graph reads it with state_facts.IN.taxable_exempt_interest, also "
+            "required when this is nonzero: that part (other states' obligations "
+            "acquired after 2011) is added back on Schedule 1 line 3. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -751,7 +754,12 @@ class TaxReturnInput(BaseModel):
             "IL graph requires state_facts.IL.taxable_other_income, the part "
             "Illinois taxes, when this is nonzero, and subtracts the rest on "
             "IL-1040 lines 5 to 7 (Social Security and qualified retirement "
-            "income, state income tax refunds)."
+            "income, state income tax refunds). The "
+            "IN graph requires state_facts.IN.taxable_other_income, the part "
+            "Indiana taxes, when this is nonzero, and deducts the rest on "
+            "Schedule 2 (state tax refunds, Social Security and railroad "
+            "retirement benefits, and the nontaxable part of unemployment "
+            "compensation)."
         ),
     )
     itemized_deductions: float = Field(

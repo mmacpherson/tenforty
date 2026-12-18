@@ -209,3 +209,37 @@ def test_arizona_taxable_exempt_interest_fact_suppresses_the_record(year):
         backend="graph",
     )
     assert RECORD not in _ids(result)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_indiana_taxable_exempt_interest_fact_suppresses_the_record(year):
+    """Indiana adds back other states' post-2011 bond interest (Schedule 1 line 3)."""
+    assert state_facts.TAX_EXEMPT_ADDITION_FACTS["IN"] == "taxable_exempt_interest"
+    row = state_facts.FactRow(year, "IN", "Single", "graph")
+    for supplied, reported in (
+        ({}, True),
+        ({"taxable_exempt_interest": 0}, False),
+        ({"taxable_exempt_interest": 800}, False),
+    ):
+        record = state_facts.state_tax_exempt_interest_assumption(
+            row, supplied, {"tax_exempt_interest": 5_000.0}
+        )
+        assert (record is not None) == reported
+    facts = state_facts.IN(county_code=0, rent_paid=0)
+    without = tenforty.evaluate_return(
+        year=year, state="IN", w2_income=60_000, backend="graph", state_facts=facts
+    )
+    result = tenforty.evaluate_return(
+        year=year,
+        state="IN",
+        w2_income=60_000,
+        tax_exempt_interest=5_000,
+        state_facts=state_facts.IN(
+            county_code=0, rent_paid=0, taxable_exempt_interest=800
+        ),
+        backend="graph",
+    )
+    assert RECORD not in _ids(result)
+    assert (
+        result.state_adjusted_gross_income - without.state_adjusted_gross_income == 800
+    )

@@ -106,6 +106,7 @@ executable tenforty-compile
     IL1040_2024
     IL1040_2025
     IllinoisIL1040
+    IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
     KSFormK40_2024
@@ -415,6 +416,7 @@ test-suite tenforty-spec-test
     IL1040_2024
     IL1040_2025
     IllinoisIL1040
+    IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
     KSFormK40_2024

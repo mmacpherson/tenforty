@@ -14,6 +14,8 @@ from tenforty import (
 )
 from tenforty.mappings import STATE_GRAPH_CONFIGS
 
+from .fixtures.required_facts import credit_neutral_facts
+
 GRAPH_STATES = sorted(state.value for state in STATE_GRAPH_CONFIGS if state.value)
 ROUNDED_LINE_STATES = ("IL", "MS", "OR")
 
@@ -26,6 +28,7 @@ def _total_tax_at_wages(state: str, wages: float) -> float:
         w2_income=wages,
         backend="graph",
         eitc_eligible=False,
+        state_facts=credit_neutral_facts(state, "Single"),
         allow_unvalidated=True,
     ).total_tax
 
@@ -184,6 +187,7 @@ def test_total_marginal_decomposes_into_federal_plus_state(state):
         "filing_status": "Single",
         "w2_income": 100_000.0,
         "eitc_eligible": False,
+        "state_facts": credit_neutral_facts(state, "Single"),
     }
 
     total = marginal_rate(**kwargs, allow_unvalidated=True)
@@ -220,6 +224,7 @@ def test_solver_targets_the_public_total_in_every_state(state):
         state=state,
         filing_status="Single",
         eitc_eligible=False,
+        state_facts=credit_neutral_facts(state, "Single"),
         allow_unvalidated=True,
     )
 
