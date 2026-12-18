@@ -410,9 +410,23 @@ def test_nc_raw_child_count_rejects_non_counts(year, value):
 @pytest.mark.parametrize("election", ["Auto", "Standard", "Itemized"])
 def test_maine_discloses_federal_only_auto_election(year, election):
     """Only automatic elections report the federal-only choice."""
-    result = _return("ME", year, standard_or_itemized=election)
+    result = _return(
+        "ME",
+        year,
+        standard_or_itemized=election,
+        federal_itemized=FederalItemized(regular_tax=20_000, amt=20_000),
+        state_facts=state_facts.ME(itemized_deductions=18_000),
+    )
     ids = {record.id for record in result.assumptions}
     assert ("me.itemized_deductions.federal_optimum" in ids) == (election == "Auto")
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_auto_election_is_silent_without_itemized_amounts(year):
+    """With nothing itemized, Auto takes the standard deduction on both returns."""
+    result = _return("ME", year, standard_or_itemized="Auto")
+    ids = {record.id for record in result.assumptions}
+    assert "me.itemized_deductions.federal_optimum" not in ids
 
 
 def test_maryland_local_tax_keeps_2024_outside_validated_scope():
@@ -435,6 +449,8 @@ def test_maine_auto_disclosure_survives_batch_evaluation(mode):
         state="ME",
         w2_income=100_000,
         standard_or_itemized=["Auto", "Standard"],
+        federal_itemized=FederalItemized(regular_tax=20_000, amt=20_000),
+        state_facts=state_facts.ME(itemized_deductions=18_000),
         backend="graph",
         mode=mode,
     )
