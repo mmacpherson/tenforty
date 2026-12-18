@@ -1,5 +1,34 @@
 ## [Unreleased]
 
+### Changed (North Carolina 2023: dependents on OTS are now refused)
+
+- North Carolina 2023 returns (OTS, the default for 2023) and any
+  `backend="ots"` North Carolina return now raise `UnsupportedInputError` when
+  a dependent is a child-tax-credit child (`num_ctc_dependents`, or
+  `num_dependents` when that is unset). Before, the OTS map never passed D-400
+  line 10a, so the child deduction (up to $3,000 per child) was silently
+  dropped and North Carolina tax was overstated, by up to $142.50 per child for
+  2023. Pass `num_ctc_dependents=0` if no dependent is a qualifying child;
+  2024 and 2025 returns on `auto` or `graph` compute the deduction
+  (tenforty-r91.12).
+
+### Changed (North Carolina on the graph)
+
+- North Carolina 2024–2025 graph returns read `tax_exempt_interest` and
+  `schedule_1_income` with `state_facts.NC(taxable_exempt_interest=...)` and
+  `taxable_other_income=...`, each required when its federal amount is
+  nonzero (0 allowed). Schedule S line 1 adds other states' bond interest;
+  lines 17 and 19 deduct state and local income tax refunds and taxable
+  Social Security and railroad retirement benefits. Before, all of
+  `schedule_1_income` was taxed and tax-exempt interest was left out.
+- North Carolina returns on both engines report
+  `nc.schedule_s.line_18.us_obligation_interest_taxed` when the return has
+  interest or dividends, and OTS returns report
+  `nc.schedule_s.part_b.ots_other_income_taxed` when `schedule_1_income` is
+  nonzero. The `itemized_deductions` refusal now says what North Carolina
+  Schedule A includes and that 0 means the standard deduction.
+  docs/states/NC.md lists every North Carolina fact, assumption and gap.
+
 ### Changed (Ohio: no surprises)
 
 - Ohio 2024–2025 graph returns read `schedule_1_income` and

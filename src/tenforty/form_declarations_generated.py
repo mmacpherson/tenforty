@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "80d3fffc545f6659a443e855b60d6c98dff560acb440f96e29350f387bd2e543",
+    "manifest_sha256": "92699f084f79ad8c05f967e9968839b7bee5d0a4a3c01219d3e841da1139bb8c",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -1017,7 +1017,99 @@ DECLARATIONS_BY_YEAR = {
         "form": "nc_d400",
         "state_facts": [
           {
-            "description": "Prepared D-400 line 11 itemized deductions",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that North Carolina taxes: interest from notes, bonds and other obligations of states and their political subdivisions other than North Carolina, including exempt-interest dividends from mutual funds to the extent they do not come from North Carolina obligations (D-400 Schedule S line 1). Interest from North Carolina obligations stays exempt. Added on D-400 line 7. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "nc_d400_SchSL1Prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part North Carolina taxes (interest on other states' obligations, D-400 Schedule S line 1), which the federal amount does not identify. 0 is valid when all of it is from North Carolina obligations.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ncdor.gov/2024-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that North Carolina taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. North Carolina starts from federal adjusted gross income and deducts on D-400 Schedule S Part B: state or local income tax refunds included federally (line 17), taxable Social Security and Tier 1 or Tier 2 railroad retirement benefits, including railroad unemployment and sickness benefits (line 19), and the other Part B items when they are inside schedule_1_income, such as Bailey retirement benefits (line 20) or uniformed services retirement pay (line 21). Unemployment compensation, gambling winnings and other income stay taxed. The rest of a positive schedule_1_income is deducted on D-400 line 9. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "nc_d400_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part North Carolina taxes: state and local income tax refunds (D-400 Schedule S line 17) and taxable Social Security and railroad retirement benefits (line 19) are deducted, which the federal aggregate does not identify. 0 is valid when none of it is taxed.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ncdor.gov/2024-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "North Carolina itemized deductions, D-400 Schedule A line 10: qualified home mortgage interest plus real estate property taxes (property taxes at most $10,000, $5,000 married filing separately; the two together at most $20,000), charitable contributions allowed federally, medical and dental expenses over 7.5% of federal AGI, and claim-of-right repayments. They are not the federal amount: state and local income or sales taxes are not deductible. D-400 line 11 takes the larger of this and the N.C. standard deduction, whether or not the federal return itemizes. Required whenever the return has federal itemized expenses; 0 is allowed and means the standard deduction.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "nc_d400_L10_itemized",
@@ -1051,7 +1143,7 @@ DECLARATIONS_BY_YEAR = {
                   "federal-itemized",
                   "state-and-local-taxes"
                 ],
-                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "description": "Nonzero federal itemized expenses require the North Carolina itemized deductions from D-400 Schedule A line 10, which differ from the federal amount (no state income or sales tax; mortgage interest and property taxes together at most $20,000). Line 11 takes the larger of it and the N.C. standard deduction; 0 is valid and means the standard deduction.",
                 "id": "state.itemized_deductions.federal_expenses",
                 "unless_standard": false
               }
@@ -2179,7 +2271,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "8aa0e5dc4148a081a79d13a083bb27467df63bf7e09211c91129382418f7cb75",
+    "manifest_sha256": "31089256d7caf5f14fcfb431a1c890d20b8c3eb7ac909bb953bf32cac2af250c",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3188,7 +3280,99 @@ DECLARATIONS_BY_YEAR = {
         "form": "nc_d400",
         "state_facts": [
           {
-            "description": "Prepared D-400 line 11 itemized deductions",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that North Carolina taxes: interest from notes, bonds and other obligations of states and their political subdivisions other than North Carolina, including exempt-interest dividends from mutual funds to the extent they do not come from North Carolina obligations (D-400 Schedule S line 1). Interest from North Carolina obligations stays exempt. Added on D-400 line 7. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "nc_d400_SchSL1Prepared",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part North Carolina taxes (interest on other states' obligations, D-400 Schedule S line 1), which the federal amount does not identify. 0 is valid when all of it is from North Carolina obligations.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that North Carolina taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. North Carolina starts from federal adjusted gross income and deducts on D-400 Schedule S Part B: state or local income tax refunds included federally (line 17), taxable Social Security and Tier 1 or Tier 2 railroad retirement benefits, including railroad unemployment and sickness benefits (line 19), and the other Part B items when they are inside schedule_1_income, such as Bailey retirement benefits (line 20) or uniformed services retirement pay (line 21). Unemployment compensation, gambling winnings and other income stay taxed. The rest of a positive schedule_1_income is deducted on D-400 line 9. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "nc_d400_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part North Carolina taxes: state and local income tax refunds (D-400 Schedule S line 17) and taxable Social Security and railroad retirement benefits (line 19) are deducted, which the federal aggregate does not identify. 0 is valid when none of it is taxed.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "North Carolina itemized deductions, D-400 Schedule A line 10: qualified home mortgage interest plus real estate property taxes (property taxes at most $10,000, $5,000 married filing separately; the two together at most $20,000), charitable contributions allowed federally, medical and dental expenses over 7.5% of federal AGI, and claim-of-right repayments. They are not the federal amount: state and local income or sales taxes are not deductible. D-400 line 11 takes the larger of this and the N.C. standard deduction, whether or not the federal return itemizes. Required whenever the return has federal itemized expenses; 0 is allowed and means the standard deduction.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "nc_d400_L10_itemized",
@@ -3222,7 +3406,7 @@ DECLARATIONS_BY_YEAR = {
                   "federal-itemized",
                   "state-and-local-taxes"
                 ],
-                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "description": "Nonzero federal itemized expenses require the North Carolina itemized deductions from D-400 Schedule A line 10, which differ from the federal amount (no state income or sales tax; mortgage interest and property taxes together at most $20,000). Line 11 takes the larger of it and the N.C. standard deduction; 0 is valid and means the standard deduction.",
                 "id": "state.itemized_deductions.federal_expenses",
                 "unless_standard": false
               }

@@ -148,6 +148,7 @@ executable tenforty-compile
     NJ1040_2025
     NMPIT1_2024
     NMPIT1_2025
+    NorthCarolinaD400
     NVNoTax_2024
     NVNoTax_2025
     NYHouseholdCredit
@@ -455,6 +456,7 @@ test-suite tenforty-spec-test
     NJ1040_2025
     NMPIT1_2024
     NMPIT1_2025
+    NorthCarolinaD400
     NVNoTax_2024
     NVNoTax_2025
     NYHouseholdCredit

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "1d6a5756fc41ba8ad0fc429e77964acaa037b8f812f3dd86bc5153399c8a964e",
-        "manifest_sha256": "80d3fffc545f6659a443e855b60d6c98dff560acb440f96e29350f387bd2e543"
+        "sha256": "a613456b9472f3ac05292d7f8a061730bd8dd32365889bdc79a89f267f763c87",
+        "manifest_sha256": "92699f084f79ad8c05f967e9968839b7bee5d0a4a3c01219d3e841da1139bb8c"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "40dffdcdc2ee082bb5d264a8ea47e4a7d14dc202e5fda064443497135d042e14",
-        "manifest_sha256": "8aa0e5dc4148a081a79d13a083bb27467df63bf7e09211c91129382418f7cb75"
+        "sha256": "0f38426e49d084e4b05e16b9ed2b99d5aebbfac989f7b3f9091fa1f8eb3a2c1a",
+        "manifest_sha256": "31089256d7caf5f14fcfb431a1c890d20b8c3eb7ac909bb953bf32cac2af250c"
       }
     }
   },
@@ -1762,16 +1762,40 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.NC.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part North Carolina taxes (interest on other states' obligations, D-400 Schedule S line 1), which the federal amount does not identify. 0 is valid when all of it is from North Carolina obligations.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NC.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part North Carolina taxes: state and local income tax refunds (D-400 Schedule S line 17) and taxable Social Security and railroad retirement benefits (line 19) are deducted, which the federal aggregate does not identify. 0 is valid when none of it is taxed.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.NC.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require the North Carolina itemized deductions from D-400 Schedule A line 10, which differ from the federal amount (no state income or sales tax; mortgage interest and property taxes together at most $20,000). Line 11 takes the larger of it and the N.C. standard deduction; 0 is valid and means the standard deduction.",
             "unless_standard": false,
             "inputs": ["itemized_deductions"]
           }
         ],
         "2025": [
           {
+            "field": "state_facts.NC.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part North Carolina taxes (interest on other states' obligations, D-400 Schedule S line 1), which the federal amount does not identify. 0 is valid when all of it is from North Carolina obligations.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.NC.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part North Carolina taxes: state and local income tax refunds (D-400 Schedule S line 17) and taxable Social Security and railroad retirement benefits (line 19) are deducted, which the federal aggregate does not identify. 0 is valid when none of it is taxed.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.NC.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require the North Carolina itemized deductions from D-400 Schedule A line 10, which differ from the federal amount (no state income or sales tax; mortgage interest and property taxes together at most $20,000). Line 11 takes the larger of it and the N.C. standard deduction; 0 is valid and means the standard deduction.",
             "unless_standard": false,
             "inputs": ["itemized_deductions"]
           }

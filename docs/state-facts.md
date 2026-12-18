@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [California](states/CA.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [California](states/CA.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -42,7 +42,7 @@ language: [Arizona](states/AZ.md), [California](states/CA.md), [New Jersey](stat
 
 Each state with graph facts has a page saying what its results mean, which
 facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Massachusetts](states/MA.md).
+[Massachusetts](states/MA.md), [North Carolina](states/NC.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
