@@ -381,10 +381,11 @@ STATES_READING_FEDERAL_EIC = frozenset({OTSState.MO})
 """States whose graph return reads the federal earned income credit (Form 1040
 line 27). Their tax depends on it, so they need the facts that determine it."""
 
-STATES_REPORTING_UNDETERMINED_EIC = frozenset({OTSState.VA})
+STATES_REPORTING_UNDETERMINED_EIC = frozenset({OTSState.OH, OTSState.VA})
 """States whose graph return reads the federal earned income credit only for an
 optional credit: an undetermined credit counts as 0 and the form reports that
-assumption where it can matter (Virginia Schedule ADJ lines 14-16b). Derivatives
+assumption where it can matter (Virginia Schedule ADJ lines 14-16b, the Ohio
+earned income credit on Schedule of Credits line 13). Derivatives
 and solves still refuse an undetermined credit."""
 
 

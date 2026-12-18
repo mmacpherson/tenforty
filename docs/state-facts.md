@@ -86,6 +86,9 @@ gives `()`.
 | `VA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Virginia Schedule A line 19; see below | Not taken |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 | `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
+| `OH` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the part in Ohio AGI, 0 allowed, at most a positive `schedule_1_income`; the rest (state tax refunds, Social Security, railroad benefits) is deducted on IT 1040 line 2b | Not taken; `schedule_1_income` stays in Ohio AGI, reported as `oh.ots.schedule_1_income.not_deducted` |
+| `OH` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; interest on other states' obligations, Schedule of Adjustments line 1; 0 allowed; at most `tax_exempt_interest` | Not taken; reported as `state.tax_exempt_interest.not_added` |
+| `OH` | `retirement_income` | All statuses, 2024–2025 | Optional; retirement income in Ohio AGI for the retirement income credit (Schedule of Credits line 2, up to $200); absent, 0, reported on a return with someone 65 or older where the credit could lower the tax | Not taken |
 
 `spouses_both_have_qualifying_income` is true when each spouse separately has
 at least $500 of qualifying income. Qualifying income is income included in

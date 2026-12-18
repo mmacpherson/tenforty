@@ -165,5 +165,11 @@ def test_a_business_loss_nets_against_schedule_c(year):
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_schedule_1_income_without_the_fact_is_reported(year):
     """The convention is visible in assumptions."""
-    result = _oh(year, "Single", w2_income=50_000, schedule_1_income=4_000)
+    result = _oh(
+        year,
+        "Single",
+        w2_income=50_000,
+        schedule_1_income=4_000,
+        facts={"taxable_other_income": 4_000},
+    )
     assert "oh.it_1040.other_business_income" in [a.id for a in result.assumptions]

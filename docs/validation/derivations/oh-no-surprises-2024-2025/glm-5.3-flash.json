@@ -1,0 +1,709 @@
+{
+ "state": "OH",
+ "cases": [
+  {
+   "id": "N1",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 61000,
+    "federal_eic": 0,
+    "line_2a": 2000,
+    "line_2b": 9000,
+    "ohio_agi": 54000,
+    "exemption_amount": 2150,
+    "income_tax_base": 51850,
+    "line_7": 51850,
+    "line_8c": 1070,
+    "magi_less_exemptions": 51850,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 1070,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 0,
+    "line_10": 1070
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 61000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 2000; line 2b deductions (Sch Adj line 46) = 9000.",
+    "IT 1040 line 3 Ohio AGI = 61000 + 2000 - 9000 = 54000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2150 (MAGI = Ohio AGI 54000, no business income deduction) = 2150.",
+    "Line 5 Ohio income tax base = 54000 - 2150 = 51850; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 51850.",
+    "Year-2024 bracket: 360.69 + 2.75% x (51850 - 26,050) = 1070 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 51850.",
+    "Schedule of Credits: line 1 (from 8c) = 1070; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 1070; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 0 = IT 1040 line 9; line 10 = 1070 - 0, floored at 0 = 1070."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N1",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 61000,
+    "federal_eic": 0,
+    "line_2a": 2000,
+    "line_2b": 9000,
+    "ohio_agi": 54000,
+    "exemption_amount": 2150,
+    "income_tax_base": 51850,
+    "line_7": 51850,
+    "line_8c": 1052,
+    "magi_less_exemptions": 51850,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 1052,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 0,
+    "line_10": 1052
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 61000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 2000; line 2b deductions (Sch Adj line 46) = 9000.",
+    "IT 1040 line 3 Ohio AGI = 61000 + 2000 - 9000 = 54000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2150 (MAGI = Ohio AGI 54000, no business income deduction) = 2150.",
+    "Line 5 Ohio income tax base = 54000 - 2150 = 51850; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 51850.",
+    "Year-2025 bracket: 342.00 + 2.75% x (51850 - 26,050) = 1052 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 51850.",
+    "Schedule of Credits: line 1 (from 8c) = 1052; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 1052; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 0 = IT 1040 line 9; line 10 = 1052 - 0, floored at 0 = 1052."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N2",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 60000,
+    "federal_eic": 0,
+    "line_2a": 3000,
+    "line_2b": 0,
+    "ohio_agi": 63000,
+    "exemption_amount": 2150,
+    "income_tax_base": 60850,
+    "line_7": 60850,
+    "line_8c": 1235,
+    "magi_less_exemptions": 60850,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 1235,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 0,
+    "line_10": 1235
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 60000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 3000; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 60000 + 3000 - 0 = 63000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2150 (MAGI = Ohio AGI 63000, no business income deduction) = 2150.",
+    "Line 5 Ohio income tax base = 63000 - 2150 = 60850; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 60850.",
+    "Year-2024 bracket: 360.69 + 2.75% x (60850 - 26,050) = 1235 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 60850.",
+    "Schedule of Credits: line 1 (from 8c) = 1235; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 1235; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 0 = IT 1040 line 9; line 10 = 1235 - 0, floored at 0 = 1235."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N2",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 60000,
+    "federal_eic": 0,
+    "line_2a": 3000,
+    "line_2b": 0,
+    "ohio_agi": 63000,
+    "exemption_amount": 2150,
+    "income_tax_base": 60850,
+    "line_7": 60850,
+    "line_8c": 1217,
+    "magi_less_exemptions": 60850,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 1217,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 0,
+    "line_10": 1217
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 60000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 3000; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 60000 + 3000 - 0 = 63000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2150 (MAGI = Ohio AGI 63000, no business income deduction) = 2150.",
+    "Line 5 Ohio income tax base = 63000 - 2150 = 60850; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 60850.",
+    "Year-2025 bracket: 342.00 + 2.75% x (60850 - 26,050) = 1217 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 60850.",
+    "Schedule of Credits: line 1 (from 8c) = 1217; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 1217; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 0 = IT 1040 line 9; line 10 = 1217 - 0, floored at 0 = 1217."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N3",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 49000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 49000,
+    "exemption_amount": 4300,
+    "income_tax_base": 44700,
+    "line_7": 44700,
+    "line_8c": 873,
+    "magi_less_exemptions": 44700,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 873,
+    "credits_line_12": 131,
+    "credits_line_13": 0,
+    "line_9": 131,
+    "line_10": 742
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 49000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 49000 + 0 - 0 = 49000.",
+    "Line 4 exemption amount = 2 exemption(s) x 2150 (MAGI = Ohio AGI 49000, no business income deduction) = 4300.",
+    "Line 5 Ohio income tax base = 49000 - 4300 = 44700; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 44700.",
+    "Year-2024 bracket: 360.69 + 2.75% x (44700 - 26,050) = 873 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 44700.",
+    "Schedule of Credits: line 1 (from 8c) = 873; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 873; line 12 joint filing credit = 131; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 131 = IT 1040 line 9; line 10 = 873 - 131, floored at 0 = 742."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N3",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 49000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 49000,
+    "exemption_amount": 4300,
+    "income_tax_base": 44700,
+    "line_7": 44700,
+    "line_8c": 854,
+    "magi_less_exemptions": 44700,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 854,
+    "credits_line_12": 128,
+    "credits_line_13": 0,
+    "line_9": 128,
+    "line_10": 726
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 49000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 49000 + 0 - 0 = 49000.",
+    "Line 4 exemption amount = 2 exemption(s) x 2150 (MAGI = Ohio AGI 49000, no business income deduction) = 4300.",
+    "Line 5 Ohio income tax base = 49000 - 4300 = 44700; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 44700.",
+    "Year-2025 bracket: 342.00 + 2.75% x (44700 - 26,050) = 854 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 44700.",
+    "Schedule of Credits: line 1 (from 8c) = 854; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 854; line 12 joint filing credit = 128; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 128 = IT 1040 line 9; line 10 = 854 - 128, floored at 0 = 726."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N4",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 45000,
+    "federal_eic": 649,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 45000,
+    "exemption_amount": 4300,
+    "income_tax_base": 40700,
+    "line_7": 40700,
+    "line_8c": 764,
+    "magi_less_exemptions": 40700,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 764,
+    "credits_line_12": 0,
+    "credits_line_13": 195,
+    "line_9": 195,
+    "line_10": 569
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 45000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 45000 + 0 - 0 = 45000.",
+    "Line 4 exemption amount = 2 exemption(s) x 2150 (MAGI = Ohio AGI 45000, no business income deduction) = 4300.",
+    "Line 5 Ohio income tax base = 45000 - 4300 = 40700; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 40700.",
+    "Year-2024 bracket: 360.69 + 2.75% x (40700 - 26,050) = 764 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 40700.",
+    "Schedule of Credits: line 1 (from 8c) = 764; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 764; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 649 = 194.7 rounded -> 195.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 195 = IT 1040 line 9; line 10 = 764 - 195, floored at 0 = 569."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N4",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 45000,
+    "federal_eic": 864,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 45000,
+    "exemption_amount": 4300,
+    "income_tax_base": 40700,
+    "line_7": 40700,
+    "line_8c": 745,
+    "magi_less_exemptions": 40700,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 745,
+    "credits_line_12": 0,
+    "credits_line_13": 259,
+    "line_9": 259,
+    "line_10": 486
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 45000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 45000 + 0 - 0 = 45000.",
+    "Line 4 exemption amount = 2 exemption(s) x 2150 (MAGI = Ohio AGI 45000, no business income deduction) = 4300.",
+    "Line 5 Ohio income tax base = 45000 - 4300 = 40700; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 40700.",
+    "Year-2025 bracket: 342.00 + 2.75% x (40700 - 26,050) = 745 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 40700.",
+    "Schedule of Credits: line 1 (from 8c) = 745; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 745; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 864 = 259.2 rounded -> 259.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 259 = IT 1040 line 9; line 10 = 745 - 259, floored at 0 = 486."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N5",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 45000,
+    "federal_eic": 4590,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 45000,
+    "exemption_amount": 10750,
+    "income_tax_base": 34250,
+    "line_7": 34250,
+    "line_8c": 586,
+    "magi_less_exemptions": 34250,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 586,
+    "credits_line_12": 88,
+    "credits_line_13": 1377,
+    "line_9": 1465,
+    "line_10": 0
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 45000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 45000 + 0 - 0 = 45000.",
+    "Line 4 exemption amount = 5 exemption(s) x 2150 (MAGI = Ohio AGI 45000, no business income deduction) = 10750.",
+    "Line 5 Ohio income tax base = 45000 - 10750 = 34250; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 34250.",
+    "Year-2024 bracket: 360.69 + 2.75% x (34250 - 26,050) = 586 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 34250.",
+    "Schedule of Credits: line 1 (from 8c) = 586; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 586; line 12 joint filing credit = 88; line 13 Ohio EIC = 30% of federal EIC 4590 = 1377.0 rounded -> 1377.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 1465 = IT 1040 line 9; line 10 = 586 - 1465, floored at 0 = 0."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N5",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 45000,
+    "federal_eic": 4981,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 45000,
+    "exemption_amount": 10750,
+    "income_tax_base": 34250,
+    "line_7": 34250,
+    "line_8c": 568,
+    "magi_less_exemptions": 34250,
+    "credits_line_2": 0,
+    "credits_line_4": 0,
+    "credits_line_9": 0,
+    "credits_line_11": 568,
+    "credits_line_12": 85,
+    "credits_line_13": 1494,
+    "line_9": 1579,
+    "line_10": 0
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 45000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 45000 + 0 - 0 = 45000.",
+    "Line 4 exemption amount = 5 exemption(s) x 2150 (MAGI = Ohio AGI 45000, no business income deduction) = 10750.",
+    "Line 5 Ohio income tax base = 45000 - 10750 = 34250; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 34250.",
+    "Year-2025 bracket: 342.00 + 2.75% x (34250 - 26,050) = 568 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 34250.",
+    "Schedule of Credits: line 1 (from 8c) = 568; line 2 retirement income credit = 0; line 4 senior citizen credit = 0; line 9 exemption credit = 0; line 10 total (lines 2-9) = 0; line 11 = line 1 - line 10 = 568; line 12 joint filing credit = 85; line 13 Ohio EIC = 30% of federal EIC 4981 = 1494.3 rounded -> 1494.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 1579 = IT 1040 line 9; line 10 = 568 - 1579, floored at 0 = 0."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N6",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 40000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 40000,
+    "exemption_amount": 2400,
+    "income_tax_base": 37600,
+    "line_7": 37600,
+    "line_8c": 678,
+    "magi_less_exemptions": 37600,
+    "credits_line_2": 200,
+    "credits_line_4": 50,
+    "credits_line_9": 0,
+    "credits_line_11": 428,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 250,
+    "line_10": 428
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 40000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 40000 + 0 - 0 = 40000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2400 (MAGI = Ohio AGI 40000, no business income deduction) = 2400.",
+    "Line 5 Ohio income tax base = 40000 - 2400 = 37600; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 37600.",
+    "Year-2024 bracket: 360.69 + 2.75% x (37600 - 26,050) = 678 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 37600.",
+    "Schedule of Credits: line 1 (from 8c) = 678; line 2 retirement income credit = 200; line 4 senior citizen credit = 50; line 9 exemption credit = 0; line 10 total (lines 2-9) = 250; line 11 = line 1 - line 10 = 428; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 250 = IT 1040 line 9; line 10 = 678 - 250, floored at 0 = 428."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N6",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 40000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 40000,
+    "exemption_amount": 2400,
+    "income_tax_base": 37600,
+    "line_7": 37600,
+    "line_8c": 660,
+    "magi_less_exemptions": 37600,
+    "credits_line_2": 200,
+    "credits_line_4": 50,
+    "credits_line_9": 0,
+    "credits_line_11": 410,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 250,
+    "line_10": 410
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 40000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 40000 + 0 - 0 = 40000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2400 (MAGI = Ohio AGI 40000, no business income deduction) = 2400.",
+    "Line 5 Ohio income tax base = 40000 - 2400 = 37600; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 37600.",
+    "Year-2025 bracket: 342.00 + 2.75% x (37600 - 26,050) = 660 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 37600.",
+    "Schedule of Credits: line 1 (from 8c) = 660; line 2 retirement income credit = 200; line 4 senior citizen credit = 50; line 9 exemption credit = 0; line 10 total (lines 2-9) = 250; line 11 = line 1 - line 10 = 410; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 250 = IT 1040 line 9; line 10 = 660 - 250, floored at 0 = 410."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N7",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 86000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 30000,
+    "ohio_agi": 56000,
+    "exemption_amount": 4300,
+    "income_tax_base": 51700,
+    "line_7": 51700,
+    "line_8c": 1066,
+    "magi_less_exemptions": 51700,
+    "credits_line_2": 200,
+    "credits_line_4": 50,
+    "credits_line_9": 0,
+    "credits_line_11": 816,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 250,
+    "line_10": 816
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 86000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 30000.",
+    "IT 1040 line 3 Ohio AGI = 86000 + 0 - 30000 = 56000.",
+    "Line 4 exemption amount = 2 exemption(s) x 2150 (MAGI = Ohio AGI 56000, no business income deduction) = 4300.",
+    "Line 5 Ohio income tax base = 56000 - 4300 = 51700; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 51700.",
+    "Year-2024 bracket: 360.69 + 2.75% x (51700 - 26,050) = 1066 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 51700.",
+    "Schedule of Credits: line 1 (from 8c) = 1066; line 2 retirement income credit = 200; line 4 senior citizen credit = 50; line 9 exemption credit = 0; line 10 total (lines 2-9) = 250; line 11 = line 1 - line 10 = 816; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 250 = IT 1040 line 9; line 10 = 1066 - 250, floored at 0 = 816."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [
+    "Joint filing credit: primary return treats pension/IRA distributions as excluded from 'qualifying income' ('Dividends and distributions'), so credit = 0. Alternate: if they count as qualifying income (each spouse >= $500), the 10% bracket applies: 10% x line 11: 2024: 10% x 816 = 81.6 -> 82; 2025: 10% x 797 = 79.7 -> 80."
+   ],
+   "expressible": true
+  },
+  {
+   "id": "N7",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 86000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 30000,
+    "ohio_agi": 56000,
+    "exemption_amount": 4300,
+    "income_tax_base": 51700,
+    "line_7": 51700,
+    "line_8c": 1047,
+    "magi_less_exemptions": 51700,
+    "credits_line_2": 200,
+    "credits_line_4": 50,
+    "credits_line_9": 0,
+    "credits_line_11": 797,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 250,
+    "line_10": 797
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 86000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 30000.",
+    "IT 1040 line 3 Ohio AGI = 86000 + 0 - 30000 = 56000.",
+    "Line 4 exemption amount = 2 exemption(s) x 2150 (MAGI = Ohio AGI 56000, no business income deduction) = 4300.",
+    "Line 5 Ohio income tax base = 56000 - 4300 = 51700; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 51700.",
+    "Year-2025 bracket: 342.00 + 2.75% x (51700 - 26,050) = 1047 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 51700.",
+    "Schedule of Credits: line 1 (from 8c) = 1047; line 2 retirement income credit = 200; line 4 senior citizen credit = 50; line 9 exemption credit = 0; line 10 total (lines 2-9) = 250; line 11 = line 1 - line 10 = 797; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 250 = IT 1040 line 9; line 10 = 1047 - 250, floored at 0 = 797."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [
+    "Joint filing credit: primary return treats pension/IRA distributions as excluded from 'qualifying income' ('Dividends and distributions'), so credit = 0. Alternate: if they count as qualifying income (each spouse >= $500), the 10% bracket applies: 10% x line 11: 2024: 10% x 816 = 81.6 -> 82; 2025: 10% x 797 = 79.7 -> 80."
+   ],
+   "expressible": true
+  },
+  {
+   "id": "N8",
+   "year": 2024,
+   "lines": {
+    "federal_agi": 29000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 29000,
+    "exemption_amount": 2400,
+    "income_tax_base": 26600,
+    "line_7": 26600,
+    "line_8c": 376,
+    "magi_less_exemptions": 26600,
+    "credits_line_2": 80,
+    "credits_line_4": 0,
+    "credits_line_9": 20,
+    "credits_line_11": 276,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 100,
+    "line_10": 276
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 29000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 29000 + 0 - 0 = 29000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2400 (MAGI = Ohio AGI 29000, no business income deduction) = 2400.",
+    "Line 5 Ohio income tax base = 29000 - 2400 = 26600; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 26600.",
+    "Year-2024 bracket: 360.69 + 2.75% x (26600 - 26,050) = 376 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 26600.",
+    "Schedule of Credits: line 1 (from 8c) = 376; line 2 retirement income credit = 80; line 4 senior citizen credit = 0; line 9 exemption credit = 20; line 10 total (lines 2-9) = 100; line 11 = line 1 - line 10 = 276; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 100 = IT 1040 line 9; line 10 = 376 - 100, floored at 0 = 276."
+   ],
+   "citations": [
+    "OH24 e87bcf67-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC24 08f6d73d-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT24F 123ef745-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS24 0ae53ed5-i1040gi--2024.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "N8",
+   "year": 2025,
+   "lines": {
+    "federal_agi": 29000,
+    "federal_eic": 0,
+    "line_2a": 0,
+    "line_2b": 0,
+    "ohio_agi": 29000,
+    "exemption_amount": 2400,
+    "income_tax_base": 26600,
+    "line_7": 26600,
+    "line_8c": 357,
+    "magi_less_exemptions": 26600,
+    "credits_line_2": 80,
+    "credits_line_4": 0,
+    "credits_line_9": 20,
+    "credits_line_11": 257,
+    "credits_line_12": 0,
+    "credits_line_13": 0,
+    "line_9": 100,
+    "line_10": 257
+   },
+   "arithmetic": [
+    "Federal AGI (Ohio IT 1040 line 1) = 29000.",
+    "IT 1040 line 2a additions (Sch Adj line 12) = 0; line 2b deductions (Sch Adj line 46) = 0.",
+    "IT 1040 line 3 Ohio AGI = 29000 + 0 - 0 = 29000.",
+    "Line 4 exemption amount = 1 exemption(s) x 2400 (MAGI = Ohio AGI 29000, no business income deduction) = 2400.",
+    "Line 5 Ohio income tax base = 29000 - 2400 = 26600; line 6 taxable business income = 0, so line 7 taxable nonbusiness income = 26600.",
+    "Year-2025 bracket: 342.00 + 2.75% x (26600 - 26,050) = 357 after rounding to the nearest dollar; enter on line 8a (and 8c).",
+    "MAGI less exemptions = 26600.",
+    "Schedule of Credits: line 1 (from 8c) = 357; line 2 retirement income credit = 80; line 4 senior citizen credit = 0; line 9 exemption credit = 20; line 10 total (lines 2-9) = 100; line 11 = line 1 - line 10 = 257; line 12 joint filing credit = 0; line 13 Ohio EIC = 30% of federal EIC 0 = 0.0 rounded -> 0.",
+    "Total nonrefundable credits (Schedule of Credits line 39, 2025: line 40) = 100 = IT 1040 line 9; line 10 = 357 - 100, floored at 0 = 257."
+   ],
+   "citations": [
+    "OH25 e931b21e7-it1040-booklet.pdf: Schedule of Adjustments lines 1/15/16/18/25 (pp.19-22); exemption table p.16-17; tax brackets p.18; Schedule of Credits instructions pp.28-30; retirement income credit Table 2 p.44 (2025: p.34); MAGI-less-exemptions worksheet p.40 (2025: pp.27-28)",
+    "SC25 e498ebdd-scheduleofcredits.pdf: lines 1, 2, 4, 9, 10, 11, 12, 13 and total line 39 (2025: 40)",
+    "IT25F 4e6432e2-1040-bundle-original-fi.pdf: IT 1040 lines 1, 2a, 2b, 3-7, 8a, 8c, 9, 10; 'Use whole dollars only'",
+    "IRS25 482e9c48-i1040gi--2025.pdf: Earned Income Credit Table, row '45,000 - 45,050' (2024: HoH 1 child -> 649; MFJ 3 children -> 4,590; 2025: 864 / 4,981)"
+   ],
+   "alternates": [],
+   "expressible": true
+  }
+ ],
+ "uncertainties": [
+  {
+   "id": "N7-2024-2025",
+   "topic": "Joint filing credit qualifying income: whether 'Dividends and distributions' excludes Form 1099-R pension/IRA distributions. The quoted rule in both booklets does not settle it.",
+   "alternates": "credit 82 (2024) / 80 (2025) vs 0 claimed"
+  },
+  {
+   "id": "N1-N2-2025",
+   "topic": "Tax computed ends in exactly $0.50 (1,051.50 / 1,216.50); booklet says only 'Round numbers to the nearest dollar' and the form 'Use whole dollars only', with no explicit tie rule.",
+   "alternates": "1,051 / 1,216 if tied-down rounding were used"
+  }
+ ]
+}

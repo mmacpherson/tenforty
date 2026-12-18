@@ -99,7 +99,10 @@ class NY(StateFacts):
 class OH(StateFacts):
     """Facts for OH returns."""
 
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
     other_business_income: float | None = None
+    retirement_income: float | None = None
     spouses_both_have_qualifying_income: bool | None = None
 
 

@@ -873,7 +873,9 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
     no_fact = tenforty.evaluate_return(
         year=2024, state="OH", filing_status="Married/Joint", w2_income=90_000
     )
-    assert no_fact.assumptions == ()
+    assert [record.id for record in no_fact.assumptions] == [
+        "oh.ots.joint_filing_credit.not_taken"
+    ]
     assert _engines(engine_calls) == {2024: {"ots"}}
     engine_calls.clear()
 
@@ -904,6 +906,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
         "filing_status": "Married/Joint",
         "w2_income": 90_000,
         "state_facts": fact,
+        "eitc_eligible": False,
         "allow_unvalidated": True,
     }
     assert tenforty.marginal_rate(**oh_mfj) > 0
