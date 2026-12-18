@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "b9a8245dd31903d17ff65eeb17db78a971ded0d9ce2ddd3803d81b7f197a0d8b",
-        "manifest_sha256": "2505642bcd584cd2e9cfa5d3454391be7a3ba19e5e22edc4512766ae4af1e357"
+        "sha256": "f73b1124f6efee040c9a73164e7afcc9fa96270bb2051b914eb2649f5c9fb69e",
+        "manifest_sha256": "2e68229d599ca7d7411b1e751d11fa0b98f7f077f00e64f3a3596a8cbd8161a4"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "cc05ecd3f3caab89cbe6733cd367c6caaf11438304670258c3950e948e348239",
-        "manifest_sha256": "907111dd7a96da362d66a84e53fc6b3f7276935c95ccbce6854ef0e35fc74b3d"
+        "sha256": "74df7362ad4672832d4090adf2461b2dab0f19bf5b78709f934f3f816b34b205",
+        "manifest_sha256": "501c648f4d60674262be25445e8ab707247b0dd5c6d9383e48bb254c522eb853"
       }
     }
   },

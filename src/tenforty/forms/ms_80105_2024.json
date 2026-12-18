@@ -3349,34 +3349,27 @@
             "op": {
                 "type": "literal",
                 "value": {
-                    "d": "1000",
-                    "n": "47"
+                    "d": "1",
+                    "n": "1"
                 }
             }
         },
         "336": {
             "id": 336,
             "op": {
-                "left": 334,
-                "right": 335,
-                "type": "mul"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "47"
+                }
             }
         },
         "337": {
             "id": 337,
-            "name": "L17_ms_computed_tax",
             "op": {
-                "arg": 336,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "left": 334,
+                "right": 336,
+                "type": "mul"
             }
         },
         "338": {
@@ -3385,16 +3378,16 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "1000"
                 }
             }
         },
         "339": {
             "id": 339,
             "op": {
-                "left": 338,
-                "right": 4,
-                "type": "max"
+                "left": 337,
+                "right": 338,
+                "type": "div"
             }
         },
         "34": {
@@ -3431,6 +3424,31 @@
         "340": {
             "id": 340,
             "op": {
+                "left": 335,
+                "right": 339,
+                "type": "mul"
+            }
+        },
+        "341": {
+            "id": 341,
+            "name": "L17_ms_computed_tax",
+            "op": {
+                "arg": 340,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "342": {
+            "id": 342,
+            "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
@@ -3438,30 +3456,12 @@
                 }
             }
         },
-        "341": {
-            "id": 341,
-            "op": {
-                "left": 340,
-                "right": 5,
-                "type": "max"
-            }
-        },
-        "342": {
-            "id": 342,
-            "op": {
-                "left": 339,
-                "right": 341,
-                "type": "add"
-            }
-        },
         "343": {
             "id": 343,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
+                "left": 342,
+                "right": 4,
+                "type": "max"
             }
         },
         "344": {
@@ -3477,47 +3477,46 @@
         "345": {
             "id": 345,
             "op": {
-                "cond": 334,
-                "otherwise": 344,
-                "then": 343,
-                "type": "if_positive"
+                "left": 344,
+                "right": 5,
+                "type": "max"
             }
         },
         "346": {
             "id": 346,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 343,
+                "right": 345,
+                "type": "add"
             }
         },
         "347": {
             "id": 347,
-            "name": "ReportUsObligationIncome",
             "op": {
-                "cond": 342,
-                "otherwise": 346,
-                "then": 345,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
             }
         },
         "348": {
             "id": 348,
             "op": {
-                "fact": 10,
-                "type": "present"
-            }
-        },
-        "349": {
-            "id": 349,
-            "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
                     "n": "0"
                 }
+            }
+        },
+        "349": {
+            "id": 349,
+            "op": {
+                "cond": 334,
+                "otherwise": 348,
+                "then": 347,
+                "type": "if_positive"
             }
         },
         "35": {
@@ -3557,37 +3556,35 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "1"
+                    "n": "0"
                 }
             }
         },
         "351": {
             "id": 351,
+            "name": "ReportUsObligationIncome",
+            "op": {
+                "cond": 346,
+                "otherwise": 350,
+                "then": 349,
+                "type": "if_positive"
+            }
+        },
+        "352": {
+            "id": 352,
+            "op": {
+                "fact": 10,
+                "type": "present"
+            }
+        },
+        "353": {
+            "id": 353,
             "op": {
                 "type": "literal",
                 "value": {
                     "d": "1",
                     "n": "0"
                 }
-            }
-        },
-        "352": {
-            "id": 352,
-            "op": {
-                "cond": 0,
-                "otherwise": 351,
-                "then": 350,
-                "type": "if_positive"
-            }
-        },
-        "353": {
-            "id": 353,
-            "name": "ReportFederalWages",
-            "op": {
-                "cond": 348,
-                "otherwise": 352,
-                "then": 349,
-                "type": "if_positive"
             }
         },
         "354": {
@@ -3596,12 +3593,51 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "1"
                 }
             }
         },
         "355": {
             "id": 355,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "356": {
+            "id": 356,
+            "op": {
+                "cond": 0,
+                "otherwise": 355,
+                "then": 354,
+                "type": "if_positive"
+            }
+        },
+        "357": {
+            "id": 357,
+            "name": "ReportFederalWages",
+            "op": {
+                "cond": 352,
+                "otherwise": 356,
+                "then": 353,
+                "type": "if_positive"
+            }
+        },
+        "358": {
+            "id": 358,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "359": {
+            "id": 359,
             "op": {
                 "arg": 43,
                 "mode": "round",
@@ -3614,47 +3650,6 @@
                     "n": "1"
                 },
                 "type": "tax_table_quantize"
-            }
-        },
-        "356": {
-            "id": 356,
-            "op": {
-                "left": 337,
-                "right": 355,
-                "type": "add"
-            }
-        },
-        "357": {
-            "id": 357,
-            "op": {
-                "arg": 44,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
-            }
-        },
-        "358": {
-            "id": 358,
-            "op": {
-                "left": 356,
-                "right": 357,
-                "type": "sub"
-            }
-        },
-        "359": {
-            "id": 359,
-            "name": "L21_tax_after_credits",
-            "op": {
-                "left": 354,
-                "right": 358,
-                "type": "max"
             }
         },
         "36": {
@@ -3679,83 +3674,70 @@
         "360": {
             "id": 360,
             "op": {
-                "arg": 45,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "left": 341,
+                "right": 359,
+                "type": "add"
             }
         },
         "361": {
             "id": 361,
             "op": {
-                "left": 360,
-                "right": 359,
-                "type": "sub"
+                "arg": 44,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "362": {
             "id": 362,
             "op": {
-                "arg": 45,
-                "mode": "round",
-                "output_offset": {
-                    "d": "1",
-                    "n": "0"
-                },
-                "step": {
-                    "d": "1",
-                    "n": "1"
-                },
-                "type": "tax_table_quantize"
+                "left": 360,
+                "right": 361,
+                "type": "sub"
             }
         },
         "363": {
             "id": 363,
+            "name": "L21_tax_after_credits",
             "op": {
-                "left": 362,
-                "right": 359,
-                "type": "sub"
+                "left": 358,
+                "right": 362,
+                "type": "max"
             }
         },
         "364": {
             "id": 364,
             "op": {
-                "type": "literal",
-                "value": {
+                "arg": 45,
+                "mode": "round",
+                "output_offset": {
                     "d": "1",
                     "n": "0"
-                }
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
             }
         },
         "365": {
             "id": 365,
-            "name": "L23a_refund",
             "op": {
-                "cond": 361,
-                "otherwise": 364,
-                "then": 363,
-                "type": "if_positive"
+                "left": 364,
+                "right": 363,
+                "type": "sub"
             }
         },
         "366": {
             "id": 366,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "367": {
-            "id": 367,
             "op": {
                 "arg": 45,
                 "mode": "round",
@@ -3770,21 +3752,32 @@
                 "type": "tax_table_quantize"
             }
         },
+        "367": {
+            "id": 367,
+            "op": {
+                "left": 366,
+                "right": 363,
+                "type": "sub"
+            }
+        },
         "368": {
             "id": 368,
             "op": {
-                "left": 359,
-                "right": 367,
-                "type": "sub"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "369": {
             "id": 369,
-            "name": "L25_amount_due",
+            "name": "L23a_refund",
             "op": {
-                "left": 366,
-                "right": 368,
-                "type": "max"
+                "cond": 365,
+                "otherwise": 368,
+                "then": 367,
+                "type": "if_positive"
             }
         },
         "37": {
@@ -3830,10 +3823,53 @@
         },
         "371": {
             "id": 371,
+            "op": {
+                "arg": 45,
+                "mode": "round",
+                "output_offset": {
+                    "d": "1",
+                    "n": "0"
+                },
+                "step": {
+                    "d": "1",
+                    "n": "1"
+                },
+                "type": "tax_table_quantize"
+            }
+        },
+        "372": {
+            "id": 372,
+            "op": {
+                "left": 363,
+                "right": 371,
+                "type": "sub"
+            }
+        },
+        "373": {
+            "id": 373,
+            "name": "L25_amount_due",
+            "op": {
+                "left": 370,
+                "right": 372,
+                "type": "max"
+            }
+        },
+        "374": {
+            "id": 374,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "375": {
+            "id": 375,
             "name": "L18_ms_tax",
             "op": {
-                "left": 337,
-                "right": 370,
+                "left": 341,
+                "right": 374,
                 "type": "add"
             }
         },
@@ -4976,11 +5012,11 @@
     "outputs": [
         153,
         211,
-        337,
-        371,
-        359,
-        365,
-        369
+        341,
+        375,
+        363,
+        369,
+        373
     ],
     "tables": {}
 }

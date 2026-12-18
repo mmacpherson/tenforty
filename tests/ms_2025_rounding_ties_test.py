@@ -13,14 +13,14 @@ balance at n. Source: independent derivation
 docs/validation/derivations/ms-2024-2025-exemptions-rounding.md, from
 https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf.
 
-The graph multiplies in binary floating point before rounding, so at some ties
-the product lands just under the half and rounds down: 259 of the 4,000 ties
-under $1,000,000 do, 32 of the 400 below $100,000 (counted by modelling f64
-floor(n * 0.044 + 0.5) against the integer rule). Those counts are context,
-not pinned: every expected value comes from integer arithmetic, the test
-requires all 400 to match, and the strict xfail holds for whatever number the
-runtime misrounds, so it flips cleanly once exact money lands. The fix is that
-work (tenforty-yxun); MS 2025 is out of graph scope until this flips.
+The graph used to multiply in binary floating point before rounding, so at
+some ties the product landed just under the half and rounded down: 259 of the
+4,000 ties under $1,000,000 did. Line 17 now multiplies the whole-dollar
+balance by the rate in thousandths (an exact integer) and divides by 1,000,
+which lands exactly on each tie. Every expected value comes from integer
+arithmetic. The same check covers 2024 (4.7%, ties at 47n = 500 mod 1000),
+which was already exact. MS 2025 stays out of auto scope until the maintainer
+re-admits it (tenforty-s48h.77, tenforty-yxun.7).
 """
 
 import math
@@ -42,26 +42,18 @@ def test_every_enumerated_balance_is_an_exact_tie():
     assert all((44 * n) % 1000 == 500 for n in TIES)
 
 
-class TieRoundsDown(AssertionError):
-    """Raised only for the s48h.77 defect: tie tax entered exactly $1 low."""
+def _tie_balances(per_mille: int, limit: int) -> list[int]:
+    return [n for n in range(1, limit + 1) if (per_mille * n) % 1000 == 500]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TieRoundsDown,
-    reason="tenforty-s48h.77: binary float product rounds some ties down",
-)
-def test_ms_2025_line_17_rounds_every_tie_up():
-    """Every Single wage return at a tie gets the form's half-up tax.
-
-    Fail closed: an evaluation error, a missing or non-finite row, or any
-    departure other than exactly -$1 is an ordinary failure. Only a nonempty
-    set of -$1 departures, the known defect, raises TieRoundsDown, which the
-    strict xfail expects; repaired arithmetic is a strict XPASS.
-    """
-    wages = [float(n + BAND + SINGLE_ALLOWANCES) for n in TIES]
+@pytest.mark.parametrize("year,per_mille,count", [(2024, 47, 100), (2025, 44, 400)])
+def test_ms_line_17_rounds_every_tie_up(year, per_mille, count):
+    """Every Single wage return at a tie under $100,000 gets the half-up tax."""
+    ties = _tie_balances(per_mille, 100_000)
+    assert len(ties) == count
+    wages = [float(n + BAND + SINGLE_ALLOWANCES) for n in ties]
     frame = tenforty.evaluate_returns(
-        year=2025,
+        year=year,
         state="MS",
         filing_status="Single",
         w2_income=wages,
@@ -69,17 +61,13 @@ def test_ms_2025_line_17_rounds_every_tie_up():
         allow_unvalidated=True,
     )
     taxes = frame["state_total_tax"].to_list()
-    assert len(taxes) == len(TIES)
+    assert len(taxes) == len(ties)
     assert all(isinstance(tax, float) and math.isfinite(tax) for tax in taxes)
     departures = {
-        n: tax - (44 * n + 500) // 1000
-        for n, tax in zip(TIES, taxes, strict=True)
-        if tax != (44 * n + 500) // 1000
+        n: tax - (per_mille * n + 500) // 1000
+        for n, tax in zip(ties, taxes, strict=True)
+        if tax != (per_mille * n + 500) // 1000
     }
-    other = {n: d for n, d in departures.items() if d != -1}
-    assert not other, f"departures other than the known -$1: {other}"
-    if departures:
-        raise TieRoundsDown(
-            f"{len(departures)} of {len(TIES)} ties entered $1 low, "
-            f"first {sorted(departures)[:5]}"
-        )
+    assert not departures, (
+        f"{len(departures)} ties misrounded: {sorted(departures)[:5]}"
+    )
