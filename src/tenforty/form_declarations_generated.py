@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "5b3b45eac6ca1d3d2e3d36aa57c877ca3d69a128535d565ca1009f1fd8a7770f",
+    "manifest_sha256": "ec5f92d5edc513690e53505a78651b7241fb5893d7b3194be8345fa7dcefbb80",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -1097,7 +1097,53 @@ DECLARATIONS_BY_YEAR = {
         "form": "mi_1040",
         "state_facts": [
           {
-            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\": the TOTAL of every Schedule 1 subtraction, not the age-based Michigan Standard Deduction (Schedule 1 line 26) alone",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Michigan taxes: interest and dividends from obligations of states other than Michigan and their political subdivisions, less related expenses not deductible federally (Schedule 1 line 1). Interest from Michigan bonds stays exempt. Added on Schedule 1 line 1. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "mi_1040_S1L1TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Michigan taxes (interest from other states' bonds, Schedule 1 line 1), which the federal amount does not identify. Michigan bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2024/MI-1040-Instructions.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\", less the part of a positive schedule_1_income that is not taxable_other_income, which tenforty subtracts itself: leave that part out, or it is subtracted twice. Everything else on Schedule 1 lines 10-30 belongs here, including income from U.S. government obligations inside taxable_interest or ordinary_dividends (line 10) and the age-based Michigan Standard Deduction or retirement and pension deduction (lines 25-27). Supplying it, 0 included, states that Schedule 1 subtractions are complete, which ends the mi.schedule_1.line_10.us_obligation_interest_taxed record. Required when filer_65_or_older or spouse_65_or_older is set. Zero if absent.",
             "field": "subtractions",
             "kind": "state",
             "node": "mi_1040_L10_subtractions",
@@ -1132,6 +1178,52 @@ DECLARATIONS_BY_YEAR = {
                 ],
                 "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
                 "id": "state.age_65.subtractions",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2024/MI-1040-Instructions.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Michigan taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Michigan starts from federal adjusted gross income, so other income stays taxed unless Schedule 1 subtracts it. Leave out the parts Schedule 1 subtracts: taxable Social Security benefits (line 14), Michigan state and city income tax refunds and homestead property tax credit refunds (line 16), military and railroad retirement benefits (line 11), and qualifying retirement and pension benefits (line 27, Form 4884). Unemployment benefits, lottery winnings and other states' income tax refunds are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on MI-1040 line 13; do not count it again in state_facts.MI.subtractions. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "mi_1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Michigan taxes: Schedule 1 subtracts taxable Social Security (line 14), Michigan income tax refunds (line 16) and qualifying retirement benefits (lines 11 and 27), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
             ],
@@ -2470,7 +2562,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "f7ee56d5ad44a9da01d016b44b8734fa149abcab5c5119ab1ac0f5509ade9da9",
+    "manifest_sha256": "90c8fc6f63f689f651a93197b95330080cebb0be1f5fca86e8c121482d2b7d2b",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3559,7 +3651,53 @@ DECLARATIONS_BY_YEAR = {
         "form": "mi_1040",
         "state_facts": [
           {
-            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\": the TOTAL of every Schedule 1 subtraction, not the age-based Michigan Standard Deduction (Schedule 1 line 26) alone",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Michigan taxes: interest and dividends from obligations of states other than Michigan and their political subdivisions, less related expenses not deductible federally (Schedule 1 line 1). Interest from Michigan bonds stays exempt. Added on Schedule 1 line 1. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "mi_1040_S1L1TaxableExempt",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Michigan taxes (interest from other states' bonds, Schedule 1 line 1), which the federal amount does not identify. Michigan bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2025/MI-1040-Book.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "MI-1040 line 13, \"Subtractions from Schedule 1, line 31\", less the part of a positive schedule_1_income that is not taxable_other_income, which tenforty subtracts itself: leave that part out, or it is subtracted twice. Everything else on Schedule 1 lines 10-30 belongs here, including income from U.S. government obligations inside taxable_interest or ordinary_dividends (line 10) and the age-based Michigan Standard Deduction or retirement and pension deduction (lines 25-27). Supplying it, 0 included, states that Schedule 1 subtractions are complete, which ends the mi.schedule_1.line_10.us_obligation_interest_taxed record. Required when filer_65_or_older or spouse_65_or_older is set. Zero if absent.",
             "field": "subtractions",
             "kind": "state",
             "node": "mi_1040_L10_subtractions",
@@ -3594,6 +3732,52 @@ DECLARATIONS_BY_YEAR = {
                 ],
                 "description": "Michigan's age-based deduction (Schedule 1 line 26) starts at 67 and depends on birth date, so the age-65 flags cannot decide it.",
                 "id": "state.age_65.subtractions",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2025/MI-1040-Book.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Michigan taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Michigan starts from federal adjusted gross income, so other income stays taxed unless Schedule 1 subtracts it. Leave out the parts Schedule 1 subtracts: taxable Social Security benefits (line 14), Michigan state and city income tax refunds and homestead property tax credit refunds (line 16), military and railroad retirement benefits (line 11), and qualifying retirement and pension benefits (line 27, Form 4884). Unemployment benefits, lottery winnings and other states' income tax refunds are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on MI-1040 line 13; do not count it again in state_facts.MI.subtractions. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "mi_1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Michigan taxes: Schedule 1 subtracts taxable Social Security (line 14), Michigan income tax refunds (line 16) and qualifying retirement benefits (lines 11 and 27), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
                 "unless_standard": false
               }
             ],

@@ -61,7 +61,9 @@ class ME(StateFacts):
 class MI(StateFacts):
     """Facts for MI returns."""
 
+    taxable_exempt_interest: float | None = None
     subtractions: float | None = None
+    taxable_other_income: float | None = None
 
 
 class MS(StateFacts):

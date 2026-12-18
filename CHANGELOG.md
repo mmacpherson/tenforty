@@ -36,6 +36,29 @@
   raw `in_it40_L9_county_tax` input is replaced by the computed line.
   docs/states/IN.md describes every Indiana result, fact, assumption and gap.
 
+### Changed (Michigan no-surprises pass)
+
+- Michigan 2024–2025 graph returns add back the federal deduction for one-half
+  of self-employment tax (MI Schedule 1 line 2; book p. 13 both years). A
+  return with `self_employment_income` now owes more: single, $60,000 of
+  profit, $2,312 (2024) and $2,304 (2025), up $180.
+- Michigan now requires `state_facts.MI(taxable_exempt_interest=...)` when
+  `tax_exempt_interest` is nonzero (Schedule 1 line 1), and
+  `state_facts.MI(taxable_other_income=...)` when `schedule_1_income` is
+  nonzero; the exempt rest (taxable Social Security, Michigan refunds,
+  retirement benefits) is subtracted on line 13. Both returns used to compute
+  silently.
+- `state_facts.MI(subtractions=...)` is now Schedule 1 line 31 less the exempt
+  part of `schedule_1_income` tenforty subtracts itself. A caller who passed
+  the full line 31 total with `schedule_1_income` must take that part out;
+  `mi.schedule_1.line_31.net_of_entered_amounts` reports the overlap with its
+  dollar amount.
+- New Michigan assumptions: `mi.city_income_tax_not_included` on every graph
+  return (Detroit and other city income taxes are a separate return and are not
+  in `state_total_tax`), and `mi.schedule_1.line_10.us_obligation_interest_taxed`
+  on a return with interest or dividends and no `subtractions`. See
+  [docs/states/MI.md](docs/states/MI.md).
+
 ### Changed (North Carolina 2023: dependents on OTS are now refused)
 
 - North Carolina 2023 returns (OTS, the default for 2023) and any
