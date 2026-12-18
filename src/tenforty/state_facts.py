@@ -1541,6 +1541,7 @@ TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
     "CA": "taxable_exempt_interest",
+    "IN": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
     "MI": "taxable_exempt_interest",
     "MS": "taxable_exempt_interest",
@@ -2191,6 +2192,8 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
                     + (
                         "True) or =False. "
                         if fact["unit"] == "Bool"
+                        else "<whole number>). "
+                        if fact["unit"] == "Count"
                         else "<actual whole-dollar amount>). "
                     )
                     + fact["description"],

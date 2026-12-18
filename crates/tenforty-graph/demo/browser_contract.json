@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "bfb97ed595ed6999e638b7804c3aa584b7affe922f1b7c497359d3f42696edca",
-        "manifest_sha256": "b99458bb04346b9b6f87e40f1602dd60d5017a5ad9501da8dac2a8ba6b778746"
+        "sha256": "b9a8245dd31903d17ff65eeb17db78a971ded0d9ce2ddd3803d81b7f197a0d8b",
+        "manifest_sha256": "2505642bcd584cd2e9cfa5d3454391be7a3ba19e5e22edc4512766ae4af1e357"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "6a1bf39222a51324869b8472f238de849ffd392f81add24ab5d804b5208aa136",
-        "manifest_sha256": "c3b6503b95ba1b5254a88e9156028d6ae624efb4194282bf04b03f0b09fab39b"
+        "sha256": "cc05ecd3f3caab89cbe6733cd367c6caaf11438304670258c3950e948e348239",
+        "manifest_sha256": "907111dd7a96da362d66a84e53fc6b3f7276935c95ccbce6854ef0e35fc74b3d"
       }
     }
   },
@@ -1015,12 +1015,12 @@
         "2024": {
           "state_adjusted_gross_income": "in_it40_L7_in_agi",
           "state_taxable_income": "in_it40_L7_in_agi",
-          "state_total_tax": "in_it40_L8_in_state_tax"
+          "state_total_tax": "in_it40_L10_in_total_tax"
         },
         "2025": {
           "state_adjusted_gross_income": "in_it40_L7_in_agi",
           "state_taxable_income": "in_it40_L7_in_agi",
-          "state_total_tax": "in_it40_L8_in_state_tax"
+          "state_total_tax": "in_it40_L10_in_total_tax"
         }
       },
       "unsupported_inputs": {
@@ -1028,11 +1028,65 @@
         "2025": []
       },
       "refused_statuses": {
-        "2024": {},
-        "2025": {}
+        "2024": {
+          "single": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Single returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "married_joint": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Married/Joint returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "married_separate": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Married/Sep returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "head_of_household": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Head_of_House returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "qualifying_widow": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Widow(er) returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          }
+        },
+        "2025": {
+          "single": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Single returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "married_joint": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Married/Joint returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "married_separate": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Married/Sep returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "head_of_household": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Head_of_House returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          },
+          "qualifying_widow": {
+            "message": "Indiana returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "IN Widow(er) returns on the graph backend need county_code, which has no default: pass state_facts=tenforty.state_facts.IN(county_code=<whole number>). Indiana county tax (Form IT-40 line 9, Schedule CT-40) is part of state_total_tax and is owed by nearly every Indiana resident, at 0.5% to 3% of Indiana AGI (line 7) depending on the county. Pass the two-digit code, 1 to 92, of the Indiana county where the primary filer lived on January 1 of the tax year, from the county rate chart on the back of Schedule CT-40 (https://forms.in.gov/Download.aspx?id=16337 for 2024, https://forms.in.gov/Download.aspx?id=16902 for 2025; codes run alphabetically from 1 Adams to 92 Whitley, for example Allen is 2, Hamilton 29, Lake 45, Marion 49 and St. Joseph 71; docs/states/IN.md lists them all). 0 is valid: the filer lived outside Indiana on January 1 (code 00, for example military stationed elsewhere), and line 9 is then 0. Codes 94 to 99 on the chart name states for the county where you worked and are refused. On a joint return both spouses are taxed at this county's rate; a spouse who lived in a different county on January 1 (CT-40 column B) is not supported."
+          }
+        }
       },
       "required_facts": {
         "2024": [
+          {
+            "field": "state_facts.IN.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Indiana taxes: interest on other states' and their localities' obligations acquired after 2011 is added back (Schedule 1 line 3), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Indiana taxes: state tax refunds, taxable Social Security and railroad retirement benefits, and part of unemployment compensation are deducted (Schedule 2 lines 3, 5, 6 and 10), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.IN.additional_exemption_children",
             "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
@@ -1047,6 +1101,18 @@
           }
         ],
         "2025": [
+          {
+            "field": "state_facts.IN.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Indiana taxes: interest on other states' and their localities' obligations acquired after 2011 is added back (Schedule 1 line 3), which the federal amount does not identify.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IN.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Indiana taxes: state tax refunds, taxable Social Security and railroad retirement benefits, and part of unemployment compensation are deducted (Schedule 2 lines 3, 5, 6 and 10), which the federal aggregate does not identify.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
           {
             "field": "state_facts.IN.additional_exemption_children",
             "description": "IN returns with dependents need the number of children who qualify for the additional exemption.",
@@ -1068,6 +1134,62 @@
       "exclusion_reasons": {
         "2024": [],
         "2025": []
+      },
+      "limited_outputs": {
+        "2024": {
+          "single": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "married_joint": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "married_separate": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "head_of_household": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "qualifying_widow": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          }
+        },
+        "2025": {
+          "single": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "married_joint": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "married_separate": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "head_of_household": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          },
+          "qualifying_widow": {
+            "state_adjusted_gross_income": ["state_facts.IN.county_code"],
+            "state_taxable_income": ["state_facts.IN.county_code"],
+            "state_total_tax": ["state_facts.IN.county_code"]
+          }
+        }
       }
     },
     "KS": {

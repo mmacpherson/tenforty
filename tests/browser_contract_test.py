@@ -102,6 +102,31 @@ def test_browser_refuses_what_python_refuses_on_the_graph():
             assert spec["unsupported_inputs"][year] == [], code
 
 
+def test_browser_declines_indiana_until_it_collects_the_county_code():
+    """Every Indiana status is refused: the calculator has no county_code input.
+
+    county_code is required on every Indiana graph return (the maintainer,
+    2026-12-18); docs/states/IN.md and the CHANGELOG say the browser declines
+    Indiana until it collects the code.
+    """
+    message = (
+        "Indiana returns with this filing status need information this "
+        "calculator doesn't collect yet; the Python library supports them."
+    )
+    for year in ("2024", "2025"):
+        refused = CONTRACT["jurisdictions"]["IN"]["refused_statuses"][year]
+        assert set(refused) == {
+            "single",
+            "married_joint",
+            "married_separate",
+            "head_of_household",
+            "qualifying_widow",
+        }
+        for refusal in refused.values():
+            assert refusal["message"] == message
+            assert "county_code" in refusal["detail"]
+
+
 def test_browser_ui_uses_the_public_calculation_boundary():
     """The DOM layer must not regress to form-node bindings or silent zeros."""
     app_source = APP_PATH.read_text(encoding="utf-8")
