@@ -937,6 +937,21 @@ _CA_AMT_TEXT = (
 )
 
 
+# Form 540 booklet, line 18, "California Standard Deduction Chart for Most
+# People" (2024 and 2025): single or married/RDP filing separately, and the
+# other statuses. Line 18 takes the larger of this and Schedule CA line 29.
+_CA_STANDARD_DEDUCTION: dict[int, tuple[int, int]] = {
+    2024: (5_540, 11_080),
+    2025: (5_706, 11_412),
+}
+
+
+def _ca_standard_deduction(row: FactRow) -> int:
+    """Return Form 540 line 18's standard deduction for the return's status."""
+    single, other = _CA_STANDARD_DEDUCTION[row.year]
+    return single if row.status in ("Single", "Married/Sep") else other
+
+
 def ca_line_assumptions(
     row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
@@ -947,9 +962,12 @@ def ca_line_assumptions(
     taxable_interest, on 2024-2025 returns, the graph only while
     state_facts.CA.income_subtractions is absent. The graph
     takes line 61 as 0 without state_facts.CA.alternative_minimum_tax, and
-    reports that where the return itemizes on California, the common way to
-    owe California AMT without incentive stock options (which require the
-    fact).
+    reports that where the prepared itemized amount exceeds the standard
+    deduction, so line 18 itemizes: the common way to owe California AMT
+    without incentive stock options (which require the fact). A return on the
+    standard deduction owes none from it: Schedule P line 1 adds back the
+    standard deduction, and 7% of AMTI less the exemption stays below the
+    line 31 regular tax.
     """
     if not (row.state == "CA" and row.year in _CA_YEARS and row.engine):
         return ()
@@ -988,7 +1006,8 @@ def ca_line_assumptions(
     if (
         row.engine == "graph"
         and supplied.get("alternative_minimum_tax") is None
-        and supplied.get("itemized_deductions")
+        and _whole_dollars(supplied.get("itemized_deductions"))
+        > _ca_standard_deduction(row)
     ):
         records.append(
             Assumption(

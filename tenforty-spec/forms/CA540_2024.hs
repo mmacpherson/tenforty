@@ -13,7 +13,7 @@ import TenForty
 
 ca540_2024 :: Either FormError Form
 ca540_2024 = form "ca_540" 2024 $ do
-  reportedConvention "ca.itemized_deductions.separate_spouse_consistent" "filing_status" "Married/Sep" "California Married/RDP filing separately: both spouses must itemize or both take the standard deduction (booklet line 18). This return takes the larger of the prepared California itemized deductions and the standard deduction, assuming the spouse's choice is consistent with it."
+  reportedConvention "ca.itemized_deductions.separate_spouse_consistent" "filing_status" "Married/Sep" "California Married/RDP filing separately: both spouses must itemize or both take the standard deduction (booklet line 18). This return takes the larger of the prepared California itemized deductions and the standard deduction, assuming the spouse's choice is consistent with it. If the spouse takes the standard deduction, pass state_facts.CA(itemized_deductions=0) so this return does too. If the spouse itemizes and this return's itemized deductions are below the standard deduction, this return must still itemize; tenforty does not compute that case and overstates the line 18 deduction by the difference."
   defineTable californiaBracketsTable2024
 
   -- Money lines are whole dollars (pre-printed .00 on Form 540).
