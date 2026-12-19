@@ -1,5 +1,30 @@
 ## [Unreleased]
 
+### Changed (Illinois no-surprises pass)
+
+- Illinois 2024–2025 graph returns now add back `tax_exempt_interest` on
+  IL-1040 line 2, as the form does: Illinois taxes all federally tax-exempt
+  interest, its own bonds included, except the obligations Schedule M lists
+  as exempt. A nonzero `tax_exempt_interest` now requires
+  `state_facts.IL(taxable_exempt_interest=...)` (usually all of it); it used to
+  be left out and reported as `state.tax_exempt_interest.not_added`.
+- A nonzero `schedule_1_income` now requires
+  `state_facts.IL(taxable_other_income=...)`; the exempt rest (taxable Social
+  Security, qualified retirement income, state income tax refunds) is
+  subtracted. It used to be taxed in full: married filing jointly, both 67,
+  $25,000 of other income of which $3,000 is taxable, 2025 tax $3,727, down
+  from $4,816.
+- New optional facts: `other_subtractions` (IL-1040 line 7, net of what
+  tenforty enters), `property_tax_paid` and `k12_education_expenses` (Schedule
+  ICR). `state_total_tax` is now IL-1040 line 19, after the Schedule ICR
+  credits; it equals the old line 12 unless those facts are supplied.
+- New Illinois assumptions, each only where it can change the result:
+  `il.schedule_icr.line_4.property_tax_credit_not_claimed`,
+  `il.schedule_icr.line_7.education_expense_credit_not_claimed`,
+  `il.schedule_m.line_22.us_obligation_interest_taxed` and
+  `il.schedule_m.line_42.net_of_entered_amounts`. Raw IL payment nodes are
+  renamed to the form's line numbers (25, 26, 31-33). See
+  [docs/states/IL.md](docs/states/IL.md).
 ### Changed (Maine no-surprises pass)
 
 - Maine 2024–2025 graph returns now read the age-65 flags: each box adds
