@@ -850,6 +850,10 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Runtime>()?;
     m.add_class::<crate::python_exact::ExactGraph>()?;
     m.add_class::<crate::python_exact::ExactRuntime>()?;
+    m.add_function(wrap_pyfunction!(
+        crate::python_exact::_exact_whole_dollars,
+        m
+    )?)?;
     structured_error_py::register(m)?;
     m.add_function(wrap_pyfunction!(_qa_natural_federal, m)?)?;
     m.add_function(wrap_pyfunction!(_qa_ms_prepared, m)?)?;

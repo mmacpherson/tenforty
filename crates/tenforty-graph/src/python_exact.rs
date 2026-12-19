@@ -15,12 +15,14 @@ use crate::exact_number::Exact;
 use crate::exact_point::{self, PointFailure};
 use crate::graph::{FilingStatus as RsFilingStatus, NodeId};
 use crate::python::{parse_filing_status, python_input_number, FilingStatus};
-use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
+use crate::structured_error::{ErrorStage, StructuredError};
 
+type Differences = Option<HashMap<String, (Vec<f64>, Vec<f64>)>>;
 type Columns = (
     Vec<String>,
     HashMap<String, Vec<f64>>,
     HashMap<String, Vec<f64>>,
+    Vec<Vec<Option<f64>>>,
 );
 
 fn raise(record: StructuredError) -> PyErr {
@@ -30,23 +32,20 @@ fn raise(record: StructuredError) -> PyErr {
 }
 
 fn record(stage: ErrorStage, failure: PointFailure) -> Box<StructuredError> {
-    Box::new(match failure {
-        PointFailure::Eval(error) => StructuredError::from_eval(stage, error),
-        PointFailure::Ingress(kind) => StructuredError::new(
-            ErrorKind::from_code(kind).unwrap_or(ErrorKind::InternalError),
-            ErrorStage::Set,
-            "An input value exceeds the exact runtime's limits.".into(),
-        ),
-        PointFailure::NoFloatView(node, kind) => {
-            let mut record = StructuredError::new(
-                ErrorKind::from_code(kind).unwrap_or(ErrorKind::InternalError),
-                ErrorStage::Output,
-                "An exact result has no finite float view.".into(),
-            );
-            record.node = Some(node);
-            record
-        }
+    Box::new(exact_point::record(stage, failure))
+}
+
+fn derived_specs(spec: &str) -> PyResult<Vec<exact_point::Derived>> {
+    serde_json::from_str(spec).map_err(|error| {
+        pyo3::exceptions::PyValueError::new_err(format!("Invalid derived specification: {error}"))
     })
+}
+
+/// The canonical decimal of a finite float, rounded half up to whole dollars,
+/// as the engine reads and rounds it; None for a non-finite value.
+#[pyfunction]
+pub(crate) fn _exact_whole_dollars(value: f64) -> Option<i64> {
+    exact_point::whole_dollars(value)
 }
 
 fn eval_error(stage: ErrorStage, error: EvalError) -> PyErr {
@@ -113,11 +112,18 @@ impl ExactGraph {
     /// Returns (status_col, input_cols, output_cols) like the float
     /// `Graph.eval_scenarios_zip`. Each row's values equal what `_ExactRuntime`
     /// returns for the same row; the lowest failing row raises, its `row` set.
+    ///
+    /// `differences` maps an input to two columns (minuend, subtrahend), read
+    /// as the difference of their canonical decimals. `derived` is a JSON list
+    /// of derived values; the fourth element holds them per row.
+    #[pyo3(signature = (inputs, statuses, outputs, differences=None, derived=None))]
     fn eval_scenarios_zip(
         &self,
         inputs: Bound<'_, PyDict>,
         statuses: Vec<String>,
         outputs: Vec<String>,
+        differences: Differences,
+        derived: Option<String>,
     ) -> PyResult<Columns> {
         let graph = &self.inner;
         let rows = statuses.len();
@@ -156,8 +162,24 @@ impl ExactGraph {
             columns.push((name, id, values));
         }
         let output_ids = output_nodes(graph, &outputs)?;
+        let mut pairs = Vec::new();
+        for (name, (minuends, subtrahends)) in differences.unwrap_or_default() {
+            if minuends.len() != rows || subtrahends.len() != rows {
+                return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                    "Difference '{name}' must have one pair per row"
+                )));
+            }
+            let id = input_node(graph, &name)?;
+            pairs.push((name, id, minuends, subtrahends));
+        }
+        let specs = derived
+            .as_deref()
+            .map(derived_specs)
+            .transpose()?
+            .unwrap_or_default();
 
-        let run = |row: usize| -> Result<Vec<f64>, Box<StructuredError>> {
+        type Row = (Vec<f64>, Vec<Option<f64>>);
+        let run = |row: usize| -> Result<Row, Box<StructuredError>> {
             let mut set = HashMap::new();
             for (name, id, values) in &columns {
                 if let Some(value) = values[row] {
@@ -166,9 +188,19 @@ impl ExactGraph {
                     set.insert(*id, exact);
                 }
             }
-            exact_point::evaluate(graph, parsed[row], &set, HashMap::new(), &output_ids)
+            for (name, id, minuends, subtrahends) in &pairs {
+                let exact =
+                    exact_point::read_difference(graph, *id, name, minuends[row], subtrahends[row])
+                        .map_err(|failure| record(ErrorStage::Set, failure))?;
+                set.insert(*id, exact);
+            }
+            let (cache, values) =
+                exact_point::evaluate(graph, parsed[row], &set, HashMap::new(), &output_ids);
+            let values = values.map_err(|failure| record(ErrorStage::Point, failure))?;
+            let derived = exact_point::evaluate_derived(graph, parsed[row], &set, cache, &specs)
                 .1
-                .map_err(|failure| record(ErrorStage::Point, failure))
+                .map_err(|failure| record(ErrorStage::Output, failure))?;
+            Ok((values, derived))
         };
         let results: Vec<_> = inputs.py().detach(|| {
             #[cfg(feature = "parallel")]
@@ -181,11 +213,13 @@ impl ExactGraph {
             .iter()
             .map(|name| (name.clone(), Vec::with_capacity(rows)))
             .collect();
+        let mut derived_rows = Vec::with_capacity(rows);
         for (row, result) in results.into_iter().enumerate() {
-            let values = result.map_err(|mut failure| {
+            let (values, derived) = result.map_err(|mut failure| {
                 failure.row = Some(row);
                 raise(*failure)
             })?;
+            derived_rows.push(derived);
             for (name, value) in outputs.iter().zip(values) {
                 output_cols
                     .get_mut(name)
@@ -214,7 +248,7 @@ impl ExactGraph {
                     .expect("status name")
             })
             .collect();
-        Ok((status_col, input_cols, output_cols))
+        Ok((status_col, input_cols, output_cols, derived_rows))
     }
 }
 
@@ -254,6 +288,27 @@ impl ExactRuntime {
         self.inputs.insert(id, exact);
         self.cache.clear();
         Ok(())
+    }
+
+    /// Set `name` to `minuend - subtrahend`, the difference of the two
+    /// canonical decimals, independent of any Python Decimal context.
+    fn set_difference(&mut self, name: &str, minuend: f64, subtrahend: f64) -> PyResult<()> {
+        let id = input_node(&self.graph, name)?;
+        let exact = exact_point::read_difference(&self.graph, id, name, minuend, subtrahend)
+            .map_err(|failure| raise(*record(ErrorStage::Set, failure)))?;
+        self.inputs.insert(id, exact);
+        self.cache.clear();
+        Ok(())
+    }
+
+    /// Derived values (a JSON list), each computed exactly and converted once.
+    fn eval_derived(&mut self, spec: &str) -> PyResult<Vec<Option<f64>>> {
+        let specs = derived_specs(spec)?;
+        let cache = std::mem::take(&mut self.cache);
+        let (cache, views) =
+            exact_point::evaluate_derived(&self.graph, self.status, &self.inputs, cache, &specs);
+        self.cache = cache;
+        views.map_err(|failure| raise(*record(ErrorStage::Output, failure)))
     }
 
     fn unset(&mut self, name: &str) -> PyResult<()> {

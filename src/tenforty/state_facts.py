@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import (
@@ -822,8 +823,22 @@ CA_NET_OF_ENTERED_ID = "ca.schedule_ca.line_27.net_of_entered_amounts"
 
 
 def _whole_dollars(value: object) -> int:
-    """Round half up to whole dollars, as the graph's Schedule CA entries do."""
-    return math.floor(float(value or 0) + 0.5)
+    """Round half up to whole dollars exactly as the graph engine does.
+
+    The engine reads a float as its canonical shortest decimal and rounds that
+    decimal half up, so nextafter(0.5, 0) (0.49999999999999994) is $0. The
+    reading comes from the engine's own ingress when the graph extension is
+    installed; otherwise from the shortest repr, the same decimal.
+    """
+    amount = float(value or 0)
+    try:
+        from .graphlib import graphlib as native
+    except ImportError:
+        return math.floor(Fraction(repr(amount)) + Fraction(1, 2))
+    whole = native._exact_whole_dollars(amount)
+    if whole is None:
+        raise ValueError(f"{amount!r} has no whole-dollar reading")
+    return whole
 
 
 def _ca_own_schedule_ca_entries(

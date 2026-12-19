@@ -93,6 +93,20 @@ impl Exact {
         Ok(Self(BigRational::new(numerator, denominator)))
     }
 
+    /// An exact integer.
+    #[cfg(any(feature = "python", feature = "wasm"))]
+    pub fn from_integer(value: i64) -> Self {
+        Self(BigRational::from_integer(BigInt::from(value)))
+    }
+
+    /// The whole number nearest, halves rounding up: floor(x + 1/2), the
+    /// graph's `round` quantizer at a $1 step.
+    #[cfg(feature = "python")]
+    pub fn round_half_up(&self) -> Option<i64> {
+        let half = BigRational::new(BigInt::one(), BigInt::from(2));
+        (&self.0 + half).floor().to_integer().to_i64()
+    }
+
     /// The nearest binary64, ties to even; overflow is `float_overflow`.
     #[cfg(any(test, feature = "python", feature = "wasm"))]
     pub fn to_f64(&self, meter: &WorkMeter) -> Result<f64, &'static str> {
