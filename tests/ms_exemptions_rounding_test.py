@@ -389,6 +389,9 @@ def test_independent_ms_returns(case, year, backend):
         tax25,
     ) = case
     # W-2 box 16 equals box 1, stated so the line 38 reading is not reported.
+    # The archived separate returns take the standard deduction, so the
+    # spouse is stated to take it too (Form 80-100 instructions, Deductions;
+    # tenforty-s48h.131).
     fact = (
         state_facts.MS(
             taxpayer_adjusted_gross_income=rounded_agi - spouse,
@@ -396,7 +399,10 @@ def test_independent_ms_returns(case, year, backend):
             state_wages=agi,
         )
         if status == "J"
-        else state_facts.MS(state_wages=agi)
+        else state_facts.MS(
+            state_wages=agi,
+            **({"spouse_claims_itemized_deductions": False} if status == "MFS" else {}),
+        )
     )
 
     def call():
