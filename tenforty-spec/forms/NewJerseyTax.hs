@@ -23,8 +23,13 @@
 --   or less (Single, MFS) or $20,000 or less (MFJ, HoH, QW).
 -- * Line 43 (p. 31): below $100,000 of line 42 taxable income, the Tax Table
 --   ($50 rows priced at the row midpoint, whole dollars); otherwise the Tax
---   Rate Schedules. Whole-dollar rounding of the other lines is optional
---   (p. 4, "Rounding"), so they keep cents.
+--   Rate Schedules (p. 63): line 42 times the bracket rate, less the printed
+--   subtraction. Entries are dollars and cents, and rounding to whole dollars
+--   is optional (p. 4, "Rounding": "Instead of making dollars-and-cents
+--   entries on your return, you can round and use whole dollar amounts"), so
+--   lines keep cents. A rate-schedule product can run to seven decimal places;
+--   line 43 is entered to the cent, half a cent up, the direction p. 4 gives
+--   for whole dollars (tenforty-s48h.110).
 module NewJerseyTax
   ( NewJerseyYear (..),
     newJersey1040,
@@ -34,6 +39,34 @@ where
 import Data.Text (Text)
 import StateTaxTable
 import TenForty
+
+-- | A Tax Rate Schedule (p. 63) in exact integer arithmetic: line 42 in cents
+-- times the bracket rate in hundred-thousandths (every NJ rate has at most five
+-- decimals) is an integer, so dividing by 100,000 lands exactly on a
+-- half-cent tie when there is one, and rounds half up to the cent; the printed
+-- subtraction is whole cents. The result is in dollars.
+exactScheduleTax :: Table -> Expr Dollars -> Expr Dollars
+exactScheduleTax table income = dollars 1 .*. (taxCents ./. dollars 100)
+  where
+    incomeCents = roundE (income .*. rate 100)
+    brackets = case table of
+      TableBracket _ bracketTable -> bracketTableList bracketTable
+      _ -> error "exactScheduleTax: a New Jersey rate schedule is a bracket table"
+    -- (upper threshold, rate, subtraction): the subtraction is the rate times
+    -- the bracket's lower bound less the tax at that bound.
+    steps = go 0 0 brackets
+    go _ _ [] = []
+    go lower base (bracket : rest) =
+      let bracketRateValue = unAmount (bracketRate bracket)
+          subtraction = bracketRateValue * lower - base
+          upper = bsSingle . fmap unAmount <$> bracketThreshold bracket
+          nextBase = maybe base (\top -> base + bracketRateValue * (top - lower)) upper
+       in (upper, bracketRateValue, subtraction) : maybe [] (\top -> go top nextBase rest) upper
+    priced (_, bracketRateValue, subtraction) =
+      roundE (dollars 1 .*. ((incomeCents .*. rate (bracketRateValue * 100000)) ./. dollars 100000)) .-. dollars (subtraction * 100)
+    taxCents = foldr select (dollars 0) steps
+    select step@(Just top, _, _) rest = ifPos (dollars top .-. income) (priced step) rest
+    select step@(Nothing, _, _) _ = priced step
 
 stateWagesDescription :: Text
 stateWagesDescription =
@@ -146,13 +179,11 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
       l39 `subtractNotBelowZero` l41
 
   let scheduleFor single joint = byStatusE (byStatus single joint single joint joint)
-      singleId = tableId (njSingleTable year)
-      jointId = tableId (njJointTable year)
-      taxOn rateSchedule = stateTaxTable [GridRows 100000 50 25] rateSchedule (bracketTax rateSchedule l42) l42
+      taxOn rateTable = stateTaxTable [GridRows 100000 50 25] (tableId rateTable) (exactScheduleTax rateTable l42) l42
       filingThreshold = byStatusE (fmap lit (byStatus 10000 20000 10000 20000 20000))
   l43 <-
     keyOutput "L43" "nj_tax" "Tax on line 42 (Tax Table below $100,000, else Tax Rate Schedules)" $
-      ifPos (l29 .-. filingThreshold) (scheduleFor (taxOn singleId) (taxOn jointId)) (dollars 0)
+      ifPos (l29 .-. filingThreshold) (scheduleFor (taxOn (njSingleTable year)) (taxOn (njJointTable year))) (dollars 0)
 
   l44 <- rawFact DollarsUnit "L44" "other_jurisdiction_credit" "Prepared NJ-1040 line 44 credit for taxes paid to other jurisdictions"
   l45 <- interior "L45" "balance_of_tax" (l43 `subtractNotBelowZero` l44)

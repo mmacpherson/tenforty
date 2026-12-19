@@ -429,3 +429,32 @@ def test_supplied_exempt_interest_fact_suppresses_the_generic_assumption(year):
     assert "state.tax_exempt_interest.not_added" not in {
         record.id for record in result.assumptions
     }
+
+
+# Tax Rate Schedules, 2024 and 2025 NJ-1040 instructions p. 63 (rates and
+# subtractions the same both years): Table A (Single) over $75,000 to
+# $500,000, line 42 x .0637 - $2,126.25; Table B (joint) over $150,000 to
+# $500,000, line 42 x .0637 - $4,042.50. Line 42 is wages less the $1,000
+# regular exemption per person (line 6). Entries are dollars and cents (p. 4,
+# "Rounding"); the sub-cent product is entered to the cent, half up
+# (tenforty-s48h.110). Independent derivation from the form, 2026-12-19:
+#   Single 137,777: 136,777 x .0637 = 8,712.6949 - 2,126.25 = 6,586.4449 -> 6,586.44
+#   Single 250,000: 249,000 x .0637 = 15,861.30 - 2,126.25 = 13,735.05
+#   Single 101,050: 100,050 x .0637 = 6,373.185 - 2,126.25 = 4,246.935 -> 4,246.94 (tie)
+#   Joint 152,051: 150,051 x .0637 = 9,558.2487 - 4,042.50 = 5,515.7487 -> 5,515.75
+RATE_SCHEDULE_CENTS = [
+    ("Single", 137_777, 6_586.44),
+    ("Single", 250_000, 13_735.05),
+    ("Single", 101_050, 4_246.94),
+    ("Married/Joint", 152_051, 5_515.75),
+]
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize(("status", "wages", "expected"), RATE_SCHEDULE_CENTS)
+def test_rate_schedule_tax_is_rounded_to_the_cent(year, status, wages, expected):
+    """Line 43 from the Tax Rate Schedules is to the cent, a half cent up."""
+    result = evaluate_return(
+        year=year, state="NJ", filing_status=status, w2_income=wages, backend="graph"
+    )
+    assert result.state_total_tax == expected

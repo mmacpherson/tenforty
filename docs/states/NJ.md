@@ -12,8 +12,8 @@ Graph computes the New Jersey NJ-1040 for full-year residents in 2024 and
 | `state_total_tax` | Line 54. With the public inputs this is line 43, the tax from the Tax Table (below $100,000) or the Tax Rate Schedules; no tax at gross income of $10,000 or less ($20,000 joint, head of household, widow(er)) | Before every credit: the credit for taxes paid to other jurisdictions (line 44), lines 46 to 48, and the property tax credit, earned income credit and child tax credit, which the form counts as payments (lines 56, 58, 65) |
 | `state_tax_bracket` | The Tax Rate Schedule rate at line 42 | not a tax |
 
-Rate-schedule tax keeps cents; whole-dollar rounding is optional (NJ-1040
-instructions p. 4). `num_dependents` gives $1,500 each (lines 10 and 11);
+Rate-schedule tax is to the cent, half a cent up; whole-dollar rounding is
+optional (NJ-1040 instructions p. 4; decision 8). `num_dependents` gives $1,500 each (lines 10 and 11);
 `filer_65_or_older` and, on a joint return, `spouse_65_or_older` give $1,000
 each (line 7). `dependent_exemptions` is the line 13 total, used when it is
 higher than what the inputs establish, for the blind, disabled, veteran or
@@ -140,8 +140,18 @@ The tests: `tests/ots_nj_gains_business_test.py` and
    credit are both common (instructions, lines 40a to 41).
 7. **Line 31 defaults to 0, silently** (review decision, 2026-12-16). It is required whenever a
    federal itemized expense is present.
-8. **Rate-schedule tax keeps cents** (review decision, 2026-12-16). Instructions p. 4,
-   "Rounding": whole dollars are optional.
+8. **Rate-schedule tax keeps cents, rounded half up to the cent** (review
+   decision, 2026-12-16; cent rounding 2026-12-18, tenforty-s48h.110).
+   Instructions p. 4, "Rounding": "Instead of making dollars-and-cents entries
+   on your return, you can round and use whole dollar amounts", so whole
+   dollars are optional and every entry is dollars and cents. The Tax Rate
+   Schedules (p. 63) multiply line 42 by a rate of up to five decimals, which
+   can give sub-cent amounts; the form gives no sub-cent rule, so line 43 is
+   rounded to the cent half up, the direction p. 4 gives for whole dollars.
+   It is computed in exact integer arithmetic (line 42 in cents times the rate
+   in hundred-thousandths), so a half-cent tie rounds up: line 42 of $100,050
+   gives 100,050 x 0.0637 = 6,373.185, less 2,126.25, = 4,246.935, entered as
+   $4,246.94. OTS rounds to the cent too.
 
 Evidence: docs/validation/derivations/nj-gains-business-2023-2025.md,
 nj-exemptions-rental-2024-2025.md and nj-facts-2024-2025.md.
