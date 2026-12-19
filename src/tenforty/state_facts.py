@@ -1484,6 +1484,17 @@ _OH_OTS_GAPS: tuple[tuple[str, str], ...] = (
         ),
     ),
     (
+        "oh.ots.exemption.allowed_at_750000",
+        (
+            "OTS allows the $1,900 personal and dependent exemption at any Ohio "
+            "MAGI above $80,000, where the 2025 IT 1040 allows none at MAGI of "
+            "$750,000 or more (line 4). If this return's Ohio MAGI is $750,000 or "
+            "more, Ohio tax is understated by 3.125% of $1,900, $59.38, per "
+            "exemption (upstream OTS defect, docs/upstream-ots-reports.md report "
+            "25)."
+        ),
+    ),
+    (
         OH_US_INTEREST_ID,
         (
             "The Schedule of Adjustments deduction for interest and dividends on "
@@ -1495,6 +1506,29 @@ _OH_OTS_GAPS: tuple[tuple[str, str], ...] = (
         ),
     ),
 )
+
+
+OH_2025_EXEMPTION_MAGI_LIMIT = 750_000
+_INCOME_INPUTS = (
+    "w2_income",
+    "taxable_interest",
+    "ordinary_dividends",
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "self_employment_income",
+    "rental_income",
+    "schedule_1_income",
+)
+
+
+def _income_input_total(inputs: Mapping[str, object]) -> float:
+    """Bound federal AGI from above by the income inputs' positive parts."""
+    total = 0.0
+    for name in _INCOME_INPUTS:
+        value = inputs.get(name)
+        if isinstance(value, int | float) and value > 0:
+            total += value
+    return total
 
 
 def oh_ots_assumptions(
@@ -1520,6 +1554,8 @@ def oh_ots_assumptions(
             or (joint and inputs.get("spouse_65_or_older"))
         ),
         "oh.ots.earned_income_credit.not_taken": inputs.get("eitc_eligible") is True,
+        "oh.ots.exemption.allowed_at_750000": row.year == 2025
+        and _income_input_total(inputs) >= OH_2025_EXEMPTION_MAGI_LIMIT,
         OH_US_INTEREST_ID: bool(
             inputs.get("taxable_interest") or inputs.get("ordinary_dividends")
         ),
