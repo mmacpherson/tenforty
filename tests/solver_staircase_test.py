@@ -23,7 +23,7 @@ import struct
 from fractions import Fraction
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import tenforty
@@ -222,6 +222,9 @@ _START_WAGES = st.one_of(
     target_wages=_ROW_EDGE_WAGES,
     start_wages=_START_WAGES,
 )
+# A solver oracle (tens of exact evaluations per example), bounded rather than
+# scaled with the profile, as CLAUDE.md asks; the strategy aims at row edges.
+@settings(max_examples=200)
 def test_solve_round_trips_targets_observed_on_tax_table_steps(
     year, filing_status, state, target_wages, start_wages
 ):
