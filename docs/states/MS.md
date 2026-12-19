@@ -79,6 +79,15 @@ Security, a $12,000 state retirement pension and $3,000 of unemployment are
 
 ## Optional facts
 
+- `state_facts.MS(spouse_claims_itemized_deductions=...)` (married filing
+  separately only): True if your spouse itemizes on their Mississippi return, False
+  if the spouse takes the standard deduction. Form 80-100 instructions, Deductions: "if one spouse itemizes then the other spouse must also itemize. You cannot take the standard deduction if your spouse takes itemized deductions." True makes this return
+  itemize (`itemized_deductions`, 0 when absent) even below the standard
+  deduction; False makes it take the standard deduction even when itemizing
+  would be larger. Absent, the larger is taken and
+  `ms.itemized_deductions.separate_spouse_consistent` is reported. It is the
+  spouse's Mississippi election, not the federal one (`standard_or_itemized`)
+  (review decision, 2026-12-19, tenforty-s48h.131).
 - `state_wages`: total W-2 box 16 ("State wages, tips, etc."), which line 38
   takes (instructions, Line 38). It replaces `w2_income` on line 38 only;
   federal tax still uses `w2_income`. Absent, line 38 is `w2_income`, reported
@@ -91,6 +100,16 @@ Security, a $12,000 state retirement pension and $3,000 of unemployment are
 
 Each appears in `result.assumptions` only where it can change the result.
 
+- `ms.itemized_deductions.separate_spouse_consistent` (graph): on a married
+  filing separately return without `spouse_claims_itemized_deductions`, the
+  larger of the prepared itemized amount and the standard deduction is taken,
+  assuming the spouse made the same choice (Form 80-100 instructions, Deductions). Reported on every such
+  return, even with nothing itemized, because the spouse's election binds this
+  one: if the spouse itemizes, this return must itemize even below the
+  standard deduction ($2,300 too much deducted at most); if the spouse takes
+  the standard deduction, so must this return. Pass
+  `state_facts.MS(spouse_claims_itemized_deductions=...)` to compute the
+  actual case; either value ends the record.
 - `ms.form_80105.line_38.federal_wages`: `state_wages` was not given on a
   return with wages, so line 38 is W-2 box 1. Where box 16 differs (for
   example wages a Mississippi resident earned in another state and the
@@ -139,12 +158,6 @@ Each appears in `result.assumptions` only where it can change the result.
   input carries blindness, so tax can be too high by $70.50 (2024) or $66
   (2025) per box, at most two boxes. Raw graph callers can set the prepared
   line 10 amount (tenforty-s48h.117).
-- **Married filing separately, spouse itemizes**: when one spouse itemizes
-  on the Mississippi return, the other must too (instructions, Deductions).
-  tenforty takes the larger of `itemized_deductions` and the standard
-  deduction, so a separate filer whose spouse itemizes and whose own itemized
-  deductions are below $2,300 is undertaxed by at most 4.7% of $2,300, $108
-  (tenforty-s48h.117).
 - **Losses on Schedule N**: `taxable_other_income` cannot be negative, so a
   Mississippi net operating loss carryforward or other Schedule N loss is not
   expressible; a negative `schedule_1_income` has no Mississippi effect
@@ -193,9 +206,13 @@ OTS has no Mississippi return for any year, so nothing to compare.
    from what the W-2 shows.
 6. **U.S. obligation interest is taxed and reported** (review decision,
    2026-12-18) until an input separates it (tenforty-s48h.91).
-7. **The married-filing-separately itemizing rule is documented, not
-   reported** (review decision, 2026-12-18): the case is rare, at most $108,
-   and no fact could silence the record.
+7. **The married-filing-separately itemizing rule is computed from an
+   optional fact and reported when absent** (review decision, 2026-12-19,
+   tenforty-s48h.131; it replaces the 2026-12-18 decision to document it
+   only, which rested on there being no fact to silence the record). The
+   effect is at most 4.7% (2024) or 4.4% (2025) of the $2,300 standard
+   deduction, $108 or $101, but the rule is on the form and the fact now
+   settles it, as in the other states with the rule.
 
 Evidence: [independent derivation](../validation/derivations/ms-no-surprises-2024-2025.md),
 [exemptions and rounding](../validation/derivations/ms-2024-2025-exemptions-rounding.md),

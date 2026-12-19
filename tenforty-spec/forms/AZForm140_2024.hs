@@ -7,6 +7,7 @@ where
 
 import Data.Text (Text)
 import FormRefs
+import SeparateSpouseDeduction
 import TablesAZ2024
 import TenForty
 
@@ -20,7 +21,6 @@ taxableOtherIncomeDescription =
 
 azForm140_2024 :: Either FormError Form
 azForm140_2024 = form "az_140" 2024 $ do
-  reportedConvention "az.itemized_deductions.separate_spouse_consistent" "filing_status" "Married/Sep" "Arizona married filing separately: both spouses must itemize or both take the standard deduction (Form 140 instructions 2024, page 5, Box 6: \"If one of you itemizes, you both must itemize.\"). This return takes the larger of state_facts.AZ.itemized_deductions and the standard deduction, assuming the spouse made the same choice. If the spouse takes the standard deduction, pass state_facts.AZ(itemized_deductions=0) so this return does too. If the spouse itemizes and this return's itemized deductions are below the standard deduction, this return must still itemize; tenforty does not compute that case and overstates the line 43 deduction by the difference."
   -- Every entry is a whole dollar, 50 cents rounding up (instructions, "Tips
   -- for Preparing Your Return", https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf).
   -- A federal qualifying surviving spouse files as head of household.
@@ -120,7 +120,8 @@ azForm140_2024 = form "az_140" 2024 $ do
   l43_std <-
     interior "L43_std" "standard_deduction" $
       byStatusE (fmap lit azStandardDeduction2024)
-  l43 <- interior "L43" "deduction_amount" $ greaterOf (roundE l43_itemized) l43_std
+  l43Choice <- separateSpouseDeduction "AZ" "Arizona Form 140 instructions, page 5, Box 6 (2024 and 2025): \"Both you and your spouse must either itemize or not itemize. If one of you itemizes, you both must itemize. If one of you takes a standard deduction, you both must take a standard deduction.\"" "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf" (roundE l43_itemized) l43_std
+  l43 <- interior "L43" "deduction_amount" l43Choice
 
   -- Line 44: Increased standard deduction for charitable contributions
   l44 <- roundE <$> rawFact DollarsUnit "L44" "increased_std_deduction" "Increased standard deduction for charitable contributions"

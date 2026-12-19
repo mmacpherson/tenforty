@@ -167,16 +167,15 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
   decision. [Graph state scope](./docs/error-handling.md#graph-state-scope-under-auto)
   has the reasons. CA, MD, ME, NC and NY use
   [prepared state itemized amounts](docs/state-facts.md#prepared-state-itemized-deductions).
-  NC married-filing-separately graph returns refuse until the spouse's state
-  deduction election is representable (tenforty-nbkr); auto selects graph and
-  reports the same refusal. Some graph returns need a
+  Some graph returns need a
   [state fact](./docs/state-facts.md) that has no default before they compute,
   even with only wages: every Indiana return needs
   `state_facts.IN(county_code=...)`; Married/Joint returns in Ohio
   (`state_facts.OH(spouses_both_have_qualifying_income=...)`), Virginia
   (`state_facts.VA(spouse_virginia_adjusted_gross_income=...)`) and Mississippi
   (`state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`)
-  need theirs; and a Mississippi Widow(er) return needs
+  need theirs; a North Carolina Married/Sep return needs
+  `state_facts.NC(spouse_claims_itemized_deductions=...)`; and a Mississippi Widow(er) return needs
   `state_facts.MS(head_of_family_eligible=...)`. Mississippi, which OTS
   doesn't cover, requires its facts instead of being unavailable.
 - **State pages.** A state page says which form line each result is, which
@@ -587,7 +586,7 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 | `dependent_exemptions`       | float                    | 0.0                 | State exemption dollars (not a count). A nonzero value is refused on OTS. Auto accepts it for IN, ME, NJ and VA 2024–2025. Explicit graph with `allow_unvalidated=True` also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VT and WV. See its docstring in `TaxReturnInput` for the per-state rules |
 | `num_eitc_children`          | int \| None              | None                | Keyword-only. Earned income credit qualifying children (Schedule EIC; at most 3 count): under 19, a student under 24, or disabled, with a valid SSN, living with you over half the year, and not claimed for the EIC by anyone else. Never inferred from `num_dependents` or the child tax credit count (a noncustodial parent with a Form 8332 release gets the CTC, not the EIC). Graph only |
 | `eitc_eligible`              | bool \| None             | None                | Keyword-only. You meet the EIC conditions the inputs cannot show: valid SSNs, citizen or resident alien all year, no Form 2555, not another taxpayer's qualifying child, not barred after a disallowance; with no qualifying child also all of Pub 596 Rule 11 (one person, you or a joint spouse, at least 25 and under 65 at year end, by Rule 11's birth-date bounds), nobody's dependent or qualifying child, U.S. home over half the year. `filer_65_or_older`/`spouse_65_or_older` never affect the EIC. `False`: the credit is 0. `True` with `num_eitc_children`: computed. Otherwise `federal_earned_income_credit` is `None` (not determined). Graph Missouri returns, and derivatives or solves of an output that reads the EIC, require these facts. Graph only |
-| `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](docs/deduction-choice-contract.md)) |
+| `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](docs/deduction-choice-contract.md)). Married/Sep whose spouse itemizes on the federal return: pass "Itemized", since the standard deduction is not allowed (IRC 63(c)(6)(A)); "Auto" cannot know and takes the larger |
 | `w2_income`                  | float                    | 0.0                 |                                    |
 | `taxable_interest`           | float                    | 0.0                 |                                    |
 | `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed federally; counts toward the EIC investment income limit. Graph only. MA requires `state_facts.MA(taxable_exempt_interest=...)` when nonzero ([Massachusetts](docs/states/MA.md)), and IN `state_facts.IN(taxable_exempt_interest=...)` ([Indiana](docs/states/IN.md)) |
@@ -611,7 +610,7 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 | `filer_65_or_older`          | bool                     | False               | Additional standard deduction; for 2025 also the Schedule 1-A senior deduction |
 | `spouse_65_or_older`         | bool                     | False               | As above for the spouse; Married/Joint or Married/Sep only (MFS: standard deduction box only) |
 | `federal_itemized`           | `FederalItemized` \| None | None                | Keyword-only. Itemized deductions other than taxes, net of federal limits, as allowed for the regular tax and for the AMT: `FederalItemized(regular_tax=..., amt=...)`; see [Itemized deductions](docs/itemized-deductions.md) |
-| `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Indiana returns (`county_code`), Ohio, Virginia and Mississippi Married/Joint returns, and Mississippi Widow(er) returns raise until the facts are given. See [State facts](./docs/state-facts.md) |
+| `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Indiana returns (`county_code`), Ohio, Virginia and Mississippi Married/Joint returns, North Carolina Married/Sep returns and Mississippi Widow(er) returns raise until the facts are given. See [State facts](./docs/state-facts.md) |
 | `on_error`                   | str                      | raise               | "raise", "warn" or "ignore". Under warn/ignore a failed return has NaN in every numeric output and `assumptions` of None, never $0; see [Failures and on_error](./docs/error-handling.md#failures-and-on_error) |
 | `backend`                    | str                      | install-dependent   | Omission uses "ots" when its extension is installed, "auto" otherwise. Explicit choices are "ots", "auto", or "graph". "auto" uses graph for 2024-2025 within graph scope and OTS otherwise; "graph" refuses a state outside graph scope unless `allow_unvalidated=True`; see [Which backend computes your return](#which-backend-computes-your-return) and [Choosing a backend](./docs/error-handling.md#choosing-a-backend) |
 | `allow_unvalidated`          | bool                     | False               | Keyword-only. Let `backend="graph"` (and `marginal_rate(s)`, `solve_for_income`) compute a state return outside graph scope, which the graph is not yet validated for. No effect on "ots" or "auto" |

@@ -175,6 +175,7 @@ executable tenforty-compile
     ScheduleEICCommon
     SDNoTax_2024
     SDNoTax_2025
+    SeparateSpouseDeduction
     StateTaxTable
     Tables2024
     Tables2025
@@ -490,6 +491,7 @@ test-suite tenforty-spec-test
     ScheduleEICCommon
     SDNoTax_2024
     SDNoTax_2025
+    SeparateSpouseDeduction
     StateTaxTable
     Tables2024
     Tables2025
