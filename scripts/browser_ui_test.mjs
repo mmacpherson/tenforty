@@ -99,9 +99,12 @@ console.log("Browser UI handler regressions passed (DOM stubs).");
 
 // Share links and the jurisdiction menu agree (tenforty-s48h.77). The menu
 // offers a state only when every supported year is validated; a link naming a
-// state validated for its own year but not offered (MS 2024 once MS 2025 left
-// scope) used to render a select with no matching option and then calculate an
-// empty jurisdiction. The calculator boundary now refuses it with a notice.
+// state validated for its own year but not offered (MS 2024 while MS 2025 was
+// out of scope) used to render a select with no matching option and then
+// calculate an empty jurisdiction. The calculator boundary now refuses it with
+// a notice. No real state is half-validated today, so the refusal runs against
+// a stand-in contract where Mississippi is validated for 2024 only; the menu
+// and link agreement runs against both the real contract and the stand-in.
 {
   const calculator = await import("../crates/tenforty-graph/demo/calculator.js");
   const browserContract = await import(
@@ -113,57 +116,70 @@ console.log("Browser UI handler regressions passed (DOM stubs).");
       "utf8",
     ),
   );
+  const halfValidated = structuredClone(realContract);
+  halfValidated.jurisdictions.MS.validated = { 2024: true, 2025: false };
+  halfValidated.jurisdictions.MS.exclusion_reasons = {
+    2024: [],
+    2025: ["stand-in"],
+  };
   assert.match(
     functionSource("populateInterface"),
     /isOfferedJurisdiction\(contract, code\)/,
     "the menu uses the same offered-jurisdiction rule as the link boundary",
   );
-  const linkElements = new Map();
-  const linkElement = (id) => {
-    if (!linkElements.has(id)) linkElements.set(id, { textContent: "", hidden: true });
-    return linkElements.get(id);
+  const linkHarness = (contract) => {
+    const elements = new Map();
+    const element = (id) => {
+      if (!elements.has(id)) elements.set(id, { textContent: "", hidden: true });
+      return elements.get(id);
+    };
+    const context = vm.createContext({
+      contract,
+      byId: element,
+      parseScenario: calculator.parseScenario,
+      isOfferedJurisdiction: calculator.isOfferedJurisdiction,
+      offeredJurisdictions: calculator.offeredJurisdictions,
+      isValidatedJurisdiction: browserContract.isValidatedJurisdiction,
+      UnvalidatedJurisdictionError: browserContract.UnvalidatedJurisdictionError,
+    });
+    vm.runInContext(
+      [
+        "parseCalculatorLink",
+        "coverageSentence",
+        "validatedYearsSentence",
+        "showShareLinkNotice",
+      ]
+        .map(functionSource)
+        .join("\n"),
+      context,
+    );
+    return { context, element };
   };
-  const linkContext = vm.createContext({
-    contract: realContract,
-    byId: linkElement,
-    parseScenario: calculator.parseScenario,
-    isOfferedJurisdiction: calculator.isOfferedJurisdiction,
-    offeredJurisdictions: calculator.offeredJurisdictions,
-    isValidatedJurisdiction: browserContract.isValidatedJurisdiction,
-    UnvalidatedJurisdictionError: browserContract.UnvalidatedJurisdictionError,
-  });
-  vm.runInContext(
-    [
-      "parseCalculatorLink",
-      "coverageSentence",
-      "validatedYearsSentence",
-      "showShareLinkNotice",
-    ]
-      .map(functionSource)
-      .join("\n"),
-    linkContext,
-  );
-  const offered = new Set(calculator.offeredJurisdictions(realContract));
-  for (const code of Object.keys(realContract.jurisdictions)) {
-    for (const year of realContract.supported_years) {
-      const link = `?year=${year}&jurisdiction=${code}&filing_status=single`;
-      let parsed = null;
-      try {
-        parsed = vm.runInContext(`parseCalculatorLink(${JSON.stringify(link)})`, linkContext);
-      } catch (error) {
-        assert.ok(
-          error instanceof browserContract.UnvalidatedJurisdictionError,
-          `${code} ${year}: ${error}`,
-        );
-        assert.ok(!offered.has(code), `${code} is offered but its ${year} link failed`);
-        continue;
+  for (const contract of [realContract, halfValidated]) {
+    const { context } = linkHarness(contract);
+    const offered = new Set(calculator.offeredJurisdictions(contract));
+    for (const code of Object.keys(contract.jurisdictions)) {
+      for (const year of contract.supported_years) {
+        const link = `?year=${year}&jurisdiction=${code}&filing_status=single`;
+        let parsed = null;
+        try {
+          parsed = vm.runInContext(`parseCalculatorLink(${JSON.stringify(link)})`, context);
+        } catch (error) {
+          assert.ok(
+            error instanceof browserContract.UnvalidatedJurisdictionError,
+            `${code} ${year}: ${error}`,
+          );
+          assert.ok(!offered.has(code), `${code} is offered but its ${year} link failed`);
+          continue;
+        }
+        assert.ok(offered.has(parsed.jurisdiction), `${code} ${year} has no menu option`);
       }
-      assert.ok(offered.has(parsed.jurisdiction), `${code} ${year} has no menu option`);
     }
   }
-  const msOffered = calculator.isOfferedJurisdiction(realContract, "MS");
-  const ms2024Validated = browserContract.isValidatedJurisdiction(realContract, "MS", 2024);
-  if (!msOffered && ms2024Validated) {
+  assert.ok(!calculator.isOfferedJurisdiction(halfValidated, "MS"));
+  assert.ok(browserContract.isValidatedJurisdiction(halfValidated, "MS", 2024));
+  {
+    const { context: linkContext, element: linkElement } = linkHarness(halfValidated);
     let refusal = null;
     try {
       vm.runInContext(

@@ -164,6 +164,7 @@ executable tenforty-compile
     OK511_2025
     ORForm40_2024
     ORForm40_2025
+    ORForm40Facts
     PA40_2024
     PA40_2025
     PA40Common
@@ -477,6 +478,7 @@ test-suite tenforty-spec-test
     OperationCorpusSpec
     ORForm40_2024
     ORForm40_2025
+    ORForm40Facts
     PA40_2024
     PA40_2025
     PA40Common

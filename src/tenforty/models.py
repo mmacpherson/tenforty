@@ -1340,6 +1340,16 @@ def _oregon_regular_spouse_box(
     )
 
 
+def _oregon_filer_65_box(value: bool) -> tuple[str, str]:
+    """OR-40 line 17a: $1,200 or $1,000 more standard deduction."""
+    return ("CkL17a", "Yes" if value else "No")
+
+
+def _oregon_spouse_65_box(value: bool) -> tuple[str, str]:
+    """OR-40 line 17c; spouse_65_or_older is accepted only on married statuses."""
+    return ("CkL17c", "Yes" if value else "No")
+
+
 def _spouse_65_box(value):
     return ("Spouse_65+Over?", "Y" if value else "N")
 
@@ -1403,24 +1413,30 @@ def _nj_rental_income(value: float) -> tuple[str, str]:
 _PA_PROPERTY_GAINS = _summed_line("L5")
 
 
-def _restricted_filing_status(
-    form_id: str, supported: frozenset[OTSFilingStatus]
+def _state_filing_status(
+    form_id: str,
+    supported: frozenset[OTSFilingStatus],
+    files_as: dict[OTSFilingStatus, OTSFilingStatus] | None = None,
+    refusal_remedy: str = "",
 ) -> Callable[[str], tuple[str, str]]:
-    """Map filing_status to a state template's Status line, refusing what OTS cannot compute.
+    """Map filing_status to a state template's Status line.
 
     Our filing-status values are the tokens OTS's parsers match, so a supported
-    status passes through unchanged. An unsupported one raises here rather than
-    reaching OTS, where it would either be priced under no status at all or
-    abort with a bare exit code.
+    status passes through unchanged. ``files_as`` lowers a federal status the
+    state form does not have to the state status its instructions prescribe.
+    Anything else is refused here rather than reaching OTS, where it would
+    either be priced under no status at all or abort with a bare exit code.
     """
+    lowered = files_as or {}
 
     def status_line(filing_status: str) -> tuple[str, str]:
         status = OTSFilingStatus(filing_status)
+        status = lowered.get(status, status)
         if status not in supported:
-            accepted = ", ".join(sorted(s.value for s in supported))
-            raise ValueError(
+            accepted = ", ".join(sorted(s.value for s in supported | lowered.keys()))
+            raise UnsupportedInputError(
                 f"OTS {form_id} cannot compute filing status {status.value!r}; "
-                f"it supports {accepted}"
+                f"it supports {accepted}.{refusal_remedy}"
             )
         return ("Status", status.value)
 
@@ -1441,32 +1457,57 @@ def _ma_adjusted_gross_income(ots_lines: dict[str, Any]) -> float:
     return max(0.0, float(ots_lines["L10"])) + float(ots_lines.get("L20", 0.0))
 
 
-# MA_1 parses Widow(er) but its exemption switch has no case for it, so the
-# personal exemption falls to $0; the No Tax Status worksheet is gated on
-# Single, Head_of_House and Married/Joint, so the return completes silently.
-_ma_filing_status = _restricted_filing_status(
+_SINGLE_JOINT_SEPARATE = frozenset(
+    {
+        OTSFilingStatus.SINGLE,
+        OTSFilingStatus.MARRIED_JOINT,
+        OTSFilingStatus.MARRIED_SEPARATE,
+    }
+)
+
+# Massachusetts Form 1 has no qualifying surviving spouse status, and such a
+# filer may be Single or Head of Household there, which price differently; the
+# graph refuses it too. MA_1 parses Widow(er) but its exemption switch has no
+# case for it, so the personal exemption would fall to $0 silently.
+_ma_filing_status = _state_filing_status(
     "MA_1",
-    frozenset(
-        {
-            OTSFilingStatus.SINGLE,
-            OTSFilingStatus.MARRIED_JOINT,
-            OTSFilingStatus.MARRIED_SEPARATE,
-            OTSFilingStatus.HEAD_OF_HOUSEHOLD,
-        }
+    _SINGLE_JOINT_SEPARATE | {OTSFilingStatus.HEAD_OF_HOUSEHOLD},
+    refusal_remedy=(
+        " Massachusetts Form 1 has no qualifying surviving spouse status: pass "
+        "the status Massachusetts rules give the filer, Single or Head_of_House "
+        "(the graph backend refuses Widow(er) for the same reason)."
     ),
 )
 
-# VA_760 rejects Widow(er) at parse time and Head_of_House at its standard
-# deduction switch, exiting non-zero on either.
-_va_filing_status = _restricted_filing_status(
+# Form 760 has Filing Status 1 (single), 2 (joint) and 3 (separate). A federal
+# head of household fills in the Head of Household oval on Filing Status 1
+# (2023-2025 Form 760 instructions, p. 8), and federal Single, Head of Household
+# and Qualifying Widow(er) "must use Filing Status 1"
+# (https://www.tax.virginia.gov/filing-status). Passed through, VA_760 would
+# reject Widow(er) at parse time and Head_of_House at its standard deduction
+# switch, exiting non-zero on either.
+_va_filing_status = _state_filing_status(
     "VA_760",
-    frozenset(
-        {
-            OTSFilingStatus.SINGLE,
-            OTSFilingStatus.MARRIED_JOINT,
-            OTSFilingStatus.MARRIED_SEPARATE,
-        }
-    ),
+    _SINGLE_JOINT_SEPARATE,
+    files_as={
+        OTSFilingStatus.HEAD_OF_HOUSEHOLD: OTSFilingStatus.SINGLE,
+        OTSFilingStatus.WIDOW_WIDOWER: OTSFilingStatus.SINGLE,
+    },
+)
+
+# PA-40 has Single (S), Married Filing Jointly (J) and Married Filing
+# Separately (F). "You must file as single if on Dec. 31 ... You were not
+# married" (2023-2025 PA-40 IN, Filing Status), which covers a federal head of
+# household or qualifying surviving spouse. PA_40 would exit non-zero on
+# Head_of_House; it reads Widow(er) as Single already. OTS prices no PA line by
+# status, so the choice moves no OTS figure.
+_pa_filing_status = _state_filing_status(
+    "PA_40",
+    _SINGLE_JOINT_SEPARATE,
+    files_as={
+        OTSFilingStatus.HEAD_OF_HOUSEHOLD: OTSFilingStatus.SINGLE,
+        OTSFilingStatus.WIDOW_WIDOWER: OTSFilingStatus.SINGLE,
+    },
 )
 
 
@@ -1601,7 +1642,7 @@ _NATURAL_FORM_CONFIG = [
         "year": 2024,
         "form_id": "PA_40",
         "input_map": {
-            "filing_status": "Status",
+            "filing_status": _pa_filing_status,
             "w2_income": "L1a",
             "taxable_interest": "L2",
             "ordinary_dividends": "L3",
@@ -1652,7 +1693,12 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2024,
         "form_id": "OR_40",
-        "input_map": {"filing_status": _oregon_regular_spouse_box},
+        "input_map": {
+            "filing_status": _oregon_regular_spouse_box,
+            "num_dependents": "L6c",
+            "filer_65_or_older": _oregon_filer_65_box,
+            "spouse_65_or_older": _oregon_spouse_65_box,
+        },
         "output_map": {
             "L7": "adjusted_gross_income",
             "L19": "taxable_income",
@@ -1792,7 +1838,7 @@ _NATURAL_FORM_CONFIG = [
         "year": 2025,
         "form_id": "PA_40",
         "input_map": {
-            "filing_status": "Status",
+            "filing_status": _pa_filing_status,
             "w2_income": "L1a",
             "taxable_interest": "L2",
             "ordinary_dividends": "L3",
@@ -1843,7 +1889,12 @@ _NATURAL_FORM_CONFIG = [
     {
         "year": 2025,
         "form_id": "OR_40",
-        "input_map": {"filing_status": _oregon_regular_spouse_box},
+        "input_map": {
+            "filing_status": _oregon_regular_spouse_box,
+            "num_dependents": "L6c",
+            "filer_65_or_older": _oregon_filer_65_box,
+            "spouse_65_or_older": _oregon_spouse_65_box,
+        },
         "output_map": {
             "L7": "adjusted_gross_income",
             "L19": "taxable_income",
@@ -1969,7 +2020,7 @@ _NATURAL_FORM_CONFIG = [
         "year": 2023,
         "form_id": "PA_40",
         "input_map": {
-            "filing_status": "Status",
+            "filing_status": _pa_filing_status,
             "w2_income": "L1a",
             "taxable_interest": "L2",
             "ordinary_dividends": "L3",

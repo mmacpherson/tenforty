@@ -172,6 +172,26 @@ def _ca_table_tolerance(case: dict) -> float:
     )
 
 
+def _ca_ots_schedule_at_table_ceiling(case: dict) -> DeltaModel:
+    """OTS prices taxable income of exactly $100,000 on the Tax Rate Schedule.
+
+    Line 31 uses the Tax Table at "$100,000 or less", whose last row is $99,951
+    to $100,000. OTS takes the table only while ``income < 100000.0``
+    (``TaxRateFunction``, ots_amalgamation.cpp:77903 for 2024), so $100,000
+    itself is priced exactly instead of at the $99,975 row midpoint; upstream
+    report 24.
+
+    Bound: the form's row prices $25 less income at the 9.3% (Single) or 8%
+    (joint) marginal rate, each side rounded to the dollar, so graph-OTS is
+    minus $25 at that rate, give or take a dollar.
+    """
+    if not _ca_case(case) or _ca_taxable_income(case) != CA_TAX_TABLE_CEILING:
+        return {}
+    rate = _marginal_rate(CA_2024_SCHEDULE[case["status"]], CA_TAX_TABLE_CEILING)
+    gap = rate * CA_TAX_TABLE_HALF_ROW / 2
+    return {"state_total_tax": DeltaRange(-gap - 1.0, -gap + 1.0)}
+
+
 # --- North Carolina Form D-400 (2024, 2025) ----------------------------------
 # NCDOR Form D-401 instructions, 2024
 # (https://www.ncdor.gov/2024-d-401-individual-income-tax-instructions/open)
@@ -943,6 +963,14 @@ SIGNATURES = [
         "tenforty-r91.7",
         _nc_taxable_income_representation,
         {"state": "NC", "year": 2024, "status": "Single", "w2": 0},
+    ),
+    KnownParityDefect(
+        "CA-OTS-SCHEDULE-AT-100K",
+        "ots",
+        "upstream report 24",
+        _ca_ots_schedule_at_table_ceiling,
+        # $105,540 less the $5,540 standard deduction is exactly $100,000.
+        {"state": "CA", "year": 2024, "status": "Single", "w2": 105_540},
     ),
     KnownParityDefect(
         "NY-OTS-TABLE-ABOVE-65K",

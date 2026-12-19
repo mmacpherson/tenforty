@@ -129,6 +129,8 @@ Each appears in `result.assumptions` only where it applies.
 
 | | OTS | Graph | Why |
 |---|---|---|---|
+| Line 62, 1% over $1,000,000 of taxable income | Computed from line 19 and entered on a second CA_540 run (tenforty-s48h.108; every OTS year, 2018-2025) | Computed | Before this, OTS returns over $1,000,000 were understated by 1% of the excess |
+| Taxable income of exactly $100,000 | Rate schedule: $2-$3 more (2024 Single: 5,693) | Tax Table row (5,691) | Line 31 uses the table at $100,000 or less ([upstream report 24](../upstream-ots-reports.md#24-ca-540-uses-the-tax-rate-schedule-at-exactly-100000-of-taxable-income-finding-ca-ots-schedule-at-100k)) |
 | Senior exemption credit | Not taken; the age boxes are ignored | $149 (2024) / $153 (2025) each | Form 540 line 9 |
 | Money lines | Cents | Whole dollars | AGI differs by at most $0.26 and tax by $1 |
 | Itemized deductions | Built from the federal aggregates, applying line 29 itself and dropping `state_and_local_taxes` | The prepared Part II line 29 amount | The aggregates cannot separate property tax (allowed, uncapped) from state income tax (disallowed) |

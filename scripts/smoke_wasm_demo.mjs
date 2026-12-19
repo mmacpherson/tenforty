@@ -258,7 +258,7 @@ const offered = Object.keys(contract.jurisdictions).filter((code) =>
 );
 assert.deepEqual(
   new Set(offered),
-  new Set(["US", "AZ", "CA", "IL", "IN", "MA", "ME", "MI", "NC", "NJ", "NY", "OH", "OR", "PA", "VA", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
+  new Set(["US", "AZ", "CA", "IL", "IN", "MA", "ME", "MI", "MS", "NC", "NJ", "NY", "OH", "OR", "PA", "VA", "AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"]),
   "the calculator offers exactly the validated jurisdictions",
 );
 
@@ -310,7 +310,7 @@ if (contract.state_slopes.available) {
 }
 assert.ok(illinoisAnalysis.results.state_total_tax > 0);
 
-// MS 2024: MS 2025 is out of graph scope (tenforty-s48h.77).
+// Mississippi, 2024 (2025 is in scope too since tenforty-s48h.77 closed).
 const mississippi = { ...illinois, year: 2024, jurisdiction: "MS" };
 assert.ok(
   calculateScenario(graphlib, graphs.get(2024), contract, mississippi)

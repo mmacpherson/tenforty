@@ -50,6 +50,9 @@ NONZERO = {
     "federal_itemized": FederalItemized(regular_tax=40_000.0, amt=40_000.0),
     "itemized_deductions": 40_000.0,
     "state_and_local_taxes": 30_000.0,
+    "qualified_tips": 5_000.0,
+    "qualified_overtime": 5_000.0,
+    "vehicle_loan_interest": 5_000.0,
 }
 ZERO = {
     "num_dependents": 0,
@@ -120,6 +123,11 @@ def _refused_for_schedule_se_first(gap, year) -> bool:
 
 
 def _base(gap) -> dict:
+    if gap.form_id == "OR_40":
+        # Federal tax stays above the $8,500 OR-40 line 10 cap with or without
+        # the Schedule 1-A deduction, so only the dropped subtraction can move
+        # the Oregon result.
+        return SINGLE | {"w2_income": 100_000.0}
     return JOINT if gap.name == "spouse_65_or_older" else SINGLE
 
 
@@ -209,6 +217,19 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
         assert result.state_total_tax == MA_GRAPH_TOTAL_TAX[gap.name]
+        return
+    if graph_auto and gap.form_id == "OR_40":
+        # Oregon 2025 auto routes to the graph, which subtracts the federal
+        # Schedule 1-A deduction (Schedule OR-ASC codes 390-392; values in
+        # tests/or_no_surprises_test.py). Federal tax stays above the $8,500
+        # line 10 cap, so Oregon taxable income falls by the deduction.
+        without = tenforty.evaluate_return(
+            year=year, state=_state(gap), **_base(gap), **choice
+        )
+        result = tenforty.evaluate_return(
+            year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
+        )
+        assert result.state_taxable_income == without.state_taxable_income - 5_000
         return
     with pytest.raises(UnsupportedInputError) as refusal:
         tenforty.evaluate_return(

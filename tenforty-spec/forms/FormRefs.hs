@@ -214,3 +214,14 @@ usScheduleDL8a = lineRef "us_schedule_d" "L8a"
 
 usScheduleAL4 :: LineRef Dollars
 usScheduleAL4 = lineRef "us_schedule_a" "L4"
+
+-- | 2025 Schedule 1-A deductions Oregon allows again as subtractions
+-- (Schedule OR-ASC codes 390, 391 and 392).
+usSchedule1AL13 :: LineRef Dollars
+usSchedule1AL13 = lineRef "us_schedule_1a" "L13"
+
+usSchedule1AL21 :: LineRef Dollars
+usSchedule1AL21 = lineRef "us_schedule_1a" "L21"
+
+usSchedule1AL30 :: LineRef Dollars
+usSchedule1AL30 = lineRef "us_schedule_1a" "L30"

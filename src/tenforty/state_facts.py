@@ -1610,6 +1610,17 @@ _OH_OTS_GAPS: tuple[tuple[str, str], ...] = (
         ),
     ),
     (
+        "oh.ots.exemption.allowed_at_750000",
+        (
+            "OTS allows the $1,900 personal and dependent exemption at any Ohio "
+            "MAGI above $80,000, where the 2025 IT 1040 allows none at MAGI of "
+            "$750,000 or more (line 4). If this return's Ohio MAGI is $750,000 or "
+            "more, Ohio tax is understated by 3.125% of $1,900, $59.38, per "
+            "exemption (upstream OTS defect, docs/upstream-ots-reports.md report "
+            "25)."
+        ),
+    ),
+    (
         OH_US_INTEREST_ID,
         (
             "The Schedule of Adjustments deduction for interest and dividends on "
@@ -1621,6 +1632,29 @@ _OH_OTS_GAPS: tuple[tuple[str, str], ...] = (
         ),
     ),
 )
+
+
+OH_2025_EXEMPTION_MAGI_LIMIT = 750_000
+_INCOME_INPUTS = (
+    "w2_income",
+    "taxable_interest",
+    "ordinary_dividends",
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "self_employment_income",
+    "rental_income",
+    "schedule_1_income",
+)
+
+
+def _income_input_total(inputs: Mapping[str, object]) -> float:
+    """Bound federal AGI from above by the income inputs' positive parts."""
+    total = 0.0
+    for name in _INCOME_INPUTS:
+        value = inputs.get(name)
+        if isinstance(value, int | float) and value > 0:
+            total += value
+    return total
 
 
 def oh_ots_assumptions(
@@ -1646,6 +1680,8 @@ def oh_ots_assumptions(
             or (joint and inputs.get("spouse_65_or_older"))
         ),
         "oh.ots.earned_income_credit.not_taken": inputs.get("eitc_eligible") is True,
+        "oh.ots.exemption.allowed_at_750000": row.year == 2025
+        and _income_input_total(inputs) >= OH_2025_EXEMPTION_MAGI_LIMIT,
         OH_US_INTEREST_ID: bool(
             inputs.get("taxable_interest") or inputs.get("ordinary_dividends")
         ),
@@ -1659,6 +1695,120 @@ def oh_ots_assumptions(
             text=text if ident == OH_US_INTEREST_ID else text + _OH_OTS_REMEDY,
         )
         for ident, text in _OH_OTS_GAPS
+        if applies[ident]
+    )
+
+
+OR_US_INTEREST_ID = "or.schedule_or_asc.code_315.us_obligation_interest_taxed"
+OR_LOCAL_TAX_ID = "or.local_income_tax_not_included"
+OR_ITEMIZED_ID = "or.schedule_or_a.itemized_deductions_not_supplied"
+OR_OTS_OTHER_INCOME_ID = "or.ots.schedule_1_income.taxed"
+OR_OTS_ITEMIZED_ID = "or.ots.schedule_or_a.itemized_deductions_not_used"
+_OR_OTS_REMEDY = " backend='auto' or 'graph' computes it for 2024 and 2025."
+_OR_OTS_GAPS: tuple[tuple[str, str], ...] = (
+    (
+        OR_OTS_OTHER_INCOME_ID,
+        (
+            "OTS keeps all of schedule_1_income in Oregon income. Oregon "
+            "subtracts Social Security (OR-40 line 11), an Oregon income tax "
+            "refund (line 12) and railroad retirement benefits (Schedule "
+            "OR-ASC), so Oregon tax is overstated by the marginal rate (4.75% "
+            "to 9.9%) on any such amount."
+        ),
+    ),
+    (
+        OR_OTS_ITEMIZED_ID,
+        (
+            "OTS takes the Oregon standard deduction (OR-40 line 17), smaller "
+            "than the federal itemized amount: the map passes no Schedule OR-A "
+            "amount. Oregon takes the larger of its "
+            "itemized deductions (federal itemized deductions without Oregon "
+            "income tax) and a small standard deduction ($2,745 single for "
+            "2024, $2,835 for 2025), so Oregon tax is overstated by the "
+            "marginal rate on the difference."
+        ),
+    ),
+    (
+        OR_US_INTEREST_ID,
+        (
+            "Oregon subtracts interest and dividends from U.S. government "
+            "bonds and notes included in federal income (Schedule OR-ASC "
+            "code 315). No input separates it from taxable_interest or "
+            "ordinary_dividends, so none was subtracted: Oregon tax is too high "
+            "by the marginal rate (4.75% to 9.9%) on any such income "
+            "(tenforty-s48h.91)."
+        ),
+    ),
+)
+
+
+# OR-40 Table 5 and the line 17 boxes for age 65 (2024 and 2025 instructions).
+_OR_STANDARD_DEDUCTION = {
+    2024: {
+        "Single": 2_745,
+        "Married/Joint": 5_495,
+        "Married/Sep": 2_745,
+        "Head_of_House": 4_420,
+        "Widow(er)": 5_495,
+    },
+    2025: {
+        "Single": 2_835,
+        "Married/Joint": 5_670,
+        "Married/Sep": 2_835,
+        "Head_of_House": 4_560,
+        "Widow(er)": 5_670,
+    },
+}
+
+
+def _or_standard_deduction(row: FactRow, inputs: Mapping[str, object]) -> int:
+    """Return OR-40 line 17 for the return: Table 5 plus the age-65 boxes."""
+    per_box = 1_200 if row.status in ("Single", "Head_of_House") else 1_000
+    spouse_box = row.status in ("Married/Joint", "Married/Sep") and bool(
+        inputs.get("spouse_65_or_older")
+    )
+    boxes = int(bool(inputs.get("filer_65_or_older"))) + int(spouse_box)
+    base = _OR_STANDARD_DEDUCTION.get(row.year, _OR_STANDARD_DEDUCTION[2025])
+    return base.get(row.status, 0) + per_box * boxes
+
+
+def or_ots_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the Oregon rules an OTS return leaves out, where they apply.
+
+    OTS reaches Oregon only with backend='ots'; its map passes none of these
+    lines. Each is reported where the inputs show the return could have it.
+    """
+    if not (row.engine == "ots" and row.state == "OR"):
+        return ()
+    federal_itemized = inputs.get("federal_itemized")
+    itemized_total = max(
+        _whole_dollars(inputs.get("itemized_deductions")),
+        _whole_dollars(inputs.get("state_and_local_taxes")),
+        _whole_dollars(
+            federal_itemized.get("regular_tax")
+            if isinstance(federal_itemized, Mapping)
+            else None
+        ),
+    )
+    itemizing = itemized_total > _or_standard_deduction(row, inputs)
+    applies = {
+        OR_OTS_OTHER_INCOME_ID: bool(inputs.get("schedule_1_income")),
+        OR_OTS_ITEMIZED_ID: itemizing,
+        OR_US_INTEREST_ID: bool(
+            inputs.get("taxable_interest") or inputs.get("ordinary_dividends")
+        ),
+    }
+    return tuple(
+        Assumption(
+            id=ident,
+            state="OR",
+            input_path=None,
+            value=None,
+            text=text if ident == OR_US_INTEREST_ID else text + _OR_OTS_REMEDY,
+        )
+        for ident, text in _OR_OTS_GAPS
         if applies[ident]
     )
 
@@ -1677,6 +1827,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
     "OH": "taxable_exempt_interest",
+    "OR": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
     "VA": "taxable_exempt_interest",
 }
@@ -2075,6 +2226,51 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "computation exist.",
     ),
     DefaultDecision(
+        OR_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: no input separates income from U.S. "
+        "obligations inside taxable_interest or ordinary_dividends (Schedule "
+        "OR-ASC code 315), so it is taxed and reported on 2024-2025 OR returns "
+        "with interest or dividends and Oregon tax (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        OR_LOCAL_TAX_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: the Metro Supportive Housing Services and "
+        "Multnomah County Preschool for All income taxes are separate returns "
+        "and are not computed; reported on graph OR returns whose Oregon "
+        "taxable income passes their $125,000 or $200,000 threshold, the only "
+        "returns that can owe them.",
+    ),
+    DefaultDecision(
+        OR_ITEMIZED_ID,
+        "transition",
+        "state_facts.OR.itemized_deductions",
+        "The maintainer, 2026-12-18: state_facts.OR.itemized_deductions is "
+        "required with federal itemized expenses unless standard_or_itemized "
+        "is 'Standard'. On such a forced-standard return without the fact, "
+        "Oregon takes its standard deduction, reported where the federal "
+        "itemized total exceeds it.",
+    ),
+    DefaultDecision(
+        OR_OTS_OTHER_INCOME_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: OTS Oregon taxes all of "
+        "schedule_1_income and accepts no state facts; reported on OTS OR "
+        "returns with schedule_1_income. Graph requires taxable_other_income.",
+    ),
+    DefaultDecision(
+        OR_OTS_ITEMIZED_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: the OTS Oregon map passes no Schedule "
+        "OR-A amount; reported on OTS OR returns whose federal itemized amount "
+        "exceeds the Oregon standard deduction.",
+    ),
+    DefaultDecision(
         ME_DEPENDENT_CREDIT_ID,
         "transition",
         "num_dependents",
@@ -2325,36 +2521,45 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
     """
     form = jurisdiction_form(row.year, row.state) if row.engine == "graph" else None
     if form is not None:
-        for fact in form["facts"]:
-            if fact["kind"] != "state":
-                continue
-            name = fact["field"]
-            policy = next(
-                (
-                    policy
-                    for policy in fact["policies"]
-                    if policy["status"] == row.status
-                ),
-                {},
-            )
-            if policy.get("absence") == "required" and supplied.get(name) is None:
-                path = f"state_facts.{row.state}.{name}"
-                raise UnsupportedInputError(
-                    f"{row.state} {row.status} returns on the {row.engine} backend "
-                    f"need {name}, which has no default: pass "
-                    f"state_facts=tenforty.state_facts.{row.state}({name}="
-                    + (
-                        "True) or =False. "
-                        if fact["unit"] == "Bool"
-                        else "<whole number>). "
-                        if fact["unit"] == "Count"
-                        else "<actual whole-dollar amount>). "
-                    )
-                    + fact["description"],
-                    code="required_fact",
-                    identifier=path,
-                    details={"status": row.status},
+        missing = [
+            fact
+            for fact in form["facts"]
+            if fact["kind"] == "state"
+            and _status_absence(fact, row.status) == "required"
+            and supplied.get(fact["field"]) is None
+        ]
+        if missing:
+            first = missing[0]
+            if len(missing) == 1:
+                remedy = f"{first['field']}=" + (
+                    "True) or =False. "
+                    if first["unit"] == "Bool"
+                    else f"{_placeholder(first['unit'])}). "
                 )
+                need = f"need {first['field']}, which has no default: pass "
+            else:
+                remedy = (
+                    ", ".join(
+                        f"{fact['field']}={_placeholder(fact['unit'])}"
+                        for fact in missing
+                    )
+                    + "). "
+                )
+                need = (
+                    "need "
+                    + " and ".join(fact["field"] for fact in missing)
+                    + ", which have no default: pass "
+                )
+            raise UnsupportedInputError(
+                f"{row.state} {row.status} returns on the {row.engine} backend "
+                + need
+                + f"state_facts=tenforty.state_facts.{row.state}("
+                + remedy
+                + first["description"],
+                code="required_fact",
+                identifier=f"state_facts.{row.state}.{first['field']}",
+                details={"status": row.status},
+            )
         return
     for descriptor in _DESCRIPTORS:
         if (
@@ -2380,6 +2585,25 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
                 )
                 + descriptor.description
             )
+
+
+def _status_absence(fact: Mapping[str, object], status: str) -> object:
+    return next(
+        (
+            policy.get("absence")
+            for policy in fact["policies"]
+            if policy["status"] == status
+        ),
+        None,
+    )
+
+
+def _placeholder(unit: object) -> str:
+    if unit == "Bool":
+        return "<True or False>"
+    if unit == "Count":
+        return "<whole number>"
+    return "<actual whole-dollar amount>"
 
 
 def _eitc_determined(inputs: Mapping[str, object]) -> bool:

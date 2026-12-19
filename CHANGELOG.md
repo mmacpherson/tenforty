@@ -20,6 +20,95 @@
   public uses the exact runtime yet. The stripped Linux release library
   grows from about 1.4 MB to 5.3 MB.
 
+### Changed (Mississippi 2025 back in graph scope)
+
+- `backend="auto"` computes Mississippi 2025 again; it used to raise
+  `UnsupportedReturnError` (tenforty-s48h.77). Form 80-105 line 17 now rounds
+  an exact product (balance x rate in thousandths / 1,000), so every
+  half-dollar tie rounds up as the form says. Explicit `backend="graph"` 2025
+  results change by +$1 on those ties: single, $21,175 of wages, $127 (was
+  $126). 2024 results are unchanged.
+- When a graph return is missing more than one required state fact, the
+  error now names all of them, and its code snippet passes all of them. Only
+  a Mississippi Married/Joint return has two (`taxpayer_adjusted_gross_income`
+  and `spouse_adjusted_gross_income`). The text for a single missing fact is
+  unchanged in every state.
+
+### Changed (OTS backend: California tax over $1,000,000 is higher)
+
+- **Every California return on the OTS backend with taxable income over
+  $1,000,000 now includes Form 540 line 62**, the 1% Mental Health Services
+  Tax (Behavioral Health Services Tax from 2025) on the excess over $1,000,000,
+  so `state_total_tax` rises by that amount. OTS is the default backend for
+  tax years before 2024, so this changes default results for 2018-2023; for
+  2024-2025 it changes `backend="ots"` results. OTS reads line 62 as an entered
+  amount and tenforty never passed it, so these returns were understated by 1%
+  of the excess. Example, 2023, Single, `w2_income=1_205_363` (line 19
+  $1,200,000): `state_total_tax` was 129,589 and is now 131,589, the Form 540
+  figure (tenforty-s48h.108).
+
+### Fixed (OTS backend: filing statuses and New York)
+
+- **Pennsylvania** on OTS (2023-2025) accepts `filing_status="Head_of_House"`
+  and files it as Single (S), as PA-40 requires of an unmarried filer; it used
+  to fail with a bare `OTSError` ("non-zero exit code: 1"). `Widow(er)` also
+  files as Single, as before. OTS's PA tax does not depend on the status:
+  2024, `w2_income=80_000` gives 2,456.
+- **Virginia** on OTS (2023-2025) accepts `Head_of_House` and `Widow(er)` and
+  files them as Filing Status 1, as the Form 760 instructions and
+  tax.virginia.gov/filing-status require; they used to raise `ValueError`.
+  2024, `w2_income=80_000`: taxable income 70,570, tax 3,800.28 for all three.
+- **Massachusetts** `Widow(er)` on OTS is still refused, now with
+  `UnsupportedInputError` (a `ValueError`) that says to pass Single or
+  Head_of_House as Massachusetts rules give the filer; the graph refuses it
+  for the same reason.
+- **New York on OTS no longer ends the Python process.** A 2021-2025 Single or
+  Married/Sep return with New York taxable income over $5,000,000 used to exit
+  the interpreter with status 1 and no traceback; one over $25,000,000 of New
+  York AGI came out at a tenth of the tax. Both now raise
+  `UnsupportedInputError` before OTS runs its New York program, naming
+  `backend="graph"` where the graph computes the year (2024-2025). Example,
+  2024, Single, `w2_income=6_000_000`: the process exited; now the call raises.
+  For 2021 the same refusal covers three more worksheets where OTS departs from
+  IT-201-I: joint and surviving-spouse returns with New York AGI over
+  $2,205,350 and under $5,049,998 (2021, `w2_income=4_000_000` gave 2,550,603,
+  the form gives 384,451), head-of-household returns with taxable income over
+  $1,616,450 (taxed at 1.09%), and single or separate returns with AGI from
+  $1,127,500 to $1,127,547. No backend computes those 2021 returns
+  (tenforty-s48h.94).
+- Ohio 2025 returns on OTS whose income inputs reach $750,000 report
+  `oh.ots.exemption.allowed_at_750000`: OTS still allows the $1,900 exemption
+  at Ohio MAGI of $750,000 or more, which the 2025 IT 1040 does not
+  (upstream report 25).
+
+### Changed (Oregon no-surprises pass)
+
+- Oregon 2024–2025 graph returns now require
+  `state_facts.OR(taxable_other_income=...)` when `schedule_1_income` is
+  nonzero (Oregon subtracts Social Security, an Oregon refund and railroad
+  benefits; OR-40 lines 11-13) and `state_facts.OR(taxable_exempt_interest=...)`
+  when `tax_exempt_interest` is nonzero (other states' bond interest,
+  Schedule OR-ASC code 158). Both returns used to compute silently.
+- `filer_65_or_older` and `spouse_65_or_older` now add the OR-40 line 17
+  amounts ($1,200 single or head of household, $1,000 otherwise, per box);
+  they were ignored. 2025 single, wages $60,000, 65 or older: $4,076 before,
+  $3,971 now.
+- For 2025, Oregon subtracts the federal tips, overtime and car loan interest
+  deductions (Schedule OR-ASC codes 390-392). 2025 single, wages $60,000,
+  `qualified_tips=5000`: $4,044 before, $3,603 now. OTS refuses those inputs
+  for Oregon.
+- The OTS Oregon map now passes `num_dependents` (line 6c) and the age boxes
+  (lines 17a, 17c), so OTS claims the dependent exemption credits it dropped
+  (tenforty-3nvf) and agrees with graph.
+- Oregon now requires `state_facts.OR(itemized_deductions=...)`, Schedule
+  OR-A line 23, when `federal_itemized`, `itemized_deductions` or
+  `state_and_local_taxes` is nonzero, unless `standard_or_itemized="Standard"`.
+  Those returns used to take the Oregon standard deduction silently.
+- New Oregon assumptions: U.S. obligation interest taxed, Portland-area
+  (Metro and Multnomah County) income taxes not included above their
+  $125,000 / $200,000 thresholds, Schedule OR-A not supplied on a
+  forced-standard return above line 17, and the OTS
+  readings. See [docs/states/OR.md](docs/states/OR.md).
 ### Changed (Mississippi no-surprises pass)
 
 - Mississippi Form 80-105 (2024, and 2025 on explicit graph) now computes

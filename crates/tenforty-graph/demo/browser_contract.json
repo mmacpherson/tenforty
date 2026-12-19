@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "f32ce68d4eab62879a23c9c3df5cfa9ca50676c041c68c1536fe1beeda7faee7",
-        "manifest_sha256": "60d3d5f5ff3271ce308a1c4291119325df232bd32d0c3548be8dae6938af582e"
+        "sha256": "739b544dd8ea314e9b93b25658adb78096ad97662d9fd2892e7242e1fa2389f2",
+        "manifest_sha256": "ce69f2245a4826e475c6f3f203ce7c44c9ccd9e799f0e4cd697147b616fde63d"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "72f209c1a67eb93f082eac05774bf01072402eea285b391cdce48d52deecb907",
-        "manifest_sha256": "986a1e2658c3fd455b71e2248107ae728f5a22b73180a4f54bb14dce45910fda"
+        "sha256": "ada52078aa3f8ec59a3d56bb0f147eb67404ee7c202507605a9b0c1918777607",
+        "manifest_sha256": "59f1a97241c9c139542a248022ef9c8773154d1931ecbe98913ec8ace1cd0666"
       }
     }
   },
@@ -1797,7 +1797,7 @@
         "2024": {
           "married_joint": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
+            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income and spouse_adjusted_gross_income, which have no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>, spouse_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
           },
           "head_of_household": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
@@ -1811,7 +1811,7 @@
         "2025": {
           "married_joint": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
+            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income and spouse_adjusted_gross_income, which have no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>, spouse_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
           },
           "head_of_household": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
@@ -1867,11 +1867,11 @@
       },
       "validated": {
         "2024": true,
-        "2025": false
+        "2025": true
       },
       "exclusion_reasons": {
         "2024": [],
-        "2025": ["tenforty-s48h.77"]
+        "2025": []
       },
       "limited_outputs": {
         "2024": {
@@ -2612,7 +2612,48 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.OR.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OR.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.OR.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.OR.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OR.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.OR.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true

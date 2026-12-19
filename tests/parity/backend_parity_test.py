@@ -1980,6 +1980,37 @@ def test_parity_findings_are_unique_tracked_and_ots_ones_staged_and_witnessed():
             assert defect.tracking.startswith("tenforty-"), defect
 
 
+# CA Form 540 line 31: "If your taxable income on line 19 is $100,000 or less,
+# use the tax table" (2023-2025 booklets, line 31 instructions). The last row,
+# $99,951 to $100,000, Single: 2023 $5,951, 2024 $5,840, 2025 $5,736. Line 32
+# exemption credit, AGI under the phase-out threshold: $144, $149, $153. Line 64
+# = row - credit. Wages are $100,000 plus the Single standard deduction ($5,363,
+# $5,540, $5,706).
+CA_TABLE_CEILING_CASES = [
+    (2023, 105_363, 5_951 - 144),
+    (2024, 105_540, 5_840 - 149),
+    (2025, 105_706, 5_736 - 153),
+]
+
+
+@pytest.mark.xfail(
+    reason="CA-OTS-SCHEDULE-AT-100K (upstream report 24): OTS CA_540 takes the Tax "
+    "Table only below $100,000 of taxable income, where the form says $100,000 or less",
+    strict=True,
+)
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(("year", "wages", "total_tax"), CA_TABLE_CEILING_CASES)
+def test_ots_ca_taxable_income_of_exactly_100000_uses_the_tax_table(
+    year, wages, total_tax
+):
+    """Line 31 at exactly $100,000 is the last Tax Table row."""
+    result = evaluate_return(
+        year=year, state="CA", filing_status="Single", w2_income=wages, backend="ots"
+    )
+    assert result.state_taxable_income == 100_000
+    assert result.state_total_tax == total_tax
+
+
 # NJ filing threshold: no tax is due at or below $10,000 single (2024 NJ-1040
 # instructions, p.3 and p.22). OTS taxes gross income of exactly $10,000;
 # graph applies the threshold at and below it.

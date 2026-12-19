@@ -82,6 +82,7 @@ Each appears in `result.assumptions` when it applies.
 
 | | OTS | Graph | Why |
 |---|---|---|---|
+| `Head_of_House`, `Widow(er)` | Filed as Single (S); `Head_of_House` used to fail with a bare OTSError | Single | PA-40 IN, Filing Status: an unmarried filer files as single (tenforty-r91.9); OTS prices no line by status |
 | `state_total_tax` | Line 12 | Line 12 less line 21 | Decision 1; OTS takes line 21 as an input and the map does not fill it |
 | Line 12 | Cents | Whole dollars, half up | PA-40 IN p. 4 |
 | `tax_exempt_interest` | Ignored | Read with the required fact | PA taxes other states' bond interest (PA-40 IN, line 2) |

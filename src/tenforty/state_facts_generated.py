@@ -130,6 +130,14 @@ class OH(StateFacts):
     spouses_both_have_qualifying_income: bool | None = None
 
 
+class OR(StateFacts):
+    """Facts for OR returns."""
+
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    itemized_deductions: float | None = None
+
+
 class PA(StateFacts):
     """Facts for PA returns."""
 
