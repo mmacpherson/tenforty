@@ -157,6 +157,7 @@ def test_state_dependent_solves_round_trip(year, state, filing_status, output):
     if (state, filing_status, output, year) in NONCONVERGING_SOLVES:
         with pytest.raises(tenforty.GraphSolverError) as raised:
             solve()
+        assert type(raised.value) is tenforty.GraphSolverError
         assert raised.value.code in NONCONVERGENCE_CODES
         assert raised.value.stage == "solve"
         pytest.xfail("tenforty-s48h.79: Newton does not converge on this stepped total")

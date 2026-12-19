@@ -3,7 +3,7 @@
 The private solver works on a prepared exact graph snapshot. It is available
 to crate tests and the opt-in source oracle, and the default Python extension
 carries it with the exact runtime and structured errors, reachable only
-through the private `_qa_*` hooks. The QA WASM overlay uses it for
+through the private `_qa_*` test seams. The QA WASM overlay uses it for
 measurements. Existing Python, WASM, and Rust public solver entry points
 continue to use their existing numerical policy; their Python failures raise
 `GraphSolverError` or the matching structured graph error.
@@ -101,8 +101,14 @@ The test-only ratio transport also provides precision witnesses. The public disp
 
 ### Python QA transport
 
-The opt-in Cargo feature `natural-solve-qa` exposes a private PyO3 transport
-for scalar federal and Mississippi point and bounded solve checks. The Python adapter binds the
+The default Python extension exports a private PyO3 transport,
+`_qa_natural_federal` and `_qa_ms_prepared`, for scalar federal and
+Mississippi point and bounded solve checks; `_qa_raise_structured` builds any
+structured error record for tests. These are unsupported internal test seams.
+They do not activate public exact dispatch, and their limits (four natural
+axes, the Mississippi recipe only, and prebuilt models that keep only
+normalized values) are not the public exact boundary, which is still to be
+designed. The Python adapter binds the
 existing solve signature and preserves the supplied field set and pre-lift
 ordinary dividends. It passes finite binary64 bits, current federal routes, and
 the existing verified graph snapshot. A prebuilt model requires acknowledgment
@@ -118,8 +124,8 @@ fixed actual AGI columns do not identify the owner of an income change.
 Python validation and bounded native request decoding precede solve work.
 Exact graph load has its own limits. The solve ledger covers named lookups,
 destination binding, candidate ingress, dependent carriers, point evaluation,
-and fresh replay. Tests invoke the QA extension directly. The default Python
-extension does not export the private transport.
+and fresh replay. Tests invoke the transport on the installed extension, or
+on another build named by `TENFORTY_GXK_QA_LIBRARY`.
 
 ### Private natural directions
 

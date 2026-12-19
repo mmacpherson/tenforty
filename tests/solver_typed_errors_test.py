@@ -28,7 +28,9 @@ pytestmark = pytest.mark.requires_graph
 SOLVER_TOLERANCE = 1e-6
 """The graph solver's declared residual tolerance (SolverConfig::default)."""
 
-SOLVER_CODES = {"no_bracket", "no_progress", "iteration_limit", "bracket_exhausted"}
+SOLVER_CODES = {"no_progress", "iteration_limit"}
+"""The float solver never certifies an opposite-sign bracket, so it reports
+only stalls; bracket_exhausted is reserved for the exact solver's evidence."""
 
 NODE_ID = re.compile(r"\b(us|ca|az|ny|in)_[a-z0-9_]+|\bnode \d+", re.IGNORECASE)
 
@@ -52,6 +54,7 @@ def _assert_typed_solver_failure(error: BaseException) -> None:
     assert error.code in SOLVER_CODES
     assert error.stage == "solve"
     assert NODE_ID.search(str(error)) is None, str(error)
+    assert "between two steps" in str(error)
 
 
 @pytest.mark.parametrize("delta", [1000, 1000.37])

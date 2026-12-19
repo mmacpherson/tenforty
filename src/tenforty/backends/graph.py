@@ -1437,8 +1437,8 @@ class GraphBackend:
         - Constrains solutions to be non-negative (income inputs can't be negative)
         - Uses a minimum initial guess of $50k to avoid zero-gradient regions
         - Raises GraphSolverError if it does not reach the target (code
-          ``iteration_limit``, ``no_progress`` or ``bracket_exhausted``); an
-          evaluation failure met while solving raises its own graph error class
+          ``iteration_limit`` or ``no_progress``); an evaluation failure met
+          while solving raises its own graph error class
         - Returns None only when the graph backend is unavailable
 
         Limitations:

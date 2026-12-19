@@ -843,10 +843,6 @@ fn ms_state_recipe_runs_in_shared_point_candidate_and_replay() {
 
 #[cfg(feature = "python")]
 #[test]
-// Strict expected failure: tenforty-yxun.9. Since #542 added MS facts the
-// private MS recipe no longer matches the shipped MS graph. This fails once
-// the recipe is updated; then drop should_panic.
-#[should_panic(expected = "assertion `left == right` failed")]
 fn ms_immutable_binding_rejects_duplicate_targets_with_absent_sources() {
     use super::{federal::*, ms_natural::*};
 
@@ -1229,6 +1225,74 @@ fn natural_direction_ms_presence_and_constant_require() {
 }
 
 #[test]
+fn natural_direction_proves_a_computed_require_operand_with_constant_sources() {
+    use super::natural_direction::Direction;
+    use crate::fact::{Comparison, ComparisonOp, IntegerExpr};
+    use crate::graph::Invariant;
+
+    // Node 7 rounds wages, which do not move when self-employment income does
+    // (axis 1); the closure of node 5 = 1 + 4 does move. One Require each.
+    let mut graph = ExactGraph::load(
+        r#"{
+      "meta": {"schema_version": 2},
+      "nodes": {
+        "0": {"id": 0, "op": {"type": "input"}},
+        "1": {"id": 1, "op": {"type": "input"}},
+        "2": {"id": 2, "op": {"type": "input"}},
+        "3": {"id": 3, "op": {"type": "input"}},
+        "4": {"id": 4, "op": {"type": "input"}},
+        "5": {"id": 5, "op": {"type": "add", "left": 1, "right": 4}},
+        "6": {"id": 6, "op": {"type": "add", "left": 2, "right": 3}},
+        "7": {"id": 7, "op": {"type": "tax_table_quantize", "arg": 0,
+              "step": {"n": "1", "d": "1"}, "output_offset": {"n": "0", "d": "1"},
+              "mode": "round"}}
+      },
+      "outputs": [4, 5, 6, 7]
+    }"#,
+        ExactLimits::default(),
+    )
+    .unwrap();
+    for (id, node) in [("constant", 7), ("moving", 5)] {
+        graph.data.invariants.push(Invariant::Require {
+            id: id.into(),
+            owner: "test".into(),
+            statuses: vec![FilingStatus::Single],
+            when_present: vec![],
+            when_true: vec![],
+            predicates: vec![Comparison {
+                op: ComparisonOp::Le,
+                left: IntegerExpr::Integer { value: 0 },
+                right: IntegerExpr::Node { node },
+            }],
+            message: "Expected a nonnegative operand.".into(),
+        });
+    }
+    let inputs = [(0, amount("10"))];
+    let row = |require| NaturalRow {
+        graph: &graph,
+        status: FilingStatus::Single,
+        inputs: &inputs,
+        bindings: bindings(),
+        require,
+        federal: None,
+        state: None,
+    };
+    let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
+    assert!(row(&["constant"])
+        .prepare_direction(1, Direction::Positive, &meter)
+        .is_ok());
+    let error = row(&["constant", "moving"])
+        .prepare_direction(1, Direction::Positive, &meter)
+        .err()
+        .unwrap()
+        .into_structured()
+        .unwrap();
+    assert_eq!(error.code(), "unresolved_side");
+    assert_eq!(error.identifier.as_deref(), Some("moving"));
+    assert_eq!(error.node, Some(5));
+}
+
+#[test]
 fn natural_direction_computed_require_operand_stays_outside_constant_proof() {
     use super::natural_direction::Direction;
     use crate::fact::{Comparison, ComparisonOp, IntegerExpr};
@@ -1271,10 +1335,6 @@ fn natural_direction_computed_require_operand_stays_outside_constant_proof() {
 
 #[cfg(feature = "python")]
 #[test]
-// Strict expected failure: tenforty-yxun.9. Since #542 added MS facts the
-// private MS recipe no longer matches the shipped MS graph. This fails once
-// the recipe is updated; then drop should_panic.
-#[should_panic(expected = "assertion `left == right` failed")]
 fn natural_direction_authenticated_ms_joint_checks_point_before_ownership_refusal() {
     use super::natural_direction::Direction;
     use super::{federal::*, ms_natural::*};
@@ -1391,10 +1451,6 @@ fn natural_direction_composition_keeps_point_limit_and_right_slope_distinct() {
 
 #[cfg(feature = "python")]
 #[test]
-// Strict expected failure: tenforty-yxun.9. Since #542 added MS facts the
-// private MS recipe no longer matches the shipped MS graph. This fails once
-// the recipe is updated; then drop should_panic.
-#[should_panic(expected = "called `Option::unwrap()` on a `None` value")]
 fn natural_direction_composes_authenticated_ms_dividend_presence() {
     use super::natural_direction::Direction;
     use super::{federal::*, ms_natural::*};

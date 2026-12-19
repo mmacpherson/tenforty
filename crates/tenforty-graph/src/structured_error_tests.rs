@@ -270,16 +270,39 @@ fn float_solver_failures_map_to_solver_kinds_at_the_solve_stage() {
         (SolveError::NoConvergence(100), "iteration_limit"),
         (SolveError::ZeroGradient, "no_progress"),
         (SolveError::RepeatedIterate, "no_progress"),
-        (SolveError::UnattainableTarget, "bracket_exhausted"),
+        (SolveError::UnattainableTarget, "no_progress"),
     ] {
-        let message = error.to_string();
         let record = StructuredError::from_solve(error);
         assert_eq!(record.code(), code);
         assert_eq!(record.category(), ErrorCategory::Solver);
         assert_eq!(record.stage, ErrorStage::Solve);
-        assert_eq!(record.message, message);
+        assert!(record.message.contains("between two steps"));
         assert_eq!(record.node, None);
     }
+}
+
+#[test]
+fn an_uncertified_bisection_collapse_is_not_reported_as_bracket_exhaustion() {
+    use crate::graph::{FilingStatus, Graph};
+    use crate::solver::{solve_bisection, SolveError};
+    // y = x on [0, 1] never reaches 2: both endpoints sit below the target, so
+    // the interval collapses without ever bracketing it.
+    let graph: Graph = serde_json::from_value(json!({
+        "nodes": {
+            "0": {"id": 0, "name": "x", "op": {"type": "input"}},
+            "1": {"id": 1, "name": "y", "op": {"type": "add", "left": 0, "right": 2}},
+            "2": {"id": 2, "op": {"type": "literal", "value": {"n": "0", "d": "1"}}}
+        },
+        "inputs": [0],
+        "outputs": [1]
+    }))
+    .unwrap();
+    let mut runtime = crate::eval::Runtime::new(&graph, FilingStatus::Single);
+    let error = solve_bisection(&mut runtime, 1, 2.0, 0, 0.0, 1.0, 1e-6, 2_000).unwrap_err();
+    assert!(matches!(error, SolveError::UnattainableTarget));
+    let record = StructuredError::from_solve(error);
+    assert_eq!(record.code(), "no_progress");
+    assert_ne!(record.code(), "bracket_exhausted");
 }
 
 #[test]

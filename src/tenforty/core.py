@@ -2840,9 +2840,9 @@ def solve_for_income(
     (a floor of whole thousands or intervals) contributes zero.
 
     Raises ``GraphSolverError`` when the solver does not reach the target: its
-    ``code`` is ``iteration_limit``, ``no_progress`` or ``bracket_exhausted``
-    and its ``stage`` is ``"solve"``. Stepped outputs (Tax Table rows, whole-
-    dollar state rounding) can still fail to converge (tenforty-s48h.79).
+    ``code`` is ``iteration_limit`` or ``no_progress`` and its ``stage`` is
+    ``"solve"``. Stepped outputs (Tax Table rows, whole-dollar state rounding)
+    can still fail to converge (tenforty-s48h.79).
     """
     if for_input in _DISCRETE_INPUTS:
         raise ValueError(f"{for_input} is discrete and cannot be solved continuously")

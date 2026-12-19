@@ -11,14 +11,6 @@ from .fixtures.helpers import native_graph_module
 
 pytestmark = pytest.mark.requires_graph
 
-MS_RECIPE_REFUSES_CURRENT_GRAPH = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "tenforty-yxun.9: since #542 added MS facts, the private MS prepared row "
-        "refuses the shipped MS graph with invalid_config"
-    ),
-)
-
 
 @pytest.fixture
 def native_qa():
@@ -173,7 +165,6 @@ def test_python_bracket_bounds_preserve_binary64_bits(qa):
     assert answer["replays"] == 1
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_ms_single_wage_candidate_fans_out_and_replays(qa, year):
     """MS wages, Medicare wages, and activated SE wages share the candidate."""
@@ -197,7 +188,6 @@ def test_ms_single_wage_candidate_fans_out_and_replays(qa, year):
     assert outcome["replays"] == 1
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_ms_se_candidate_recomputes_wage_activation_and_replay_budget(qa):
     """At nonzero SE, raw business income plus SE wages equals SE plus W-2."""
     inputs = dict(
@@ -217,7 +207,6 @@ def test_ms_se_candidate_recomputes_wage_activation_and_replay_budget(qa):
     assert failure.value.stage == "replay"
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_ms_qss_qualified_axis_replays_original_ordinary_lift(qa):
     """False is supplied and the qualified overlay does not replace ordinary."""
     from tenforty.state_facts import MS
@@ -240,7 +229,6 @@ def test_ms_qss_qualified_axis_replays_original_ordinary_lift(qa):
     assert outcome["replays"] == 1
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_ms_joint_candidate_cannot_choose_owner_after_valid_preflight(qa):
     """Fixed, valid actual columns do not identify who earns the candidate."""
     from tenforty.state_facts import MS

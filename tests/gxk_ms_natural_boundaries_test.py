@@ -10,14 +10,6 @@ from .fixtures.helpers import native_graph_module
 
 pytestmark = pytest.mark.requires_graph
 
-MS_RECIPE_REFUSES_CURRENT_GRAPH = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "tenforty-yxun.9: since #542 added MS facts, the private MS prepared row "
-        "refuses the shipped MS graph with invalid_config"
-    ),
-)
-
 
 @pytest.fixture
 def qa(monkeypatch):
@@ -29,6 +21,20 @@ def qa(monkeypatch):
         _exact_federal_qa, "_native", lambda: native._qa_natural_federal
     )
     return _exact_federal_qa.run
+
+
+def _first_ms_require(status):
+    """Return the first declared MS Require for a status: replay checks in order.
+
+    Read from the 2025 manifest's invariant inventory, so a rule added ahead of
+    the Head of Family rule (as #542 did) moves the exhaustion point with it.
+    """
+    from tenforty.backends.graph import _forms_dir
+    from tenforty.form_manifest import verify_graph_artifact
+
+    _, manifest = verify_graph_artifact(_forms_dir(), 2025)
+    form = next(item for item in manifest["forms"] if item["jurisdiction"] == "MS")
+    return next(rule["id"] for rule in form["invariants"] if status in rule["statuses"])
 
 
 def options(status, dependents):
@@ -47,7 +53,6 @@ def options(status, dependents):
     }
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_qss_missing_false_and_true_are_distinct_even_for_federal_output(qa):
     """An omitted required state fact is not the same as supplied false."""
     base = options("Widow(er)", 0)
@@ -62,7 +67,6 @@ def test_qss_missing_false_and_true_are_distinct_even_for_federal_output(qa):
     assert invalid.value.identifier == "ms_head_of_family_dependent"
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_hoh_absent_eligibility_uses_true_baseline(qa):
     """The absent HoH selector still guards against zero dependents."""
     with pytest.raises(GraphInputError) as invalid:
@@ -83,7 +87,6 @@ def test_mfj_federal_output_still_demands_both_ms_agi_facts(qa):
     assert missing.value.code == "required_fact"
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_accepted_candidate_replays_nontrivial_ms_require_on_shared_meter(qa):
     """The accepted HoH candidate cannot escape a fresh replay Require."""
     args = options("Head_of_House", 1)
@@ -97,11 +100,10 @@ def test_accepted_candidate_replays_nontrivial_ms_require_on_shared_meter(qa):
     with pytest.raises(GraphResourceError) as exhausted:
         qa(10.0, qa_work=answer["work_before_replay_require"], **args)
     assert exhausted.value.stage == "replay"
-    assert exhausted.value.identifier == "ms_head_of_family_dependent"
+    assert exhausted.value.identifier == _first_ms_require("Head_of_House")
     assert exhausted.value.node is None
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 @pytest.mark.parametrize(
     ("status", "wages", "dependents", "facts"),
     [
@@ -161,7 +163,6 @@ def test_official_ms_2025_wage_ties_from_natural_points(
         assert answer["point"] == {"n": str(expected), "d": "1"}, line
 
 
-@MS_RECIPE_REFUSES_CURRENT_GRAPH
 def test_official_ms_2025_self_employment_from_natural_point(qa):
     """Derive the federal SE adjustment and the frozen Mississippi lines."""
     # Independent derivation, 2026-11-30, on #502:
