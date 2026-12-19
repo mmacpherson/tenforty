@@ -6,6 +6,7 @@ module TablesME2025
 
     -- * Standard Deduction
     meStandardDeduction2025,
+    meAdditionalStandardDeduction2025,
     meStandardDeductionPhaseoutThreshold2025,
     meStandardDeductionPhaseoutRange2025,
 
@@ -70,6 +71,17 @@ maineSchedule2025 =
 -- 1040ME instructions, Standard Deduction Chart (PDF p.5).
 meStandardDeduction2025 :: ByStatus (Amount Dollars)
 meStandardDeduction2025 = byStatus 15000 30000 15000 22500 30000
+
+-- | Added to the line 17 standard deduction for each age-65 or blind box
+-- checked on Form 1040ME lines 12a-12d (the spouse's boxes on a joint
+-- return, or on a separate return when the spouse's exemption is claimed).
+-- Order: Single, MFJ, MFS, HoH, QW
+-- Source: 2025 Form 1040ME instructions, Maine Standard Deduction Chart for
+-- line 17 (PDF p.5 = printed p.4): Single $17,000/$19,000 for 1/2 boxes;
+-- MFJ or QSS $31,600 to $36,400 for 1 to 4; MFS $16,600 to $21,400 (spouse
+-- boxes only when the spouse's exemption is claimed); HoH $24,500/$26,500.
+meAdditionalStandardDeduction2025 :: ByStatus (Amount Dollars)
+meAdditionalStandardDeduction2025 = byStatus 2000 1600 1600 2000 1600
 
 -- | Line 17 phase-out worksheet, line 2 (\$100,000 Single/MFS; \$200,050 MFJ/QSS;
 -- \$150,000 HoH).

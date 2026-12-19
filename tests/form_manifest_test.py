@@ -161,7 +161,7 @@ def test_old_refusal_priority_is_preserved():
         filing_status="Married/Joint",
         backend="graph",
         w2_income=40_000,
-        schedule_1_income=1,
+        state_adjustment=1,
     )
     with pytest.raises(
         UnsupportedInputError, match="taxpayer_adjusted_gross_income"
@@ -171,11 +171,13 @@ def test_old_refusal_priority_is_preserved():
     facts = state_facts.MS(
         taxpayer_adjusted_gross_income=0, spouse_adjusted_gross_income=0
     )
-    with pytest.raises(UnsupportedInputError, match="prepared raw MS") as rejected:
+    with pytest.raises(
+        UnsupportedInputError, match="does not read these inputs"
+    ) as rejected:
         evaluate_return(**inputs, state_facts=facts)
     assert rejected.value.code == "rejected_concept"
     with pytest.raises(UnsupportedInputError, match="rounding bound") as inconsistent:
-        evaluate_return(**(inputs | {"schedule_1_income": 0}), state_facts=facts)
+        evaluate_return(**(inputs | {"state_adjustment": 0}), state_facts=facts)
     assert inconsistent.value.code == "invariant_failed"
 
 
@@ -201,12 +203,14 @@ def test_reported_baseline_applies_only_when_the_fact_is_absent(monkeypatch):
         w2_income=50_000,
         num_dependents=1,
     )
-    applied = evaluate_return(**args)
+    # W-2 box 16 equals box 1, so the line 38 reading is not reported.
+    applied = evaluate_return(**args, state_facts=state_facts.MS(state_wages=50_000))
     (record,) = applied.assumptions
     assert record.input_path == "state_facts.MS.head_of_family_eligible"
     assert record.value is True
     overridden = evaluate_return(
-        **args, state_facts=state_facts.MS(head_of_family_eligible=False)
+        **args,
+        state_facts=state_facts.MS(head_of_family_eligible=False, state_wages=50_000),
     )
     assert overridden.assumptions == ()
 

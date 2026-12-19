@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "c72d4da12b215cd5835ea89fe2525baa43f78d88b4e42f1053c50d3884a1c44b",
+    "manifest_sha256": "7fb57b3c895ddad8f7608c0418d3e9387835cba5b39fbb947ee14e6964cf4316",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -479,6 +479,211 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2024/2024-540-p.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "IL": {
+        "form": "il_1040",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Illinois taxes. Illinois adds back all federally tax-exempt interest and dividends on IL-1040 line 2, including interest on Illinois state and local bonds and exempt-interest dividends from mutual funds. Schedule M subtracts only interest on the obligations its instructions list as exempt: bonds of listed Illinois authorities, such as the Illinois Housing Development Authority and the Illinois Sports Facilities Authority, owned directly and not through a mutual fund (line 34), and bonds of Guam, Puerto Rico, the U.S. Virgin Islands, American Samoa and the Northern Mariana Islands, and mutual mortgage insurance fund bonds (line 35). For most filers this is all of tax_exempt_interest. Required whenever tax_exempt_interest is nonzero. 0 is allowed; at most tax_exempt_interest. tenforty subtracts the rest of tax_exempt_interest on line 7 itself: do not count it again in other_subtractions.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "il_1040_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Illinois taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Illinois starts from federal adjusted gross income and subtracts: federally taxed Social Security and railroad retirement benefits, and distributions from qualified employee benefit plans (including 401(k) plans), IRAs, self-employed retirement plans and government retirement and disability plans (IL-1040 line 5, Publication 120); an Illinois income tax refund (line 6); other states' income tax refunds and other recoveries of amounts deducted on a prior year's federal Schedule A (Schedule M line 25); and railroad sick pay and railroad unemployment compensation (Schedule M line 37). Leave those out. Unemployment compensation, gambling and lottery winnings, prizes and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on lines 5 to 7; do not count it again in other_subtractions. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "il_1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "IL-1040 line 7, Other subtractions (Schedule M line 42), less what tenforty subtracts itself: the part of tax_exempt_interest that is not taxable_exempt_interest (Schedule M lines 34 and 35) and the part of a positive schedule_1_income that is not taxable_other_income. Leave those out, or they are subtracted twice. Include, for example, interest and dividends from U.S. Treasury bonds, bills, notes and savings bonds and U.S. agency obligations inside taxable_interest or ordinary_dividends (Schedule M line 22), Bright Start and Bright Directions contributions (line 13), Illinois ABLE contributions (line 20) and military pay (line 21). Government retirement or disability pay reported as federal wages (an IL-1040 line 5 amount) may be included here too. Supplying it, 0 included, states that the subtractions are complete, which ends the il.schedule_m.line_22.us_obligation_interest_taxed record. Zero if absent.",
+            "field": "other_subtractions",
+            "kind": "state",
+            "node": "il_1040_L7_other_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Illinois property tax paid during the tax year on the principal residence the filer owned, with any adjoining lots (Schedule ICR line 4a), less the part deductible as a business expense (line 4e), nonnegative; 0 is allowed. Not a vacation home, rental property, vacant lot or property outside Illinois. Schedule ICR Section A credits 5% of it against Illinois tax, nonrefundable, and allows none when federal AGI is greater than $250,000 ($500,000 married filing jointly). Absent, no property tax credit is taken and il.schedule_icr.line_4.property_tax_credit_not_claimed is reported where the credit could reduce the tax.",
+            "field": "property_tax_paid",
+            "kind": "state",
+            "node": "il_1040_IcrL4f",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Qualified K-12 education expenses paid during the tax year (Schedule ICR line 7a, worksheet line 15): tuition, book fees and lab fees for a full-time student under 21 at the close of the school year who attended kindergarten through twelfth grade at an Illinois public or nonpublic school, or a home school, while the filer was the student's parent or legal guardian, nonnegative; 0 is allowed. Schedule ICR Section B credits 25% of the amount over $250, at most $750, nonrefundable, and allows none above the federal AGI limit ($250,000; $500,000 married filing jointly). Absent, no education expense credit is taken and il.schedule_icr.line_7.education_expense_credit_not_claimed is reported where a dependent could qualify and the credit could reduce the tax.",
+            "field": "k12_education_expenses",
+            "kind": "state",
+            "node": "il_1040_IcrL7a",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2024 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/2024/individual/il-1040-instr.pdf, pp. 7-9; 2024 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -1044,7 +1249,135 @@ DECLARATIONS_BY_YEAR = {
         "form": "me_1040me",
         "state_facts": [
           {
-            "description": "Prepared Maine Schedule 2 line 7 before AGI phaseout",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Maine taxes: interest from bonds of states other than Maine and of their municipalities (Form 1040ME Schedule 1A line 1: \"enter bond interest from City of New York but not Portland, Maine\"). Interest on Maine state and municipal bonds stays exempt. Added on Schedule 1A line 1 and so on Form 1040ME line 15a. Nonnegative, at most tax_exempt_interest; 0 is allowed. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "me_1040me_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine Public Employees Retirement System (MainePERS) contributions for the year from a Maine state or municipal Form W-2 (Form 1040ME Schedule 1A line 3). Federal wages leave these pick-up contributions out, and Maine adds them back. Nonnegative; 0 is allowed and states there are none. Absent, none is added, and a return with wages reports me.schedule_1a.line_3.no_mainepers_contributions.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "me_1040me_MainePersContributions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Maine taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Maine starts from federal adjusted gross income, so other income stays taxed unless Form 1040ME Schedule 1S subtracts it. Leave out what Schedule 1S subtracts: state and local income tax refunds included in federal AGI, from any state (line 2); taxable Social Security benefits, railroad retirement benefits and Railroad Retirement Board unemployment and sick benefits (line 3); and the pension income deduction (line 4, its worksheet) for any eligible pension or IRA income carried here. Other unemployment compensation, gambling and lottery winnings and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on Form 1040ME line 15b. A negative schedule_1_income stays in Maine income, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "me_1040me_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine itemized deductions, Form 1040ME Schedule 2 line 7, before the line 17 phase-out worksheet: federal Schedule A line 17 less the taxes on Schedule A line 5e and the other line 2 removals, plus real estate and personal property taxes (lines 3b and 3c), limited to $35,250, plus medical and dental expenses (line 2d), which the limit does not reach. Used only when the federal return itemizes, and only when larger than the Maine standard deduction. Nonnegative; 0 is allowed. Required when federal itemized expenses are nonzero, unless the standard deduction is elected.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "me_1040me_L17_itemized",
@@ -1078,7 +1411,7 @@ DECLARATIONS_BY_YEAR = {
                   "federal-itemized",
                   "state-and-local-taxes"
                 ],
-                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
                 "id": "state.itemized_deductions.federal_expenses",
                 "unless_standard": true
               }
@@ -1241,6 +1574,134 @@ DECLARATIONS_BY_YEAR = {
         "form": "ms_80105",
         "state_facts": [
           {
+            "description": "Total Mississippi state wages from W-2 box 16 (\"State wages, tips, etc.\"), all W-2s added; nonnegative; 0 is allowed. Form 80-105 line 38 takes wages from box 16 (instructions, Line 38), not box 1. When given it replaces w2_income on line 38; federal tax still uses w2_income. Absent, line 38 is w2_income and a return with wages reports ms.form_80105.line_38.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ms_80105_StateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Mississippi taxes: interest on obligations of other states, their cities and political subdivisions, and other countries (instructions, Line 43). Interest on Mississippi and U.S. obligations stays exempt. Added to the line 43 interest entry. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ms_80105_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Mississippi taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Mississippi builds income from its own lines and exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems (pensions, annuities, IRA and 401(k) distributions received on retirement) (instructions, Line 46). Mississippi casino gambling winnings are not Mississippi income. Include what Form 80-105 lines 45 to 48 tax: alimony received under a pre-2019 agreement, early or excess distributions taxable under Form 5329 and other non-retirement pension amounts, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars: the sum of the whole-dollar entries on those lines. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ms_80105_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": true
+          },
+          {
             "description": "Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "taxpayer_adjusted_gross_income",
             "kind": "state",
@@ -1300,6 +1761,54 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Mississippi itemized deductions, Form 80-108 Schedule A line 8, entered on Form 80-105 line 14: the federal Schedule A amounts without state income taxes or taxes in lieu of them (including tax withheld on Mississippi gaming winnings) and without Mississippi gaming losses (instructions, Line 14 and Schedule A). Nonnegative; 0 is allowed and means the standard deduction. Line 14 takes the larger of this amount and the standard deduction. Mississippi allows itemizing even when the federal return takes the standard deduction. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, because the federal amount includes state income taxes Mississippi does not allow.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ms_80105_L14a_itemized_deductions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]
@@ -2707,7 +3216,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "86573f774b713b279ccc0e272da69e1a93e9930b254182799922f484e80d0f65",
+    "manifest_sha256": "c0d73a2b86356c63fe10373865b45151a026bb6670a0844258639f9bb65c36ce",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3178,6 +3687,211 @@ DECLARATIONS_BY_YEAR = {
               }
             ],
             "source": "https://www.ftb.ca.gov/forms/2025/2025-540-p.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "IL": {
+        "form": "il_1040",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Illinois taxes. Illinois adds back all federally tax-exempt interest and dividends on IL-1040 line 2, including interest on Illinois state and local bonds and exempt-interest dividends from mutual funds. Schedule M subtracts only interest on the obligations its instructions list as exempt: bonds of listed Illinois authorities, such as the Illinois Housing Development Authority and the Illinois Sports Facilities Authority, owned directly and not through a mutual fund (line 34), and bonds of Guam, Puerto Rico, the U.S. Virgin Islands, American Samoa and the Northern Mariana Islands, and mutual mortgage insurance fund bonds (line 35). For most filers this is all of tax_exempt_interest. Required whenever tax_exempt_interest is nonzero. 0 is allowed; at most tax_exempt_interest. tenforty subtracts the rest of tax_exempt_interest on line 7 itself: do not count it again in other_subtractions.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "il_1040_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Illinois taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Illinois starts from federal adjusted gross income and subtracts: federally taxed Social Security and railroad retirement benefits, and distributions from qualified employee benefit plans (including 401(k) plans), IRAs, self-employed retirement plans and government retirement and disability plans (IL-1040 line 5, Publication 120); an Illinois income tax refund (line 6); other states' income tax refunds and other recoveries of amounts deducted on a prior year's federal Schedule A (Schedule M line 25); and railroad sick pay and railroad unemployment compensation (Schedule M line 37). Leave those out. Unemployment compensation, gambling and lottery winnings, prizes and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on lines 5 to 7; do not count it again in other_subtractions. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "il_1040_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "IL-1040 line 7, Other subtractions (Schedule M line 42), less what tenforty subtracts itself: the part of tax_exempt_interest that is not taxable_exempt_interest (Schedule M lines 34 and 35) and the part of a positive schedule_1_income that is not taxable_other_income. Leave those out, or they are subtracted twice. Include, for example, interest and dividends from U.S. Treasury bonds, bills, notes and savings bonds and U.S. agency obligations inside taxable_interest or ordinary_dividends (Schedule M line 22), Bright Start and Bright Directions contributions (line 13), Illinois ABLE contributions (line 20) and military pay (line 21). Government retirement or disability pay reported as federal wages (an IL-1040 line 5 amount) may be included here too. Supplying it, 0 included, states that the subtractions are complete, which ends the il.schedule_m.line_22.us_obligation_interest_taxed record. Zero if absent.",
+            "field": "other_subtractions",
+            "kind": "state",
+            "node": "il_1040_L7_other_subtractions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Illinois property tax paid during the tax year on the principal residence the filer owned, with any adjoining lots (Schedule ICR line 4a), less the part deductible as a business expense (line 4e), nonnegative; 0 is allowed. Not a vacation home, rental property, vacant lot or property outside Illinois. Schedule ICR Section A credits 5% of it against Illinois tax, nonrefundable, and allows none when federal AGI is greater than $250,000 ($500,000 married filing jointly). Absent, no property tax credit is taken and il.schedule_icr.line_4.property_tax_credit_not_claimed is reported where the credit could reduce the tax.",
+            "field": "property_tax_paid",
+            "kind": "state",
+            "node": "il_1040_IcrL4f",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Qualified K-12 education expenses paid during the tax year (Schedule ICR line 7a, worksheet line 15): tuition, book fees and lab fees for a full-time student under 21 at the close of the school year who attended kindergarten through twelfth grade at an Illinois public or nonpublic school, or a home school, while the filer was the student's parent or legal guardian, nonnegative; 0 is allowed. Schedule ICR Section B credits 25% of the amount over $250, at most $750, nonrefundable, and allows none above the federal AGI limit ($250,000; $500,000 married filing jointly). Absent, no education expense credit is taken and il.schedule_icr.line_7.education_expense_credit_not_claimed is reported where a dependent could qualify and the credit could reduce the tax.",
+            "field": "k12_education_expenses",
+            "kind": "state",
+            "node": "il_1040_IcrL7a",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Illinois 2025 IL-1040 Instructions, https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-instr.pdf, pp. 7-9; 2025 Schedule M and Schedule ICR Instructions; docs/validation/derivations/il-no-surprises-2024-2025.md",
             "surfaces": [
               "Python",
               "Raw"
@@ -3743,7 +4457,135 @@ DECLARATIONS_BY_YEAR = {
         "form": "me_1040me",
         "state_facts": [
           {
-            "description": "Prepared Maine Schedule 2 line 7 before AGI phaseout",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Maine taxes: interest from bonds of states other than Maine and of their municipalities (Form 1040ME Schedule 1A line 1: \"enter bond interest from City of New York but not Portland, Maine\"). Interest on Maine state and municipal bonds stays exempt. Added on Schedule 1A line 1 and so on Form 1040ME line 15a. Nonnegative, at most tax_exempt_interest; 0 is allowed. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "me_1040me_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine Public Employees Retirement System (MainePERS) contributions for the year from a Maine state or municipal Form W-2 (Form 1040ME Schedule 1A line 3). Federal wages leave these pick-up contributions out, and Maine adds them back. Nonnegative; 0 is allowed and states there are none. Absent, none is added, and a return with wages reports me.schedule_1a.line_3.no_mainepers_contributions.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "me_1040me_MainePersContributions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Maine taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Maine starts from federal adjusted gross income, so other income stays taxed unless Form 1040ME Schedule 1S subtracts it. Leave out what Schedule 1S subtracts: state and local income tax refunds included in federal AGI, from any state (line 2); taxable Social Security benefits, railroad retirement benefits and Railroad Retirement Board unemployment and sick benefits (line 3); and the pension income deduction (line 4, its worksheet) for any eligible pension or IRA income carried here. Other unemployment compensation, gambling and lottery winnings and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on Form 1040ME line 15b. A negative schedule_1_income stays in Maine income, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "me_1040me_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine itemized deductions, Form 1040ME Schedule 2 line 7, before the line 17 phase-out worksheet: federal Schedule A line 17 less the taxes on Schedule A line 5e and the other line 2 removals, plus real estate and personal property taxes (lines 3b and 3c), limited to $36,300, plus medical and dental expenses (line 2d), which the limit does not reach. Used only when the federal return itemizes, and only when larger than the Maine standard deduction. Nonnegative; 0 is allowed. Required when federal itemized expenses are nonzero, unless the standard deduction is elected.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "me_1040me_L17_itemized",
@@ -3777,7 +4619,7 @@ DECLARATIONS_BY_YEAR = {
                   "federal-itemized",
                   "state-and-local-taxes"
                 ],
-                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
                 "id": "state.itemized_deductions.federal_expenses",
                 "unless_standard": true
               }
@@ -3940,6 +4782,134 @@ DECLARATIONS_BY_YEAR = {
         "form": "ms_80105",
         "state_facts": [
           {
+            "description": "Total Mississippi state wages from W-2 box 16 (\"State wages, tips, etc.\"), all W-2s added; nonnegative; 0 is allowed. Form 80-105 line 38 takes wages from box 16 (instructions, Line 38), not box 1. When given it replaces w2_income on line 38; federal tax still uses w2_income. Absent, line 38 is w2_income and a return with wages reports ms.form_80105.line_38.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ms_80105_StateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Mississippi taxes: interest on obligations of other states, their cities and political subdivisions, and other countries (instructions, Line 43). Interest on Mississippi and U.S. obligations stays exempt. Added to the line 43 interest entry. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ms_80105_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Mississippi taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Mississippi builds income from its own lines and exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems (pensions, annuities, IRA and 401(k) distributions received on retirement) (instructions, Line 46). Mississippi casino gambling winnings are not Mississippi income. Include what Form 80-105 lines 45 to 48 tax: alimony received under a pre-2019 agreement, early or excess distributions taxable under Form 5329 and other non-retirement pension amounts, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars: the sum of the whole-dollar entries on those lines. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ms_80105_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": true
+          },
+          {
             "description": "Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "taxpayer_adjusted_gross_income",
             "kind": "state",
@@ -3999,6 +4969,54 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Mississippi itemized deductions, Form 80-108 Schedule A line 8, entered on Form 80-105 line 14: the federal Schedule A amounts without state income taxes or taxes in lieu of them (including tax withheld on Mississippi gaming winnings) and without Mississippi gaming losses (instructions, Line 14 and Schedule A). Nonnegative; 0 is allowed and means the standard deduction. Line 14 takes the larger of this amount and the standard deduction. Mississippi allows itemizing even when the federal return takes the standard deduction. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, because the federal amount includes state income taxes Mississippi does not allow.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ms_80105_L14a_itemized_deductions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]

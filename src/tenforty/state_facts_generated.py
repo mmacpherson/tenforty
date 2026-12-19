@@ -24,6 +24,16 @@ class CA(StateFacts):
     alternative_minimum_tax: float | None = None
 
 
+class IL(StateFacts):
+    """Facts for IL returns."""
+
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
+    other_subtractions: float | None = None
+    property_tax_paid: float | None = None
+    k12_education_expenses: float | None = None
+
+
 class IN(StateFacts):
     """Facts for IN returns."""
 
@@ -55,6 +65,9 @@ class MD(StateFacts):
 class ME(StateFacts):
     """Facts for ME returns."""
 
+    taxable_exempt_interest: float | None = None
+    public_employee_414h_contributions: float | None = None
+    taxable_other_income: float | None = None
     itemized_deductions: float | None = None
 
 
@@ -69,9 +82,13 @@ class MI(StateFacts):
 class MS(StateFacts):
     """Facts for MS returns."""
 
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
     taxpayer_adjusted_gross_income: float | None = None
     spouse_adjusted_gross_income: float | None = None
     head_of_family_eligible: bool | None = None
+    itemized_deductions: float | None = None
 
 
 class NC(StateFacts):

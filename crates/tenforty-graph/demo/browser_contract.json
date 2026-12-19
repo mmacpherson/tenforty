@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "64ae6748ff21399596f45725fd57eef7f54c33d347fb39b066ccaad2b888e632",
-        "manifest_sha256": "c72d4da12b215cd5835ea89fe2525baa43f78d88b4e42f1053c50d3884a1c44b"
+        "sha256": "770b5899b4c2947519c7fbce0e629a7998c809435c33cc7326520480f672069f",
+        "manifest_sha256": "7fb57b3c895ddad8f7608c0418d3e9387835cba5b39fbb947ee14e6964cf4316"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "9bf8b91ac301c165fa0085fab4e33a7debf631d8d6b29994e82a37035f2452b7",
-        "manifest_sha256": "86573f774b713b279ccc0e272da69e1a93e9930b254182799922f484e80d0f65"
+        "sha256": "9192e807c9eb5b76c3da6435d46152d95e59bd2456d175d7a229d414d3080350",
+        "manifest_sha256": "c0d73a2b86356c63fe10373865b45151a026bb6670a0844258639f9bb65c36ce"
       }
     }
   },
@@ -978,12 +978,12 @@
         "2024": {
           "state_adjusted_gross_income": "il_1040_L9_il_base_income",
           "state_taxable_income": "il_1040_L11_il_net_income",
-          "state_total_tax": "il_1040_L12_il_tax"
+          "state_total_tax": "il_1040_L19_tax_after_nonrefundable_credits"
         },
         "2025": {
           "state_adjusted_gross_income": "il_1040_L9_il_base_income",
           "state_taxable_income": "il_1040_L11_il_net_income",
-          "state_total_tax": "il_1040_L12_il_tax"
+          "state_total_tax": "il_1040_L19_tax_after_nonrefundable_credits"
         }
       },
       "unsupported_inputs": {
@@ -994,7 +994,36 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.IL.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IL.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.IL.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IL.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -1467,16 +1496,40 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.ME.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.ME.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.ME.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
           }
         ],
         "2025": [
           {
+            "field": "state_facts.ME.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.ME.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.ME.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
           }
@@ -1737,8 +1790,8 @@
         }
       },
       "unsupported_inputs": {
-        "2024": ["itemized_deductions", "schedule_1_income"],
-        "2025": ["itemized_deductions", "schedule_1_income"]
+        "2024": [],
+        "2025": []
       },
       "refused_statuses": {
         "2024": {
@@ -1771,8 +1824,46 @@
         }
       },
       "required_facts": {
-        "2024": [],
-        "2025": []
+        "2024": [
+          {
+            "field": "state_facts.MS.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.MS.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.MS.itemized_deductions",
+            "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.MS.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.MS.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.MS.itemized_deductions",
+            "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+            "unless_standard": false,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
       },
       "validated": {
         "2024": true,
