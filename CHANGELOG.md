@@ -1,5 +1,22 @@
 ## [Unreleased]
 
+### Changed (North Carolina married filing separately computes on the graph)
+
+- **NC Married/Sep graph returns (2024-2025) now compute** with one required
+  fact, `state_facts.NC(spouse_claims_itemized_deductions=...)`: True if the
+  spouse itemizes on the N.C. or the federal return, which makes the N.C.
+  standard deduction 0 (D-401 p. 14 chart; federal ineligibility, IRC
+  63(c)(6)(A)); False is valid (tenforty-nbkr). Without it the return still
+  refuses, now with `UnsupportedInputError` naming the fact instead of
+  `UnsupportedReturnError`, and the message no longer suggests
+  `backend="ots"`. Example, 2025, wages $60,000: False gives line 14 $47,250
+  and tax $2,008; True with no N.C. itemized deductions gives $60,000 and
+  $2,550.
+- OTS NC Married/Sep returns (every year) now report
+  `nc.d400.line_11.ots_separate_standard_deduction`: OTS always takes the
+  standard deduction, which is wrong when the spouse itemizes. Drafted as
+  upstream report 27; the numbers are unchanged.
+
 ### Changed (state notices fire only where they can apply; New Jersey cents)
 
 - **New Jersey rate-schedule tax is rounded to the cent** (graph, 2024-2025,
