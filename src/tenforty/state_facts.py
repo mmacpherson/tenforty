@@ -1470,6 +1470,18 @@ def me_line_assumptions(
 
 NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
 NC_OTS_OTHER_INCOME_ID = "nc.schedule_s.part_b.ots_other_income_taxed"
+NC_OTS_SEPARATE_STANDARD_ID = "nc.d400.line_11.ots_separate_standard_deduction"
+_NC_OTS_SEPARATE_STANDARD_TEXT = (
+    "OTS gives every North Carolina married-filing-separately return the N.C. "
+    "standard deduction (the larger of it and line 11 itemized deductions). The "
+    "D-401 Standard Deduction Chart makes it 0 'If spouse claims itemized "
+    "deductions', and 0 for anyone not eligible for the federal standard "
+    "deduction, which a separate filer is when the spouse itemizes on the "
+    "federal return. If the spouse itemizes on either return, this result "
+    "understates N.C. taxable income by up to the standard deduction ($12,750 "
+    "for 2024 and 2025). The graph backend computes both cases from "
+    "state_facts.NC(spouse_claims_itemized_deductions=...) for 2024 and 2025."
+)
 _NC_YEARS: tuple[int, ...] = (2023, 2024, 2025)
 _NC_US_INTEREST_TEXT = (
     "North Carolina D-400 Schedule S line 18 deducts interest on U.S. "
@@ -1495,16 +1507,30 @@ def nc_line_assumptions(
 ) -> tuple[Assumption, ...]:
     """Return the NC readings of U.S. obligation interest and OTS other income.
 
+    Every OTS married-filing-separately return also reports that OTS took the
+    standard deduction without knowing whether the spouse itemizes, the case
+    the D-401 chart sets to 0 (tenforty-nbkr).
+
     Both engines tax U.S. obligation interest inside taxable_interest and
     ordinary_dividends, so both report it. OTS also takes no Schedule S
     deduction for the untaxed part of schedule_1_income, which the graph
     computes from its required fact.
     """
-    if not (
-        row.state == "NC" and row.engine in ("ots", "graph") and row.year in _NC_YEARS
-    ):
+    if row.state != "NC":
         return ()
     records = []
+    if row.engine == "ots" and row.status == "Married/Sep":
+        records.append(
+            Assumption(
+                id=NC_OTS_SEPARATE_STANDARD_ID,
+                state="NC",
+                input_path=None,
+                value="standard_deduction",
+                text=_NC_OTS_SEPARATE_STANDARD_TEXT,
+            )
+        )
+    if not (row.engine in ("ots", "graph") and row.year in _NC_YEARS):
+        return tuple(records)
     if inputs.get("taxable_interest") or inputs.get("ordinary_dividends"):
         records.append(
             Assumption(
@@ -2295,6 +2321,16 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "ordinary_dividends, so it is taxed and reported on 2023-2025 OTS and "
         "graph NC returns with interest or dividends until an input exists "
         "(tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        NC_OTS_SEPARATE_STANDARD_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-19 (tenforty-nbkr): the OTS NC_D400 map has "
+        "no input for the spouse's itemizing, so OTS gives every married-filing-"
+        "separately return the N.C. standard deduction; reported on every OTS "
+        "NC Married/Sep return. The graph requires "
+        "state_facts.NC.spouse_claims_itemized_deductions instead.",
     ),
     DefaultDecision(
         NC_OTS_OTHER_INCOME_ID,

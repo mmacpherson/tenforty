@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "238cff9a3a41ec0ac14949667a43eecd4be9e6432ca2cfb87f79525faa9d16ff",
+    "manifest_sha256": "2ff356a88a8a45ebcf408835c500f05cda533cea2bfc2e99a4e897978e136344",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2012,6 +2012,25 @@ DECLARATIONS_BY_YEAR = {
             ],
             "unit": "Dollars",
             "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their N.C. return (D-400 Schedule A) or on their federal return; False if the spouse takes the standard deduction on both. False is valid. Either kind of itemizing makes your N.C. standard deduction 0: the D-401 chart (p. 14) gives a married-filing-separately filer $12,750 'If spouse does not claim itemized deductions' and 0 'If spouse claims itemized deductions', and 'If you are not eligible for the federal standard deduction, your N.C. standard deduction is ZERO', which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A); IRS Publication 501). When True, D-400 line 11 is your N.C. itemized deductions, state_facts.NC.itemized_deductions (0 when absent and you have no federal itemized expenses). If the spouse itemizes on the federal return, your federal return cannot take the standard deduction either: pass standard_or_itemized='Itemized'. Required on every Married/Sep return, because the two cases differ by up to $12,750 of N.C. taxable income and nothing else in the inputs says which applies.",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "nc_d400_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.ncdor.gov/2024-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
           }
         ]
       },
@@ -3311,7 +3330,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "94c55f9ea4a8c1ccb73eed68c0c666e4ac1ea7f179e29face1866229dbfa864b",
+    "manifest_sha256": "e6305eacfee40ad4f233701f5aa8e2a7ae98e9b550b603f3c40006b0543fc437",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -5314,6 +5333,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their N.C. return (D-400 Schedule A) or on their federal return; False if the spouse takes the standard deduction on both. False is valid. Either kind of itemizing makes your N.C. standard deduction 0: the D-401 chart (p. 14) gives a married-filing-separately filer $12,750 'If spouse does not claim itemized deductions' and 0 'If spouse claims itemized deductions', and 'If you are not eligible for the federal standard deduction, your N.C. standard deduction is ZERO', which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A); IRS Publication 501). When True, D-400 line 11 is your N.C. itemized deductions, state_facts.NC.itemized_deductions (0 when absent and you have no federal itemized expenses). If the spouse itemizes on the federal return, your federal return cannot take the standard deduction either: pass standard_or_itemized='Itemized'. Required on every Married/Sep return, because the two cases differ by up to $12,750 of N.C. taxable income and nothing else in the inputs says which applies.",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "nc_d400_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "required",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.ncdor.gov/2025-d-401-individual-income-tax-instructions/open",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]

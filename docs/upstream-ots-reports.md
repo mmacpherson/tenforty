@@ -1291,6 +1291,39 @@ in `tests/ots_oh_va_upstream_defects_test.py`.
 
 ---
 
+## 27. NC D-400 gives a married-filing-separately filer the standard deduction even when the spouse itemizes (finding NC-OTS-MFS-SPOUSE-ITEMIZES)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2024_22.06 and OpenTaxSolver2025_23.06 (NC_D400)
+**Files:** `src/taxsolve_NC_D400_2025.c`, the filing-status `switch` and line 11
+
+The married-filing-separately `case` sets `stdded = 12750.0`
+(`/* NC std Married/sep deduction. */`), and line 11 then takes
+`if (L[11] < stdded) L[11] = stdded;`.
+
+The D-401 Standard Deduction Chart (2024 and 2025 instructions, p. 14) lists
+married filing separately twice: $12,750 "If spouse does not claim itemized
+deductions" and 0 "If spouse claims itemized deductions". It adds "If you are
+not eligible for the federal standard deduction, your N.C. standard deduction
+is ZERO", which a separate filer is when the spouse itemizes federally. The
+input file has no line for either, so every separate return gets $12,750.
+
+**Minimal reproducer:** 2025 married filing separately, wages $60,000, spouse
+itemizes, filer with no deductions: line 11 should be 0 and line 14 $60,000
+(tax $2,550). OTS gives line 11 $12,750, line 14 $47,250 and tax $2,008.13.
+
+**Possible fix:** an input line, for example "Spouse itemizes (Y/N)", that sets
+`stdded = 0` in the married-filing-separately case.
+
+Offered tentatively: this may be a deliberate simplification. Not patched
+locally. No strict xfail is possible, because no OTS input states the
+condition; tenforty reports it on every OTS NC married-filing-separately
+return as `nc.d400.line_11.ots_separate_standard_deduction`, and the graph
+backend computes both cases (tenforty-nbkr).
+
+---
+
 ## Pending adjudication — do not send
 
 These are disagreements between OTS and PSL Tax-Calculator found by the

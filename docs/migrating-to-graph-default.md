@@ -182,9 +182,10 @@ The CHANGELOG has the full wording.
   `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`, the spouse's VAGI
   for the Spouse Tax Adjustment; there is no default, so under auto a VA joint
   call without it raises. OTS never computes the adjustment, which overstates a
-  two-earner couple's tax by up to $259. NC auto now selects graph and refuses married filing
-  separately because the inputs cannot represent the spouse election
-  (`tenforty-nbkr`). Callers can still explicitly request OTS for NC.
+  two-earner couple's tax by up to $259. NC auto selects graph; a married-filing-separately return requires
+  `state_facts.NC(spouse_claims_itemized_deductions=...)` (`tenforty-nbkr`).
+  OTS gives every such return the N.C. standard deduction, which is wrong when
+  the spouse itemizes, and reports that.
 - A request no backend can serve raises `UnsupportedReturnError` before
   evaluation, under every `on_error` policy. `backend="graph"` for 2018–2023
   used to raise `FileNotFoundError`. A batch is checked whole before any row

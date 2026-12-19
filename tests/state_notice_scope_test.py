@@ -9,7 +9,7 @@ affect, and states missing a record the others give.
 import pytest
 
 from tenforty import evaluate_return, state_facts
-from tenforty.models import UnsupportedInputError, UnsupportedReturnError
+from tenforty.models import UnsupportedInputError
 
 pytestmark = pytest.mark.requires_graph
 
@@ -125,13 +125,17 @@ def test_us_obligation_interest_is_reported_with_interest(state, year):
 
 @pytest.mark.parametrize("year", YEARS)
 def test_nc_separate_refusal_gives_a_next_step(year):
-    """The refusal says what the user can do, not only the rule."""
-    with pytest.raises(UnsupportedReturnError) as refused:
+    """The refusal says what to pass and that False is valid (tenforty-nbkr).
+
+    The graph computes NC Married/Sep with the spouse fact, so the message no
+    longer sends the user to backend='ots', which gets the spouse case wrong.
+    """
+    with pytest.raises(UnsupportedInputError) as refused:
         _ids("NC", year, "Married/Sep")
     message = str(refused.value)
-    assert "tenforty-nbkr" in message
-    assert "backend='ots'" in message
-    assert "outside tenforty" in message
+    assert "state_facts.NC(spouse_claims_itemized_deductions=True) or =False" in message
+    assert "False is valid" in message
+    assert "backend='ots'" not in message
 
 
 def test_ms_head_of_family_refusal_names_both_routes():

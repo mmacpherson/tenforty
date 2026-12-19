@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "f7275bada5c25c7219372d012d24c525756af74cca29a6cb928439299fb69ec7",
-        "manifest_sha256": "238cff9a3a41ec0ac14949667a43eecd4be9e6432ca2cfb87f79525faa9d16ff"
+        "sha256": "bc2c7655c1094245f8c898311c51f28413efb6832d3eded5c82ef5d7480648b7",
+        "manifest_sha256": "2ff356a88a8a45ebcf408835c500f05cda533cea2bfc2e99a4e897978e136344"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "cf84ebec269a1b0e53990d2159ff729971b09405cf2ff5340981454c60ab34fc",
-        "manifest_sha256": "94c55f9ea4a8c1ccb73eed68c0c666e4ac1ea7f179e29face1866229dbfa864b"
+        "sha256": "7899f2cc77fa238d69e1e4bf64c7c8e6abf9035f8cdfaef3687297959217b51f",
+        "manifest_sha256": "e6305eacfee40ad4f233701f5aa8e2a7ae98e9b550b603f3c40006b0543fc437"
       }
     }
   },
@@ -1985,14 +1985,14 @@
       "refused_statuses": {
         "2024": {
           "married_separate": {
-            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty.",
-            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty."
+            "message": "North Carolina returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "NC Married/Sep returns on the graph backend need spouse_claims_itemized_deductions, which has no default: pass state_facts=tenforty.state_facts.NC(spouse_claims_itemized_deductions=True) or =False. Married filing separately: True if your spouse claims itemized deductions on their N.C. return (D-400 Schedule A) or on their federal return; False if the spouse takes the standard deduction on both. False is valid. Either kind of itemizing makes your N.C. standard deduction 0: the D-401 chart (p. 14) gives a married-filing-separately filer $12,750 'If spouse does not claim itemized deductions' and 0 'If spouse claims itemized deductions', and 'If you are not eligible for the federal standard deduction, your N.C. standard deduction is ZERO', which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A); IRS Publication 501). When True, D-400 line 11 is your N.C. itemized deductions, state_facts.NC.itemized_deductions (0 when absent and you have no federal itemized expenses). If the spouse itemizes on the federal return, your federal return cannot take the standard deduction either: pass standard_or_itemized='Itemized'. Required on every Married/Sep return, because the two cases differ by up to $12,750 of N.C. taxable income and nothing else in the inputs says which applies."
           }
         },
         "2025": {
           "married_separate": {
-            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty.",
-            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty."
+            "message": "North Carolina returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
+            "detail": "NC Married/Sep returns on the graph backend need spouse_claims_itemized_deductions, which has no default: pass state_facts=tenforty.state_facts.NC(spouse_claims_itemized_deductions=True) or =False. Married filing separately: True if your spouse claims itemized deductions on their N.C. return (D-400 Schedule A) or on their federal return; False if the spouse takes the standard deduction on both. False is valid. Either kind of itemizing makes your N.C. standard deduction 0: the D-401 chart (p. 14) gives a married-filing-separately filer $12,750 'If spouse does not claim itemized deductions' and 0 'If spouse claims itemized deductions', and 'If you are not eligible for the federal standard deduction, your N.C. standard deduction is ZERO', which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A); IRS Publication 501). When True, D-400 line 11 is your N.C. itemized deductions, state_facts.NC.itemized_deductions (0 when absent and you have no federal itemized expenses). If the spouse itemizes on the federal return, your federal return cannot take the standard deduction either: pass standard_or_itemized='Itemized'. Required on every Married/Sep return, because the two cases differ by up to $12,750 of N.C. taxable income and nothing else in the inputs says which applies."
           }
         }
       },
@@ -2045,6 +2045,34 @@
       "exclusion_reasons": {
         "2024": [],
         "2025": []
+      },
+      "limited_outputs": {
+        "2024": {
+          "married_separate": {
+            "state_adjusted_gross_income": [
+              "state_facts.NC.spouse_claims_itemized_deductions"
+            ],
+            "state_taxable_income": [
+              "state_facts.NC.spouse_claims_itemized_deductions"
+            ],
+            "state_total_tax": [
+              "state_facts.NC.spouse_claims_itemized_deductions"
+            ]
+          }
+        },
+        "2025": {
+          "married_separate": {
+            "state_adjusted_gross_income": [
+              "state_facts.NC.spouse_claims_itemized_deductions"
+            ],
+            "state_taxable_income": [
+              "state_facts.NC.spouse_claims_itemized_deductions"
+            ],
+            "state_total_tax": [
+              "state_facts.NC.spouse_claims_itemized_deductions"
+            ]
+          }
+        }
       }
     },
     "ND": {

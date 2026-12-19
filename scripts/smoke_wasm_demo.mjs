@@ -386,7 +386,9 @@ for (const year of [2024, 2025]) {
           filingStatus: "married_separate",
           inputs: { w2_income: 100_000 },
         }),
-        /spouse.s NC deduction election/,
+        // NC Married/Sep needs state_facts.NC.spouse_claims_itemized_deductions,
+        // which the calculator does not collect (tenforty-nbkr).
+        /doesn't collect yet/,
       );
     } else {
       assert.doesNotThrow(runStandard);
