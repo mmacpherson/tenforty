@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "4f954dd5f2724d0f9ad0c27e84069800ca47e88a0a683eef47bb80846d978dd8",
-        "manifest_sha256": "326aa743641bf00fb189ae21a7ea3978b0742bb2de125f37159c724b30c63432"
+        "sha256": "64ae6748ff21399596f45725fd57eef7f54c33d347fb39b066ccaad2b888e632",
+        "manifest_sha256": "c72d4da12b215cd5835ea89fe2525baa43f78d88b4e42f1053c50d3884a1c44b"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "a857f32abc5d8f056a8f4d17a5fc358739221cd4b2a151141b64a95851d30efc",
-        "manifest_sha256": "5167ef688fe24443c259976002c29f3db5a4c3cb654b407e0bb8b70a5802b6f5"
+        "sha256": "9bf8b91ac301c165fa0085fab4e33a7debf631d8d6b29994e82a37035f2452b7",
+        "manifest_sha256": "86573f774b713b279ccc0e272da69e1a93e9930b254182799922f484e80d0f65"
       }
     }
   },
@@ -2534,6 +2534,12 @@
             "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
             "unless_standard": false,
             "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.OR.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
           }
         ],
         "2025": [
@@ -2548,6 +2554,12 @@
             "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
             "unless_standard": false,
             "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.OR.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
           }
         ]
       },

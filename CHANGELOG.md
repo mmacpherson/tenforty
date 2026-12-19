@@ -19,10 +19,14 @@
 - The OTS Oregon map now passes `num_dependents` (line 6c) and the age boxes
   (lines 17a, 17c), so OTS claims the dependent exemption credits it dropped
   (tenforty-3nvf) and agrees with graph.
-- New optional `state_facts.OR(itemized_deductions=...)`, Schedule OR-A line 23.
+- Oregon now requires `state_facts.OR(itemized_deductions=...)`, Schedule
+  OR-A line 23, when `federal_itemized`, `itemized_deductions` or
+  `state_and_local_taxes` is nonzero, unless `standard_or_itemized="Standard"`.
+  Those returns used to take the Oregon standard deduction silently.
 - New Oregon assumptions: U.S. obligation interest taxed, Portland-area
   (Metro and Multnomah County) income taxes not included above their
-  $125,000 / $200,000 thresholds, Schedule OR-A not supplied, and the OTS
+  $125,000 / $200,000 thresholds, Schedule OR-A not supplied on a
+  forced-standard return above line 17, and the OTS
   readings. See [docs/states/OR.md](docs/states/OR.md).
 ### Changed (Indiana on the graph: county tax, now required)
 

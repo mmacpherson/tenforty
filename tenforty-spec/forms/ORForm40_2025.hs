@@ -187,7 +187,7 @@ orForm40_2025 = form "or_40" 2025 $ do
   let jointThreshold = byStatusE $ lit <$> byStatus 125000 200000 125000 200000 200000
   _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (importForm us1040L2b .+. importForm us1040L3b) (ifPos (line "L32") (dollars 1) (dollars 0)) (dollars 0))
   _ <- interior "ReportLocalIncomeTax" "report_local_income_tax" (ifPos (line "L23" .-. jointThreshold) (dollars 1) (dollars 0))
-  _ <- interior "ReportItemizedNotSupplied" "report_itemized_not_supplied" (ifTrue (present "L22_itemized") (dollars 0) (ifPos (importForm usScheduleAL17) (ifPos (line "L32") (dollars 1) (dollars 0)) (dollars 0)))
+  _ <- interior "ReportItemizedNotSupplied" "report_itemized_not_supplied" (ifTrue (present "L22_itemized") (dollars 0) (ifPos (importForm usScheduleAL17 .-. line "StdDed") (ifPos (line "L32") (dollars 1) (dollars 0)) (dollars 0)))
   reportedWhenLine "or.schedule_or_asc.code_315.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False usObligationText
   reportedWhenLine "or.local_income_tax_not_included" "" "ReportLocalIncomeTax" False localIncomeTaxText
   reportedWhenLine "or.schedule_or_a.itemized_deductions_not_supplied" "state_facts.OR.itemized_deductions" "ReportItemizedNotSupplied" False itemizedNotSuppliedText
@@ -195,6 +195,7 @@ orForm40_2025 = form "or_40" 2025 $ do
   declare (NonnegativePublicAmount "taxable_exempt_interest")
   declare (NonnegativePublicAmount "taxable_other_income")
   declare (NonnegativePublicAmount "itemized_deductions")
+  declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True itemizedDeductionsRequirement)
   declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False taxableExemptInterestRequirement)
   declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False taxableOtherIncomeRequirement)
   requireThat (Require "or_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "OtherStateBondInterestRounded") (IntegerLine "TaxExemptInterestRounded")] "state_facts.OR.taxable_exempt_interest cannot exceed tax_exempt_interest.")

@@ -67,6 +67,16 @@ subtracted.
 
 ## Changes for existing callers (2026-12-18)
 
+- **New refusal on graph and auto, federal itemized expenses without
+  Schedule OR-A** (the maintainer's decision, 2026-12-18): a nonzero
+  `federal_itemized`, `itemized_deductions` or `state_and_local_taxes` now
+  needs `state_facts.OR(itemized_deductions=...)` unless
+  `standard_or_itemized="Standard"`. Before, Oregon silently took its
+  standard deduction. Example, 2025 single, wages $60,000,
+  `federal_itemized=FederalItemized(regular_tax=30000, amt=30000)`: before
+  $4,142; now refused, and with a Schedule OR-A amount of $20,000, $2,641
+  (federal tax $3,365, line 15 $56,635, line 18 $20,000, line 19 $36,635,
+  table row 36,600-36,700 column S $2,897, less $256).
 - **New refusals on graph and auto:** a nonzero `schedule_1_income` without
   `taxable_other_income`, and a nonzero `tax_exempt_interest` without
   `taxable_exempt_interest`. Before, the first taxed Social Security and
@@ -100,6 +110,7 @@ subtracted.
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.OR(taxable_other_income=...)` | `schedule_1_income` is nonzero | Oregon subtracts Social Security and tier 1 railroad benefits in federal AGI (line 11), an Oregon income tax refund (line 12) and other Schedule OR-ASC subtractions such as tier 2 railroad benefits. It does not subtract unemployment, gambling winnings, or other states' or local refunds. Give the part Oregon taxes; 0 is allowed; it cannot be negative or exceed a positive `schedule_1_income` (it must be 0 when that is not positive). The rest is subtracted. |
+| `state_facts.OR(itemized_deductions=...)` | `federal_itemized`, `itemized_deductions` or `state_and_local_taxes` is nonzero, unless `standard_or_itemized="Standard"` | Schedule OR-A line 23. It rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9); the federal inputs do not separate Oregon income tax. Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. 0 is valid when nothing is deductible for Oregon. As for Virginia, the requirement applies to every return with itemized expenses under `"Auto"`, including one whose federal return ends up taking the standard deduction: Oregon's standard deduction is small, so such expenses can still matter. |
 | `state_facts.OR(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Oregon adds interest and dividends on other states' and their subdivisions' bonds (Schedule OR-ASC addition code 158); Oregon bonds stay exempt. The federal amount does not say which state issued them. 0 is allowed; it cannot exceed `tax_exempt_interest`. |
 
 A missing fact raises `UnsupportedInputError` naming the field and why it is
@@ -107,15 +118,10 @@ needed, and saying that 0 is valid.
 
 ## Optional facts
 
-- `state_facts.OR(itemized_deductions=...)`, nonnegative, 0 allowed: Schedule
-  OR-A line 23, Oregon itemized deductions. Schedule OR-A rebuilds the federal
-  itemized deductions without Oregon income tax or Oregon withholding (line
-  5), with income and property taxes limited to $10,000 for 2024 and $40,000
-  for 2025 (half for married filing separately, line 9). Oregon takes the
-  larger of this and its standard deduction (line 18), whatever the federal
-  return does and whatever `standard_or_itemized` says. Absent, Oregon takes
-  the standard deduction. tenforty cannot build Schedule OR-A from the federal
-  inputs, because they do not separate Oregon income tax from other taxes.
+- `state_facts.OR(itemized_deductions=...)` on a return with
+  `standard_or_itemized="Standard"`: the same Schedule OR-A amount. Oregon
+  still takes the larger of it and the standard deduction; absent, Oregon
+  takes the standard deduction, reported below where it can matter.
 
 ## Assumptions reported
 
@@ -142,23 +148,29 @@ Each appears in `result.assumptions` only where it can change the result.
   Oregon taxable income owes $750 of Metro tax and $1,125 of Preschool for All
   tax on top of `state_total_tax` (tenforty-s48h.121).
 - `or.schedule_or_a.itemized_deductions_not_supplied`, on a graph return with
-  federal itemized amounts (Schedule A total above 0) and Oregon tax, while
-  `itemized_deductions` is absent: Oregon took its standard deduction. Most
-  filers with mortgage interest, property tax or charitable gifts itemize in
-  Oregon even when they take the federal standard deduction, since Oregon's is
-  small; tax is too high by the marginal rate on the difference.
+  `standard_or_itemized="Standard"`, Oregon tax, no `itemized_deductions`,
+  and a federal Schedule A total above the Oregon standard deduction: Oregon
+  took its standard deduction. Tax may be too high by the marginal rate on
+  the difference. Below the standard deduction it is not reported, since
+  Schedule OR-A (the federal amounts less Oregon income tax) cannot beat it,
+  except for a 2025 filer whose federal SALT limit is phased down above
+  $500,000 of MAGI while Oregon's $40,000 limit is not.
 - `or.ots.schedule_1_income.taxed`, on an OTS return with `schedule_1_income`:
   OTS keeps all of it in Oregon income.
-- `or.ots.schedule_or_a.itemized_deductions_not_used`, on an OTS return with
-  `itemized_deductions`, `state_and_local_taxes` or `federal_itemized`: the
-  OTS map passes no Schedule OR-A amount, so OTS takes the standard deduction.
+- `or.ots.schedule_or_a.itemized_deductions_not_used`, on an OTS return
+  whose largest itemized input (`itemized_deductions`, `state_and_local_taxes`
+  or `federal_itemized`) exceeds the Oregon standard deduction (Table 5 plus
+  the age-65 boxes): the OTS map passes no Schedule OR-A amount, so OTS takes
+  the standard deduction.
 - `state.tax_exempt_interest.not_added`, on an OTS return with
   `tax_exempt_interest`: OTS accepts no state facts and adds nothing.
 
 ## Inputs refused or not read
 
 - `schedule_1_income` and `tax_exempt_interest` are refused on graph without
-  their facts; each fact is refused above its federal amount.
+  their facts; each fact is refused above its federal amount. Federal
+  itemized expenses are refused without `itemized_deductions` unless
+  `standard_or_itemized="Standard"`.
 - `spouse_65_or_older` is refused on single, head of household and qualifying
   surviving spouse returns (no spouse box), on every state.
 - `dependent_exemptions` and `state_adjustment` are refused when nonzero on
@@ -205,7 +217,8 @@ Sizes are rough; the marginal rate is 4.75% to 9.9%.
   districts (Forms OR-TM and OR-LTD). None is computed.
 - **U.S. obligation interest** (Schedule OR-ASC code 315; tenforty-s48h.91):
   reported above.
-- **Schedule OR-A** when not supplied: reported above.
+- **Schedule OR-A** on a forced-standard return without the fact: reported
+  above.
 - **Blindness and disability** (tenforty-s48h.120): the line 17b and 17d
   blind boxes ($1,200 or $1,000 each, about $105 of tax) and the severe
   disability and qualifying-disabled-child exemptions (lines 6a, 6b and 6d,
@@ -229,7 +242,7 @@ Sizes are rough; the marginal rate is 4.75% to 9.9%.
 | Dependents (line 6c) and age boxes (17a, 17c) | Passed since 2026-12-18 (tenforty-3nvf); same figures | Computed | OR-40 lines 6c, 17 and 25 |
 | `schedule_1_income` | All taxed; `or.ots.schedule_1_income.taxed` | Exempt part subtracted; `taxable_other_income` required | Lines 11-13 |
 | `tax_exempt_interest` | Not added; `state.tax_exempt_interest.not_added` | Other-state part added; `taxable_exempt_interest` required | Schedule OR-ASC code 158 |
-| Itemized deductions | Standard deduction; `or.ots.schedule_or_a.itemized_deductions_not_used` | Optional `itemized_deductions`; reported when absent | Line 16, Schedule OR-A |
+| Itemized deductions | Standard deduction; `or.ots.schedule_or_a.itemized_deductions_not_used` above line 17 | `itemized_deductions` required with itemized expenses (unless forced Standard) | Line 16, Schedule OR-A |
 | 2025 tips, overtime, car loan interest | Refused | Subtracted | Schedule OR-ASC codes 390-392 |
 | Line 20 pricing | Table rows priced differently by up to $5.88; chart increments rounded, up to $2 (2024) or $3.50 (2025) | Published table row; chart formula rounded once | `tests/parity/state_parity_policy.py` (`OR_TAX_TABLE_TOLERANCE`, `OR_RATE_CHART_TOLERANCE`) |
 | Portland-area taxes record | Not reported | Reported above the threshold | Needs line 19, which OTS rows do not report back for assumptions |
@@ -245,15 +258,17 @@ Sizes are rough; the marginal rate is 4.75% to 9.9%.
    The spouse box follows the federal rule for a separate return.
 3. **The 2025 Schedule 1-A deductions are subtracted from the federal return**
    (review decision, 2026-12-18; Publication OR-17, "Other items").
-4. **Oregon itemized deductions are an optional fact, reported when absent on
-   a return with federal itemized amounts** (review decision, 2026-12-18).
-   Requiring it would refuse returns that compute today, which is the
-   maintainer's call; see the report for the recommendation.
+4. **Oregon itemized deductions are required with federal itemized
+   expenses, as Virginia's are** (the maintainer, 2026-12-18), unless the
+   federal standard deduction is forced. On such a forced-standard return the
+   fact is optional and its absence is reported only where the federal
+   itemized total exceeds Oregon's standard deduction (review decision,
+   2026-12-18, after the AGY release audit).
 5. **Portland-area taxes are reported, not computed, and only above their
    threshold** (review decision, 2026-12-18), as Michigan reports its city
    tax, since they cannot apply below it.
 6. **The kicker and the other refundable credits are documented, not
-   reported** (review decision, 2026-12-18). They do not change
+   reported, and the kicker has no input** (the maintainer, 2026-12-18). They do not change
    `state_total_tax`, which is line 31, before payments and refundable
    credits.
 7. **The OTS map passes dependents and the age boxes** (review decision,

@@ -183,19 +183,24 @@ def _case_args(year, state, status, profile):
 
 
 def _auto_args(args: dict) -> dict:
-    """Return the auto call, with the part of Schedule 1 income Oregon taxes.
+    """Return the auto call, with the Oregon facts graph requires.
 
-    OTS accepts no state facts and taxes all of schedule_1_income, so the same
-    return on graph says all of a positive amount is taxed (0 for a negative
-    one); the comparison stays like for like (docs/states/OR.md).
+    OTS accepts no state facts: it taxes all of schedule_1_income and takes
+    the Oregon standard deduction. The same return on graph says all of a
+    positive schedule_1_income is taxed (0 for a negative one) and that the
+    Schedule OR-A amount is 0, so the comparison stays like for like
+    (docs/states/OR.md).
     """
-    other_income = args.get("schedule_1_income", 0)
-    if args.get("state") != "OR" or not other_income:
+    if args.get("state") != "OR":
         return args
-    return {
-        **args,
-        "state_facts": OR(taxable_other_income=max(other_income, 0)),
-    }
+    facts = {}
+    other_income = args.get("schedule_1_income", 0)
+    if other_income:
+        facts["taxable_other_income"] = max(other_income, 0)
+    itemizing = args.get("itemized_deductions") or args.get("state_and_local_taxes")
+    if itemizing and args.get("standard_or_itemized") != "Standard":
+        facts["itemized_deductions"] = 0
+    return {**args, "state_facts": OR(**facts)} if facts else args
 
 
 def _graph_routed_cases():
@@ -526,12 +531,41 @@ def _assert_identities(result: dict, label: str, state: str | None) -> None:
 OR_LOCAL_THRESHOLD_SINGLE = {"Single": 125_000.0, "Married/Sep": 125_000.0}
 
 
+# OR-40 Table 5 standard deduction, 2024 and 2025 instructions p. 16.
+OR_STANDARD_DEDUCTION = {
+    2024: {
+        "Single": 2_745,
+        "Married/Joint": 5_495,
+        "Married/Sep": 2_745,
+        "Head_of_House": 4_420,
+        "Widow(er)": 5_495,
+    },
+    2025: {
+        "Single": 2_835,
+        "Married/Joint": 5_670,
+        "Married/Sep": 2_835,
+        "Head_of_House": 4_560,
+        "Widow(er)": 5_670,
+    },
+}
+
+
+def _oregon_itemized_exceeds_standard(args: dict) -> bool:
+    """Whether the profile's federal itemized amount beats Oregon's line 17."""
+    amount = max(
+        args.get("itemized_deductions", 0), args.get("state_and_local_taxes", 0)
+    )
+    return amount > OR_STANDARD_DEDUCTION[args["year"]][args["filing_status"]]
+
+
 def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
     """Return the Oregon records this return must carry (docs/states/OR.md).
 
     U.S. obligation income with interest or dividends (on graph, only where
-    Oregon tax remains); Schedule OR-A with itemizing inputs; on graph, the
-    Portland-area taxes above their threshold; on OTS, Schedule 1 income.
+    Oregon tax remains); on OTS, Schedule OR-A where the federal itemized
+    amount beats the Oregon standard deduction, and Schedule 1 income; on
+    graph, the Portland-area taxes above their threshold. Graph gets the
+    Schedule OR-A fact (_auto_args), so it reports no Schedule OR-A record.
     """
     if args.get("state") != "OR":
         return set()
@@ -540,11 +574,8 @@ def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
     expected = set()
     if (args.get("taxable_interest") or args.get("ordinary_dividends")) and taxed:
         expected.add("or.schedule_or_asc.code_315.us_obligation_interest_taxed")
-    if args.get("itemized_deductions") or args.get("state_and_local_taxes"):
-        if not graph:
-            expected.add("or.ots.schedule_or_a.itemized_deductions_not_used")
-        elif taxed:
-            expected.add("or.schedule_or_a.itemized_deductions_not_supplied")
+    if not graph and _oregon_itemized_exceeds_standard(args):
+        expected.add("or.ots.schedule_or_a.itemized_deductions_not_used")
     if not graph and args.get("schedule_1_income"):
         expected.add("or.ots.schedule_1_income.taxed")
     threshold = OR_LOCAL_THRESHOLD_SINGLE.get(args["filing_status"], 200_000.0)

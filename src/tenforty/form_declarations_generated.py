@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "326aa743641bf00fb189ae21a7ea3978b0742bb2de125f37159c724b30c63432",
+    "manifest_sha256": "c72d4da12b215cd5835ea89fe2525baa43f78d88b4e42f1053c50d3884a1c44b",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2191,7 +2191,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Oregon itemized deductions, Schedule OR-A line 23 (OR-40 line 16), nonnegative; 0 is allowed. Schedule OR-A rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9). Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. Absent, Oregon takes its standard deduction, reported as or.schedule_or_a.itemized_deductions_not_supplied where the return has federal itemized deductions.",
+            "description": "Oregon itemized deductions, Schedule OR-A line 23 (OR-40 line 16), nonnegative; 0 is allowed. Schedule OR-A rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9). Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, unless standard_or_itemized is 'Standard'. Absent otherwise, Oregon takes its standard deduction, reported as or.schedule_or_a.itemized_deductions_not_supplied where the federal itemized total exceeds it.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "or_40_L22_itemized",
@@ -2216,6 +2216,18 @@ DECLARATIONS_BY_YEAR = {
               {
                 "absence": "zero",
                 "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
               }
             ],
             "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf",
@@ -2695,7 +2707,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "5167ef688fe24443c259976002c29f3db5a4c3cb654b407e0bb8b70a5802b6f5",
+    "manifest_sha256": "86573f774b713b279ccc0e272da69e1a93e9930b254182799922f484e80d0f65",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4878,7 +4890,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Oregon itemized deductions, Schedule OR-A line 23 (OR-40 line 16), nonnegative; 0 is allowed. Schedule OR-A rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9). Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. Absent, Oregon takes its standard deduction, reported as or.schedule_or_a.itemized_deductions_not_supplied where the return has federal itemized deductions.",
+            "description": "Oregon itemized deductions, Schedule OR-A line 23 (OR-40 line 16), nonnegative; 0 is allowed. Schedule OR-A rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9). Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, unless standard_or_itemized is 'Standard'. Absent otherwise, Oregon takes its standard deduction, reported as or.schedule_or_a.itemized_deductions_not_supplied where the federal itemized total exceeds it.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "or_40_L22_itemized",
@@ -4903,6 +4915,18 @@ DECLARATIONS_BY_YEAR = {
               {
                 "absence": "zero",
                 "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
               }
             ],
             "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf",

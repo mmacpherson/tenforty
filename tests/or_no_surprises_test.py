@@ -339,25 +339,63 @@ def test_portland_area_taxes_reported_only_above_their_threshold(
     assert record in _ids(high)
 
 
+STANDARD_DEDUCTION_SINGLE = {2024: 2_745, 2025: 2_835}  # OR-40 Table 5
+
+
 @pytest.mark.parametrize("year", [2024, 2025])
-def test_itemized_deductions_fact_and_its_record(year):
-    """Oregon takes the larger of Schedule OR-A and its standard deduction."""
-    record = "or.schedule_or_a.itemized_deductions_not_supplied"
+@pytest.mark.parametrize(
+    "itemizing",
+    [
+        {"federal_itemized": FederalItemized(regular_tax=30_000, amt=30_000)},
+        {"state_and_local_taxes": 2_000},
+        {"itemized_deductions": 30_000, "standard_or_itemized": "Itemized"},
+    ],
+)
+def test_federal_itemized_expenses_require_schedule_or_a(year, itemizing):
+    """The maintainer, 2026-12-18: required as Virginia requires its Schedule A."""
+    with pytest.raises(UnsupportedInputError, match="itemized_deductions") as refusal:
+        _or(year, **itemizing)
+    assert "0 is valid" in str(refusal.value)
+    _or(year, **itemizing, state_facts=OR(itemized_deductions=0))
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_schedule_or_a_takes_the_larger_deduction(year):
+    """Line 18 is the larger of Schedule OR-A and the standard deduction."""
     itemized = FederalItemized(regular_tax=30_000, amt=30_000)
-    without = _or(year, federal_itemized=itemized)
+    record = "or.schedule_or_a.itemized_deductions_not_supplied"
+    zero = _or(year, federal_itemized=itemized, state_facts=OR(itemized_deductions=0))
     supplied = _or(
         year, federal_itemized=itemized, state_facts=OR(itemized_deductions=20_000)
     )
     small = _or(
         year, federal_itemized=itemized, state_facts=OR(itemized_deductions=100)
     )
-    assert record in _ids(without)
-    assert record not in _ids(supplied) | _ids(small)
-    assert record not in _ids(_or(year))
-    assert supplied.state_taxable_income == without.state_taxable_income - (
-        20_000 - {2024: 2_745, 2025: 2_835}[year]
+    assert supplied.state_taxable_income == zero.state_taxable_income - (
+        20_000 - STANDARD_DEDUCTION_SINGLE[year]
     )
-    assert small.state_taxable_income == without.state_taxable_income
+    assert small.state_taxable_income == zero.state_taxable_income
+    assert record not in _ids(zero) | _ids(supplied) | _ids(small)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_forced_standard_reports_only_an_itemized_total_above_line_17(year):
+    """A forced federal standard deduction needs no Schedule OR-A fact.
+
+    The record fires only where the federal itemized total beats Oregon's
+    standard deduction.
+    """
+    record = "or.schedule_or_a.itemized_deductions_not_supplied"
+    standard = {"standard_or_itemized": "Standard"}
+    large = _or(
+        year,
+        federal_itemized=FederalItemized(regular_tax=30_000, amt=30_000),
+        **standard,
+    )
+    below = _or(year, itemized_deductions=1_000, **standard)
+    assert record in _ids(large)
+    assert record not in _ids(below)
+    assert record not in _ids(_or(year))
 
 
 def test_age_65_boxes_follow_the_federal_spouse_rule():
@@ -452,3 +490,16 @@ def test_state_facts_available_lists_the_oregon_facts():
         "taxable_exempt_interest",
         "taxable_other_income",
     }
+
+
+@pytest.mark.requires_ots
+def test_ots_itemized_record_needs_an_amount_above_line_17():
+    """$1,000 of federal itemized expenses cannot beat the $2,835 line 17."""
+    result = evaluate_return(
+        year=2025,
+        state="OR",
+        w2_income=60_000,
+        itemized_deductions=1_000,
+        backend="ots",
+    )
+    assert "or.ots.schedule_or_a.itemized_deductions_not_used" not in _ids(result)

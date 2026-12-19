@@ -8,6 +8,7 @@ module ORForm40Facts
     taxableOtherIncomeDescription,
     taxableOtherIncomeRequirement,
     itemizedDeductionsDescription,
+    itemizedDeductionsRequirement,
     usObligationText,
     localIncomeTaxText,
     itemizedNotSuppliedText,
@@ -62,9 +63,19 @@ itemizedDeductionsDescription =
   \income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 \
   \(half for married filing separately, line 9). Oregon takes the larger of \
   \this and its standard deduction (line 18), whatever the federal return \
-  \does. Absent, Oregon takes its standard deduction, reported as \
-  \or.schedule_or_a.itemized_deductions_not_supplied where the return has \
-  \federal itemized deductions."
+  \does. Required whenever itemized_deductions, federal_itemized or \
+  \state_and_local_taxes is nonzero, unless standard_or_itemized is \
+  \'Standard'. Absent otherwise, Oregon takes its standard deduction, \
+  \reported as or.schedule_or_a.itemized_deductions_not_supplied where the \
+  \federal itemized total exceeds it."
+
+itemizedDeductionsRequirement :: Text
+itemizedDeductionsRequirement =
+  "Nonzero federal itemized expenses require the Oregon itemized deductions, \
+  \Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which \
+  \the federal amounts do not separate, and takes the larger of Schedule OR-A \
+  \and its small standard deduction (OR-40 line 18). 0 is valid when nothing \
+  \is deductible for Oregon."
 
 usObligationText :: Text
 usObligationText =
@@ -91,11 +102,10 @@ localIncomeTaxText =
 itemizedNotSuppliedText :: Text
 itemizedNotSuppliedText =
   "Oregon itemized deductions (Schedule OR-A line 23) were not supplied, so \
-  \Oregon took its standard deduction (OR-40 line 17) on a return with federal \
-  \itemized deductions. Oregon takes the larger of the two whatever the \
-  \federal return does, and its standard deduction is small ($2,745 single \
-  \for 2024, $2,835 for 2025), so a filer with mortgage interest, property \
-  \tax or charitable gifts usually itemizes in Oregon: tax is too high by the \
-  \marginal rate (4.75% to 9.9%) on the difference. Pass \
+  \Oregon took its standard deduction (OR-40 line 17), although the federal \
+  \itemized total, forced to the standard deduction federally with \
+  \standard_or_itemized='Standard', is larger than it. Oregon takes the \
+  \larger of the two whatever the federal return does, so Oregon tax may be \
+  \too high by the marginal rate (4.75% to 9.9%) on the difference. Pass \
   \state_facts.OR(itemized_deductions=...), Schedule OR-A line 23, which \
   \leaves out Oregon income tax."

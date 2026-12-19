@@ -1557,8 +1557,9 @@ _OR_OTS_GAPS: tuple[tuple[str, str], ...] = (
     (
         OR_OTS_ITEMIZED_ID,
         (
-            "OTS takes the Oregon standard deduction (OR-40 line 17): the map "
-            "passes no Schedule OR-A amount. Oregon takes the larger of its "
+            "OTS takes the Oregon standard deduction (OR-40 line 17), smaller "
+            "than the federal itemized amount: the map passes no Schedule OR-A "
+            "amount. Oregon takes the larger of its "
             "itemized deductions (federal itemized deductions without Oregon "
             "income tax) and a small standard deduction ($2,745 single for "
             "2024, $2,835 for 2025), so Oregon tax is overstated by the "
@@ -1579,6 +1580,36 @@ _OR_OTS_GAPS: tuple[tuple[str, str], ...] = (
 )
 
 
+# OR-40 Table 5 and the line 17 boxes for age 65 (2024 and 2025 instructions).
+_OR_STANDARD_DEDUCTION = {
+    2024: {
+        "Single": 2_745,
+        "Married/Joint": 5_495,
+        "Married/Sep": 2_745,
+        "Head_of_House": 4_420,
+        "Widow(er)": 5_495,
+    },
+    2025: {
+        "Single": 2_835,
+        "Married/Joint": 5_670,
+        "Married/Sep": 2_835,
+        "Head_of_House": 4_560,
+        "Widow(er)": 5_670,
+    },
+}
+
+
+def _or_standard_deduction(row: FactRow, inputs: Mapping[str, object]) -> int:
+    """Return OR-40 line 17 for the return: Table 5 plus the age-65 boxes."""
+    per_box = 1_200 if row.status in ("Single", "Head_of_House") else 1_000
+    spouse_box = row.status in ("Married/Joint", "Married/Sep") and bool(
+        inputs.get("spouse_65_or_older")
+    )
+    boxes = int(bool(inputs.get("filer_65_or_older"))) + int(spouse_box)
+    base = _OR_STANDARD_DEDUCTION.get(row.year, _OR_STANDARD_DEDUCTION[2025])
+    return base.get(row.status, 0) + per_box * boxes
+
+
 def or_ots_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
@@ -1589,13 +1620,17 @@ def or_ots_assumptions(
     """
     if not (row.engine == "ots" and row.state == "OR"):
         return ()
-    itemizing = any(
-        _whole_dollars(inputs.get(name))
-        for name in ("itemized_deductions", "state_and_local_taxes")
-    ) or bool(
-        isinstance(inputs.get("federal_itemized"), Mapping)
-        and inputs["federal_itemized"].get("regular_tax")
+    federal_itemized = inputs.get("federal_itemized")
+    itemized_total = max(
+        _whole_dollars(inputs.get("itemized_deductions")),
+        _whole_dollars(inputs.get("state_and_local_taxes")),
+        _whole_dollars(
+            federal_itemized.get("regular_tax")
+            if isinstance(federal_itemized, Mapping)
+            else None
+        ),
     )
+    itemizing = itemized_total > _or_standard_deduction(row, inputs)
     applies = {
         OR_OTS_OTHER_INCOME_ID: bool(inputs.get("schedule_1_income")),
         OR_OTS_ITEMIZED_ID: itemizing,
@@ -2039,10 +2074,11 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         OR_ITEMIZED_ID,
         "transition",
         "state_facts.OR.itemized_deductions",
-        "Review decision, 2026-12-18: Schedule OR-A cannot be built from the "
-        "federal itemized inputs (it leaves out Oregon income tax), so Oregon "
-        "takes its standard deduction and reports it on graph returns with "
-        "federal itemized deductions while the optional fact is absent.",
+        "The maintainer, 2026-12-18: state_facts.OR.itemized_deductions is "
+        "required with federal itemized expenses unless standard_or_itemized "
+        "is 'Standard'. On such a forced-standard return without the fact, "
+        "Oregon takes its standard deduction, reported where the federal "
+        "itemized total exceeds it.",
     ),
     DefaultDecision(
         OR_OTS_OTHER_INCOME_ID,
@@ -2057,7 +2093,8 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "transition",
         None,
         "Review decision, 2026-12-18: the OTS Oregon map passes no Schedule "
-        "OR-A amount; reported on OTS OR returns with itemized inputs.",
+        "OR-A amount; reported on OTS OR returns whose federal itemized amount "
+        "exceeds the Oregon standard deduction.",
     ),
     DefaultDecision(
         NC_US_INTEREST_ID,
