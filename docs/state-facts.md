@@ -105,6 +105,7 @@ gives `()`.
 | `VA` | `taxable_social_security` | All statuses, 2024–2025 | Optional; the Social Security part of the exempt rest (line 5), which also lowers the age-deduction income test; absent, 0, reported where it matters | Not taken |
 | `VA` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' obligations, Schedule ADJ line 1; 0 allowed; at most `tax_exempt_interest` | Not taken |
 | `VA` | `itemized_deductions` | All statuses, 2024–2025 | Prepared Virginia Schedule A line 19; see below | Not taken |
+| `NC` | `spouse_claims_itemized_deductions` | Married/Sep, 2024–2025 | **Required**; True if the spouse itemizes on the N.C. or the federal return, which makes the N.C. standard deduction 0 (D-401 p. 14); False is valid | Not taken; OTS always takes the standard deduction and reports `nc.d400.line_11.ots_separate_standard_deduction` |
 | `OH` | `spouses_both_have_qualifying_income` | Married/Joint, 2024–2025 | **Required**; both boolean values compute; the spec applies the percentage, cap and 2025 MAGI limit | Not taken |
 | `OH` | `other_business_income` | Every status, 2024–2025 | Business income other than Schedule C that is in federal AGI, signed; **required** (0 allowed) with nonzero `rental_income`, otherwise 0, reported when `schedule_1_income` is nonzero | Not taken |
 | `OH` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the part in Ohio AGI, 0 allowed, at most a positive `schedule_1_income`; the rest (state tax refunds, Social Security, railroad benefits) is deducted on IT 1040 line 2b | Not taken; `schedule_1_income` stays in Ohio AGI, reported as `oh.ots.schedule_1_income.not_deducted` |
@@ -266,10 +267,10 @@ filing separately who share a main home is not checked.
 
 For MD, ME and VA, forcing federal `"Standard"` waives the input requirement.
 `"Auto"` still requires the prepared amount when expenses are present. CA, NC
-and NY require it under either federal election. NC
-married-filing-separately graph returns are unavailable until the inputs can
-represent the spouse's NC election and federal standard eligibility
-(`tenforty-nbkr`). Prepared amounts are held fixed during derivatives and solves.
+and NY require it under either federal election. An NC
+married-filing-separately graph return also requires
+`spouse_claims_itemized_deductions`, because the N.C. standard deduction is 0
+when the spouse itemizes on either return (`tenforty-nbkr`). Prepared amounts are held fixed during derivatives and solves.
 The browser cannot enter these facts and refuses requests that require one.
 Raw graph runtimes accept prepared form-line inputs directly, with omission
 defaulting to zero. NC's raw `nc_d400_QualifyingChildren` is a typed count.

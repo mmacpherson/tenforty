@@ -313,3 +313,95 @@ def test_ots_refuses_children_it_would_drop(year):
         num_dependents=1,
         num_ctc_dependents=0,
     )
+
+
+# Married filing separately (tenforty-nbkr). D-401 Standard Deduction Chart,
+# p. 14 (2024 and 2025): married filing separately $12,750 "If spouse does not
+# claim itemized deductions", 0 "If spouse claims itemized deductions"; and
+# "If you are not eligible for the federal standard deduction, your N.C.
+# standard deduction is ZERO" (a separate filer whose spouse itemizes on the
+# federal return, IRC 63(c)(6)(A)). Line 15 rate 4.5% (2024), 4.25% (2025),
+# whole dollars half up (p. 4). Independent derivation by hand, checked by a
+# blind cold-derive run: docs/validation/derivations/nc-mfs-2024-2025.md.
+#   M1 spouse itemizes on neither: 60,000 - 12,750 = 47,250;
+#      2024 x .045 = 2,126.25 -> 2,126; 2025 x .0425 = 2,008.125 -> 2,008
+#   M2 spouse itemizes, filer Schedule A 0: 60,000; 2,700 and 2,550
+#   M3 spouse itemizes, filer Schedule A 8,000: 52,000; 2,340 and 2,210
+# (case, year, spouse itemizes, filer N.C. itemized, line 14, line 15)
+SEPARATE = [
+    ("M1", 2024, False, None, 47_250, 2_126),
+    ("M1", 2025, False, None, 47_250, 2_008),
+    ("M2", 2024, True, None, 60_000, 2_700),
+    ("M2", 2025, True, None, 60_000, 2_550),
+    ("M3", 2024, True, 8_000, 52_000, 2_340),
+    ("M3", 2025, True, 8_000, 52_000, 2_210),
+]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("case", "year", "spouse_itemizes", "itemized", "line_14", "line_15"),
+    SEPARATE,
+    ids=[f"{row[0]}-{row[1]}" for row in SEPARATE],
+)
+def test_married_separate_follows_the_spouse_deduction(
+    case, year, spouse_itemizes, itemized, line_14, line_15
+):
+    """Line 11 is 0 standard deduction when the spouse itemizes on either return."""
+    facts = {"spouse_claims_itemized_deductions": spouse_itemizes}
+    inputs = {}
+    if itemized is not None:
+        facts["itemized_deductions"] = itemized
+        inputs["state_and_local_taxes"] = itemized
+        inputs["standard_or_itemized"] = "Itemized"
+    result = tenforty.evaluate_return(
+        year=year,
+        state="NC",
+        filing_status="Married/Sep",
+        w2_income=60_000,
+        backend="graph",
+        state_facts=NC(**facts),
+        **inputs,
+    )
+    assert result.state_taxable_income == line_14
+    assert result.state_total_tax == line_15
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("backend", ["graph", "auto"])
+def test_married_separate_requires_the_spouse_fact(year, backend):
+    """No default: the refusal names the fact and says False is valid."""
+    with pytest.raises(UnsupportedInputError) as refused:
+        tenforty.evaluate_return(
+            year=year,
+            state="NC",
+            filing_status="Married/Sep",
+            w2_income=60_000,
+            backend=backend,
+        )
+    message = str(refused.value)
+    assert "spouse_claims_itemized_deductions" in message
+    assert "False is valid" in message
+    assert "backend='ots'" not in message
+
+
+OTS_SEPARATE = "nc.d400.line_11.ots_separate_standard_deduction"
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2023, 2024, 2025])
+def test_ots_separate_return_reports_the_standard_deduction(year):
+    """OTS cannot know the spouse itemizes, so it says it took the standard."""
+    separate = tenforty.evaluate_return(
+        year=year,
+        state="NC",
+        filing_status="Married/Sep",
+        w2_income=60_000,
+        backend="ots",
+    )
+    single = tenforty.evaluate_return(
+        year=year, state="NC", filing_status="Single", w2_income=60_000, backend="ots"
+    )
+    assert OTS_SEPARATE in {record.id for record in separate.assumptions}
+    assert OTS_SEPARATE not in {record.id for record in single.assumptions}

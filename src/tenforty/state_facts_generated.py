@@ -97,6 +97,7 @@ class NC(StateFacts):
     taxable_exempt_interest: float | None = None
     taxable_other_income: float | None = None
     itemized_deductions: float | None = None
+    spouse_claims_itemized_deductions: bool | None = None
 
 
 class NJ(StateFacts):
