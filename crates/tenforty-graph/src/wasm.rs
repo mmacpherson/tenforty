@@ -13,6 +13,7 @@ use crate::exact_point::{self, PointFailure};
 use crate::fact::{ComparisonOp, FactUnit, INTEGER_LIMIT};
 use crate::graph::NodeId;
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
+use crate::structured_error::{ErrorStage, StructuredError};
 use crate::{autodiff, solver};
 
 fn eval_error_to_js(error: EvalError) -> JsValue {
@@ -138,31 +139,64 @@ pub struct Graph {
     exact: Rc<ExactGraph>,
 }
 
-fn point_failure_to_js(failure: PointFailure) -> JsValue {
+/// A JavaScript Error carrying the structured code, category, stage and node.
+fn structured_to_js(record: &crate::structured_error::StructuredError) -> JsValue {
+    crate::structured_error_wasm::error_object(record)
+        .unwrap_or_else(|_| JsError::new(&record.message).into())
+}
+
+fn point_failure_to_js(stage: ErrorStage, failure: PointFailure) -> JsValue {
     match failure {
-        PointFailure::Eval(error) => eval_error_to_js(error),
-        PointFailure::Ingress(kind) => JsError::new(&format!(
-            "Input exceeds the exact runtime's limits ({kind})"
-        ))
-        .into(),
-        PointFailure::NoFloatView(node, kind) => JsError::new(&format!(
-            "The exact result of node {node} has no finite float view ({kind})"
-        ))
-        .into(),
+        PointFailure::Eval(error) => exact_eval_error_to_js(stage, error),
+        failure => structured_to_js(&exact_point::record(stage, failure)),
     }
+}
+
+/// An evaluation failure on the exact engine: the established JavaScript
+/// error (its code, identifier and numeric details where it has them), with
+/// the structured code, category, stage and node added.
+fn exact_eval_error_to_js(stage: ErrorStage, error: EvalError) -> JsValue {
+    let record = StructuredError::from_eval(stage, error.clone());
+    let exception = eval_error_to_js(error);
+    let set = |name: &str, value: JsValue| {
+        let _ = js_sys::Reflect::set(&exception, &JsValue::from_str(name), &value);
+    };
+    let present = |name: &str| {
+        js_sys::Reflect::get(&exception, &JsValue::from_str(name))
+            .is_ok_and(|value| !value.is_undefined())
+    };
+    if !present("code") {
+        set("code", JsValue::from_str(record.code()));
+    }
+    let category = serde_json::to_value(record.category())
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    set("category", JsValue::from_str(&category));
+    let stage = serde_json::to_value(record.stage)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    set("stage", JsValue::from_str(&stage));
+    if let Some(node) = record.node {
+        set("node", JsValue::from_f64(f64::from(node)));
+    }
+    exception
 }
 
 #[wasm_bindgen]
 impl Graph {
     #[wasm_bindgen(js_name = fromJson)]
-    pub fn from_json(json: &str) -> Result<Graph, JsError> {
+    pub fn from_json(json: &str) -> Result<Graph, JsValue> {
         let graph = RsGraph::from_json(json)
-            .map_err(|e| JsError::new(&format!("Failed to parse graph: {}", e)))?;
+            .map_err(|e| JsValue::from(JsError::new(&format!("Failed to parse graph: {}", e))))?;
         let exact = ExactGraph::load(json, ExactLimits::default()).map_err(|error| {
-            JsError::new(&format!(
-                "Failed to load exact graph: {} (node {:?}, name {:?}, status {:?}, bracket {:?}, field {:?})",
-                error.kind, error.node, error.name, error.status, error.bracket, error.field
-            ))
+            match StructuredError::from_load(error) {
+                Ok(record) => structured_to_js(&record),
+                Err(kind) => {
+                    JsError::new(&format!("Failed to load exact graph: {}", kind.0)).into()
+                }
+            }
         })?;
         Ok(Graph {
             inner: Rc::new(graph),
@@ -267,7 +301,7 @@ impl Runtime {
             })
             .and_then(|(id, amount)| {
                 let exact = exact_point::read_input(&self.exact, id, name, amount)
-                    .map_err(point_failure_to_js)?;
+                    .map_err(|failure| point_failure_to_js(ErrorStage::Set, failure))?;
                 self.exact_inputs.insert(id, exact);
                 self.exact_cache.clear();
                 Ok(())
@@ -296,22 +330,45 @@ impl Runtime {
         let ids: Vec<_> = ids.iter().map(String::as_str).collect();
         let status = self.inner.borrow_runtime().filing_status();
         exact_point::check_invariants(&self.exact, status, &self.exact_inputs, &ids)
-            .map_err(eval_error_to_js)
+            .map_err(|error| exact_eval_error_to_js(ErrorStage::Invariant, error))
     }
 
     /// The nearest float to the exact value of a named node.
     pub fn eval(&mut self, name: &str) -> Result<f64, JsValue> {
-        let id = self
-            .exact
-            .data
-            .node_id_by_name(name)
-            .ok_or_else(|| eval_error_to_js(EvalError::NodeNameNotFound(name.to_owned())))?;
+        let id = self.exact.data.node_id_by_name(name).ok_or_else(|| {
+            exact_eval_error_to_js(
+                ErrorStage::Point,
+                EvalError::NodeNameNotFound(name.to_owned()),
+            )
+        })?;
         let status = self.inner.borrow_runtime().filing_status();
         let cache = std::mem::take(&mut self.exact_cache);
         let (cache, views) =
             exact_point::evaluate(&self.exact, status, &self.exact_inputs, cache, &[id]);
         self.exact_cache = cache;
-        Ok(views.map_err(point_failure_to_js)?[0])
+        Ok(views.map_err(|failure| point_failure_to_js(ErrorStage::Point, failure))?[0])
+    }
+
+    /// Derived values (a JSON list of `linear` / `ratio_percent`), each
+    /// computed exactly and converted once; `null` where a ratio's
+    /// denominator is not positive.
+    #[wasm_bindgen(js_name = evalDerived)]
+    pub fn eval_derived(&mut self, spec: &str) -> Result<Vec<JsValue>, JsValue> {
+        let specs: Vec<exact_point::Derived> = serde_json::from_str(spec).map_err(|error| {
+            JsValue::from(JsError::new(&format!(
+                "Invalid derived specification: {error}"
+            )))
+        })?;
+        let status = self.inner.borrow_runtime().filing_status();
+        let cache = std::mem::take(&mut self.exact_cache);
+        let (cache, views) =
+            exact_point::evaluate_derived(&self.exact, status, &self.exact_inputs, cache, &specs);
+        self.exact_cache = cache;
+        let views = views.map_err(|failure| point_failure_to_js(ErrorStage::Output, failure))?;
+        Ok(views
+            .into_iter()
+            .map(|view| view.map_or(JsValue::NULL, JsValue::from_f64))
+            .collect())
     }
 
     pub fn gradient(&mut self, output: &str, input: &str) -> Result<f64, JsError> {
@@ -388,15 +445,17 @@ impl Runtime {
         })
     }
 
+    /// Solve on the float engine. On success the solved input is written to
+    /// both engines; on failure both keep the input as it was set.
     pub fn solve(
         &mut self,
         output: &str,
         target: f64,
         for_input: &str,
         initial_guess: Option<f64>,
-    ) -> Result<f64, JsError> {
+    ) -> Result<f64, JsValue> {
         let guess = initial_guess.unwrap_or(target);
-        self.inner.with_runtime_mut(|rt| {
+        let (input_id, original, result) = self.inner.with_runtime_mut(|rt| {
             let output_id = rt
                 .graph()
                 .node_id_by_name(output)
@@ -405,8 +464,29 @@ impl Runtime {
                 .graph()
                 .node_id_by_name(for_input)
                 .ok_or_else(|| JsError::new(&format!("Node not found: {}", for_input)))?;
-            solver::solve(rt, output_id, target, input_id, guess)
-                .map_err(|e| JsError::new(&format!("{}", e)))
-        })
+            let original = rt.input_value(input_id);
+            let result = solver::solve(rt, output_id, target, input_id, guess);
+            if result.is_err() {
+                rt.restore_input(input_id, original);
+            }
+            Ok::<_, JsError>((input_id, original, result))
+        })?;
+        let solved =
+            result.map_err(|error| structured_to_js(&StructuredError::from_solve(error)))?;
+        match exact_point::read_input(&self.exact, input_id, for_input, solved) {
+            Ok(exact) => {
+                self.exact_inputs.insert(input_id, exact);
+                self.exact_cache.clear();
+                Ok(solved)
+            }
+            Err(_) => {
+                self.inner
+                    .with_runtime_mut(|rt| rt.restore_input(input_id, original));
+                Err(JsError::new(
+                    "The solved input could not be read exactly; both engines keep the input as set",
+                )
+                .into())
+            }
+        }
     }
 }

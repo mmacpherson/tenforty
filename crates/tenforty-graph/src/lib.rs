@@ -67,9 +67,10 @@ mod structured_error_tests;
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod structured_error;
 
-#[cfg(all(target_arch = "wasm32", feature = "exact-runtime-qa"))]
+#[cfg(feature = "wasm")]
 mod structured_error_wasm;

@@ -8,7 +8,6 @@ import logging
 import pathlib
 import sys
 from collections.abc import Callable, Iterable
-from decimal import Decimal
 from functools import lru_cache
 
 from .. import state_facts as _facts
@@ -97,32 +96,24 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     values["itemized_amt_difference"] = 0.0
     if model is not None:
         values["itemized_deductions"] = model.regular_tax
-        values["itemized_amt_difference"] = _decimal_difference(
-            model.regular_tax, model.amt
-        )
+        # The float runtime reads this float difference. The exact runtime
+        # sets the node itself from the two amounts (_set_exact_differences).
+        values["itemized_amt_difference"] = model.regular_tax - model.amt
     return values
 
 
-def _decimal_difference(minuend: float, subtrahend: float) -> float:
-    """Subtract two amounts as the decimals the exact engine reads them as.
+_EXACT_DIFFERENCES = {"itemized_amt_difference"}
+"""Naturals that are a difference of two amounts: the exact runtime reads
+them as the difference of the two canonical decimals, in Rust."""
 
-    Each float input enters the graph as its shortest round-trip decimal, so
-    the difference must be the difference of those decimals, not a float
-    subtraction: 0.3 - 0.1 is 0.2, where float arithmetic gives
-    0.19999999999999998. The result is returned as the float whose shortest
-    decimal is that exact difference, which holds whenever the difference has
-    at most 15 significant digits (any amount in cents below $10^13).
-    """
-    exact = Decimal(repr(minuend)) - Decimal(repr(subtrahend))
-    result = float(exact)
-    if Decimal(repr(result)) != exact:
-        raise UnsupportedInputError(
-            "federal_itemized regular_tax and amt differ by an amount with more "
-            "than 15 significant digits, which the graph cannot read exactly.",
-            code="input_precision",
-            identifier="federal_itemized",
-        )
-    return result
+
+def _difference_operands(
+    tax_input: TaxReturnInput, natural: str
+) -> tuple[float, float]:
+    model = tax_input.federal_itemized
+    if natural != "itemized_amt_difference":
+        raise KeyError(natural)
+    return (0.0, 0.0) if model is None else (model.regular_tax, model.amt)
 
 
 _INCOME_TAX_STATES_WITHOUT_GRAPH_CONFIG = {
@@ -711,18 +702,65 @@ def _state_output_node_for_field(state: OTSState, field: str, year: int) -> str:
     return _state_output_node(form_name, line_name)
 
 
-def _effective_tax_rate(tax: float, taxable_income: float) -> float | None:
-    """Tax as a percent of taxable income; not defined unless income is positive."""
-    return tax / taxable_income * 100.0 if taxable_income > 0 else None
+def _derived_requests(state: OTSState | None, year: int) -> list[tuple[str, dict]]:
+    """List derived result fields as exact combinations of graph nodes.
 
-
-def _bracket_percent(rate_per_dollar: float | None) -> float | None:
-    """Per-dollar bracket rate as a percent, rounded to 10 places.
-
-    Rounding removes binary noise from the x100 (0.0637 -> 6.370000000000001);
-    published rates carry at most four decimals in percent, so no rate moves.
+    Each is computed on the exact values and converted to a float once:
+    sums and differences of money, rates as percents, and effective rates as
+    tax / taxable income x 100 (none unless taxable income is positive).
     """
-    return None if rate_per_dollar is None else round(rate_per_dollar * 100.0, 10)
+    fed = _FEDERAL_FIELD_TO_NODE
+    federal_total = fed["federal_total_tax"]
+    requests = [
+        (
+            "federal_income_tax",
+            {
+                "linear": [
+                    [federal_total, 1],
+                    [fed["federal_se_tax"], -1],
+                    [fed["federal_niit"], -1],
+                    [fed["federal_additional_medicare_tax"], -1],
+                ]
+            },
+        ),
+        (
+            "federal_effective_tax_rate",
+            {
+                "ratio_percent": {
+                    "numerator": [[federal_total, 1]],
+                    "denominator": [[fed["federal_taxable_income"], 1]],
+                }
+            },
+        ),
+        ("federal_tax_bracket", {"linear": [[FEDERAL_BRACKET_RATE_NODE, 100]]}),
+    ]
+    total = [[federal_total, 1]]
+    if state and state != OTSState.NONE:
+        form = STATE_FORM_NAMES[state]
+        lines = {
+            key: _state_output_node(form, line)
+            for key, line in state_output_lines(state, year).items()
+        }
+        if "state_total_tax" in lines:
+            total.append([lines["state_total_tax"], 1])
+            if "state_taxable_income" in lines:
+                requests.append(
+                    (
+                        "state_effective_tax_rate",
+                        {
+                            "ratio_percent": {
+                                "numerator": [[lines["state_total_tax"], 1]],
+                                "denominator": [[lines["state_taxable_income"], 1]],
+                            }
+                        },
+                    )
+                )
+        if "state_tax_bracket" in lines:
+            requests.append(
+                ("state_tax_bracket", {"linear": [[lines["state_tax_bracket"], 100]]})
+            )
+    requests.append(("total_tax", {"linear": total}))
+    return requests
 
 
 def _forms_dir() -> pathlib.Path:
@@ -804,7 +842,12 @@ def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
                 ):
                     continue
             if value != 0 or (fact and natural_name in tax_input.model_fields_set):
-                evaluator.set(node_name, value)
+                if exact and natural_name in _EXACT_DIFFERENCES:
+                    evaluator.set_difference(
+                        node_name, *_difference_operands(tax_input, natural_name)
+                    )
+                else:
+                    evaluator.set(node_name, value)
     for node_name, value in _fact_node_values(tax_input).items():
         evaluator.set(node_name, value)
 
@@ -967,14 +1010,6 @@ class GraphBackend:
 
         if not tax_input.eitc_determined:
             result["federal_earned_income_credit"] = None
-        total_tax = result["federal_total_tax"]
-        result["total_tax"] = total_tax
-        result["federal_effective_tax_rate"] = _effective_tax_rate(
-            total_tax, result["federal_taxable_income"]
-        )
-        result["federal_tax_bracket"] = _bracket_percent(
-            evaluator.eval(FEDERAL_BRACKET_RATE_NODE)
-        )
 
         for field in _STATE_ZERO_FIELDS:
             result[field] = 0.0
@@ -982,19 +1017,12 @@ class GraphBackend:
             result[field] = None
 
         if tax_input.state and tax_input.state != OTSState.NONE:
-            state_result = self._evaluate_state(
-                evaluator, tax_input.state, tax_input.year.value
+            result.update(
+                self._evaluate_state(evaluator, tax_input.state, tax_input.year.value)
             )
-            result.update(state_result)
-            result["state_tax_bracket"] = _bracket_percent(
-                state_result.get("state_tax_bracket")
-            )
-            result["state_effective_tax_rate"] = _effective_tax_rate(
-                result["state_total_tax"], result["state_taxable_income"]
-            )
-            result["total_tax"] = result["federal_total_tax"] + result.get(
-                "state_total_tax", 0.0
-            )
+        requests = _derived_requests(tax_input.state, tax_input.year.value)
+        values = evaluator.eval_derived(json.dumps([spec for _, spec in requests]))
+        result.update(zip((field for field, _ in requests), values, strict=True))
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
@@ -1157,10 +1185,25 @@ class GraphBackend:
             )
 
         # Rows are concrete by now (cross mode expanded above); the exact batch
-        # evaluates each one as the scalar path does, in parallel.
+        # evaluates each one as the scalar path does, in parallel, with the
+        # same exact differences and derived values.
+        differences = {}
+        for natural_name in _EXACT_DIFFERENCES:
+            pairs = [_difference_operands(row, natural_name) for row in tax_inputs]
+            for node_name in _lowered_input_nodes(natural_name, state, year):
+                graph_inputs.pop(node_name, None)
+                differences[node_name] = (
+                    [minuend for minuend, _ in pairs],
+                    [subtrahend for _, subtrahend in pairs],
+                )
+        requests = _derived_requests(state, year)
         graph_statuses = [FILING_STATUS_MAP.get(s, s) for s in statuses]
-        status_col, input_cols, output_cols = graph.eval_scenarios_zip(
-            graph_inputs, graph_statuses, requested_nodes
+        status_col, input_cols, output_cols, derived_rows = graph.eval_scenarios_zip(
+            graph_inputs,
+            graph_statuses,
+            requested_nodes,
+            differences=differences,
+            derived=json.dumps([spec for _, spec in requests]),
         )
 
         # Build final dictionary
@@ -1203,56 +1246,13 @@ class GraphBackend:
             for row in range(len(status_col))
         ]
 
-        # Derived fields: the same definitions as the single path.
-        final_results["federal_tax_bracket"] = [
-            _bracket_percent(rate) for rate in final_results["federal_tax_bracket"]
-        ]
-        final_results["federal_effective_tax_rate"] = [
-            _effective_tax_rate(tax, taxable)
-            for tax, taxable in zip(
-                final_results["federal_total_tax"],
-                final_results["federal_taxable_income"],
-                strict=True,
-            )
-        ]
-
+        # Derived fields: the same exact definitions as the single path.
         for field in _STATE_ZERO_FIELDS:
             final_results.setdefault(field, [0.0] * count)
-        has_state = bool(state and state != OTSState.NONE)
-        final_results["state_tax_bracket"] = [
-            _bracket_percent(rate)
-            for rate in final_results.get("state_tax_bracket", [None] * count)
-        ]
-        final_results["state_effective_tax_rate"] = [
-            _effective_tax_rate(tax, taxable) if has_state else None
-            for tax, taxable in zip(
-                final_results["state_total_tax"],
-                final_results["state_taxable_income"],
-                strict=True,
-            )
-        ]
-
-        final_results["total_tax"] = [
-            f + s
-            for f, s in zip(
-                final_results["federal_total_tax"],
-                final_results["state_total_tax"],
-                strict=True,
-            )
-        ]
-
-        # federal_income_tax = total federal tax minus the subordinate taxes,
-        # the decomposition the InterpretedTaxReturn validator applies.
-        final_results["federal_income_tax"] = [
-            ft - se - niit - admed
-            for ft, se, niit, admed in zip(
-                final_results["federal_total_tax"],
-                final_results["federal_se_tax"],
-                final_results["federal_niit"],
-                final_results["federal_additional_medicare_tax"],
-                strict=True,
-            )
-        ]
+        for field in _STATE_RATE_FIELDS:
+            final_results[field] = [None] * count
+        for index, (field, _) in enumerate(requests):
+            final_results[field] = [row[index] for row in derived_rows]
 
         return final_results
 

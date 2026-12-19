@@ -35,7 +35,6 @@ from tenforty.backends.graph import (
     FEDERAL_OUTPUT_NODES,
     STATE_FORM_NAMES,
     _input_runtime,
-    _natural_values,
     _state_output_node,
     state_output_lines,
 )
@@ -144,14 +143,16 @@ def test_batch_rows_equal_scalar_returns(year, state, status, kw):
 
 
 def test_itemized_amt_difference_is_the_decimal_difference():
-    """regular_tax - amt is read as decimals: 30,000.30 - 10,000.10 = 20,000.20."""
-    model = TaxReturnInput(
-        year=2025,
-        w2_income=100_000,
-        federal_itemized=FederalItemized(regular_tax=30_000.3, amt=10_000.1),
-    )
+    """regular_tax - amt is read as decimals: 30,000.30 - 10,000.10 = 20,000.20.
+
+    The exact runtime subtracts the two canonical decimals in Rust; the float
+    subtraction (20,000.199999999997) is what the float runtime still reads.
+    """
+    from tenforty.mappings import NATURAL_TO_NODES
+
     assert 30_000.3 - 10_000.1 != 20_000.2
-    assert _natural_values(model)["itemized_amt_difference"] == 20_000.2
+    runtime, _ = _input_runtime(_itemized_model())
+    assert runtime.eval(NATURAL_TO_NODES["itemized_amt_difference"][0]) == 20_000.2
 
 
 def test_exact_set_errors_are_structured():

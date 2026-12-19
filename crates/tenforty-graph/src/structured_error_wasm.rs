@@ -1,10 +1,17 @@
-//! QA-only JavaScript Error adapter. Public f64 Runtime methods are unchanged.
+//! JavaScript Error adapter for structured graph failures.
+#[cfg(feature = "exact-runtime-qa")]
 use crate::eval::EvalError;
+#[cfg(feature = "exact-runtime-qa")]
 use crate::exact_graph::LoadError;
+#[cfg(feature = "exact-runtime-qa")]
 use crate::operations::certified::DirectionError;
-use crate::structured_error::{ErrorCategory, ErrorKind, ErrorStage, StructuredError};
+use crate::structured_error::{ErrorCategory, StructuredError};
+#[cfg(feature = "exact-runtime-qa")]
+use crate::structured_error::{ErrorKind, ErrorStage};
 use js_sys::{Array, Error, Object, Reflect};
-use serde_json::{json, Value};
+#[cfg(feature = "exact-runtime-qa")]
+use serde_json::json;
+use serde_json::Value;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -59,7 +66,7 @@ fn define(object: &Object, name: &str, value: &JsValue, enumerable: bool) -> Res
     Ok(())
 }
 
-fn error_object(error: &StructuredError) -> Result<JsValue, JsValue> {
+pub(crate) fn error_object(error: &StructuredError) -> Result<JsValue, JsValue> {
     let js_error = Error::new(&error.message);
     js_error.set_name(match error.category() {
         ErrorCategory::Input => "GraphInputError",
@@ -93,6 +100,7 @@ fn error_object(error: &StructuredError) -> Result<JsValue, JsValue> {
     Ok(js_error.into())
 }
 
+#[cfg(feature = "exact-runtime-qa")]
 #[wasm_bindgen]
 pub fn qa_structured_error(
     code: &str,

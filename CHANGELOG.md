@@ -20,12 +20,22 @@
   dollar from $20,000 to $24,000, cents-valued income mixes, and a grid built
   to put cents-cancelling gains on Tax Table edges), that is the only class of
   rounded figure that changed: 34,194 returns of the edge grid, by $2 to $11.
-- `federal_itemized`'s AMT difference is the difference of the two decimals.
+- `federal_itemized`'s AMT difference is the difference of the two decimals,
+  computed in Rust whatever the Python `decimal` context.
+- `total_tax`, `federal_income_tax`, the effective tax rates and the bracket
+  percents are computed on the exact values and converted once, on every
+  path: 2025 Single with $400,000.01 of wages has `federal_income_tax`
+  104034.7535, not 104034.75349999999.
+- State assumption amounts use the engine's reading of the input:
+  `tax_exempt_interest=nextafter(0.5, 0)` is $0, not $1, in the Illinois
+  net-of-entered disclosure.
+- The browser runtime keeps its two engines in step after `solve`, reports
+  exact failures with structured `code`, `category`, `stage` and `node`, and
+  adds `Runtime.evalDerived`.
 - `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
   engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
   marginal rate can describe the neighbouring row.
-- The browser's WASM module grows from 547 KB to 782 KB (195 KB to 270 KB
-  gzipped).
+- The browser's WASM module grows from 547 KB to 829 KB.
 
 ### Changed (state notices fire only where they can apply; New Jersey cents)
 
