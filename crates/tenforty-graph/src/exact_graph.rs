@@ -191,10 +191,25 @@ impl ExactGraph {
             })
             .collect::<Result<_, LoadError>>()?;
 
-        let names = nodes
-            .iter()
-            .filter_map(|(&id, node)| node.name.clone().map(|name| (name, id)))
-            .collect();
+        // A node stored under another key, or two nodes with one name, has no
+        // single answer to "which node is this name"; refuse it in every
+        // schema, as schema 3 already does.
+        let mut names = HashMap::new();
+        for (&key, node) in &nodes {
+            if key != node.id {
+                let mut error = LoadError::new("schema_version");
+                error.node = Some(key);
+                return Err(error);
+            }
+            if let Some(name) = &node.name {
+                if names.insert(name.clone(), key).is_some() {
+                    let mut error = LoadError::new("schema_version");
+                    error.node = Some(key);
+                    error.name = Some(name.clone());
+                    return Err(error);
+                }
+            }
+        }
         Ok(Self {
             limits,
             data: Graph {
