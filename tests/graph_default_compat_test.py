@@ -43,7 +43,6 @@ from tests.parity.state_parity_policy import (
 )
 
 from .fixtures.helpers import out_of_scope_ots_state
-from .fixtures.ms_scope import assert_ms_scope_refusal
 from .fixtures.required_facts import credit_neutral_facts
 
 pytestmark = pytest.mark.requires_graph
@@ -728,22 +727,16 @@ MS_2025_ZIP_BATCH = {
 
 
 @pytest.mark.requires_ots
-def test_a_mixed_batch_with_an_out_of_scope_ms_row_is_refused_whole():
-    """The former MS 2025 zip batch is refused under auto before any row computes.
+def test_the_former_ms_2025_zip_batch_computes_every_row():
+    """MS 2025 is back in scope, so the batch with its row computes all five rows.
 
-    test_batch_frames_share_schema_and_match_scalars runs the same batch with an
-    MS 2024 row instead. Once MS 2025 is back in scope this batch must compute
-    all five rows.
+    While MS 2025 was out of scope (tenforty-s48h.77) auto refused this batch
+    whole; test_batch_frames_share_schema_and_match_scalars runs the same batch
+    with an MS 2024 row.
     """
-    reasons = exclusion_reasons(OTSState.MS, 2025)
-    if not reasons:
-        frame = evaluate_returns(**MS_2025_ZIP_BATCH, mode="zip", backend="auto")
-        assert len(_frame_rows(frame)) == 5
-        return
-    assert_ms_scope_refusal(
-        lambda: evaluate_returns(**MS_2025_ZIP_BATCH, mode="zip", backend="auto"),
-        2025,
-    )
+    assert exclusion_reasons(OTSState.MS, 2025) == ()
+    frame = evaluate_returns(**MS_2025_ZIP_BATCH, mode="zip", backend="auto")
+    assert len(_frame_rows(frame)) == 5
 
 
 @pytest.mark.parametrize("mode", ("cross", "zip"))
@@ -759,7 +752,7 @@ def test_batch_frames_share_schema_and_match_scalars(mode):
         }
     else:
         kwargs = {
-            # MS 2024: MS 2025 is out of auto scope (tenforty-s48h.77).
+            # An MS 2024 row; the MS 2025 batch has its own test above.
             "year": [2024, 2025, 2025, 2024, 2024],
             "state": [None, "OR", "CA", "MS", "TX"],
             "filing_status": [

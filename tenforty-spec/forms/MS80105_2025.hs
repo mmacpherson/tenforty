@@ -102,7 +102,12 @@ ms80105_2025 = form "ms_80105" 2025 $ do
       preparedChoice = ifTrue usePrepared preparedBalance minimumBalance
       chosenBalance = byStatusE (byStatus minimumBalance preparedChoice minimumBalance minimumBalance minimumBalance)
   taxedBalance <- interior "TaxedBalance" "taxed_balance" chosenBalance
-  l17 <- keyOutput "L17" "ms_computed_tax" "Computed whole-dollar tax" (roundE (taxedBalance .*. rate msTaxRate2025))
+  -- Line 17 is the taxed balance times the rate, 50 cents and over up. The
+  -- balance is whole dollars and the rate is held in thousandths, so the
+  -- product is an exact integer and dividing by 1,000 lands exactly on a
+  -- half-dollar tie when there is one (tenforty-s48h.77): a binary product
+  -- with the decimal rate can fall just under a tie and round down.
+  l17 <- keyOutput "L17" "ms_computed_tax" "Computed whole-dollar tax" (roundE (dollars 1 .*. ((taxedBalance .*. rate (msTaxRate2025 * 1000)) ./. dollars 1000)))
   l18 <- keyOutput "L18" "ms_tax" "Computed tax before credits" l17
   declareMSReadings wages interest dividends taxedBalance
 

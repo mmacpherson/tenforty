@@ -200,21 +200,19 @@ def test_auto_refuses_out_of_scope_state_ots_lacks_with_its_reason(year):
     assert "backend='graph'" in message
 
 
-def test_ms_2025_is_out_of_scope_for_its_tie_rounding_defect():
-    """MS 2025 leaves scope for tenforty-s48h.77; auto refuses it, naming the bead.
+def test_ms_2025_is_back_in_scope_once_its_ties_round_exactly():
+    """MS 2025 left scope for tenforty-s48h.77 and returns with the exact fix.
 
-    OTS has no Mississippi program, so auto cannot fall back. MS 2024 stays in
-    scope: its 4.7% product has no misrounded tie (every exact tie up to
-    $1,000,000 falls on a whole-dollar balance and rounds right).
+    Line 17 now rounds an exact thousandths product, so every half-dollar tie
+    rounds up (tests/ms_2025_rounding_ties_test.py). OTS has no Mississippi
+    program, so auto must route both years to graph with no opt-in and no
+    exclusion reason.
     """
     assert graph_state_in_scope(OTSState.MS, 2024)
-    assert not graph_state_in_scope(OTSState.MS, 2025)
-    assert exclusion_reasons(OTSState.MS, 2025) == ("tenforty-s48h.77",)
-    with pytest.raises(UnsupportedReturnError, match=r"tenforty-s48h\.77"):
-        routing.select_backend("auto", 2025, "MS")
-    assert (
-        routing.select_backend("graph", 2025, "MS", allow_unvalidated=True) == "graph"
-    )
+    assert graph_state_in_scope(OTSState.MS, 2025)
+    assert exclusion_reasons(OTSState.MS, 2025) == ()
+    assert routing.select_backend("auto", 2025, "MS") == "graph"
+    assert routing.select_backend("graph", 2025, "MS") == "graph"
 
 
 def test_auto_refusal_cites_the_defect_bead():

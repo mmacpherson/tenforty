@@ -147,8 +147,7 @@ every Michigan return, and the
 
 **On full installs the graph backend is opt-in** (`backend="graph"` or
 `backend="auto"`); graph-only installs use the `"auto"` column below by default. It is
-validated for the returns in the table. MS 2025 is out of scope until its
-whole-dollar tax rounds every half-dollar tie up (tenforty-s48h.77).
+validated for the returns in the table.
 Graph requests outside scope need `allow_unvalidated=True`. The remaining
 validation work is tracked in [tenforty-s48h](#graph-coverage).
 
@@ -156,8 +155,7 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
 |---|---|---|
 | Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
 | 2024–2025, federal only (`state=None`) | Graph | Graph |
-| 2024–2025 in AZ, CA, IL, IN, MA, ME, MI, NC, NJ, NY, OH, OR, PA or VA, 2024 in MS, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
-| 2025 in MS | Raises: OTS has no Mississippi program, and graph MS 2025 misrounds some half-dollar ties (tenforty-s48h.77) | Raises, naming the reason, unless `allow_unvalidated=True` |
+| 2024–2025 in AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ, NY, OH, OR, PA or VA, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
 | 2024 in MD | Raises: the local income tax is not a public input (tenforty-scvq) | Raises, naming the reason, unless `allow_unvalidated=True` |
 | 2025 in MD | Raises: Form 502CG is pending (tenforty-jusn) and the local income tax is not a public input (tenforty-scvq) | Raises, naming the reasons, unless `allow_unvalidated=True` |
 | 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |

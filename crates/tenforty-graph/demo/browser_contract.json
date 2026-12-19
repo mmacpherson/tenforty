@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "770b5899b4c2947519c7fbce0e629a7998c809435c33cc7326520480f672069f",
-        "manifest_sha256": "7fb57b3c895ddad8f7608c0418d3e9387835cba5b39fbb947ee14e6964cf4316"
+        "sha256": "739b544dd8ea314e9b93b25658adb78096ad97662d9fd2892e7242e1fa2389f2",
+        "manifest_sha256": "ce69f2245a4826e475c6f3f203ce7c44c9ccd9e799f0e4cd697147b616fde63d"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "9192e807c9eb5b76c3da6435d46152d95e59bd2456d175d7a229d414d3080350",
-        "manifest_sha256": "c0d73a2b86356c63fe10373865b45151a026bb6670a0844258639f9bb65c36ce"
+        "sha256": "ada52078aa3f8ec59a3d56bb0f147eb67404ee7c202507605a9b0c1918777607",
+        "manifest_sha256": "59f1a97241c9c139542a248022ef9c8773154d1931ecbe98913ec8ace1cd0666"
       }
     }
   },
@@ -1797,7 +1797,7 @@
         "2024": {
           "married_joint": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
+            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income and spouse_adjusted_gross_income, which have no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>, spouse_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
           },
           "head_of_household": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
@@ -1811,7 +1811,7 @@
         "2025": {
           "married_joint": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income, which has no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
+            "detail": "MS Married/Joint returns on the graph backend need taxpayer_adjusted_gross_income and spouse_adjusted_gross_income, which have no default: pass state_facts=tenforty.state_facts.MS(taxpayer_adjusted_gross_income=<actual whole-dollar amount>, spouse_adjusted_gross_income=<actual whole-dollar amount>). Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used."
           },
           "head_of_household": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
@@ -1867,11 +1867,11 @@
       },
       "validated": {
         "2024": true,
-        "2025": false
+        "2025": true
       },
       "exclusion_reasons": {
         "2024": [],
-        "2025": ["tenforty-s48h.77"]
+        "2025": []
       },
       "limited_outputs": {
         "2024": {

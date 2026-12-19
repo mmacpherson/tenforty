@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+### Changed (Mississippi 2025 back in graph scope)
+
+- `backend="auto"` computes Mississippi 2025 again; it used to raise
+  `UnsupportedReturnError` (tenforty-s48h.77). Form 80-105 line 17 now rounds
+  an exact product (balance x rate in thousandths / 1,000), so every
+  half-dollar tie rounds up as the form says. Explicit `backend="graph"` 2025
+  results change by +$1 on those ties: single, $21,175 of wages, $127 (was
+  $126). 2024 results are unchanged.
+- When a graph return is missing more than one required state fact, the
+  error now names all of them, and its code snippet passes all of them. Only
+  a Mississippi Married/Joint return has two (`taxpayer_adjusted_gross_income`
+  and `spouse_adjusted_gross_income`). The text for a single missing fact is
+  unchanged in every state.
+
 ### Changed (OTS backend: California tax over $1,000,000 is higher)
 
 - **Every California return on the OTS backend with taxable income over

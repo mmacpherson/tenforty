@@ -1,7 +1,10 @@
 """How Mississippi tests choose a backend while a year is out of graph scope.
 
-MS 2025 left graph scope for tenforty-s48h.77 (line 17 rounds a binary float
-product, so some exact half-dollar ties enter $1 low). Every MS test keeps its
+MS 2025 left graph scope for tenforty-s48h.77 (line 17 rounded a binary float
+product, so some exact half-dollar ties entered $1 low) and is back in scope
+now that line 17 rounds an exact thousandths product. Both years currently
+compute under auto; the helpers stay so a year leaving scope again needs no
+test edit. Every MS test keeps its
 full input matrix. On ``backend="graph"`` a case passes ``allow_unvalidated``
 and checks its original assertion. On ``backend="auto"`` in a year that is out
 of scope, the same call must be refused with the scope reasons before

@@ -3981,9 +3981,10 @@ SILVER_STANDARD_STATE_SCENARIOS = [
     #   docs/validation/derivations/ms-2024-2025-exemptions-rounding.md.
     # Kind: derived-arithmetic, exact integers.
     # TI: 21,175 - 2,300 - 6,000 = 12,875; taxed balance 2,875;
-    # tax: 2,875 x 0.044 = 126.50 exactly -> 127. The graph's binary product
-    # lands under the half and enters 126 (tenforty-s48h.77; every tie is
-    # enumerated in tests/ms_2025_rounding_ties_test.py).
+    # tax: 2,875 x 0.044 = 126.50 exactly -> 127. A binary product used to
+    # land under the half and enter 126 (tenforty-s48h.77); line 17 now rounds
+    # an exact thousandths product (every tie is enumerated in
+    # tests/ms_2025_rounding_ties_test.py).
     TaxScenario(
         source="MS 2025 Form 80-100 instructions (exact tie arithmetic)",
         state_evidence=MS_TIE_EVIDENCE,
@@ -3993,15 +3994,6 @@ SILVER_STANDARD_STATE_SCENARIOS = [
         filing_status="Single",
         w2_income=21175.0,
         expected_state_tax=127.0,
-        known_defects=(
-            KnownDefect(
-                quantity="state_total_tax",
-                minimum=-1.0,
-                maximum=-1.0,
-                reason="MS 2025 line 17 binary float product rounds this tie "
-                "down by $1 (tenforty-s48h.77)",
-            ),
-        ),
         backend="graph",
     ),
     # ========== MONTANA SCENARIOS ==========
