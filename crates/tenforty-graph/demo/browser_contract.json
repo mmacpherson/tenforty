@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "f73b1124f6efee040c9a73164e7afcc9fa96270bb2051b914eb2649f5c9fb69e",
-        "manifest_sha256": "2e68229d599ca7d7411b1e751d11fa0b98f7f077f00e64f3a3596a8cbd8161a4"
+        "sha256": "eb6804c16804ec35c6b2260630aca935e0f53631ccea01fa7b8c979532f7e2d4",
+        "manifest_sha256": "7397634f00adee1ee97fa668523f6d834c00b6fd8b1f004a4c23f24a42a638ee"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "74df7362ad4672832d4090adf2461b2dab0f19bf5b78709f934f3f816b34b205",
-        "manifest_sha256": "501c648f4d60674262be25445e8ab707247b0dd5c6d9383e48bb254c522eb853"
+        "sha256": "47d98f53d230ae13c15efcb2fe59f09b4f7b81a16821864db5e777c50c44b370",
+        "manifest_sha256": "5b619808974b3961186ed4e5c251d792d675dcbc410ee0ec4975d32252dd39f5"
       }
     }
   },
@@ -978,12 +978,12 @@
         "2024": {
           "state_adjusted_gross_income": "il_1040_L9_il_base_income",
           "state_taxable_income": "il_1040_L11_il_net_income",
-          "state_total_tax": "il_1040_L12_il_tax"
+          "state_total_tax": "il_1040_L19_tax_after_nonrefundable_credits"
         },
         "2025": {
           "state_adjusted_gross_income": "il_1040_L9_il_base_income",
           "state_taxable_income": "il_1040_L11_il_net_income",
-          "state_total_tax": "il_1040_L12_il_tax"
+          "state_total_tax": "il_1040_L19_tax_after_nonrefundable_credits"
         }
       },
       "unsupported_inputs": {
@@ -994,7 +994,36 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.IL.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IL.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.IL.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Illinois taxes. Illinois adds back all federally tax-exempt interest, its own bonds included (IL-1040 line 2), and Schedule M subtracts only the listed exempt obligations (lines 34 and 35), which the federal amount does not identify. For most filers it is all of tax_exempt_interest.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.IL.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -1467,16 +1496,40 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.ME.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.ME.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.ME.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
           }
         ],
         "2025": [
           {
+            "field": "state_facts.ME.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.ME.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.ME.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
           }
