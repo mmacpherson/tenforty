@@ -369,3 +369,82 @@ def test_resolved_runtime_reads_exact_values():
     runtime.set("us_1040_L1a_wages", 15_049.99)
     runtime.set("us_form_8959_L1_medicare_wages", 15_049.99)
     assert runtime.eval("us_1040_L15_taxable_income") == 449.99
+
+
+def _itemized_model():
+    return TaxReturnInput(
+        year=2025,
+        w2_income=100_000,
+        federal_itemized=FederalItemized(regular_tax=30_000.3, amt=10_000.1),
+    )
+
+
+def test_amt_difference_ignores_the_ambient_decimal_context():
+    """30,000.30 - 10,000.10 = 20,000.20 even under a 5-digit Decimal context."""
+    import decimal
+
+    from tenforty.mappings import NATURAL_TO_NODES
+
+    node = NATURAL_TO_NODES["itemized_amt_difference"][0]
+    with decimal.localcontext(prec=5):
+        runtime, _ = _input_runtime(_itemized_model())
+        assert runtime.eval(node) == 20_000.2
+
+
+def test_federal_income_tax_is_the_exact_line_22():
+    """2025 Single, wages 400,000.01: income tax is line 22's exact value.
+
+    federal_income_tax is total tax less Schedule SE, NIIT and Additional
+    Medicare Tax, which is line 22 (tax after credits); it is computed exactly
+    and converted once, so it equals the exact line 22 view.
+    """
+    kw = {"year": 2025, "filing_status": "Single", "w2_income": 400_000.01}
+    runtime, _ = _input_runtime(TaxReturnInput(**kw))
+    line_22 = runtime.eval("us_1040_L22_tax_after_credits")
+    assert evaluate_return(**kw, backend="graph").federal_income_tax == line_22
+    frame = evaluate_returns(**{**kw, "w2_income": [400_000.01]}, backend="graph")
+    assert frame["federal_income_tax"].to_list() == [line_22]
+
+
+def test_effective_tax_rate_is_the_exact_ratio():
+    """2024 Single, wages 29,970: 1,613 / 15,370 x 100, converted once.
+
+    Both amounts are whole dollars, so the exact rate is 1613/15370 x 100; the
+    float formula gives 10.494469746258945, one ulp below.
+    """
+    result = evaluate_return(year=2024, w2_income=29_970, backend="graph")
+    assert (result.federal_total_tax, result.federal_taxable_income) == (1613, 15370)
+    expected = float(Fraction(1613, 15370) * 100)
+    assert result.federal_effective_tax_rate == expected
+    frame = evaluate_returns(year=2024, w2_income=[29_970], backend="graph")
+    assert frame["federal_effective_tax_rate"].to_list() == [expected]
+
+
+@pytest.mark.parametrize(
+    ("exempt_interest", "entered"),
+    [
+        pytest.param(math.nextafter(0.5, 0), False, id="just-below-half"),
+        pytest.param(0.5, True, id="half"),
+    ],
+)
+def test_illinois_assumption_rounds_the_decimal_the_engine_reads(
+    exempt_interest, entered
+):
+    """The disclosed subtraction is the engine's whole-dollar amount.
+
+    tax_exempt_interest = nextafter(0.5, 0) is read as the decimal
+    0.49999999999999994, which rounds half up to $0, so tenforty entered no
+    subtraction and makes no net-of-entered disclosure; 0.5 rounds to $1.
+    """
+    from tenforty.state_facts import IL, IL_NET_OF_ENTERED_ID
+
+    result = evaluate_return(
+        year=2025,
+        state="IL",
+        w2_income=50_000,
+        tax_exempt_interest=exempt_interest,
+        state_facts=IL(taxable_exempt_interest=0, other_subtractions=1),
+        backend="graph",
+    )
+    ids = {assumption.id for assumption in result.assumptions}
+    assert (IL_NET_OF_ENTERED_ID in ids) is entered
