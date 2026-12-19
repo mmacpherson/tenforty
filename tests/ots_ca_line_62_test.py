@@ -1,4 +1,4 @@
-"""OTS California: Form 540 line 62 and the Tax Table ceiling.
+"""OTS California: Form 540 line 62.
 
 Line 62 is the Mental Health Services Tax (renamed the Behavioral Health
 Services Tax for 2025): 1% of line 19 taxable income over $1,000,000. OTS
@@ -122,35 +122,3 @@ def test_every_ots_year_adds_line_62_above_one_million_only(year):
     above = tax(1_500_000 + STEP) - tax(1_500_000)
     assert below == pytest.approx(TOP_RATE * STEP, abs=1.0)
     assert above == pytest.approx((TOP_RATE + LINE_62_RATE) * STEP, abs=1.0)
-
-
-# Form 540 line 31: "If your taxable income on line 19 is $100,000 or less, use
-# the tax table" (2023-2025 booklets, p. 13 and the Tax Table header, p. 75).
-# The last row, $99,951 to $100,000, Single: 2023 $5,951, 2024 $5,840, 2025
-# $5,736. Line 32 exemption credit, AGI under the phase-out threshold: $144,
-# $149, $153. Line 64 = row - credit.
-TABLE_CEILING_CASES = [
-    (2023, 105_363, 5_951 - 144),
-    (2024, 105_540, 5_840 - 149),
-    (2025, 105_706, 5_736 - 153),
-]
-
-
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CA-OTS-SCHEDULE-AT-100K: OTS CA_540 takes the Tax Table only below "
-        "$100,000 of taxable income, where the form says $100,000 or less; "
-        "docs/upstream-ots-reports.md report 24"
-    ),
-)
-@pytest.mark.parametrize(("year", "wages", "total_tax"), TABLE_CEILING_CASES)
-def test_ots_taxable_income_of_exactly_100000_uses_the_tax_table(
-    year, wages, total_tax
-):
-    """Line 31 at exactly $100,000 is the last Tax Table row."""
-    result = evaluate_return(
-        year=year, state="CA", filing_status="Single", w2_income=wages, backend="ots"
-    )
-    assert result.state_taxable_income == 100_000
-    assert result.state_total_tax == total_tax

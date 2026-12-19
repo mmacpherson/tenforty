@@ -1215,7 +1215,7 @@ $5,583; OTS $5,586.
 **Possible fix:** `income <= 100000.0` and `L[19] <= 100000.00`.
 
 Offered tentatively: the effect is a few dollars at a single income. Not
-patched locally. Recorded as strict xfails in `tests/ots_ca_line_62_test.py`
+patched locally. Recorded as strict xfails in `tests/parity/backend_parity_test.py`
 and as parity signature CA-OTS-SCHEDULE-AT-100K.
 
 ---

@@ -1282,10 +1282,10 @@ def _require_ots_ny_tax_worksheets(
     for defect in defects:
         if line_33 + slack >= defect.low and line_33 - slack < defect.high:
             raise UnsupportedInputError(
-                f"OTS cannot compute this {year} NY "
-                f"{OTSFilingStatus(status).value} return with federal AGI "
-                f"{line_33:,.2f}: {defect.problem} (upstream OTS defect, "
-                "tenforty-s48h.94)." + _graph_remedy(year, state)
+                f"This {year} NY {OTSFilingStatus(status).value} return, with "
+                f"federal AGI {line_33:,.2f}, is outside what OTS computes: "
+                f"{defect.problem} (upstream OTS defect, tenforty-s48h.94)."
+                + _graph_remedy(year, state)
             )
 
 
