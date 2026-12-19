@@ -11,6 +11,9 @@ Upstream report 9.
 tenforty refuses those returns before OTS runs its NY program. Every case runs
 in a child interpreter, because an in-process test cannot survive or record a
 process exit.
+
+The line 39 figures are IT-201-I arithmetic recorded, with a blind check, in
+docs/validation/derivations/ny-it201-worksheets-2021-2025.md.
 """
 
 import json
