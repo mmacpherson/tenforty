@@ -1,8 +1,8 @@
-//! Internal structured failure records for QA adapters; no legacy dispatch change.
+//! Internal structured failure records, raised in Python as tenforty.errors classes.
 use crate::eval::EvalError;
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 use crate::exact_graph::LoadError;
@@ -106,7 +106,7 @@ pub(crate) struct StructuredError {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 #[derive(Debug)]
@@ -157,7 +157,7 @@ impl StructuredError {
     }
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub(crate) fn from_load(error: LoadError) -> Result<Self, UnhandledNativeKind> {
@@ -184,6 +184,46 @@ impl StructuredError {
             result.details.insert("bracket".into(), json!(bracket));
         }
         Ok(result)
+    }
+    #[cfg(any(test, feature = "python"))]
+    /// Type a float-solver failure. Evaluation failures keep their own kind
+    /// (at the solve stage, or the invariant stage for an invariant failure).
+    /// The float solver never proves an opposite-sign bracket before its
+    /// bisection collapses, so a collapse is `no_progress`, not the certified
+    /// `bracket_exhausted` the exact solver reports.
+    pub(crate) fn from_solve(error: crate::solver::SolveError) -> Self {
+        use crate::solver::SolveError;
+        const STEPPED: &str = " If the output is rounded or read from a table (the \
+            federal Tax Table below $100,000 of taxable income, or a state's \
+            whole-dollar rounding), the target may fall between two steps that no \
+            input reaches exactly. Making this solve exact is tracked as \
+            tenforty-s48h.79.";
+        let (kind, message) = match error {
+            SolveError::Eval(error) => return Self::from_eval(ErrorStage::Solve, error),
+            SolveError::NoConvergence(iterations) => (
+                ErrorKind::IterationLimit,
+                format!(
+                    "The solver did not reach the target within {iterations} iterations.{STEPPED}"
+                ),
+            ),
+            SolveError::ZeroGradient | SolveError::RepeatedIterate => (
+                ErrorKind::NoProgress,
+                format!(
+                    "The solver stopped making progress before reaching the target: {}.{STEPPED}",
+                    match error {
+                        SolveError::ZeroGradient => "the output did not change with the input",
+                        _ => "it returned to an input it had already tried",
+                    }
+                ),
+            ),
+            SolveError::UnattainableTarget => (
+                ErrorKind::NoProgress,
+                format!(
+                    "The solver's search interval collapsed without reaching the target.{STEPPED}"
+                ),
+            ),
+        };
+        Self::new(kind, ErrorStage::Solve, message)
     }
     pub(crate) fn from_eval(stage: ErrorStage, error: EvalError) -> Self {
         let message = error.to_string();

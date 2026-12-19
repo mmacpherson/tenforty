@@ -103,6 +103,8 @@ impl MsContext<'_> {
                 Some("business-income") => ("self_employment_income", None),
                 Some("rental-income") => ("rental_income", None),
                 Some("taxable-interest") => ("taxable_interest", None),
+                Some("tax-exempt-interest") => ("tax_exempt_interest", None),
+                Some("other-schedule-1-income") => ("schedule_1_income", None),
                 Some("ordinary-dividends") => ("ordinary_dividends", None),
                 Some("dependent-count") => ("num_dependents", Some(f64::from(details.dependents))),
                 Some("filer-age-65") => ("filer_65_or_older", Some(f64::from(details.filer_65))),

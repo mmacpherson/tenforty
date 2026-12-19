@@ -1436,7 +1436,10 @@ class GraphBackend:
         Uses Newton's method with autodiff gradients. The solver:
         - Constrains solutions to be non-negative (income inputs can't be negative)
         - Uses a minimum initial guess of $50k to avoid zero-gradient regions
-        - Returns None if the solver doesn't converge
+        - Raises GraphSolverError if it does not reach the target (code
+          ``iteration_limit`` or ``no_progress``); an evaluation failure met
+          while solving raises its own graph error class
+        - Returns None only when the graph backend is unavailable
 
         Limitations:
         - For underdetermined problems (multiple inputs affect the output),
@@ -1474,12 +1477,6 @@ class GraphBackend:
         else:
             initial_guess = tax_estimate
 
-        try:
-            return evaluator.solve_multi_output(
-                output_nodes, target, input_nodes, initial_guess
-            )
-        except Exception as exc:
-            msg = str(exc)
-            if "Failed to converge" in msg or "Zero gradient" in msg:
-                return None
-            raise
+        return evaluator.solve_multi_output(
+            output_nodes, target, input_nodes, initial_guess
+        )

@@ -180,7 +180,7 @@ mod directional;
 #[path = "exact_runtime/directional_benchmark.rs"]
 mod directional_benchmark;
 
-#[cfg(any(test, feature = "natural-solve-qa"))]
+#[cfg(any(test, feature = "python"))]
 pub(crate) mod solver;
 
 #[cfg(test)]

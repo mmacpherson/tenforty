@@ -139,3 +139,24 @@ def hold_out_ots_witness(monkeypatch, years=(2024, 2025)) -> None:
             exclusions[(state, year)] = HELD_OUT_REASON
     monkeypatch.setattr(graph_scope, "IN_SCOPE", frozenset(in_scope))
     monkeypatch.setattr(graph_scope, "POLICY_EXCLUSIONS", exclusions)
+
+
+def native_graph_module():
+    """Return the installed graph extension, or the one TENFORTY_GXK_QA_LIBRARY names.
+
+    The private exact runtime and its hooks ship in the default extension; the
+    environment variable still lets a reviewer point the suite at another build.
+    """
+    import importlib.util
+    import os
+    from pathlib import Path
+
+    library = os.environ.get("TENFORTY_GXK_QA_LIBRARY")
+    if library is None:
+        from tenforty.graphlib import graphlib as native
+
+        return native
+    spec = importlib.util.spec_from_file_location("graphlib", Path(library))
+    native = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(native)
+    return native

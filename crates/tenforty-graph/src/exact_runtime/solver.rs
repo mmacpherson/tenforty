@@ -16,10 +16,10 @@ mod natural;
 mod natural_direction;
 #[cfg(test)]
 mod protocol;
-#[cfg(feature = "natural-solve-qa")]
+#[cfg(feature = "python")]
 mod qa;
 mod state_recipe;
-#[cfg(feature = "natural-solve-qa")]
+#[cfg(feature = "python")]
 pub(crate) use qa::{run_federal, run_ms_prepared};
 
 #[derive(Clone, Copy, serde::Deserialize)]

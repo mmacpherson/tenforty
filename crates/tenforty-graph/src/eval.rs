@@ -77,7 +77,7 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     meter: M,
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub(crate) requests: Option<Vec<NodeId>>,
@@ -87,7 +87,7 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 enum PointContinuation<'g, S, B> {
@@ -101,14 +101,14 @@ enum PointContinuation<'g, S, B> {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 struct ReadyOperands<S>(std::array::IntoIter<Option<(NodeId, S)>, 2>);
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl<S> ValueResolver<S> for ReadyOperands<S> {
@@ -235,7 +235,7 @@ impl<'g> EvaluationMeter<'g> for () {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl<'g> EvaluationMeter<'g> for &'g WorkMeter {
@@ -271,7 +271,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
             meter,
             #[cfg(any(
                 test,
-                feature = "natural-solve-qa",
+                feature = "python",
                 all(target_arch = "wasm32", feature = "exact-runtime-qa")
             ))]
             requests: None,
@@ -293,7 +293,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
     {
         #[cfg(any(
             test,
-            feature = "natural-solve-qa",
+            feature = "python",
             all(target_arch = "wasm32", feature = "exact-runtime-qa")
         ))]
         if Graph::<S, T>::METERED {
@@ -301,7 +301,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         }
         #[cfg(any(
             test,
-            feature = "natural-solve-qa",
+            feature = "python",
             all(target_arch = "wasm32", feature = "exact-runtime-qa")
         ))]
         if let Some(requests) = &mut self.requests {
@@ -376,7 +376,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
 
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn resolve_iterative(&mut self, root: NodeId) -> Result<S, EvalError>
