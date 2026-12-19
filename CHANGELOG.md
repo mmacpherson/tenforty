@@ -1,5 +1,28 @@
 ## [Unreleased]
 
+### Changed (Mississippi no-surprises pass)
+
+- Mississippi Form 80-105 (2024, and 2025 on explicit graph) now computes
+  returns with `schedule_1_income` and with federal itemized amounts, which it
+  used to refuse outright. Nonzero `schedule_1_income` requires
+  `state_facts.MS(taxable_other_income=...)`, the whole-dollar part lines 45
+  to 48 tax (Social Security and retirement income are exempt in total);
+  nonzero `itemized_deductions`, `federal_itemized` or `state_and_local_taxes`
+  requires `state_facts.MS(itemized_deductions=...)` (Form 80-108 Schedule A
+  line 8, without state income tax).
+- **New refusal:** nonzero `tax_exempt_interest` requires
+  `state_facts.MS(taxable_exempt_interest=...)`, added to line 43. It used to
+  compute with other states' bond interest left out (reported only as
+  `state.tax_exempt_interest.not_added`): single, $50,000 of wages and $2,000
+  of Alabama bond interest owed $1,490 for 2024 instead of the form's $1,584.
+- New optional `state_facts.MS(state_wages=...)` (W-2 box 16, line 38). New
+  Mississippi assumptions: `ms.form_80105.line_38.federal_wages` on a return
+  with wages and no `state_wages`, and
+  `ms.form_80108.part_ii.us_obligation_interest_taxed` on a return with
+  interest or dividends and tax above the zero band. The refusal of
+  `dependent_exemptions` and `state_adjustment` now says what to pass. See
+  [docs/states/MS.md](docs/states/MS.md).
+
 ### Changed (Illinois no-surprises pass)
 
 - Illinois 2024–2025 graph returns now add back `tax_exempt_interest` on

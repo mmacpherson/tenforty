@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "3d85d6fd8083a86f3fd9c7d3265ff69fb5dcfcac01879f27949c54e28f02c05e",
+    "manifest_sha256": "60d3d5f5ff3271ce308a1c4291119325df232bd32d0c3548be8dae6938af582e",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -1574,6 +1574,134 @@ DECLARATIONS_BY_YEAR = {
         "form": "ms_80105",
         "state_facts": [
           {
+            "description": "Total Mississippi state wages from W-2 box 16 (\"State wages, tips, etc.\"), all W-2s added; nonnegative; 0 is allowed. Form 80-105 line 38 takes wages from box 16 (instructions, Line 38), not box 1. When given it replaces w2_income on line 38; federal tax still uses w2_income. Absent, line 38 is w2_income and a return with wages reports ms.form_80105.line_38.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ms_80105_StateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Mississippi taxes: interest on obligations of other states, their cities and political subdivisions, and other countries (instructions, Line 43). Interest on Mississippi and U.S. obligations stays exempt. Added to the line 43 interest entry. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ms_80105_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Mississippi taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Mississippi builds income from its own lines and exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems (pensions, annuities, IRA and 401(k) distributions received on retirement) (instructions, Line 46). Mississippi casino gambling winnings are not Mississippi income. Include what Form 80-105 lines 45 to 48 tax: alimony received under a pre-2019 agreement, early or excess distributions taxable under Form 5329 and other non-retirement pension amounts, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars: the sum of the whole-dollar entries on those lines. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ms_80105_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": true
+          },
+          {
             "description": "Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "taxpayer_adjusted_gross_income",
             "kind": "state",
@@ -1633,6 +1761,54 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Mississippi itemized deductions, Form 80-108 Schedule A line 8, entered on Form 80-105 line 14: the federal Schedule A amounts without state income taxes or taxes in lieu of them (including tax withheld on Mississippi gaming winnings) and without Mississippi gaming losses (instructions, Line 14 and Schedule A). Nonnegative; 0 is allowed and means the standard deduction. Line 14 takes the larger of this amount and the standard deduction. Mississippi allows itemizing even when the federal return takes the standard deduction. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, because the federal amount includes state income taxes Mississippi does not allow.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ms_80105_L14a_itemized_deductions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]
@@ -2895,7 +3071,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "26b33a1e11b11706cfc20f0a7360ad06c8b2bce0eecb1c7ef69beda96a2a5ad1",
+    "manifest_sha256": "986a1e2658c3fd455b71e2248107ae728f5a22b73180a4f54bb14dce45910fda",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -4461,6 +4637,134 @@ DECLARATIONS_BY_YEAR = {
         "form": "ms_80105",
         "state_facts": [
           {
+            "description": "Total Mississippi state wages from W-2 box 16 (\"State wages, tips, etc.\"), all W-2s added; nonnegative; 0 is allowed. Form 80-105 line 38 takes wages from box 16 (instructions, Line 38), not box 1. When given it replaces w2_income on line 38; federal tax still uses w2_income. Absent, line 38 is w2_income and a return with wages reports ms.form_80105.line_38.federal_wages.",
+            "field": "state_wages",
+            "kind": "state",
+            "node": "ms_80105_StateWages",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Mississippi taxes: interest on obligations of other states, their cities and political subdivisions, and other countries (instructions, Line 43). Interest on Mississippi and U.S. obligations stays exempt. Added to the line 43 interest entry. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it. 0 is allowed; at most tax_exempt_interest.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "ms_80105_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Mississippi taxes (interest on other states' and their subdivisions' obligations, Form 80-105 line 43), which the federal amount does not identify. Mississippi and U.S. obligations stay exempt; 0 is valid.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Mississippi taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Mississippi builds income from its own lines and exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems (pensions, annuities, IRA and 401(k) distributions received on retirement) (instructions, Line 46). Mississippi casino gambling winnings are not Mississippi income. Include what Form 80-105 lines 45 to 48 tax: alimony received under a pre-2019 agreement, early or excess distributions taxable under Form 5329 and other non-retirement pension amounts, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars: the sum of the whole-dollar entries on those lines. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "ms_80105_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Mississippi taxes on Form 80-105 lines 45 to 48, which the federal aggregate does not identify: Mississippi exempts Social Security, railroad retirement and retirement income (pensions, IRA and 401(k) distributions) in total, and Mississippi casino winnings. 0 is valid when none of it is taxable; it cannot exceed a positive schedule_1_income.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": true
+          },
+          {
             "description": "Taxpayer Column A. Actual Mississippi Form 80-105 line-13 AGI from the corresponding page-2 line-66 column, before deductions and exemptions, for a full-year joint or combined return. Finite signed whole dollars; explicit 0 is supplied, None is missing. Both taxpayer and spouse AGIs are required and used exactly. Neither column is inferred from household rounding. The sum is validated against the household entries within their source-derived per-entry rounding bound. The computation chooses the exact minimum lawful deduction/exemption allocation (2024/2025 instructions pp. 5/7). No default or assumption is used.",
             "field": "taxpayer_adjusted_gross_income",
             "kind": "state",
@@ -4520,6 +4824,54 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
+            "description": "Mississippi itemized deductions, Form 80-108 Schedule A line 8, entered on Form 80-105 line 14: the federal Schedule A amounts without state income taxes or taxes in lieu of them (including tax withheld on Mississippi gaming winnings) and without Mississippi gaming losses (instructions, Line 14 and Schedule A). Nonnegative; 0 is allowed and means the standard deduction. Line 14 takes the larger of this amount and the standard deduction. Mississippi allows itemizing even when the federal return takes the standard deduction. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, because the federal amount includes state income taxes Mississippi does not allow.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "ms_80105_L14a_itemized_deductions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero itemized_deductions, federal_itemized or state_and_local_taxes requires the Mississippi itemized deductions (Form 80-108 Schedule A line 8), which leave out state income taxes and Mississippi gaming losses. Line 14 takes the larger of it and the Mississippi standard deduction; 0 is valid and means the standard deduction.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": false
+              }
+            ],
+            "source": "Mississippi Form 80-105 and Form 80-100 instructions, 2024 (Rev. 10/24) and 2025 (Rev. 12/25): https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf, https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]

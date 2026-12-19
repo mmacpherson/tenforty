@@ -1672,6 +1672,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "MA": "taxable_exempt_interest",
     "ME": "taxable_exempt_interest",
     "MI": "taxable_exempt_interest",
+    "MS": "taxable_exempt_interest",
     "NC": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",

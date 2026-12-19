@@ -24,8 +24,9 @@ ms80105_2025 = form "ms_80105" 2025 $ do
   pensions <- rawFact DollarsUnit "L46" "taxable_pensions" "Prepared Mississippi taxable pension distributions"
   unemployment <- rawFact DollarsUnit "L47" "unemployment" "Prepared taxable unemployment compensation"
   otherIncome <- rawFact DollarsUnit "L48" "other_income" "Prepared Mississippi Schedule N income or loss"
-  let naturalIncomeEntries = [wages, business, capital, rental, interest, dividends]
-      preparedIncomeEntries = [farm, alimonyReceived, pensions, unemployment, otherIncome]
+  incomeFacts <- msIncomeFacts wages interest
+  let naturalIncomeEntries = [msWagesEntry incomeFacts, business, capital, rental, msInterestEntry incomeFacts, dividends]
+      preparedIncomeEntries = [farm, alimonyReceived, pensions, unemployment, otherIncome, msOtherIncomeEntry incomeFacts]
   totalIncome <- interior "L49" "total_income" (sumOf (fmap roundE (naturalIncomeEntries ++ preparedIncomeEntries)))
   l50 <- rawFact DollarsUnit "L50" "ira" "Prepared IRA deduction"
   l51 <- rawFact DollarsUnit "L51" "sep_simple" "Prepared SEP SIMPLE and qualified-plan deduction"
@@ -76,7 +77,7 @@ ms80105_2025 = form "ms_80105" 2025 $ do
   l12 <- interior "L12" "total_exemptions" (l11 .+. additionalExemptions)
   l15 <- interior "L15" "exemption_allowance" (l12 .*. byStatusE (fmap rate (byStatus 1 1 0.5 1 1)))
 
-  l14a <- rawFact DollarsUnit "L14a" "itemized_deductions" "Prepared Mississippi itemized deductions"
+  l14a <- msItemizedFact
   let deductionByStatus = (fmap lit msStandardDeduction2025) {bsHeadOfHousehold = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msStandardDeduction2025)) (lit (bsSingle msStandardDeduction2025)), bsQualifyingWidow = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msStandardDeduction2025)) (lit (bsSingle msStandardDeduction2025))}
   standardDeduction <- interior "L14b_std" "standard_deduction" (byStatusE deductionByStatus)
   deductions <- interior "L14b" "deductions" (greaterOf (roundE l14a) standardDeduction)
@@ -103,6 +104,7 @@ ms80105_2025 = form "ms_80105" 2025 $ do
   taxedBalance <- interior "TaxedBalance" "taxed_balance" chosenBalance
   l17 <- keyOutput "L17" "ms_computed_tax" "Computed whole-dollar tax" (roundE (taxedBalance .*. rate msTaxRate2025))
   l18 <- keyOutput "L18" "ms_tax" "Computed tax before credits" l17
+  declareMSReadings wages interest dividends taxedBalance
 
   l19 <- rawFact DollarsUnit "L19" "interest_penalty" "Interest and penalty"
   l20 <- rawFact DollarsUnit "L20" "credits" "Credits from Schedule C"

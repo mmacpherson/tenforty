@@ -82,9 +82,13 @@ class MI(StateFacts):
 class MS(StateFacts):
     """Facts for MS returns."""
 
+    state_wages: float | None = None
+    taxable_exempt_interest: float | None = None
+    taxable_other_income: float | None = None
     taxpayer_adjusted_gross_income: float | None = None
     spouse_adjusted_gross_income: float | None = None
     head_of_family_eligible: bool | None = None
+    itemized_deductions: float | None = None
 
 
 class NC(StateFacts):

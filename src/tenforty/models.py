@@ -667,7 +667,10 @@ class TaxReturnInput(BaseModel):
             "1. The IN "
             "graph reads it with state_facts.IN.taxable_exempt_interest, also "
             "required when this is nonzero: that part (other states' obligations "
-            "acquired after 2011) is added back on Schedule 1 line 3. No other "
+            "acquired after 2011) is added back on Schedule 1 line 3. The MS "
+            "graph reads it with state_facts.MS.taxable_exempt_interest, also "
+            "required when this is nonzero, and adds that part (other states' "
+            "obligations) to Form 80-105 line 43. No other "
             "state return adds it to state income; such a return with a "
             "nonzero amount reports that in assumptions."
         ),
@@ -767,7 +770,11 @@ class TaxReturnInput(BaseModel):
             "Indiana taxes, when this is nonzero, and deducts the rest on "
             "Schedule 2 (state tax refunds, Social Security and railroad "
             "retirement benefits, and the nontaxable part of unemployment "
-            "compensation)."
+            "compensation). The MS graph requires "
+            "state_facts.MS.taxable_other_income, the whole-dollar part Form "
+            "80-105 lines 45 to 48 tax, when this is nonzero; Mississippi "
+            "exempts Social Security and retirement income (pensions, IRA and "
+            "401(k) distributions) in total."
         ),
     )
     itemized_deductions: float = Field(

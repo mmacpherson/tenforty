@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Michigan](states/MI.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Michigan](states/MI.md), [Mississippi](states/MS.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -42,7 +42,8 @@ language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states
 
 Each state with graph facts has a page saying what its results mean, which
 facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md).
+[Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md),
+[Mississippi](states/MS.md), [North Carolina](states/NC.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
@@ -51,6 +52,10 @@ gives `()`.
 |---|---|---|---|---|
 | `MS` | `taxpayer_adjusted_gross_income`, `spouse_adjusted_gross_income` | Married/Joint, 2024–2025 | **Both required**; actual line-13 whole-dollar columns | No MS program |
 | `MS` | `head_of_family_eligible` | Head_of_House / Widow(er), 2024–2025 | HoH: optional resident-dependent baseline True; QSS: **required**. False selects MS Single | No MS program |
+| `MS` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' and their subdivisions' obligations, added to Form 80-105 line 43; 0 allowed; at most `tax_exempt_interest` | No MS program |
+| `MS` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; whole dollars, the part Form 80-105 lines 45 to 48 tax; 0 allowed, at most a positive `schedule_1_income`; Social Security and retirement income are exempt in total | No MS program |
+| `MS` | `itemized_deductions` | All statuses, 2024–2025 | **Required when federal itemized expenses are present**; Form 80-108 Schedule A line 8 (no state income tax); line 14 takes the larger of it and the standard deduction | No MS program |
+| `MS` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16 replaces `w2_income` on line 38; absent with wages, reported as `ms.form_80105.line_38.federal_wages` | No MS program |
 | `AZ` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' municipal bonds, added on Form 140 line 15; 0 allowed; at most `tax_exempt_interest` | Not taken |
 | `AZ` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Arizona-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (taxable Social Security, line 30) is subtracted | Not taken; `schedule_1_income` is taxed in full |
 | `AZ` | `itemized_deductions` | All statuses, 2024–2025 | **Required when federal itemized expenses are present**; prepared Form 140 line 43 itemized amount; the larger of it and the standard deduction is taken | Not taken |
@@ -116,6 +121,9 @@ Social Security, are not in Ohio AGI and do not count.
 Ohio's results, facts, assumptions and known gaps are summarised in
 [docs/states/OH.md](states/OH.md).
 
+Mississippi's results, facts, assumptions and known gaps are summarised in
+[docs/states/MS.md](states/MS.md).
+
 For MS MFJ, supply **both actual Column A/B Mississippi AGIs, Form 80-105
 line 13** (from their respective page-2 line-66 columns), before deductions
 and exemptions:
@@ -136,7 +144,8 @@ split. The graph's household page-2 computation is only a consistency
 reference for MFJ. A two-column rounded entry differs from its rounded
 household entry by at most one dollar. The validity bound is the sum of
 those per-entry bounds: six modeled natural income entries plus the claimed
-half-SE-tax adjustment currently give seven dollars. Zero aggregate entries
+half-SE-tax adjustment currently give seven dollars. `taxable_other_income`
+is a whole-dollar sum of entries and adds nothing to the bound. Zero aggregate entries
 remain in that budget because signed owner-specific amounts may offset.
 A column sum outside the source-derived bound refuses the whole request.
 This is not a tax tolerance: the actual supplied columns determine tax.
