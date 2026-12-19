@@ -1,0 +1,488 @@
+{
+  "state": "OR",
+  "cases": [
+    {
+      "id": "R1-2024",
+      "year": 2024,
+      "lines": {
+        "line_7": 70000,
+        "line_8": 0,
+        "line_10": 6000,
+        "line_11": 6000,
+        "line_12": 4000,
+        "line_13": 0,
+        "line_15": 54000,
+        "line_16": 0,
+        "line_17": 2745,
+        "line_18": 2745,
+        "line_19": 51255,
+        "line_20": 4183,
+        "line_25": 249,
+        "line_31": 3934
+      },
+      "arithmetic": [
+        "line 7 = stipulated federal AGI 70,000 (2024 Form OR-40 p.3 line 7).",
+        "line 8 = 0: no OR-ASC additions on these facts.",
+        "federal tax subtraction worksheet: line1 6,000; line2 0; line3 6,000; line4 0; line5 6,000; line6 0; line7 0; line8 0; line9 6,000; line10 Table 4 8,250; line11 smaller = 6,000.",
+        "line 11 = Social Security on Form 1040 line 6b = 6,000 (OR-40 p.3 line 11; 2024 OR-17 p.83).",
+        "line 12 = Oregon income tax refund in federal income = 4,000 (OR-40 p.3 line 12; 2024 OR-17 p.79).",
+        "line 13 = 0: no Schedule OR-ASC subtractions.",
+        "line 15 = 70,000 - (6,000 + 6,000 + 4,000 + 0) = 54,000.",
+        "line 16 = 0 (not itemizing). line 17 = single under 65 standard deduction 2,745 (Table 5).",
+        "line 18 = larger of 0 and 2,745 = 2,745; line 19 = 54,000 - 2,745 = 51,255.",
+        "line 20 = 4,073 + 0.0875 x (51,255 - 50,000) = 4,182.8125, rounded to 4,183 (2024 Chart S, instructions p.28).",
+        "exemption credit = 1 regular exemption x 249 = 249 (2024 exemption worksheet p.18).",
+        "line 31 = 4,183 - 249 = 3,934 (OR-40 p.4 lines 29-31)."
+      ],
+      "citations": [
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, line 7 (federal AGI 70,000)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.15, Federal tax liability subtraction worksheet lines 1-11 and Table 4",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, lines 11 and 12",
+        "9b52cfb6-publication-or-17_101-431_2024.pdf, p.83, Social Security benefits (ORS 316.054)",
+        "9b52cfb6-publication-or-17_101-431_2024.pdf, p.79, Oregon income tax refund (ORS 316.695)",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.16, Table 5 standard deduction and age-65 addition",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.28, 2024 Tax rate chart S",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.18, Exemption credit worksheet line 5 ($249)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.14, rounding rule"
+      ],
+      "alternates": [
+        "If the listed R1 components were exhaustive, federal AGI would be 64,000 (54,000+6,000+4,000), not the stipulated 70,000; this derivation uses the stipulated 70,000 on line 7 and does not invent the missing 6,000."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "R2-2024",
+      "year": 2024,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 1500,
+        "line_10": 5000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 56500,
+        "line_16": 0,
+        "line_17": 2745,
+        "line_18": 2745,
+        "line_19": 53755,
+        "line_20": 4402,
+        "line_25": 249,
+        "line_31": 4153
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 60,000; federal-tax-exempt interest on Form 1040 line 2a is outside AGI.",
+        "line 8 = 1,500 California municipal-bond interest, addition code 158 (2024 OR-17 p.63).",
+        "Oregon municipal-bond interest of 500 is not a subtraction: code 317 applies only 'to the extent included for federal income tax purposes', and this interest is on line 2a, outside federal AGI (2024 OR-17 p.86).",
+        "federal tax subtraction: worksheet line9 5,000; Table 4 maximum 8,250; line11 = 5,000.",
+        "line 15 = (60,000 + 1,500) - 5,000 = 56,500.",
+        "line 16 = 0; line 17 = 2,745 single standard deduction; line 19 = 56,500 - 2,745 = 53,755.",
+        "line 20 = 4,073 + 0.0875 x 3,755 = 4,401.5625, rounded to 4,402.",
+        "line 25 = 1 x 249 = 249; line 31 = 4,402 - 249 = 4,153."
+      ],
+      "citations": [
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, line 7",
+        "9b52cfb6-publication-or-17_101-431_2024.pdf, p.63, addition code 158 (other-state government bond interest)",
+        "9b52cfb6-publication-or-17_101-431_2024.pdf, p.86, subtraction code 317 (Oregon government bond interest), 'to the extent included for federal income tax purposes'",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.15, Federal tax liability subtraction worksheet and Table 4",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.16, Table 5",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.28, 2024 Tax rate chart S",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.18, Exemption credit worksheet",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "R3-2024",
+      "year": 2024,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 0,
+        "line_10": 3000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 57000,
+        "line_16": 0,
+        "line_17": 7495,
+        "line_18": 7495,
+        "line_19": 49505,
+        "line_20": 3734,
+        "line_25": 498,
+        "line_31": 3236
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 60,000 (pension income).",
+        "line 8 = 0; line 13 = 0: generic pension is not shown to be a federal pension, so no code 307 subtraction is supported.",
+        "federal tax subtraction: worksheet line9 3,000; Table 4 maximum (MFJ, AGI under 250,000) 8,250; line11 = 3,000.",
+        "line 15 = 60,000 - 3,000 = 57,000.",
+        "line 17 = MFJ standard 5,495 + 2 age-65 boxes x 1,000 = 7,495.",
+        "line 19 = 57,000 - 7,495 = 49,505.",
+        "line 20: taxable income under 50,000; 2024 tax table row 49,500-49,600, Column J = 3,734.",
+        "line 25 = 2 regular exemptions x 249 = 498; line 31 = 3,734 - 498 = 3,236."
+      ],
+      "citations": [
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, line 7",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (MFJ row 0-250,000 = 8,250)",
+        "9b52cfb6-publication-or-17_101-431_2024.pdf, p.72, Federal pension income code 307 (not claimed; pension source not given)",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.16, Table 5 and age-65 addition ($1,000 for all other filers)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.28, 2024 Tax Tables row 49,500-49,600, Column J = 3,734",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.18, Exemption credit worksheet line 5 ($249)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.14, rounding rule"
+      ],
+      "alternates": [
+        "If the R3 pension were a federal pension, code 307 (2024 OR-17 p.72) could allow a subtraction computed from federal service months/points; the facts supply neither the federal-pension identification nor the service dates, so no amount is derivable."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "R5-2024",
+      "year": 2024,
+      "lines": {
+        "line_7": 90000,
+        "line_8": 0,
+        "line_10": 8250,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 81750,
+        "line_16": 14500,
+        "line_17": 2745,
+        "line_18": 14500,
+        "line_19": 67250,
+        "line_20": 5582,
+        "line_25": 249,
+        "line_31": 5333
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 90,000; line 8 = 0.",
+        "federal tax subtraction worksheet: line9 10,000, but Table 4 maximum for single AGI under 125,000 is 8,250, so line11 = 8,250.",
+        "line 15 = 90,000 - 8,250 = 81,750.",
+        "Schedule OR-A: line5 state/local income tax = 0 because Oregon income tax and Oregon withholding are excluded; line6 real estate tax 4,000; line9 = 4,000 (under 10,000 cap); line12 mortgage interest 9,000; line17 = 9,000; line18 cash charity 1,500; line21 = 1,500; line22 = 0; line23 = 4,000 + 9,000 + 1,500 = 14,500.",
+        "line 16 = 14,500; line 17 = 2,745; line 18 = larger = 14,500.",
+        "line 19 = 81,750 - 14,500 = 67,250.",
+        "line 20 = 4,073 + 0.0875 x 17,250 = 5,582.375, rounded to 5,582.",
+        "line 25 = 1 x 249 = 249; line 31 = 5,582 - 249 = 5,333."
+      ],
+      "citations": [
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, line 7",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (single 0-125,000 = 8,250)",
+        "ab606a14-schedule-or-a_101-007_2024.pdf, p.1, lines 5, 6 and 9; p.2, lines 12, 17, 18, 21 and 23",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.16, Table 5",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.28, 2024 Tax rate chart S",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.18, Exemption credit worksheet line 5 ($249)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "R6-2024",
+      "year": 2024,
+      "lines": {
+        "line_7": 40000,
+        "line_8": 0,
+        "line_10": 1000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 39000,
+        "line_16": 0,
+        "line_17": 5620,
+        "line_18": 5620,
+        "line_19": 33380,
+        "line_20": 2317,
+        "line_25": 498,
+        "line_31": 1819
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 40,000; line 8 = 0.",
+        "federal tax subtraction: worksheet line9 1,000; Table 4 HOH maximum 8,250; line11 = 1,000.",
+        "line 15 = 40,000 - 1,000 = 39,000.",
+        "line 17 = HOH standard 4,420 + age-65 addition 1,200 = 5,620.",
+        "line 19 = 39,000 - 5,620 = 33,380.",
+        "line 20: 2024 tax table row 33,300-33,400, Column J = 2,317.",
+        "exemptions: filer 1 + dependent 1 = 2; line 25 = 2 x 249 = 498.",
+        "line 31 = 2,317 - 498 = 1,819."
+      ],
+      "citations": [
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, line 7",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (HOH 0-250,000 = 8,250)",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.2, lines 6a-6e (one dependent; total exemptions 2)",
+        "28210d1a-form-or-40_101-040_2024.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.16, Table 5 and age-65 addition ($1,200 for HOH)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.27, 2024 Tax Tables row 33,300-33,400, Column J = 2,317",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.18, Exemption credit worksheet line 5 ($249)",
+        "697d45e3-form-or-40-inst_101-040-1_2024.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "R1-2025",
+      "year": 2025,
+      "lines": {
+        "line_7": 70000,
+        "line_8": 0,
+        "line_10": 6000,
+        "line_11": 6000,
+        "line_12": 4000,
+        "line_13": 0,
+        "line_15": 54000,
+        "line_16": 0,
+        "line_17": 2835,
+        "line_18": 2835,
+        "line_19": 51165,
+        "line_20": 4167,
+        "line_25": 256,
+        "line_31": 3911
+      },
+      "arithmetic": [
+        "line 7 = stipulated federal AGI 70,000 (2025 Form OR-40 p.3 line 7).",
+        "line 8 = 0; line 13 = 0.",
+        "federal tax subtraction worksheet: line1 6,000; line2 0; line3 6,000; line4 0; line5 6,000; lines6-8 0; line9 0; line10 6,000; line11 Table 4 8,500; line12 smaller = 6,000.",
+        "line 11 = Social Security 6,000 (2025 OR-17 p.83); line 12 = Oregon refund 4,000 (2025 OR-17 p.79).",
+        "line 15 = 70,000 - (6,000 + 6,000 + 4,000) = 54,000.",
+        "line 16 = 0; line 17 = 2,835 single under 65; line 19 = 54,000 - 2,835 = 51,165.",
+        "line 20 = 4,065 + 0.0875 x 1,165 = 4,166.9375, rounded to 4,167.",
+        "line 25 = 1 x 256 = 256; line 31 = 4,167 - 256 = 3,911."
+      ],
+      "citations": [
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, line 7",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.15, Federal tax liability subtraction worksheet lines 1-12 and Table 4",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 11 and 12",
+        "3ccfb6b4-publication-or-17_101-431_2025.pdf, p.83, Social Security benefits (ORS 316.054)",
+        "3ccfb6b4-publication-or-17_101-431_2025.pdf, p.79, Oregon income tax refund (ORS 316.695)",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.16, Table 5 and age-65 addition",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.32, 2025 Tax rate chart S",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.18, Exemption credit worksheet line 5 ($256)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.14, rounding rule"
+      ],
+      "alternates": [
+        "If the listed R1 components were exhaustive, federal AGI would be 64,000, not the stipulated 70,000; line 7 uses the stipulated 70,000 and no addition/subtraction is invented for the missing 6,000."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "R2-2025",
+      "year": 2025,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 1500,
+        "line_10": 5000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 56500,
+        "line_16": 0,
+        "line_17": 2835,
+        "line_18": 2835,
+        "line_19": 53665,
+        "line_20": 4386,
+        "line_25": 256,
+        "line_31": 4130
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 60,000; the 2,000 tax-exempt interest is on Form 1040 line 2a, outside AGI.",
+        "line 8 = 1,500 California bond interest, addition code 158 (2025 OR-17 p.63).",
+        "line 13 = 0: the 500 Oregon bond interest is not included in federal AGI and code 317 applies only 'to the extent included for federal income tax purposes' (2025 OR-17 p.85).",
+        "federal tax subtraction: worksheet line10 5,000; Table 4 maximum 8,500; line12 = 5,000.",
+        "line 15 = 60,000 + 1,500 - 5,000 = 56,500.",
+        "line 19 = 56,500 - 2,835 = 53,665.",
+        "line 20 = 4,065 + 0.0875 x 3,665 = 4,385.6875, rounded to 4,386.",
+        "line 25 = 1 x 256 = 256; line 31 = 4,386 - 256 = 4,130."
+      ],
+      "citations": [
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, line 7",
+        "3ccfb6b4-publication-or-17_101-431_2025.pdf, p.63, addition code 158",
+        "3ccfb6b4-publication-or-17_101-431_2025.pdf, p.85, subtraction code 317, 'to the extent included for federal income tax purposes'",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.15, Federal tax liability subtraction worksheet and Table 4",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.16, Table 5",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.32, 2025 Tax rate chart S",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.18, Exemption credit worksheet ($256)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "R3-2025",
+      "year": 2025,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 0,
+        "line_10": 3000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 57000,
+        "line_16": 0,
+        "line_17": 7670,
+        "line_18": 7670,
+        "line_19": 49330,
+        "line_20": 3699,
+        "line_25": 512,
+        "line_31": 3187
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 60,000; line 8 = 0; line 13 = 0 (generic pension not shown to be federal pension).",
+        "federal tax subtraction: worksheet line10 3,000; Table 4 MFJ maximum 8,500; line12 = 3,000.",
+        "line 15 = 60,000 - 3,000 = 57,000.",
+        "line 17 = 5,670 MFJ standard + 2 x 1,000 age-65 = 7,670.",
+        "line 19 = 57,000 - 7,670 = 49,330.",
+        "line 20: 2025 tax table row 49,300-49,400, Column J = 3,699.",
+        "line 25 = 2 x 256 = 512; line 31 = 3,699 - 512 = 3,187."
+      ],
+      "citations": [
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, line 7",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (MFJ 0-250,000 = 8,500)",
+        "3ccfb6b4-publication-or-17_101-431_2025.pdf, p.73, Federal pension income code 307 (not claimed; source not given)",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.16, Table 5 and age-65 addition ($1,000 for all other filers)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.32, 2025 Tax Tables row 49,300-49,400, Column J = 3,699",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.18, Exemption credit worksheet ($256)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.14, rounding rule"
+      ],
+      "alternates": [
+        "If the R3 pension were a federal pension, code 307 (2025 OR-17 p.73) could allow a subtraction computed from federal service months/points; the facts supply neither the federal-pension identification nor the service dates, so no amount is derivable."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "R4-2025",
+      "year": 2025,
+      "lines": {
+        "line_7": 70000,
+        "line_8": 0,
+        "line_10": 6500,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 9000,
+        "line_15": 54500,
+        "line_16": 0,
+        "line_17": 2835,
+        "line_18": 2835,
+        "line_19": 51665,
+        "line_20": 4211,
+        "line_25": 256,
+        "line_31": 3955
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 70,000; the Schedule 1-A deductions are below the AGI line.",
+        "line 8 = 0.",
+        "line 13 = 6,000 tips (code 390) + 2,000 overtime (code 391) + 1,000 passenger-vehicle loan interest (code 392) = 9,000 (2025 OR-17 pp.69-70).",
+        "federal tax subtraction: worksheet line1 6,500; no other taxes or refundable credits; line12 = smaller of 6,500 and Table 4 8,500 = 6,500.",
+        "line 15 = 70,000 - (6,500 + 9,000) = 54,500.",
+        "line 19 = 54,500 - 2,835 = 51,665.",
+        "line 20 = 4,065 + 0.0875 x 1,665 = 4,210.6875, rounded to 4,211.",
+        "line 25 = 1 x 256 = 256; line 31 = 4,211 - 256 = 3,955."
+      ],
+      "citations": [
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, line 7",
+        "3ccfb6b4-publication-or-17_101-431_2025.pdf, pp.69-70, subtraction codes 390 (tips), 391 (overtime), 392 (passenger vehicle interest)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (single 0-125,000 = 8,500)",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.16, Table 5",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.32, 2025 Tax rate chart S",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.18, Exemption credit worksheet ($256)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "R5-2025",
+      "year": 2025,
+      "lines": {
+        "line_7": 90000,
+        "line_8": 0,
+        "line_10": 8500,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 81500,
+        "line_16": 14500,
+        "line_17": 2835,
+        "line_18": 14500,
+        "line_19": 67000,
+        "line_20": 5553,
+        "line_25": 256,
+        "line_31": 5297
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 90,000; line 8 = 0.",
+        "federal tax subtraction: line10 10,000 but Table 4 maximum 8,500, so line12 = 8,500.",
+        "line 15 = 90,000 - 8,500 = 81,500.",
+        "Schedule OR-A: line5 = 0 (Oregon income tax and withholding excluded); line6 real estate 4,000; line9 = 4,000 (under 40,000 cap); line12 mortgage interest 9,000; line17 = 9,000; line18 charity 1,500; line21 = 1,500; line22 = 0; line23 = 14,500.",
+        "line 16 = 14,500; line 17 = 2,835; line 18 = 14,500.",
+        "line 19 = 81,500 - 14,500 = 67,000.",
+        "line 20 = 4,065 + 0.0875 x 17,000 = 5,552.50, rounded to 5,553.",
+        "line 25 = 1 x 256 = 256; line 31 = 5,553 - 256 = 5,297."
+      ],
+      "citations": [
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, line 7",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (single 0-125,000 = 8,500)",
+        "f4a342d9-schedule-or-a_101-007_2025.pdf, p.1, lines 5, 6 and 9; p.2, lines 12, 17, 18, 21 and 23",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.16, Table 5",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.32, 2025 Tax rate chart S",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.18, Exemption credit worksheet ($256)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "R6-2025",
+      "year": 2025,
+      "lines": {
+        "line_7": 40000,
+        "line_8": 0,
+        "line_10": 1000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 39000,
+        "line_16": 0,
+        "line_17": 5760,
+        "line_18": 5760,
+        "line_19": 33240,
+        "line_20": 2290,
+        "line_25": 512,
+        "line_31": 1778
+      },
+      "arithmetic": [
+        "line 7 = federal AGI 40,000; line 8 = 0.",
+        "federal tax subtraction: worksheet line10 1,000; Table 4 HOH maximum 8,500; line12 = 1,000.",
+        "line 15 = 40,000 - 1,000 = 39,000.",
+        "line 17 = 4,560 HOH standard + 1,200 age-65 = 5,760.",
+        "line 19 = 39,000 - 5,760 = 33,240.",
+        "line 20: 2025 tax table row 33,200-33,300, Column J = 2,290.",
+        "line 25 = 2 exemptions x 256 = 512; line 31 = 2,290 - 512 = 1,778."
+      ],
+      "citations": [
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, line 7",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.15, Federal tax liability subtraction worksheet and Table 4 (HOH 0-250,000 = 8,500)",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.2, lines 6a-6e (one dependent; total exemptions 2)",
+        "eaa5ca45-form-or-40_101-040_2025.pdf, p.3, lines 16-19; p.4, lines 20, 25 and 31",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.16, Table 5 and age-65 addition ($1,200 for HOH)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.31, 2025 Tax Tables row 33,200-33,300, Column J = 2,290",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.18, Exemption credit worksheet ($256)",
+        "4ee45bad-form-or-40-inst_101-040-1_2025.pdf, p.14, rounding rule"
+      ],
+      "alternates": [],
+      "expressible": true
+    }
+  ],
+  "uncertainties": [
+    "The R1 facts say federal AGI is 70,000 but list only 64,000 of components (wages 54,000 + taxable Social Security 6,000 + taxable Oregon refund 4,000). The stipulated Form 1040 line 11 amount of 70,000 is used for line 7; the 6,000 difference is unidentified and is not treated as an addition or subtraction.",
+    "The R3 facts say only 'pension income' and do not identify whether it is a federal pension. No code 307 federal-pension subtraction is claimed because the source, federal service dates, and service-point/month data are absent; if it were a federal pension, an additional subtraction could be supported by the code 307 worksheet.",
+    "For R2, the 500 Oregon municipal-bond interest is on federal Form 1040 line 2a and therefore outside federal AGI. Code 317 requires the interest to be included for federal income tax purposes, so no subtraction is taken. If the facts instead included that 500 in federal AGI, a 500 code 317 subtraction would be supported."
+  ]
+}

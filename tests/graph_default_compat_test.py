@@ -35,7 +35,7 @@ from tenforty.models import (
 )
 from tenforty.routing import ots_covers
 from tenforty.state_facts import LEGACY_ITEMIZED_ID as LEGACY_ID
-from tenforty.state_facts import legacy_itemized_assumption
+from tenforty.state_facts import OR, legacy_itemized_assumption
 from tests.parity.state_parity_policy import (
     OR_RATE_CHART_TOLERANCE,
     OR_TAX_TABLE_CEILING,
@@ -180,6 +180,27 @@ def _case_args(year, state, status, profile):
         "eitc_eligible": False,
         **profile,
     }
+
+
+def _auto_args(args: dict) -> dict:
+    """Return the auto call, with the Oregon facts graph requires.
+
+    OTS accepts no state facts: it taxes all of schedule_1_income and takes
+    the Oregon standard deduction. The same return on graph says all of a
+    positive schedule_1_income is taxed (0 for a negative one) and that the
+    Schedule OR-A amount is 0, so the comparison stays like for like
+    (docs/states/OR.md).
+    """
+    if args.get("state") != "OR":
+        return args
+    facts = {}
+    other_income = args.get("schedule_1_income", 0)
+    if other_income:
+        facts["taxable_other_income"] = max(other_income, 0)
+    itemizing = args.get("itemized_deductions") or args.get("state_and_local_taxes")
+    if itemizing and args.get("standard_or_itemized") != "Standard":
+        facts["itemized_deductions"] = 0
+    return {**args, "state_facts": OR(**facts)} if facts else args
 
 
 def _graph_routed_cases():
@@ -403,28 +424,6 @@ def _or_rate_chart(case, ots, auto) -> Bounds:
     return {"state_total_tax": (-tolerance, tolerance)}
 
 
-OR_EXEMPTION_CREDIT = {2024: 249.0, 2025: 256.0}
-OR_EXEMPTION_AGI_LIMIT = {"Married/Joint": 200_000.0, "Widow(er)": 200_000.0}
-
-
-def _or_dependents(case, ots, auto) -> Bounds:
-    """Bound the OR dependent exemption credits our OTS map drops.
-
-    tenforty-3nvf (MAP-OR-DEPENDENTS): our OTS OR_40 input map never passes
-    num_dependents, so OTS claims none of the OR-40 dependent exemption credits
-    ($249 each for 2024, $256 for 2025; none above federal AGI $100,000, or
-    $200,000 joint; OR-40 instructions p.18). The graph claims them.
-    """
-    dependents = _profile(case, "num_dependents")
-    if case["state"] != "OR" or dependents <= 0:
-        return {}
-    limit = OR_EXEMPTION_AGI_LIMIT.get(case["filing_status"], 100_000.0)
-    if auto["federal_adjusted_gross_income"] > limit:
-        return {}
-    credit = dependents * OR_EXEMPTION_CREDIT[case["year"]]
-    return {"state_total_tax": (0.0, credit)}
-
-
 def _ots_bracket_print(case, ots, auto) -> Bounds:
     """Bound OTS's 0.1% bracket print precision.
 
@@ -452,7 +451,6 @@ LEDGER = (
         "state_parity_policy OR tolerances",
         _or_rate_chart,
     ),
-    LedgerEntry("MAP-OR-DEPENDENTS", "ours (OTS map)", "tenforty-3nvf", _or_dependents),
     LedgerEntry(
         "OTS-BRACKET-PRINT", "contract", "#424 rate fields", _ots_bracket_print
     ),
@@ -530,14 +528,76 @@ def _assert_identities(result: dict, label: str, state: str | None) -> None:
         assert result["state_effective_tax_rate"] is None, label
 
 
-def _assert_metadata(args: dict, assumptions: tuple, engine: str) -> None:
+OR_LOCAL_THRESHOLD_SINGLE = {"Single": 125_000.0, "Married/Sep": 125_000.0}
+
+
+# OR-40 Table 5 standard deduction, 2024 and 2025 instructions p. 16.
+OR_STANDARD_DEDUCTION = {
+    2024: {
+        "Single": 2_745,
+        "Married/Joint": 5_495,
+        "Married/Sep": 2_745,
+        "Head_of_House": 4_420,
+        "Widow(er)": 5_495,
+    },
+    2025: {
+        "Single": 2_835,
+        "Married/Joint": 5_670,
+        "Married/Sep": 2_835,
+        "Head_of_House": 4_560,
+        "Widow(er)": 5_670,
+    },
+}
+
+
+def _oregon_itemized_exceeds_standard(args: dict) -> bool:
+    """Whether the profile's federal itemized amount beats Oregon's line 17."""
+    amount = max(
+        args.get("itemized_deductions", 0), args.get("state_and_local_taxes", 0)
+    )
+    return amount > OR_STANDARD_DEDUCTION[args["year"]][args["filing_status"]]
+
+
+def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
+    """Return the Oregon records this return must carry (docs/states/OR.md).
+
+    U.S. obligation income with interest or dividends (on graph, only where
+    Oregon tax remains); on OTS, Schedule OR-A where the federal itemized
+    amount beats the Oregon standard deduction, and Schedule 1 income; on
+    graph, the Portland-area taxes above their threshold. Graph gets the
+    Schedule OR-A fact (_auto_args), so it reports no Schedule OR-A record.
+    """
+    if args.get("state") != "OR":
+        return set()
+    graph = engine == "graph"
+    taxed = result["state_total_tax"] > 0 or not graph
+    expected = set()
+    if (args.get("taxable_interest") or args.get("ordinary_dividends")) and taxed:
+        expected.add("or.schedule_or_asc.code_315.us_obligation_interest_taxed")
+    if not graph and _oregon_itemized_exceeds_standard(args):
+        expected.add("or.ots.schedule_or_a.itemized_deductions_not_used")
+    if not graph and args.get("schedule_1_income"):
+        expected.add("or.ots.schedule_1_income.taxed")
+    threshold = OR_LOCAL_THRESHOLD_SINGLE.get(args["filing_status"], 200_000.0)
+    if graph and result["state_taxable_income"] > threshold:
+        expected.add("or.local_income_tax_not_included")
+    return expected
+
+
+def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) -> None:
     """Check assumptions structurally, never through the numeric ledger.
 
-    The only record these profiles can produce is the deprecated
-    itemized_deductions convention, whose value names the engine's shipped AMT
-    treatment. It is reported exactly when the 1040 itemized, which a forced
-    Itemized election guarantees and a forced Standard election rules out.
+    Outside Oregon the only record these profiles can produce is the
+    deprecated itemized_deductions convention, whose value names the engine's
+    shipped AMT treatment. It is reported exactly when the 1040 itemized, which
+    a forced Itemized election guarantees and a forced Standard election rules
+    out. Oregon returns also carry the records _oregon_records names, exactly.
     """
+    oregon = {record["id"] for record in assumptions if record["id"].startswith("or.")}
+    assert oregon == _oregon_records(args, engine, result), assumptions
+    assumptions = tuple(
+        record for record in assumptions if not record["id"].startswith("or.")
+    )
     legacy = [record for record in assumptions if record["id"] == LEGACY_ID]
     assert len(legacy) == len(assumptions), assumptions
     expected = legacy_itemized_assumption(engine).model_dump()
@@ -565,7 +625,7 @@ def test_auto_differs_from_ots_only_as_the_ledger_explains(
     """Every ots/auto difference on a graph-routed return has a ledger entry."""
     args = _case_args(year, state, status, profile)
     ots = evaluate_return(**args, backend="ots").model_dump()
-    auto = evaluate_return(**args, backend="auto").model_dump()
+    auto = evaluate_return(**_auto_args(args), backend="auto").model_dump()
     _assert_identities(ots, "ots", state)
     _assert_identities(auto, "auto", state)
     problems = _unexplained({**args}, ots, auto)
@@ -573,8 +633,8 @@ def test_auto_differs_from_ots_only_as_the_ledger_explains(
     for field in GRAPH_ONLY_FIELDS:
         assert ots[field] is None, field
         assert isinstance(auto[field], float), field
-    _assert_metadata(args, ots["assumptions"], "ots")
-    _assert_metadata(args, auto["assumptions"], "graph")
+    _assert_metadata(args, ots["assumptions"], "ots", ots)
+    _assert_metadata(args, auto["assumptions"], "graph", auto)
 
 
 # --- Scalar: routing ----------------------------------------------------------
@@ -797,7 +857,7 @@ def _corpus() -> tuple[tuple[dict, dict, dict], ...]:
             (
                 args,
                 evaluate_return(**args, backend="ots").model_dump(),
-                evaluate_return(**args, backend="auto").model_dump(),
+                evaluate_return(**_auto_args(args), backend="auto").model_dump(),
             )
         )
     return tuple(results)
@@ -859,7 +919,7 @@ def test_every_output_field_is_compared_or_checked_by_identity():
 def _real_case(year, state, status, profile_name):
     args = _case_args(year, state, status, PROFILES[profile_name])
     ots = evaluate_return(**args, backend="ots").model_dump()
-    auto = evaluate_return(**args, backend="auto").model_dump()
+    auto = evaluate_return(**_auto_args(args), backend="auto").model_dump()
     return args, ots, auto
 
 
