@@ -702,7 +702,7 @@ impl Graph {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl<T> ByStatus<T> {
@@ -722,7 +722,7 @@ impl<T> ByStatus<T> {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl<S> Op<S> {

@@ -1,29 +1,21 @@
 """Private Python-to-Rust federal natural-input replay."""
 
-import importlib.util
-import os
 import struct
-from pathlib import Path
 
 import pytest
 
 from tenforty.errors import GraphInputError, GraphResourceError
 from tenforty.models import TaxReturnInput
 
-pytestmark = pytest.mark.skipif(
-    "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
-    reason="requires the private natural-solve QA extension",
-)
+from .fixtures.helpers import native_graph_module
+
+pytestmark = pytest.mark.requires_graph
 
 
 @pytest.fixture
 def native_qa():
-    """Load the opt-in extension only for the private transport."""
-    library = Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
-    spec = importlib.util.spec_from_file_location("graphlib", library)
-    native = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(native)
-    return native
+    """Return the extension carrying the private natural-solve transport."""
+    return native_graph_module()
 
 
 @pytest.fixture

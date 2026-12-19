@@ -368,16 +368,30 @@ impl NaturalDirection<'_> {
                     charge(1)?;
                     match term {
                         IntegerExpr::Node { node } => {
-                            if self.sides.contains_key(node)
-                                || !matches!(
-                                    graph.nodes[node].op,
-                                    Op::Input
-                                        | Op::Import { .. }
-                                        | Op::Fact { .. }
-                                        | Op::Literal { .. }
-                                )
-                            {
-                                return Err(unresolved(*node));
+                            // A computed operand is constant when no source in its
+                            // dependency closure carries a side certificate: every
+                            // other source keeps its point value along the direction.
+                            let mut seen = HashSet::new();
+                            let mut closure = vec![*node];
+                            while let Some(current) = closure.pop() {
+                                charge(1)?;
+                                if !seen.insert(current) {
+                                    continue;
+                                }
+                                if self.sides.contains_key(&current) {
+                                    return Err(unresolved(*node));
+                                }
+                                let op = &graph
+                                    .nodes
+                                    .get(&current)
+                                    .ok_or(EvalError::NodeNotFound(current))?
+                                    .op;
+                                if matches!(op, Op::Unimplemented { .. }) {
+                                    return Err(unresolved(*node));
+                                }
+                                let dependencies = op.dependencies();
+                                charge(dependencies.len() as u64)?;
+                                closure.extend(dependencies);
                             }
                         }
                         IntegerExpr::Subtract { left, right } => {

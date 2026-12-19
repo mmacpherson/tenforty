@@ -341,8 +341,9 @@ def test_fractional_dollar_steps_are_rejected(step):
 def test_unreachable_target_raises_instead_of_returning_nearest_plateau():
     """Never report a nearest row as a successful exact solve."""
     runtime = _runtime(step=1.0, offset=0.0)
-    with pytest.raises(ValueError, match="repeated an input"):
+    with pytest.raises(ValueError, match="already tried") as raised:
         runtime.solve("y", 0.5, "x", initial_guess=0.25)
+    assert raised.value.code == "no_progress"
 
 
 def test_reachable_plateau_keeps_exact_residual_and_is_repeatable():

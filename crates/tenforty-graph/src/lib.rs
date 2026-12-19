@@ -1,7 +1,7 @@
 pub mod autodiff;
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod canonical_float;
@@ -9,20 +9,20 @@ pub mod eval;
 pub mod exact;
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod exact_graph;
 mod exact_limits;
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod exact_number;
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod exact_runtime;
@@ -59,7 +59,7 @@ mod structured_error_tests;
 
 #[cfg(any(
     test,
-    feature = "structured-error-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod structured_error;

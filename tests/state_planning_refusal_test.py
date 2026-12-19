@@ -128,7 +128,8 @@ solve, which the old zero slopes made impossible, and 2025 OR MFJ total_tax,
 which failed before) and loses this one.
 """
 
-SOLVER_NONCONVERGENCE = r"^Graph backend solver did not converge$"
+NONCONVERGENCE_CODES = {"no_progress", "iteration_limit"}
+"""The typed solver codes the float solver's stall reports (yxun.6 PR1)."""
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -136,8 +137,8 @@ SOLVER_NONCONVERGENCE = r"^Graph backend solver did not converge$"
 def test_state_dependent_solves_round_trip(year, state, filing_status, output):
     """solve_for_income reaches the output observed at $120,000.50, from $50,000.
 
-    A case in NONCONVERGING_SOLVES must fail with exactly the solver's
-    non-convergence error, then reports as xfail; if it converges, the test
+    A case in NONCONVERGING_SOLVES must fail with a typed GraphSolverError
+    whose code is a stall, then reports as xfail; if it converges, the test
     fails, so the entry is retired once tenforty-s48h.79 is fixed.
     """
     kw = {
@@ -154,8 +155,11 @@ def test_state_dependent_solves_round_trip(year, state, filing_status, output):
         )
 
     if (state, filing_status, output, year) in NONCONVERGING_SOLVES:
-        with pytest.raises(RuntimeError, match=SOLVER_NONCONVERGENCE):
+        with pytest.raises(tenforty.GraphSolverError) as raised:
             solve()
+        assert type(raised.value) is tenforty.GraphSolverError
+        assert raised.value.code in NONCONVERGENCE_CODES
+        assert raised.value.stage == "solve"
         pytest.xfail("tenforty-s48h.79: Newton does not converge on this stepped total")
     _assert_round_trip(output, solve(), target, **kw)
 
