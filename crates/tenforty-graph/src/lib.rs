@@ -58,6 +58,9 @@ mod wasm;
 #[cfg(test)]
 mod exact_value_tests;
 
+#[cfg(test)]
+mod exact_graph_index_tests;
+
 #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 mod qa_alloc;
 
