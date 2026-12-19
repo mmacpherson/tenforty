@@ -115,6 +115,8 @@ Each appears in `result.assumptions` only where it can change the result.
 
 | | OTS | Graph | Why |
 |---|---|---|---|
+| `Head_of_House`, `Widow(er)` | Filing Status 1; used to raise ValueError | Filing Status 1 | Form 760 instructions p. 8 and tax.virginia.gov/filing-status (tenforty-r91.9) |
+| `state_tax_bracket` at exactly $3,000, $5,000 or $17,000 | The next row (3%, 5%, 5.75%) | The schedule row (2%, 3%, 5%) | Rows end at "not over" ([upstream report 26](../upstream-ots-reports.md#26-va-760-reports-the-next-bracket-at-exactly-3000-5000-and-17000-finding-va-ots-bracket-at-knot)); tax unaffected |
 | Below the filing threshold | Taxed | 0 | Instructions p. 34: "Enter $0 as your tax" ([upstream report 7](../upstream-ots-reports.md#7-va-760-tax-is-not-zeroed-below-the-filing-threshold-finding-va-ots-below-threshold)) |
 | Line 17 Spouse Tax Adjustment | Not computed | Computed | Needs the spouse's Virginia AGI fact |
 | Line 23 credits | Not computed | Computed | Schedule ADJ lines 10-17 (`tests/va_760_test.py`; parity signature VA-LOW-INCOME-CREDIT-REPRESENTATION, tenforty-h0va) |
