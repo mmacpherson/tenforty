@@ -56,6 +56,9 @@ pub(super) struct FederalRow<'a> {
     pub require: &'a [&'a str],
     pub routes: &'a Routes,
     pub ms: Option<&'a ms_natural::MsContext<'a>>,
+    /// The declared outputs of a jurisdiction with no manifest form (a
+    /// no-income-tax state's literal zero), admitted only if they read no input.
+    pub state_outputs: &'a [NodeId],
 }
 
 struct Raw<'a> {
@@ -122,7 +125,7 @@ impl<'a> FederalRow<'a> {
             let declared = graph.nodes[node].name.as_deref().is_some_and(|name| {
                 name.starts_with("us_") || self.ms.is_some_and(|state| state.is_state_output(name))
             });
-            if !declared && !constant(graph, *node, meter)? {
+            if !declared && !(self.state_outputs.contains(node) && constant(graph, *node, meter)?) {
                 return Err(Failure::Invalid("invalid_config", Some(*node)));
             }
         }
@@ -402,7 +405,12 @@ impl<'a> FederalRow<'a> {
                 .validate(None, meter)
                 .and_then(|()| natural.prepare(None, meter))
                 .map_err(|error| error.at_stage(ErrorStage::Prepare))
-                .and_then(|snapshot| evaluate_prepared(snapshot, &[], self.require, meter));
+                .and_then(|snapshot| {
+                    let conditional = natural
+                        .state
+                        .map_or(&[][..], |state| state.conditional.as_slice());
+                    evaluate_prepared(snapshot, &[], self.require, conditional, meter)
+                });
             let rejection = preflight.err().or_else(|| {
                 (self.status == FilingStatus::MarriedJoint && ms.owns_joint_perturbation()).then(
                     || {

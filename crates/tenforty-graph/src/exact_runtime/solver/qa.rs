@@ -21,6 +21,8 @@ struct Request {
     require: Vec<String>,
     state: Option<StateRequest>,
     routes: Routes,
+    #[serde(default)]
+    state_outputs: Vec<String>,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
     axis: String,
@@ -106,6 +108,16 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .ok_or_else(|| {
             Failure::from(EvalError::ResourceLimit(outputs[0])).at_stage(ErrorStage::Prepare)
         })?;
+    if request.state_outputs.len() > 8 || request.state_outputs.iter().any(|name| name.len() > 128)
+    {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+    let state_outputs = request
+        .state_outputs
+        .iter()
+        .map(|name| lookup(&graph, name, None, &meter))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let (names, amounts): (Vec<_>, Vec<_>) = request.raw.into_iter().unzip();
     let raw = names
         .iter()
@@ -121,6 +133,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         require: &require,
         routes: &request.routes,
         ms: context.as_ref(),
+        state_outputs: &state_outputs,
     };
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
@@ -373,7 +386,7 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
         }
     }
     let work_before_require = meter.spent();
-    let result = evaluate_prepared(snapshot, &[output], &require, &meter)?;
+    let result = evaluate_prepared(snapshot, &[output], &require, &[], &meter)?;
     let work_before_projection = meter.spent();
     meter.charge_estimate(result.bits()).ok_or_else(|| {
         Failure::from(EvalError::ResourceLimit(output)).at_stage(ErrorStage::Output)
