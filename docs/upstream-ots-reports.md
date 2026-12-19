@@ -453,8 +453,8 @@ serious ones; we would be grateful for a second look at all of them.
     Married/Joint, wages $4,000,000: OTS reports $2,550,603.60; the worksheet
     gives 9.65% x $3,983,950 = $384,451.18.
   - Worksheet 5 (joint, line 38 over $5,000,000): `ws[6] = ws[1] - 63086.0;`
-    where line 6 is the constant $63,086. It matters for line 33 under
-    $5,050,000.
+    where line 6 is the constant $63,086. It matters only while the line 9
+    ratio rounds below 1.0000, for line 33 under $5,049,997.50.
   - Worksheets 14, 15 and 16 (head of household): `ws[3] = 0.0109 * ws[2];`
     in all three, where the form prints 9.65%, 10.3% and 10.9%. 2021 Head of
     Household, wages $2,000,000: OTS reports $21,677.92; worksheet 14 gives
@@ -462,8 +462,8 @@ serious ones; we would be grateful for a second look at all of them.
   - Worksheet 9 (single): `if (ws[1] >= 1127500.0)` where the form says
     $1,127,550, which changes the tax only for line 33 from $1,127,500 to
     $1,127,547.
-  The 2022-2025 programs restructured these worksheets and match the forms
-  apart from worksheets 10 and 11.
+  The 2022-2025 programs restructured these worksheets; reading them against
+  the 2024 and 2025 forms, we did not find other departures in 2022-2025.
 
 **Possible fix:** `L[38] > 5000000.0` in the worksheet 10 test; `0.109` in
 worksheet 11 (and, for 2021, the constants above).

@@ -1201,9 +1201,9 @@ _NY_WORKSHEET_DEFECTS = (
         range(2021, 2022),
         _JOINT_OR_SURVIVING,
         2_205_352.5,
-        5_050_000.0,
+        5_049_997.5,
         "its New York AGI (IT-201 line 33) is over $2,205,350 and under "
-        "$5,050,000, where OTS's 2021 worksheet 4 keeps phasing in past the "
+        "$5,049,997.50, where OTS's 2021 worksheet 4 keeps phasing in past the "
         "$2,205,350 IT-201-I stops at and its worksheet 5 enters line 33 less "
         "$63,086 where IT-201-I enters $63,086, so OTS would misstate the tax",
     ),

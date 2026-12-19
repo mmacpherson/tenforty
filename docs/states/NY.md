@@ -75,7 +75,7 @@ Each is a field of `state_facts.NY(...)`.
 | Taxable income of $65,000 or more, AGI $107,650 or less | Tax table rows | Rate schedule | IT-201-I sends these to the schedule (upstream report 8) |
 | Single and separate, AGI over $25M | Refused, `UnsupportedInputError` (OTS's worksheet 11 uses 1.09%: $30M of wages gave 326,912.80 against 3,269,128) | 10.9% | [Upstream report 9](../upstream-ots-reports.md); tenforty-s48h.94 |
 | Single and separate, taxable income over $5M, AGI $25M or less | Refused, `UnsupportedInputError` (OTS's NY program used to end the Python process) | Computed | Upstream report 9; tenforty-s48h.94. Line 33 over $5,008,000 for wage returns |
-| 2021 only: joint AGI over $2,205,350 and under $5,050,000; head-of-household taxable income over $1,616,450; single AGI $1,127,500 to $1,127,547 | Refused: OTS's 2021 worksheets 4, 5, 14-16 and 9 depart from IT-201-I | No 2021 graph | Upstream report 9; no backend computes these 2021 returns |
+| 2021 only: joint AGI over $2,205,352 and under $5,049,998; head-of-household taxable income over $1,616,450; single AGI $1,127,500 to $1,127,547 | Refused: OTS's 2021 worksheets 4, 5, 14-16 and 9 depart from IT-201-I | No 2021 graph | Upstream report 9; no backend computes these 2021 returns |
 | Household credit at a table boundary | The next row | The published row | Tables read "over ... but not over" |
 | Separate household credit | Half-dollar amounts, own AGI | Table 3 whole dollars, both spouses | Published Table 3 |
 | Line 39 | Cents | Whole dollars | IT-201-I p. 2 |

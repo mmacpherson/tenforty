@@ -37,7 +37,7 @@
   2024, Single, `w2_income=6_000_000`: the process exited; now the call raises.
   For 2021 the same refusal covers three more worksheets where OTS departs from
   IT-201-I: joint and surviving-spouse returns with New York AGI over
-  $2,205,350 and under $5,050,000 (2021, `w2_income=4_000_000` gave 2,550,603,
+  $2,205,350 and under $5,049,998 (2021, `w2_income=4_000_000` gave 2,550,603,
   the form gives 384,451), head-of-household returns with taxable income over
   $1,616,450 (taxed at 1.09%), and single or separate returns with AGI from
   $1,127,500 to $1,127,547. No backend computes those 2021 returns

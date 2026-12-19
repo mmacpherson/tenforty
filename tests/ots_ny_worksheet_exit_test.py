@@ -167,6 +167,12 @@ WORKSHEET_WITNESSES = [
 #     2,189,302 = 211,267.64. (OTS's multiplier rounds 50,002/50,000 to 1.0000.)
 #   Joint 5,050,000: worksheet 5, line 1 >= $5,050,000: 10.3% x 5,033,950 =
 #     518,496.85.
+#   Joint 5,049,998 and 5,049,999: worksheet 5 below its stop. Line 9 is
+#     49,998 / 50,000 = 0.99996 and 49,999 / 50,000 = 0.99998, both 1.0000 to
+#     four places, so line 11 = line 4 + 63,086 + (line 3 - line 4 - 63,086)
+#     = line 3: 10.3% x 5,033,948 = 518,496.64 and 10.3% x 5,033,949 =
+#     518,496.75. (OTS's wrong line 6 cancels the same way; at 5,049,997 line
+#     9 is 0.9999 and OTS departs, so that one is refused.)
 #   HoH 1,627,650: line 38 = 1,616,450, worksheet 13, line 1 >= $319,300:
 #     6.85% x 1,616,450 = 110,726.83.
 #   Single 1,127,548: worksheet 9, 49,998 / 50,000 rounds to 1.0000: 9.65% x
@@ -178,13 +184,15 @@ WORKSHEET_WITNESSES = [
 COMPUTED_2021 = [
     (_case(2021, "Married/Joint", w2_income=2_205_352), 211_267.64),
     (_case(2021, "Widow(er)", w2_income=5_050_000), 518_496.85),
+    (_case(2021, "Married/Joint", w2_income=5_049_998), 518_496.64),
+    (_case(2021, "Widow(er)", w2_income=5_049_999), 518_496.75),
     (_case(2021, "Head_of_House", w2_income=1_627_650), 110_726.83),
     (_case(2021, "Single", w2_income=1_127_548), 108_036.38),
     (_case(2021, "Married/Sep", w2_income=1_127_499), 108_001.48),
 ]
 REFUSED_2021 = [
     _case(2021, "Married/Joint", w2_income=2_205_353),
-    _case(2021, "Widow(er)", w2_income=5_049_999),
+    _case(2021, "Widow(er)", w2_income=5_049_997),
     _case(2021, "Head_of_House", w2_income=1_627_651),
     _case(2021, "Head_of_House", w2_income=30_000_000),
     _case(2021, "Single", w2_income=1_127_500),

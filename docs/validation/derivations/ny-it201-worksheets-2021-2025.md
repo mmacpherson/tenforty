@@ -36,7 +36,10 @@ Two further 2021 cases in the test, Joint $5,050,000 (worksheet 5 at or above
 its $5,050,000 stop: 10.3% x 5,033,950 = 518,496.85) and Single $1,127,548
 (worksheet 9, 49,998 / 50,000 rounds to 1.0000: 9.65% x 1,119,548 =
 108,036.38), are the same stops applied by hand; they were not in the blind
-run.
+run. Nor were Joint $5,049,998 and $5,049,999 (worksheet 5 below its stop,
+line 9 = 49,998 / 50,000 and 49,999 / 50,000, both 1.0000 to four places, so
+line 11 = line 3: 10.3% x 5,033,948 = 518,496.64 and 10.3% x 5,033,949 =
+518,496.75), added after review of #543.
 
 Line 39 is entered in whole dollars; OTS keeps cents, so the tests allow the
 half dollar that rounding allows.
