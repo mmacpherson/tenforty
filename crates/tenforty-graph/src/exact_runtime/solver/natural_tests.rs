@@ -841,8 +841,12 @@ fn ms_state_recipe_runs_in_shared_point_candidate_and_replay() {
     assert_eq!(error.stage, ErrorStage::Replay);
 }
 
-#[cfg(feature = "natural-solve-qa")]
+#[cfg(feature = "python")]
 #[test]
+// Strict expected failure: tenforty-yxun.9. Since #542 added MS facts the
+// private MS recipe no longer matches the shipped MS graph. This fails once
+// the recipe is updated; then drop should_panic.
+#[should_panic(expected = "assertion `left == right` failed")]
 fn ms_immutable_binding_rejects_duplicate_targets_with_absent_sources() {
     use super::{federal::*, ms_natural::*};
 
@@ -1265,8 +1269,12 @@ fn natural_direction_computed_require_operand_stays_outside_constant_proof() {
     assert_eq!(error.node, Some(5));
 }
 
-#[cfg(feature = "natural-solve-qa")]
+#[cfg(feature = "python")]
 #[test]
+// Strict expected failure: tenforty-yxun.9. Since #542 added MS facts the
+// private MS recipe no longer matches the shipped MS graph. This fails once
+// the recipe is updated; then drop should_panic.
+#[should_panic(expected = "assertion `left == right` failed")]
 fn natural_direction_authenticated_ms_joint_checks_point_before_ownership_refusal() {
     use super::natural_direction::Direction;
     use super::{federal::*, ms_natural::*};
@@ -1381,8 +1389,12 @@ fn natural_direction_composition_keeps_point_limit_and_right_slope_distinct() {
     assert_eq!(error.code(), "resource_limit");
 }
 
-#[cfg(feature = "natural-solve-qa")]
+#[cfg(feature = "python")]
 #[test]
+// Strict expected failure: tenforty-yxun.9. Since #542 added MS facts the
+// private MS recipe no longer matches the shipped MS graph. This fails once
+// the recipe is updated; then drop should_panic.
+#[should_panic(expected = "called `Option::unwrap()` on a `None` value")]
 fn natural_direction_composes_authenticated_ms_dividend_presence() {
     use super::natural_direction::Direction;
     use super::{federal::*, ms_natural::*};

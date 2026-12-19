@@ -198,6 +198,13 @@ fn fact_error_to_py(py: Python<'_>, error: EvalError) -> PyErr {
     result
 }
 
+fn solve_error_to_py(error: solver::SolveError) -> PyErr {
+    let record = crate::structured_error::StructuredError::from_solve(error);
+    Python::attach(|py| {
+        structured_error_py::to_py_err(py, &record).unwrap_or_else(|failure| failure)
+    })
+}
+
 fn batch_row_error_to_py(err: BatchRowError) -> PyErr {
     PyValueError::new_err(err.to_string())
 }
@@ -753,8 +760,7 @@ impl Runtime {
                 )));
             }
 
-            solver::solve_multi(rt, output_id, target, &input_ids, guess)
-                .map_err(|e| PyValueError::new_err(format!("{}", e)))
+            solver::solve_multi(rt, output_id, target, &input_ids, guess).map_err(solve_error_to_py)
         })
     }
 
@@ -794,7 +800,7 @@ impl Runtime {
             }
 
             solver::solve_multi_output(rt, &output_ids, target, &input_ids, guess)
-                .map_err(|e| PyValueError::new_err(format!("{}", e)))
+                .map_err(solve_error_to_py)
         })
     }
 
@@ -816,27 +822,24 @@ impl Runtime {
                 .node_id_by_name(for_input)
                 .ok_or_else(|| PyValueError::new_err(format!("Node not found: {}", for_input)))?;
 
-            solver::solve(rt, output_id, target, input_id, guess)
-                .map_err(|e| PyValueError::new_err(format!("{}", e)))
+            solver::solve(rt, output_id, target, input_id, guess).map_err(solve_error_to_py)
         })
     }
 }
 
-#[cfg(feature = "natural-solve-qa")]
 #[pyfunction]
 fn _qa_natural_federal(py: Python<'_>, graph: &str, request: &str) -> PyResult<String> {
     match crate::exact_runtime::solver::run_federal(graph, request) {
         Ok(reply) => Ok(reply),
-        Err(error) => Err(structured_error_qa::to_py_err(py, &error)?),
+        Err(error) => Err(structured_error_py::to_py_err(py, &error)?),
     }
 }
 
-#[cfg(feature = "natural-solve-qa")]
 #[pyfunction]
 fn _qa_ms_prepared(py: Python<'_>, graph: &str, request: &str) -> PyResult<String> {
     match crate::exact_runtime::solver::run_ms_prepared(graph, request) {
         Ok(reply) => Ok(reply),
-        Err(error) => Err(structured_error_qa::to_py_err(py, &error)?),
+        Err(error) => Err(structured_error_py::to_py_err(py, &error)?),
     }
 }
 
@@ -845,18 +848,16 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FilingStatus>()?;
     m.add_class::<Graph>()?;
     m.add_class::<Runtime>()?;
-    #[cfg(feature = "structured-error-qa")]
-    structured_error_qa::register(m)?;
-    #[cfg(feature = "natural-solve-qa")]
+    structured_error_py::register(m)?;
     m.add_function(wrap_pyfunction!(_qa_natural_federal, m)?)?;
-    #[cfg(feature = "natural-solve-qa")]
     m.add_function(wrap_pyfunction!(_qa_ms_prepared, m)?)?;
     Ok(())
 }
 
-// QA-only conversion seam. Existing public Runtime error paths remain unchanged.
-#[cfg(feature = "structured-error-qa")]
-mod structured_error_qa {
+// Raises native structured failures as tenforty.errors classes. The public
+// Runtime solve methods use it; `_qa_raise_structured` lets tests build any
+// record without a graph.
+mod structured_error_py {
     use super::*;
     use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
     use pyo3::types::PyList;

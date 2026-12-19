@@ -1,8 +1,8 @@
-//! Internal structured failure records for QA adapters; no legacy dispatch change.
+//! Internal structured failure records, raised in Python as tenforty.errors classes.
 use crate::eval::EvalError;
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 use crate::exact_graph::LoadError;
@@ -106,7 +106,7 @@ pub(crate) struct StructuredError {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 #[derive(Debug)]
@@ -157,7 +157,7 @@ impl StructuredError {
     }
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub(crate) fn from_load(error: LoadError) -> Result<Self, UnhandledNativeKind> {
@@ -184,6 +184,19 @@ impl StructuredError {
             result.details.insert("bracket".into(), json!(bracket));
         }
         Ok(result)
+    }
+    #[cfg(any(test, feature = "python"))]
+    /// Type a float-solver failure. Evaluation failures keep their own kind at
+    /// the solve stage; the solver's own stalls become solver kinds.
+    pub(crate) fn from_solve(error: crate::solver::SolveError) -> Self {
+        use crate::solver::SolveError;
+        let kind = match error {
+            SolveError::Eval(error) => return Self::from_eval(ErrorStage::Solve, error),
+            SolveError::NoConvergence(_) => ErrorKind::IterationLimit,
+            SolveError::ZeroGradient | SolveError::RepeatedIterate => ErrorKind::NoProgress,
+            SolveError::UnattainableTarget => ErrorKind::BracketExhausted,
+        };
+        Self::new(kind, ErrorStage::Solve, error.to_string())
     }
     pub(crate) fn from_eval(stage: ErrorStage, error: EvalError) -> Self {
         let message = error.to_string();

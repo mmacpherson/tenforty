@@ -1,5 +1,25 @@
 ## [Unreleased]
 
+### Changed (typed solver errors; exact runtime in the extension)
+
+- `solve_for_income` and `GraphBackend.solve` now raise
+  `tenforty.GraphSolverError` (a `ValueError`) when the graph solver does not
+  reach its target, with `code` `iteration_limit`, `no_progress` or
+  `bracket_exhausted` and `stage` `"solve"`. They used to raise a bare
+  `RuntimeError("Graph backend solver did not converge")`, or a bare
+  `ValueError`, and `GraphBackend.solve` returned `None` for some failures; it
+  now returns `None` only when the graph backend is unavailable. An evaluation
+  failure met while solving raises its own graph error class. The raw
+  `Runtime.solve`, `solve_multi` and `solve_multi_output` raise the same
+  classes. No computed figure changes. Stepped targets can still fail to
+  converge (`tenforty-s48h.79`). See
+  [docs/error-handling.md](docs/error-handling.md#graphsolvererror).
+- The Python extension now always includes the exact runtime and structured
+  graph errors, which used to build only for QA (the `natural-solve-qa` and
+  `structured-error-qa` Cargo features now just select `python`). Nothing
+  public uses the exact runtime yet. The stripped Linux release library
+  grows from about 1.4 MB to 5.3 MB.
+
 ### Changed (Mississippi no-surprises pass)
 
 - Mississippi Form 80-105 (2024, and 2025 on explicit graph) now computes

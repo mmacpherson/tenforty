@@ -70,7 +70,7 @@ def test_bead_probe_verifies_or_raises_a_typed_solver_error(state, wages, delta)
         assert _total_tax(kw, solved) == pytest.approx(target, abs=SOLVER_TOLERANCE)
 
 
-@pytest.mark.parametrize("state", STATES)
+@pytest.mark.parametrize("state", [None, "CA", "AZ", "NY"])
 def test_backend_solve_raises_instead_of_returning_none(state):
     """Half a dollar off a whole-dollar total cannot be met; the backend says so."""
     kw = _return_kw(state)

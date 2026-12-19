@@ -116,7 +116,7 @@ pub(crate) struct Context<'g, G = Graph> {
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 pub(crate) enum PointStart<'g, S, B> {
@@ -133,7 +133,7 @@ pub(crate) enum PointStart<'g, S, B> {
 trait Definition<S: Scalar> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -214,7 +214,7 @@ pub(crate) fn value(
 
 #[cfg(any(
     test,
-    feature = "natural-solve-qa",
+    feature = "python",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 pub(crate) fn point_start<'g, S: Scalar, G: Tables<S>>(
@@ -304,7 +304,7 @@ struct Source;
 impl<S: Scalar> Definition<S> for Source {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -367,7 +367,7 @@ pub(crate) fn presence_value<S: Scalar>(present: bool) -> S {
 impl<S: Scalar> Definition<S> for ReadState {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -429,7 +429,7 @@ struct Literal<'a, S>(&'a S);
 impl<S: Scalar> Definition<S> for Literal<'_, S> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -488,7 +488,7 @@ macro_rules! binary {
         impl<$scalar: Scalar> Definition<$scalar> for $name {
             #[cfg(any(
                 test,
-                feature = "natural-solve-qa",
+                feature = "python",
                 all(target_arch = "wasm32", feature = "exact-runtime-qa")
             ))]
             fn point_start<'g, G: Tables<$scalar>>(
@@ -628,7 +628,7 @@ impl<const MAX: bool> Extremum<MAX> {
 impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -712,7 +712,7 @@ struct Neg(NodeId);
 impl<S: Scalar> Definition<S> for Neg {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -792,7 +792,7 @@ struct Floor(NodeId);
 impl<S: Scalar> Definition<S> for Floor {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -884,7 +884,7 @@ pub fn tax_table_quantize(arg: f64, step: f64, offset: f64, mode: TaxTableQuanti
 impl<S: Scalar> Definition<S> for Quantize<'_, S> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1068,7 +1068,7 @@ struct BracketTax<'a>(&'a TableId, NodeId);
 impl<S: Scalar> Definition<S> for BracketTax<'_> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1219,7 +1219,7 @@ struct PhaseOut<'a, S> {
 impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1322,7 +1322,7 @@ struct Status<'a>(&'a ByStatus<NodeId>);
 impl<S: Scalar> Definition<S> for Status<'_> {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1396,7 +1396,7 @@ impl IfPositive {
 impl<S: Scalar> Definition<S> for IfPositive {
     #[cfg(any(
         test,
-        feature = "natural-solve-qa",
+        feature = "python",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(

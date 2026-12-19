@@ -1,9 +1,12 @@
 # Private exact solver
 
 The private solver works on a prepared exact graph snapshot. It is available
-to crate tests and the opt-in source oracle. The QA WASM overlay uses it for
+to crate tests and the opt-in source oracle, and the default Python extension
+carries it with the exact runtime and structured errors, reachable only
+through the private `_qa_*` hooks. The QA WASM overlay uses it for
 measurements. Existing Python, WASM, and Rust public solver entry points
-continue to use their existing numerical policy.
+continue to use their existing numerical policy; their Python failures raise
+`GraphSolverError` or the matching structured graph error.
 
 A trial's finite binary64 candidate passes through the same canonical
 shortest-decimal conversion used by the exact point evaluator. A trial writes

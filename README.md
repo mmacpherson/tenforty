@@ -742,7 +742,8 @@ outside graph scope:
 - `marginal_rates(...)` gives the planning sensitivity of an output to every
   continuous input at once; `marginal_rate(..., wrt=...)` does one input.
 - `solve_for_income(target_tax, ..., for_input="w2_income")` finds the value of
-  one input that produces a target output.
+  one input that produces a target output. When it cannot, it raises
+  `GraphSolverError` (see [docs/error-handling.md](docs/error-handling.md)).
 
 ### Marginal Rates for Every Input
 

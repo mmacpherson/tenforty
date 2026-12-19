@@ -262,3 +262,32 @@ fn fact_and_invariant_errors_keep_identity_and_wide_details() {
         }
     }
 }
+
+#[test]
+fn float_solver_failures_map_to_solver_kinds_at_the_solve_stage() {
+    use crate::solver::SolveError;
+    for (error, code) in [
+        (SolveError::NoConvergence(100), "iteration_limit"),
+        (SolveError::ZeroGradient, "no_progress"),
+        (SolveError::RepeatedIterate, "no_progress"),
+        (SolveError::UnattainableTarget, "bracket_exhausted"),
+    ] {
+        let message = error.to_string();
+        let record = StructuredError::from_solve(error);
+        assert_eq!(record.code(), code);
+        assert_eq!(record.category(), ErrorCategory::Solver);
+        assert_eq!(record.stage, ErrorStage::Solve);
+        assert_eq!(record.message, message);
+        assert_eq!(record.node, None);
+    }
+}
+
+#[test]
+fn evaluation_failure_inside_a_float_solve_keeps_its_kind() {
+    use crate::solver::SolveError;
+    let record = StructuredError::from_solve(SolveError::Eval(EvalError::DivisionByZero(7)));
+    assert_eq!(record.code(), "division_by_zero");
+    assert_eq!(record.category(), ErrorCategory::Domain);
+    assert_eq!(record.stage, ErrorStage::Solve);
+    assert_eq!(record.node, Some(7));
+}
