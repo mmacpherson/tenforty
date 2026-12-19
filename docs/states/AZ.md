@@ -57,6 +57,19 @@ Each appears in `result.assumptions` only where it can change the result.
 - `az.form_140.line_28.us_obligation_interest_taxed` (OTS and graph): on a
   return with `taxable_interest` or `ordinary_dividends`, none of it is taken
   as interest on U.S. obligations, which line 28 subtracts (see Known gaps).
+- `az.itemized_deductions.separate_spouse_consistent` (graph): on every
+  married filing separately return, line 43 takes the larger of
+  `itemized_deductions` and the standard deduction, assuming the spouse made
+  the same choice. Arizona requires it: "Both you and your spouse must either
+  itemize or not itemize. If one of you itemizes, you both must itemize"
+  (Form 140 instructions, page 5, Box 6, 2024 and 2025). It is reported even
+  with nothing itemized, because the spouse's choice can still bind this
+  return: if the spouse itemizes, this return must too, even below the
+  standard deduction. tenforty does not compute that case and overstates the
+  deduction by the standard deduction less the itemized amount (up to about
+  $394 of tax for 2025, 2.5% of the $15,750 standard deduction). If the
+  spouse takes the standard deduction, pass
+  `state_facts.AZ(itemized_deductions=0)`.
 - `state.tax_exempt_interest.not_added` (OTS only): OTS does not add
   `tax_exempt_interest` to Arizona income. Graph requires the fact instead.
 
@@ -138,6 +151,11 @@ Each appears in `result.assumptions` only where it can change the result.
 8. **U.S. obligation interest is taxed and reported** (review decision,
    2026-12-17; line 28, instructions p. 14), on both engines, until an input
    exists (tenforty-s48h.91).
+9. **Married filing separately takes the larger deduction and reports the
+   spouse-consistency rule** (review decision, 2026-12-18, tenforty-s48h.107;
+   instructions p. 5, Box 6), as California does. The spouse's election is not
+   an input; a forced itemized election below the standard deduction is a
+   known gap.
 
 Evidence: [official-value fixtures](../validation/state-fixtures/AZ-2024-2025.md),
 [senior deduction and gains derivation](../validation/derivations/az-2025-senior-gains.md),
