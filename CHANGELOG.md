@@ -15,9 +15,11 @@
   $543 (Tax Table row 5,400-5,450; worksheet line 5 = 20,000.01 - 14,600 -
   0.01 = 5,400.00), not $538: floating point read line 5 as 5,399.999... and
   took the row below. Such a change needs amounts whose cents cancel exactly
-  at a row edge or rounding tie; over 265,000 returns with wages on a grid,
-  every whole dollar from $20,000 to $24,000 and cents-valued income mixes, no
-  other rounded line changed.
+  at a row edge; Oregon follows it through its federal tax subtraction. Over
+  625,616 returns (wages on a $250 grid with row-edge offsets, every whole
+  dollar from $20,000 to $24,000, cents-valued income mixes, and a grid built
+  to put cents-cancelling gains on Tax Table edges), that is the only class of
+  rounded figure that changed: 34,194 returns of the edge grid, by $2 to $11.
 - `federal_itemized`'s AMT difference is the difference of the two decimals.
 - `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
   engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
