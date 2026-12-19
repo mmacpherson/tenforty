@@ -31,6 +31,10 @@ taxableOtherIncomeDescription :: Text
 taxableOtherIncomeDescription =
   "The part of schedule_1_income (federal Schedule 1 other income) that Pennsylvania taxes, nonnegative, at most schedule_1_income; 0 is allowed. PA classifies such income by source: compensation goes on PA-40 line 1a, gambling and lottery winnings on line 8, and some (alimony, for one) is not PA-taxable but counts in Schedule SP eligibility income (PA-40 IN, lines 1a and 8; PA-40 SP IN). This graph adds the PA-taxable part to line 8: with the public inputs (no line 1b expenses, no other line 8 amount) every placement gives the same line 9 and tax, and line 8 is never reduced by a loss in another class. The nontaxable rest of a positive schedule_1_income is added to Schedule SP eligibility income. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say how PA classifies it."
 
+dependentsAreChildrenText :: Text
+dependentsAreChildrenText =
+  "Schedule SP line 19b counts dependent children only (your children, grandchildren or foster children claimed as federal dependents), but num_dependents counts every federal dependent, so a dependent parent or other relative raises the Tax Forgiveness credit too far. Reported where the eligibility income allows more forgiveness with these dependents than with none. If the federal figures allow it, pass num_dependents as the number of dependent children only. That also changes the federal return: a dependent parent or other relative is dropped from the $500 credit for other dependents, so federal_child_tax_credit falls by $500 each, and a lower num_dependents must still be at least num_ctc_dependents."
+
 spouseEligibilityDescription :: Text
 spouseEligibilityDescription =
   "Married filing separately: the spouse's Schedule SP eligibility income (Section III Column C, line 11), in whole dollars. A married claimant filing separately uses both spouses' eligibility income with Eligibility Income Table 2 (PA-40 SP IN). Required on a Married/Sep return only when the filer's own eligibility income is low enough for Tax Forgiveness under Table 2 and separated_from_spouse is not True; otherwise it cannot change the tax and is ignored. Nonnegative."
@@ -138,12 +142,21 @@ pa40 year = form "pa_40" year $ do
   declare (RequiredWhenLine "spouse_eligibility_income" "state.spouse_eligibility_income" [MarriedSeparate] "SPSpouseIncomeNeeded" spouseIncomeNeededDescription)
   let notExceeding step = ifGte (base .+. dollars (250 * step)) l20 (dollars 1) (dollars 0)
   tenths <- interior "SPForgivenessTenths" "forgiveness_tenths" (sumOf [notExceeding step | step <- [0 .. 9]])
+  -- The forgiveness with no dependent children, the least any reading of
+  -- num_dependents can give. Where it equals the forgiveness with every
+  -- dependent a child, whether the dependents are children cannot change it.
+  let notExceedingWithoutChildren step = ifGte (claimantBase .+. dollars (250 * step)) l20 (dollars 1) (dollars 0)
+  tenthsWithoutChildren <- interior "SPForgivenessTenthsNoChildren" "forgiveness_tenths_without_children" (sumOf [notExceedingWithoutChildren step | step <- [0 .. 9]])
   l22 <- rawFact DollarsUnit "L22" "resident_credit" "Resident credit"
   netLiability <- interior "SP14" "net_pa_tax_liability" (l12 `subtractNotBelowZero` roundE l22)
   l21 <-
     keyOutput "L21" "tax_forgiveness_credit" "Tax forgiveness credit from Schedule SP" $
       roundE (dollars 1 .*. ((netLiability .*. (tenths ./. dollars 1)) ./. dollars 10))
   _ <- keyOutput "PATax" "pa_tax_after_forgiveness" "PA tax liability less the Tax Forgiveness Credit" (l12 `subtractNotBelowZero` l21)
+  _ <-
+    interior "ReportDependentsAreChildren" "report_dependents_are_children" $
+      ifPos children (ifPos netLiability (ifPos (tenths .-. tenthsWithoutChildren) (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)
+  reportedWhenLine "pa.schedule_sp.dependents_are_children" "" "ReportDependentsAreChildren" False dependentsAreChildrenText
 
   -- Payments section
   l13 <- rawFact DollarsUnit "L13" "pa_tax_withheld" "Total PA income tax withheld"
@@ -166,6 +179,8 @@ pa40 year = form "pa_40" year $ do
   _ <- keyOutput "L29" "overpayment" "Overpayment" (l24 `excessOf` sumOf [l12, roundE l25, roundE l27])
 
   outputs ["L1c", "L2", "L5", "L9", "L11", "L12", "L20", "L21", "PATax", "L24", "L26", "L28", "L29"]
+  _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (max0 interest .+. max0 l3) (ifPos (line "PATax") (dollars 1) (dollars 0)) (dollars 0))
+  reportedWhenLine "pa.pa_40.line_2.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False "Interest from direct obligations of the U.S. government is PA tax-exempt (PA-40 instructions, Line 2. Interest Income), and so is the part of a fund's dividends from exempt federal obligations (PA Schedule B instructions). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 2 and 3 take them whole: if any did, PA tax is overstated by up to 3.07% of that amount (tenforty-s48h.91). Schedule SP eligibility income counts such interest either way."
   publicOutput "state_adjusted_gross_income" "L9"
   publicOutput "state_taxable_income" "L11"
   -- Tax after the Schedule SP Tax Forgiveness Credit (approved by Mike,

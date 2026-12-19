@@ -566,17 +566,6 @@ _PA_MARRIED_TABLE_TEXT = (
     "state_facts.PA(separated_from_spouse=...)."
 )
 PA_DEPENDENTS_ARE_CHILDREN_ID = "pa.schedule_sp.dependents_are_children"
-_PA_DEPENDENTS_ARE_CHILDREN_TEXT = (
-    "Schedule SP line 19b counts dependent children only (your children, "
-    "grandchildren or foster children claimed as federal dependents), but "
-    "num_dependents counts every federal dependent, so a dependent parent or "
-    "other relative raises the Tax Forgiveness credit too far. If the federal "
-    "figures allow it, pass num_dependents as the number of dependent children "
-    "only. That also changes the federal return: a dependent parent or other "
-    "relative is dropped from the $500 credit for other dependents, so "
-    "federal_child_tax_credit falls by $500 each, and a lower num_dependents "
-    "must still be at least num_ctc_dependents."
-)
 
 
 def pa_line_assumptions(
@@ -629,16 +618,6 @@ def pa_line_assumptions(
                 input_path="state_facts.PA.separated_from_spouse",
                 value=False,
                 text=_PA_MARRIED_TABLE_TEXT,
-            )
-        )
-    if row.engine == "graph" and inputs.get("num_dependents"):
-        records.append(
-            Assumption(
-                id=PA_DEPENDENTS_ARE_CHILDREN_ID,
-                state="PA",
-                input_path=None,
-                value="all_dependents",
-                text=_PA_DEPENDENTS_ARE_CHILDREN_TEXT,
             )
         )
     return tuple(records)
@@ -937,6 +916,21 @@ _CA_AMT_TEXT = (
 )
 
 
+# Form 540 booklet, line 18, "California Standard Deduction Chart for Most
+# People" (2024 and 2025): single or married/RDP filing separately, and the
+# other statuses. Line 18 takes the larger of this and Schedule CA line 29.
+_CA_STANDARD_DEDUCTION: dict[int, tuple[int, int]] = {
+    2024: (5_540, 11_080),
+    2025: (5_706, 11_412),
+}
+
+
+def _ca_standard_deduction(row: FactRow) -> int:
+    """Return Form 540 line 18's standard deduction for the return's status."""
+    single, other = _CA_STANDARD_DEDUCTION[row.year]
+    return single if row.status in ("Single", "Married/Sep") else other
+
+
 def ca_line_assumptions(
     row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
@@ -947,9 +941,12 @@ def ca_line_assumptions(
     taxable_interest, on 2024-2025 returns, the graph only while
     state_facts.CA.income_subtractions is absent. The graph
     takes line 61 as 0 without state_facts.CA.alternative_minimum_tax, and
-    reports that where the return itemizes on California, the common way to
-    owe California AMT without incentive stock options (which require the
-    fact).
+    reports that where the prepared itemized amount exceeds the standard
+    deduction, so line 18 itemizes: the common way to owe California AMT
+    without incentive stock options (which require the fact). A return on the
+    standard deduction owes none from it: Schedule P line 1 adds back the
+    standard deduction, and 7% of AMTI less the exemption stays below the
+    line 31 regular tax.
     """
     if not (row.state == "CA" and row.year in _CA_YEARS and row.engine):
         return ()
@@ -988,7 +985,8 @@ def ca_line_assumptions(
     if (
         row.engine == "graph"
         and supplied.get("alternative_minimum_tax") is None
-        and supplied.get("itemized_deductions")
+        and _whole_dollars(supplied.get("itemized_deductions"))
+        > _ca_standard_deduction(row)
     ):
         records.append(
             Assumption(
@@ -2056,8 +2054,9 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         None,
         "Review decision, 2026-12-16 (PR #528): num_dependents is taken as the "
         "dependent children on Schedule SP line 19b; reported on graph PA "
-        "returns with a nonzero num_dependents, since a dependent parent or "
-        "other relative would overstate forgiveness.",
+        "returns where the dependents raise the forgiveness above what no "
+        "dependent children would give (review decision, 2026-12-18), since a "
+        "dependent parent or other relative would overstate forgiveness.",
     ),
     DefaultDecision(
         "state_facts.PA.separated_from_spouse",

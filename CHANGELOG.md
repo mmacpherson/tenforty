@@ -1,5 +1,42 @@
 ## [Unreleased]
 
+### Changed (state notices fire only where they can apply; New Jersey cents)
+
+- **New Jersey rate-schedule tax is rounded to the cent** (graph, 2024-2025,
+  line 42 of $100,000 or more). It used to carry sub-cent floats: Single,
+  `w2_income=137_777`, `state_total_tax` was 6586.4449 and is now 6586.44;
+  `w2_income=250_000` was 13735.050000000001 and is now 13735.05. A half-cent
+  tie rounds up (line 42 $100,050: 4,246.935 is $4,246.94); the arithmetic is
+  exact (tenforty-s48h.110). OTS already rounded to the cent; the two now
+  agree.
+- `va.itemized_deductions.federal_optimum` is reported only on an Auto return
+  with federal itemized expenses; it used to appear on every Virginia return
+  (tenforty-s48h.112).
+- `ca.schedule_p.alternative_minimum_tax_not_computed` is reported only when
+  `state_facts.CA.itemized_deductions` exceeds the California standard
+  deduction, so line 18 itemizes; a smaller amount no longer reports it
+  (tenforty-s48h.109).
+- `pa.schedule_sp.dependents_are_children` is reported only where the
+  dependents raise Tax Forgiveness above what no dependent children would
+  give; Single, $75,000 wages, two dependents no longer reports it.
+- `oh.schedule_of_credits.retirement_income_credit.not_claimed` additionally
+  needs at least $501 of `state_facts.OH.taxable_other_income`, the only input
+  that can carry retirement income into Ohio AGI; a wages-only return of
+  someone 65 or older no longer reports it.
+- New records: `az.itemized_deductions.separate_spouse_consistent` on every
+  Arizona married-filing-separately graph return (both spouses itemize or
+  neither does, Form 140 instructions p. 5; tenforty-s48h.107), and
+  `ny.it201.line_28.us_obligation_interest_taxed`,
+  `nj.nj_1040.line_16a.us_obligation_interest_taxed` and
+  `pa.pa_40.line_2.us_obligation_interest_taxed` on graph returns with
+  interest or dividends and tax, as the other states report (tenforty-s48h.91).
+  The California separate-return record keeps firing on every separate return
+  and now says what to pass when the spouse takes the standard deduction.
+- Messages: the North Carolina married-filing-separately refusal now gives the
+  next step (tenforty-s48h.116), and the Mississippi Head of Family refusal
+  names `state_facts.MS(head_of_family_eligible=False)`. The README links every
+  state page and names every fact a plain return needs (tenforty-s48h.115).
+
 ### Changed (typed solver errors; exact runtime in the extension)
 
 - `solve_for_income` and `GraphBackend.solve` now raise

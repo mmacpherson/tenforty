@@ -24,6 +24,8 @@ EIC_UNDETERMINED = (
     "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined"
 )
 RETIREMENT = "oh.schedule_of_credits.retirement_income_credit.not_claimed"
+PENSION = {"schedule_1_income": 10_000}
+PENSION_FACT = {"taxable_other_income": 10_000}
 BUSINESS = "oh.it_1040.other_business_income"
 EXEMPT_NOT_ADDED = "state.tax_exempt_interest.not_added"
 
@@ -303,22 +305,69 @@ def test_derivatives_refuse_an_undetermined_federal_credit(year):
 @pytest.mark.parametrize(
     ("status", "inputs", "facts", "reported"),
     [
-        ("Single", {"filer_65_or_older": True}, {}, True),
+        ("Single", {"filer_65_or_older": True, **PENSION}, PENSION_FACT, True),
         (
             "Married/Joint",
-            {"spouse_65_or_older": True},
-            {"spouses_both_have_qualifying_income": False},
+            {"spouse_65_or_older": True, **PENSION},
+            {"spouses_both_have_qualifying_income": False, **PENSION_FACT},
             True,
         ),
-        ("Single", {"filer_65_or_older": True}, {"retirement_income": 0}, False),
-        ("Single", {}, {}, False),
-        ("Single", {"filer_65_or_older": True, "w2_income": 150_000}, {}, False),
-        ("Single", {"filer_65_or_older": True, "w2_income": 20_000}, {}, False),
+        (
+            "Single",
+            {"filer_65_or_older": True, **PENSION},
+            {"retirement_income": 0, **PENSION_FACT},
+            False,
+        ),
+        # No age test: IT 1040 booklet, Schedule of Credits line 2 (2024 and
+        # 2025 p. 28) lists MAGI, retirement-plan income received on account
+        # of retirement and in Ohio AGI, and no prior lump sum retirement
+        # credit; only lines 4 and 5 require 65 or older.
+        ("Single", PENSION, PENSION_FACT, True),
+        (
+            "Single",
+            {"filer_65_or_older": True, "w2_income": 150_000, **PENSION},
+            PENSION_FACT,
+            False,
+        ),
+        (
+            "Single",
+            {"filer_65_or_older": True, "w2_income": 10_000, **PENSION},
+            PENSION_FACT,
+            False,
+        ),
+        ("Single", {"filer_65_or_older": True}, {}, False),
+        (
+            "Single",
+            {"filer_65_or_older": True, "schedule_1_income": 500},
+            {"taxable_other_income": 500},
+            False,
+        ),
+        (
+            "Single",
+            {"filer_65_or_older": True, **PENSION},
+            {"taxable_other_income": 0},
+            False,
+        ),
     ],
-    ids=["aged", "aged-spouse", "given", "under-65", "over-limit", "no-tax"],
+    ids=[
+        "aged",
+        "aged-spouse",
+        "given",
+        "under-65",
+        "over-limit",
+        "no-tax",
+        "wages-only",
+        "below-table-2",
+        "other-income-not-in-ohio-agi",
+    ],
 )
 def test_missing_retirement_income_is_reported(year, status, inputs, facts, reported):
-    """Schedule of Credits line 2 needs the retirement income; absent is 0."""
+    """Schedule of Credits line 2 needs the retirement income; absent is 0.
+
+    Retirement income reaches Ohio AGI only through the Ohio-taxed part of
+    schedule_1_income, and Table 2 starts at $501, so a return without $501 of
+    it, such as wages only, cannot have the credit and is not reported.
+    """
     inputs = {"w2_income": 40_000, **inputs}
     result = _oh(year, status, state_facts=OH(**facts) if facts else None, **inputs)
     assert (RETIREMENT in _ids(result)) == reported

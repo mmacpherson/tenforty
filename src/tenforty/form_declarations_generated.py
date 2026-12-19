@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "ce69f2245a4826e475c6f3f203ce7c44c9ccd9e799f0e4cd697147b616fde63d",
+    "manifest_sha256": "6f639cb40207dbd7d41f9a34020c825c670364eb411c76fce7907873b91ffe08",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2548,7 +2548,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Retirement income included in Ohio adjusted gross income, for the retirement income credit (Schedule of Credits line 2, Table 2): benefits, annuities or distributions from a pension, profit-sharing or retirement plan, such as a traditional IRA or 401(k), received on account of retirement; on a joint return, both spouses' together; nonnegative; 0 is allowed. Amounts deducted on the Schedule of Adjustments, such as Social Security and uniformed services retirement income, do not count. The income itself must already be in federal AGI through another input. The credit is $25 to $200 per return when MAGI less exemptions is under $100,000. Give 0 if a lump sum retirement credit was ever taken. Absent means none: a return with a filer or spouse 65 or older reports oh.schedule_of_credits.retirement_income_credit.not_claimed where the credit could lower the tax.",
+            "description": "Retirement income included in Ohio adjusted gross income, for the retirement income credit (Schedule of Credits line 2, Table 2): benefits, annuities or distributions from a pension, profit-sharing or retirement plan, such as a traditional IRA or 401(k), received on account of retirement; on a joint return, both spouses' together; nonnegative; 0 is allowed. Amounts deducted on the Schedule of Adjustments, such as Social Security and uniformed services retirement income, do not count. The income itself must already be in federal AGI through another input. The credit is $25 to $200 per return when MAGI less exemptions is under $100,000. Give 0 if a lump sum retirement credit was ever taken. The credit has no age requirement. Absent means none: a return with at least $501 of taxable_other_income reports oh.schedule_of_credits.retirement_income_credit.not_claimed where the credit could lower the tax.",
             "field": "retirement_income",
             "kind": "state",
             "node": "oh_it1040_RetirementIncome",
@@ -3216,7 +3216,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "59f1a97241c9c139542a248022ef9c8773154d1931ecbe98913ec8ace1cd0666",
+    "manifest_sha256": "0331104c186f7e25077ae8257e1b1390c98c054e64b7d275c78b33203578a25b",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -5756,7 +5756,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Retirement income included in Ohio adjusted gross income, for the retirement income credit (Schedule of Credits line 2, Table 2): benefits, annuities or distributions from a pension, profit-sharing or retirement plan, such as a traditional IRA or 401(k), received on account of retirement; on a joint return, both spouses' together; nonnegative; 0 is allowed. Amounts deducted on the Schedule of Adjustments, such as Social Security and uniformed services retirement income, do not count. The income itself must already be in federal AGI through another input. The credit is $25 to $200 per return when MAGI less exemptions is under $100,000. Give 0 if a lump sum retirement credit was ever taken. Absent means none: a return with a filer or spouse 65 or older reports oh.schedule_of_credits.retirement_income_credit.not_claimed where the credit could lower the tax.",
+            "description": "Retirement income included in Ohio adjusted gross income, for the retirement income credit (Schedule of Credits line 2, Table 2): benefits, annuities or distributions from a pension, profit-sharing or retirement plan, such as a traditional IRA or 401(k), received on account of retirement; on a joint return, both spouses' together; nonnegative; 0 is allowed. Amounts deducted on the Schedule of Adjustments, such as Social Security and uniformed services retirement income, do not count. The income itself must already be in federal AGI through another input. The credit is $25 to $200 per return when MAGI less exemptions is under $100,000. Give 0 if a lump sum retirement credit was ever taken. The credit has no age requirement. Absent means none: a return with at least $501 of taxable_other_income reports oh.schedule_of_credits.retirement_income_credit.not_claimed where the credit could lower the tax.",
             "field": "retirement_income",
             "kind": "state",
             "node": "oh_it1040_RetirementIncome",

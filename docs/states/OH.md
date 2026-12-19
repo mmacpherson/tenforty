@@ -80,10 +80,20 @@ Each appears in `result.assumptions` only where it can change the result.
   $66,819 joint for 2024; $61,555 and $68,675 for 2025) and Ohio tax remains
   after the joint filing credit.
 - `oh.schedule_of_credits.retirement_income_credit.not_claimed`: no
-  `retirement_income` was given, the filer (or, on a joint return, either
-  spouse) is 65 or older, MAGI less exemptions is under $100,000 and tax
-  remains before the joint filing credit, so a retirement income credit of up
-  to $200 may be missed.
+  `retirement_income` was given, `taxable_other_income` is at least $501,
+  MAGI less exemptions is under $100,000 and tax remains before the joint
+  filing credit, so a retirement income credit of $25 to $200 per return may
+  be missed. The credit is for income from a pension, profit-sharing or
+  retirement plan (such as a traditional IRA or 401(k)) received on account
+  of retirement and included in Ohio AGI, with no age requirement (IT 1040
+  booklet, Schedule of Credits line 2, p. 28 for 2025; Table 2 starts at
+  $501). No input carries such income except the Ohio-taxed part of
+  `schedule_1_income`, so a return without $501 of it, such as wages only,
+  cannot have the credit and is not reported. That part may instead be
+  unemployment compensation, gambling winnings or other income that earns no
+  credit, so the record says the credit applies only to retirement income;
+  pass `state_facts.OH(retirement_income=...)` with that amount, or 0, to
+  settle it (review decisions, 2026-12-18 and the maintainer, 2026-12-19).
 
 On `backend="ots"` (2024 and 2025 when asked for, and earlier years by
 default) Ohio reports what OTS leaves out, each where the inputs show it can
@@ -203,9 +213,13 @@ dividends). Tax-exempt interest on OTS is reported as
    Schedule of Credits line 13), as for Virginia. Derivatives and solves of
    Ohio tax refuse an undetermined credit: pass `eitc_eligible`.
 9. **The retirement income credit is an optional fact, reported when absent
-   on a return with someone 65 or older** (review decision, 2026-12-18;
-   Schedule of Credits line 2). No input carries pension income, and age is
-   the best signal the inputs have.
+   on a return with at least $501 of `taxable_other_income`, at any age**
+   (review decision, 2026-12-18; age condition dropped by the maintainer,
+   2026-12-19; Schedule of Credits line 2). The credit has no age
+   requirement; `taxable_other_income` is the only input that can carry
+   retirement income into Ohio AGI. The senior citizen credit (line 4) and
+   the lump sum distribution credit (line 5) do require 65 or older; the
+   lump sum retirement credit (line 3) does not, and is a raw input only.
 10. **City and school district tax are documented, not reported** (review
     decision, 2026-12-18). They are separate returns and do not change
     `state_total_tax`, so an assumption record would say nothing about the

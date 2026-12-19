@@ -19,6 +19,16 @@
             "form": "us_1040",
             "line": "L6b",
             "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "L2b",
+            "year": 2025
+        },
+        {
+            "form": "us_1040",
+            "line": "L3b",
+            "year": 2025
         }
     ],
     "inputs": [
@@ -37384,15 +37394,23 @@
         },
         "4516": {
             "id": 4516,
-            "name": "L58_nyc_total_taxes",
             "op": {
-                "left": 4404,
-                "right": 4515,
-                "type": "add"
+                "form": "us_1040",
+                "line": "L2b",
+                "type": "import",
+                "year": 2025
             }
         },
         "4517": {
             "id": 4517,
+            "op": {
+                "left": 4515,
+                "right": 4516,
+                "type": "max"
+            }
+        },
+        "4518": {
+            "id": 4518,
             "op": {
                 "type": "literal",
                 "value": {
@@ -37401,13 +37419,13 @@
                 }
             }
         },
-        "4518": {
-            "id": 4518,
-            "name": "L62_total_tax",
+        "4519": {
+            "id": 4519,
             "op": {
-                "left": 4409,
-                "right": 4517,
-                "type": "add"
+                "form": "us_1040",
+                "line": "L3b",
+                "type": "import",
+                "year": 2025
             }
         },
         "452": {
@@ -37420,12 +37438,115 @@
                 }
             }
         },
+        "4520": {
+            "id": 4520,
+            "op": {
+                "left": 4518,
+                "right": 4519,
+                "type": "max"
+            }
+        },
+        "4521": {
+            "id": 4521,
+            "op": {
+                "left": 4517,
+                "right": 4520,
+                "type": "add"
+            }
+        },
+        "4522": {
+            "id": 4522,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "4523": {
+            "id": 4523,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "4524": {
+            "id": 4524,
+            "op": {
+                "cond": 4390,
+                "otherwise": 4523,
+                "then": 4522,
+                "type": "if_positive"
+            }
+        },
+        "4525": {
+            "id": 4525,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "4526": {
+            "id": 4526,
+            "name": "ReportUsObligationIncome",
+            "op": {
+                "cond": 4521,
+                "otherwise": 4525,
+                "then": 4524,
+                "type": "if_positive"
+            }
+        },
+        "4527": {
+            "id": 4527,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "4528": {
+            "id": 4528,
+            "name": "L58_nyc_total_taxes",
+            "op": {
+                "left": 4404,
+                "right": 4527,
+                "type": "add"
+            }
+        },
+        "4529": {
+            "id": 4529,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
         "453": {
             "id": 453,
             "op": {
                 "left": 94,
                 "right": 452,
                 "type": "sub"
+            }
+        },
+        "4530": {
+            "id": 4530,
+            "name": "L62_total_tax",
+            "op": {
+                "left": 4409,
+                "right": 4529,
+                "type": "add"
             }
         },
         "454": {
@@ -43144,8 +43265,8 @@
         4381,
         4390,
         4392,
-        4516,
-        4518,
+        4528,
+        4530,
         4422,
         4431,
         4432,

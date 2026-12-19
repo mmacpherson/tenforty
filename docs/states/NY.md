@@ -43,6 +43,14 @@ Each is a field of `state_facts.NY(...)`.
 - `state.tax_exempt_interest.not_added`, on an OTS New York return with
   nonzero `tax_exempt_interest`: OTS adds none of it on line 20. Graph adds
   the `taxable_exempt_interest` part and does not report this.
+- `ny.it201.line_28.us_obligation_interest_taxed`, on a graph return with
+  positive `taxable_interest` or `ordinary_dividends` and positive line 46
+  tax: line 28 subtracts interest on U.S. government bonds and other U.S.
+  obligations, and the qualifying part of dividends from a fund that invests
+  in them and meets the 50% asset requirement each quarter (IT-201
+  instructions, Line 28, p. 9 for 2025). No input separates that income, so
+  none is subtracted and tax is too high by up to 10.9% of it
+  (tenforty-s48h.91). OTS does not report it.
 - `ny.household_credit.separate_spouse_not_supplied`, on a married filing
   separately return without the spouse facts: no household credit is
   claimed. The credit applies only when the spouses' combined federal AGI is
@@ -96,7 +104,8 @@ Each is a field of `state_facts.NY(...)`.
   they are taxed, though New York exempts them.
 - **U.S. Treasury interest** (line 28). `taxable_interest` is taxed whole;
   New York exempts interest on U.S. obligations, so tax is too high by the
-  marginal rate (4% to 10.9%) on it. tenforty-s48h.91.
+  marginal rate (4% to 10.9%) on it; reported on graph as
+  `ny.it201.line_28.us_obligation_interest_taxed`. tenforty-s48h.91.
 - **Capital loss carryovers.** There is no carryover input, federal or New
   York, so a return with one overstates both.
 - **Credit for tax paid to other states** (line 41) is 0. A commuter who works
