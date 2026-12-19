@@ -1036,6 +1036,27 @@ def _ordinary_taxable_income(taxable_income: float, case: dict) -> float:
     return max(0.0, taxable_income - case.get("qual_div", 0.0) - net_capital_gain)
 
 
+def _worksheet_table_allowance(taxable_income: float, case: dict | None) -> float:
+    """Table band for a worksheet whose ordinary line is table-priced above $100,000.
+
+    The Qualified Dividends and Capital Gain Tax Worksheet looks line 5, the ordinary
+    part, up in the Tax Table whenever it is under $100,000, whatever taxable income
+    is (2025 Form 1040 Instructions, Tax Computation Worksheet note and Tax Table
+    p.68: rows $50 wide from $3,000 to $100,000, 22% at most). The Schedule D Tax
+    Worksheet does the same for its ordinary part. Line 24 prices taxable income
+    itself, table-priced only when line 5 is too, and line 25 takes the smaller of
+    the two sums, so the result moves by at most one lookup's band.
+    """
+    if (
+        case is not None
+        and case.get("year") in GRAPH_TAX_TABLE_YEARS
+        and case.get("status") is not None
+        and _ordinary_taxable_income(taxable_income, case) < TAX_TABLE_CEILING
+    ):
+        return GRAPH_TAX_TABLE_DELTA
+    return 0.0
+
+
 def tolerance(
     backend: str, quantity: str, taxable_income: float, case: dict | None = None
 ) -> float:
@@ -1060,8 +1081,11 @@ def tolerance(
             if case is not None
             else 0.0
         )
-        if gains >= GAINS_WORKSHEET_MIN:
-            return GAINS_WORKSHEET_TOL
+        worksheet = GAINS_WORKSHEET_TOL if gains >= GAINS_WORKSHEET_MIN else 0.0
+        return max(
+            worksheet,
+            COMPONENT_TOL + _worksheet_table_allowance(taxable_income, case),
+        )
     return COMPONENT_TOL
 
 
