@@ -208,6 +208,20 @@ OTS_STATE_INPUT_GAPS: tuple[StateInputGap, ...] = (
         remedy=_NC_CHILDREN_REMEDY,
     ),
     *_gaps(
+        "OR_40",
+        (2025,),
+        "tenforty-s48h.119",
+        {
+            "qualified_tips": "Schedule OR-ASC subtraction code 390, the "
+            "federal tips deduction, in OR-40 line 13",
+            "qualified_overtime": "Schedule OR-ASC subtraction code 391, the "
+            "federal overtime deduction, in OR-40 line 13",
+            "vehicle_loan_interest": "Schedule OR-ASC subtraction code 392, the "
+            "federal car loan interest deduction, in OR-40 line 13",
+        },
+        remedy=" backend='auto' or 'graph' computes it.",
+    ),
+    *_gaps(
         "AZ_140",
         range(2024, 2026),
         "tenforty-s48h.51",

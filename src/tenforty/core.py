@@ -1423,6 +1423,7 @@ def recorded_assumptions(
     if oh_business is not None:
         records.append(oh_business)
     records.extend(_facts.oh_ots_assumptions(row, inputs))
+    records.extend(_facts.or_ots_assumptions(row, inputs))
     exempt_interest = _facts.state_tax_exempt_interest_assumption(
         row, state_facts, inputs
     )
