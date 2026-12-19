@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "e078af9475403ddc0c27dace9d77a7b4814e5b9087827717ecd9184a501b03f3",
+    "manifest_sha256": "2ff356a88a8a45ebcf408835c500f05cda533cea2bfc2e99a4e897978e136344",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -187,6 +187,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their AZ return, False if the spouse takes the AZ standard deduction. Arizona Form 140 instructions, page 5, Box 6 (2024 and 2025): \"Both you and your spouse must either itemize or not itemize. If one of you itemizes, you both must itemize. If one of you takes a standard deduction, you both must take a standard deduction.\" True makes this return itemize: the deduction is state_facts.AZ.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports az.itemized_deductions.separate_spouse_consistent. This is the spouse's AZ election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "az_140_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]
@@ -438,6 +457,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their CA return, False if the spouse takes the CA standard deduction. California Form 540 booklet, line 18 (2024 and 2025): \"If married/or an RDP and filing separate tax returns, you and your spouse/RDP must either both itemize your deductions (even if the itemized deductions of one spouse/RDP are less than the standard deduction) or both take the standard deduction.\" True makes this return itemize: the deduction is state_facts.CA.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports ca.itemized_deductions.separate_spouse_consistent. This is the spouse's CA election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "ca_540_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           },
           {
@@ -1810,6 +1848,25 @@ DECLARATIONS_BY_YEAR = {
             ],
             "unit": "Dollars",
             "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their MS return, False if the spouse takes the MS standard deduction. Mississippi Form 80-100 instructions, Deductions (2024 and 2025): \"In the case of married individuals filing separate returns, if one spouse itemizes then the other spouse must also itemize. You cannot take the standard deduction if your spouse takes itemized deductions.\" True makes this return itemize: the deduction is state_facts.MS.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports ms.itemized_deductions.separate_spouse_consistent. This is the spouse's MS election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "ms_80105_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
           }
         ]
       },
@@ -2387,6 +2444,25 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their NY return, False if the spouse takes the NY standard deduction. New York IT-201 instructions, line 34 (2024 and 2025): if you are married and filing separate returns, \"both of you must take the standard deduction unless both of you choose to itemize deductions on your New York returns.\" True makes this return itemize: the deduction is state_facts.NY.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports ny.itemized_deductions.separate_spouse_consistent. This is the spouse's NY election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2024/inc/it201i_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
             "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
             "field": "spouse_federal_agi",
             "kind": "state",
@@ -2764,6 +2840,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their OR return, False if the spouse takes the OR standard deduction. Oregon OR-40 instructions, Standard deduction, married filing separately (2024 and 2025): \"The standard deduction for married individuals filing separately is $0 if one spouse itemizes. This applies even if the standard deduction is more than your itemized deductions.\" True makes this return itemize: the deduction is state_facts.OR.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports or.itemized_deductions.separate_spouse_consistent. This is the spouse's OR election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "or_40_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]
@@ -3235,7 +3330,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "cd6312ad1a2284582c2660e67355399cebb630decf6139a9313f98361b9ffc87",
+    "manifest_sha256": "e6305eacfee40ad4f233701f5aa8e2a7ae98e9b550b603f3c40006b0543fc437",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3414,6 +3509,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their AZ return, False if the spouse takes the AZ standard deduction. Arizona Form 140 instructions, page 5, Box 6 (2024 and 2025): \"Both you and your spouse must either itemize or not itemize. If one of you itemizes, you both must itemize. If one of you takes a standard deduction, you both must take a standard deduction.\" True makes this return itemize: the deduction is state_facts.AZ.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports az.itemized_deductions.separate_spouse_consistent. This is the spouse's AZ election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "az_140_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2025_140i.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]
@@ -3665,6 +3779,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their CA return, False if the spouse takes the CA standard deduction. California Form 540 booklet, line 18 (2024 and 2025): \"If married/or an RDP and filing separate tax returns, you and your spouse/RDP must either both itemize your deductions (even if the itemized deductions of one spouse/RDP are less than the standard deduction) or both take the standard deduction.\" True makes this return itemize: the deduction is state_facts.CA.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports ca.itemized_deductions.separate_spouse_consistent. This is the spouse's CA election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "ca_540_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.ftb.ca.gov/forms/2025/2025-540-booklet.html",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           },
           {
@@ -5037,6 +5170,25 @@ DECLARATIONS_BY_YEAR = {
             ],
             "unit": "Dollars",
             "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their MS return, False if the spouse takes the MS standard deduction. Mississippi Form 80-100 instructions, Deductions (2024 and 2025): \"In the case of married individuals filing separate returns, if one spouse itemizes then the other spouse must also itemize. You cannot take the standard deduction if your spouse takes itemized deductions.\" True makes this return itemize: the deduction is state_facts.MS.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports ms.itemized_deductions.separate_spouse_consistent. This is the spouse's MS election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "ms_80105_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
           }
         ]
       },
@@ -5614,6 +5766,25 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their NY return, False if the spouse takes the NY standard deduction. New York IT-201 instructions, line 34 (2024 and 2025): if you are married and filing separate returns, \"both of you must take the standard deduction unless both of you choose to itemize deductions on your New York returns.\" True makes this return itemize: the deduction is state_facts.NY.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports ny.itemized_deductions.separate_spouse_consistent. This is the spouse's NY election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "ny_it201_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
+            "whole_dollars": false
+          },
+          {
             "description": "Married filing separately: the spouse's federal adjusted gross income for the household credit (IT-201 line 40, Table 3; IT-201-I note 2 allows zero or a loss). Signed. Supply it with spouse_dependents, or neither: without them no household credit is claimed.",
             "field": "spouse_federal_agi",
             "kind": "state",
@@ -5991,6 +6162,25 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Married filing separately: True if your spouse claims itemized deductions on their OR return, False if the spouse takes the OR standard deduction. Oregon OR-40 instructions, Standard deduction, married filing separately (2024 and 2025): \"The standard deduction for married individuals filing separately is $0 if one spouse itemizes. This applies even if the standard deduction is more than your itemized deductions.\" True makes this return itemize: the deduction is state_facts.OR.itemized_deductions (0 when absent), even below the standard deduction. False makes it take the standard deduction, even when the itemized amount is larger. Absent, the larger of the two is taken, assuming the spouse made the same choice, and the return reports or.itemized_deductions.separate_spouse_consistent. This is the spouse's OR election, not the federal one (standard_or_itemized).",
+            "field": "spouse_claims_itemized_deductions",
+            "kind": "state",
+            "node": "or_40_SpouseItemizes",
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Bool",
             "whole_dollars": false
           }
         ]

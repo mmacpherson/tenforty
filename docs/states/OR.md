@@ -118,6 +118,15 @@ needed, and saying that 0 is valid.
 
 ## Optional facts
 
+- `state_facts.OR(spouse_claims_itemized_deductions=...)` (married filing
+  separately only): True if your spouse itemizes on their Oregon return, False
+  if the spouse takes the standard deduction. OR-40 instructions, Table 5: married filing separately $2,745 (2024) or $2,835 (2025) "If spouse claims standard deduction", 0 "If spouse claims itemized deductions", "even if the standard deduction is more than your itemized deductions." The table states only the spouse-itemizes direction; False is read as the other: if this return itemized, the spouse's standard deduction would be 0. True makes this return
+  itemize (`itemized_deductions`, 0 when absent) even below the standard
+  deduction; False makes it take the standard deduction even when itemizing
+  would be larger. Absent, the larger is taken and
+  `or.itemized_deductions.separate_spouse_consistent` is reported. It is the
+  spouse's Oregon election, not the federal one (`standard_or_itemized`)
+  (review decision, 2026-12-19, tenforty-s48h.131).
 - `state_facts.OR(itemized_deductions=...)` on a return with
   `standard_or_itemized="Standard"`: the same Schedule OR-A amount. Oregon
   still takes the larger of it and the standard deduction; absent, Oregon
@@ -127,6 +136,16 @@ needed, and saying that 0 is valid.
 
 Each appears in `result.assumptions` only where it can change the result.
 
+- `or.itemized_deductions.separate_spouse_consistent` (graph): on a married
+  filing separately return without `spouse_claims_itemized_deductions`, the
+  larger of the prepared itemized amount and the standard deduction is taken,
+  assuming the spouse made the same choice (OR-40 instructions, Table 5). Reported on every such
+  return, even with nothing itemized, because the spouse's election binds this
+  one: if the spouse itemizes, this return must itemize even below the
+  standard deduction ($2,745 (2024) or $2,835 (2025) too much deducted at most); if the spouse takes
+  the standard deduction, so must this return. Pass
+  `state_facts.OR(spouse_claims_itemized_deductions=...)` to compute the
+  actual case; either value ends the record.
 - `or.schedule_or_asc.code_315.us_obligation_interest_taxed`, on a return with
   `taxable_interest` or `ordinary_dividends` and Oregon tax (both engines):
   Oregon subtracts interest and dividends from U.S. government bonds and notes
@@ -274,6 +293,12 @@ Sizes are rough; the marginal rate is 4.75% to 9.9%.
 7. **The OTS map passes dependents and the age boxes** (review decision,
    2026-12-18, tenforty-3nvf): our mapping layer, not OTS's tax logic; OTS
    then agrees with graph.
+8. **Married filing separately computes the spouse's election from an
+   optional fact, reported when absent** (review decision, 2026-12-19,
+   tenforty-s48h.131; OR-40 instructions, Table 5). The fact is the spouse's state election,
+   separate from the federal `standard_or_itemized`, because the state
+   chooses its deduction on its own. It is optional rather than required so
+   that no separate return that computes today starts to refuse.
 
 Evidence: [official fixtures](../validation/state-fixtures/OR-2024-2025.md),
 [source derivation and Table 4](../validation/derivations/or-2024-2025.md),

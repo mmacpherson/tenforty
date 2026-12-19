@@ -563,7 +563,8 @@ def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
     U.S. obligation income with interest or dividends (on graph, only where
     Oregon tax remains); on OTS, Schedule OR-A where the federal itemized
     amount beats the Oregon standard deduction, and Schedule 1 income; on
-    graph, the Portland-area taxes above their threshold. Graph gets the
+    graph, the Portland-area taxes above their threshold and, on Married/Sep,
+    the spouse-consistency record. Graph gets the
     Schedule OR-A fact (_auto_args), so it reports no Schedule OR-A record.
     """
     if args.get("state") != "OR":
@@ -580,6 +581,11 @@ def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
     threshold = OR_LOCAL_THRESHOLD_SINGLE.get(args["filing_status"], 200_000.0)
     if graph and result["state_taxable_income"] > threshold:
         expected.add("or.local_income_tax_not_included")
+    if graph and args["filing_status"] == "Married/Sep":
+        # OR-40 Table 5: the spouse's itemizing sets this standard deduction
+        # to 0; without the spouse fact the larger is taken and reported
+        # (tenforty-s48h.131).
+        expected.add("or.itemized_deductions.separate_spouse_consistent")
     return expected
 
 
