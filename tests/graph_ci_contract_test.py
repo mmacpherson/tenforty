@@ -96,9 +96,9 @@ def test_graph_lane_enforces_floor_and_skip_policy(
     ("origin", "reason", "flag"),
     [
         (
-            "tests/structured_graph_errors_test.py",
-            "requires a QA-only graph extension",
-            "TENFORTY_STRUCTURED_ERROR_QA",
+            "tests/ms_exact_private_evidence_test.py",
+            "private exact JSONL endpoint is not enabled",
+            "TENFORTY_RUN_EXACT_ORACLE",
         ),
     ],
 )
@@ -126,13 +126,13 @@ def test_private_qa_skip_requires_exact_origin_reason_and_disabled_flag(
 
 def test_inactive_qa_allowance_does_not_exempt_marked_graph_skip(monkeypatch):
     """A test marked requires_graph must still execute in the ordinary lane."""
-    monkeypatch.delenv("TENFORTY_STRUCTURED_ERROR_QA", raising=False)
+    monkeypatch.delenv("TENFORTY_RUN_EXACT_ORACLE", raising=False)
     monkeypatch.setattr(graph_ci, "_require_graph", True)
     monkeypatch.setattr(graph_ci, "_graph_skips", 0)
     monkeypatch.setattr(graph_ci, "_unexpected_skips", [])
     report = _skip_report(
-        "tests/structured_graph_errors_test.py::test_witness",
-        "requires a QA-only graph extension",
+        "tests/ms_exact_private_evidence_test.py::test_witness",
+        "private exact JSONL endpoint is not enabled",
     )
     report.keywords = {"requires_graph": True}
     report.when = "setup"
