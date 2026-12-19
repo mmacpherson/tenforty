@@ -3214,27 +3214,24 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "501"
                 }
             }
         },
         "338": {
             "id": 338,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 337,
+                "right": 35,
+                "type": "sub"
             }
         },
         "339": {
             "id": 339,
             "op": {
-                "cond": 9,
-                "otherwise": 338,
-                "then": 337,
-                "type": "if_positive"
+                "left": 62,
+                "right": 88,
+                "type": "sub"
             }
         },
         "34": {
@@ -3253,22 +3250,37 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "100000"
                 }
             }
         },
         "341": {
             "id": 341,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
+                "left": 339,
+                "right": 340,
+                "type": "sub"
             }
         },
         "342": {
             "id": 342,
+            "op": {
+                "arg": 341,
+                "type": "neg"
+            }
+        },
+        "343": {
+            "id": 343,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "344": {
+            "id": 344,
             "op": {
                 "type": "literal",
                 "value": {
@@ -3277,32 +3289,13 @@
                 }
             }
         },
-        "343": {
-            "id": 343,
-            "op": {
-                "cond": 10,
-                "otherwise": 342,
-                "then": 341,
-                "type": "if_positive"
-            }
-        },
-        "344": {
-            "id": 344,
-            "op": {
-                "cond": 9,
-                "otherwise": 343,
-                "then": 340,
-                "type": "if_positive"
-            }
-        },
         "345": {
             "id": 345,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
+                "cond": 208,
+                "otherwise": 344,
+                "then": 343,
+                "type": "if_positive"
             }
         },
         "346": {
@@ -3318,7 +3311,7 @@
         "347": {
             "id": 347,
             "op": {
-                "cond": 9,
+                "cond": 342,
                 "otherwise": 346,
                 "then": 345,
                 "type": "if_positive"
@@ -3330,18 +3323,17 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "0"
                 }
             }
         },
         "349": {
             "id": 349,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 338,
+                "otherwise": 347,
+                "then": 348,
+                "type": "if_positive"
             }
         },
         "35": {
@@ -3363,97 +3355,12 @@
         },
         "350": {
             "id": 350,
+            "name": "ReportRetirementIncome",
             "op": {
-                "cond": 9,
+                "cond": 335,
                 "otherwise": 349,
-                "then": 348,
+                "then": 336,
                 "type": "if_positive"
-            }
-        },
-        "351": {
-            "id": 351,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
-            }
-        },
-        "352": {
-            "id": 352,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "353": {
-            "id": 353,
-            "op": {
-                "cond": 9,
-                "otherwise": 352,
-                "then": 351,
-                "type": "if_positive"
-            }
-        },
-        "354": {
-            "id": 354,
-            "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 350,
-                    "married_joint": 344,
-                    "married_separate": 347,
-                    "qualifying_widow": 353,
-                    "single": 339
-                }
-            }
-        },
-        "355": {
-            "id": 355,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "501"
-                }
-            }
-        },
-        "356": {
-            "id": 356,
-            "op": {
-                "left": 355,
-                "right": 35,
-                "type": "sub"
-            }
-        },
-        "357": {
-            "id": 357,
-            "op": {
-                "left": 62,
-                "right": 88,
-                "type": "sub"
-            }
-        },
-        "358": {
-            "id": 358,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
-            }
-        },
-        "359": {
-            "id": 359,
-            "op": {
-                "left": 357,
-                "right": 358,
-                "type": "sub"
             }
         },
         "36": {
@@ -3466,115 +3373,12 @@
                 }
             }
         },
-        "360": {
-            "id": 360,
-            "op": {
-                "arg": 359,
-                "type": "neg"
-            }
-        },
-        "361": {
-            "id": 361,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "362": {
-            "id": 362,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "363": {
-            "id": 363,
-            "op": {
-                "cond": 208,
-                "otherwise": 362,
-                "then": 361,
-                "type": "if_positive"
-            }
-        },
-        "364": {
-            "id": 364,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "365": {
-            "id": 365,
-            "op": {
-                "cond": 360,
-                "otherwise": 364,
-                "then": 363,
-                "type": "if_positive"
-            }
-        },
-        "366": {
-            "id": 366,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "367": {
-            "id": 367,
-            "op": {
-                "cond": 356,
-                "otherwise": 365,
-                "then": 366,
-                "type": "if_positive"
-            }
-        },
-        "368": {
-            "id": 368,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "369": {
-            "id": 369,
-            "op": {
-                "cond": 354,
-                "otherwise": 368,
-                "then": 367,
-                "type": "if_positive"
-            }
-        },
         "37": {
             "id": 37,
             "op": {
                 "left": 34,
                 "right": 35,
                 "type": "sub"
-            }
-        },
-        "370": {
-            "id": 370,
-            "name": "ReportRetirementIncome",
-            "op": {
-                "cond": 335,
-                "otherwise": 369,
-                "then": 336,
-                "type": "if_positive"
             }
         },
         "38": {

@@ -3122,18 +3122,16 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "501"
                 }
             }
         },
         "329": {
             "id": 329,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "left": 328,
+                "right": 35,
+                "type": "sub"
             }
         },
         "33": {
@@ -3149,10 +3147,9 @@
         "330": {
             "id": 330,
             "op": {
-                "cond": 9,
-                "otherwise": 329,
-                "then": 328,
-                "type": "if_positive"
+                "left": 62,
+                "right": 84,
+                "type": "sub"
             }
         },
         "331": {
@@ -3161,22 +3158,37 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "100000"
                 }
             }
         },
         "332": {
             "id": 332,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
+                "left": 330,
+                "right": 331,
+                "type": "sub"
             }
         },
         "333": {
             "id": 333,
+            "op": {
+                "arg": 332,
+                "type": "neg"
+            }
+        },
+        "334": {
+            "id": 334,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "1"
+                }
+            }
+        },
+        "335": {
+            "id": 335,
             "op": {
                 "type": "literal",
                 "value": {
@@ -3185,32 +3197,13 @@
                 }
             }
         },
-        "334": {
-            "id": 334,
-            "op": {
-                "cond": 10,
-                "otherwise": 333,
-                "then": 332,
-                "type": "if_positive"
-            }
-        },
-        "335": {
-            "id": 335,
-            "op": {
-                "cond": 9,
-                "otherwise": 334,
-                "then": 331,
-                "type": "if_positive"
-            }
-        },
         "336": {
             "id": 336,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
+                "cond": 204,
+                "otherwise": 335,
+                "then": 334,
+                "type": "if_positive"
             }
         },
         "337": {
@@ -3226,7 +3219,7 @@
         "338": {
             "id": 338,
             "op": {
-                "cond": 9,
+                "cond": 333,
                 "otherwise": 337,
                 "then": 336,
                 "type": "if_positive"
@@ -3238,7 +3231,7 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "50"
+                    "n": "0"
                 }
             }
         },
@@ -3255,98 +3248,20 @@
         "340": {
             "id": 340,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "341": {
-            "id": 341,
-            "op": {
-                "cond": 9,
-                "otherwise": 340,
+                "cond": 329,
+                "otherwise": 338,
                 "then": 339,
                 "type": "if_positive"
             }
         },
-        "342": {
-            "id": 342,
+        "341": {
+            "id": 341,
+            "name": "ReportRetirementIncome",
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "50"
-                }
-            }
-        },
-        "343": {
-            "id": 343,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "344": {
-            "id": 344,
-            "op": {
-                "cond": 9,
-                "otherwise": 343,
-                "then": 342,
+                "cond": 326,
+                "otherwise": 340,
+                "then": 327,
                 "type": "if_positive"
-            }
-        },
-        "345": {
-            "id": 345,
-            "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 341,
-                    "married_joint": 335,
-                    "married_separate": 338,
-                    "qualifying_widow": 344,
-                    "single": 330
-                }
-            }
-        },
-        "346": {
-            "id": 346,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "501"
-                }
-            }
-        },
-        "347": {
-            "id": 347,
-            "op": {
-                "left": 346,
-                "right": 35,
-                "type": "sub"
-            }
-        },
-        "348": {
-            "id": 348,
-            "op": {
-                "left": 62,
-                "right": 84,
-                "type": "sub"
-            }
-        },
-        "349": {
-            "id": 349,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "100000"
-                }
             }
         },
         "35": {
@@ -3366,98 +3281,6 @@
                 "type": "tax_table_quantize"
             }
         },
-        "350": {
-            "id": 350,
-            "op": {
-                "left": 348,
-                "right": 349,
-                "type": "sub"
-            }
-        },
-        "351": {
-            "id": 351,
-            "op": {
-                "arg": 350,
-                "type": "neg"
-            }
-        },
-        "352": {
-            "id": 352,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "1"
-                }
-            }
-        },
-        "353": {
-            "id": 353,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "354": {
-            "id": 354,
-            "op": {
-                "cond": 204,
-                "otherwise": 353,
-                "then": 352,
-                "type": "if_positive"
-            }
-        },
-        "355": {
-            "id": 355,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "356": {
-            "id": 356,
-            "op": {
-                "cond": 351,
-                "otherwise": 355,
-                "then": 354,
-                "type": "if_positive"
-            }
-        },
-        "357": {
-            "id": 357,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "358": {
-            "id": 358,
-            "op": {
-                "cond": 347,
-                "otherwise": 356,
-                "then": 357,
-                "type": "if_positive"
-            }
-        },
-        "359": {
-            "id": 359,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
         "36": {
             "id": 36,
             "op": {
@@ -3466,25 +3289,6 @@
                     "d": "1",
                     "n": "0"
                 }
-            }
-        },
-        "360": {
-            "id": 360,
-            "op": {
-                "cond": 345,
-                "otherwise": 359,
-                "then": 358,
-                "type": "if_positive"
-            }
-        },
-        "361": {
-            "id": 361,
-            "name": "ReportRetirementIncome",
-            "op": {
-                "cond": 326,
-                "otherwise": 360,
-                "then": 327,
-                "type": "if_positive"
             }
         },
         "37": {

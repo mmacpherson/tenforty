@@ -318,7 +318,11 @@ def test_derivatives_refuse_an_undetermined_federal_credit(year):
             {"retirement_income": 0, **PENSION_FACT},
             False,
         ),
-        ("Single", PENSION, PENSION_FACT, False),
+        # No age test: IT 1040 booklet, Schedule of Credits line 2 (2024 and
+        # 2025 p. 28) lists MAGI, retirement-plan income received on account
+        # of retirement and in Ohio AGI, and no prior lump sum retirement
+        # credit; only lines 4 and 5 require 65 or older.
+        ("Single", PENSION, PENSION_FACT, True),
         (
             "Single",
             {"filer_65_or_older": True, "w2_income": 150_000, **PENSION},
