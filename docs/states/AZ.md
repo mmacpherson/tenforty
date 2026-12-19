@@ -78,6 +78,12 @@ Each appears in `result.assumptions` only where it can change the result.
   actual case; either value ends the record.
 - `state.tax_exempt_interest.not_added` (OTS only): OTS does not add
   `tax_exempt_interest` to Arizona income. Graph requires the fact instead.
+- `az.ots.form_140.line_43.separate_spouse_not_known` (OTS only, every married-filing-separately return): line 43 is the Arizona standard deduction (tenforty sends `L43_Deductions: Standard`),
+  with no input for the spouse's choice. The form (Form 140 instructions p. 5, Box 6) makes separate
+  filers both itemize or both take the standard deduction, so where the
+  spouse chose differently OTS's deduction is wrong, by up to the standard
+  deduction. OTS cannot take the spouse's choice; on `backend="graph"`, pass
+  `state_facts.AZ(spouse_claims_itemized_deductions=...)` to compute it.
 
 ## Inputs refused or not read
 

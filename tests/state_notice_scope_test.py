@@ -154,3 +154,39 @@ def test_ms_head_of_family_refusal_names_both_routes():
         backend="graph",
         state_facts=state_facts.MS(head_of_family_eligible=False),
     )
+
+
+OTS_SEPARATE = {
+    "CA": "ca.ots.form_540.line_18.separate_spouse_not_known",
+    "AZ": "az.ots.form_140.line_43.separate_spouse_not_known",
+    "NY": "ny.ots.it201.line_34.separate_spouse_not_known",
+}
+# Years OTS covers for each state (AZ_140 only from 2024 in tenforty's map).
+OTS_YEARS = {"CA": (2018, 2023, 2025), "AZ": (2024, 2025), "NY": (2018, 2023, 2025)}
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(
+    ("state", "year"),
+    [(state, year) for state, years in OTS_YEARS.items() for year in years],
+)
+def test_ots_separate_return_says_the_spouse_choice_is_unknown(state, year):
+    """CA line 18, AZ Box 6 and NY line 34 bind separate filers together.
+
+    OTS has no input for the spouse's choice (CA_540 and NY_IT201 take the
+    larger; AZ_140 is sent L43_Deductions: Standard), so every OTS Married/Sep
+    return reports it, and no other status does.
+    """
+
+    def ids(status):
+        result = evaluate_return(
+            year=year,
+            state=state,
+            filing_status=status,
+            w2_income=60_000,
+            backend="ots",
+        )
+        return {record.id for record in result.assumptions}
+
+    assert OTS_SEPARATE[state] in ids("Married/Sep")
+    assert OTS_SEPARATE[state] not in ids("Single")

@@ -66,6 +66,12 @@ Each is a field of `state_facts.NY(...)`.
   separately return without the spouse facts: no household credit is
   claimed. The credit applies only when the spouses' combined federal AGI is
   $32,000 or less.
+- `ny.ots.it201.line_34.separate_spouse_not_known` (OTS only, every married-filing-separately return): line 34 takes the larger of the IT-196 itemized deduction and the standard deduction (`NY_IT201`, every release),
+  with no input for the spouse's choice. The form (IT-201 instructions, line 34) makes separate
+  filers both itemize or both take the standard deduction, so where the
+  spouse chose differently OTS's deduction is wrong, by up to the standard
+  deduction. OTS cannot take the spouse's choice; on `backend="graph"`, pass
+  `state_facts.NY(spouse_claims_itemized_deductions=...)` to compute it.
 
 ## Inputs refused
 
