@@ -1663,6 +1663,120 @@ def oh_ots_assumptions(
     )
 
 
+OR_US_INTEREST_ID = "or.schedule_or_asc.code_315.us_obligation_interest_taxed"
+OR_LOCAL_TAX_ID = "or.local_income_tax_not_included"
+OR_ITEMIZED_ID = "or.schedule_or_a.itemized_deductions_not_supplied"
+OR_OTS_OTHER_INCOME_ID = "or.ots.schedule_1_income.taxed"
+OR_OTS_ITEMIZED_ID = "or.ots.schedule_or_a.itemized_deductions_not_used"
+_OR_OTS_REMEDY = " backend='auto' or 'graph' computes it for 2024 and 2025."
+_OR_OTS_GAPS: tuple[tuple[str, str], ...] = (
+    (
+        OR_OTS_OTHER_INCOME_ID,
+        (
+            "OTS keeps all of schedule_1_income in Oregon income. Oregon "
+            "subtracts Social Security (OR-40 line 11), an Oregon income tax "
+            "refund (line 12) and railroad retirement benefits (Schedule "
+            "OR-ASC), so Oregon tax is overstated by the marginal rate (4.75% "
+            "to 9.9%) on any such amount."
+        ),
+    ),
+    (
+        OR_OTS_ITEMIZED_ID,
+        (
+            "OTS takes the Oregon standard deduction (OR-40 line 17), smaller "
+            "than the federal itemized amount: the map passes no Schedule OR-A "
+            "amount. Oregon takes the larger of its "
+            "itemized deductions (federal itemized deductions without Oregon "
+            "income tax) and a small standard deduction ($2,745 single for "
+            "2024, $2,835 for 2025), so Oregon tax is overstated by the "
+            "marginal rate on the difference."
+        ),
+    ),
+    (
+        OR_US_INTEREST_ID,
+        (
+            "Oregon subtracts interest and dividends from U.S. government "
+            "bonds and notes included in federal income (Schedule OR-ASC "
+            "code 315). No input separates it from taxable_interest or "
+            "ordinary_dividends, so none was subtracted: Oregon tax is too high "
+            "by the marginal rate (4.75% to 9.9%) on any such income "
+            "(tenforty-s48h.91)."
+        ),
+    ),
+)
+
+
+# OR-40 Table 5 and the line 17 boxes for age 65 (2024 and 2025 instructions).
+_OR_STANDARD_DEDUCTION = {
+    2024: {
+        "Single": 2_745,
+        "Married/Joint": 5_495,
+        "Married/Sep": 2_745,
+        "Head_of_House": 4_420,
+        "Widow(er)": 5_495,
+    },
+    2025: {
+        "Single": 2_835,
+        "Married/Joint": 5_670,
+        "Married/Sep": 2_835,
+        "Head_of_House": 4_560,
+        "Widow(er)": 5_670,
+    },
+}
+
+
+def _or_standard_deduction(row: FactRow, inputs: Mapping[str, object]) -> int:
+    """Return OR-40 line 17 for the return: Table 5 plus the age-65 boxes."""
+    per_box = 1_200 if row.status in ("Single", "Head_of_House") else 1_000
+    spouse_box = row.status in ("Married/Joint", "Married/Sep") and bool(
+        inputs.get("spouse_65_or_older")
+    )
+    boxes = int(bool(inputs.get("filer_65_or_older"))) + int(spouse_box)
+    base = _OR_STANDARD_DEDUCTION.get(row.year, _OR_STANDARD_DEDUCTION[2025])
+    return base.get(row.status, 0) + per_box * boxes
+
+
+def or_ots_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the Oregon rules an OTS return leaves out, where they apply.
+
+    OTS reaches Oregon only with backend='ots'; its map passes none of these
+    lines. Each is reported where the inputs show the return could have it.
+    """
+    if not (row.engine == "ots" and row.state == "OR"):
+        return ()
+    federal_itemized = inputs.get("federal_itemized")
+    itemized_total = max(
+        _whole_dollars(inputs.get("itemized_deductions")),
+        _whole_dollars(inputs.get("state_and_local_taxes")),
+        _whole_dollars(
+            federal_itemized.get("regular_tax")
+            if isinstance(federal_itemized, Mapping)
+            else None
+        ),
+    )
+    itemizing = itemized_total > _or_standard_deduction(row, inputs)
+    applies = {
+        OR_OTS_OTHER_INCOME_ID: bool(inputs.get("schedule_1_income")),
+        OR_OTS_ITEMIZED_ID: itemizing,
+        OR_US_INTEREST_ID: bool(
+            inputs.get("taxable_interest") or inputs.get("ordinary_dividends")
+        ),
+    }
+    return tuple(
+        Assumption(
+            id=ident,
+            state="OR",
+            input_path=None,
+            value=None,
+            text=text if ident == OR_US_INTEREST_ID else text + _OR_OTS_REMEDY,
+        )
+        for ident, text in _OR_OTS_GAPS
+        if applies[ident]
+    )
+
+
 TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
@@ -1677,6 +1791,7 @@ TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
     "OH": "taxable_exempt_interest",
+    "OR": "taxable_exempt_interest",
     "PA": "taxable_exempt_interest",
     "VA": "taxable_exempt_interest",
 }
@@ -2073,6 +2188,51 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "city return and is not computed; reported on every graph MI return, "
         "as New York reports its city tax, until a residence fact and the city "
         "computation exist.",
+    ),
+    DefaultDecision(
+        OR_US_INTEREST_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: no input separates income from U.S. "
+        "obligations inside taxable_interest or ordinary_dividends (Schedule "
+        "OR-ASC code 315), so it is taxed and reported on 2024-2025 OR returns "
+        "with interest or dividends and Oregon tax (tenforty-s48h.91).",
+    ),
+    DefaultDecision(
+        OR_LOCAL_TAX_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: the Metro Supportive Housing Services and "
+        "Multnomah County Preschool for All income taxes are separate returns "
+        "and are not computed; reported on graph OR returns whose Oregon "
+        "taxable income passes their $125,000 or $200,000 threshold, the only "
+        "returns that can owe them.",
+    ),
+    DefaultDecision(
+        OR_ITEMIZED_ID,
+        "transition",
+        "state_facts.OR.itemized_deductions",
+        "The maintainer, 2026-12-18: state_facts.OR.itemized_deductions is "
+        "required with federal itemized expenses unless standard_or_itemized "
+        "is 'Standard'. On such a forced-standard return without the fact, "
+        "Oregon takes its standard deduction, reported where the federal "
+        "itemized total exceeds it.",
+    ),
+    DefaultDecision(
+        OR_OTS_OTHER_INCOME_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: OTS Oregon taxes all of "
+        "schedule_1_income and accepts no state facts; reported on OTS OR "
+        "returns with schedule_1_income. Graph requires taxable_other_income.",
+    ),
+    DefaultDecision(
+        OR_OTS_ITEMIZED_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: the OTS Oregon map passes no Schedule "
+        "OR-A amount; reported on OTS OR returns whose federal itemized amount "
+        "exceeds the Oregon standard deduction.",
     ),
     DefaultDecision(
         ME_DEPENDENT_CREDIT_ID,

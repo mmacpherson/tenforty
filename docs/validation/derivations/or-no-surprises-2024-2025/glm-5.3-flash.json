@@ -1,0 +1,433 @@
+{
+  "state": "OR",
+  "cases": [
+    {
+      "id": "A",
+      "year": 2024,
+      "lines": {
+        "line_7": 70000,
+        "line_8": 0,
+        "line_10": 6000,
+        "line_11": 6000,
+        "line_12": 4000,
+        "line_13": 0,
+        "line_15": 60000,
+        "line_16": 0,
+        "line_17": 2745,
+        "line_18": 2745,
+        "line_19": 57255,
+        "line_20": 4708,
+        "line_25": 249,
+        "line_31": 4459
+      },
+      "arithmetic": [
+        "Line 9 = 7 + 8 = 70000 + 0 = 70000.",
+        "Line 10 = min(federal tax worksheet result, Table 4 single max). Worksheet (Inst-24 pp.14-15): line 1 = 6000 (Form 1040 line 22); line 2 = 0; line 3 = 6000; line 4 = 0; line 5 = 6000; lines 6-8 = 0; line 9 = 6000; line 10 = 8250 (Table 4 single, AGI 70000 < 125000); line 11 = min(6000, 8250) = 6000.",
+        "Line 14 = 10 + 11 + 12 + 13 = 6000 + 4000 + 0 = 10000.",
+        "Line 15 = 70000 - 10000 = 60000.",
+        "Line 16 = 0 (not itemizing), line 17 = 2745 (Table 5 single), line 18 = 2745.",
+        "Line 19 = 60000 - 2745 = 57255.",
+        "Line 20: TI >= 50000 -> 2024 Chart S: tax = 4073 + 8.75% x (57255 - 50000) = 4073 + 634.8125 = 4707.81 -> rounded per instructions (no cents) = 4708.",
+        "Line 25: exemption credit worksheet: 1 regular exemption x $249 = 249.",
+        "Line 31 = line 29 - 30; line 24 = 4708, line 28 = 249, line 29 = 4459, line 30 = 0 -> 4459."
+      ],
+      "citations": [
+        "Form-24 (2024 Form OR-40), p.2: lines 7-19, 20, 25, 31 line captions.",
+        "Inst-24, p.14: line 7 instruction ('Enter your federal AGI from Form 1040, 1040-SR or 1040-NR, line 11'); line 10 subtraction text ('limited to $8,250 ... further limited by your AGI (see Table 4)').",
+        "Inst-24, pp.14-15: Federal tax liability subtraction worksheet worksheet and instructions, quoted in notes.md.",
+        "Inst-24, p.15: Table 4 single row 'At least 0 / But less than $125,000 -> $8,250'.",
+        "Inst-24, p.15: line 11 ('Enter the amount from federal Form 1040 or 1040-SR, line 6b') and line 12 ('Oregon state income tax refund from federal Schedule 1, line 1').",
+        "Inst-24, p.15: total subtractions from Schedule OR-ASC line B7 -> line 13.",
+        "Inst-24, p.16: Table 5 Single $2,745; standard deduction vs itemized 'whichever is larger, but not both'.",
+        "Inst-24, p.16-17: tax tables/rate charts instruction; Inst-24 p.26-27: 2024 Tax Tables; Inst-24, p.28: Chart S '$4,073 plus 8.75% of excess over $50,000'.",
+        "Inst-24, p.18: Exemption credit worksheet; Form-24 line 25: '$249'.",
+        "OR-17-24, p.52: 'Oregon doesn't tax Social Security benefits' (line 11 subtraction).",
+        "Inst-24, p.14: rounding instruction: 'Don't enter cents. You must round off cents to the nearest dollar. For example, $99.49 becomes $99, and $99.50 becomes $100.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "B",
+      "year": 2025,
+      "lines": {
+        "line_7": 70000,
+        "line_8": 0,
+        "line_10": 6000,
+        "line_11": 6000,
+        "line_12": 4000,
+        "line_13": 0,
+        "line_15": 60000,
+        "line_16": 0,
+        "line_17": 2835,
+        "line_18": 2835,
+        "line_19": 57165,
+        "line_20": 4692,
+        "line_25": 256,
+        "line_31": 4436
+      },
+      "arithmetic": [
+        "Line 9 = 7 + 8 = 70000 + 0 = 70000.",
+        "Line 10: 2025 worksheet (Inst-25 pp.14-15): line 1 = 6000; line 2 = 0; line 3 = 6000; line 4 = 0; line 5 = 6000; lines 6-8 = 0; line 10 = 6000; line 11 = 8500 (Table 4 single, AGI 70000 < 125000); line 12 = min(6000, 8500) = 6000.",
+        "Line 14 = 6000 + 4000 = 10000; line 15 = 70000 - 10000 = 60000.",
+        "Line 16 = 0; line 17 = 2835 (Table 5 single 2025); line 18 = 2835; line 19 = 60000 - 2835 = 57165.",
+        "Line 20: 2025 Chart S: 4065 + 8.75% x (57165 - 50000) = 4065 + 626.9375 = 4691.9375 -> 4692.",
+        "Line 25: 1 x $256 = 256.",
+        "Line 31 = 4692 - 256 = 4436."
+      ],
+      "citations": [
+        "Form-25 (2025 Form OR-40), p.2: line structure identical to 2024; line 25 caption '$256'.",
+        "Inst-25, p.14: 2025 federal tax liability subtraction, limit '$8,500 ($4,250 if married filing separately)'.",
+        "Inst-25, pp.14-15: Federal tax liability subtraction worksheet (12-line version incl. refundable adoption credit, all zero here).",
+        "Inst-25, p.15: Table 4 single row '0 / $125,000 -> $8,500'; lines 11-13 instructions.",
+        "Inst-25, p.16: Table 5 Single $2,835.",
+        "Inst-25, p.32: 2025 Tax rate charts, Chart S 'your tax is $4,065 plus 8.75% of excess over $50,000'.",
+        "Inst-25, pp.31-32: 2025 Tax Tables (Chart-format rows not needed here).",
+        "Inst-25, p.18: Exemption credit worksheet, line 5 'Line 4 multiplied by $256.'",
+        "Inst-25, p.13: rounding instruction (same words as 2024, updated example year)."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "C",
+      "year": 2024,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 1500,
+        "line_10": 5000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 56500,
+        "line_16": 0,
+        "line_17": 2745,
+        "line_18": 2745,
+        "line_19": 53755,
+        "line_20": 4402,
+        "line_25": 249,
+        "line_31": 4153
+      },
+      "arithmetic": [
+        "Line 8: addition code 158 (Schedule OR-ASC A5) = 1500 California municipal bond interest; the 500 of Oregon municipal bond interest is NOT added (code 158 reaches only bonds 'of another state'). Line 9 = 60000 + 1500 = 61500.",
+        "Line 10: worksheet line 9 = 5000; Table 4 single AGI 60000 < 125000 max 8250; min = 5000.",
+        "Line 11 = 0, line 12 = 0, line 13 = 0; line 15 = 61500 - 5000 = 56500.",
+        "Line 17 = 2745; line 18 = 2745; line 19 = 56500 - 2745 = 53755.",
+        "Line 20 = 4073 + 8.75% x 3755 = 4073 + 328.5625 = 4401.5625 -> 4402.",
+        "Line 25 = 1 x 249 = 249; line 31 = 4402 - 249 = 4153."
+      ],
+      "citations": [
+        "OR-17-24, p.63: 'Interest and dividends on government bonds of other states [ORS 316.680 (2)(a)] [Addition code 158]': 'Full-year residents. Oregon taxes interest and dividends on bonds and notes of another state or political subdivision of another state that you didn't include on your federal return. This income is an addition using Schedule OR-ASC.'",
+        "Inst-24, p.14-15: worksheet and Table 4 single row '$8,250' (AGI < $125,000).",
+        "Inst-24, p.16: Table 5 Single $2,745.",
+        "Inst-24, p.28: Chart S '$4,073 plus 8.75% of excess over $50,000'.",
+        "Inst-24, p.18: Exemption credit worksheet, $249 per exemption.",
+        "Inst-24, p.14: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "D",
+      "year": 2025,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 1500,
+        "line_10": 5000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 66500,
+        "line_16": 0,
+        "line_17": 2835,
+        "line_18": 2835,
+        "line_19": 63665,
+        "line_20": 5261,
+        "line_25": 256,
+        "line_31": 5005
+      },
+      "arithmetic": [
+        "Line 8 = 1500 (addition code 158, California municipal bond interest; Oregon bonds not added). Line 9 = 61500.",
+        "Line 10: worksheet line 10 = 5000; Table 4 single AGI 60000 < 125000 max 8500; min = 5000.",
+        "Line 15 = 61500 - 5000 = 66500; line 17 = 2835; line 18 = 2835; line 19 = 66500 - 2835 = 63665.",
+        "Line 20 = 4065 + 8.75% x 13665 = 4065 + 1195.6875 = 5260.6875 -> 5261.",
+        "Line 25 = 1 x 256 = 256; line 31 = 5261 - 256 = 5005."
+      ],
+      "citations": [
+        "OR-17-25, p.63: addition code 158 text (same as 2024, quoted in notes.md).",
+        "Inst-25, p.14: 2025 limit $8,500; p.15 Table 4 single row '$8,500'.",
+        "Inst-25, p.16: Table 5 Single $2,835.",
+        "Inst-25, p.32: Chart S '$4,065 plus 8.75% of excess over $50,000'.",
+        "Inst-25, p.18 / Form-25 line 25: $256 per exemption.",
+        "Inst-25, p.13: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "E",
+      "year": 2024,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 0,
+        "line_10": 3000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 57000,
+        "line_16": 0,
+        "line_17": 7495,
+        "line_18": 7495,
+        "line_19": 49505,
+        "line_20": 3734,
+        "line_25": 498,
+        "line_31": 3236
+      },
+      "arithmetic": [
+        "Line 9 = 60000 + 0 = 60000.",
+        "Line 10: worksheet line 9 = 3000; Table 4 MFJ/HOH row AGI < $250,000 max 8250; min = 3000.",
+        "Line 15 = 60000 - 3000 = 57000.",
+        "Line 17: Table 5 MFJ $5,495 plus age-65 addition 2 x $1,000 = 7495; line 16 = 0; line 18 = 7495; line 19 = 57000 - 7495 = 49505.",
+        "Line 20: TI < 50000 -> 2024 Tax Tables, Column J, row '49,500 - 49,600' -> tax 3734 (taxable income 49,505 falls in range 49,500-49,600).",
+        "Line 25: 2 regular exemptions x $249 = 498; line 31 = 3734 - 498 = 3236."
+      ],
+      "citations": [
+        "Inst-24, p.15: Table 4 'Married filing jointly; or Head of household; or Qualifying surviving spouse' row '0 / $250,000 -> $8,250'.",
+        "Inst-24, p.16: Table 5 MFJ $5,495; age-65 addition '$1,000 for all other filers' (Example: Joni and Mike, MFJ, spouse 65+ adds $1,000).",
+        "Inst-24, p.27: 2024 Tax Tables, row '49,500 - 49,600: S 4,034 / J 3,734' (page 27).",
+        "Inst-24, p.16-17: tax table instruction and Column J definition.",
+        "Inst-24, p.18 / Form-24 line 25: $249 per exemption.",
+        "Inst-24, p.14: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "F",
+      "year": 2025,
+      "lines": {
+        "line_7": 60000,
+        "line_8": 0,
+        "line_10": 3000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 57000,
+        "line_16": 0,
+        "line_17": 7670,
+        "line_18": 7670,
+        "line_19": 49330,
+        "line_20": 3699,
+        "line_25": 498,
+        "line_31": 3201
+      },
+      "arithmetic": [
+        "Line 9 = 60000; line 10: worksheet = 3000; Table 4 MFJ/HOH AGI < $250,000 max 8500; min = 3000; line 15 = 57000.",
+        "Line 17: Table 5 MFJ $5,670 + 2 x $1,000 = 7670; line 18 = 7670; line 19 = 57000 - 7670 = 49330.",
+        "Line 20: TI < 50000 -> 2025 Tax Tables, Column J, row '49,300 - 49,400' -> 3699 (taxable income 49,330 in range).",
+        "Line 25 = 2 x 256 = 498; line 31 = 3699 - 498 = 3201."
+      ],
+      "citations": [
+        "Inst-25, p.15: Table 4 MFJ/HOH row '0 / $250,000 -> $8,500'.",
+        "Inst-25, p.16: Table 5 MFJ $5,670; age-65 addition $1,000 per box ('turned age 65 by January 1, 2026').",
+        "Inst-25, p.32: 2025 Tax Tables, row '49,300 - 49,400: 4,008 (S) / 3,699 (J)'.",
+        "Inst-25, p.18 / Form-25 line 25: $256 per exemption.",
+        "Inst-25, p.13: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "G",
+      "year": 2025,
+      "lines": {
+        "line_7": 70000,
+        "line_8": 0,
+        "line_10": 6500,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 9000,
+        "line_15": 54500,
+        "line_16": 0,
+        "line_17": 2835,
+        "line_18": 2835,
+        "line_19": 51665,
+        "line_20": 4211,
+        "line_25": 256,
+        "line_31": 3955
+      },
+      "arithmetic": [
+        "Line 8 = 0: federal AGI already excludes the federally deducted tips/overtime/vehicle interest; Oregon makes no reverse addition.",
+        "Line 13 (Schedule OR-ASC Section B, line B7): code 390 tip income = 6000 (Schedule 1-A line 13); code 391 overtime wages = 2000 (Schedule 1-A line 21); code 392 passenger vehicle loan interest = 1000 (Schedule 1-A line 30); total = 9000.",
+        "Line 10: worksheet line 10 = 6500; Table 4 single AGI 70000 < 125000 max 8500; min = 6500.",
+        "Line 14 = 6500 + 9000 = 15500; line 15 = 70000 - 15500 = 54500.",
+        "Line 17 = 2835; line 18 = 2835; line 19 = 54500 - 2835 = 51665.",
+        "Line 20 = 4065 + 8.75% x 1665 = 4065 + 145.6875 = 4210.6875 -> 4211.",
+        "Line 25 = 1 x 256 = 256; line 31 = 4211 - 256 = 3955."
+      ],
+      "citations": [
+        "Inst-25, p.4 'New information': 'New federal deductions. You may be able to claim the same deductions for tip income, overtime wages, and passenger vehicle loan interest that you're claiming on your federal return.'",
+        "OR-17-25, pp.69-70: '[Subtraction code 390] Full-year residents. Enter the amount you're claiming on your federal return on Schedule OR-ASC, Section B. Use code 390.' (tips); '[Subtraction code 391]' (overtime, same instruction); '[Subtraction code 392]' (passenger vehicle interest, same instruction).",
+        "OR-17-25, p.133: numeric code table listing 390/391/392 (Full-year filers only).",
+        "Inst-25, p.15: Table 4 single '$8,500' (not reached).",
+        "Inst-25, p.16: Table 5 Single $2,835.",
+        "Inst-25, p.32: Chart S '$4,065 plus 8.75% of excess over $50,000'.",
+        "Inst-25, p.18 / Form-25 line 25: $256.",
+        "Inst-25, p.13: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "H",
+      "year": 2024,
+      "lines": {
+        "line_7": 90000,
+        "line_8": 0,
+        "line_10": 8250,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 81750,
+        "line_16": 14500,
+        "line_17": 0,
+        "line_18": 14500,
+        "line_19": 67250,
+        "line_20": 5582,
+        "line_25": 249,
+        "line_31": 5333
+      },
+      "arithmetic": [
+        "Line 10: worksheet line 9 = 10000; Table 4 single AGI 90000 < 125000 max 8250; min = 8250 (limited).",
+        "Line 15 = 90000 - 8250 = 81750.",
+        "Schedule OR-A: line 4 = 0 (no medical); line 5 = 0 (no other state's income tax; Oregon tax excluded); line 6 = 4000; line 9 = 4000 (under $10,000 cap); line 11 = 4000; line 12 = 9000 (mortgage interest Form 1098); line 17 = 9000; line 21 = 1500 (cash charity); line 23 = 4 + 4000 + 9000 + 1500 + 0 = 14500. Itemized 14500 > standard 2745 -> line 16 = 14500, line 17 = 0, line 18 = 14500.",
+        "Line 19 = 81750 - 14500 = 67250.",
+        "Line 20 = 4073 + 8.75% x 17250 = 4073 + 1509.375 = 5582.375 -> 5582.",
+        "Line 25 = 1 x 249 = 249; line 31 = 5582 - 249 = 5333."
+      ],
+      "citations": [
+        "Inst-24, p.15: Table 4 single '$8,250' (limit binding: 10000 > 8250).",
+        "OR-A-24, p.1: line 5 caution 'Don't include Oregon income tax, including Oregon withholding'; line 9 cap '$10,000'; line 6 real estate taxes.",
+        "OR-A-24, p.2: line 12 'Mortgage interest and points reported on federal Form 1098'; line 17; line 21 'Total gifts to charity. Add lines 18 through 20'; line 23 'Add lines 4, 11, 17, 21, and 22 ... on Form OR-40, line 16'.",
+        "Inst-24, p.16: Table 5 Single $2,745; 'whichever is larger, but not both'.",
+        "Inst-24, p.28: Chart S '$4,073 plus 8.75% of excess over $50,000'.",
+        "Inst-24, p.18 / Form-24 line 25: $249.",
+        "Inst-24, p.14: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "I",
+      "year": 2025,
+      "lines": {
+        "line_7": 90000,
+        "line_8": 0,
+        "line_10": 8500,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 81500,
+        "line_16": 14500,
+        "line_17": 0,
+        "line_18": 14500,
+        "line_19": 67000,
+        "line_20": 5553,
+        "line_25": 256,
+        "line_31": 5297
+      },
+      "arithmetic": [
+        "Line 10: worksheet = 10000; Table 4 single AGI 90000 < 125000 max 8500; min = 8500 (limited).",
+        "Line 15 = 90000 - 8500 = 81500.",
+        "Schedule OR-A: line 9 = 4000 (real estate, under $40,000 cap); line 12 = 9000; line 21 = 1500; line 23 = 14500; > standard 2835 -> line 16 = 14500, line 17 = 0, line 18 = 14500.",
+        "Line 19 = 81500 - 14500 = 67000.",
+        "Line 20 = 4065 + 8.75% x 17000 = 4065 + 1487.50 = 5552.50 -> 5553 ('0.50 becomes the next dollar' per rounding example).",
+        "Line 25 = 1 x 256 = 256; line 31 = 5553 - 256 = 5297."
+      ],
+      "citations": [
+        "Inst-25, p.15: Table 4 single '$8,500'.",
+        "OR-A-25, p.1: line 5 'Don't include Oregon income tax or Oregon withholding'; line 9 cap '$40,000 ($20,000 if married filing separately)'.",
+        "OR-A-25, p.2: line 12 mortgage interest (Form 1098); line 21; line 23 ('Enter the amount from line 23 on Form OR-40, line 16').",
+        "Inst-25, p.16: Table 5 Single $2,835.",
+        "Inst-25, p.32: Chart S '$4,065 plus 8.75% of excess over $50,000'.",
+        "Inst-25, p.18 / Form-25 line 25: $256.",
+        "Inst-25, p.13: rounding instruction ('$99.50 becomes $100')."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "J",
+      "year": 2024,
+      "lines": {
+        "line_7": 40000,
+        "line_8": 0,
+        "line_10": 1000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 39000,
+        "line_16": 0,
+        "line_17": 5620,
+        "line_18": 5620,
+        "line_19": 33380,
+        "line_20": 2317,
+        "line_25": 498,
+        "line_31": 1819
+      },
+      "arithmetic": [
+        "Line 10: worksheet = 1000; Table 4 HOH AGI < $250,000 max 8250; min = 1000.",
+        "Line 15 = 40000 - 1000 = 39000.",
+        "Line 17: Table 5 HOH $4,420 + one $1,200 age-65 box (single or HOH rate) = 5620; line 18 = 5620; line 19 = 39000 - 5620 = 33380.",
+        "Line 20: TI < 50000 -> 2024 Tax Tables, Column J, row '33,300 - 33,400' -> 2317.",
+        "Line 25: worksheet lines 1 = 2 (1 'Regular' box on 6a + 1 dependent), 2 = 0, 3 = 0, 4 = 2, 5 = 2 x $249 = 498; line 31 = 2317 - 498 = 1819."
+      ],
+      "citations": [
+        "Inst-24, p.15: Table 4 MFJ/HOH row '$8,250' (not reached).",
+        "Inst-24, p.16: Table 5 Head of household $4,420; age-65 addition '$1,200 if single or head of household filing status'.",
+        "Inst-24, p.26: 2024 Tax Tables, row '33,300 - 33,400: J 2,317'.",
+        "Inst-24, p.18: Exemption credit worksheet lines 1-5 ('Regular' boxes + dependents, times $249).",
+        "Inst-24, p.14: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "K",
+      "year": 2025,
+      "lines": {
+        "line_7": 40000,
+        "line_8": 0,
+        "line_10": 1000,
+        "line_11": 0,
+        "line_12": 0,
+        "line_13": 0,
+        "line_15": 39000,
+        "line_16": 0,
+        "line_17": 5760,
+        "line_18": 5760,
+        "line_19": 33240,
+        "line_20": 2290,
+        "line_25": 512,
+        "line_31": 1778
+      },
+      "arithmetic": [
+        "Line 10: worksheet = 1000; Table 4 HOH AGI < $250,000 max 8500; min = 1000.",
+        "Line 15 = 40000 - 1000 = 39000.",
+        "Line 17: Table 5 HOH $4,560 + 1 x $1,200 = 5760; line 18 = 5760; line 19 = 39000 - 5760 = 33240.",
+        "Line 20: TI < 50000 -> 2025 Tax Tables, Column J, row '33,200 - 33,300' -> 2290.",
+        "Line 25: worksheet = 2 x $256 = 512; line 31 = 2290 - 512 = 1778."
+      ],
+      "citations": [
+        "Inst-25, p.15: Table 4 MFJ/HOH row '$8,500' (not reached).",
+        "Inst-25, p.16: Table 5 Head of household $4,560; age-65 addition '$1,200 if single or head of household filing status' ('$turn 65 by January 1, 2026').",
+        "Inst-25, p.31: 2025 Tax Tables, row '33,200 - 33,300: 2,599 (S) / 2,290 (J)'.",
+        "Inst-25, p.18: Exemption credit worksheet, 'Line 4 multiplied by $256.'",
+        "Inst-25, p.13: rounding instruction."
+      ],
+      "alternates": [],
+      "expressible": true
+    }
+  ],
+  "uncertainties": []
+}

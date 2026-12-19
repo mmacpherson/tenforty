@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "eb6804c16804ec35c6b2260630aca935e0f53631ccea01fa7b8c979532f7e2d4",
-        "manifest_sha256": "7397634f00adee1ee97fa668523f6d834c00b6fd8b1f004a4c23f24a42a638ee"
+        "sha256": "739b544dd8ea314e9b93b25658adb78096ad97662d9fd2892e7242e1fa2389f2",
+        "manifest_sha256": "ce69f2245a4826e475c6f3f203ce7c44c9ccd9e799f0e4cd697147b616fde63d"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "47d98f53d230ae13c15efcb2fe59f09b4f7b81a16821864db5e777c50c44b370",
-        "manifest_sha256": "5b619808974b3961186ed4e5c251d792d675dcbc410ee0ec4975d32252dd39f5"
+        "sha256": "ada52078aa3f8ec59a3d56bb0f147eb67404ee7c202507605a9b0c1918777607",
+        "manifest_sha256": "59f1a97241c9c139542a248022ef9c8773154d1931ecbe98913ec8ace1cd0666"
       }
     }
   },
@@ -2612,7 +2612,48 @@
         "2024": {},
         "2025": {}
       },
-      "required_facts": {},
+      "required_facts": {
+        "2024": [
+          {
+            "field": "state_facts.OR.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OR.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.OR.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ],
+        "2025": [
+          {
+            "field": "state_facts.OR.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.OR.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.OR.itemized_deductions",
+            "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+            "unless_standard": true,
+            "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true

@@ -14,6 +14,34 @@
   and `spouse_adjusted_gross_income`). The text for a single missing fact is
   unchanged in every state.
 
+### Changed (Oregon no-surprises pass)
+
+- Oregon 2024–2025 graph returns now require
+  `state_facts.OR(taxable_other_income=...)` when `schedule_1_income` is
+  nonzero (Oregon subtracts Social Security, an Oregon refund and railroad
+  benefits; OR-40 lines 11-13) and `state_facts.OR(taxable_exempt_interest=...)`
+  when `tax_exempt_interest` is nonzero (other states' bond interest,
+  Schedule OR-ASC code 158). Both returns used to compute silently.
+- `filer_65_or_older` and `spouse_65_or_older` now add the OR-40 line 17
+  amounts ($1,200 single or head of household, $1,000 otherwise, per box);
+  they were ignored. 2025 single, wages $60,000, 65 or older: $4,076 before,
+  $3,971 now.
+- For 2025, Oregon subtracts the federal tips, overtime and car loan interest
+  deductions (Schedule OR-ASC codes 390-392). 2025 single, wages $60,000,
+  `qualified_tips=5000`: $4,044 before, $3,603 now. OTS refuses those inputs
+  for Oregon.
+- The OTS Oregon map now passes `num_dependents` (line 6c) and the age boxes
+  (lines 17a, 17c), so OTS claims the dependent exemption credits it dropped
+  (tenforty-3nvf) and agrees with graph.
+- Oregon now requires `state_facts.OR(itemized_deductions=...)`, Schedule
+  OR-A line 23, when `federal_itemized`, `itemized_deductions` or
+  `state_and_local_taxes` is nonzero, unless `standard_or_itemized="Standard"`.
+  Those returns used to take the Oregon standard deduction silently.
+- New Oregon assumptions: U.S. obligation interest taxed, Portland-area
+  (Metro and Multnomah County) income taxes not included above their
+  $125,000 / $200,000 thresholds, Schedule OR-A not supplied on a
+  forced-standard return above line 17, and the OTS
+  readings. See [docs/states/OR.md](docs/states/OR.md).
 ### Changed (Mississippi no-surprises pass)
 
 - Mississippi Form 80-105 (2024, and 2025 on explicit graph) now computes

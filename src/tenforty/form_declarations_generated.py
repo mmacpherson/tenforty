@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "7397634f00adee1ee97fa668523f6d834c00b6fd8b1f004a4c23f24a42a638ee",
+    "manifest_sha256": "ce69f2245a4826e475c6f3f203ce7c44c9ccd9e799f0e4cd697147b616fde63d",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2604,6 +2604,151 @@ DECLARATIONS_BY_YEAR = {
           }
         ]
       },
+      "OR": {
+        "form": "or_40",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Oregon taxes: interest and dividends on bonds and notes of states other than Oregon and their political subdivisions (Schedule OR-ASC addition code 158), nonnegative, at most tax_exempt_interest; 0 is allowed. Interest on Oregon bonds stays exempt. Added on OR-40 line 8. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which state issued the bonds.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "or_40_OtherStateBondInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Oregon taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Oregon starts from federal AGI and subtracts Social Security and tier 1 railroad retirement benefits included in it (OR-40 line 11), an Oregon income tax refund (line 12, federal Schedule 1 line 1) and the Schedule OR-ASC subtractions, such as tier 2 railroad retirement benefits: leave those out. Unemployment compensation, other states' and local income tax refunds, gambling winnings and other income stay taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted. A negative schedule_1_income stays in Oregon income, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "or_40_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Oregon itemized deductions, Schedule OR-A line 23 (OR-40 line 16), nonnegative; 0 is allowed. Schedule OR-A rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9). Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, unless standard_or_itemized is 'Standard'. Absent otherwise, Oregon takes its standard deduction, reported as or.schedule_or_a.itemized_deductions_not_supplied where the federal itemized total exceeds it.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "or_40_L22_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2024.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          }
+        ]
+      },
       "PA": {
         "form": "pa_40",
         "state_facts": [
@@ -3071,7 +3216,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "5b619808974b3961186ed4e5c251d792d675dcbc410ee0ec4975d32252dd39f5",
+    "manifest_sha256": "59f1a97241c9c139542a248022ef9c8773154d1931ecbe98913ec8ace1cd0666",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -5663,6 +5808,151 @@ DECLARATIONS_BY_YEAR = {
               "Raw"
             ],
             "unit": "Bool",
+            "whole_dollars": false
+          }
+        ]
+      },
+      "OR": {
+        "form": "or_40",
+        "state_facts": [
+          {
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Oregon taxes: interest and dividends on bonds and notes of states other than Oregon and their political subdivisions (Schedule OR-ASC addition code 158), nonnegative, at most tax_exempt_interest; 0 is allowed. Interest on Oregon bonds stays exempt. Added on OR-40 line 8. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which state issued the bonds.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "or_40_OtherStateBondInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Oregon taxes (interest on other states' bonds, Schedule OR-ASC addition code 158), which the federal amount does not identify. Oregon bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Oregon taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Oregon starts from federal AGI and subtracts Social Security and tier 1 railroad retirement benefits included in it (OR-40 line 11), an Oregon income tax refund (line 12, federal Schedule 1 line 1) and the Schedule OR-ASC subtractions, such as tier 2 railroad retirement benefits: leave those out. Unemployment compensation, other states' and local income tax refunds, gambling winnings and other income stay taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted. A negative schedule_1_income stays in Oregon income, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "or_40_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Oregon taxes: Oregon subtracts Social Security (OR-40 line 11), an Oregon income tax refund (line 12) and railroad retirement benefits (Schedule OR-ASC), but not unemployment or other states' refunds, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Oregon itemized deductions, Schedule OR-A line 23 (OR-40 line 16), nonnegative; 0 is allowed. Schedule OR-A rebuilds the federal itemized deductions without Oregon income tax or Oregon withholding (line 5), with income and property taxes limited to $10,000 for 2024 and $40,000 for 2025 (half for married filing separately, line 9). Oregon takes the larger of this and its standard deduction (line 18), whatever the federal return does. Required whenever itemized_deductions, federal_itemized or state_and_local_taxes is nonzero, unless standard_or_itemized is 'Standard'. Absent otherwise, Oregon takes its standard deduction, reported as or.schedule_or_a.itemized_deductions_not_supplied where the federal itemized total exceeds it.",
+            "field": "itemized_deductions",
+            "kind": "state",
+            "node": "or_40_L22_itemized",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "itemized-deductions",
+                  "federal-itemized",
+                  "state-and-local-taxes"
+                ],
+                "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
+                "id": "state.itemized_deductions.federal_expenses",
+                "unless_standard": true
+              }
+            ],
+            "source": "https://www.oregon.gov/dor/forms/FormsPubs/form-or-40-inst_101-040-1_2025.pdf",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
             "whole_dollars": false
           }
         ]
