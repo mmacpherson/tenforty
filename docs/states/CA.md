@@ -115,6 +115,12 @@ Each appears in `result.assumptions` only where it applies.
   `state_facts.CA(itemized_deductions=0)`.
 - `state.tax_exempt_interest.not_added` (OTS only): OTS takes no state facts,
   so it leaves other states' bond interest out of California income.
+- `ca.ots.form_540.line_18.separate_spouse_not_known` (OTS only, every married-filing-separately return): line 18 takes the larger of California itemized deductions and the standard deduction (the larger-of in `CA_540`, every release),
+  with no input for the spouse's choice. The form (booklet line 18) makes separate
+  filers both itemize or both take the standard deduction, so where the
+  spouse chose differently OTS's deduction is wrong, by up to the standard
+  deduction. For the graph backend, see the married-filing-separately entries
+  on this page.
 
 ## Inputs refused or not read
 

@@ -1278,6 +1278,72 @@ def az_us_obligation_interest_assumption(
     )
 
 
+OTS_SEPARATE_SPOUSE_IDS: dict[str, str] = {
+    "CA": "ca.ots.form_540.line_18.separate_spouse_not_known",
+    "AZ": "az.ots.form_140.line_43.separate_spouse_not_known",
+    "NY": "ny.ots.it201.line_34.separate_spouse_not_known",
+}
+_OTS_SEPARATE_SPOUSE_TEXT: dict[str, str] = {
+    "CA": (
+        "OTS takes the larger of California itemized deductions and the "
+        "standard deduction on Form 540 line 18, with no input for the "
+        "spouse's choice. The booklet (line 18) requires married/RDP filing "
+        "separately spouses to 'either both itemize your deductions (even if "
+        "the itemized deductions of one spouse/RDP are less than the standard "
+        "deduction) or both take the standard deduction.' If the spouse made "
+        "the other choice, line 18 is wrong: overstated by up to the standard "
+        "deduction when the spouse itemizes, understated by the itemized "
+        "excess when the spouse takes the standard deduction. See "
+        "docs/states/CA.md for the graph backend."
+    ),
+    "AZ": (
+        "OTS takes the Arizona standard deduction on Form 140 line 43 on "
+        "every return tenforty sends it, with no input for the spouse's "
+        "choice. The instructions (page 5, Box 6) require spouses filing "
+        "separately to both itemize or both take the standard deduction: 'If "
+        "one of you itemizes, you both must itemize.' If the spouse itemizes, "
+        "this return must itemize too, even below the standard deduction, so "
+        "line 43 is overstated by up to the standard deduction. See "
+        "docs/states/AZ.md for the graph backend."
+    ),
+    "NY": (
+        "OTS takes the larger of the New York itemized deduction (IT-196) and "
+        "the standard deduction on IT-201 line 34, with no input for the "
+        "spouse's choice. The instructions (line 34) say separate filers "
+        "'both ... must take the standard deduction unless both of you choose "
+        "to itemize deductions on your New York returns.' If the spouse made "
+        "the other choice, line 34 is wrong: overstated by up to the $8,000 "
+        "standard deduction when the spouse itemizes, understated by the "
+        "itemized excess when the spouse takes the standard deduction. See "
+        "docs/states/NY.md for the graph backend."
+    ),
+}
+
+
+def ots_separate_spouse_assumption(row: FactRow) -> Assumption | None:
+    """Return the OTS spouse-consistency reading on a CA, AZ or NY separate return.
+
+    Each form makes separate filers both itemize or both take the standard
+    deduction. OTS has no input for the spouse's choice: it takes the larger
+    (CA_540 and NY_IT201, every release) or, as tenforty maps it, always the
+    standard deduction (AZ_140 L43_Deductions: Standard). Reported on every
+    OTS Married/Sep return in those states, the case the rule can change.
+    """
+    if not (
+        row.engine == "ots"
+        and row.status == "Married/Sep"
+        and row.state in OTS_SEPARATE_SPOUSE_IDS
+    ):
+        return None
+    return Assumption(
+        id=OTS_SEPARATE_SPOUSE_IDS[row.state],
+        state=row.state,
+        input_path=None,
+        value="standard_deduction" if row.state == "AZ" else "larger_of",
+        text=_OTS_SEPARATE_SPOUSE_TEXT[row.state],
+    )
+
+
 MI_US_INTEREST_ID = "mi.schedule_1.line_10.us_obligation_interest_taxed"
 MI_NET_OF_ENTERED_ID = "mi.schedule_1.line_31.net_of_entered_amounts"
 _MI_YEARS: tuple[int, ...] = (2024, 2025)
@@ -2321,6 +2387,19 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "ordinary_dividends, so it is taxed and reported on 2023-2025 OTS and "
         "graph NC returns with interest or dividends until an input exists "
         "(tenforty-s48h.91).",
+    ),
+    *(
+        DefaultDecision(
+            ident,
+            "transition",
+            None,
+            "Review decision, 2026-12-19 (tenforty-s48h.131 follow-up, approved "
+            "by the maintainer): the OTS map has no input for the spouse's "
+            "deduction choice, so OTS takes the larger (CA, NY) or the standard "
+            "deduction (AZ) on every married-filing-separately return; reported "
+            "on every OTS Married/Sep return in that state.",
+        )
+        for ident in OTS_SEPARATE_SPOUSE_IDS.values()
     ),
     DefaultDecision(
         NC_OTS_SEPARATE_STANDARD_ID,

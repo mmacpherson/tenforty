@@ -1,5 +1,21 @@
 ## [Unreleased]
 
+### Changed (OTS separate returns in CA, AZ and NY; federal separate filers)
+
+- OTS Married/Sep returns in California, Arizona and New York (every year
+  OTS covers) now report that OTS does not know the spouse's deduction
+  choice, which each form binds to this return:
+  `ca.ots.form_540.line_18.separate_spouse_not_known` (OTS takes the larger),
+  `az.ots.form_140.line_43.separate_spouse_not_known` (OTS takes the standard
+  deduction, as tenforty maps it) and
+  `ny.ots.it201.line_34.separate_spouse_not_known` (OTS takes the larger).
+  Numbers are unchanged. For 2018-2023 OTS is the default backend.
+- Docs: a married-filing-separately filer whose spouse itemizes on the
+  federal return must pass `standard_or_itemized="Itemized"` (IRC
+  63(c)(6)(A)); "Auto" cannot know and takes the larger. Stated in the
+  README input table, the field description and the deduction-choice
+  contract. Nothing reports it on a result yet.
+
 ### Changed (North Carolina married filing separately computes on the graph)
 
 - **NC Married/Sep graph returns (2024-2025) now compute** with one required
