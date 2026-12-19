@@ -65,10 +65,10 @@ def engine_calls(monkeypatch):
 FAKE_FIELD = "example_fact"
 
 
-class FakeIL(state_facts.StateFacts):
+class FakeTX(state_facts.StateFacts):
     """A fact model for a graph form without declarations."""
 
-    state: ClassVar[str] = "IL"
+    state: ClassVar[str] = "TX"
 
     example_fact: bool | None = None
 
@@ -79,7 +79,7 @@ def fake_lowering(monkeypatch):
 
     A declared form sets its facts' nodes itself; only an undeclared form needs a
     lowering, and no shipped fact uses one now that OH is declared. This fake is
-    required on IL Married/Joint returns; its lowering records what reaches it
+    required on TX Married/Joint returns; its lowering records what reaches it
     and sets no node.
     """
     received: list[tuple[str, bool]] = []
@@ -89,7 +89,7 @@ def fake_lowering(monkeypatch):
         return {}
 
     descriptor = state_facts.FactDescriptor(
-        state="IL",
+        state="TX",
         name=FAKE_FIELD,
         value_type="boolean",
         constraints=(),
@@ -101,18 +101,18 @@ def fake_lowering(monkeypatch):
         description="An example fact.",
         source="tests/state_facts_test.py",
     )
-    monkeypatch.setitem(state_facts.MODELS, "IL", FakeIL)
+    monkeypatch.setitem(state_facts.MODELS, "TX", FakeTX)
     monkeypatch.setattr(
         state_facts, "_DESCRIPTORS", (*state_facts._DESCRIPTORS, descriptor)
     )
-    monkeypatch.setitem(graph_backend.FACT_LOWERINGS, ("IL", FAKE_FIELD), lower)
+    monkeypatch.setitem(graph_backend.FACT_LOWERINGS, ("TX", FAKE_FIELD), lower)
     return received
 
 
-def _il(status="Married/Joint", **kwargs):
+def _tx(status="Married/Joint", **kwargs):
     return {
         "year": 2024,
-        "state": "IL",
+        "state": "TX",
         "filing_status": status,
         "w2_income": 90_000,
         "backend": "graph",
@@ -207,7 +207,7 @@ def test_graph_oh_mfj_without_the_fact_is_refused(engine_calls, facts):
 @pytest.mark.parametrize("value", [True, False])
 def test_graph_mfj_with_the_fact_is_accepted(fake_lowering, value):
     """Explicit True or False satisfies the requirement and reaches the lowering."""
-    result = evaluate_return(**_il(), state_facts=FakeIL(example_fact=value))
+    result = evaluate_return(**_tx(), state_facts=FakeTX(example_fact=value))
     assert fake_lowering == [("Married/Joint", value)]
     assert result.assumptions == ()
 
@@ -216,18 +216,18 @@ def test_graph_mfj_with_the_fact_is_accepted(fake_lowering, value):
 def test_graph_mfj_without_the_fake_fact_is_refused(fake_lowering):
     """The fake is required like a shipped fact, so the tests below rest on it."""
     with pytest.raises(UnsupportedInputError, match=FAKE_FIELD):
-        evaluate_return(**_il())
+        evaluate_return(**_tx())
     assert fake_lowering == []
 
 
 @requires_graph
 def test_graph_fact_is_refused_until_its_lowering_is_wired(fake_lowering, monkeypatch):
     """Without a lowering the fact cannot be honoured: refuse, never ignore."""
-    monkeypatch.delitem(graph_backend.FACT_LOWERINGS, ("IL", FAKE_FIELD))
+    monkeypatch.delitem(graph_backend.FACT_LOWERINGS, ("TX", FAKE_FIELD))
     with pytest.raises(
         UnsupportedInputError, match="not yet computed by the graph backend"
     ):
-        evaluate_return(**_il(), state_facts=FakeIL(example_fact=True))
+        evaluate_return(**_tx(), state_facts=FakeTX(example_fact=True))
 
 
 def test_every_graph_honoured_fact_has_a_lowering():
@@ -280,15 +280,15 @@ def test_graph_batch_fact_applies_to_mfj_rows_only(fake_lowering, mode):
     """With the fact, Single rows ignore it by projection; cross and zip alike."""
     frame = evaluate_returns(
         year=2024,
-        state="IL",
+        state="TX",
         filing_status=["Single", "Married/Joint"],
         w2_income=[60_000.0, 90_000.0] if mode == "zip" else 90_000.0,
         backend="graph",
         mode=mode,
-        state_facts=FakeIL(example_fact=False),
+        state_facts=FakeTX(example_fact=False),
     )
     assert sorted(fake_lowering) == [("Married/Joint", False)]
-    assert frame["state_facts"].to_list() == ['{"example_fact":false,"state":"IL"}'] * 2
+    assert frame["state_facts"].to_list() == ['{"example_fact":false,"state":"TX"}'] * 2
     assert frame["assumptions"].to_list() == [[], []]
 
 
@@ -356,15 +356,15 @@ def test_graph_error_for_uncomputed_value_names_no_other_backend(
 ):
     """A restricted lowering cannot send the caller to an incapable backend."""
     monkeypatch.setitem(
-        graph_backend.FACT_LOWERING_VALUES, ("IL", FAKE_FIELD), frozenset({False})
+        graph_backend.FACT_LOWERING_VALUES, ("TX", FAKE_FIELD), frozenset({False})
     )
     monkeypatch.setitem(
         graph_backend.FACT_LOWERING_PENDING,
-        ("IL", FAKE_FIELD),
+        ("TX", FAKE_FIELD),
         "tenforty-example-pending",
     )
     with pytest.raises(UnsupportedInputError) as refusal:
-        evaluate_return(**_il(), state_facts=FakeIL(example_fact=True))
+        evaluate_return(**_tx(), state_facts=FakeTX(example_fact=True))
     message = str(refusal.value)
     assert "not yet computed by the graph backend" in message
     assert "backend='ots'" not in message
@@ -429,11 +429,11 @@ def test_a_matching_row_in_a_year_without_a_lowered_field_is_refused(fake_loweri
     with pytest.raises(UnsupportedInputError, match="2023"):
         evaluate_returns(
             year=[2023, 2024],
-            state="IL",
+            state="TX",
             filing_status="Single",
             w2_income=50_000.0,
             backend="auto",
-            state_facts=FakeIL(example_fact=True),
+            state_facts=FakeTX(example_fact=True),
         )
     assert fake_lowering == []
 
@@ -500,10 +500,10 @@ def test_derivatives_require_the_fact_and_hold_it_fixed():
 @requires_graph
 def test_derivatives_pass_the_fact_to_its_lowering(fake_lowering):
     """marginal_rate refuses without the fact and lowers it once with one."""
-    args = {key: value for key, value in _il().items() if key != "backend"}
+    args = {key: value for key, value in _tx().items() if key != "backend"}
     with pytest.raises(UnsupportedInputError, match=FAKE_FIELD):
         tenforty.marginal_rate(**args)
-    rate = tenforty.marginal_rate(**args, state_facts=FakeIL(example_fact=True))
+    rate = tenforty.marginal_rate(**args, state_facts=FakeTX(example_fact=True))
     assert math.isfinite(rate)
     assert fake_lowering == [("Married/Joint", True)]
 
@@ -783,14 +783,14 @@ def test_available_describes_the_oh_fact():
 def test_discovery_follows_the_preflight_registry(fake_lowering, monkeypatch):
     """A restricted lowering is reported with its supported values and reason."""
     monkeypatch.setitem(
-        graph_backend.FACT_LOWERING_VALUES, ("IL", FAKE_FIELD), frozenset({False})
+        graph_backend.FACT_LOWERING_VALUES, ("TX", FAKE_FIELD), frozenset({False})
     )
     monkeypatch.setitem(
         graph_backend.FACT_LOWERING_PENDING,
-        ("IL", FAKE_FIELD),
+        ("TX", FAKE_FIELD),
         "tenforty-example-pending",
     )
-    (descriptor,) = state_facts.available("IL", 2025)
+    (descriptor,) = state_facts.available("TX", 2025)
     assert descriptor.supported_values == (("graph", (False,)),)
     assert descriptor.pending == "tenforty-example-pending"
     assert descriptor.engines_computing(True) == ()

@@ -1344,6 +1344,132 @@ def mi_line_assumptions(
     return tuple(records)
 
 
+IL_NET_OF_ENTERED_ID = "il.schedule_m.line_42.net_of_entered_amounts"
+_IL_YEARS: tuple[int, ...] = (2024, 2025)
+
+
+def il_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the IL reading of a supplied other_subtractions (line 7).
+
+    Graph only (OTS has no Illinois return). tenforty subtracts the part of
+    tax_exempt_interest that is not taxable_exempt_interest and the part of a
+    positive schedule_1_income that is not taxable_other_income itself, so a
+    nonzero other_subtractions is read as the rest of the subtractions, and
+    that reading is reported with the amount tenforty entered.
+    """
+    if not (row.state == "IL" and row.engine == "graph" and row.year in _IL_YEARS):
+        return ()
+    if not supplied.get("other_subtractions"):
+        return ()
+    exempt_interest = max(
+        _whole_dollars(inputs.get("tax_exempt_interest"))
+        - _whole_dollars(supplied.get("taxable_exempt_interest")),
+        0,
+    )
+    other_income = max(_whole_dollars(inputs.get("schedule_1_income")), 0)
+    exempt_other = max(
+        other_income - _whole_dollars(supplied.get("taxable_other_income")), 0
+    )
+    entered = exempt_interest + exempt_other
+    if not entered:
+        return ()
+    return (
+        Assumption(
+            id=IL_NET_OF_ENTERED_ID,
+            state="IL",
+            input_path=None,
+            value="net_of_entered_amounts",
+            text=(
+                f"Illinois subtractions: tenforty subtracted ${entered:,} itself "
+                "(the part of tax_exempt_interest that is not "
+                "taxable_exempt_interest, and the part of schedule_1_income "
+                "that is not taxable_other_income, on IL-1040 lines 5 to 7), "
+                "and state_facts.IL.other_subtractions was read as the rest. If "
+                "the supplied amount already includes it, that amount is "
+                "subtracted twice: take it out of the fact."
+            ),
+        ),
+    )
+
+
+ME_DEPENDENT_CREDIT_ID = "me.schedule_a.line_1.dependent_credit_refundable"
+_ME_DEPENDENT_CREDIT_TEXT = {
+    2024: (
+        "The Maine dependent exemption tax credit (Schedule A line 1) is $300 "
+        "for each qualifying child or dependent for whom the federal child tax "
+        "credit or credit for other dependents can be claimed (Form 1040ME line "
+        "13a), less $7.50 for each $1,000 or part of Maine AGI over $200,000 "
+        "($400,000 married filing jointly). It is refundable for Maine "
+        "residents, so it is paid like a payment: state_total_tax (Form 1040ME "
+        "line 24, net tax) does not subtract it, and it is not computed."
+    ),
+    2025: (
+        "The Maine dependent exemption tax credit (Schedule A line 1) is $305 "
+        "for each qualifying child or dependent (Form 1040ME line 13a) age 6 or "
+        "older and $610 for each under 6 at the end of 2025, less $20 for each "
+        "$500 or part of Maine AGI over $100,000 single, $125,000 head of "
+        "household, $150,000 married filing jointly or qualifying surviving "
+        "spouse, or $75,000 married filing separately. It is refundable for "
+        "Maine residents, so it is paid like a payment: state_total_tax (Form "
+        "1040ME line 24, net tax) does not subtract it, and it is not computed."
+    ),
+}
+
+
+ME_EARNED_INCOME_CREDIT_ID = "me.schedule_a.line_4.earned_income_credit_refundable"
+_ME_EARNED_INCOME_CREDIT_TEXT = (
+    "The Maine earned income tax credit (Schedule A line 4) is 25% of the "
+    "federal earned income credit, or 50% for a filer with no qualifying "
+    "child. It is refundable for Maine residents, so it is paid like a "
+    "payment: state_total_tax (Form 1040ME line 24, net tax) does not "
+    "subtract it, and it is not computed."
+)
+
+
+def me_line_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> tuple[Assumption, ...]:
+    """Return the ME readings of dependents and the earned income credit.
+
+    Graph only (OTS has no Maine program). Maine has no dependent exemption;
+    dependents earn the refundable dependent exemption tax credit, and
+    eitc_eligible=True the refundable Maine earned income tax credit. Neither
+    is in state_total_tax (net tax, before refundable credits), and neither is
+    computed. The Maine form does not read the federal credit, so the record
+    follows the eligibility input rather than the credit's amount.
+    """
+    if not (
+        row.state == "ME"
+        and row.engine == "graph"
+        and row.year in _ME_DEPENDENT_CREDIT_TEXT
+    ):
+        return ()
+    records = []
+    if inputs.get("num_dependents"):
+        records.append(
+            Assumption(
+                id=ME_DEPENDENT_CREDIT_ID,
+                state="ME",
+                input_path="num_dependents",
+                value="not_subtracted",
+                text=_ME_DEPENDENT_CREDIT_TEXT[row.year],
+            )
+        )
+    if inputs.get("eitc_eligible") is True:
+        records.append(
+            Assumption(
+                id=ME_EARNED_INCOME_CREDIT_ID,
+                state="ME",
+                input_path="eitc_eligible",
+                value="not_subtracted",
+                text=_ME_EARNED_INCOME_CREDIT_TEXT,
+            )
+        )
+    return tuple(records)
+
+
 NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
 NC_OTS_OTHER_INCOME_ID = "nc.schedule_s.part_b.ots_other_income_taxed"
 _NC_YEARS: tuple[int, ...] = (2023, 2024, 2025)
@@ -1577,9 +1703,12 @@ TAX_EXEMPT_INTEREST_ID = "state.tax_exempt_interest.not_added"
 TAX_EXEMPT_ADDITION_FACTS: dict[str, str] = {
     "AZ": "taxable_exempt_interest",
     "CA": "taxable_exempt_interest",
+    "IL": "taxable_exempt_interest",
     "IN": "taxable_exempt_interest",
     "MA": "taxable_exempt_interest",
+    "ME": "taxable_exempt_interest",
     "MI": "taxable_exempt_interest",
+    "MS": "taxable_exempt_interest",
     "NC": "taxable_exempt_interest",
     "NJ": "taxable_exempt_interest",
     "NY": "taxable_exempt_interest",
@@ -1945,6 +2074,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "or dividends until an input exists (tenforty-s48h.91).",
     ),
     DefaultDecision(
+        IL_NET_OF_ENTERED_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-18: a supplied IL-1040 line 7 amount is read "
+        "net of the exempt parts of tax_exempt_interest and schedule_1_income "
+        "tenforty subtracts itself; reported on graph IL returns where both are "
+        "nonzero, since an overlap cannot be detected (as MI's line 31).",
+    ),
+    DefaultDecision(
         MI_US_INTEREST_ID,
         "transition",
         "state_facts.MI.subtractions",
@@ -1971,6 +2109,23 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "city return and is not computed; reported on every graph MI return, "
         "as New York reports its city tax, until a residence fact and the city "
         "computation exist.",
+    ),
+    DefaultDecision(
+        ME_DEPENDENT_CREDIT_ID,
+        "transition",
+        "num_dependents",
+        "Review decision, 2026-12-18: num_dependents gives the Maine dependent "
+        "exemption tax credit, which is refundable for residents and so not in "
+        "state_total_tax (net tax); reported on graph ME returns with "
+        "dependents, not computed (2025 needs each dependent's age).",
+    ),
+    DefaultDecision(
+        ME_EARNED_INCOME_CREDIT_ID,
+        "transition",
+        "eitc_eligible",
+        "Review decision, 2026-12-18: the Maine earned income tax credit is "
+        "refundable for residents and so not in state_total_tax (net tax); "
+        "reported on graph ME returns with eitc_eligible=True, not computed.",
     ),
     DefaultDecision(
         NC_US_INTEREST_ID,

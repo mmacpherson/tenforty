@@ -6,6 +6,7 @@ module TablesME2024
 
     -- * Standard Deduction
     meStandardDeduction2024,
+    meAdditionalStandardDeduction2024,
     meStandardDeductionPhaseoutThreshold2024,
     meStandardDeductionPhaseoutRange2024,
 
@@ -65,6 +66,16 @@ maineSchedule2024 =
 -- \$14,600 (Single/MFS), $29,200 (MFJ), $21,900 (HoH)
 meStandardDeduction2024 :: ByStatus (Amount Dollars)
 meStandardDeduction2024 = byStatus 14600 29200 14600 21900 29200
+
+-- | Added to the line 17 standard deduction for each age-65 or blind box
+-- checked on Form 1040ME lines 12a-12d (the spouse's boxes on a joint
+-- return, or on a separate return when the spouse's exemption is claimed).
+-- Order: Single, MFJ, MFS, HoH, QW
+-- Source: 2024 Form 1040ME instructions, line 17 (PDF p.4): the Maine
+-- standard deduction is the federal one, "the amount from federal Form 1040,
+-- line 12", whose chart adds these per box (36 M.R.S. 5124-C(1-A)).
+meAdditionalStandardDeduction2024 :: ByStatus (Amount Dollars)
+meAdditionalStandardDeduction2024 = byStatus 1950 1550 1550 1950 1550
 
 -- | Line 17 phase-out worksheet, line 2 (\$97,150 Single/MFS; \$194,300 MFJ/QSS;
 -- \$145,750 HoH).

@@ -26,10 +26,11 @@ from .fixtures.ms_scope import assert_ms_scope_refusal, ms_auto_refuses, ms_kwar
 pytestmark = pytest.mark.requires_graph
 
 
-def _joint(taxpayer=41611, spouse=20000):
+def _joint(taxpayer=41611, spouse=20000, state_wages=None):
     return state_facts.MS(
         taxpayer_adjusted_gross_income=taxpayer,
         spouse_adjusted_gross_income=spouse,
+        state_wages=state_wages,
     )
 
 
@@ -48,7 +49,8 @@ def test_independent_same_household_inputs_have_distinct_actual_column_facts(
             state="MS",
             filing_status="Married/Joint",
             w2_income=61611.80,
-            state_facts=_joint(taxpayer),
+            # W-2 box 16 equals box 1, so the line 38 reading is not reported.
+            state_facts=_joint(taxpayer, state_wages=61611.80),
             **ms_kwargs(backend),
         )
 
@@ -367,7 +369,9 @@ def test_hoh_resident_dependent_baseline_and_parent_elsewhere_override(
 ):
     """SOL-36: archived resident-HoF1192 versus Single-with-dependent1329."""
     facts = (
-        None if explicit is None else state_facts.MS(head_of_family_eligible=explicit)
+        state_facts.MS(state_wages=50000)
+        if explicit is None
+        else state_facts.MS(head_of_family_eligible=explicit, state_wages=50000)
     )
 
     def call():

@@ -105,6 +105,7 @@ executable tenforty-compile
     IDFORM40_2025
     IL1040_2024
     IL1040_2025
+    IllinoisIL1040
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
@@ -122,6 +123,7 @@ executable tenforty-compile
     MDForm502_2025
     MEME1040_2024
     MEME1040_2025
+    MEME1040Facts
     MI1040_2024
     MI1040_2025
     MNFormM1_2024
@@ -414,6 +416,7 @@ test-suite tenforty-spec-test
     IDFORM40_2025
     IL1040_2024
     IL1040_2025
+    IllinoisIL1040
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
@@ -431,6 +434,7 @@ test-suite tenforty-spec-test
     MDForm502_2025
     MEME1040_2024
     MEME1040_2025
+    MEME1040Facts
     MI1040_2024
     MI1040_2025
     MNFormM1_2024

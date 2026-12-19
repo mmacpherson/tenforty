@@ -336,15 +336,18 @@ for (const filingStatus of [
     `MS ${filingStatus} needs facts the browser cannot supply`,
   );
 }
-for (const name of ["schedule_1_income", "itemized_deductions"]) {
+for (const [name, fact] of [
+  ["schedule_1_income", "taxable_other_income"],
+  ["itemized_deductions", "itemized_deductions"],
+]) {
   assert.throws(
     () =>
       calculateScenario(graphlib, graphs.get(2024), contract, {
         ...mississippi,
         inputs: { ...mississippi.inputs, [name]: 1000 },
       }),
-    new RegExp(`${name} is not supported for MS/2024`),
-    `a nonzero ${name} is refused for MS, as in Python`,
+    new RegExp(`browser cannot supply state_facts\\.MS\\.${fact}`),
+    `a nonzero ${name} needs a Mississippi fact the browser cannot supply, as Python requires it`,
   );
 }
 

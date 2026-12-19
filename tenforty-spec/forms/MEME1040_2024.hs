@@ -6,13 +6,13 @@ module MEME1040_2024
 where
 
 import FormRefs
+import MEME1040Facts
 import MaineTax
 import TablesME2024
 import TenForty
 
 meme1040_2024 :: Either FormError Form
 meme1040_2024 = form "me_1040me" 2024 $ do
-  reportedConvention "me.itemized_deductions.federal_optimum" "standard_or_itemized" "Auto" "Auto chooses the federal deduction using federal amounts, then applies that election to Maine. It does not optimize combined federal and Maine tax. Compare explicit Standard and Itemized elections with prepared Maine itemized deductions when choosing a joint federal/state election."
   defineTable maineBracketsTable2024
 
   -- Line 1: Federal AGI (imported from US 1040)
@@ -20,14 +20,29 @@ meme1040_2024 = form "me_1040me" 2024 $ do
   l1 <- keyOutput "L1" "federal_agi" "Federal adjusted gross income" federalAgi
 
   -- Lines 2-5: Maine additions to income
-  l2 <- roundE <$> rawFact DollarsUnit "L2" "me_addition_municipal_bond_interest" "Interest on non-ME municipal bonds"
+  -- Schedule 1A line 1: interest from bonds of other states and their
+  -- municipalities, excluded federally; Maine bonds stay exempt.
+  exemptInterest <- factFor DollarsUnit "TaxExemptInterest" "tax_exempt_interest" "tax-exempt-interest" allFilingStatuses [Python, Raw] "Federal tax-exempt interest, Form 1040 line 2a"
+  taxableExempt <- stateFact DollarsUnit "TaxableExemptInterest" "taxable_exempt_interest" taxableExemptInterestDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False scheduleSource
+  exemptRounded <- interior "TaxExemptInterestRounded" "tax_exempt_interest_rounded" (roundE exemptInterest)
+  taxableExemptRounded <- interior "TaxableExemptInterestRounded" "taxable_exempt_interest_rounded" (roundE taxableExempt)
+  declare (NonnegativePublicAmount "taxable_exempt_interest")
+  declare (RequiredWhen "taxable_exempt_interest" "state.tax_exempt_interest.federal_amount" ["tax-exempt-interest"] False taxableExemptInterestRequirement)
+  requireThat (Require "me_taxable_exempt_interest_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableExemptInterestRounded") (IntegerLine "TaxExemptInterestRounded")] "state_facts.ME.taxable_exempt_interest cannot exceed tax_exempt_interest.")
+  l2 <- interior "L2" "other_state_bond_interest" (smallerOf taxableExemptRounded exemptRounded)
   l3 <- roundE <$> rawFact DollarsUnit "L3" "me_addition_529_excess" "529 plan contributions exceeding annual limit"
   l4 <- roundE <$> rawFact DollarsUnit "L4" "me_addition_pension_military" "Pension/military income included in federal return"
   l5 <- roundE <$> rawFact DollarsUnit "L5" "me_addition_other" "Other Maine additions"
 
+  -- Schedule 1A line 3: MainePERS pick-up contributions, left out of
+  -- federal wages and added back.
+  mainePers <- stateFact DollarsUnit "MainePersContributions" "public_employee_414h_contributions" mainePersDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False scheduleSource
+  declare (NonnegativePublicAmount "public_employee_414h_contributions")
+  s1aL3 <- interior "S1A_L3" "mainepers_contributions" (roundE mainePers)
+
   l6 <-
     interior "L6" "me_total_additions" $
-      sumOf [l2, l3, l4, l5]
+      sumOf [l2, l3, l4, l5, s1aL3]
 
   -- Line 7: Maine income
   l7 <-
@@ -43,9 +58,22 @@ meme1040_2024 = form "me_1040me" 2024 $ do
   l13 <- roundE <$> rawFact DollarsUnit "L13" "me_sub_student_loan" "Student loan payments"
   l14 <- roundE <$> rawFact DollarsUnit "L14" "me_sub_other" "Other Maine subtractions"
 
+  -- Schedule 1S lines 2 and 3 (and line 4 for pension income carried
+  -- there): the exempt part of federal Schedule 1 other income, stated by
+  -- the filer as the part Maine taxes.
+  otherIncome <- factFor DollarsUnit "Schedule1Income" "schedule_1_income" "other-schedule-1-income" allFilingStatuses [Python, Raw] "Federal Schedule 1 other income"
+  taxableOther <- stateFact DollarsUnit "TaxableOtherIncome" "taxable_other_income" taxableOtherIncomeDescription [(status, ZeroIfAbsent) | status <- allFilingStatuses] False scheduleSource
+  otherRounded <- interior "Schedule1IncomeRounded" "schedule_1_income_rounded" (roundE otherIncome)
+  otherPositive <- interior "Schedule1IncomePositive" "schedule_1_income_positive" (ifPos otherRounded otherRounded (dollars 0))
+  taxableOtherRounded <- interior "TaxableOtherIncomeRounded" "taxable_other_income_rounded" (roundE taxableOther)
+  otherSubtracted <- interior "Schedule1IncomeSubtracted" "schedule_1_income_subtracted" (otherPositive `subtractNotBelowZero` taxableOtherRounded)
+  declare (NonnegativePublicAmount "taxable_other_income")
+  declare (RequiredWhen "taxable_other_income" "state.schedule_1_income.federal_amount" ["other-schedule-1-income"] False taxableOtherIncomeRequirement)
+  requireThat (Require "me_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "TaxableOtherIncomeRounded") (IntegerLine "Schedule1IncomePositive")] "state_facts.ME.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
+
   l15 <-
     interior "L15" "me_total_subtractions" $
-      sumOf [l8, l9, l10, l11, l12, l13, l14]
+      sumOf [l8, l9, l10, l11, l12, l13, l14, otherSubtracted]
 
   -- Line 16: Maine adjusted gross income
   l16 <-
@@ -54,10 +82,22 @@ meme1040_2024 = form "me_1040me" 2024 $ do
 
   -- Line 17-19: Deductions
   -- Use larger of itemized or standard deduction
-  itemized <- roundE <$> stateFact DollarsUnit "L17_itemized" "itemized_deductions" "Prepared Maine Schedule 2 line 7 before AGI phaseout" [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2024"
+  itemized <- roundE <$> stateFact DollarsUnit "L17_itemized" "itemized_deductions" (itemizedDeductionsDescription "$35,250") [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2024"
+  -- Line 17: the federal standard deduction (federal Form 1040 line 12), the
+  -- base amount plus a fixed amount per age-65 box (lines 12a and 12c). The spouse's box counts
+  -- on a joint return, and on a separate return only when the spouse's
+  -- exemption is claimed (the chart's MFS note), as the federal chart reads
+  -- spouse_65_or_older. The blind boxes have no input.
+  filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Form 1040ME line 12a: filer 65 or older"
+  spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" allFilingStatuses [Python, Raw] "Form 1040ME line 12c: spouse 65 or older"
+  let perBox = byStatusE (fmap lit meAdditionalStandardDeduction2024)
+  additionalStdDed <-
+    interior "AddStdDed" "me_additional_std_deduction" $
+      ifTrue filer65 perBox (dollars 0)
+        .+. byStatusE (byStatus (dollars 0) (ifTrue spouse65 perBox (dollars 0)) (ifTrue spouse65 perBox (dollars 0)) (dollars 0) (dollars 0))
   stdDed <-
     interior "StdDed" "me_std_deduction" $
-      byStatusE (fmap lit meStandardDeduction2024)
+      byStatusE (fmap lit meStandardDeduction2024) .+. additionalStdDed
   deductionBeforePhaseout <-
     interior "DeductionBeforePhaseout" "deduction_before_phaseout" $
       ifPos (importForm us1040UsesItemized) (greaterOf itemized stdDed) stdDed
@@ -175,7 +215,16 @@ meme1040_2024 = form "me_1040me" 2024 $ do
       l32 `subtractNotBelowZero` l41
 
   declare (NonnegativePublicAmount "itemized_deductions")
-  declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True "Nonzero federal itemized expenses require the separately prepared state amount.")
+  declare (RequiredWhen "itemized_deductions" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] True itemizedDeductionsRequirement)
+
+  -- Reported readings, each only where it can matter for this return.
+  let choice = importForm us1040DeductionChoice
+  _ <- interior "ReportFederalOptimum" "report_federal_optimum" (ifPos (importForm usScheduleAL17) (ifPos choice (dollars 0) (ifPos (dollars 0 .-. choice) (dollars 0) (dollars 1))) (dollars 0))
+  _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (importForm us1040L2b .+. importForm us1040L3b) (ifPos l32 (dollars 1) (dollars 0)) (dollars 0))
+  _ <- interior "ReportMainePers" "report_mainepers_contributions" (ifPos (importForm us1040L1z) (ifTrue (present "MainePersContributions") (dollars 0) (dollars 1)) (dollars 0))
+  reportedWhenLine "me.schedule_1a.line_3.no_mainepers_contributions" "state_facts.ME.public_employee_414h_contributions" "ReportMainePers" False mainePersAbsentText
+  reportedWhenLine "me.itemized_deductions.federal_optimum" "standard_or_itemized" "ReportFederalOptimum" False federalOptimumText
+  reportedWhenLine "me.schedule_1s.line_1.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False usObligationText
   publicOutput "state_adjusted_gross_income" "L16"
   publicOutput "state_taxable_income" "L22"
   publicOutput "state_total_tax" "L32"

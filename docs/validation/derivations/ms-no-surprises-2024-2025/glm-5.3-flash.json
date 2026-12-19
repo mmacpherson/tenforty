@@ -1,0 +1,416 @@
+{
+ "state": "MS",
+ "cases": [
+  {
+   "id": "M1",
+   "year": 2024,
+   "lines": {
+    "line_38": 50000,
+    "line_43": 1000,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 2000,
+    "line_49": 53000,
+    "line_13": 53000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 2300,
+    "line_15": 6000,
+    "line_16": 44700,
+    "line_17": 1631
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 50000; line 43 = 1000; line 46 = 0; line 47 = 0; line 48 = 2000.",
+    "Line 49 = 38+43+46+47+48 = 53000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 53000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 53000 - 2300 - 6000 = 44700.",
+    "Line 17 = Schedule of Tax Computation: (44700 - 10,000) x 0.047 = 1630.90, rounded to nearest dollar = 1631; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-24 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-24 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-24 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-24 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-24 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-24 p.15 & p.24, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-24 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-24 p.5 table row \"Single    $6,000    $2,300\"; BOOK-24 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2024) p.1, lines 10-12, 14-16.",
+    "BOOK-24 pp.3, 21 TAX RATES; BOOK-24 p.26 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.7%\".",
+    "BOOK-24 p.2 and p.21 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M1",
+   "year": 2025,
+   "lines": {
+    "line_38": 50000,
+    "line_43": 1000,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 2000,
+    "line_49": 53000,
+    "line_13": 53000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 2300,
+    "line_15": 6000,
+    "line_16": 44700,
+    "line_17": 1527
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 50000; line 43 = 1000; line 46 = 0; line 47 = 0; line 48 = 2000.",
+    "Line 49 = 38+43+46+47+48 = 53000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 53000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 53000 - 2300 - 6000 = 44700.",
+    "Line 17 = Schedule of Tax Computation: (44700 - 10,000) x 0.044 = 1526.80, rounded to nearest dollar = 1527; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-25 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-25 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-25 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-25 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-25 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-25 p.15 & p.25, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-25 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-25 p.5 table row \"Single    $6,000    $2,300\"; BOOK-25 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2025) p.1, lines 10-12, 14-16.",
+    "BOOK-25 pp.3, 21 TAX RATES; BOOK-25 p.27 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.4%\".",
+    "BOOK-25 p.2 and p.22 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M2",
+   "year": 2024,
+   "lines": {
+    "line_38": 40000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 3000,
+    "line_48": 0,
+    "line_49": 43000,
+    "line_13": 43000,
+    "line_10": 1500,
+    "line_11": 6000,
+    "line_12": 7500,
+    "line_14": 2300,
+    "line_15": 7500,
+    "line_16": 33200,
+    "line_17": 1090
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 40000; line 43 = 0; line 46 = 0; line 47 = 3000; line 48 = 0.",
+    "Line 49 = 38+43+46+47+48 = 43000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 43000.",
+    "Line 10 = 1500 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 7500; line 15 = 7500.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 43000 - 2300 - 7500 = 33200.",
+    "Line 17 = Schedule of Tax Computation: (33200 - 10,000) x 0.047 = 1090.40, rounded to nearest dollar = 1090; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-24 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-24 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-24 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-24 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-24 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-24 p.15 & p.24, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-24 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-24 p.5 table row \"Single    $6,000    $2,300\"; BOOK-24 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2024) p.1, lines 10-12, 14-16.",
+    "BOOK-24 pp.3, 21 TAX RATES; BOOK-24 p.26 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.7%\".",
+    "BOOK-24 p.2 and p.21 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M2",
+   "year": 2025,
+   "lines": {
+    "line_38": 40000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 3000,
+    "line_48": 0,
+    "line_49": 43000,
+    "line_13": 43000,
+    "line_10": 1500,
+    "line_11": 6000,
+    "line_12": 7500,
+    "line_14": 2300,
+    "line_15": 7500,
+    "line_16": 33200,
+    "line_17": 1021
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 40000; line 43 = 0; line 46 = 0; line 47 = 3000; line 48 = 0.",
+    "Line 49 = 38+43+46+47+48 = 43000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 43000.",
+    "Line 10 = 1500 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 7500; line 15 = 7500.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 43000 - 2300 - 7500 = 33200.",
+    "Line 17 = Schedule of Tax Computation: (33200 - 10,000) x 0.044 = 1020.80, rounded to nearest dollar = 1021; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-25 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-25 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-25 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-25 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-25 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-25 p.15 & p.25, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-25 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-25 p.5 table row \"Single    $6,000    $2,300\"; BOOK-25 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2025) p.1, lines 10-12, 14-16.",
+    "BOOK-25 pp.3, 21 TAX RATES; BOOK-25 p.27 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.4%\".",
+    "BOOK-25 p.2 and p.22 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M3",
+   "year": 2024,
+   "lines": {
+    "line_38": 50000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 0,
+    "line_49": 50000,
+    "line_13": 50000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 2300,
+    "line_15": 6000,
+    "line_16": 41700,
+    "line_17": 1490
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 50000; line 43 = 0; line 46 = 0; line 47 = 0; line 48 = 0.",
+    "Line 49 = 38+43+46+47+48 = 50000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 50000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 50000 - 2300 - 6000 = 41700.",
+    "Line 17 = Schedule of Tax Computation: (41700 - 10,000) x 0.047 = 1489.90, rounded to nearest dollar = 1490; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-24 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-24 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-24 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-24 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-24 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-24 p.15 & p.24, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-24 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-24 p.5 table row \"Single    $6,000    $2,300\"; BOOK-24 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2024) p.1, lines 10-12, 14-16.",
+    "BOOK-24 pp.3, 21 TAX RATES; BOOK-24 p.26 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.7%\".",
+    "BOOK-24 p.2 and p.21 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M3",
+   "year": 2025,
+   "lines": {
+    "line_38": 50000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 0,
+    "line_49": 50000,
+    "line_13": 50000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 2300,
+    "line_15": 6000,
+    "line_16": 41700,
+    "line_17": 1395
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 50000; line 43 = 0; line 46 = 0; line 47 = 0; line 48 = 0.",
+    "Line 49 = 38+43+46+47+48 = 50000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 50000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 50000 - 2300 - 6000 = 41700.",
+    "Line 17 = Schedule of Tax Computation: (41700 - 10,000) x 0.044 = 1394.80, rounded to nearest dollar = 1395; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-25 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-25 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-25 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-25 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-25 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-25 p.15 & p.25, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-25 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-25 p.5 table row \"Single    $6,000    $2,300\"; BOOK-25 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2025) p.1, lines 10-12, 14-16.",
+    "BOOK-25 pp.3, 21 TAX RATES; BOOK-25 p.27 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.4%\".",
+    "BOOK-25 p.2 and p.22 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M4",
+   "year": 2024,
+   "lines": {
+    "line_38": 80000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 0,
+    "line_49": 80000,
+    "line_13": 80000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 13600,
+    "line_15": 6000,
+    "line_16": 60400,
+    "line_17": 2369
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 80000; line 43 = 0; line 46 = 0; line 47 = 0; line 48 = 0.",
+    "Line 49 = 38+43+46+47+48 = 80000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 80000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 13600.",
+    "Line 16 = 13 - 14 - 15 = 80000 - 13600 - 6000 = 60400.",
+    "Line 17 = Schedule of Tax Computation: (60400 - 10,000) x 0.047 = 2368.80, rounded to nearest dollar = 2369; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-24 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-24 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-24 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-24 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-24 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-24 p.15 & p.24, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-24 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-24 p.5 table row \"Single    $6,000    $2,300\"; BOOK-24 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2024) p.1, lines 10-12, 14-16.",
+    "BOOK-24 pp.3, 21 TAX RATES; BOOK-24 p.26 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.7%\".",
+    "BOOK-24 p.2 and p.21 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M4",
+   "year": 2025,
+   "lines": {
+    "line_38": 80000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 0,
+    "line_49": 80000,
+    "line_13": 80000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 13600,
+    "line_15": 6000,
+    "line_16": 60400,
+    "line_17": 2218
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 80000; line 43 = 0; line 46 = 0; line 47 = 0; line 48 = 0.",
+    "Line 49 = 38+43+46+47+48 = 80000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 80000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 13600.",
+    "Line 16 = 13 - 14 - 15 = 80000 - 13600 - 6000 = 60400.",
+    "Line 17 = Schedule of Tax Computation: (60400 - 10,000) x 0.044 = 2217.60, rounded to nearest dollar = 2218; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-25 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-25 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-25 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-25 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-25 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-25 p.15 & p.25, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-25 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-25 p.5 table row \"Single    $6,000    $2,300\"; BOOK-25 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2025) p.1, lines 10-12, 14-16.",
+    "BOOK-25 pp.3, 21 TAX RATES; BOOK-25 p.27 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.4%\".",
+    "BOOK-25 p.2 and p.22 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M5",
+   "year": 2024,
+   "lines": {
+    "line_38": 30000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 1000,
+    "line_49": 31000,
+    "line_13": 31000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 2300,
+    "line_15": 6000,
+    "line_16": 22700,
+    "line_17": 597
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 30000; line 43 = 0; line 46 = 0; line 47 = 0; line 48 = 1000.",
+    "Line 49 = 38+43+46+47+48 = 31000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 31000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 31000 - 2300 - 6000 = 22700.",
+    "Line 17 = Schedule of Tax Computation: (22700 - 10,000) x 0.047 = 596.90, rounded to nearest dollar = 597; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-24 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-24 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-24 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-24 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-24 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-24 p.15 & p.24, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-24 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-24 p.5 table row \"Single    $6,000    $2,300\"; BOOK-24 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2024) p.1, lines 10-12, 14-16.",
+    "BOOK-24 pp.3, 21 TAX RATES; BOOK-24 p.26 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.7%\".",
+    "BOOK-24 p.2 and p.21 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  },
+  {
+   "id": "M5",
+   "year": 2025,
+   "lines": {
+    "line_38": 30000,
+    "line_43": 0,
+    "line_46": 0,
+    "line_47": 0,
+    "line_48": 1000,
+    "line_49": 31000,
+    "line_13": 31000,
+    "line_10": 0,
+    "line_11": 6000,
+    "line_12": 6000,
+    "line_14": 2300,
+    "line_15": 6000,
+    "line_16": 22700,
+    "line_17": 559
+   },
+   "arithmetic": [
+    "Line 38 = W-2 box 16 (state wages) = 30000; line 43 = 0; line 46 = 0; line 47 = 0; line 48 = 1000.",
+    "Line 49 = 38+43+46+47+48 = 31000; adjustments (lines 50-64) all 0, so line 13 (page 2, line 66 = line 49 minus line 65) = 31000.",
+    "Line 10 = 0 (line 9 boxes checked x $1,500); line 11 = 6,000 (Single); line 12 = 10+11 = 6000; line 15 = 6000.",
+    "Line 14 = 2300.",
+    "Line 16 = 13 - 14 - 15 = 31000 - 2300 - 6000 = 22700.",
+    "Line 17 = Schedule of Tax Computation: (22700 - 10,000) x 0.044 = 558.80, rounded to nearest dollar = 559; first $10,000 x 0% = 0."
+   ],
+   "citations": [
+    "BOOK-25 p.10, \"Line 38: Wages, Salaries, Tips, Etc.\" \u2014 \"The amount shown on your Wage and Tax Statement (Form W-2) in the box 'State wages, tips, etc.'\"",
+    "BOOK-25 p.11, \"Line 43: Interest Income\" \u2014 \"Interest income from obligations of the U.S. Government, the State of Mississippi and subdivisions thereof is exempt. Interest on obligations of other countries, states, cities, or political subdivisions outside of Mississippi is taxable.\"; BOOK-25 p.16, Schedule B, \"Line 1: Enter the total amount of interest income reported on Federal Form 1040, Schedule B, line 2.\" ... \"Line 3: Subtract line 2 from line 1. Enter the total here and on Form 80-105, line 43.\"",
+    "BOOK-25 p.11, \"Line 46: Total Pensions and Annuities\" \u2014 \"Do not report Social Security benefits ... or retirement income on this line. Social Security benefits, Railroad Retirement benefits, and retirement income from federal, state, and private retirement systems are exempt in total.\"",
+    "BOOK-25 p.11, \"Line 47: Unemployment Compensation ... Unemployment compensation is taxable for Mississippi income tax purposes.\"",
+    "BOOK-25 p.15 & p.25, gambling \u2014 Mississippi casino W-2G winnings \"are not included in Mississippi income and no income tax credit is allowed for the amount of withholding\"; \"For Non-Mississippi gambling see Form 80-108, Schedule N.\"",
+    "BOOK-25 pp.7 and 15, Schedule A lines 3a-3c \u2014 \"State income taxes paid or any other taxes allowed in lieu of federal purposes ... are not deductible as an itemized deduction. These amounts should be subtracted on line 3b.\"",
+    "BOOK-25 p.5 table row \"Single    $6,000    $2,300\"; BOOK-25 p.6, \"Additional Exemptions ... Age 65 or over, taxpayer or spouse only ..... $1,500\"; Form 80-105 (2025) p.1, lines 10-12, 14-16.",
+    "BOOK-25 pp.3, 21 TAX RATES; BOOK-25 p.27 Schedule of Tax Computation \u2014 \"First $10,000 ... x 0%\"; \"Remaining balance ... x 4.4%\".",
+    "BOOK-25 p.2 and p.22 \u2014 \"ROUND TO THE NEAREST DOLLAR All dollar amounts should be rounded to the nearest whole dollar (no pennies).\""
+   ],
+   "alternates": [],
+   "expressible": true
+  }
+ ],
+ "uncertainties": []
+}

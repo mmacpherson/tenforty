@@ -412,12 +412,14 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         },
     ),
     OTSState.IL: StateGraphConfig(
-        # IL-1040 imports federal AGI and applies additions/subtractions.
-        # Line 10 counts the filer/spouse base plus TOTAL dependents, independent
-        # of the federal CTC subset. Existing age facts add $1,000 per eligible
-        # box; the IL spouse age box applies only to MFJ. The federal-AGI income
-        # exception removes the whole allowance. dependent_exemptions is not
-        # mapped; claimable-filer and blind variants remain unsupported.
+        # IL-1040 imports federal AGI, adds back all of tax_exempt_interest
+        # (line 2) and subtracts what the state facts leave untaxed. Line 10
+        # counts the filer/spouse base plus TOTAL dependents, independent of
+        # the federal CTC subset. Age facts add $1,000 per eligible box; the IL
+        # spouse age box applies only to MFJ. The federal-AGI income exception
+        # removes the whole allowance. dependent_exemptions is not mapped;
+        # claimable-filer and blind variants remain unsupported.
+        # state_total_tax is line 19, after the Schedule ICR credits.
         natural_to_node={
             "num_dependents": "il_1040_Dependents",
             "filer_65_or_older": "il_1040_Filer65",
@@ -426,7 +428,7 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         outputs={
             "state_adjusted_gross_income": "L9_il_base_income",
             "state_taxable_income": "L11_il_net_income",
-            "state_total_tax": "L12_il_tax",
+            "state_total_tax": "L19_tax_after_nonrefundable_credits",
         },
     ),
     OTSState.IN: StateGraphConfig(
@@ -582,8 +584,13 @@ STATE_GRAPH_CONFIGS: dict[OTSState, StateGraphConfig] = {
         # return) and phases it out on Maine AGI. dependent_exemptions is TOTAL
         # pre-phase-out dollars including that base, not additional dollars; the
         # spec takes max(base, explicit total) and then applies the phase-out.
-        # Dependents earn a credit, not an exemption. Returns where the filer or
-        # spouse can be claimed as a dependent are unsupported (tenforty-avr.3).
+        # Dependents earn a refundable credit, not an exemption, so they do not
+        # change state_total_tax (net tax); the credit is reported. The age-65
+        # flags add the chart amount per box to the standard deduction. The
+        # form's declarations bind tax_exempt_interest and schedule_1_income to
+        # their required Maine-taxed parts (Schedules 1A line 1 and 1S). Returns
+        # where the filer or spouse can be claimed as a dependent are
+        # unsupported (tenforty-avr.3). See docs/states/ME.md.
         natural_to_node={
             "dependent_exemptions": "me_1040me_L21_total_exemptions",
         },
