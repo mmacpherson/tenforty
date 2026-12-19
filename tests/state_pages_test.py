@@ -59,3 +59,40 @@ def test_page_names_every_fact_and_assumption(state):
     assert registered, f"{state} has a page but registers nothing to document"
     missing = sorted(name for name in registered if f"`{name}" not in page)
     assert not missing, f"docs/states/{state}.md does not name {missing}"
+
+
+README = PAGES.parents[1] / "README.md"
+STATE_FACTS_INDEX = PAGES.parent / "state-facts.md"
+
+
+@pytest.mark.parametrize("state", STATES_WITH_PAGES)
+def test_readme_and_index_link_every_state_page(state):
+    """A new user finds every state page from the README and the facts index."""
+    assert f"](./docs/states/{state}.md)" in README.read_text()
+    assert f"](states/{state}.md)" in STATE_FACTS_INDEX.read_text()
+
+
+def _required_facts() -> set[tuple[str, str]]:
+    required = set()
+    for year in OTSYear:
+        for state in STATES_WITH_PAGES:
+            form = jurisdiction_form(year.value, state)
+            for fact in (form or {}).get("facts", ()):
+                if fact["kind"] == "state" and any(
+                    policy["absence"] == "required" for policy in fact["policies"]
+                ):
+                    required.add((state, fact["field"]))
+    return required
+
+
+def test_readme_names_every_fact_required_without_a_default():
+    """Each state fact with no default, needed before a return computes."""
+    required = _required_facts()
+    assert ("IN", "county_code") in required
+    text = " ".join(README.read_text().split())
+    missing = sorted(
+        (state, field)
+        for state, field in required
+        if f"state_facts.{state}(" not in text or field not in text
+    )
+    assert not missing, f"README.md does not name {missing}"

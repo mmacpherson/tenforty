@@ -169,13 +169,26 @@ validation work is tracked in [tenforty-s48h](#graph-coverage).
   [prepared state itemized amounts](docs/state-facts.md#prepared-state-itemized-deductions).
   NC married-filing-separately graph returns refuse until the spouse's state
   deduction election is representable (tenforty-nbkr); auto selects graph and
-  reports the same refusal. Graph Ohio Married/Joint
-  requires the joint-credit [state fact](./docs/state-facts.md), which has no
-  default. Mississippi, which OTS doesn't cover, requires
-  its facts instead of being unavailable.
+  reports the same refusal. Some graph returns need a
+  [state fact](./docs/state-facts.md) that has no default before they compute,
+  even with only wages: every Indiana return needs
+  `state_facts.IN(county_code=...)`; Married/Joint returns in Ohio
+  (`state_facts.OH(spouses_both_have_qualifying_income=...)`), Virginia
+  (`state_facts.VA(spouse_virginia_adjusted_gross_income=...)`) and Mississippi
+  (`state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`)
+  need theirs; and a Mississippi Widow(er) return needs
+  `state_facts.MS(head_of_family_eligible=...)`. Mississippi, which OTS
+  doesn't cover, requires its facts instead of being unavailable.
 - **State pages.** A state page says which form line each result is, which
   facts are required and when, which assumptions are reported, and how graph
-  differs from OTS: [Pennsylvania](./docs/states/PA.md).
+  differs from OTS: [Arizona](./docs/states/AZ.md),
+  [California](./docs/states/CA.md), [Illinois](./docs/states/IL.md),
+  [Indiana](./docs/states/IN.md), [Maine](./docs/states/ME.md),
+  [Massachusetts](./docs/states/MA.md), [Michigan](./docs/states/MI.md),
+  [Mississippi](./docs/states/MS.md), [New Jersey](./docs/states/NJ.md),
+  [New York](./docs/states/NY.md), [North Carolina](./docs/states/NC.md),
+  [Ohio](./docs/states/OH.md), [Oregon](./docs/states/OR.md),
+  [Pennsylvania](./docs/states/PA.md) and [Virginia](./docs/states/VA.md).
 - **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
   state outside graph scope raises `UnsupportedReturnError` before computing,
   naming the reasons, because the graph is not yet validated there and its
@@ -598,7 +611,7 @@ valid options. [Error Handling](./docs/error-handling.md) describes the
 | `filer_65_or_older`          | bool                     | False               | Additional standard deduction; for 2025 also the Schedule 1-A senior deduction |
 | `spouse_65_or_older`         | bool                     | False               | As above for the spouse; Married/Joint or Married/Sep only (MFS: standard deduction box only) |
 | `federal_itemized`           | `FederalItemized` \| None | None                | Keyword-only. Itemized deductions other than taxes, net of federal limits, as allowed for the regular tax and for the AMT: `FederalItemized(regular_tax=..., amt=...)`; see [Itemized deductions](docs/itemized-deductions.md) |
-| `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Ohio and Mississippi Married/Joint returns, and Mississippi Widow(er) returns, raise until the facts are given. See [State facts](./docs/state-facts.md) |
+| `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Indiana returns (`county_code`), Ohio, Virginia and Mississippi Married/Joint returns, and Mississippi Widow(er) returns raise until the facts are given. See [State facts](./docs/state-facts.md) |
 | `on_error`                   | str                      | raise               | "raise", "warn" or "ignore". Under warn/ignore a failed return has NaN in every numeric output and `assumptions` of None, never $0; see [Failures and on_error](./docs/error-handling.md#failures-and-on_error) |
 | `backend`                    | str                      | install-dependent   | Omission uses "ots" when its extension is installed, "auto" otherwise. Explicit choices are "ots", "auto", or "graph". "auto" uses graph for 2024-2025 within graph scope and OTS otherwise; "graph" refuses a state outside graph scope unless `allow_unvalidated=True`; see [Which backend computes your return](#which-backend-computes-your-return) and [Choosing a backend](./docs/error-handling.md#choosing-a-backend) |
 | `allow_unvalidated`          | bool                     | False               | Keyword-only. Let `backend="graph"` (and `marginal_rate(s)`, `solve_for_income`) compute a state return outside graph scope, which the graph is not yet validated for. No effect on "ots" or "auto" |
