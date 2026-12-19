@@ -31,8 +31,26 @@ from tenforty import GraphSolverError, evaluate_return, solve_for_income
 
 pytestmark = pytest.mark.requires_graph
 
-SOLVER_TOLERANCE = 1e-6
-"""The graph solver's declared residual tolerance (SolverConfig::default)."""
+
+def _tolerance() -> Fraction:
+    """Return the exact solve's declared default tolerance, compared inclusively.
+
+    Read from the library (tenforty.SOLVE_TOLERANCE) rather than fixed here:
+    the default is Mike's decision, and these tests follow whatever is chosen.
+    """
+    return Fraction(tenforty.SOLVE_TOLERANCE)
+
+
+def _within(value: float, target: float) -> bool:
+    """|exact - target| <= tolerance, seen through the returned float.
+
+    The returned float is the nearest binary64 to the exact value, so it may
+    sit up to half an ulp from it; one ulp of slack covers that and nothing
+    else.
+    """
+    slack = Fraction(math.ulp(value))
+    return abs(Fraction(value) - Fraction(target)) <= _tolerance() + slack
+
 
 STATES = [
     pytest.param(None, id="federal"),
@@ -64,7 +82,7 @@ def _total_tax(kw: dict, wages: float) -> float:
 
 def _assert_reached(kw: dict, wages: float, target: float) -> None:
     assert math.isfinite(wages)
-    assert _total_tax(kw, wages) == pytest.approx(target, abs=SOLVER_TOLERANCE)
+    assert _within(_total_tax(kw, wages), target)
 
 
 def _ratio(record: dict) -> Fraction:
@@ -79,12 +97,14 @@ def _assert_reports_the_exhausted_interval(
     Follows the private exact solver's bracket_exhausted evidence: two
     endpoints, each with its candidate bits, canonical coordinate and exact
     residual, whose residuals have opposite signs. It is not a claim that the
-    endpoints' outputs are the nearest reachable values.
+    endpoints' outputs are the nearest reachable values, nor that the target
+    is unattainable everywhere: the message must say the evidence is local.
     """
     message = str(error)
     assert error.code == "bracket_exhausted"
     assert error.stage == "solve"
-    assert "not attainable" in message
+    assert "local" in message.lower(), message
+    assert "nearest" not in message.lower(), message
     assert NODE_ID.search(message) is None, message
     endpoints = error.details["endpoints"]
     assert len(endpoints) == 2
@@ -92,8 +112,9 @@ def _assert_reports_the_exhausted_interval(
     assert min(residuals) < 0 < max(residuals)
     for endpoint, residual in zip(endpoints, residuals, strict=True):
         wages = struct.unpack(">d", bytes.fromhex(endpoint["bits"]))[0]
-        assert _total_tax(kw, wages) == pytest.approx(
-            float(Fraction(target) + residual), abs=SOLVER_TOLERANCE
+        observed = _total_tax(kw, wages)
+        assert abs(Fraction(observed) - (Fraction(target) + residual)) <= Fraction(
+            math.ulp(observed)
         )
 
 
@@ -214,3 +235,19 @@ def test_solve_round_trips_targets_observed_on_tax_table_steps(
     target = _total_tax(kw, target_wages)
     solved = solve_for_income(target_tax=target, **kw, w2_income=start_wages)
     _assert_reached(kw, solved, target)
+
+
+def test_published_tax_table_amount_solves_into_its_row():
+    """2024 Single, total tax $543: wages put taxable income in row 5,400-5,450.
+
+    The 2024 Tax Table row "at least 5,400 but less than 5,450", Single, is
+    $543 (tests/fixtures/federal_tax_table/irs_tax_table_2024.csv). With the
+    $14,600 standard deduction (Rev. Proc. 2023-34) and wages only, taxable
+    income is wages - 14,600, so the answer must lie in [20,000, 20,050).
+    Any point of that plateau is acceptable.
+    """
+    solved = solve_for_income(
+        target_tax=543, year=2024, filing_status="Single", w2_income=60_000.0
+    )
+    assert 20_000 <= solved < 20_050
+    assert _within(_total_tax({"year": 2024, "filing_status": "Single"}, solved), 543)
