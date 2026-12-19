@@ -118,7 +118,7 @@
         },
         {
             "id": "ms_head_of_family_dependent",
-            "message": "MS Head of Family requires num_dependents >= 1",
+            "message": "MS Head of Family requires num_dependents >= 1: federal Head_of_House is taken as Mississippi Head of Family, which needs a qualifying dependent living in the home (Form 80-100 instructions pp. 5-6). Pass num_dependents with the number of dependents (at least 1). If the filer is federal head of household without a dependent of their own in the home, for example for a parent who lives elsewhere, pass state_facts=tenforty.state_facts.MS(head_of_family_eligible=False), which computes Mississippi Single amounts; see docs/states/MS.md.",
             "owner": "ms_80105",
             "predicates": [
                 {

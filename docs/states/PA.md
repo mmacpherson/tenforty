@@ -58,11 +58,25 @@ Each appears in `result.assumptions` when it applies.
 - `pa.schedule_sp.dependents_are_children` (graph): `num_dependents` counts
   every federal dependent, but line 19b counts dependent children only (your
   children, grandchildren or foster children), so a dependent parent or other
-  relative overstates forgiveness. Reported whenever `num_dependents` is
-  nonzero. If the federal figures allow it, pass the number of dependent
+  relative overstates forgiveness. Reported only where the reading can change
+  the forgiveness: `num_dependents` is nonzero, line 12 less the resident
+  credit is positive, and Schedule SP eligibility income gives a higher
+  forgiveness percentage with these dependents as children than with no
+  dependent children (review decision, 2026-12-18). Above that, forgiveness
+  is the same whoever the dependents are: at $75,000 single wages with two
+  dependents it is 0 either way (Table 1 ends at $6,500 + 2 x $9,500 + $2,250
+  = $27,750). If the federal figures allow it, pass the number of dependent
   children only; that also changes the federal return, which drops the $500
   credit for other dependents for each one left out (and `num_ctc_dependents`
   may not exceed the new count).
+- `pa.pa_40.line_2.us_obligation_interest_taxed` (graph): interest from
+  direct obligations of the U.S. government is PA tax-exempt (PA-40
+  instructions, Line 2. Interest Income), and so is the part of a fund's
+  dividends from exempt federal obligations (PA Schedule B instructions). No
+  input separates that income, so lines 2 and 3 take `taxable_interest` and
+  `ordinary_dividends` whole. Reported when either is positive and tax after
+  forgiveness is positive; tax is too high by up to 3.07% of any such income
+  (tenforty-s48h.91). OTS does not report it.
 
 ## Inputs refused or not read
 
@@ -94,7 +108,8 @@ Each appears in `result.assumptions` when it applies.
 
 - **U.S. Treasury interest.** `taxable_interest` goes to line 2 whole. PA
   exempts interest on U.S. obligations, so a return with Treasury interest is
-  taxed too much. Tracked in tenforty-s48h.91.
+  taxed too much; graph reports `pa.pa_40.line_2.us_obligation_interest_taxed`.
+  Tracked in tenforty-s48h.91.
 - **Exempt-interest dividends** in `taxable_exempt_interest` are added to
   line 2, not line 3 (PA Schedule B line 7). Tax and line 9 are the same,
   because both lines are taxed alike; only the line 2 and line 3 amounts

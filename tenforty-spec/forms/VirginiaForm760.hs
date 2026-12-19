@@ -78,7 +78,11 @@ virginiaForm760 year = form "va_760" (vyYear year) $ do
       count flag = ifTrue flag (dollars 1) (dollars 0)
       zeroIfAbsent = [(status, ZeroIfAbsent) | status <- allFilingStatuses]
   defineTable table
-  reportedConvention "va.itemized_deductions.federal_optimum" "standard_or_itemized" "Auto" "Auto chooses the federal deduction using federal amounts, then applies that election to Virginia, which must follow it. It does not optimize combined federal and Virginia tax. Compare explicit Standard and Itemized elections with the prepared Virginia Schedule A amount when choosing a joint federal/state election."
+  -- Reported only on an Auto return with federal itemized expenses: with none,
+  -- the standard deduction is the only election and there is nothing to choose.
+  let deductionChoice = importForm us1040DeductionChoice
+  _ <- interior "ReportFederalOptimum" "report_federal_optimum" (ifPos (importForm usScheduleAL17) (ifPos deductionChoice (dollars 0) (ifPos (dollars 0 .-. deductionChoice) (dollars 0) (dollars 1))) (dollars 0))
+  reportedWhenLine "va.itemized_deductions.federal_optimum" "standard_or_itemized" "ReportFederalOptimum" False "Auto chooses the federal deduction using federal amounts, then applies that election to Virginia, which must follow it. It does not optimize combined federal and Virginia tax. Compare explicit Standard and Itemized elections with the prepared Virginia Schedule A amount when choosing a joint federal/state election."
 
   l1 <- keyOutput "L1" "federal_agi" "Federal adjusted gross income" (roundE (importForm us1040L11))
   otherAdditions <- roundE <$> rawFact DollarsUnit "L2" "additions" "Additions from Schedule ADJ line 3 other than line 1 interest, which state_facts.VA.taxable_exempt_interest supplies"

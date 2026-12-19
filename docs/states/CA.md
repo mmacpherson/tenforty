@@ -92,13 +92,27 @@ Each appears in `result.assumptions` only where it applies.
   surviving spouse).
 - `ca.schedule_p.alternative_minimum_tax_not_computed` (graph): line 61 is
   taken as 0 on a return that itemizes on California without
-  `alternative_minimum_tax`. Schedule P adds back property and other itemized
-  taxes, so a large itemized amount can produce California AMT without any
-  option gains.
+  `alternative_minimum_tax`: the supplied `itemized_deductions` exceeds the
+  standard deduction ($5,540 single or separate, $11,080 otherwise, for 2024;
+  $5,706 and $11,412 for 2025; booklet line 18), so line 18 is the itemized
+  amount. Schedule P adds back property and other itemized taxes, so a large
+  itemized amount can produce California AMT without any option gains. A
+  return on the standard deduction is not reported: Schedule P line 1 adds
+  back the standard deduction, and with no other preference items 7% of
+  AMTI less the exemption stays below the line 31 regular tax
+  (docs/validation/derivations/ca-2024-2025.md, AMT check).
 - `ca.itemized_deductions.separate_spouse_consistent` (graph): on a
   married/RDP filing separately return, the larger of the prepared itemized
   amount and the standard deduction is taken, assuming the spouse made the
-  same choice (booklet line 18: both spouses itemize or neither does).
+  same choice (booklet line 18: both spouses itemize or neither does). It is
+  reported on every separate return, even with nothing itemized, because the
+  spouse's choice can bind this one (review decision, 2026-12-18): if the
+  spouse itemizes, this return must itemize too, even below the standard
+  deduction, and tenforty, which always takes the larger, then overstates the
+  deduction by the standard deduction less the itemized amount (up to about
+  $530 of tax at the 9.3% rate on the $5,706 standard deduction for 2025). If
+  the spouse takes the standard deduction, pass
+  `state_facts.CA(itemized_deductions=0)`.
 - `state.tax_exempt_interest.not_added` (OTS only): OTS takes no state facts,
   so it leaves other states' bond interest out of California income.
 

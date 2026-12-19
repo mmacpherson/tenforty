@@ -57,7 +57,11 @@ needed, and that 0 is valid.
 Each appears in `result.assumptions` only where it can change the result.
 
 - `va.itemized_deductions.federal_optimum`: `"Auto"` picks the federal
-  deduction on federal amounts and Virginia follows it.
+  deduction on federal amounts and Virginia follows it. Reported only on an
+  Auto return with federal itemized expenses (federal Schedule A line 17
+  positive); with none, the standard deduction is the only election, so
+  there is nothing to choose (review decision, 2026-12-18,
+  tenforty-s48h.112).
 - `va.credit.dependents_without_virginia_income`: the low-income credit takes
   the return's Virginia AGI as family AGI; dependents are taken to have no
   Virginia income.

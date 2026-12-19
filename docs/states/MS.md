@@ -110,6 +110,13 @@ Each appears in `result.assumptions` only where it can change the result.
   the age-65 flags) and `state_adjustment` (no Mississippi line; use
   `taxable_other_income` or `itemized_deductions`). The message says to pass
   0.
+- A Head_of_House or Widow(er) return taken as Mississippi Head of Family
+  (`head_of_family_eligible` absent on Head_of_House, or True) with
+  `num_dependents` 0 is refused: Head of Family needs a qualifying dependent
+  in the home. The message says to pass `num_dependents` (at least 1), or
+  `state_facts=tenforty.state_facts.MS(head_of_family_eligible=False)` for a
+  federal head of household without a dependent in the home (a parent who
+  lives elsewhere), which computes Single amounts.
 - Not read: the federal QBI inputs, `incentive_stock_option_gains`, and for
   2025 `qualified_tips`, `qualified_overtime` and `vehicle_loan_interest`:
   each is a federal deduction below AGI or an AMT item with no Mississippi

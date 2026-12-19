@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "739b544dd8ea314e9b93b25658adb78096ad97662d9fd2892e7242e1fa2389f2",
-        "manifest_sha256": "ce69f2245a4826e475c6f3f203ce7c44c9ccd9e799f0e4cd697147b616fde63d"
+        "sha256": "6f8f9a492bb619a085aea343e05b6b16b304b28f7aa3d91e2204b0640356e454",
+        "manifest_sha256": "6f639cb40207dbd7d41f9a34020c825c670364eb411c76fce7907873b91ffe08"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "ada52078aa3f8ec59a3d56bb0f147eb67404ee7c202507605a9b0c1918777607",
-        "manifest_sha256": "59f1a97241c9c139542a248022ef9c8773154d1931ecbe98913ec8ace1cd0666"
+        "sha256": "51bdd2775fe6dc36a1f8d03732dd318b0e282c52475bf4a51085449cc4c75a84",
+        "manifest_sha256": "0331104c186f7e25077ae8257e1b1390c98c054e64b7d275c78b33203578a25b"
       }
     }
   },
@@ -1801,7 +1801,7 @@
           },
           "head_of_household": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MS Head of Family requires num_dependents >= 1"
+            "detail": "MS Head of Family requires num_dependents >= 1: federal Head_of_House is taken as Mississippi Head of Family, which needs a qualifying dependent living in the home (Form 80-100 instructions pp. 5-6). Pass num_dependents with the number of dependents (at least 1). If the filer is federal head of household without a dependent of their own in the home, for example for a parent who lives elsewhere, pass state_facts=tenforty.state_facts.MS(head_of_family_eligible=False), which computes Mississippi Single amounts; see docs/states/MS.md."
           },
           "qualifying_widow": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
@@ -1815,7 +1815,7 @@
           },
           "head_of_household": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "MS Head of Family requires num_dependents >= 1"
+            "detail": "MS Head of Family requires num_dependents >= 1: federal Head_of_House is taken as Mississippi Head of Family, which needs a qualifying dependent living in the home (Form 80-100 instructions pp. 5-6). Pass num_dependents with the number of dependents (at least 1). If the filer is federal head of household without a dependent of their own in the home, for example for a parent who lives elsewhere, pass state_facts=tenforty.state_facts.MS(head_of_family_eligible=False), which computes Mississippi Single amounts; see docs/states/MS.md."
           },
           "qualifying_widow": {
             "message": "Mississippi returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
@@ -1985,14 +1985,14 @@
       "refused_statuses": {
         "2024": {
           "married_separate": {
-            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility.",
-            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility."
+            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty.",
+            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty."
           }
         },
         "2025": {
           "married_separate": {
-            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility.",
-            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility."
+            "message": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty.",
+            "detail": "NC married filing separately requires the spouse\u2019s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse\u2019s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse\u2019s election). Otherwise prepare the N.C. return outside tenforty."
           }
         }
       },

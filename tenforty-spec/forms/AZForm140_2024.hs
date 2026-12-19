@@ -20,6 +20,7 @@ taxableOtherIncomeDescription =
 
 azForm140_2024 :: Either FormError Form
 azForm140_2024 = form "az_140" 2024 $ do
+  reportedConvention "az.itemized_deductions.separate_spouse_consistent" "filing_status" "Married/Sep" "Arizona married filing separately: both spouses must itemize or both take the standard deduction (Form 140 instructions 2024, page 5, Box 6: \"If one of you itemizes, you both must itemize.\"). This return takes the larger of state_facts.AZ.itemized_deductions and the standard deduction, assuming the spouse made the same choice. If the spouse takes the standard deduction, pass state_facts.AZ(itemized_deductions=0) so this return does too. If the spouse itemizes and this return's itemized deductions are below the standard deduction, this return must still itemize; tenforty does not compute that case and overstates the line 43 deduction by the difference."
   -- Every entry is a whole dollar, 50 cents rounding up (instructions, "Tips
   -- for Preparing Your Return", https://azdor.gov/sites/default/files/document/FORMS_INDIVIDUAL_2024_140i.pdf).
   -- A federal qualifying surviving spouse files as head of household.
