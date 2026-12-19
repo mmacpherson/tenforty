@@ -484,6 +484,26 @@ def _ots_deduction_shortfall_2025(common, std):
     return lawful - ots
 
 
+def _tax_effect_bound_2025(graph_taxable, ots_taxable):
+    """Largest tax gap two taxable incomes can show, per dollar of their difference.
+
+    Below $100,000 line 16 comes from the Tax Table, which prices a whole row at once:
+    rows are $10 wide or less under $25, $25 wide from $25 to $3,000 and $50 wide from
+    $3,000 to $100,000 (2025 Form 1040 Instructions, Tax Table, printed p.68). Two
+    taxable incomes a gap s apart can sit in rows whose priced points are up to s plus
+    one row width apart, taxed at most 22% (every status, below $100,000, Tax
+    Computation Worksheet). From $100,000 up tax is a formula: at most 37% of s.
+    Returns (rate, extra_taxable_income) so the bound is rate * (s + extra).
+    """
+    higher, lower = max(graph_taxable, ots_taxable), min(graph_taxable, ots_taxable)
+    if lower >= 100_000.0:
+        return 0.37, 0.0
+    row_width = 50.0 if higher >= 3_000.0 else 25.0 if higher >= 25.0 else 10.0
+    if higher < 100_000.0:
+        return 0.22, row_width
+    return 0.37, 50.0
+
+
 @pytest.mark.requires_ots
 @given(
     year=st.sampled_from([2024, 2025]),
@@ -549,6 +569,32 @@ def _ots_deduction_shortfall_2025(common, std):
     qualified_overtime=0,
     vehicle_loan_interest=5_000,
 )
+# Tax Table row steps: the MFS car-loan $1 crosses a row edge (TI 10,900 vs 10,899,
+# OTS $1,093 vs graph $1,088; TI 475 vs 474, OTS $49 vs graph $46).
+@example(
+    year=2025,
+    w2_income=26_650,
+    filing_status="Married/Sep",
+    state_and_local_taxes=0,
+    itemize=False,
+    filer_65_or_older=False,
+    spouse_65_or_older=False,
+    qualified_tips=0,
+    qualified_overtime=0,
+    vehicle_loan_interest=1,
+)
+@example(
+    year=2025,
+    w2_income=475,
+    filing_status="Married/Sep",
+    state_and_local_taxes=0,
+    itemize=True,
+    filer_65_or_older=False,
+    spouse_65_or_older=False,
+    qualified_tips=0,
+    qualified_overtime=0,
+    vehicle_loan_interest=1,
+)
 # Two-backend oracle: bounded, it does not scale with the deep profile.
 @settings(max_examples=200, deadline=None)
 @pytest.mark.requires_graph
@@ -570,7 +616,7 @@ def test_obbba_inputs_parity(
     $250,000 and $500,000; car loan line 28/29; MFS car loan), the return is still
     compared: OTS's taxable income must be the graph's less the shortfall the defect's
     mechanism predicts, from the published rules, and its total tax may differ by at
-    most the 37% top rate on that shortfall. Everything else must agree: whole-dollar
+    most the rate on that shortfall, widened by one Tax Table row below $100,000. Everything else must agree: whole-dollar
     inputs give the same taxable income, and line 24 allows the optional whole-dollar
     rounding plus the 2024 OTS head-of-household bracket error where it applies.
     No ISO input is drawn, so the OTS senior AMT add-back defect cannot bind here.
@@ -616,7 +662,11 @@ def test_obbba_inputs_parity(
         and graph.federal_taxable_income > 191_150
     ):
         tolerance += KNOWN_ISSUES["hoh_bracket"]
-    tax_effect = 0.37 * shortfall
+    ots_taxable = max(0.0, graph.federal_taxable_income + shortfall)
+    rate, row_slack = _tax_effect_bound_2025(graph.federal_taxable_income, ots_taxable)
+    tax_effect = math.copysign(rate * (abs(shortfall) + row_slack), shortfall)
+    if shortfall == 0:
+        tax_effect = 0.0
     low = min(0.0, tax_effect) - tolerance
     high = max(0.0, tax_effect) + tolerance
     diff = ots.federal_total_tax - graph.federal_total_tax
