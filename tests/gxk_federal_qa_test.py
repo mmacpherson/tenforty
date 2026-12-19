@@ -5,7 +5,7 @@ import struct
 import pytest
 
 from tenforty.errors import GraphInputError, GraphResourceError
-from tenforty.models import TaxReturnInput
+from tenforty.models import TaxReturnInput, UnsupportedReturnError
 
 from .fixtures.helpers import native_graph_module
 
@@ -76,11 +76,15 @@ def test_python_keeps_pre_lift_ordinary_and_model_acknowledgment(qa):
 
 
 def test_python_qa_validation_and_graph_input_refusals(qa):
-    """Preserve input model domains and fail closed outside federal scope."""
+    """Preserve input model domains and fail closed outside graph scope.
+
+    Every in-scope state is admitted since PR3 (tests/gxk_state_natural_test.py);
+    a state outside graph scope still refuses before any native work.
+    """
     with pytest.raises(ValueError):
         qa(0.0, qualified_dividends=4.0, ordinary_dividends=float("-inf"))
-    with pytest.raises(ValueError, match="federal"):
-        qa(0.0, state="CA")
+    with pytest.raises(UnsupportedReturnError, match="not yet validated"):
+        qa(0.0, state="MD")
     with pytest.raises(GraphInputError) as error:
         qa(0.0, qa_outputs=("us_schedule_eic_EITC",))
     assert error.value.code == "required_fact"

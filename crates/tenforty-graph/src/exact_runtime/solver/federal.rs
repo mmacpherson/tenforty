@@ -73,6 +73,36 @@ pub(super) struct BoundFederal<'a> {
     ms: Option<ms_natural::BoundMs>,
 }
 
+/// Whether a node reads no input or fact at all (a jurisdiction with no income
+/// tax computes its total as a literal zero, with nothing to prepare).
+fn constant(
+    graph: &crate::exact_graph::ExactGraphData,
+    node: NodeId,
+    meter: &WorkMeter,
+) -> Result<bool, Failure> {
+    let mut seen = HashSet::new();
+    let mut pending = vec![node];
+    while let Some(current) = pending.pop() {
+        charge(node, meter)?;
+        if !seen.insert(current) {
+            continue;
+        }
+        let op = &graph
+            .nodes
+            .get(&current)
+            .ok_or(EvalError::NodeNotFound(current))?
+            .op;
+        if matches!(
+            op,
+            Op::Input | Op::Fact { .. } | Op::Import { .. } | Op::Unimplemented { .. }
+        ) {
+            return Ok(false);
+        }
+        pending.extend(op.dependencies());
+    }
+    Ok(true)
+}
+
 impl<'a> FederalRow<'a> {
     fn bind(&self, outputs: &[NodeId], meter: &WorkMeter) -> Result<BoundFederal<'a>, Failure> {
         if !matches!(self.year, 2024 | 2025) {
@@ -89,9 +119,10 @@ impl<'a> FederalRow<'a> {
         validate_outputs(self.graph, outputs, meter)?;
         for node in outputs {
             charge()?;
-            if !graph.nodes[node].name.as_deref().is_some_and(|name| {
-                name.starts_with("us_") || (self.ms.is_some() && name.starts_with("ms_80105_"))
-            }) {
+            let declared = graph.nodes[node].name.as_deref().is_some_and(|name| {
+                name.starts_with("us_") || self.ms.is_some_and(|state| state.is_state_output(name))
+            });
+            if !declared && !constant(graph, *node, meter)? {
                 return Err(Failure::Invalid("invalid_config", Some(*node)));
             }
         }
@@ -297,7 +328,7 @@ impl<'a> FederalRow<'a> {
         if let Some(ms) = self
             .ms
             .as_ref()
-            .filter(|_| self.status == FilingStatus::MarriedJoint)
+            .filter(|ms| self.status == FilingStatus::MarriedJoint && ms.owns_joint_perturbation())
         {
             natural.validate(None, meter)?;
             let point = natural.prepare(None, meter)?;
@@ -306,7 +337,7 @@ impl<'a> FederalRow<'a> {
                 self.graph.data.nodes[node]
                     .name
                     .as_deref()
-                    .is_some_and(|name| name.starts_with("ms_80105_"))
+                    .is_some_and(|name| ms.is_state_output(name))
             });
             return Err(ms.refuse_mfj_solve(state_output, axis));
         }
@@ -373,15 +404,17 @@ impl<'a> FederalRow<'a> {
                 .map_err(|error| error.at_stage(ErrorStage::Prepare))
                 .and_then(|snapshot| evaluate_prepared(snapshot, &[], self.require, meter));
             let rejection = preflight.err().or_else(|| {
-                (self.status == FilingStatus::MarriedJoint).then(|| {
-                    let state_output = outputs.iter().any(|node| {
-                        self.graph.data.nodes[node]
-                            .name
-                            .as_deref()
-                            .is_some_and(|name| name.starts_with("ms_80105_"))
-                    });
-                    ms.refuse_mfj_solve(state_output, axis)
-                })
+                (self.status == FilingStatus::MarriedJoint && ms.owns_joint_perturbation()).then(
+                    || {
+                        let state_output = outputs.iter().any(|node| {
+                            self.graph.data.nodes[node]
+                                .name
+                                .as_deref()
+                                .is_some_and(|name| ms.is_state_output(name))
+                        });
+                        ms.refuse_mfj_solve(state_output, axis)
+                    },
+                )
             });
             if let Some(error) = rejection {
                 return Outcome {

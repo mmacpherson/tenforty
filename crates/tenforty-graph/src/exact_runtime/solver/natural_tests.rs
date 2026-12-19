@@ -862,6 +862,7 @@ fn ms_immutable_binding_rejects_duplicate_targets_with_absent_sources() {
         form: &form,
         inputs: &MsInputs {
             supplied: vec![],
+            naturals: vec![],
             facts: vec![],
         },
     };
@@ -1366,6 +1367,7 @@ fn natural_direction_authenticated_ms_joint_checks_point_before_ownership_refusa
     ] {
         let inputs = MsInputs {
             supplied: vec!["w2_income".into()],
+            naturals: vec![],
             facts: vec![
                 ("ms_80105_TaxpayerAGI".into(), f64_amount(taxpayer)),
                 ("ms_80105_SpouseAGI".into(), f64_amount(0.0)),
@@ -1472,6 +1474,7 @@ fn natural_direction_composes_authenticated_ms_dividend_presence() {
         form: &form,
         inputs: &MsInputs {
             supplied: vec!["qualified_dividends".into()],
+            naturals: vec![],
             facts: vec![],
         },
     };

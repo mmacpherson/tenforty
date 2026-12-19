@@ -1,4 +1,7 @@
-//! Bind the authenticated Mississippi declarations to one immutable natural row.
+//! Bind one authenticated state form's declarations to an immutable natural row.
+//!
+//! Every carrier comes from the verified manifest: a bound fact's concept names
+//! the natural field it reads. Nothing here names a state or a concept.
 use super::{federal::lookup, state_recipe::*, *};
 use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
 use serde_json::Value;
@@ -9,6 +12,10 @@ use std::collections::BTreeMap;
 pub(super) struct MsInputs {
     pub supplied: Vec<String>,
     pub facts: Vec<(String, Amount)>,
+    /// Values of naturals a bound fact reads that have no federal route
+    /// (counts and state-only amounts), as the public row holds them.
+    #[serde(default)]
+    pub naturals: Vec<(String, Amount)>,
 }
 
 pub(super) struct MsContext<'a> {
@@ -50,6 +57,20 @@ impl MsContext<'_> {
                 return Err(invalid("invalid_config"));
             }
         }
+        if self.inputs.naturals.len() > 16 {
+            return Err(invalid("invalid_config"));
+        }
+        let mut naturals = BTreeMap::new();
+        for (name, amount) in &self.inputs.naturals {
+            meter.charge(1).ok_or_else(|| invalid("resource_limit"))?;
+            if name.len() > 64 || naturals.insert(name.as_str(), amount).is_some() {
+                return Err(invalid("invalid_config"));
+            }
+        }
+        let concept_fields = self.form["concept_fields"]
+            .as_object()
+            .ok_or_else(|| invalid("invalid_config"))?;
+        let _ = details;
         let mut targets = HashSet::new();
         let mut carriers = Vec::new();
         let mut fixed = Vec::new();
@@ -90,6 +111,19 @@ impl MsContext<'_> {
                     }
                     meter.charge(1).ok_or(EvalError::ResourceLimit(target))?;
                     fixed.push((target, Amount::F64 { bits: bits.clone() }));
+                    // A declared presence node records that the fact was given.
+                    if let Some(presence) = fact["presence_node"].as_str() {
+                        let node = lookup(graph, presence, None, meter)?;
+                        if !targets.insert(node) {
+                            return Err(Failure::Invalid("invalid_config", Some(node)));
+                        }
+                        fixed.push((
+                            node,
+                            Amount::F64 {
+                                bits: format!("{:016x}", 1.0f64.to_bits()),
+                            },
+                        ));
+                    }
                 } else if matches!(spec.absence(status), crate::fact::Absence::Required) {
                     return Err(EvalError::RequiredFact(name.to_owned()).into());
                 }
@@ -98,44 +132,38 @@ impl MsContext<'_> {
             if !active {
                 continue;
             }
-            let (field, fixed_value) = match fact["concept"].as_str() {
-                Some("wages") => ("w2_income", None),
-                Some("business-income") => ("self_employment_income", None),
-                Some("rental-income") => ("rental_income", None),
-                Some("taxable-interest") => ("taxable_interest", None),
-                Some("tax-exempt-interest") => ("tax_exempt_interest", None),
-                Some("other-schedule-1-income") => ("schedule_1_income", None),
-                Some("ordinary-dividends") => ("ordinary_dividends", None),
-                Some("dependent-count") => ("num_dependents", Some(f64::from(details.dependents))),
-                Some("filer-age-65") => ("filer_65_or_older", Some(f64::from(details.filer_65))),
-                Some("spouse-age-65") => ("spouse_65_or_older", Some(f64::from(details.spouse_65))),
-                _ => return Err(Failure::Invalid("invalid_config", Some(target))),
-            };
+            let field = fact["concept"]
+                .as_str()
+                .and_then(|concept| concept_fields.get(concept))
+                .and_then(|field| field.as_str())
+                .ok_or(Failure::Invalid("invalid_config", Some(target)))?;
             let explicit = supplied.contains(field);
-            if let Some(value) = fixed_value {
-                if value != 0.0 || explicit {
-                    meter.charge(1).ok_or(EvalError::ResourceLimit(target))?;
-                    fixed.push((
-                        target,
-                        Amount::F64 {
-                            bits: format!("{:016x}", value.to_bits()),
-                        },
-                    ));
-                }
-            } else {
-                let source = primary
-                    .get(field)
-                    .copied()
-                    .flatten()
-                    .ok_or_else(|| invalid("unknown_input"))?;
+            if let Some(source) = primary.get(field).copied().flatten() {
+                // A federal natural: copy its prepared value, after the
+                // federal derivation (dividend lift, Schedule SE wages).
                 carriers.push(Carrier {
                     source,
                     target,
                     supplied: explicit,
                 });
+            } else if let Some(amount) = naturals.remove(field) {
+                // A natural with no federal route keeps its row value.
+                let Amount::F64 { bits } = amount else {
+                    return Err(Failure::Invalid("invalid_scalar", Some(target)));
+                };
+                if bits.len() != 16 {
+                    return Err(Failure::Invalid("invalid_scalar", Some(target)));
+                }
+                let zero = decode_bits(bits)? == 0.0;
+                if !zero || explicit {
+                    meter.charge(1).ok_or(EvalError::ResourceLimit(target))?;
+                    fixed.push((target, Amount::F64 { bits: bits.clone() }));
+                }
+            } else if explicit {
+                return Err(Failure::Invalid("invalid_config", Some(target)));
             }
         }
-        if !fixed_facts.is_empty() {
+        if !fixed_facts.is_empty() || !naturals.is_empty() {
             return Err(invalid("invalid_config"));
         }
         Ok(BoundMs {
@@ -144,19 +172,36 @@ impl MsContext<'_> {
         })
     }
 
+    /// Whether the form declares a perturbation-ownership rule for joint
+    /// returns: its prepared joint facts cannot follow an income change.
+    pub(super) fn owns_joint_perturbation(&self) -> bool {
+        self.form["planning"].as_array().is_some_and(|rules| {
+            rules.iter().any(|rule| {
+                rule["statuses"]
+                    .as_array()
+                    .is_some_and(|statuses| statuses.iter().any(|status| status == "Married/Joint"))
+            })
+        })
+    }
+
+    /// Whether an output node belongs to this state's form.
+    pub(super) fn is_state_output(&self, name: &str) -> bool {
+        self.form["node_prefix"]
+            .as_str()
+            .is_some_and(|prefix| name.starts_with(prefix))
+    }
+
     pub(super) fn refuse_mfj_solve(&self, state_output: bool, axis: &str) -> Failure {
-        let concept = match axis {
-            "w2_income" => Some("wages"),
-            "self_employment_income" => Some("business-income"),
-            "ordinary_dividends" => Some("ordinary-dividends"),
-            "qualified_dividends" => Some("qualified-dividends"),
-            _ => None,
-        };
+        let concept = self.form["concept_fields"].as_object().and_then(|fields| {
+            fields
+                .iter()
+                .find(|(_, field)| field.as_str() == Some(axis))
+                .map(|(concept, _)| concept.as_str())
+        });
         if state_output {
             if let Some(rule) = self.form["planning"].as_array().and_then(|rules| {
                 rules.iter().find(|rule| {
-                    rule["id"] == "ms_perturbation_ownership"
-                        && rule["outputs"] == "state_dependent"
+                    rule["outputs"] == "state_dependent"
                         && rule["statuses"].as_array().is_some_and(|statuses| {
                             statuses.iter().any(|status| status == "Married/Joint")
                         })
@@ -180,7 +225,7 @@ impl MsContext<'_> {
         Failure::Structured(Box::new(StructuredError::new(
             ErrorKind::InvalidConfig,
             ErrorStage::Prepare,
-            "Private MS natural solves require a non-joint filing status.".into(),
+            "This state's joint facts cannot follow a solved income change; private natural solves require a non-joint filing status.".into(),
         )))
     }
 }

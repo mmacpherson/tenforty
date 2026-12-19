@@ -5,13 +5,21 @@ const REQUEST_BYTES: usize = 64 * 1024;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
+struct StateRequest {
+    jurisdiction: String,
+    #[serde(flatten)]
+    inputs: ms_natural::MsInputs,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Request {
     year: u16,
     status: FilingStatus,
     raw: Vec<(String, Amount)>,
     details: Details,
     require: Vec<String>,
-    ms: Option<ms_natural::MsInputs>,
+    state: Option<StateRequest>,
     routes: Routes,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
@@ -67,16 +75,19 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
 
     // Verified input bytes are supplied by Python; graph load has its own cap.
     let form = request
-        .ms
+        .state
         .as_ref()
-        .map(|_| authenticated_ms_form(graph, request.year))
+        .map(|state| authenticated_state_form(graph, request.year, &state.jurisdiction))
         .transpose()?;
     let context = form
         .as_ref()
-        .zip(request.ms.as_ref())
-        .map(|(form, inputs)| ms_natural::MsContext { form, inputs });
+        .zip(request.state.as_ref())
+        .map(|(form, state)| ms_natural::MsContext {
+            form,
+            inputs: &state.inputs,
+        });
     let require = if let Some(form) = &form {
-        complete_ms_require(form, &request.require)?
+        complete_require(form, &request.require)?
     } else if request.require.is_empty() {
         Vec::new()
     } else {
@@ -187,6 +198,20 @@ pub(crate) fn run_ms_prepared(graph: &str, payload: &str) -> Result<String, Box<
 }
 
 pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
+    let form = authenticated_state_form(source, year, "MS")?;
+    if form["invariants"].as_array().is_none_or(Vec::is_empty) {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+    Ok(form)
+}
+
+/// The verified manifest's declarations for one jurisdiction, with the
+/// manifest's concept-to-field map and the form's node prefix attached.
+pub(crate) fn authenticated_state_form(
+    source: &str,
+    year: u16,
+    jurisdiction: &str,
+) -> Result<serde_json::Value, Failure> {
     const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
     let (expected_graph, manifest) = match year {
         2024 => (
@@ -206,18 +231,35 @@ pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_jso
         .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
     let form = declared["forms"]
         .as_array()
-        .and_then(|forms| forms.iter().find(|form| form["jurisdiction"] == "MS"))
+        .and_then(|forms| {
+            forms
+                .iter()
+                .find(|form| form["jurisdiction"] == jurisdiction)
+        })
         .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-    let rules = form["invariants"]
-        .as_array()
-        .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-    if rules.is_empty() {
+    if form["invariants"].as_array().is_none() {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
-    Ok(form.clone())
+    let concepts = declared["concepts"]
+        .as_array()
+        .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
+    let mut fields = serde_json::Map::new();
+    for concept in concepts {
+        let (Some(id), Some(field)) = (concept["id"].as_str(), concept["field"].as_str()) else {
+            return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+        };
+        fields.insert(id.to_owned(), field.into());
+    }
+    let prefix = form["form"]
+        .as_str()
+        .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
+    let mut form = form.clone();
+    form["concept_fields"] = fields.into();
+    form["node_prefix"] = format!("{prefix}_").into();
+    Ok(form)
 }
 
-fn complete_ms_require<'a>(
+fn complete_require<'a>(
     form: &'a serde_json::Value,
     supplied: &[String],
 ) -> Result<Vec<&'a str>, Failure> {
@@ -230,8 +272,7 @@ fn complete_ms_require<'a>(
         .ok_or_else(invalid)?;
     let expected: HashSet<_> = ordered.iter().copied().collect();
     let supplied_set: HashSet<_> = supplied.iter().map(String::as_str).collect();
-    if expected.is_empty()
-        || expected.len() != ordered.len()
+    if expected.len() != ordered.len()
         || supplied_set.len() != supplied.len()
         || expected != supplied_set
     {
@@ -242,7 +283,7 @@ fn complete_ms_require<'a>(
 
 fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failure> {
     let form = authenticated_ms_form(source, request.year)?;
-    let require = complete_ms_require(&form, &request.require)?;
+    let require = complete_require(&form, &request.require)?;
     if request.inputs.len() > 32
         || request.outputs.len() != 1
         || !matches!(
