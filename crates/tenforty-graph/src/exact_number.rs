@@ -102,9 +102,9 @@ impl Exact {
     /// The whole number nearest, halves rounding up: floor(x + 1/2), the
     /// graph's `round` quantizer at a $1 step.
     #[cfg(feature = "python")]
-    pub fn round_half_up(&self) -> Option<i64> {
+    pub fn round_half_up(&self) -> BigInt {
         let half = BigRational::new(BigInt::one(), BigInt::from(2));
-        (&self.0 + half).floor().to_integer().to_i64()
+        (&self.0 + half).floor().to_integer()
     }
 
     /// The nearest binary64, ties to even; overflow is `float_overflow`.

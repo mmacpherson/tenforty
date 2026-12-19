@@ -53,8 +53,9 @@ Not yet exact:
   not ours to change.
 
 Resource limits: every exact evaluation runs under the runtime's size and work
-limits. A scalar call gets a fresh work budget for each `eval` (and each
-`eval_derived`); a batch row shares one budget across all its outputs. No
+limits. A scalar call gets a fresh work budget for each `eval` and each
+`eval_derived`; a batch row gets one budget for all its line outputs and a
+second, fresh one for its derived values. No
 return in the 625,616-return comparison came near a limit (values at most 32
 bits wide, at most about 0.3 million work units against 4.3 billion), but no
 worst-case bound over all inputs is established.
