@@ -16,7 +16,7 @@ pub(crate) struct ExactGraph {
     pub data: ExactGraphData,
     pub limits: ExactLimits,
     /// Named nodes, for constant-time lookups from the bindings.
-    #[cfg_attr(not(any(feature = "python", feature = "wasm")), allow(dead_code))]
+    #[cfg_attr(not(any(test, feature = "python", feature = "wasm")), allow(dead_code))]
     names: HashMap<String, NodeId>,
 }
 type WireGraph = Graph<RatioText, Option<RatioText>>;
@@ -211,7 +211,7 @@ impl ExactGraph {
     }
 
     /// The node with this name, in constant time.
-    #[cfg_attr(not(any(feature = "python", feature = "wasm")), allow(dead_code))]
+    #[cfg_attr(not(any(test, feature = "python", feature = "wasm")), allow(dead_code))]
     pub(crate) fn node_id(&self, name: &str) -> Option<NodeId> {
         self.names.get(name).copied()
     }
