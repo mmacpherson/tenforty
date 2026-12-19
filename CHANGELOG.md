@@ -35,7 +35,7 @@
 - `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
   engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
   marginal rate can describe the neighbouring row.
-- The browser's WASM module grows from 547 KB to 829 KB.
+- The browser's WASM module grows from 547 KB to 833 KB.
 
 ### Changed (OTS separate returns in CA, AZ and NY; federal separate filers)
 
