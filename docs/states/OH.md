@@ -92,7 +92,9 @@ apply: `oh.ots.schedule_1_income.not_deducted` (nonzero
 (Schedule C or rental income), `oh.ots.joint_filing_credit.not_taken` (every
 joint return), `oh.ots.senior_citizen_credit.not_taken` (a filer or joint
 spouse 65 or older), `oh.ots.earned_income_credit.not_taken`
-(`eitc_eligible=True`) and
+(`eitc_eligible=True`),
+`oh.ots.exemption.allowed_at_750000` (2025, income inputs totalling
+$750,000 or more) and
 `oh.schedule_of_adjustments.us_obligation_interest_taxed` (interest or
 dividends). Tax-exempt interest on OTS is reported as
 `state.tax_exempt_interest.not_added`.
@@ -158,6 +160,7 @@ dividends). Tax-exempt interest on OTS is reported as
 
 | | OTS | Graph | Why |
 |---|---|---|---|
+| 2025 exemption at Ohio MAGI of $750,000 or more | $1,900 each; reported as `oh.ots.exemption.allowed_at_750000` | $0 | 2025 IT 1040 line 4 table ([upstream report 25](../upstream-ots-reports.md#25-2025-oh-it-1040-allows-the-1900-exemption-at-ohio-magi-of-750000-or-more-finding-oh-ots-2025-exemption-750k)) |
 | Business Income Deduction | None: Schedule C profit taxed as nonbusiness income; reported | Deducted up to the limit; the rest taxed at 3% | Schedule of Business Income; IT 1040 lines 6 and 8b (booklet pp. 26-27) |
 | Joint filing credit | Not taken, reported on joint returns | Computed from the required fact | Schedule of Credits line 12; R.C. 5747.05(E) |
 | Senior citizen credit | Not taken, reported with a 65-or-older flag | $50 from the age-65 flags | Schedule of Credits line 4; R.C. 5747.055(F) |

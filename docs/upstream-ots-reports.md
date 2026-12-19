@@ -7,9 +7,9 @@ and the text to send.
 
 **Status: drafted, not sent.** Sending is Mike's, in his own time.
 
-**Bundle for one email (2026-11-04):** reports 1, 2, 4–18; reports 22 and 23 (2026-11-07 and later) are newer and not yet in that bundle. Report 3 is withdrawn
-(our own error), and report 9 is offered tentatively because it is not
-reproduced end to end. The "Pending adjudication" section at the end lists
+**Bundle for one email (2026-11-04):** reports 1, 2, 4–18; reports 22 and 23 (2026-11-07 and later) and 24-26 (2026-12-18) are newer and not yet in that bundle. Report 3 is withdrawn
+(our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
+items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
 defects; leave them out of the email.
 
@@ -395,26 +395,84 @@ Not patched locally, for the same reason as report 6.
 
 ---
 
-## 9. NY IT-201: three possible typos outside our parity tests (not yet burned in)
+## 9. NY IT-201: the worksheet 10 guard ends the program, and worksheet 11 uses 1.09% (plus a head-of-household typo and four 2021 worksheet slips)
 
-**Releases:** OpenTaxSolver2024_22.06 and OpenTaxSolver2025_23.06
+**Status: draft, not sent.** Mike sends.
 
-We noticed these while tracing report 8. None falls within the Single and
-Married-filing-jointly W-2 cases our parity suite samples, so we have not
-reproduced them end to end. We offer them tentatively.
+**Releases:** OpenTaxSolver2021_19.08 through OpenTaxSolver2025_23.06 (NY_IT201)
 
-- **Head of Household, first bracket ceiling.** `TaxRateFunction` reads
-  `if (income <= 12080.0)` (`taxsolve_NY_IT201_2024.c:548`,
+We first noticed the worksheet items while tracing report 8 and offered them
+tentatively. Two of them we have since reproduced end to end, and they are the
+serious ones; we would be grateful for a second look at all of them.
+
+- **Worksheet 10 guard (2021-2025): `exit(1)` for single and separate filers
+  with taxable income over $5,000,000.** In `tax_computation_worksheet`, the
+  single / married-filing-separately branch reads
+
+  ```c
+     if ((L[33] > 107750.0) && (L[38] <= 5000000.0))
+      worksheet9();
+     else
+     if  ((L[33] > 5000000.0) && (L[38] <= 5000000.0))
+      worksheet10();
+     else
+      { printf("AGI Case not handled.\n"); ... exit(1); }
+  ```
+
+  (`taxsolve_NY_IT201_2021.c:1114`, `_2022.c:973`, `_2023.c:973`,
+  `_2024.c:985`, `_2025.c:961`). Worksheet 9 has already taken every line 38
+  up to $5,000,000, so the worksheet 10 test can never succeed, and IT-201-I
+  says worksheet 10 is for line 33 over $5,000,000 (not over $25,000,000) and
+  line 38 **more than** $5,000,000 (2024 IT-201-I p. 36). As written, every
+  such return prints "AGI Case not handled" and exits. Reproducer: 2024
+  Single, wages $5,100,000 (line 33 $5,100,000, line 38 $5,092,000): the
+  program exits with status 1. Worksheet 10 gives $449,929 + 10.3% x $92,000 =
+  $459,405, plus the $32,571 recapture base and the $32,500 incremental benefit
+  = $524,476. Wages $5,008,000 (line 38 exactly $5,000,000) compute normally.
+  The joint and head-of-household branches just above and below test
+  `L[38] > 5000000.0`, so we think `<=` was meant to be `>`.
+- **Worksheet 11 rate (2021-2025).** `ws[2] = 0.0109 * ws[1];`
+  (`taxsolve_NY_IT201_2022.c:840`, `_2023.c:840`, `_2024.c:852`,
+  `_2025.c:828`; 2021 `ws[3] = 0.0109 * ws[2];` at `:916`). IT-201-I worksheet
+  11 multiplies line 38 by 10.9% (.109) (2024 p. 37), as worksheets 6 and 16
+  do in the same file. Reproducer: 2025 Single, wages $30,000,000: OTS reports
+  $326,912.80; the worksheet gives 10.9% x $29,992,000 = $3,269,128, ten times
+  as much.
+- **Head of Household, first bracket ceiling (2024, 2025).** `TaxRateFunction`
+  reads `if (income <= 12080.0)` (`taxsolve_NY_IT201_2024.c:548`,
   `taxsolve_NY_IT201_2025.c:524`), but the next line computes
   `512.0 + 0.045 * (income - 12800.0)`, and `Report_bracket_info` uses 12800. It
   looks like a transposition of 12,800. For taxable income from $12,080 to
-  $12,800 the tax would come out up to about $3.60 low.
-- **Worksheet 11 rate.** `ws[2] = 0.0109 * ws[1];` (`taxsolve_NY_IT201_2024.c:852`)
-  seems to intend 10.9%, i.e. 0.109. It only applies above $25,000,000 of AGI.
-- **Worksheet 10 guard.** Single / MFS worksheet 10 is selected on
-  `L[38] <= 5000000`. We may be misreading it, but `>` would seem to be the
-  intended test. As written, taxable income over $5,000,000 appears to fall
-  through to "AGI Case not handled".
+  $12,800 the tax would come out up to about $3.60 low. Not yet reproduced end
+  to end.
+- **2021 only: four worksheet slips.** Comparing the 2021 program with the 2021
+  IT-201-I (pp. 52-56):
+  - Worksheet 4 (joint, line 38 over $2,155,350): the stop test reads
+    `if (ws[1] >= 5050000.0)` where the form skips lines 4-10 once line 1 is
+    $2,205,350 or more. Above $2,205,350 the line 9 ratio exceeds 1. 2021
+    Married/Joint, wages $4,000,000: OTS reports $2,550,603.60; the worksheet
+    gives 9.65% x $3,983,950 = $384,451.18.
+  - Worksheet 5 (joint, line 38 over $5,000,000): `ws[6] = ws[1] - 63086.0;`
+    where line 6 is the constant $63,086. It matters for line 33 under
+    $5,050,000.
+  - Worksheets 14, 15 and 16 (head of household): `ws[3] = 0.0109 * ws[2];`
+    in all three, where the form prints 9.65%, 10.3% and 10.9%. 2021 Head of
+    Household, wages $2,000,000: OTS reports $21,677.92; worksheet 14 gives
+    9.65% x $1,988,800 = $191,919.20.
+  - Worksheet 9 (single): `if (ws[1] >= 1127500.0)` where the form says
+    $1,127,550, which changes the tax only for line 33 from $1,127,500 to
+    $1,127,547.
+  The 2022-2025 programs restructured these worksheets and match the forms
+  apart from worksheets 10 and 11.
+
+**Possible fix:** `L[38] > 5000000.0` in the worksheet 10 test; `0.109` in
+worksheet 11 (and, for 2021, the constants above).
+
+We may be misreading the intent, and offer the last two items more
+tentatively than the first two. Not patched locally. tenforty refuses the
+affected returns before calling the NY program (tenforty-s48h.94) and records
+the reproducers as strict xfails in `tests/ots_ny_worksheet_exit_test.py`, run
+in a child process because the exit would end the test run.
 
 ---
 
@@ -1121,6 +1179,118 @@ xfails in `tests/ma_form1_ots_income_test.py`.
 
 ---
 
+## 24. CA 540 uses the Tax Rate Schedule at exactly $100,000 of taxable income (finding CA-OTS-SCHEDULE-AT-100K)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (CA_540)
+**Files:** `TaxRateFunction` at `src/taxsolve_CA_540_2018.c:144` (the same
+test at `:144`-`:148` in every release through 2025), and the line 31 box at
+`taxsolve_CA_540_2023.c:1536`, `_2024.c:1546`, `_2025.c:1493`.
+
+```c
+ if (income < 100000.0)   /* Quantize to match tax-table exactly. */
+  {
+   if (income < 99951.0)
+    { ... }
+   else x = 99975.0;
+   tx = (int)(TaxRateFormula( x, status ));
+  }
+ else
+  tx = TaxRateFormula( income, status );
+```
+
+The Form 540 booklet says "If your taxable income on line 19 is $100,000 or
+less, use the tax table" (2023-2025 booklets, line 31 instructions), and the
+table's last row is $99,951 to $100,000. The `else x = 99975.0` branch is
+already there for that row, but the outer `< 100000.0` sends $100,000 itself to
+the rate schedule, as does `if (L[19] < 100000.00)` for the line 31 box.
+
+**Minimal reproducer:** 2024 Single, wages $105,540 (standard deduction $5,540,
+line 19 $100,000). The 2024 table row gives $5,840, less the $149 exemption
+credit: $5,691. OTS reports $5,693. 2023 (wages $105,363): table $5,951 less
+$144 = $5,807; OTS $5,809. 2025 (wages $105,706): table $5,736 less $153 =
+$5,583; OTS $5,586.
+
+**Possible fix:** `income <= 100000.0` and `L[19] <= 100000.00`.
+
+Offered tentatively: the effect is a few dollars at a single income. Not
+patched locally. Recorded as strict xfails in `tests/ots_ca_line_62_test.py`
+and as parity signature CA-OTS-SCHEDULE-AT-100K.
+
+---
+
+## 25. 2025 OH IT 1040 allows the $1,900 exemption at Ohio MAGI of $750,000 or more (finding OH-OTS-2025-EXEMPTION-750K)
+
+**Status: draft, not sent.** Mike sends.
+
+**Release:** OpenTaxSolver2025_23.06 (OH_IT1040)
+**File:** `src/taxsolve_OH_IT1040_2025.c:299-305`
+
+```c
+ if (L[3] <= 40000.0)			/* Updated for 2025. */
+  exemption_amnt = 2400.0;
+ else
+ if (L[3] <= 80000.0)
+  exemption_amnt = 2150.0;
+ else
+  exemption_amnt = 1900.0;
+```
+
+The 2025 IT 1040 instructions' line 4 table (booklet p. 16) has a fourth row:
+"$750,000 or greater ... $0". As written, every return above $80,000 keeps
+$1,900 per exemption.
+
+**Minimal reproducer:** 2025 Single, wages $750,000, one exemption, no business
+income. The form gives line 4 $0, line 5 $750,000, and tax $2,394.32 plus
+3.125% of the excess over $100,000 = $22,706.82 ($22,707). OTS reports line 5
+$748,100 and tax $22,647.44.
+
+**Possible fix:** an `else if (L[3] < 750000.0) exemption_amnt = 1900.0; else
+exemption_amnt = 0.0;` branch. (The table is keyed to Ohio MAGI, which adds the
+business income deduction back; `L[3]` equals it only without business
+income.)
+
+Not patched locally. Recorded as a strict xfail in
+`tests/ots_oh_va_upstream_defects_test.py`; tenforty reports
+`oh.ots.exemption.allowed_at_750000` on 2025 OTS returns whose income can reach
+$750,000.
+
+---
+
+## 26. VA 760 reports the next bracket at exactly $3,000, $5,000 and $17,000 (finding VA-OTS-BRACKET-AT-KNOT)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (VA_760)
+**Files:** `Report_bracket_info`, `src/taxsolve_VA_760_2024.c:52-54` (`:52` in
+every release through 2024, `:55` in 2025)
+
+```c
+ if (income < 3000.0) rate = 0.02;  else
+ if (income < 5000.0) rate = 0.03;  else
+ if (income < 17000.0) rate = 0.05; else  rate = 0.0575;
+```
+
+The Form 760 Tax Rate Schedule (2023-2025 instructions, p. 34) reads "Not over
+$3,000" 2%, "over $3,000 but not over $5,000" 3%, and so on, so taxable income
+of exactly $3,000, $5,000 or $17,000 is in the lower row. The tax itself is
+unaffected (`TaxRateFunction` is continuous at each knot); only the bracket line
+is.
+
+**Minimal reproducer:** 2025 Single, wages $26,680 (standard deduction $8,750,
+one $930 exemption, line 15 $17,000): OTS says "You are in the 5.8% marginal
+tax bracket"; the schedule row is 5%.
+
+**Possible fix:** `<=` in the three tests. `Report_bracket_info` in CA_540 uses
+the same `<` form, so if this is a slip it may be one there too.
+
+Offered tentatively: if the line is meant to report the rate on the next
+dollar, it is right as it stands. Not patched locally. Recorded as strict xfails
+in `tests/ots_oh_va_upstream_defects_test.py`.
+
+---
+
 ## Pending adjudication — do not send
 
 These are disagreements between OTS and PSL Tax-Calculator found by the
@@ -1138,4 +1308,6 @@ claim about OTS yet.
 
 Not upstream, and so not listed: mapping-layer findings in our own OTS input
 maps (for example `tenforty-r91.5`, NY exemptions; `tenforty-r91.6`, the OR
-spouse exemption; the MA_1 map passing only wages). Those are tenforty's to fix.
+spouse exemption; the MA_1 map passing only wages; the CA_540 map never
+entering line 62, `tenforty-s48h.108`; PA_40 and VA_760 statuses the forms do
+not have, `tenforty-r91.9`). Those are tenforty's to fix.
