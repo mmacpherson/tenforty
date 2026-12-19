@@ -47,6 +47,7 @@ from tenforty.models import (
     OTSFilingStatus,
     OTSState,
     SubordinateFormConfig,
+    UnsupportedInputError,
 )
 from tenforty.state_facts import IN
 
@@ -337,14 +338,15 @@ def test_status_guard_fails_when_the_mapping_is_removed(monkeypatch, year, form_
         test_ots_form_maps_filing_status_when_its_template_reads_one(year, form_id)
 
 
-@pytest.mark.parametrize(
-    ("state", "status"),
-    [("MA", "Widow(er)"), ("VA", "Head_of_House"), ("VA", "Widow(er)")],
-)
+@pytest.mark.parametrize(("state", "status"), [("MA", "Widow(er)")])
 @pytest.mark.requires_ots
 def test_ots_refuses_a_filing_status_the_state_program_cannot_compute(state, status):
-    """MA_1 has no Widow(er) case and VA_760 neither Head_of_House nor Widow(er)."""
-    with pytest.raises(ValueError, match="cannot compute filing status"):
+    """MA_1 has no Widow(er) case, and Form 1 no such status to lower it to.
+
+    VA_760 Head_of_House and Widow(er) were refused here until tenforty-r91.9
+    lowered them to Filing Status 1; tests/ots_state_status_test.py holds them.
+    """
+    with pytest.raises(UnsupportedInputError, match="cannot compute filing status"):
         evaluate_return(
             year=2024,
             state=state,
