@@ -11,7 +11,7 @@ import re
 import warnings
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 
@@ -1109,6 +1109,186 @@ def _ca_line_62(state: OTSState, state_return: dict[str, Any] | None) -> int:
     return int((excess * _CA_LINE_62_RATE).quantize(Decimal(1), ROUND_HALF_UP))
 
 
+# OTS NY IT-201 picks a tax computation worksheet in `tax_computation_worksheet`
+# once line 33 (NY AGI) is over $107,650. Where its choice or arithmetic departs
+# from IT-201-I for a return natural inputs reach, tenforty refuses the return
+# before OTS runs its NY program (tenforty-s48h.94, upstream report 9):
+#
+# - 2021-2025, Single and Married/Sep: worksheet 10 is guarded by line 38 <=
+#   $5,000,000 where IT-201-I says more than $5,000,000, so line 38 over
+#   $5,000,000 with line 33 at most $25,000,000 reaches "AGI Case not handled"
+#   and `exit(1)`, ending the Python process. Above $25,000,000, worksheet 11
+#   multiplies by 0.0109 where IT-201-I prints 10.9%.
+# - 2021 only (2021 IT-201-I worksheets, pp. 52-56): worksheet 4 skips its
+#   phase-in from $5,050,000 of line 33 instead of $2,205,350, and worksheet 5
+#   enters line 33 less $63,086 on line 6 instead of $63,086 (joint and
+#   surviving spouse); worksheets 14-16 multiply by 0.0109 where IT-201-I prints
+#   9.65%, 10.3% and 10.9% (head of household); worksheet 9 skips its phase-in
+#   from $1,127,500 instead of $1,127,550 (single and separate).
+#
+# The NY map passes OTS no NY-only line, so line 33 is federal AGI as OTS
+# rebuilds it from the federal return (lines 20-23 and 25-31 take no natural
+# input), line 36 is 0, and line 34 is the standard deduction: above $1,000,000
+# of line 33, IT-196 allows only half the charitable gifts of federal Schedule A
+# lines 11-13 (OTS `wrksheet5` and `wrksheet6`), which no natural input fills.
+# Every interval below lies above $1,000,000, so each is a line 33 interval.
+_NY_STANDARD_DEDUCTION = {
+    OTSFilingStatus.SINGLE: 8_000.0,
+    OTSFilingStatus.MARRIED_SEPARATE: 8_000.0,
+    OTSFilingStatus.MARRIED_JOINT: 16_050.0,
+    OTSFilingStatus.WIDOW_WIDOWER: 16_050.0,
+    OTSFilingStatus.HEAD_OF_HOUSEHOLD: 11_200.0,
+}
+_NY_WORKSHEET_10_TAXABLE_INCOME = 5_000_000.0
+_NY_WORKSHEET_11_AGI = 25_000_000.0
+_SEPARATE_OR_SINGLE = frozenset(
+    {OTSFilingStatus.SINGLE, OTSFilingStatus.MARRIED_SEPARATE}
+)
+_JOINT_OR_SURVIVING = frozenset(
+    {OTSFilingStatus.MARRIED_JOINT, OTSFilingStatus.WIDOW_WIDOWER}
+)
+_EXIT_PROBLEM = (
+    "its New York taxable income (IT-201 line 38) is over $5,000,000, a case "
+    "OTS's worksheet selection does not handle: its NY program would end the "
+    "whole Python process"
+)
+_TENTH_PROBLEM = (
+    "its New York AGI (IT-201 line 33) is over $25,000,000, where OTS's tax "
+    "computation worksheet 11 multiplies taxable income by 1.09% instead of the "
+    "10.9% IT-201-I prints, so OTS would report a tenth of the tax"
+)
+
+
+@dataclass(frozen=True)
+class _NyWorksheetDefect:
+    """Line 33 from ``low`` (inclusive) up to ``high`` (exclusive) is misstated."""
+
+    years: range
+    statuses: frozenset[OTSFilingStatus]
+    low: float
+    high: float
+    problem: str
+
+
+# Line 38 over $5,000,000 is line 33 over $5,000,000 plus the $8,000 deduction.
+# The 2021 phase-in multipliers are rounded to four places (Round, half up), so
+# OTS and IT-201-I agree until (line 33 - base) / 50,000 rounds away from 1.
+_NY_WORKSHEET_DEFECTS = (
+    _NyWorksheetDefect(
+        range(2021, 2026),
+        _SEPARATE_OR_SINGLE,
+        math.nextafter(_NY_WORKSHEET_10_TAXABLE_INCOME + 8_000.0, math.inf),
+        math.nextafter(_NY_WORKSHEET_11_AGI, math.inf),
+        _EXIT_PROBLEM,
+    ),
+    _NyWorksheetDefect(
+        range(2021, 2026),
+        _SEPARATE_OR_SINGLE,
+        math.nextafter(_NY_WORKSHEET_11_AGI, math.inf),
+        math.inf,
+        _TENTH_PROBLEM,
+    ),
+    _NyWorksheetDefect(
+        range(2021, 2022),
+        _SEPARATE_OR_SINGLE,
+        1_127_500.0,
+        1_127_547.5,
+        "OTS's 2021 worksheet 9 skips its phase-in from $1,127,500 of New York "
+        "AGI (IT-201 line 33) where IT-201-I says $1,127,550, so it would "
+        "overstate the tax",
+    ),
+    _NyWorksheetDefect(
+        range(2021, 2022),
+        _JOINT_OR_SURVIVING,
+        2_205_352.5,
+        5_050_000.0,
+        "its New York AGI (IT-201 line 33) is over $2,205,350 and under "
+        "$5,050,000, where OTS's 2021 worksheet 4 keeps phasing in past the "
+        "$2,205,350 IT-201-I stops at and its worksheet 5 enters line 33 less "
+        "$63,086 where IT-201-I enters $63,086, so OTS would misstate the tax",
+    ),
+    _NyWorksheetDefect(
+        range(2021, 2022),
+        frozenset({OTSFilingStatus.HEAD_OF_HOUSEHOLD}),
+        math.nextafter(1_616_450.0 + 11_200.0, math.inf),
+        math.inf,
+        "its New York taxable income (IT-201 line 38) is over $1,616,450, where "
+        "OTS's 2021 worksheets 14 to 16 multiply it by 1.09% instead of the "
+        "9.65%, 10.3% and 10.9% IT-201-I prints, so OTS would report about a "
+        "tenth of the tax",
+    ),
+)
+
+_NY_LINE_INPUTS = (
+    "w2_income",
+    "taxable_interest",
+    "ordinary_dividends",
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "self_employment_income",
+    "rental_income",
+    "schedule_1_income",
+)
+
+
+def _positive_input_total(natural_form_values: dict[str, Any]) -> float:
+    """Bound federal AGI from above: no natural input adds more than its value."""
+    return sum(
+        float(value)
+        for value in natural_form_values.values()
+        if isinstance(value, numbers.Real) and value > 0
+    )
+
+
+def _ny_line_33_slack(natural_form_values: dict[str, Any]) -> float:
+    """How far OTS's line 33 can sit from federal AGI.
+
+    OTS's NY program imports each federal line rounded to the dollar
+    (``ImportFederalReturnData``) and adds them up, so with cents in the inputs,
+    or the cents of the deductible half of self-employment tax, line 33 can
+    differ from federal AGI by half a dollar per such line. Whole-dollar
+    inputs without self-employment income leave no slack.
+    """
+    values = [float(natural_form_values.get(name) or 0.0) for name in _NY_LINE_INPUTS]
+    with_cents = sum(1 for value in values if value != int(value))
+    self_employed = 2 if natural_form_values.get("self_employment_income") else 0
+    if not with_cents and not self_employed:
+        return 0.0
+    return 0.5 * (sum(1 for value in values if value) + self_employed)
+
+
+def _require_ots_ny_tax_worksheets(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    """Refuse the NY returns OTS's tax computation worksheets cannot compute."""
+    if state != OTSState.NY:
+        return
+    status = natural_form_values.get("filing_status")
+    defects = [
+        defect
+        for defect in _NY_WORKSHEET_DEFECTS
+        if year in defect.years and status in defect.statuses
+    ]
+    if not defects:
+        return
+    slack = _ny_line_33_slack(natural_form_values)
+    lowest = min(defect.low for defect in defects)
+    if _positive_input_total(natural_form_values) + slack < lowest:
+        return
+    federal = evaluate_natural_input_form(
+        OTSYear(year), OTSState.NONE, natural_form_values
+    )
+    line_33 = federal["federal_adjusted_gross_income"]
+    for defect in defects:
+        if line_33 + slack >= defect.low and line_33 - slack < defect.high:
+            raise UnsupportedInputError(
+                f"OTS cannot compute this {year} NY "
+                f"{OTSFilingStatus(status).value} return with federal AGI "
+                f"{line_33:,.2f}: {defect.problem} (upstream OTS defect, "
+                "tenforty-s48h.94)." + _graph_remedy(year, state)
+            )
+
+
 def _ots_template_keys(year: int, form_id: str) -> frozenset[str]:
     return frozenset(field.key for field in OTS_FORM_CONFIG[(year, form_id)].fields)
 
@@ -1133,6 +1313,7 @@ def require_ots_supports(
     _require_ots_reads_inputs(year, state, natural_form_values)
     require_ots_state_inputs(year, state, natural_form_values)
     _require_ots_federal_itemized(state, natural_form_values, year)
+    _require_ots_ny_tax_worksheets(year, state, natural_form_values)
     if state not in _OTS_STATES_READING_FEDERAL_SCHEDULE_A:
         return
     if natural_form_values.get("standard_or_itemized") != OTSDeductionType.STANDARD:
