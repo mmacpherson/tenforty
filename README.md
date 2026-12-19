@@ -793,6 +793,13 @@ rate the rows step through, not the zero inside a row. Some comparisons of nearl
 also take the wrong side of a tie in floating point, which is tracked as
 `tenforty-msj2`.
 
+Values and slopes come from two engines. `evaluate_return` reads each amount
+as the decimal you typed and computes every line exactly; the marginal-rate
+APIs still differentiate in floating point. Where an input puts a line exactly
+on a threshold or Tax Table row edge through cents that cancel (interest of
+$20,000.00 with a $0.01 gain, say), the exact value takes the row the form
+does, while a slope computed in floating point can describe the row beside it.
+
 **State and total-tax slopes include the state.** Whole-dollar rounding of a
 form line passes the underlying rate through, so on a 2025 Single IL return
 with $120,000 of wages the state slope is the 4.95% flat rate. A stepwise

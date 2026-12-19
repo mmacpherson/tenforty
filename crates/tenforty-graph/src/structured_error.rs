@@ -3,6 +3,7 @@ use crate::eval::EvalError;
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 use crate::exact_graph::LoadError;
@@ -23,6 +24,11 @@ pub(crate) enum ErrorCategory {
     Internal,
 }
 
+// The browser build constructs only its own stages; the shared vocabulary stays whole.
+#[cfg_attr(
+    all(feature = "wasm", not(feature = "python"), not(test)),
+    allow(dead_code)
+)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum ErrorStage {
@@ -39,6 +45,10 @@ pub(crate) enum ErrorStage {
 }
 
 impl ErrorStage {
+    #[cfg_attr(
+        all(feature = "wasm", not(feature = "python"), not(test)),
+        allow(dead_code)
+    )]
     pub(crate) fn from_name(name: &str) -> Option<Self> {
         match name {
             "load" => Some(Self::Load),
@@ -107,6 +117,7 @@ pub(crate) struct StructuredError {
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 #[derive(Debug)]
@@ -148,6 +159,11 @@ impl StructuredError {
             .insert("right".into(), json!(right.to_string()));
         self.details.insert("op".into(), json!(op));
     }
+    #[cfg(any(
+        test,
+        feature = "python",
+        all(target_arch = "wasm32", feature = "exact-runtime-qa")
+    ))]
     pub(crate) fn shape_limit() -> Self {
         Self::new(
             ErrorKind::ResourceLimit,
@@ -158,6 +174,7 @@ impl StructuredError {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub(crate) fn from_load(error: LoadError) -> Result<Self, UnhandledNativeKind> {
@@ -185,7 +202,7 @@ impl StructuredError {
         }
         Ok(result)
     }
-    #[cfg(any(test, feature = "python"))]
+    #[cfg(any(test, feature = "python", feature = "wasm"))]
     /// Type a float-solver failure. Evaluation failures keep their own kind
     /// (at the solve stage, or the invariant stage for an invariant failure).
     /// The float solver never proves an opposite-sign bracket before its

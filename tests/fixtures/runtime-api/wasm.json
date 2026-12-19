@@ -34,6 +34,7 @@
       "__destroy_into_raw",
       "checkInvariants",
       "eval",
+      "evalDerived",
       "free",
       "gradient",
       "gradientVector",

@@ -1,9 +1,12 @@
+use crate::eval::{EvalError, EvaluationGraph};
 use crate::exact::RatioText;
 use crate::exact_limits::{ExactLimits, WorkMeter};
 use crate::exact_number::{Exact, NumberError};
 use crate::graph::{
     Bracket, BracketTable, FactSchemaError, FilingStatus, Graph, Invariant, Node, NodeId, Op,
+    TableId,
 };
+use crate::operations::{BracketView, Tables};
 use std::collections::HashMap;
 
 pub(crate) type ExactGraphData = Graph<Exact, Option<Exact>>;
@@ -12,6 +15,9 @@ pub(crate) type ExactGraphData = Graph<Exact, Option<Exact>>;
 pub(crate) struct ExactGraph {
     pub data: ExactGraphData,
     pub limits: ExactLimits,
+    /// Named nodes, for constant-time lookups from the bindings.
+    #[cfg_attr(not(any(test, feature = "python", feature = "wasm")), allow(dead_code))]
+    names: HashMap<String, NodeId>,
 }
 type WireGraph = Graph<RatioText, Option<RatioText>>;
 
@@ -185,6 +191,25 @@ impl ExactGraph {
             })
             .collect::<Result<_, LoadError>>()?;
 
+        // A node stored under another key, or two nodes with one name, has no
+        // single answer to "which node is this name"; refuse it in every
+        // schema, as schema 3 already does.
+        let mut names = HashMap::new();
+        for (&key, node) in &nodes {
+            if key != node.id {
+                let mut error = LoadError::new("schema_version");
+                error.node = Some(key);
+                return Err(error);
+            }
+            if let Some(name) = &node.name {
+                if names.insert(name.clone(), key).is_some() {
+                    let mut error = LoadError::new("schema_version");
+                    error.node = Some(key);
+                    error.name = Some(name.clone());
+                    return Err(error);
+                }
+            }
+        }
         Ok(Self {
             limits,
             data: Graph {
@@ -196,11 +221,46 @@ impl ExactGraph {
                 outputs: raw.outputs,
                 invariants,
             },
+            names,
         })
+    }
+
+    /// The node with this name, in constant time.
+    #[cfg_attr(not(any(test, feature = "python", feature = "wasm")), allow(dead_code))]
+    pub(crate) fn node_id(&self, name: &str) -> Option<NodeId> {
+        self.names.get(name).copied()
     }
 
     #[cfg(test)]
     pub fn encode(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(&self.data)
+    }
+}
+
+impl BracketView<Exact> for Bracket<Exact, Option<Exact>> {
+    fn threshold(&self) -> Option<&Exact> {
+        self.threshold.as_ref()
+    }
+
+    fn rate(&self) -> &Exact {
+        &self.rate
+    }
+}
+
+impl Tables<Exact> for ExactGraphData {
+    type Bracket = Bracket<Exact, Option<Exact>>;
+
+    fn brackets(&self, status: FilingStatus, table: &TableId) -> Option<&[Self::Bracket]> {
+        self.tables
+            .get(table)
+            .map(|table| table.brackets.get(status).as_slice())
+    }
+}
+
+impl EvaluationGraph<Exact> for ExactGraphData {
+    const METERED: bool = true;
+    fn validate_active(_: &Op<Exact>, _: NodeId) -> Result<(), EvalError> {
+        // The bounded loader validates every exact operation before execution.
+        Ok(())
     }
 }

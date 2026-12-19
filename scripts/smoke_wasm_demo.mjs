@@ -442,6 +442,48 @@ assert.throws(
   BrowserContractError,
 );
 
+// One runtime, two engines: values are exact, solves float. A solve must leave
+// both at the same point, on success and on failure.
+function toyGraph(op) {
+  return graphlib.Graph.fromJson(
+    JSON.stringify({
+      meta: { schema_version: 2 },
+      nodes: {
+        0: { id: 0, name: "x", op: { type: "input" } },
+        1: { id: 1, name: "y", op },
+        2: { id: 2, op: { type: "literal", value: { n: "0", d: "1" } } },
+      },
+      inputs: [0],
+      outputs: [1],
+    }),
+  );
+}
+{
+  const identity = toyGraph({ type: "add", left: 0, right: 2 });
+  const runtime = new graphlib.Runtime(identity, graphlib.FilingStatus.single());
+  runtime.set("x", 1);
+  assert.equal(runtime.solve("y", 2, "x", 1), 2);
+  assert.equal(runtime.eval("y"), 2, "eval must read the solved input");
+  runtime.set("x", 1);
+  assert.throws(() => runtime.solve("y", -5, "x", 1));
+  assert.equal(runtime.eval("y"), 1, "a failed solve must leave the input as set");
+}
+{
+  const square = toyGraph({ type: "mul", left: 0, right: 0 });
+  const runtime = new graphlib.Runtime(square, graphlib.FilingStatus.single());
+  runtime.set("x", 1e308);
+  let failure;
+  try {
+    runtime.eval("y");
+  } catch (error) {
+    failure = error;
+  }
+  assert.ok(failure, "an exact result with no float view must throw");
+  assert.equal(failure.code, "float_overflow");
+  assert.equal(failure.category, "domain");
+  assert.equal(failure.stage, "output");
+}
+
 console.log(
   `WASM browser contract passed: ${contract.parity_cases.length} value cases, ${contract.gradient_cases.length} gradient regions, ${contract.supported_years.length} tax years, and ${offered.length} of ${Object.keys(contract.jurisdictions).length} jurisdictions offered`,
 );
