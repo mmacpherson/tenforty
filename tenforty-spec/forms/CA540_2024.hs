@@ -8,12 +8,12 @@ where
 import CaliforniaIncome
 import CaliforniaTax
 import FormRefs
+import SeparateSpouseDeduction
 import TablesCA2024
 import TenForty
 
 ca540_2024 :: Either FormError Form
 ca540_2024 = form "ca_540" 2024 $ do
-  reportedConvention "ca.itemized_deductions.separate_spouse_consistent" "filing_status" "Married/Sep" "California Married/RDP filing separately: both spouses must itemize or both take the standard deduction (booklet line 18). This return takes the larger of the prepared California itemized deductions and the standard deduction, assuming the spouse's choice is consistent with it. If the spouse takes the standard deduction, pass state_facts.CA(itemized_deductions=0) so this return does too. If the spouse itemizes and this return's itemized deductions are below the standard deduction, this return must still itemize; tenforty does not compute that case and overstates the line 18 deduction by the difference."
   defineTable californiaBracketsTable2024
 
   -- Money lines are whole dollars (pre-printed .00 on Form 540).
@@ -52,7 +52,8 @@ ca540_2024 = form "ca_540" 2024 $ do
   stdDed <-
     interior "StdDed" "ca_std_deduction" $
       byStatusE (fmap lit caStandardDeduction2024)
-  l18 <- interior "L18" "deduction" $ greaterOf itemized stdDed
+  l18Choice <- separateSpouseDeduction "CA" "California Form 540 booklet, line 18 (2024 and 2025): \"If married/or an RDP and filing separate tax returns, you and your spouse/RDP must either both itemize your deductions (even if the itemized deductions of one spouse/RDP are less than the standard deduction) or both take the standard deduction.\"" "https://www.ftb.ca.gov/forms/2024/2024-540-booklet.html" itemized stdDed
+  l18 <- interior "L18" "deduction" l18Choice
 
   -- Line 19: Taxable income (CA AGI minus deductions, not below zero)
   l19 <-

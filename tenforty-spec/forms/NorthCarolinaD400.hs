@@ -22,6 +22,12 @@
 --   federal child tax credit was allowed, by filing status and federal AGI.
 -- * Line 11 (p. 14): the N.C. standard deduction or N.C. itemized deductions
 --   (Schedule A), whichever is larger; no extra amount for age or blindness.
+--   Married filing separately: the standard deduction is $12,750 "If spouse
+--   does not claim itemized deductions" and 0 "If spouse claims itemized
+--   deductions", and it is 0 for anyone "not eligible for the federal
+--   standard deduction", which a separate filer is when the spouse itemizes
+--   on the federal return (IRC 63(c)(6)(A)). One required fact covers both
+--   (tenforty-nbkr).
 -- * Lines 14-15 (p. 14): line 14 may be negative on the form; line 15 is the
 --   flat rate times line 14, 0 when line 14 is zero or less. Public
 --   state_taxable_income floors line 14 at 0 (tenforty-r91.7, approved
@@ -43,6 +49,10 @@ taxableExemptInterestDescription =
 taxableOtherIncomeDescription :: Text
 taxableOtherIncomeDescription =
   "The part of schedule_1_income (federal Schedule 1 other income) that North Carolina taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. North Carolina starts from federal adjusted gross income and deducts on D-400 Schedule S Part B: state or local income tax refunds included federally (line 17), taxable Social Security and Tier 1 or Tier 2 railroad retirement benefits, including railroad unemployment and sickness benefits (line 19), and the other Part B items when they are inside schedule_1_income, such as Bailey retirement benefits (line 20) or uniformed services retirement pay (line 21). Unemployment compensation, gambling winnings and other income stay taxed. The rest of a positive schedule_1_income is deducted on D-400 line 9. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds."
+
+spouseItemizesDescription :: Text
+spouseItemizesDescription =
+  "Married filing separately: True if your spouse claims itemized deductions on their N.C. return (D-400 Schedule A) or on their federal return; False if the spouse takes the standard deduction on both. False is valid. Either kind of itemizing makes your N.C. standard deduction 0: the D-401 chart (p. 14) gives a married-filing-separately filer $12,750 'If spouse does not claim itemized deductions' and 0 'If spouse claims itemized deductions', and 'If you are not eligible for the federal standard deduction, your N.C. standard deduction is ZERO', which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A); IRS Publication 501). When True, D-400 line 11 is your N.C. itemized deductions, state_facts.NC.itemized_deductions (0 when absent and you have no federal itemized expenses). If the spouse itemizes on the federal return, your federal return cannot take the standard deduction either: pass standard_or_itemized='Itemized'. Required on every Married/Sep return, because the two cases differ by up to $12,750 of N.C. taxable income and nothing else in the inputs says which applies."
 
 itemizedDeductionsDescription :: Text
 itemizedDeductionsDescription =
@@ -84,9 +94,11 @@ northCarolinaD400 year taxRate standardDeduction source = form "nc_d400" year $ 
 
   -- Line 11: NC Standard Deduction or NC Itemized Deductions, the larger.
   l10_itemized <- stateFact DollarsUnit "L10_itemized" "itemized_deductions" itemizedDeductionsDescription zeroIfAbsent False source
+  spouseItemizes <- stateFact BoolUnit "SpouseItemizes" "spouse_claims_itemized_deductions" spouseItemizesDescription [(MarriedSeparate, Required)] False source
+  let separateStandard = ifTrue spouseItemizes (dollars 0) (lit (bsMarriedSeparate standardDeduction))
   l10_std <-
     interior "L10_std" "standard_deduction" $
-      byStatusE (fmap lit standardDeduction)
+      byStatusE ((fmap lit standardDeduction) {bsMarriedSeparate = separateStandard})
   l10 <- interior "L10" "deduction_amount" $ roundE (greaterOf l10_itemized l10_std)
 
   -- Lines 12b and 14: NC taxable income, (L6 + L7) - (L9 + L10b + L11),
@@ -128,7 +140,6 @@ northCarolinaD400 year taxRate standardDeduction source = form "nc_d400" year $ 
     keyOutput "L18" "overpayment" "Overpayment" $
       l16 `excessOf` l12
 
-  declare (UnavailableStatus MarriedSeparate "tenforty-nbkr" "NC married filing separately requires the spouse’s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse’s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse’s election). Otherwise prepare the N.C. return outside tenforty.")
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (NonnegativePublicAmount "taxable_exempt_interest")
   declare (NonnegativePublicAmount "taxable_other_income")

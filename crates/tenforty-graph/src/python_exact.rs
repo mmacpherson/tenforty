@@ -42,10 +42,18 @@ fn derived_specs(spec: &str) -> PyResult<Vec<exact_point::Derived>> {
 }
 
 /// The canonical decimal of a finite float, rounded half up to whole dollars,
-/// as the engine reads and rounds it; None for a non-finite value.
+/// as the engine reads and rounds it, at any size; None for a non-finite value.
 #[pyfunction]
-pub(crate) fn _exact_whole_dollars(value: f64) -> Option<i64> {
+pub(crate) fn _exact_whole_dollars(py: Python<'_>, value: f64) -> PyResult<Option<Py<PyAny>>> {
     exact_point::whole_dollars(value)
+        .map(|whole| {
+            // Decimal text crosses the boundary; Python's int has no width.
+            Ok(py
+                .get_type::<pyo3::types::PyInt>()
+                .call1((whole.to_string(),))?
+                .unbind())
+        })
+        .transpose()
 }
 
 fn eval_error(stage: ErrorStage, error: EvalError) -> PyErr {
@@ -54,8 +62,7 @@ fn eval_error(stage: ErrorStage, error: EvalError) -> PyErr {
 
 fn input_node(graph: &Loaded, name: &str) -> PyResult<NodeId> {
     graph
-        .data
-        .node_id_by_name(name)
+        .node_id(name)
         .ok_or_else(|| eval_error(ErrorStage::Set, EvalError::InputNotSet(name.to_owned())))
 }
 
@@ -63,7 +70,7 @@ fn output_nodes(graph: &Loaded, names: &[String]) -> PyResult<Vec<NodeId>> {
     names
         .iter()
         .map(|name| {
-            graph.data.node_id_by_name(name).ok_or_else(|| {
+            graph.node_id(name).ok_or_else(|| {
                 eval_error(
                     ErrorStage::Point,
                     EvalError::NodeNameNotFound(name.to_owned()),

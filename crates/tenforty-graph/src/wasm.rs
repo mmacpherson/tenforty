@@ -311,7 +311,7 @@ impl Runtime {
     pub fn unset(&mut self, name: &str) -> Result<(), JsValue> {
         self.inner
             .with_runtime_mut(|rt| rt.unset(name).map_err(eval_error_to_js))?;
-        if let Some(id) = self.exact.data.node_id_by_name(name) {
+        if let Some(id) = self.exact.node_id(name) {
             self.exact_inputs.remove(&id);
         }
         self.exact_cache.clear();
@@ -335,7 +335,7 @@ impl Runtime {
 
     /// The nearest float to the exact value of a named node.
     pub fn eval(&mut self, name: &str) -> Result<f64, JsValue> {
-        let id = self.exact.data.node_id_by_name(name).ok_or_else(|| {
+        let id = self.exact.node_id(name).ok_or_else(|| {
             exact_eval_error_to_js(
                 ErrorStage::Point,
                 EvalError::NodeNameNotFound(name.to_owned()),

@@ -9,7 +9,7 @@ affect, and states missing a record the others give.
 import pytest
 
 from tenforty import evaluate_return, state_facts
-from tenforty.models import UnsupportedInputError, UnsupportedReturnError
+from tenforty.models import UnsupportedInputError
 
 pytestmark = pytest.mark.requires_graph
 
@@ -78,7 +78,9 @@ def test_separate_return_reports_the_spouse_deduction_rule(state, year):
     )
     texts = [r.text for r in itemizing.assumptions if r.id == record]
     assert texts
-    assert "itemized_deductions=0" in texts[0]
+    # The remedy is now the spouse's election itself (tenforty-s48h.131),
+    # which replaces the earlier itemized_deductions=0 workaround.
+    assert f"state_facts.{state}(spouse_claims_itemized_deductions=True)" in texts[0]
 
 
 PA_CHILDREN = "pa.schedule_sp.dependents_are_children"
@@ -123,13 +125,17 @@ def test_us_obligation_interest_is_reported_with_interest(state, year):
 
 @pytest.mark.parametrize("year", YEARS)
 def test_nc_separate_refusal_gives_a_next_step(year):
-    """The refusal says what the user can do, not only the rule."""
-    with pytest.raises(UnsupportedReturnError) as refused:
+    """The refusal says what to pass and that False is valid (tenforty-nbkr).
+
+    The graph computes NC Married/Sep with the spouse fact, so the message no
+    longer sends the user to backend='ots', which gets the spouse case wrong.
+    """
+    with pytest.raises(UnsupportedInputError) as refused:
         _ids("NC", year, "Married/Sep")
     message = str(refused.value)
-    assert "tenforty-nbkr" in message
-    assert "backend='ots'" in message
-    assert "outside tenforty" in message
+    assert "state_facts.NC(spouse_claims_itemized_deductions=True) or =False" in message
+    assert "False is valid" in message
+    assert "backend='ots'" not in message
 
 
 def test_ms_head_of_family_refusal_names_both_routes():
@@ -148,3 +154,39 @@ def test_ms_head_of_family_refusal_names_both_routes():
         backend="graph",
         state_facts=state_facts.MS(head_of_family_eligible=False),
     )
+
+
+OTS_SEPARATE = {
+    "CA": "ca.ots.form_540.line_18.separate_spouse_not_known",
+    "AZ": "az.ots.form_140.line_43.separate_spouse_not_known",
+    "NY": "ny.ots.it201.line_34.separate_spouse_not_known",
+}
+# Years OTS covers for each state (AZ_140 only from 2024 in tenforty's map).
+OTS_YEARS = {"CA": (2018, 2023, 2025), "AZ": (2024, 2025), "NY": (2018, 2023, 2025)}
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(
+    ("state", "year"),
+    [(state, year) for state, years in OTS_YEARS.items() for year in years],
+)
+def test_ots_separate_return_says_the_spouse_choice_is_unknown(state, year):
+    """CA line 18, AZ Box 6 and NY line 34 bind separate filers together.
+
+    OTS has no input for the spouse's choice (CA_540 and NY_IT201 take the
+    larger; AZ_140 is sent L43_Deductions: Standard), so every OTS Married/Sep
+    return reports it, and no other status does.
+    """
+
+    def ids(status):
+        result = evaluate_return(
+            year=year,
+            state=state,
+            filing_status=status,
+            w2_income=60_000,
+            backend="ots",
+        )
+        return {record.id for record in result.assumptions}
+
+    assert OTS_SEPARATE[state] in ids("Married/Sep")
+    assert OTS_SEPARATE[state] not in ids("Single")

@@ -1612,6 +1612,9 @@ def recorded_assumptions(
     az_gain = _facts.az_long_term_gain_assumption(row, state_facts, inputs)
     if az_gain is not None:
         records.append(az_gain)
+    ots_separate_spouse = _facts.ots_separate_spouse_assumption(row)
+    if ots_separate_spouse is not None:
+        records.append(ots_separate_spouse)
     az_us_interest = _facts.az_us_obligation_interest_assumption(row, inputs)
     if az_us_interest is not None:
         records.append(az_us_interest)

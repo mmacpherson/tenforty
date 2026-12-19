@@ -1293,6 +1293,75 @@ def az_us_obligation_interest_assumption(
     )
 
 
+OTS_SEPARATE_SPOUSE_IDS: dict[str, str] = {
+    "CA": "ca.ots.form_540.line_18.separate_spouse_not_known",
+    "AZ": "az.ots.form_140.line_43.separate_spouse_not_known",
+    "NY": "ny.ots.it201.line_34.separate_spouse_not_known",
+}
+_OTS_SEPARATE_SPOUSE_TEXT: dict[str, str] = {
+    "CA": (
+        "OTS takes the larger of California itemized deductions and the "
+        "standard deduction on Form 540 line 18, with no input for the "
+        "spouse's choice. The booklet (line 18) requires married/RDP filing "
+        "separately spouses to 'either both itemize your deductions (even if "
+        "the itemized deductions of one spouse/RDP are less than the standard "
+        "deduction) or both take the standard deduction.' If the spouse made "
+        "the other choice, line 18 is wrong: overstated by up to the standard "
+        "deduction when the spouse itemizes, understated by the itemized "
+        "excess when the spouse takes the standard deduction. See "
+        "docs/states/CA.md. The graph backend computes it from "
+        "state_facts.CA(spouse_claims_itemized_deductions=...)."
+    ),
+    "AZ": (
+        "OTS takes the Arizona standard deduction on Form 140 line 43 on "
+        "every return tenforty sends it, with no input for the spouse's "
+        "choice. The instructions (page 5, Box 6) require spouses filing "
+        "separately to both itemize or both take the standard deduction: 'If "
+        "one of you itemizes, you both must itemize.' If the spouse itemizes, "
+        "this return must itemize too, even below the standard deduction, so "
+        "line 43 is overstated by up to the standard deduction. See "
+        "docs/states/AZ.md. The graph backend computes it from "
+        "state_facts.AZ(spouse_claims_itemized_deductions=...)."
+    ),
+    "NY": (
+        "OTS takes the larger of the New York itemized deduction (IT-196) and "
+        "the standard deduction on IT-201 line 34, with no input for the "
+        "spouse's choice. The instructions (line 34) say separate filers "
+        "'both ... must take the standard deduction unless both of you choose "
+        "to itemize deductions on your New York returns.' If the spouse made "
+        "the other choice, line 34 is wrong: overstated by up to the $8,000 "
+        "standard deduction when the spouse itemizes, understated by the "
+        "itemized excess when the spouse takes the standard deduction. See "
+        "docs/states/NY.md. The graph backend computes it from "
+        "state_facts.NY(spouse_claims_itemized_deductions=...)."
+    ),
+}
+
+
+def ots_separate_spouse_assumption(row: FactRow) -> Assumption | None:
+    """Return the OTS spouse-consistency reading on a CA, AZ or NY separate return.
+
+    Each form makes separate filers both itemize or both take the standard
+    deduction. OTS has no input for the spouse's choice: it takes the larger
+    (CA_540 and NY_IT201, every release) or, as tenforty maps it, always the
+    standard deduction (AZ_140 L43_Deductions: Standard). Reported on every
+    OTS Married/Sep return in those states, the case the rule can change.
+    """
+    if not (
+        row.engine == "ots"
+        and row.status == "Married/Sep"
+        and row.state in OTS_SEPARATE_SPOUSE_IDS
+    ):
+        return None
+    return Assumption(
+        id=OTS_SEPARATE_SPOUSE_IDS[row.state],
+        state=row.state,
+        input_path=None,
+        value="standard_deduction" if row.state == "AZ" else "larger_of",
+        text=_OTS_SEPARATE_SPOUSE_TEXT[row.state],
+    )
+
+
 MI_US_INTEREST_ID = "mi.schedule_1.line_10.us_obligation_interest_taxed"
 MI_NET_OF_ENTERED_ID = "mi.schedule_1.line_31.net_of_entered_amounts"
 _MI_YEARS: tuple[int, ...] = (2024, 2025)
@@ -1485,6 +1554,18 @@ def me_line_assumptions(
 
 NC_US_INTEREST_ID = "nc.schedule_s.line_18.us_obligation_interest_taxed"
 NC_OTS_OTHER_INCOME_ID = "nc.schedule_s.part_b.ots_other_income_taxed"
+NC_OTS_SEPARATE_STANDARD_ID = "nc.d400.line_11.ots_separate_standard_deduction"
+_NC_OTS_SEPARATE_STANDARD_TEXT = (
+    "OTS gives every North Carolina married-filing-separately return the N.C. "
+    "standard deduction (the larger of it and line 11 itemized deductions). The "
+    "D-401 Standard Deduction Chart makes it 0 'If spouse claims itemized "
+    "deductions', and 0 for anyone not eligible for the federal standard "
+    "deduction, which a separate filer is when the spouse itemizes on the "
+    "federal return. If the spouse itemizes on either return, this result "
+    "understates N.C. taxable income by up to the standard deduction ($12,750 "
+    "for 2024 and 2025). The graph backend computes both cases from "
+    "state_facts.NC(spouse_claims_itemized_deductions=...) for 2024 and 2025."
+)
 _NC_YEARS: tuple[int, ...] = (2023, 2024, 2025)
 _NC_US_INTEREST_TEXT = (
     "North Carolina D-400 Schedule S line 18 deducts interest on U.S. "
@@ -1510,16 +1591,30 @@ def nc_line_assumptions(
 ) -> tuple[Assumption, ...]:
     """Return the NC readings of U.S. obligation interest and OTS other income.
 
+    Every OTS married-filing-separately return also reports that OTS took the
+    standard deduction without knowing whether the spouse itemizes, the case
+    the D-401 chart sets to 0 (tenforty-nbkr).
+
     Both engines tax U.S. obligation interest inside taxable_interest and
     ordinary_dividends, so both report it. OTS also takes no Schedule S
     deduction for the untaxed part of schedule_1_income, which the graph
     computes from its required fact.
     """
-    if not (
-        row.state == "NC" and row.engine in ("ots", "graph") and row.year in _NC_YEARS
-    ):
+    if row.state != "NC":
         return ()
     records = []
+    if row.engine == "ots" and row.status == "Married/Sep":
+        records.append(
+            Assumption(
+                id=NC_OTS_SEPARATE_STANDARD_ID,
+                state="NC",
+                input_path=None,
+                value="standard_deduction",
+                text=_NC_OTS_SEPARATE_STANDARD_TEXT,
+            )
+        )
+    if not (row.engine in ("ots", "graph") and row.year in _NC_YEARS):
+        return tuple(records)
     if inputs.get("taxable_interest") or inputs.get("ordinary_dividends"):
         records.append(
             Assumption(
@@ -2310,6 +2405,29 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "ordinary_dividends, so it is taxed and reported on 2023-2025 OTS and "
         "graph NC returns with interest or dividends until an input exists "
         "(tenforty-s48h.91).",
+    ),
+    *(
+        DefaultDecision(
+            ident,
+            "transition",
+            None,
+            "Review decision, 2026-12-19 (tenforty-s48h.131 follow-up, approved "
+            "by the maintainer): the OTS map has no input for the spouse's "
+            "deduction choice, so OTS takes the larger (CA, NY) or the standard "
+            "deduction (AZ) on every married-filing-separately return; reported "
+            "on every OTS Married/Sep return in that state.",
+        )
+        for ident in OTS_SEPARATE_SPOUSE_IDS.values()
+    ),
+    DefaultDecision(
+        NC_OTS_SEPARATE_STANDARD_ID,
+        "transition",
+        None,
+        "Review decision, 2026-12-19 (tenforty-nbkr): the OTS NC_D400 map has "
+        "no input for the spouse's itemizing, so OTS gives every married-filing-"
+        "separately return the N.C. standard deduction; reported on every OTS "
+        "NC Married/Sep return. The graph requires "
+        "state_facts.NC.spouse_claims_itemized_deductions instead.",
     ),
     DefaultDecision(
         NC_OTS_OTHER_INCOME_ID,

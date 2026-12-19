@@ -449,3 +449,36 @@ def test_illinois_assumption_rounds_the_decimal_the_engine_reads(
     )
     ids = {assumption.id for assumption in result.assumptions}
     assert (IL_NET_OF_ENTERED_ID in ids) is entered
+
+
+@pytest.mark.parametrize(
+    "amount", [1e19, -1e19, 1.5e300, 2.5, -2.5, 0.49999999999999994]
+)
+def test_whole_dollar_reading_is_unbounded_and_matches_the_fallback(amount):
+    """The engine's whole-dollar reading keeps any size, as the fallback does.
+
+    floor(decimal + 1/2) of the canonical decimal: 1e19 is 10**19, beyond i64.
+    """
+    from tenforty.graphlib import graphlib as native
+
+    fallback = math.floor(Fraction(repr(amount)) + Fraction(1, 2))
+    assert native._exact_whole_dollars(amount) == fallback
+
+
+@pytest.mark.parametrize(
+    "itemized",
+    [
+        pytest.param({"federal_itemized": FederalItemized(regular_tax=1e19, amt=1e19)}),
+        pytest.param({"itemized_deductions": 1e19}, id="legacy"),
+    ],
+)
+def test_ots_return_with_huge_itemized_amount_still_computes(itemized):
+    """Installing the graph extension does not narrow what OTS accepts (main does)."""
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        result = evaluate_return(
+            year=2025, state="OR", w2_income=50_000, backend="ots", **itemized
+        )
+    assert math.isfinite(result.total_tax)

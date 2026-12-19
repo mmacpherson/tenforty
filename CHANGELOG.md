@@ -35,7 +35,59 @@
 - `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
   engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
   marginal rate can describe the neighbouring row.
-- The browser's WASM module grows from 547 KB to 829 KB.
+- The browser's WASM module grows from 547 KB to 833 KB.
+
+### Changed (OTS separate returns in CA, AZ and NY; federal separate filers)
+
+- OTS Married/Sep returns in California, Arizona and New York (every year
+  OTS covers) now report that OTS does not know the spouse's deduction
+  choice, which each form binds to this return:
+  `ca.ots.form_540.line_18.separate_spouse_not_known` (OTS takes the larger),
+  `az.ots.form_140.line_43.separate_spouse_not_known` (OTS takes the standard
+  deduction, as tenforty maps it) and
+  `ny.ots.it201.line_34.separate_spouse_not_known` (OTS takes the larger).
+  Numbers are unchanged. For 2018-2023 OTS is the default backend.
+- Docs: a married-filing-separately filer whose spouse itemizes on the
+  federal return must pass `standard_or_itemized="Itemized"` (IRC
+  63(c)(6)(A)); "Auto" cannot know and takes the larger. Stated in the
+  README input table, the field description and the deduction-choice
+  contract. Nothing reports it on a result yet.
+
+### Changed (married filing separately: the spouse's state deduction election)
+
+- CA, AZ, NY, OR and MS graph returns take a new optional fact on Married/Sep
+  returns, `state_facts.<ST>(spouse_claims_itemized_deductions=...)`, for the
+  rule each form states that separate filers both itemize or both take the
+  standard deduction (CA booklet line 18; AZ Form 140 instructions p. 5;
+  NY IT-201 instructions line 34; OR-40 Table 5; MS Form 80-100 instructions)
+  (tenforty-s48h.131). True makes the return itemize even below the standard
+  deduction; False makes it take the standard deduction even when itemizing
+  is larger. Absent, the larger is taken, as before, and
+  `<st>.itemized_deductions.separate_spouse_consistent` is reported. It is
+  the spouse's state election, not the federal `standard_or_itemized`. No
+  return that computes today refuses, and no result changes without the
+  fact. Example, CA 2025 Married/Sep, wages $60,000, nothing itemized:
+  state taxable income is $54,294; with the spouse itemizing it is $60,000
+  (standard deduction $5,706 removed).
+- New: the record now also appears on NY, OR and MS Married/Sep graph
+  returns, which had none (NY and MS documented the rule as a known gap).
+
+### Changed (North Carolina married filing separately computes on the graph)
+
+- **NC Married/Sep graph returns (2024-2025) now compute** with one required
+  fact, `state_facts.NC(spouse_claims_itemized_deductions=...)`: True if the
+  spouse itemizes on the N.C. or the federal return, which makes the N.C.
+  standard deduction 0 (D-401 p. 14 chart; federal ineligibility, IRC
+  63(c)(6)(A)); False is valid (tenforty-nbkr). Without it the return still
+  refuses, now with `UnsupportedInputError` naming the fact instead of
+  `UnsupportedReturnError`, and the message no longer suggests
+  `backend="ots"`. Example, 2025, wages $60,000: False gives line 14 $47,250
+  and tax $2,008; True with no N.C. itemized deductions gives $60,000 and
+  $2,550.
+- OTS NC Married/Sep returns (every year) now report
+  `nc.d400.line_11.ots_separate_standard_deduction`: OTS always takes the
+  standard deduction, which is wrong when the spouse itemizes. Drafted as
+  upstream report 27; the numbers are unchanged.
 
 ### Changed (state notices fire only where they can apply; New Jersey cents)
 

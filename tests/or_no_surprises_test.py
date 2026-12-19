@@ -487,6 +487,7 @@ def test_state_facts_available_lists_the_oregon_facts():
     }
     assert names == {
         "itemized_deductions",
+        "spouse_claims_itemized_deductions",
         "taxable_exempt_interest",
         "taxable_other_income",
     }

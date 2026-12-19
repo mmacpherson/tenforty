@@ -141,12 +141,14 @@ pub(crate) fn read_difference(
 
 #[cfg(feature = "python")]
 /// The canonical decimal of a finite float, rounded half up to a whole number.
-pub(crate) fn whole_dollars(value: f64) -> Option<i64> {
+pub(crate) fn whole_dollars(value: f64) -> Option<num_bigint::BigInt> {
     let meter = WorkMeter::new(
         crate::exact_limits::ExactLimits::default(),
         crate::exact_limits::ExactLimits::default().set_work,
     );
-    exact_from_f64(value, &meter).ok()?.round_half_up()
+    exact_from_f64(value, &meter)
+        .ok()
+        .map(|exact| exact.round_half_up())
 }
 
 /// A value derived from evaluated nodes, computed exactly and converted once.
@@ -171,8 +173,7 @@ fn linear<'g>(
     let mut total = Exact::zero();
     for (name, coefficient) in terms {
         let id = graph
-            .data
-            .node_id_by_name(name)
+            .node_id(name)
             .ok_or_else(|| EvalError::NodeNameNotFound(name.clone()))?;
         let site = OperationSite {
             node: id,
