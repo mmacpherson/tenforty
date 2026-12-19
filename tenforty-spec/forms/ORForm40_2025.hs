@@ -8,6 +8,7 @@ where
 import Data.Text (Text)
 import FormRefs
 import ORForm40Facts
+import SeparateSpouseDeduction
 import TablesOR2025
 import TenForty
 
@@ -120,7 +121,8 @@ orForm40_2025 = form "or_40" 2025 $ do
     interior "StdDedBase" "or_std_deduction_base" $
       byStatusE (fmap lit orStandardDeduction2025)
   stdDed <- interior "StdDed" "or_std_deduction" (stdBase .+. agedAmount)
-  l22 <- interior "L22" "deduction" $ greaterOf itemized stdDed
+  l22Choice <- separateSpouseDeduction "OR" "Oregon OR-40 instructions, Standard deduction, married filing separately (2024 and 2025): \"The standard deduction for married individuals filing separately is $0 if one spouse itemizes. This applies even if the standard deduction is more than your itemized deductions.\"" orSource itemized stdDed
+  l22 <- interior "L22" "deduction" l22Choice
 
   -- Line 23: Oregon taxable income
   _l23 <-

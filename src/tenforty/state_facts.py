@@ -1294,7 +1294,8 @@ _OTS_SEPARATE_SPOUSE_TEXT: dict[str, str] = {
         "the other choice, line 18 is wrong: overstated by up to the standard "
         "deduction when the spouse itemizes, understated by the itemized "
         "excess when the spouse takes the standard deduction. See "
-        "docs/states/CA.md for the graph backend."
+        "docs/states/CA.md. The graph backend computes it from "
+        "state_facts.CA(spouse_claims_itemized_deductions=...)."
     ),
     "AZ": (
         "OTS takes the Arizona standard deduction on Form 140 line 43 on "
@@ -1304,7 +1305,8 @@ _OTS_SEPARATE_SPOUSE_TEXT: dict[str, str] = {
         "one of you itemizes, you both must itemize.' If the spouse itemizes, "
         "this return must itemize too, even below the standard deduction, so "
         "line 43 is overstated by up to the standard deduction. See "
-        "docs/states/AZ.md for the graph backend."
+        "docs/states/AZ.md. The graph backend computes it from "
+        "state_facts.AZ(spouse_claims_itemized_deductions=...)."
     ),
     "NY": (
         "OTS takes the larger of the New York itemized deduction (IT-196) and "
@@ -1315,7 +1317,8 @@ _OTS_SEPARATE_SPOUSE_TEXT: dict[str, str] = {
         "the other choice, line 34 is wrong: overstated by up to the $8,000 "
         "standard deduction when the spouse itemizes, understated by the "
         "itemized excess when the spouse takes the standard deduction. See "
-        "docs/states/NY.md for the graph backend."
+        "docs/states/NY.md. The graph backend computes it from "
+        "state_facts.NY(spouse_claims_itemized_deductions=...)."
     ),
 }
 

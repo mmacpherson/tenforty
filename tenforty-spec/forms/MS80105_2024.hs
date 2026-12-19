@@ -7,6 +7,7 @@ where
 
 import FormRefs
 import MSObligations
+import SeparateSpouseDeduction
 import TablesMS2024
 import TenForty
 
@@ -80,7 +81,8 @@ ms80105_2024 = form "ms_80105" 2024 $ do
   l14a <- msItemizedFact
   let deductionByStatus = (fmap lit msStandardDeduction2024) {bsHeadOfHousehold = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msStandardDeduction2024)) (lit (bsSingle msStandardDeduction2024)), bsQualifyingWidow = ifTrue headOfFamilyEligible (lit (bsHeadOfHousehold msStandardDeduction2024)) (lit (bsSingle msStandardDeduction2024))}
   standardDeduction <- interior "L14b_std" "standard_deduction" (byStatusE deductionByStatus)
-  deductions <- interior "L14b" "deductions" (greaterOf (roundE l14a) standardDeduction)
+  deductionsChoice <- separateSpouseDeduction "MS" "Mississippi Form 80-100 instructions, Deductions (2024 and 2025): \"In the case of married individuals filing separate returns, if one spouse itemizes then the other spouse must also itemize. You cannot take the standard deduction if your spouse takes itemized deductions.\"" "https://www.dor.ms.gov/sites/default/files/Forms/Individual/80100241.pdf" (roundE l14a) standardDeduction
+  deductions <- interior "L14b" "deductions" deductionsChoice
   allowances <- interior "Allowances" "exemptions_and_deductions" (l15 .+. deductions)
   l16 <- keyOutput "L16" "ms_taxable_income" "Aggregate Mississippi taxable income (not below zero)" (l13 `subtractNotBelowZero` allowances)
 

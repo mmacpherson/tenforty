@@ -1291,9 +1291,15 @@ in `tests/ots_oh_va_upstream_defects_test.py`.
 
 ---
 
-## 27. NC D-400 gives a married-filing-separately filer the standard deduction even when the spouse itemizes (finding NC-OTS-MFS-SPOUSE-ITEMIZES)
+## 27. Feature request: NC D-400 has no input for a married-filing-separately spouse who itemizes (finding NC-OTS-MFS-SPOUSE-ITEMIZES)
 
 **Status: draft, not sent.** Mike sends.
+
+**Kind: missing input, a feature request, not a defect in the tax logic.**
+OTS computes correctly for the case its input can express (the spouse does
+not itemize); it has no way to be told the other case. CA_540 and NY_IT201
+lack the same input and are reported only on tenforty's side, with no
+upstream entry (review decision, 2026-12-19).
 
 **Releases:** OpenTaxSolver2024_22.06 and OpenTaxSolver2025_23.06 (NC_D400)
 **Files:** `src/taxsolve_NC_D400_2025.c`, the filing-status `switch` and line 11
@@ -1313,10 +1319,10 @@ input file has no line for either, so every separate return gets $12,750.
 itemizes, filer with no deductions: line 11 should be 0 and line 14 $60,000
 (tax $2,550). OTS gives line 11 $12,750, line 14 $47,250 and tax $2,008.13.
 
-**Possible fix:** an input line, for example "Spouse itemizes (Y/N)", that sets
-`stdded = 0` in the married-filing-separately case.
+**Suggested addition:** an input line, for example "Spouse itemizes (Y/N)",
+that sets `stdded = 0` in the married-filing-separately case.
 
-Offered tentatively: this may be a deliberate simplification. Not patched
+Offered tentatively: this is probably a deliberate simplification. Not patched
 locally. No strict xfail is possible, because no OTS input states the
 condition; tenforty reports it on every OTS NC married-filing-separately
 return as `nc.d400.line_11.ots_separate_standard_deduction`, and the graph

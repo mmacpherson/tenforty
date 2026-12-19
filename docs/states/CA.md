@@ -38,6 +38,18 @@ Optional facts, 0 allowed:
 | `state_facts.CA(income_subtractions=...)` | The rest of Part I line 27, column B: the total **less** the column B amounts tenforty enters itself, which are the exempt part of `schedule_1_income` (`schedule_1_income` less `taxable_other_income`) and any shortfall of `state_wages` below `w2_income`. Include, for example, interest on U.S. obligations inside `taxable_interest` (line 2). Not California lottery winnings: they are inside `schedule_1_income` (federal line 8b), so leave them out of `taxable_other_income` instead. Supplying it, 0 included, states that column B is complete. Signed | 0; with interest, reported as `ca.schedule_ca.line_2.us_obligation_interest_taxed` |
 | `state_facts.CA(income_additions=...)` | The rest of Part I line 27, column C: the total **less** what tenforty enters itself, which is `taxable_exempt_interest` (line 2) and any excess of `state_wages` over `w2_income` (line 1). Include, for example, the federal foreign earned income and housing exclusion (line 8d). A section 529 rollover to a Roth IRA excluded federally also goes here (line 8z), but its 2 1/2% additional tax is not computed (see Known gaps). Signed | 0 |
 
+Optional, married/RDP filing separately only:
+
+- `state_facts.CA(spouse_claims_itemized_deductions=...)` (married filing
+  separately only): True if your spouse itemizes on their California return, False
+  if the spouse takes the standard deduction. Form 540 booklet, line 18: "you and your spouse/RDP must either both itemize your deductions (even if the itemized deductions of one spouse/RDP are less than the standard deduction) or both take the standard deduction." True makes this return
+  itemize (`itemized_deductions`, 0 when absent) even below the standard
+  deduction; False makes it take the standard deduction even when itemizing
+  would be larger. Absent, the larger is taken and
+  `ca.itemized_deductions.separate_spouse_consistent` is reported. It is the
+  spouse's California election, not the federal one (`standard_or_itemized`)
+  (review decision, 2026-12-19, tenforty-s48h.131).
+
 A negative column total moves to the other Form 540 line as a positive amount
 (Schedule CA instructions, line 27): line 14 is column B when positive plus
 column C when negative, and line 16 the reverse. California AGI (line 17) can
@@ -101,26 +113,24 @@ Each appears in `result.assumptions` only where it applies.
   back the standard deduction, and with no other preference items 7% of
   AMTI less the exemption stays below the line 31 regular tax
   (docs/validation/derivations/ca-2024-2025.md, AMT check).
-- `ca.itemized_deductions.separate_spouse_consistent` (graph): on a
-  married/RDP filing separately return, the larger of the prepared itemized
-  amount and the standard deduction is taken, assuming the spouse made the
-  same choice (booklet line 18: both spouses itemize or neither does). It is
-  reported on every separate return, even with nothing itemized, because the
-  spouse's choice can bind this one (review decision, 2026-12-18): if the
-  spouse itemizes, this return must itemize too, even below the standard
-  deduction, and tenforty, which always takes the larger, then overstates the
-  deduction by the standard deduction less the itemized amount (up to about
-  $530 of tax at the 9.3% rate on the $5,706 standard deduction for 2025). If
-  the spouse takes the standard deduction, pass
-  `state_facts.CA(itemized_deductions=0)`.
+- `ca.itemized_deductions.separate_spouse_consistent` (graph): on a married
+  filing separately return without `spouse_claims_itemized_deductions`, the
+  larger of the prepared itemized amount and the standard deduction is taken,
+  assuming the spouse made the same choice (booklet line 18). Reported on every such
+  return, even with nothing itemized, because the spouse's election binds this
+  one: if the spouse itemizes, this return must itemize even below the
+  standard deduction ($5,540 (2024) or $5,706 (2025) too much deducted at most); if the spouse takes
+  the standard deduction, so must this return. Pass
+  `state_facts.CA(spouse_claims_itemized_deductions=...)` to compute the
+  actual case; either value ends the record.
 - `state.tax_exempt_interest.not_added` (OTS only): OTS takes no state facts,
   so it leaves other states' bond interest out of California income.
 - `ca.ots.form_540.line_18.separate_spouse_not_known` (OTS only, every married-filing-separately return): line 18 takes the larger of California itemized deductions and the standard deduction (the larger-of in `CA_540`, every release),
   with no input for the spouse's choice. The form (booklet line 18) makes separate
   filers both itemize or both take the standard deduction, so where the
   spouse chose differently OTS's deduction is wrong, by up to the standard
-  deduction. For the graph backend, see the married-filing-separately entries
-  on this page.
+  deduction. OTS cannot take the spouse's choice; on `backend="graph"`, pass
+  `state_facts.CA(spouse_claims_itemized_deductions=...)` to compute it.
 
 ## Inputs refused or not read
 
@@ -232,6 +242,13 @@ Each is silent unless listed under assumptions above; sizes are rough.
     the facts, 2026-12-16, tenforty-s48h.84). They leave out what tenforty
     enters itself, and an overlap cannot be detected, so it is documented
     rather than refused (review decision, 2026-12-18).
+12. **Married/RDP filing separately computes the spouse's election from an
+    optional fact, reported when absent** (review decision, 2026-12-19,
+    tenforty-s48h.131; booklet line 18). The fact is the spouse's California
+    election, separate from the federal `standard_or_itemized`, because
+    California may be itemized whatever the federal return does. It is
+    optional rather than required so that no separate return that computes
+    today starts to refuse.
 
 Evidence: [official cases](../validation/state-fixtures/CA-2024-2025.md),
 [exemption credits](../validation/derivations/ca-2024-2025-exemption-credit.md),
