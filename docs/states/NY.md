@@ -28,10 +28,21 @@ Each is a field of `state_facts.NY(...)`.
 | `taxable_other_income` | `schedule_1_income` is nonzero | Federal AGI includes all of it, but New York subtracts some kinds: taxable Social Security (line 27), state income tax refunds (line 25) and the IT-225 subtractions (line 31). The federal amount does not say which. Give the New York-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income` (pass 0 when it is negative). The exempt rest is subtracted on line 31; every subtraction line gives the same New York AGI and tax, and the household credit still uses federal AGI. |
 | `itemized_deductions` | Federal itemized expenses are present, under either federal election | Form IT-196 line 49, the New York itemized deduction. New York chooses between it and its standard deduction on its own. Recompute it whenever federal AGI changes, since IT-196 limits depend on AGI. |
 | `spouse_federal_agi`, `spouse_dependents` | Optional, married filing separately only; both or neither | The household credit (Table 3) uses both spouses' federal AGI and dependents. The spouse's AGI may be zero or negative. |
+| `spouse_claims_itemized_deductions` | Optional, married filing separately only | IT-201 instructions, line 34: separate filers "both ... must take the standard deduction unless both of you choose to itemize deductions on your New York returns." True makes this return itemize (`itemized_deductions`, 0 when absent) even below the standard deduction; False makes it take the standard deduction. Absent, the larger is taken and `ny.itemized_deductions.separate_spouse_consistent` is reported. It is the spouse's New York election, not the federal one. |
 | `public_employee_414h_contributions` | Optional | Line 21 adds 414(h) retirement contributions from a New York public employee's Form W-2. |
 
 ## Assumptions reported
 
+- `ny.itemized_deductions.separate_spouse_consistent` (graph): on a married
+  filing separately return without `spouse_claims_itemized_deductions`, the
+  larger of the prepared itemized amount and the standard deduction is taken,
+  assuming the spouse made the same choice (IT-201 instructions, line 34). Reported on every such
+  return, even with nothing itemized, because the spouse's election binds this
+  one: if the spouse itemizes, this return must itemize even below the
+  standard deduction ($8,000 too much deducted at most); if the spouse takes
+  the standard deduction, so must this return. Pass
+  `state_facts.NY(spouse_claims_itemized_deductions=...)` to compute the
+  actual case; either value ends the record.
 - `ny.it201.city_resident_tax_not_included`, on every New York return, both
   backends: `state_total_tax` leaves out New York City resident tax (about
   3.1% to 3.9% of taxable income) and the Yonkers surcharge (16.75% of the
@@ -114,7 +125,8 @@ Each is a field of `state_facts.NY(...)`.
   dependent filer's standard deduction is $3,100, not $8,000, and gets no
   household credit.
 - **Separate filers' deduction.** Separate filers both take the standard
-  deduction unless both itemize (IT-196-I). This is not checked.
+  deduction unless both itemize (IT-201 instructions, line 34). Computed from
+  `spouse_claims_itemized_deductions` when given; reported when absent.
 
 ## Decisions
 
@@ -147,6 +159,12 @@ All are review decisions, 2026-12-16.
    most wage earners have none but the federal return cannot show them
    (IT-201-I p. 8).
 8. **City tax is reported, not computed** until a residence fact exists.
+9. **Married filing separately computes the spouse's election from an
+   optional fact, reported when absent** (review decision, 2026-12-19,
+   tenforty-s48h.131; IT-201 instructions, line 34). The fact is the spouse's state election,
+   separate from the federal `standard_or_itemized`, because the state
+   chooses its deduction on its own. It is optional rather than required so
+   that no separate return that computes today starts to refuse.
 
 Evidence: [line 39 cases](../validation/derivations/ny-2024-2025-line39-worksheets.md),
 [lines 20 and 21 cases](../validation/derivations/ny-2024-2025-facts.md),

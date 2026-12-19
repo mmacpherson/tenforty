@@ -10,6 +10,7 @@ class AZ(StateFacts):
     post_2011_long_term_capital_gains: float | None = None
     taxable_other_income: float | None = None
     itemized_deductions: float | None = None
+    spouse_claims_itemized_deductions: bool | None = None
 
 
 class CA(StateFacts):
@@ -21,6 +22,7 @@ class CA(StateFacts):
     income_subtractions: float | None = None
     income_additions: float | None = None
     itemized_deductions: float | None = None
+    spouse_claims_itemized_deductions: bool | None = None
     alternative_minimum_tax: float | None = None
 
 
@@ -89,6 +91,7 @@ class MS(StateFacts):
     spouse_adjusted_gross_income: float | None = None
     head_of_family_eligible: bool | None = None
     itemized_deductions: float | None = None
+    spouse_claims_itemized_deductions: bool | None = None
 
 
 class NC(StateFacts):
@@ -116,6 +119,7 @@ class NY(StateFacts):
     public_employee_414h_contributions: float | None = None
     taxable_other_income: float | None = None
     itemized_deductions: float | None = None
+    spouse_claims_itemized_deductions: bool | None = None
     spouse_federal_agi: float | None = None
     spouse_dependents: int | None = None
 
@@ -136,6 +140,7 @@ class OR(StateFacts):
     taxable_exempt_interest: float | None = None
     taxable_other_income: float | None = None
     itemized_deductions: float | None = None
+    spouse_claims_itemized_deductions: bool | None = None
 
 
 class PA(StateFacts):

@@ -1,5 +1,24 @@
 ## [Unreleased]
 
+### Changed (married filing separately: the spouse's state deduction election)
+
+- CA, AZ, NY, OR and MS graph returns take a new optional fact on Married/Sep
+  returns, `state_facts.<ST>(spouse_claims_itemized_deductions=...)`, for the
+  rule each form states that separate filers both itemize or both take the
+  standard deduction (CA booklet line 18; AZ Form 140 instructions p. 5;
+  NY IT-201 instructions line 34; OR-40 Table 5; MS Form 80-100 instructions)
+  (tenforty-s48h.131). True makes the return itemize even below the standard
+  deduction; False makes it take the standard deduction even when itemizing
+  is larger. Absent, the larger is taken, as before, and
+  `<st>.itemized_deductions.separate_spouse_consistent` is reported. It is
+  the spouse's state election, not the federal `standard_or_itemized`. No
+  return that computes today refuses, and no result changes without the
+  fact. Example, CA 2025 Married/Sep, wages $60,000, nothing itemized:
+  state taxable income is $54,294; with the spouse itemizing it is $60,000
+  (standard deduction $5,706 removed).
+- New: the record now also appears on NY, OR and MS Married/Sep graph
+  returns, which had none (NY and MS documented the rule as a known gap).
+
 ### Changed (state notices fire only where they can apply; New Jersey cents)
 
 - **New Jersey rate-schedule tax is rounded to the cent** (graph, 2024-2025,

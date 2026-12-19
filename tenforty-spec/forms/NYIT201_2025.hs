@@ -9,6 +9,7 @@ import FormRefs
 import NYHouseholdCredit
 import NewYorkAdditions
 import NewYorkTax
+import SeparateSpouseDeduction
 import TablesNY2025
 import TenForty
 import TenForty.Expr (Expr (TruthValue))
@@ -62,7 +63,8 @@ nyIT201_2025 = form "ny_it201" 2025 $ do
   stdDed <-
     interior "StdDed" "ny_std_deduction" $
       byStatusE (fmap lit nyStandardDeduction2025)
-  l34 <- interior "L34" "deduction" $ greaterOf itemized stdDed
+  l34Choice <- separateSpouseDeduction "NY" "New York IT-201 instructions, line 34 (2024 and 2025): if you are married and filing separate returns, \"both of you must take the standard deduction unless both of you choose to itemize deductions on your New York returns.\"" "https://www.tax.ny.gov/pdf/2025/inc/it201i_2025.pdf" itemized stdDed
+  l34 <- interior "L34" "deduction" l34Choice
 
   -- Line 35: NY AGI minus deductions (not below zero)
   l35 <-

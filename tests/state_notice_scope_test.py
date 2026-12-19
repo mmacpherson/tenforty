@@ -78,7 +78,9 @@ def test_separate_return_reports_the_spouse_deduction_rule(state, year):
     )
     texts = [r.text for r in itemizing.assumptions if r.id == record]
     assert texts
-    assert "itemized_deductions=0" in texts[0]
+    # The remedy is now the spouse's election itself (tenforty-s48h.131),
+    # which replaces the earlier itemized_deductions=0 workaround.
+    assert f"state_facts.{state}(spouse_claims_itemized_deductions=True)" in texts[0]
 
 
 PA_CHILDREN = "pa.schedule_sp.dependents_are_children"
