@@ -2180,16 +2180,31 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
         ]
         if missing:
             first = missing[0]
-            names = " and ".join(fact["field"] for fact in missing)
-            arguments = ", ".join(
-                f"{fact['field']}={_placeholder(fact['unit'])}" for fact in missing
-            )
+            if len(missing) == 1:
+                remedy = f"{first['field']}=" + (
+                    "True) or =False. "
+                    if first["unit"] == "Bool"
+                    else f"{_placeholder(first['unit'])}). "
+                )
+                need = f"need {first['field']}, which has no default: pass "
+            else:
+                remedy = (
+                    ", ".join(
+                        f"{fact['field']}={_placeholder(fact['unit'])}"
+                        for fact in missing
+                    )
+                    + "). "
+                )
+                need = (
+                    "need "
+                    + " and ".join(fact["field"] for fact in missing)
+                    + ", which have no default: pass "
+                )
             raise UnsupportedInputError(
                 f"{row.state} {row.status} returns on the {row.engine} backend "
-                f"need {names}, which "
-                + ("has" if len(missing) == 1 else "have")
-                + " no default: pass "
-                f"state_facts=tenforty.state_facts.{row.state}({arguments}). "
+                + need
+                + f"state_facts=tenforty.state_facts.{row.state}("
+                + remedy
                 + first["description"],
                 code="required_fact",
                 identifier=f"state_facts.{row.state}.{first['field']}",
@@ -2235,7 +2250,7 @@ def _status_absence(fact: Mapping[str, object], status: str) -> object:
 
 def _placeholder(unit: object) -> str:
     if unit == "Bool":
-        return "True or False"
+        return "<True or False>"
     if unit == "Count":
         return "<whole number>"
     return "<actual whole-dollar amount>"

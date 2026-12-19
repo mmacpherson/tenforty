@@ -295,3 +295,75 @@ def test_page_names_every_new_fact_and_record():
         "local income tax",
     ):
         assert name in page, name
+
+
+def test_joint_refusal_names_both_columns_in_one_snippet():
+    """Both line 13 columns are required, so the snippet shows both (AGY note)."""
+    with pytest.raises(UnsupportedInputError) as both:
+        _ms(2024, filing_status="Married/Joint", w2_income=50_000)
+    assert both.value.code == "required_fact"
+    assert both.value.identifier == "state_facts.MS.taxpayer_adjusted_gross_income"
+    assert (
+        "need taxpayer_adjusted_gross_income and spouse_adjusted_gross_income, "
+        "which have no default: pass state_facts=tenforty.state_facts.MS("
+        "taxpayer_adjusted_gross_income=<actual whole-dollar amount>, "
+        "spouse_adjusted_gross_income=<actual whole-dollar amount>). "
+    ) in str(both.value)
+    with pytest.raises(UnsupportedInputError) as one:
+        _ms(
+            2024,
+            filing_status="Married/Joint",
+            w2_income=50_000,
+            state_facts=MS(taxpayer_adjusted_gross_income=50_000),
+        )
+    assert one.value.identifier == "state_facts.MS.spouse_adjusted_gross_income"
+    assert (
+        "need spouse_adjusted_gross_income, which has no default: pass "
+        "state_facts=tenforty.state_facts.MS("
+        "spouse_adjusted_gross_income=<actual whole-dollar amount>). "
+    ) in str(one.value)
+
+
+@pytest.mark.parametrize(
+    "state,status,snippet",
+    [
+        (
+            "OH",
+            "Married/Joint",
+            (
+                "need spouses_both_have_qualifying_income, which has no default: pass "
+                "state_facts=tenforty.state_facts.OH("
+                "spouses_both_have_qualifying_income=True) or =False. "
+            ),
+        ),
+        (
+            "MS",
+            "Widow(er)",
+            (
+                "need head_of_family_eligible, which has no default: pass "
+                "state_facts=tenforty.state_facts.MS("
+                "head_of_family_eligible=True) or =False. "
+            ),
+        ),
+        (
+            "VA",
+            "Married/Joint",
+            (
+                "need spouse_virginia_adjusted_gross_income, which has no default: pass "
+                "state_facts=tenforty.state_facts.VA("
+                "spouse_virginia_adjusted_gross_income=<actual whole-dollar amount>). "
+            ),
+        ),
+    ],
+)
+def test_single_missing_fact_text_is_unchanged_in_other_states(state, status, snippet):
+    """The shared refusal keeps its one-fact wording; only multi-fact refusals list all."""
+    with pytest.raises(UnsupportedInputError) as refusal:
+        evaluate_return(
+            year=2024,
+            state=state,
+            filing_status=status,
+            w2_income=50_000,
+            backend="graph",
+        )
+    assert snippet in str(refusal.value)

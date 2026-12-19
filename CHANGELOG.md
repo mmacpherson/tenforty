@@ -8,10 +8,11 @@
   half-dollar tie rounds up as the form says. Explicit `backend="graph"` 2025
   results change by +$1 on those ties: single, $21,175 of wages, $127 (was
   $126). 2024 results are unchanged.
-- A missing required state fact now names every fact the return needs in one
-  error, with all of them in the code snippet: a Mississippi Married/Joint
-  return asks for `taxpayer_adjusted_gross_income` and
-  `spouse_adjusted_gross_income` together.
+- When a graph return is missing more than one required state fact, the
+  error now names all of them, and its code snippet passes all of them. Only
+  a Mississippi Married/Joint return has two (`taxpayer_adjusted_gross_income`
+  and `spouse_adjusted_gross_income`). The text for a single missing fact is
+  unchanged in every state.
 
 ### Changed (Mississippi no-surprises pass)
 
