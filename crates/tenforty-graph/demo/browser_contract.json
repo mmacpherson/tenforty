@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "b10739d2b655b1e54193035b8b6fbb97369f862b68a008af7991604c5ff0fa62",
-        "manifest_sha256": "ec5f92d5edc513690e53505a78651b7241fb5893d7b3194be8345fa7dcefbb80"
+        "sha256": "84233992957f7f1ce4299dbb0ffb18411d2aaf3baecb1ec5ac05a20276294258",
+        "manifest_sha256": "c8045ab1bdcca2b0024f948baf83a9819649551552443fc878ddf9631c2ab019"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "49d0a7217016486e8a6c6f2b7afacedcb392bd36475d38942fb326d537efb397",
-        "manifest_sha256": "90c8fc6f63f689f651a93197b95330080cebb0be1f5fca86e8c121482d2b7d2b"
+        "sha256": "e59ab8eacef9aea9c6f0c0998684f8249fb92892b25d548aaae924d0df1f0d16",
+        "manifest_sha256": "90694559f3b8486a240cf81087b5ddb24e3a848598c7287a40b98bac3c0bf3fb"
       }
     }
   },
@@ -1467,16 +1467,40 @@
       "required_facts": {
         "2024": [
           {
+            "field": "state_facts.ME.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.ME.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.ME.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
           }
         ],
         "2025": [
           {
+            "field": "state_facts.ME.taxable_exempt_interest",
+            "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+            "unless_standard": false,
+            "inputs": []
+          },
+          {
+            "field": "state_facts.ME.taxable_other_income",
+            "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+            "unless_standard": false,
+            "inputs": ["schedule_1_income"]
+          },
+          {
             "field": "state_facts.ME.itemized_deductions",
-            "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+            "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
           }

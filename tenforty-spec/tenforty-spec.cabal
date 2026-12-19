@@ -122,6 +122,7 @@ executable tenforty-compile
     MDForm502_2025
     MEME1040_2024
     MEME1040_2025
+    MEME1040Facts
     MI1040_2024
     MI1040_2025
     MNFormM1_2024
@@ -431,6 +432,7 @@ test-suite tenforty-spec-test
     MDForm502_2025
     MEME1040_2024
     MEME1040_2025
+    MEME1040Facts
     MI1040_2024
     MI1040_2025
     MNFormM1_2024

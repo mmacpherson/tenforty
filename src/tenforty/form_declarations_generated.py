@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "ec5f92d5edc513690e53505a78651b7241fb5893d7b3194be8345fa7dcefbb80",
+    "manifest_sha256": "c8045ab1bdcca2b0024f948baf83a9819649551552443fc878ddf9631c2ab019",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -1044,7 +1044,135 @@ DECLARATIONS_BY_YEAR = {
         "form": "me_1040me",
         "state_facts": [
           {
-            "description": "Prepared Maine Schedule 2 line 7 before AGI phaseout",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Maine taxes: interest from bonds of states other than Maine and of their municipalities (Form 1040ME Schedule 1A line 1: \"enter bond interest from City of New York but not Portland, Maine\"). Interest on Maine state and municipal bonds stays exempt. Added on Schedule 1A line 1 and so on Form 1040ME line 15a. Nonnegative, at most tax_exempt_interest; 0 is allowed. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "me_1040me_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine Public Employees Retirement System (MainePERS) contributions for the year from a Maine state or municipal Form W-2 (Form 1040ME Schedule 1A line 3). Federal wages leave these pick-up contributions out, and Maine adds them back. Nonnegative; 0 is allowed and states there are none. Absent, none is added, and a return with wages reports me.schedule_1a.line_3.no_mainepers_contributions.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "me_1040me_MainePersContributions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Maine taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Maine starts from federal adjusted gross income, so other income stays taxed unless Form 1040ME Schedule 1S subtracts it. Leave out what Schedule 1S subtracts: state and local income tax refunds included in federal AGI, from any state (line 2); taxable Social Security benefits, railroad retirement benefits and Railroad Retirement Board unemployment and sick benefits (line 3); and the pension income deduction (line 4, its worksheet) for any eligible pension or IRA income carried here. Other unemployment compensation, gambling and lottery winnings and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on Form 1040ME line 15b. A negative schedule_1_income stays in Maine income, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "me_1040me_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine itemized deductions, Form 1040ME Schedule 2 line 7, before the line 17 phase-out worksheet: federal Schedule A line 17 less the taxes on Schedule A line 5e and the other line 2 removals, plus real estate and personal property taxes (lines 3b and 3c), limited to $35,250, plus medical and dental expenses (line 2d), which the limit does not reach. Used only when the federal return itemizes, and only when larger than the Maine standard deduction. Nonnegative; 0 is allowed. Required when federal itemized expenses are nonzero, unless the standard deduction is elected.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "me_1040me_L17_itemized",
@@ -1078,7 +1206,7 @@ DECLARATIONS_BY_YEAR = {
                   "federal-itemized",
                   "state-and-local-taxes"
                 ],
-                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
                 "id": "state.itemized_deductions.federal_expenses",
                 "unless_standard": true
               }
@@ -2562,7 +2690,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "90c8fc6f63f689f651a93197b95330080cebb0be1f5fca86e8c121482d2b7d2b",
+    "manifest_sha256": "90694559f3b8486a240cf81087b5ddb24e3a848598c7287a40b98bac3c0bf3fb",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3598,7 +3726,135 @@ DECLARATIONS_BY_YEAR = {
         "form": "me_1040me",
         "state_facts": [
           {
-            "description": "Prepared Maine Schedule 2 line 7 before AGI phaseout",
+            "description": "The part of tax_exempt_interest (federal Form 1040 line 2a) that Maine taxes: interest from bonds of states other than Maine and of their municipalities (Form 1040ME Schedule 1A line 1: \"enter bond interest from City of New York but not Portland, Maine\"). Interest on Maine state and municipal bonds stays exempt. Added on Schedule 1A line 1 and so on Form 1040ME line 15a. Nonnegative, at most tax_exempt_interest; 0 is allowed. Required whenever tax_exempt_interest is nonzero, because the federal amount does not say which bonds paid it.",
+            "field": "taxable_exempt_interest",
+            "kind": "state",
+            "node": "me_1040me_TaxableExemptInterest",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "tax-exempt-interest"
+                ],
+                "description": "Nonzero tax_exempt_interest requires the part Maine taxes (interest from bonds of other states and their municipalities, Schedule 1A line 1), which the federal amount does not identify. Maine bonds stay exempt.",
+                "id": "state.tax_exempt_interest.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine Public Employees Retirement System (MainePERS) contributions for the year from a Maine state or municipal Form W-2 (Form 1040ME Schedule 1A line 3). Federal wages leave these pick-up contributions out, and Maine adds them back. Nonnegative; 0 is allowed and states there are none. Absent, none is added, and a return with wages reports me.schedule_1a.line_3.no_mainepers_contributions.",
+            "field": "public_employee_414h_contributions",
+            "kind": "state",
+            "node": "me_1040me_MainePersContributions",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "The part of schedule_1_income (federal Schedule 1 other income) that Maine taxes, nonnegative, at most a positive schedule_1_income; 0 is allowed. Maine starts from federal adjusted gross income, so other income stays taxed unless Form 1040ME Schedule 1S subtracts it. Leave out what Schedule 1S subtracts: state and local income tax refunds included in federal AGI, from any state (line 2); taxable Social Security benefits, railroad retirement benefits and Railroad Retirement Board unemployment and sick benefits (line 3); and the pension income deduction (line 4, its worksheet) for any eligible pension or IRA income carried here. Other unemployment compensation, gambling and lottery winnings and the rest are taxed and belong in this amount. The rest of a positive schedule_1_income is subtracted on Form 1040ME line 15b. A negative schedule_1_income stays in Maine income, with this fact 0. Required whenever schedule_1_income is nonzero, because the federal aggregate does not say what it holds.",
+            "field": "taxable_other_income",
+            "kind": "state",
+            "node": "me_1040me_TaxableOtherIncome",
+            "nonnegative_public_amount": true,
+            "policies": [
+              {
+                "absence": "zero",
+                "status": "Single"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Joint"
+              },
+              {
+                "absence": "zero",
+                "status": "Married/Sep"
+              },
+              {
+                "absence": "zero",
+                "status": "Head_of_House"
+              },
+              {
+                "absence": "zero",
+                "status": "Widow(er)"
+              }
+            ],
+            "required_when": [
+              {
+                "concepts": [
+                  "other-schedule-1-income"
+                ],
+                "description": "Nonzero schedule_1_income requires the part Maine taxes: Schedule 1S subtracts state income tax refunds (line 2) and Social Security and railroad retirement benefits (line 3) included in federal AGI, but not unemployment or lottery winnings, and the federal aggregate does not identify them.",
+                "id": "state.schedule_1_income.federal_amount",
+                "unless_standard": false
+              }
+            ],
+            "source": "36 M.R.S. 5122; Form 1040ME Schedules 1A and 1S and the 1040ME instruction booklet (Schedule 1A line 1; Schedule 1S lines 1 to 4), 2024 and 2025",
+            "surfaces": [
+              "Python",
+              "Raw"
+            ],
+            "unit": "Dollars",
+            "whole_dollars": false
+          },
+          {
+            "description": "Maine itemized deductions, Form 1040ME Schedule 2 line 7, before the line 17 phase-out worksheet: federal Schedule A line 17 less the taxes on Schedule A line 5e and the other line 2 removals, plus real estate and personal property taxes (lines 3b and 3c), limited to $36,300, plus medical and dental expenses (line 2d), which the limit does not reach. Used only when the federal return itemizes, and only when larger than the Maine standard deduction. Nonnegative; 0 is allowed. Required when federal itemized expenses are nonzero, unless the standard deduction is elected.",
             "field": "itemized_deductions",
             "kind": "state",
             "node": "me_1040me_L17_itemized",
@@ -3632,7 +3888,7 @@ DECLARATIONS_BY_YEAR = {
                   "federal-itemized",
                   "state-and-local-taxes"
                 ],
-                "description": "Nonzero federal itemized expenses require the separately prepared state amount.",
+                "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
                 "id": "state.itemized_deductions.federal_expenses",
                 "unless_standard": true
               }
