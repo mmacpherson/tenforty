@@ -128,7 +128,7 @@ northCarolinaD400 year taxRate standardDeduction source = form "nc_d400" year $ 
     keyOutput "L18" "overpayment" "Overpayment" $
       l16 `excessOf` l12
 
-  declare (UnavailableStatus MarriedSeparate "tenforty-nbkr" "NC married filing separately requires the spouse’s NC deduction election and federal standard deduction eligibility.")
+  declare (UnavailableStatus MarriedSeparate "tenforty-nbkr" "NC married filing separately requires the spouse’s NC deduction election and federal standard deduction eligibility: the N.C. standard deduction is 0 when the spouse claims N.C. itemized deductions (D-401 instructions, p. 14), and no input carries the spouse’s election yet (tenforty-nbkr), so the graph backend cannot compute this return. If the spouse does not claim N.C. itemized deductions, backend='ots' computes it with the N.C. standard deduction (it takes no itemized deductions and does not check the spouse’s election). Otherwise prepare the N.C. return outside tenforty.")
   declare (NonnegativePublicAmount "itemized_deductions")
   declare (NonnegativePublicAmount "taxable_exempt_interest")
   declare (NonnegativePublicAmount "taxable_other_income")

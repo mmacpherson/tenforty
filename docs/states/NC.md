@@ -80,7 +80,11 @@ Each appears in `result.assumptions` only where it can change the result.
 - Federal itemized expenses are refused without `itemized_deductions`.
 - Married filing separately is refused on the graph (tenforty-nbkr): the
   N.C. standard deduction is 0 when the spouse claims N.C. itemized
-  deductions (D-401 p. 14), and the spouse's election is not an input.
+  deductions (D-401 p. 14), and the spouse's election is not an input. The
+  message gives the next step: if the spouse does not claim N.C. itemized
+  deductions, `backend="ots"` computes the return with the N.C. standard
+  deduction (OTS takes no itemized deductions and does not check the
+  spouse's election); otherwise prepare the N.C. return outside tenforty.
 - OTS (2023, or `backend="ots"`) refuses `num_dependents` when any dependent
   is a child-tax-credit child (`num_ctc_dependents`, or `num_dependents` when
   that is unset): the OTS map does not pass line 10a, so earlier releases
