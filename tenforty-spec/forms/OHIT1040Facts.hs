@@ -118,7 +118,7 @@ retirementIncomeDescription =
   \through another input. The credit is $25 to $200 per return when MAGI \
   \less exemptions is under $100,000. Give 0 if a lump sum retirement \
   \credit was ever taken. Absent means none: a return with a filer or \
-  \spouse 65 or older reports \
+  \spouse 65 or older and at least $501 of taxable_other_income reports \
   \oh.schedule_of_credits.retirement_income_credit.not_claimed where the \
   \credit could lower the tax."
 
@@ -150,6 +150,8 @@ retirementIncomeAbsentText :: Text
 retirementIncomeAbsentText =
   "No retirement income credit is computed (Schedule of Credits line 2, up \
   \to $200 per return): no input carries pension, annuity or IRA income \
-  \received on account of retirement. The return has a filer or spouse 65 \
-  \or older, MAGI less exemptions under $100,000 and Ohio tax left to reduce. Pass \
+  \received on account of retirement, and such income could be in the \
+  \$501 or more of schedule_1_income that stays in Ohio AGI \
+  \(taxable_other_income). The return has a filer or spouse 65 or older, \
+  \MAGI less exemptions under $100,000 and Ohio tax left to reduce. Pass \
   \state_facts.OH(retirement_income=...) with the amount, or 0."

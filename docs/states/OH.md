@@ -81,9 +81,14 @@ Each appears in `result.assumptions` only where it can change the result.
   after the joint filing credit.
 - `oh.schedule_of_credits.retirement_income_credit.not_claimed`: no
   `retirement_income` was given, the filer (or, on a joint return, either
-  spouse) is 65 or older, MAGI less exemptions is under $100,000 and tax
-  remains before the joint filing credit, so a retirement income credit of up
-  to $200 may be missed.
+  spouse) is 65 or older, `taxable_other_income` is at least $501, MAGI less
+  exemptions is under $100,000 and tax remains before the joint filing
+  credit, so a retirement income credit of up to $200 may be missed. The
+  credit is for retirement income included in Ohio AGI (Schedule of Credits
+  line 2, Table 2 starting at $501); no input carries a pension, annuity or
+  IRA distribution except the Ohio-taxed part of `schedule_1_income`, so a
+  return without $501 of it, such as wages only, cannot have the credit and
+  is not reported (review decision, 2026-12-18).
 
 On `backend="ots"` (2024 and 2025 when asked for, and earlier years by
 default) Ohio reports what OTS leaves out, each where the inputs show it can
@@ -205,7 +210,9 @@ dividends). Tax-exempt interest on OTS is reported as
 9. **The retirement income credit is an optional fact, reported when absent
    on a return with someone 65 or older** (review decision, 2026-12-18;
    Schedule of Credits line 2). No input carries pension income, and age is
-   the best signal the inputs have.
+   the best signal the inputs have. Narrowed the same day to returns with at
+   least $501 of `taxable_other_income`, the only input that can carry
+   retirement income into Ohio AGI.
 10. **City and school district tax are documented, not reported** (review
     decision, 2026-12-18). They are separate returns and do not change
     `state_total_tax`, so an assumption record would say nothing about the
