@@ -27,7 +27,6 @@
 - The browser's WASM module grows from 547 KB to 782 KB (195 KB to 270 KB
   gzipped).
 
-
 ### Changed (state notices fire only where they can apply; New Jersey cents)
 
 - **New Jersey rate-schedule tax is rounded to the cent** (graph, 2024-2025,
