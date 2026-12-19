@@ -1,31 +1,22 @@
 """Private MS natural preparation, replay and independently derived point values."""
 
-import importlib.util
-import os
-from pathlib import Path
-
 import pytest
 
 from tenforty import state_facts
 from tenforty.errors import GraphInputError, GraphResourceError
 from tenforty.models import UnsupportedInputError
 
-pytestmark = pytest.mark.skipif(
-    "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
-    reason="requires private MS natural-solve QA",
-)
+from .fixtures.helpers import native_graph_module
+
+pytestmark = pytest.mark.requires_graph
 
 
 @pytest.fixture
 def qa(monkeypatch):
-    """Run the adapter using only the separately compiled QA extension."""
+    """Run the adapter on the extension carrying the natural-solve transport."""
     from tenforty import _exact_federal_qa
 
-    spec = importlib.util.spec_from_file_location(
-        "graphlib", Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
-    )
-    native = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(native)
+    native = native_graph_module()
     monkeypatch.setattr(
         _exact_federal_qa, "_native", lambda: native._qa_natural_federal
     )
