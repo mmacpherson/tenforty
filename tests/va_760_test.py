@@ -280,9 +280,33 @@ def test_federal_itemized_expenses_require_the_prepared_schedule_a(year):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_auto_election_is_reported(year):
-    """Auto applies the federal optimum to Virginia, which must follow it."""
-    ids = {record.id for record in _va(year, "Single", 50_000).assumptions}
+    """Auto applies the federal optimum to Virginia, which must follow it.
+
+    Reported only where there is a choice: with no federal itemized expenses
+    the standard deduction is the only election (tenforty-s48h.112).
+    """
+    itemizing = _va(
+        year,
+        "Single",
+        50_000,
+        state_and_local_taxes=5_000,
+        state_facts=VA(itemized_deductions=5_000),
+    )
+    ids = {record.id for record in itemizing.assumptions}
     assert "va.itemized_deductions.federal_optimum" in ids
+    plain = {record.id for record in _va(year, "Single", 50_000).assumptions}
+    assert "va.itemized_deductions.federal_optimum" not in plain
+    explicit = _va(
+        year,
+        "Single",
+        50_000,
+        standard_or_itemized="Standard",
+        state_and_local_taxes=5_000,
+        state_facts=VA(itemized_deductions=5_000),
+    )
+    assert "va.itemized_deductions.federal_optimum" not in {
+        record.id for record in explicit.assumptions
+    }
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
