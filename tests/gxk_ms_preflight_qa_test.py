@@ -4,10 +4,7 @@ Legal line arithmetic was frozen in the source-only 2025 MS review on
 2026-11-30; the 2,875 balance produces 127 under the official 4.4% rule.
 """
 
-import importlib.util
 import json
-import os
-from pathlib import Path
 
 import pytest
 
@@ -15,20 +12,15 @@ from tenforty import state_facts
 from tenforty.errors import GraphInputError, GraphResourceError
 from tenforty.models import TaxReturnInput, UnsupportedInputError
 
-pytestmark = pytest.mark.skipif(
-    "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
-    reason="requires private MS prepared-point QA",
-)
+from .fixtures.helpers import native_graph_module
+
+pytestmark = pytest.mark.requires_graph
 
 
 @pytest.fixture
 def native_qa():
-    """Load the feature-gated native QA extension for this test only."""
-    library = Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
-    spec = importlib.util.spec_from_file_location("graphlib", library)
-    native = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(native)
-    return native
+    """Return the extension carrying the private MS prepared-row entry point."""
+    return native_graph_module()
 
 
 @pytest.fixture

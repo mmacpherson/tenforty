@@ -211,10 +211,7 @@ def test_error_details_must_be_json_safe_mapping(details):
         )
 
 
-@pytest.mark.skipif(
-    __import__("os").environ.get("TENFORTY_STRUCTURED_ERROR_QA") != "1",
-    reason="requires a QA-only graph extension",
-)
+@pytest.mark.requires_graph
 @pytest.mark.parametrize(
     ("code", "stage", "node", "operand", "class_name"),
     [
@@ -241,10 +238,7 @@ def test_qa_native_python_adapter_preserves_structured_identity(
     assert json.loads(json.dumps(error.as_dict())) == error.as_dict()
 
 
-@pytest.mark.skipif(
-    __import__("os").environ.get("TENFORTY_STRUCTURED_ERROR_QA") != "1",
-    reason="requires a QA-only graph extension",
-)
+@pytest.mark.requires_graph
 def test_qa_module_exports_shared_class_objects_and_nonfinite_is_json_safe():
     """The Python and native surfaces agree on class and detail identity."""
     import tenforty
@@ -289,10 +283,7 @@ def test_invariant_i128_details_roundtrip_as_exact_decimal_strings():
         )
 
 
-@pytest.mark.skipif(
-    __import__("os").environ.get("TENFORTY_STRUCTURED_ERROR_QA") != "1",
-    reason="requires a QA-only graph extension",
-)
+@pytest.mark.requires_graph
 def test_qa_native_invariant_wide_integer_details_are_exact_strings():
     """The Rust-to-Python adapter retains i128 comparison operands exactly."""
     import tenforty

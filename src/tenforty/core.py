@@ -2838,6 +2838,11 @@ def solve_for_income(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    Raises ``GraphSolverError`` when the solver does not reach the target: its
+    ``code`` is ``iteration_limit`` or ``no_progress`` and its ``stage`` is
+    ``"solve"``. Stepped outputs (Tax Table rows, whole-dollar state rounding)
+    can still fail to converge (tenforty-s48h.79).
     """
     if for_input in _DISCRETE_INPUTS:
         raise ValueError(f"{for_input} is discrete and cannot be solved continuously")
@@ -2890,6 +2895,6 @@ def solve_for_income(
         allow_unvalidated=True,
     )
     if result is None:
-        raise RuntimeError("Graph backend solver did not converge")
+        raise RuntimeError("Graph backend is not available")
 
     return result

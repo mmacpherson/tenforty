@@ -1,35 +1,40 @@
 """Private MS natural preparation, replay and independently derived point values."""
 
-import importlib.util
-import os
-from pathlib import Path
-
 import pytest
 
 from tenforty import state_facts
 from tenforty.errors import GraphInputError, GraphResourceError
 from tenforty.models import UnsupportedInputError
 
-pytestmark = pytest.mark.skipif(
-    "TENFORTY_GXK_QA_LIBRARY" not in os.environ,
-    reason="requires private MS natural-solve QA",
-)
+from .fixtures.helpers import native_graph_module
+
+pytestmark = pytest.mark.requires_graph
 
 
 @pytest.fixture
 def qa(monkeypatch):
-    """Run the adapter using only the separately compiled QA extension."""
+    """Run the adapter on the extension carrying the natural-solve transport."""
     from tenforty import _exact_federal_qa
 
-    spec = importlib.util.spec_from_file_location(
-        "graphlib", Path(os.environ["TENFORTY_GXK_QA_LIBRARY"])
-    )
-    native = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(native)
+    native = native_graph_module()
     monkeypatch.setattr(
         _exact_federal_qa, "_native", lambda: native._qa_natural_federal
     )
     return _exact_federal_qa.run
+
+
+def _first_ms_require(status):
+    """Return the first declared MS Require for a status: replay checks in order.
+
+    Read from the 2025 manifest's invariant inventory, so a rule added ahead of
+    the Head of Family rule (as #542 did) moves the exhaustion point with it.
+    """
+    from tenforty.backends.graph import _forms_dir
+    from tenforty.form_manifest import verify_graph_artifact
+
+    _, manifest = verify_graph_artifact(_forms_dir(), 2025)
+    form = next(item for item in manifest["forms"] if item["jurisdiction"] == "MS")
+    return next(rule["id"] for rule in form["invariants"] if status in rule["statuses"])
 
 
 def options(status, dependents):
@@ -95,7 +100,7 @@ def test_accepted_candidate_replays_nontrivial_ms_require_on_shared_meter(qa):
     with pytest.raises(GraphResourceError) as exhausted:
         qa(10.0, qa_work=answer["work_before_replay_require"], **args)
     assert exhausted.value.stage == "replay"
-    assert exhausted.value.identifier == "ms_head_of_family_dependent"
+    assert exhausted.value.identifier == _first_ms_require("Head_of_House")
     assert exhausted.value.node is None
 
 

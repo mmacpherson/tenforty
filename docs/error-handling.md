@@ -250,6 +250,28 @@ Attributes:
 
 The error message is accessible via `str(e)` (inherited from `Exception`).
 
+### `GraphSolverError`
+
+Raised by `solve_for_income` and `GraphBackend.solve` when the graph solver
+does not reach the target, and by the raw `Runtime.solve`, `solve_multi` and
+`solve_multi_output`. It is a `ValueError`, one of the `GraphRuntimeError`
+classes in `tenforty.errors`, and carries `code` and `stage` (`"solve"`):
+
+- `iteration_limit`: the solver used its iteration budget.
+- `no_progress`: it stopped without reaching the target: it returned to an
+  input it had tried, met a zero planning slope, or narrowed its search
+  interval to adjacent floats.
+
+Neither code says the target is unattainable. The current solver does not
+establish that a target lies between two steps; it only reports that its search
+stopped. Stepped outputs, such as total tax inside the federal Tax Table or
+after whole-dollar state rounding, can fail this way; making the solve exact
+is tracked as `tenforty-s48h.79`.
+
+A failure to evaluate the return while solving raises its own class instead
+(`GraphDomainError`, `GraphInputError` or `GraphResourceError`). Its `stage`
+is usually `"solve"`; an invariant failure keeps `"invariant"`.
+
 ### `OTSErrorPolicy` Enum
 
 For type-safe code, you can use the `OTSErrorPolicy` enum instead of string
