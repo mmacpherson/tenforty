@@ -6,8 +6,7 @@ only from the Mississippi Form 80-105 and Form 80-100 instructions), each
 rechecked by hand there before tenforty was run. None was computed with
 tenforty.
 
-MS 2025 is out of auto graph scope (tenforty-s48h.77), so 2025 cases run on
-backend="graph" with allow_unvalidated; 2024 runs on both graph and auto.
+Both years are in graph scope; the derived returns run on graph and auto.
 """
 
 from pathlib import Path
@@ -91,7 +90,7 @@ CASES = [
 
 
 @pytest.mark.parametrize(
-    "year,backend", [(2024, "graph"), (2024, "auto"), (2025, "graph")]
+    "year,backend", [(2024, "graph"), (2024, "auto"), (2025, "graph"), (2025, "auto")]
 )
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case[0])
 def test_derived_returns(case, year, backend):
@@ -266,6 +265,20 @@ def test_line_38_reading_is_reported_until_state_wages_is_given(year):
             year, w2_income=50_000, state_facts=MS(state_wages=48_000)
         ).federal_total_tax
     )
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_discovery_lists_the_facts_for_both_years(year):
+    """state_facts.available names each Mississippi fact and when it is required."""
+    descriptors = {d.name: d for d in state_facts.available("MS", year)}
+    for name in (
+        "taxable_other_income",
+        "taxable_exempt_interest",
+        "itemized_deductions",
+        "state_wages",
+    ):
+        assert name in descriptors, name
+        assert descriptors[name].honoured_by == ("graph",)
 
 
 def test_page_names_every_new_fact_and_record():

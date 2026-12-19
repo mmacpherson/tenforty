@@ -1,12 +1,8 @@
 # Mississippi (Form 80-105, 2024 and 2025)
 
 Graph computes Mississippi Form 80-105, the resident return, for full-year
-residents. 2024 is in graph scope, and `backend="auto"` sends 2024 returns to
-graph. 2025 is out of graph scope (tenforty-s48h.77): line 17 multiplies the
-taxed balance by 4.4% in binary floating point before rounding, so some exact
-half-dollar ties come out $1 low. `backend="auto"` refuses Mississippi 2025;
-`backend="graph", allow_unvalidated=True` computes it. OTS has no Mississippi
-return in any year, so there is no OTS comparison.
+residents in 2024 and 2025, and `backend="auto"` sends both years to graph.
+OTS has no Mississippi return in any year, so there is no OTS comparison.
 
 ## What each result means
 
@@ -169,9 +165,13 @@ OTS has no Mississippi return for any year, so nothing to compare.
 1. **Married/Joint returns require both line 13 columns** (earlier review,
    [ms-pr447-review-independent.md](../validation/derivations/ms-pr447-review-independent.md)).
    The split changes tax materially and the inputs hold household totals.
-2. **Mississippi 2025 is out of graph scope until the tie rounding is exact**
-   (the maintainer, 2026-11-11, tenforty-s48h.77). Re-admitting it is the
-   maintainer's decision.
+2. **Mississippi 2025 is back in graph scope** (the maintainer, 2026-12-18).
+   It left scope on 2026-11-11 (tenforty-s48h.77) because line 17 multiplied
+   the taxed balance by 4.4% in binary floating point, and 259 of the 4,000
+   exact half-dollar ties under $1,000,000 rounded down by $1. Line 17 now
+   multiplies the whole-dollar balance by the rate in thousandths, an exact
+   integer, and divides by 1,000, so every tie lands exactly and rounds up
+   ("50 cents and over", 2025 instructions p. 22). Both years use it.
 3. **Schedule 1 income, tax-exempt interest and federal itemized amounts need
    the Mississippi part** (review decision, 2026-12-18). They used to be
    refused outright (Schedule 1 income, itemized amounts) or silently left

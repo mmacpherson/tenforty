@@ -1,5 +1,18 @@
 ## [Unreleased]
 
+### Changed (Mississippi 2025 back in graph scope)
+
+- `backend="auto"` computes Mississippi 2025 again; it used to raise
+  `UnsupportedReturnError` (tenforty-s48h.77). Form 80-105 line 17 now rounds
+  an exact product (balance x rate in thousandths / 1,000), so every
+  half-dollar tie rounds up as the form says. Explicit `backend="graph"` 2025
+  results change by +$1 on those ties: single, $21,175 of wages, $127 (was
+  $126). 2024 results are unchanged.
+- A missing required state fact now names every fact the return needs in one
+  error, with all of them in the code snippet: a Mississippi Married/Joint
+  return asks for `taxpayer_adjusted_gross_income` and
+  `spouse_adjusted_gross_income` together.
+
 ### Changed (Mississippi no-surprises pass)
 
 - Mississippi Form 80-105 (2024, and 2025 on explicit graph) now computes

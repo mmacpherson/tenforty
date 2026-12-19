@@ -476,8 +476,8 @@ def test_missing_joint_fact_is_refused_before_computing(backend, year, wages, on
 def test_ms_scope_and_discovery_describes_required_fact(year):
     """Discovery exposes the supplied numeric fact, in or out of auto scope.
 
-    MS 2025 left auto scope for tenforty-s48h.77, which these facts do not
-    affect; IN_SCOPE and the routing predicate agree.
+    MS 2025 was out of auto scope for tenforty-s48h.77, which these facts do
+    not affect; IN_SCOPE and the routing predicate agree.
     """
     assert ((OTSState.MS, year) in IN_SCOPE) is ms_in_scope(year)
     descriptors = {d.name: d for d in state_facts.available("MS", year)}

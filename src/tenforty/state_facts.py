@@ -2171,36 +2171,30 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
     """
     form = jurisdiction_form(row.year, row.state) if row.engine == "graph" else None
     if form is not None:
-        for fact in form["facts"]:
-            if fact["kind"] != "state":
-                continue
-            name = fact["field"]
-            policy = next(
-                (
-                    policy
-                    for policy in fact["policies"]
-                    if policy["status"] == row.status
-                ),
-                {},
+        missing = [
+            fact
+            for fact in form["facts"]
+            if fact["kind"] == "state"
+            and _status_absence(fact, row.status) == "required"
+            and supplied.get(fact["field"]) is None
+        ]
+        if missing:
+            first = missing[0]
+            names = " and ".join(fact["field"] for fact in missing)
+            arguments = ", ".join(
+                f"{fact['field']}={_placeholder(fact['unit'])}" for fact in missing
             )
-            if policy.get("absence") == "required" and supplied.get(name) is None:
-                path = f"state_facts.{row.state}.{name}"
-                raise UnsupportedInputError(
-                    f"{row.state} {row.status} returns on the {row.engine} backend "
-                    f"need {name}, which has no default: pass "
-                    f"state_facts=tenforty.state_facts.{row.state}({name}="
-                    + (
-                        "True) or =False. "
-                        if fact["unit"] == "Bool"
-                        else "<whole number>). "
-                        if fact["unit"] == "Count"
-                        else "<actual whole-dollar amount>). "
-                    )
-                    + fact["description"],
-                    code="required_fact",
-                    identifier=path,
-                    details={"status": row.status},
-                )
+            raise UnsupportedInputError(
+                f"{row.state} {row.status} returns on the {row.engine} backend "
+                f"need {names}, which "
+                + ("has" if len(missing) == 1 else "have")
+                + " no default: pass "
+                f"state_facts=tenforty.state_facts.{row.state}({arguments}). "
+                + first["description"],
+                code="required_fact",
+                identifier=f"state_facts.{row.state}.{first['field']}",
+                details={"status": row.status},
+            )
         return
     for descriptor in _DESCRIPTORS:
         if (
@@ -2226,6 +2220,25 @@ def require_facts_for(row: FactRow, supplied: Mapping[str, object]) -> None:
                 )
                 + descriptor.description
             )
+
+
+def _status_absence(fact: Mapping[str, object], status: str) -> object:
+    return next(
+        (
+            policy.get("absence")
+            for policy in fact["policies"]
+            if policy["status"] == status
+        ),
+        None,
+    )
+
+
+def _placeholder(unit: object) -> str:
+    if unit == "Bool":
+        return "True or False"
+    if unit == "Count":
+        return "<whole number>"
+    return "<actual whole-dollar amount>"
 
 
 def _eitc_determined(inputs: Mapping[str, object]) -> bool:

@@ -71,3 +71,26 @@ def test_ms_line_17_rounds_every_tie_up(year, per_mille, count):
     assert not departures, (
         f"{len(departures)} ties misrounded: {sorted(departures)[:5]}"
     )
+
+
+# The s48h.77 witnesses, Single wage returns, 2025, on auto (now in scope).
+# Form arithmetic (2025 instructions pp. 5, 22, 27): taxable income = wages -
+# $2,300 standard deduction - $6,000 exemption; line 17 = 4.4% of the excess
+# over $10,000, 50 cents and over rounded up.
+#   21,175 -> balance  2,875 x 0.044 = 126.50 -> 127
+#   23,925 -> balance  5,625 x 0.044 = 247.50 -> 248
+#   29,675 -> balance 11,375 x 0.044 = 500.50 -> 501
+#   29,925 -> balance 11,625 x 0.044 = 511.50 -> 512
+WITNESSES = [(21_175, 127), (23_925, 248), (29_675, 501), (29_925, 512)]
+
+
+@pytest.mark.parametrize("wages,tax", WITNESSES)
+def test_s48h77_witnesses_round_up_on_auto(wages, tax):
+    """The four returns the bead found $1 low now carry the form's tax."""
+    balance = wages - SINGLE_ALLOWANCES - BAND
+    assert (44 * balance) % 1000 == 500
+    assert (44 * balance + 500) // 1000 == tax
+    result = tenforty.evaluate_return(
+        year=2025, state="MS", filing_status="Single", w2_income=wages, backend="auto"
+    )
+    assert result.state_total_tax == tax
