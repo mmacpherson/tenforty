@@ -214,33 +214,11 @@ def _whole_dollar_nodes(year: int) -> frozenset[str]:
 
 _CENTS = st.integers(min_value=0, max_value=30_000_000).map(lambda c: c / 100)
 _SMALL_CENTS = st.integers(min_value=0, max_value=2_000_000).map(lambda c: c / 100)
+_DOLLARS = st.integers(min_value=0, max_value=300_000).map(float)
+_SMALL_DOLLARS = st.integers(min_value=0, max_value=20_000).map(float)
 
 
-@given(
-    year=st.sampled_from([2024, 2025]),
-    state=st.sampled_from(STATES),
-    status=st.sampled_from(STATUSES),
-    wages=_CENTS,
-    interest=_SMALL_CENTS,
-    dividends=_SMALL_CENTS,
-    gains=_SMALL_CENTS,
-)
-# A cross-engine parity oracle (two evaluations of a whole return per
-# example): bounded rather than scaled with the profile, as CLAUDE.md asks.
-@settings(max_examples=300)
-def test_exact_lines_match_decimal_arithmetic_and_whole_dollar_parity(
-    year, state, status, wages, interest, dividends, gains
-):
-    """Whole-dollar lines keep float parity; three lines match Fraction arithmetic.
-
-    Over short-decimal returns, every line integer-valued by construction equals
-    the float runtime's value. AGI, taxable income and Additional Medicare Tax
-    equal independent Fraction arithmetic. Any other unrounded line may differ
-    from float only by float residue: relative 1e-12, far above a few ulps per
-    operation over the graph's depth and far below a cent.
-    """
-    if (state, status) in {("MA", "Widow(er)"), ("NC", "Married/Sep")}:
-        return
+def _return(year, state, status, wages, interest, dividends, gains):
     tax_input = TaxReturnInput(
         year=year,
         state=state,
@@ -260,16 +238,38 @@ def test_exact_lines_match_decimal_arithmetic_and_whole_dollar_parity(
             _state_output_node(form, line)
             for line in state_output_lines(OTSState(state), year).values()
         ]
+    return tax_input, list(dict.fromkeys(nodes))
+
+
+_REFUSED = {("MA", "Widow(er)"), ("NC", "Married/Sep")}
+
+
+@given(
+    year=st.sampled_from([2024, 2025]),
+    state=st.sampled_from(STATES),
+    status=st.sampled_from(STATUSES),
+    wages=_CENTS,
+    interest=_SMALL_CENTS,
+    dividends=_SMALL_CENTS,
+    gains=_SMALL_CENTS,
+)
+# Two evaluations of a whole return per example, an oracle rather than a cheap
+# invariant: bounded rather than scaled with the profile, as CLAUDE.md asks.
+@settings(max_examples=300)
+def test_unrounded_lines_equal_decimal_arithmetic(
+    year, state, status, wages, interest, dividends, gains
+):
+    """AGI, taxable income and Additional Medicare Tax equal Fraction arithmetic.
+
+    Inputs are any amounts in cents. AGI is wages + interest + ordinary
+    dividends + capital gain; taxable income is AGI less the standard
+    deduction, floored at zero; Additional Medicare Tax is 0.9% of wages above
+    the threshold. The public result is the nearest float to each.
+    """
+    if (state, status) in _REFUSED:
+        return
+    tax_input, _ = _return(year, state, status, wages, interest, dividends, gains)
     exact_runtime, _ = _input_runtime(tax_input)
-    float_runtime, _ = _input_runtime(tax_input, exact=False)
-    whole_dollar = _whole_dollar_nodes(year)
-    for node in dict.fromkeys(nodes):
-        exact = exact_runtime.eval(node)
-        approximate = float_runtime.eval(node)
-        if node in whole_dollar:
-            assert exact == approximate, node
-        else:
-            assert math.isclose(exact, approximate, rel_tol=1e-12, abs_tol=1e-9), node
 
     def decimal(amount: float) -> Fraction:
         return Fraction(repr(amount))
@@ -299,6 +299,66 @@ def test_exact_lines_match_decimal_arithmetic_and_whole_dollar_parity(
     )
     assert result.federal_taxable_income == float(taxable)
     assert result.federal_additional_medicare_tax == float(medicare)
+
+
+@given(
+    year=st.sampled_from([2024, 2025]),
+    state=st.sampled_from(STATES),
+    status=st.sampled_from(STATUSES),
+    wages=_DOLLARS,
+    interest=_SMALL_DOLLARS,
+    dividends=_SMALL_DOLLARS,
+    gains=_SMALL_DOLLARS,
+)
+# Same oracle cost as above.
+@settings(max_examples=300)
+def test_whole_dollar_lines_keep_float_parity_on_whole_dollar_inputs(
+    year, state, status, wages, interest, dividends, gains
+):
+    """With whole-dollar inputs, every whole-dollar line equals the float runtime's.
+
+    Whole-dollar inputs keep the float runtime's sums and differences exact, so
+    a rounding or Tax Table step sees the same argument on both engines (cents
+    that cancel are the case where float misreads a step:
+    test_cents_that_cancel_land_on_the_tax_table_row). Other unrounded lines may
+    differ from float only by float residue: relative 1e-12, far above a few
+    ulps per operation over the graph's depth and far below a cent.
+    """
+    if (state, status) in _REFUSED:
+        return
+    tax_input, nodes = _return(year, state, status, wages, interest, dividends, gains)
+    exact_runtime, _ = _input_runtime(tax_input)
+    float_runtime, _ = _input_runtime(tax_input, exact=False)
+    whole_dollar = _whole_dollar_nodes(year)
+    for node in nodes:
+        exact = exact_runtime.eval(node)
+        approximate = float_runtime.eval(node)
+        if node in whole_dollar:
+            assert exact == approximate, node
+        else:
+            assert math.isclose(exact, approximate, rel_tol=1e-12, abs_tol=1e-9), node
+
+
+def test_cents_that_cancel_land_on_the_tax_table_row():
+    """2024 Single, interest $20,000, long-term gain $0.01: total tax is $543.
+
+    Line 15 = 20,000.01 - 14,600 = 5,400.01. The Qualified Dividends and
+    Capital Gain Tax Worksheet taxes line 5 = 5,400.01 - 0.01 = 5,400.00 from
+    the Tax Table, row "at least 5,400 but less than 5,450", Single: $543
+    (2024 Form 1040 instructions, Tax Table; transcribed in
+    tests/fixtures/federal_tax_table/irs_tax_table_2024.csv). The gain is taxed
+    at 0%. Float arithmetic reads line 5 as 5,399.999... and took the 5,350 row
+    ($538).
+    """
+    result = evaluate_return(
+        year=2024,
+        filing_status="Single",
+        taxable_interest=20_000,
+        long_term_capital_gains=0.01,
+        backend="graph",
+    )
+    assert result.federal_taxable_income == 5_400.01
+    assert result.federal_total_tax == 543
 
 
 def test_resolved_runtime_reads_exact_values():
