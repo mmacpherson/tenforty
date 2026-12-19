@@ -566,17 +566,6 @@ _PA_MARRIED_TABLE_TEXT = (
     "state_facts.PA(separated_from_spouse=...)."
 )
 PA_DEPENDENTS_ARE_CHILDREN_ID = "pa.schedule_sp.dependents_are_children"
-_PA_DEPENDENTS_ARE_CHILDREN_TEXT = (
-    "Schedule SP line 19b counts dependent children only (your children, "
-    "grandchildren or foster children claimed as federal dependents), but "
-    "num_dependents counts every federal dependent, so a dependent parent or "
-    "other relative raises the Tax Forgiveness credit too far. If the federal "
-    "figures allow it, pass num_dependents as the number of dependent children "
-    "only. That also changes the federal return: a dependent parent or other "
-    "relative is dropped from the $500 credit for other dependents, so "
-    "federal_child_tax_credit falls by $500 each, and a lower num_dependents "
-    "must still be at least num_ctc_dependents."
-)
 
 
 def pa_line_assumptions(
@@ -629,16 +618,6 @@ def pa_line_assumptions(
                 input_path="state_facts.PA.separated_from_spouse",
                 value=False,
                 text=_PA_MARRIED_TABLE_TEXT,
-            )
-        )
-    if row.engine == "graph" and inputs.get("num_dependents"):
-        records.append(
-            Assumption(
-                id=PA_DEPENDENTS_ARE_CHILDREN_ID,
-                state="PA",
-                input_path=None,
-                value="all_dependents",
-                text=_PA_DEPENDENTS_ARE_CHILDREN_TEXT,
             )
         )
     return tuple(records)
