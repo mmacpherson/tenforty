@@ -203,6 +203,28 @@ ANCHOR_AMT_ZERO_TI_QUALIFIED_DIVIDENDS = _anchor(
     qual_div=17_322.0,
     iso=200_000.0,
 )
+# tenforty-0qx1: QDCG worksheet line 5 (98,798.225) reads Tax Table row 98,750-98,800
+# (2025 Form 1040 Instructions p.68, HoH 14,906) while taxable income is above $100,000.
+ANCHOR_QDCG_LINE_5_TABLE_ROW = _anchor(
+    year=2025,
+    status="Head_of_House",
+    w2=13_468.0,
+    se=125_000.0,
+    ord_div=32_040.0,
+    qual_div=16_020.0,
+    itemized=8_784.0,
+    std_or_item="Standard",
+)
+# Same worksheet, long-term gain in place of dividends (Schedule D Tax Worksheet path).
+ANCHOR_SCHEDULE_D_LINE_TABLE_ROW = _anchor(
+    year=2025,
+    status="Head_of_House",
+    w2=13_468.0,
+    se=125_000.0,
+    ltcg=16_020.0,
+    itemized=8_784.0,
+    std_or_item="Standard",
+)
 # tenforty-k3ns witnesses (2025, Form 1040 line 15 zero, ISO): K1 is F36 (OTS
 # Schedule A with a negative AGI); K2 and K3 are F27 composed with TaxCalc's
 # F28 itemizing election. Values: ots-amt-zero-taxable-income-2025.md.
@@ -403,6 +425,8 @@ def _assert_components_match_taxcalc(backend, cases):
 @example(cases=[ANCHOR_AMT_FLOOR])
 @example(cases=[ANCHOR_AMT_ZERO_TI_QUALIFIED_DIVIDENDS])
 @example(cases=[ANCHOR_CAPITAL_LOSS])
+@example(cases=[ANCHOR_QDCG_LINE_5_TABLE_ROW])
+@example(cases=[ANCHOR_SCHEDULE_D_LINE_TABLE_ROW])
 @example(cases=[{**ANCHOR_FORCED_STANDARD_LTCG, "std_or_item": "Standard"}])
 @example(cases=[{**ANCHOR_FORCED_STANDARD_DIVIDENDS, "std_or_item": "Standard"}])
 @example(cases=[ANCHOR_K3NS_LONG_TERM_GAIN])

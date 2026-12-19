@@ -387,7 +387,8 @@ def test_amt_difference_ignores_the_ambient_decimal_context():
     from tenforty.mappings import NATURAL_TO_NODES
 
     node = NATURAL_TO_NODES["itemized_amt_difference"][0]
-    with decimal.localcontext(prec=5):
+    with decimal.localcontext() as context:
+        context.prec = 5
         runtime, _ = _input_runtime(_itemized_model())
         assert runtime.eval(node) == 20_000.2
 
@@ -465,6 +466,7 @@ def test_whole_dollar_reading_is_unbounded_and_matches_the_fallback(amount):
     assert native._exact_whole_dollars(amount) == fallback
 
 
+@pytest.mark.requires_ots
 @pytest.mark.parametrize(
     "itemized",
     [

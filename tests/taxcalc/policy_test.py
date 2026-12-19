@@ -401,6 +401,33 @@ def test_graph_tax_table_tolerance_negative_controls():
     assert tolerance("taxcalc", "income_tax", 50_000.0, case) == COMPONENT_TOL
 
 
+def test_ots_tax_takes_the_table_band_when_qdcg_line_5_is_table_priced():
+    """Published HoH 2025 row 98,750-98,800 (Tax Table p.68) reached through line 5.
+
+    Taxable income 114,818.225 less 16,020 of qualified dividends leaves line 5 at
+    98,798.225, so the worksheet reads the table row priced at the 98,775 midpoint:
+    1,700 + 0.12 x 47,850 + 0.22 x 33,925 = 14,905.50, rounded to 14,906 (the printed
+    entry), plus 0.15 x 16,020 = 2,403 gives 17,309. The formula at 98,798.225 gives
+    14,910.6095 + 2,403 = 17,313.6095, 4.61 higher, inside 22% x 25 + 0.50 = 6.00.
+    """
+    case = _case(year=2025, status="Head_of_House", qual_div=16_020.0)
+    table_priced = COMPONENT_TOL + GRAPH_TAX_TABLE_DELTA
+    formula_gap = (14_910.6095 + 2_403.0) - (14_906.0 + 2_403.0)
+    assert formula_gap == pytest.approx(4.6095)
+    assert formula_gap <= GRAPH_TAX_TABLE_DELTA
+    for quantity in ("income_tax", "total_tax"):
+        assert tolerance("ots", quantity, 114_818.225, case) == table_priced
+    boundary = _case(year=2025, qual_div=16_020.0)
+    assert tolerance("ots", "income_tax", 116_020.0, boundary) == COMPONENT_TOL
+    assert tolerance("ots", "income_tax", 116_019.0, boundary) == table_priced
+    assert tolerance("ots", "income_tax", 114_818.225, _case(year=2023)) == (
+        COMPONENT_TOL
+    )
+    material = _case(ltcg=30_000.0, qual_div=10_000.0)
+    assert tolerance("ots", "total_tax", 139_999.0, material) == GAINS_WORKSHEET_TOL
+    assert tolerance("ots", "total_tax", 140_000.0, material) == GAINS_WORKSHEET_TOL
+
+
 def test_ots_amt_takes_the_table_allowance_below_the_table_ceiling():
     """OTS AMT is TMT less a table-priced line 16, so it moves with the table."""
     case = _case()
