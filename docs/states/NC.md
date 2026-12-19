@@ -47,10 +47,14 @@ age 65 or blindness (D-401 p. 14), so `filer_65_or_older` and
 |---|---|---|
 | `state_facts.NC(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Schedule S line 1 adds interest on other states' obligations, including exempt-interest dividends not from North Carolina obligations (D-401 p. 17). The federal amount does not say which bonds paid it. Give the other-state part; 0 is valid; it cannot exceed `tax_exempt_interest`. |
 | `state_facts.NC(taxable_other_income=...)` | `schedule_1_income` is nonzero | Schedule S deducts state and local income tax refunds (line 17) and taxable Social Security and railroad retirement benefits (line 19), D-401 p. 18. Give the part North Carolina taxes; 0 is valid; it cannot be negative or exceed a positive `schedule_1_income`. The rest is deducted on line 9. Unemployment compensation and gambling winnings stay taxed. |
+| `state_facts.NC(spouse_claims_itemized_deductions=...)` | Every Married/Sep return | The D-401 Standard Deduction Chart (p. 14, 2024 and 2025) gives a separate filer $12,750 "If spouse does not claim itemized deductions" and 0 "If spouse claims itemized deductions", and 0 to anyone "not eligible for the federal standard deduction", which a separate filer is when the spouse itemizes on the federal return (IRC 63(c)(6)(A)). Pass True if the spouse itemizes on either the N.C. or the federal return, False if on neither; False is valid. True makes line 11 your N.C. itemized deductions (`itemized_deductions`, 0 when absent). If the spouse itemizes federally, also pass `standard_or_itemized="Itemized"` for your federal return. |
 | `state_facts.NC(itemized_deductions=...)` | The return has federal itemized expenses (`federal_itemized`, `itemized_deductions` or `state_and_local_taxes`), under either federal election | Line 11 takes North Carolina's own Schedule A line 10 (mortgage interest and property taxes together at most $20,000, charitable contributions, medical expenses over 7.5% of AGI, claim-of-right repayments; no state income or sales tax). The larger of it and the N.C. standard deduction is taken. 0 is valid and means the standard deduction. A return with no federal itemized expenses may still pass it. |
 
 A missing one raises `UnsupportedInputError` naming the field, why it is
-needed, and that 0 is valid.
+needed, and that 0 (or False) is valid. The married-filing-separately fact
+has no default (the maintainer, 2026-12-19): the two cases differ by up to
+$12,750 of taxable income, about $574 (2024) or $542 (2025) of tax, and
+nothing else in the inputs says which applies.
 
 ## Optional facts
 
@@ -67,6 +71,11 @@ Each appears in `result.assumptions` only where it can change the result.
 - `nc.schedule_s.part_b.ots_other_income_taxed` (OTS only): OTS taxes all
   of `schedule_1_income`; the graph deducts the part outside
   `taxable_other_income`.
+- `nc.d400.line_11.ots_separate_standard_deduction` (OTS only, every
+  married-filing-separately return, every year): OTS has no input for the
+  spouse's itemizing and always takes the N.C. standard deduction, so where
+  the spouse itemizes on either return OTS understates taxable income by up
+  to the standard deduction. The graph computes both cases from the fact.
 - `state.tax_exempt_interest.not_added` (OTS only): OTS does not add
   `tax_exempt_interest` to North Carolina income. Graph requires the fact
   instead.
@@ -78,13 +87,8 @@ Each appears in `result.assumptions` only where it can change the result.
   federal amount (or nonzero when `schedule_1_income` is not positive) is
   refused.
 - Federal itemized expenses are refused without `itemized_deductions`.
-- Married filing separately is refused on the graph (tenforty-nbkr): the
-  N.C. standard deduction is 0 when the spouse claims N.C. itemized
-  deductions (D-401 p. 14), and the spouse's election is not an input. The
-  message gives the next step: if the spouse does not claim N.C. itemized
-  deductions, `backend="ots"` computes the return with the N.C. standard
-  deduction (OTS takes no itemized deductions and does not check the
-  spouse's election); otherwise prepare the N.C. return outside tenforty.
+- Married filing separately without `spouse_claims_itemized_deductions` is
+  refused on the graph, naming the fact (see Required facts).
 - OTS (2023, or `backend="ots"`) refuses `num_dependents` when any dependent
   is a child-tax-credit child (`num_ctc_dependents`, or `num_dependents` when
   that is unset): the OTS map does not pass line 10a, so earlier releases
@@ -134,6 +138,7 @@ Each appears in `result.assumptions` only where it can change the result.
 | `tax_exempt_interest` | Not added, reported | Read with the required fact | Schedule S line 1 |
 | `schedule_1_income` | Taxed in full, reported | Read with the required fact | Schedule S lines 17 and 19 |
 | Line 11 with federal itemized expenses | Refused (tenforty-r91.17) | Required North Carolina amount | D-401 p. 14 |
+| Married/Sep standard deduction | Always $12,750 (2024-2025), reported | 0 when the spouse itemizes on either return, from the required fact | D-401 p. 14 chart |
 
 ## Decisions
 
@@ -157,6 +162,13 @@ Each appears in `result.assumptions` only where it can change the result.
 7. **The larger of N.C. itemized and standard deductions is taken**
    (D-401 p. 14: "In most cases, your state income tax will be less if you
    take the larger").
+8. **Married filing separately computes on the graph with one required
+   fact** (the maintainer, 2026-12-19, tenforty-nbkr): whether the spouse
+   itemizes on the N.C. or the federal return. The two conditions on the
+   chart lead to the same 0 standard deduction, so one fact is all the form
+   needs. Other causes of federal standard-deduction ineligibility
+   (nonresident or dual-status alien, a short tax year) are not inputs for
+   any status; they are rare and not reported.
 
 Evidence: [base returns and child deduction derivation](../validation/derivations/nc-2024-2025.md),
 [Schedule S facts derivation](../validation/derivations/nc-facts-2024-2025.md),

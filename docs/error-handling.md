@@ -111,9 +111,10 @@ one-earner couple. Under `"auto"` a Virginia joint return without it raises
 
 Maryland is outside auto scope: its local income tax is not a public input
 (`tenforty-scvq`), and for 2025 Form 502CG is also pending (`tenforty-jusn`). When a [prepared state itemized amount](state-facts.md#prepared-state-itemized-deductions)
-is required, omission raises `UnsupportedInputError`. NC married-filing-separately
-graph returns raise `UnsupportedReturnError` because the spouse election and
-eligibility inputs are unavailable (`tenforty-nbkr`).
+is required, omission raises `UnsupportedInputError`. An NC
+married-filing-separately graph return without
+`state_facts.NC(spouse_claims_itemized_deductions=...)` raises
+`UnsupportedInputError` naming it (`tenforty-nbkr`).
 
 `backend="graph"` applies scope too. A state outside graph scope raises
 `UnsupportedReturnError` before computing, naming the same reasons, unless the

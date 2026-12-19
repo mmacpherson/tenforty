@@ -1,0 +1,228 @@
+{
+  "state": "NC",
+  "cases": [
+    {
+      "id": "M1",
+      "year": 2024,
+      "lines": {
+        "line_11": 12750,
+        "line_14": 47250,
+        "line_15": 2126
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Spouse takes the standard deduction on both the federal and NC return (spouse does not claim itemized deductions), so the filer's MFS NC standard deduction is $12,750.",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $12750 = $47250. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 12750 = 47250.",
+        "Line 15: $47250 x 0.045 = 2126.2500; round to nearest whole dollar -> $2126."
+      ],
+      "citations": [
+        "f135ceb9-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "f135ceb9-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "f135ceb9-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "f135ceb9-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "f135ceb9-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.5% (0.0450). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "f135ceb9-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2024, the individual income tax rate is 4.5% (0.0450). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.045.",
+        "f135ceb9-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "M1",
+      "year": 2025,
+      "lines": {
+        "line_11": 12750,
+        "line_14": 47250,
+        "line_15": 2008
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Spouse takes the standard deduction on both the federal and NC return (spouse does not claim itemized deductions), so the filer's MFS NC standard deduction is $12,750.",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $12750 = $47250. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 12750 = 47250.",
+        "Line 15: $47250 x 0.0425 = 2008.1250; round to nearest whole dollar -> $2008."
+      ],
+      "citations": [
+        "ceaade92-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "ceaade92-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "ceaade92-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "ceaade92-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "ceaade92-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.25% (0.0425). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "ceaade92-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2025, the individual income tax rate is 4.25% (0.0425). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.0425.",
+        "ceaade92-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "M2",
+      "year": 2024,
+      "lines": {
+        "line_11": 0,
+        "line_14": 60000,
+        "line_15": 2700
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Spouse claims itemized deductions on the NC return, so the filer's MFS NC standard deduction is $0; the filer has no itemized expenses (Schedule A line 10 total $0), so line 11 is $0.",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $0 = $60000. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 0 = 60000.",
+        "Line 15: $60000 x 0.045 = 2700.0000; round to nearest whole dollar -> $2700."
+      ],
+      "citations": [
+        "f135ceb9-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "f135ceb9-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "f135ceb9-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "f135ceb9-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "f135ceb9-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.5% (0.0450). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "f135ceb9-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2024, the individual income tax rate is 4.5% (0.0450). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.045.",
+        "f135ceb9-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "M2",
+      "year": 2025,
+      "lines": {
+        "line_11": 0,
+        "line_14": 60000,
+        "line_15": 2550
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Spouse claims itemized deductions on the NC return, so the filer's MFS NC standard deduction is $0; the filer has no itemized expenses (Schedule A line 10 total $0), so line 11 is $0.",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $0 = $60000. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 0 = 60000.",
+        "Line 15: $60000 x 0.0425 = 2550.0000; round to nearest whole dollar -> $2550."
+      ],
+      "citations": [
+        "ceaade92-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "ceaade92-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "ceaade92-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "ceaade92-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "ceaade92-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.25% (0.0425). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "ceaade92-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2025, the individual income tax rate is 4.25% (0.0425). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.0425.",
+        "ceaade92-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "M3",
+      "year": 2024,
+      "lines": {
+        "line_11": 8000,
+        "line_14": 52000,
+        "line_15": 2340
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Filer deducts NC itemized deductions of $8,000 (N.C. Schedule A line 10).",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $8000 = $52000. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 8000 = 52000.",
+        "Line 15: $52000 x 0.045 = 2340.0000; round to nearest whole dollar -> $2340."
+      ],
+      "citations": [
+        "f135ceb9-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "f135ceb9-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "f135ceb9-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "f135ceb9-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "f135ceb9-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.5% (0.0450). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "f135ceb9-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2024, the individual income tax rate is 4.5% (0.0450). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.045.",
+        "f135ceb9-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "M3",
+      "year": 2025,
+      "lines": {
+        "line_11": 8000,
+        "line_14": 52000,
+        "line_15": 2210
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Filer deducts NC itemized deductions of $8,000 (N.C. Schedule A line 10).",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $8000 = $52000. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 8000 = 52000.",
+        "Line 15: $52000 x 0.0425 = 2210.0000; round to nearest whole dollar -> $2210."
+      ],
+      "citations": [
+        "ceaade92-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "ceaade92-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "ceaade92-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "ceaade92-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "ceaade92-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.25% (0.0425). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "ceaade92-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2025, the individual income tax rate is 4.25% (0.0425). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.0425.",
+        "ceaade92-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [],
+      "expressible": true
+    },
+    {
+      "id": "M4",
+      "year": 2024,
+      "lines": {
+        "line_11": 12750,
+        "line_14": 47250,
+        "line_15": 2126
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Spouse itemizes federally only and takes the NC standard deduction on the NC return, so the spouse does not claim itemized deductions on the NC return and the chart row 'If spouse does not claim itemized deductions' applies ($12,750).",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $12750 = $47250. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 12750 = 47250.",
+        "Line 15: $47250 x 0.045 = 2126.2500; round to nearest whole dollar -> $2126."
+      ],
+      "citations": [
+        "f135ceb9-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "f135ceb9-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "f135ceb9-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "f135ceb9-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "f135ceb9-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.5% (0.0450). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "f135ceb9-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2024, the individual income tax rate is 4.5% (0.0450). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.045.",
+        "f135ceb9-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [
+        "Alternate reading (less likely): if 'spouse claims itemized deductions' were read as referring to the spouse's federal itemizing rather than the spouse's NC return election, the chart would give a $0 standard deduction, Line 11 = $0 (or $8,000-equivalent N/A; here the filer has no expenses so $0), Line 14 = $60,000, Line 15 = $2,700 (2024) / $2,550 (2025). The instructions elsewhere treat the NC election as independent of the federal election ('N.C. itemized deductions even if you did not claim itemized deductions on your federal return', f135ceb9-open.pdf, p. 20), supporting the primary reading."
+      ],
+      "expressible": true
+    },
+    {
+      "id": "M4",
+      "year": 2025,
+      "lines": {
+        "line_11": 12750,
+        "line_14": 47250,
+        "line_15": 2008
+      },
+      "arithmetic": [
+        "Line 7 (Federal Adjusted Gross Income) = wages = $60,000.",
+        "Lines 7-10 additions/deductions/child deduction are all $0 (no Schedule S items, no qualifying children), so Line 11 is based on federal AGI of $60,000.",
+        "Line 11: Spouse itemizes federally only and takes the NC standard deduction on the NC return, so the spouse does not claim itemized deductions on the NC return and the chart row 'If spouse does not claim itemized deductions' applies ($12,750).",
+        "Line 14: Line 12b = Line 7 minus Line 11 = $60,000 - $12750 = $47250. Full-year resident, so 'enter the amount from Line 12b on Line 14': 60,000 - 12750 = 47250.",
+        "Line 15: $47250 x 0.0425 = 2008.1250; round to nearest whole dollar -> $2008."
+      ],
+      "citations": [
+        "ceaade92-open.pdf, p. 14, Line 6 - Federal Adjusted Gross Income: 'The starting point for determining North Carolina taxable income is federal adjusted gross income.'",
+        "ceaade92-open.pdf, p. 14, N.C. Standard Deduction Chart: 'Married filing separately ... If spouse does not claim itemized deductions $12,750; If spouse claims itemized deductions 0.'",
+        "ceaade92-open.pdf, p. 14, Line 11: 'You may deduct from federal adjusted gross income either the N.C. standard deduction or N.C. itemized deductions.'",
+        "ceaade92-open.pdf, p. 14, Line 14: 'If you were a resident of North Carolina for the entire year, enter the amount from Line 12b on Line 14.'",
+        "ceaade92-open.pdf, p. 14, Line 15: 'To calculate your North Carolina income tax, multiply Line 14 by the income tax rate of 4.25% (0.0425). If North Carolina taxable income is zero or less, enter a zero on Line 15.'",
+        "ceaade92-open.pdf, p. 7, 'What is the Tax Rate?': 'For tax year 2025, the individual income tax rate is 4.25% (0.0425). To calculate your North Carolina tax liability, multiply your North Carolina taxable income by 0.0425.",
+        "ceaade92-open.pdf, p. 4: 'Round off to the nearest whole dollar. Drop amounts under 50 cents and increase amounts from 50 cents to 99 cents to the next whole dollar.'"
+      ],
+      "alternates": [
+        "Alternate reading (less likely): if 'spouse claims itemized deductions' were read as referring to the spouse's federal itemizing rather than the spouse's NC return election, the chart would give a $0 standard deduction, Line 11 = $0 (or $8,000-equivalent N/A; here the filer has no expenses so $0), Line 14 = $60,000, Line 15 = $2,700 (2025) / $2,550 (2025). The instructions elsewhere treat the NC election as independent of the federal election ('N.C. itemized deductions even if you did not claim itemized deductions on your federal return', ceaade92-open.pdf, p. 20), supporting the primary reading."
+      ],
+      "expressible": true
+    }
+  ],
+  "uncertainties": [
+    "M4 (both years): the N.C. Standard Deduction Chart row 'If spouse does not claim itemized deductions / If spouse claims itemized deductions' does not state whether the spouse's itemizing is measured on the federal return or the NC return. The D-401 instructions support measuring the spouse's election on the NC return because the NC itemized-deduction election is expressly independent of the federal one ('N.C. itemized deductions even if you did not claim itemized deductions on your federal return', f135ceb9-open.pdf, p. 20; same wording in ceaade92-open.pdf). If the chart instead keyed on federal itemizing, M4's line 11 would be $0 and line 14 $60,000 for both years."
+  ]
+}
