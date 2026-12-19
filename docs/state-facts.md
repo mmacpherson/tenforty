@@ -20,7 +20,7 @@ tenforty.evaluate_return(
 ```
 
 Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md), [Michigan](states/MI.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
+language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Michigan](states/MI.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
 
 ## What exists
 
@@ -42,7 +42,7 @@ language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states
 
 Each state with graph facts has a page saying what its results mean, which
 facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Illinois](states/IL.md), [Indiana](states/IN.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md).
+[Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md), [North Carolina](states/NC.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.
@@ -75,6 +75,9 @@ gives `()`.
 | `MA` | `state_wages` | All statuses, 2024–2025 | Optional; W-2 box 16, replacing `w2_income` on Form 1 line 3; absent with wages, reported as `ma.form_1.line_3.federal_wages` | Not taken; reported the same way |
 | `MA` | `rent_paid` | All statuses, 2024–2025 | Optional; rent for a Massachusetts principal residence, line 14a; half, up to $4,000 ($2,000 MFS), is deducted; absent, reported as `ma.form_1.line_14.rental_deduction_not_claimed` | Not taken; reported the same way |
 | `MA` | `charitable_deduction` | All statuses, 2024–2025 | Optional; Schedule Y line 9c, allowed without itemizing; absent on a return with federal itemized amounts, reported as `ma.form_1.schedule_y_line_9c.not_claimed` | Not taken; reported the same way |
+| `ME` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' and their municipalities' bonds, added on Schedule 1A line 1; 0 allowed; at most `tax_exempt_interest` | No ME program |
+| `ME` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Maine-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (state income tax refunds, Social Security and railroad benefits) is subtracted on Schedule 1S | No ME program |
+| `ME` | `public_employee_414h_contributions` | All statuses, 2024–2025 | Optional; MainePERS contributions from a Maine W-2, added on Schedule 1A line 3; absent on a return with wages, reported as `me.schedule_1a.line_3.no_mainepers_contributions` | No ME program |
 | `MI` | `taxable_exempt_interest` | All statuses, 2024–2025 | **Required when `tax_exempt_interest` is nonzero**; the part from other states' bonds, added on Schedule 1 line 1; 0 allowed; at most `tax_exempt_interest` | No MI program |
 | `MI` | `taxable_other_income` | All statuses, 2024–2025 | **Required when `schedule_1_income` is nonzero**; the Michigan-taxable part, 0 allowed, at most a positive `schedule_1_income`; the exempt rest (taxable Social Security, Michigan refunds, retirement benefits) is subtracted on MI-1040 line 13 | No MI program |
 | `MI` | `subtractions` | All statuses, 2024–2025 | Schedule 1 line 31 **less** the exempt part of `schedule_1_income` tenforty subtracts itself; **required when an age-65 flag is set**, otherwise optional (0 when absent); supplying it ends `mi.schedule_1.line_10.us_obligation_interest_taxed`; an overlap is reported as `mi.schedule_1.line_31.net_of_entered_amounts` | No MI program |

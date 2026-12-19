@@ -44,6 +44,9 @@ us1040Spouse65 = lineRef "us_1040" "Spouse65"
 us1040L12final :: LineRef Dollars
 us1040L12final = lineRef "us_1040" "L12Final"
 
+us1040DeductionChoice :: LineRef Dollars
+us1040DeductionChoice = lineRef "us_1040" "DeductionChoice"
+
 us1040UsesItemized :: LineRef Dollars
 us1040UsesItemized = lineRef "us_1040" "UsesItemized"
 

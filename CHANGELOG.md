@@ -25,6 +25,31 @@
   `il.schedule_m.line_42.net_of_entered_amounts`. Raw IL payment nodes are
   renamed to the form's line numbers (25, 26, 31-33). See
   [docs/states/IL.md](docs/states/IL.md).
+### Changed (Maine no-surprises pass)
+
+- Maine 2024–2025 graph returns now read the age-65 flags: each box adds
+  $1,950 or $1,550 (2024, the federal line 12 amounts) or $2,000 or $1,600
+  (2025 Maine chart) to the standard deduction. Single, 66, $60,000 of wages
+  now owes $2,348 (2024) and $2,300 (2025), down $135; both flags on a joint
+  return at $90,000, $2,770 and $2,700, down $179 and $186.
+- Maine now requires `state_facts.ME(taxable_exempt_interest=...)` when
+  `tax_exempt_interest` is nonzero (Schedule 1A line 1: other states' bonds)
+  and `state_facts.ME(taxable_other_income=...)` when `schedule_1_income` is
+  nonzero; the exempt rest (state income tax refunds, Social Security and
+  railroad benefits) is subtracted on Schedule 1S. Both returns used to
+  compute silently. The browser calculator declines a Maine return with
+  nonzero `schedule_1_income`.
+- New optional `state_facts.ME(public_employee_414h_contributions=...)`,
+  MainePERS contributions added on Schedule 1A line 3; absent on a return with
+  wages, reported as `me.schedule_1a.line_3.no_mainepers_contributions`.
+- New Maine assumptions, each only where it can matter:
+  `me.schedule_1s.line_1.us_obligation_interest_taxed` (interest or dividends
+  with tax due), `me.schedule_a.line_1.dependent_credit_refundable` (with
+  `num_dependents`) and `me.schedule_a.line_4.earned_income_credit_refundable`
+  (with `eitc_eligible=True`): both credits are refundable and not
+  in `state_total_tax`. `me.itemized_deductions.federal_optimum` is now
+  reported only when federal Schedule A has an amount, not on every Auto
+  return. See [docs/states/ME.md](docs/states/ME.md).
 ### Changed (Indiana on the graph: county tax, now required)
 
 - **Every Indiana 2024–2025 graph return now requires
