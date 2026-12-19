@@ -59,6 +59,14 @@ Each appears in `result.assumptions` when it applies.
   is taken as New Jersey age 65 by December 31; someone born on January 1 of
   the next year gets a $1,000 exemption too many.
 
+- `nj.nj_1040.line_16a.us_obligation_interest_taxed` (graph): interest on
+  direct federal obligations (U.S. Savings Bonds, Treasury bills, notes and
+  bonds), and fund distributions attributable to it, are New Jersey exempt
+  income (instructions, Exempt Income, p. 8 for 2025). No input separates them
+  from `taxable_interest` or `ordinary_dividends`, so lines 16a and 17 take
+  them whole. Reported when either is positive and line 43 tax is positive;
+  tax is too high by up to 10.75% of any such income (tenforty-s48h.91).
+
 Line 31 is not reported: absent `medical_expense_deduction`, it is a silent 0.
 
 ## Inputs refused or not read
@@ -102,7 +110,9 @@ The tests: `tests/ots_nj_gains_business_test.py` and
   `state_total_tax` is before them.
 - **U.S. Treasury interest.** `taxable_interest` goes to line 16a whole. New
   Jersey exempts interest on direct federal obligations, so a return with
-  Treasury interest is taxed too much. Tracked in tenforty-s48h.91.
+  Treasury interest is taxed too much; graph reports
+  `nj.nj_1040.line_16a.us_obligation_interest_taxed`, OTS (2023, or
+  `backend="ots"`) does not. Tracked in tenforty-s48h.91.
 - **Pensions and the retirement exclusions** (lines 20a and 28) are raw graph
   inputs only.
 - **Capital loss carryover and NJ basis** (line 19): reported, not adjusted.

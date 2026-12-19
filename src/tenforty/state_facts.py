@@ -2054,8 +2054,9 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         None,
         "Review decision, 2026-12-16 (PR #528): num_dependents is taken as the "
         "dependent children on Schedule SP line 19b; reported on graph PA "
-        "returns with a nonzero num_dependents, since a dependent parent or "
-        "other relative would overstate forgiveness.",
+        "returns where the dependents raise the forgiveness above what no "
+        "dependent children would give (review decision, 2026-12-18), since a "
+        "dependent parent or other relative would overstate forgiveness.",
     ),
     DefaultDecision(
         "state_facts.PA.separated_from_spouse",

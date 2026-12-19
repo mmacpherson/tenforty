@@ -179,6 +179,8 @@ pa40 year = form "pa_40" year $ do
   _ <- keyOutput "L29" "overpayment" "Overpayment" (l24 `excessOf` sumOf [l12, roundE l25, roundE l27])
 
   outputs ["L1c", "L2", "L5", "L9", "L11", "L12", "L20", "L21", "PATax", "L24", "L26", "L28", "L29"]
+  _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (max0 interest .+. max0 l3) (ifPos (line "PATax") (dollars 1) (dollars 0)) (dollars 0))
+  reportedWhenLine "pa.pa_40.line_2.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False "Interest from direct obligations of the U.S. government is PA tax-exempt (PA-40 instructions, Line 2. Interest Income), and so is the part of a fund's dividends from exempt federal obligations (PA Schedule B instructions). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 2 and 3 take them whole: if any did, PA tax is overstated by up to 3.07% of that amount (tenforty-s48h.91). Schedule SP eligibility income counts such interest either way."
   publicOutput "state_adjusted_gross_income" "L9"
   publicOutput "state_taxable_income" "L11"
   -- Tax after the Schedule SP Tax Forgiveness Credit (approved by Mike,
