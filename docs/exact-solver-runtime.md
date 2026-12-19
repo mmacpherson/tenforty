@@ -1,4 +1,49 @@
-# Private exact solver
+# Exact evaluation and the private exact solver
+
+## What is exact
+
+Since yxun.6 PR2 the graph backend evaluates returns on the exact engine.
+
+Exact:
+
+- Graph evaluation of every form line, federal and state, for
+  `evaluate_return(backend="graph")`, `evaluate_returns(backend="graph")`
+  (each row on the same exact engine, in parallel), the `"auto"` backend
+  whenever it routes to the graph, `tenforty.graphlib.ResolvedRuntime`, and the
+  browser calculator's displayed values (its WASM `Runtime.eval` and
+  `checkInvariants`). Every operation, rounding step, Tax Table row and
+  threshold comparison works on exact rationals.
+- How a float input is read: as its shortest round-trip decimal, by one
+  canonical Rust conversion. `0.1` means 1/10, and `15049.99` means
+  1504999/100, not the binary fraction nearest to it.
+- The one arithmetic step the Python preparation performs on amounts before
+  they reach the graph, the AMT difference `federal_itemized.regular_tax -
+  federal_itemized.amt`: it is the difference of the two decimals (`0.3 - 0.1`
+  is `0.2`). A difference with more than 15 significant digits is refused.
+  Copies, the qualified-into-ordinary dividend lift (a maximum) and
+  selections are exact as they are.
+- Declared Require invariants checked before a return is computed.
+
+Not yet exact:
+
+- The returned numbers: each is the nearest binary64 float to the exact
+  value (ties to even). The exact rational itself is not offered yet.
+- Decimal, text and fraction inputs (PR5). A Python `int` above 2**53 is
+  turned into a float by the input model before the graph reads it.
+- Marginal rates and gradients (`marginal_rate`, `marginal_rates`,
+  `GraphBackend.gradient(s)`, and the browser's slope plots): they run on the
+  float engine.
+- `solve_for_income` and `GraphBackend.solve`, until the exact solve is
+  activated (PR4). The private exact solver described below is not on a
+  public path.
+- The browser's `gradient`, `gradientVector` and `solve` methods. A browser
+  `solve` moves only the float engine's input.
+- The raw float `tenforty.graphlib.Runtime` and `Graph`, kept for gradients,
+  solves and arbitrary graphs.
+- The OTS backend, which is OpenTaxSolver's C code working in C doubles; it is
+  not ours to change.
+
+## Private exact solver
 
 The private solver works on a prepared exact graph snapshot. It is available
 to crate tests and the opt-in source oracle, and the default Python extension
@@ -47,7 +92,7 @@ still fail if there is insufficient work to replay it.
 Run the opt-in source oracle with
 `TENFORTY_RUN_EXACT_SOLVER_ORACLE=1 uv run pytest tests/exact_solver_oracle_test.py`.
 
-## Natural-input bisection pilot
+### Natural-input bisection pilot
 
 A crate-test-only pilot serves verified, pre-resolved mappings with five
 distinct plain graph inputs. The natural axis can be W-2 wages,

@@ -49,12 +49,18 @@ impl WorkMeter {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub fn new(limits: ExactLimits, allowance: u64) -> Self {
         Self {
             limits,
             remaining: Cell::new(allowance),
+            #[cfg(any(
+                test,
+                feature = "python",
+                all(target_arch = "wasm32", feature = "exact-runtime-qa")
+            ))]
             allowance,
         }
     }
@@ -68,6 +74,7 @@ impl WorkMeter {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub fn charge_width(&self, bits: u64) -> Option<()> {
@@ -80,6 +87,7 @@ impl WorkMeter {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub fn charge_estimate(&self, bits: u64) -> Option<()> {
@@ -107,6 +115,7 @@ pub(crate) struct OperationSite<'a> {
         not(any(
             test,
             feature = "python",
+            feature = "wasm",
             all(target_arch = "wasm32", feature = "exact-runtime-qa")
         )),
         allow(dead_code)
@@ -129,6 +138,7 @@ impl OperationSite<'_> {
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl ExactLimits {

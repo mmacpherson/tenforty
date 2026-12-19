@@ -3,8 +3,15 @@ use wasm_bindgen::prelude::*;
 
 use ouroboros::self_referencing;
 
+use std::collections::HashMap;
+
 use crate::eval::{EvalError, Runtime as RsRuntime};
+use crate::exact_graph::ExactGraph;
+use crate::exact_limits::ExactLimits;
+use crate::exact_number::Exact;
+use crate::exact_point::{self, PointFailure};
 use crate::fact::{ComparisonOp, FactUnit, INTEGER_LIMIT};
+use crate::graph::NodeId;
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::{autodiff, solver};
 
@@ -123,9 +130,26 @@ impl FilingStatus {
     }
 }
 
+/// A graph for both engines: values are evaluated exactly, slopes and
+/// solves on floats.
 #[wasm_bindgen]
 pub struct Graph {
     inner: Rc<RsGraph>,
+    exact: Rc<ExactGraph>,
+}
+
+fn point_failure_to_js(failure: PointFailure) -> JsValue {
+    match failure {
+        PointFailure::Eval(error) => eval_error_to_js(error),
+        PointFailure::Ingress(kind) => JsError::new(&format!(
+            "Input exceeds the exact runtime's limits ({kind})"
+        ))
+        .into(),
+        PointFailure::NoFloatView(node, kind) => JsError::new(&format!(
+            "The exact result of node {node} has no finite float view ({kind})"
+        ))
+        .into(),
+    }
 }
 
 #[wasm_bindgen]
@@ -134,8 +158,15 @@ impl Graph {
     pub fn from_json(json: &str) -> Result<Graph, JsError> {
         let graph = RsGraph::from_json(json)
             .map_err(|e| JsError::new(&format!("Failed to parse graph: {}", e)))?;
+        let exact = ExactGraph::load(json, ExactLimits::default()).map_err(|error| {
+            JsError::new(&format!(
+                "Failed to load exact graph: {} (node {:?}, name {:?}, status {:?}, bracket {:?}, field {:?})",
+                error.kind, error.node, error.name, error.status, error.bracket, error.field
+            ))
+        })?;
         Ok(Graph {
             inner: Rc::new(graph),
+            exact: Rc::new(exact),
         })
     }
 
@@ -173,9 +204,14 @@ struct OwnedRuntime {
     runtime: RsRuntime<'this>,
 }
 
+/// One return. `eval` and `checkInvariants` read the exact engine; the
+/// gradient and solve methods read the float engine over the same inputs.
 #[wasm_bindgen]
 pub struct Runtime {
     inner: OwnedRuntime,
+    exact: Rc<ExactGraph>,
+    exact_inputs: HashMap<NodeId, Exact>,
+    exact_cache: HashMap<NodeId, Exact>,
 }
 
 #[wasm_bindgen]
@@ -190,63 +226,92 @@ impl Runtime {
                 runtime_builder: |graph: &Rc<RsGraph>| RsRuntime::new(graph, status),
             }
             .build(),
+            exact: Rc::clone(&graph.exact),
+            exact_inputs: HashMap::new(),
+            exact_cache: HashMap::new(),
         }
     }
 
     pub fn set(&mut self, name: &str, value: &RuntimeNumber) -> Result<(), JsValue> {
-        self.inner.with_runtime_mut(|rt| {
-            let value: &JsValue = value.as_ref();
-            let id = rt
-                .graph()
-                .node_id_by_name(name)
-                .ok_or_else(|| eval_error_to_js(EvalError::InputNotSet(name.to_owned())))?;
-            let amount =
-                if let Some(spec) = rt.graph().writable_fact(id).map_err(eval_error_to_js)? {
-                    value
-                        .as_f64()
-                        .or_else(|| {
-                            (spec.unit == FactUnit::Bool)
-                                .then(|| {
-                                    value
-                                        .as_bool()
-                                        .map(|boolean| if boolean { 1.0 } else { 0.0 })
-                                })
-                                .flatten()
-                        })
-                        .ok_or_else(|| {
-                            eval_error_to_js(EvalError::FactValueDomain {
-                                name: name.to_owned(),
-                                domain: spec.unit,
+        self.inner
+            .with_runtime_mut(|rt| {
+                let value: &JsValue = value.as_ref();
+                let id = rt
+                    .graph()
+                    .node_id_by_name(name)
+                    .ok_or_else(|| eval_error_to_js(EvalError::InputNotSet(name.to_owned())))?;
+                let amount =
+                    if let Some(spec) = rt.graph().writable_fact(id).map_err(eval_error_to_js)? {
+                        value
+                            .as_f64()
+                            .or_else(|| {
+                                (spec.unit == FactUnit::Bool)
+                                    .then(|| {
+                                        value
+                                            .as_bool()
+                                            .map(|boolean| if boolean { 1.0 } else { 0.0 })
+                                    })
+                                    .flatten()
                             })
-                        })?
-                } else {
-                    coerce_runtime_number(value)?
-                };
-            rt.set(name, amount).map_err(eval_error_to_js)
-        })
+                            .ok_or_else(|| {
+                                eval_error_to_js(EvalError::FactValueDomain {
+                                    name: name.to_owned(),
+                                    domain: spec.unit,
+                                })
+                            })?
+                    } else {
+                        coerce_runtime_number(value)?
+                    };
+                rt.set(name, amount).map_err(eval_error_to_js)?;
+                Ok((id, amount))
+            })
+            .and_then(|(id, amount)| {
+                let exact = exact_point::read_input(&self.exact, id, name, amount)
+                    .map_err(point_failure_to_js)?;
+                self.exact_inputs.insert(id, exact);
+                self.exact_cache.clear();
+                Ok(())
+            })
     }
 
     pub fn unset(&mut self, name: &str) -> Result<(), JsValue> {
         self.inner
-            .with_runtime_mut(|rt| rt.unset(name).map_err(eval_error_to_js))
+            .with_runtime_mut(|rt| rt.unset(name).map_err(eval_error_to_js))?;
+        if let Some(id) = self.exact.data.node_id_by_name(name) {
+            self.exact_inputs.remove(&id);
+        }
+        self.exact_cache.clear();
+        Ok(())
     }
 
     #[wasm_bindgen(js_name = setFilingStatus)]
     pub fn set_filing_status(&mut self, status: &FilingStatus) {
         self.inner
             .with_runtime_mut(|rt| rt.set_filing_status(status.0));
+        self.exact_cache.clear();
     }
 
     #[wasm_bindgen(js_name = checkInvariants)]
     pub fn check_invariants(&mut self, ids: Vec<String>) -> Result<(), JsValue> {
         let ids: Vec<_> = ids.iter().map(String::as_str).collect();
-        self.inner
-            .with_runtime_mut(|rt| rt.check_invariants(&ids).map_err(eval_error_to_js))
+        let status = self.inner.borrow_runtime().filing_status();
+        exact_point::check_invariants(&self.exact, status, &self.exact_inputs, &ids)
+            .map_err(eval_error_to_js)
     }
 
+    /// The nearest float to the exact value of a named node.
     pub fn eval(&mut self, name: &str) -> Result<f64, JsValue> {
-        self.inner
-            .with_runtime_mut(|rt| rt.eval(name).map_err(eval_error_to_js))
+        let id = self
+            .exact
+            .data
+            .node_id_by_name(name)
+            .ok_or_else(|| eval_error_to_js(EvalError::NodeNameNotFound(name.to_owned())))?;
+        let status = self.inner.borrow_runtime().filing_status();
+        let cache = std::mem::take(&mut self.exact_cache);
+        let (cache, views) =
+            exact_point::evaluate(&self.exact, status, &self.exact_inputs, cache, &[id]);
+        self.exact_cache = cache;
+        Ok(views.map_err(point_failure_to_js)?[0])
     }
 
     pub fn gradient(&mut self, output: &str, input: &str) -> Result<f64, JsError> {

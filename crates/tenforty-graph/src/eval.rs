@@ -78,6 +78,7 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub(crate) requests: Option<Vec<NodeId>>,
@@ -88,6 +89,7 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 enum PointContinuation<'g, S, B> {
@@ -102,6 +104,7 @@ enum PointContinuation<'g, S, B> {
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 struct ReadyOperands<S>(std::array::IntoIter<Option<(NodeId, S)>, 2>);
@@ -109,6 +112,7 @@ struct ReadyOperands<S>(std::array::IntoIter<Option<(NodeId, S)>, 2>);
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl<S> ValueResolver<S> for ReadyOperands<S> {
@@ -236,6 +240,7 @@ impl<'g> EvaluationMeter<'g> for () {
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 impl<'g> EvaluationMeter<'g> for &'g WorkMeter {
@@ -272,12 +277,24 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
             #[cfg(any(
                 test,
                 feature = "python",
+                feature = "wasm",
                 all(target_arch = "wasm32", feature = "exact-runtime-qa")
             ))]
             requests: None,
             visiting: HashSet::new(),
             stack: Vec::new(),
         }
+    }
+
+    /// Start from values a previous traversal over the same inputs resolved.
+    #[cfg(any(feature = "python", feature = "wasm"))]
+    pub(crate) fn seed_cache(&mut self, cache: HashMap<NodeId, S>) {
+        self.cache = cache;
+    }
+
+    #[cfg(any(feature = "python", feature = "wasm"))]
+    pub(crate) fn take_cache(&mut self) -> HashMap<NodeId, S> {
+        std::mem::take(&mut self.cache)
     }
 
     #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
@@ -294,6 +311,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         #[cfg(any(
             test,
             feature = "python",
+            feature = "wasm",
             all(target_arch = "wasm32", feature = "exact-runtime-qa")
         ))]
         if Graph::<S, T>::METERED {
@@ -302,6 +320,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         #[cfg(any(
             test,
             feature = "python",
+            feature = "wasm",
             all(target_arch = "wasm32", feature = "exact-runtime-qa")
         ))]
         if let Some(requests) = &mut self.requests {
@@ -377,6 +396,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn resolve_iterative(&mut self, root: NodeId) -> Result<S, EvalError>

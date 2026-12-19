@@ -2,6 +2,7 @@ pub mod autodiff;
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod canonical_float;
@@ -10,6 +11,7 @@ pub mod exact;
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod exact_graph;
@@ -17,6 +19,7 @@ mod exact_limits;
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod exact_number;
@@ -42,8 +45,12 @@ pub use eval::{
 pub use graph::{FilingStatus, Graph, Node, NodeId, Op, TableId};
 pub use solver::solve;
 
+#[cfg(any(feature = "python", feature = "wasm"))]
+mod exact_point;
 #[cfg(feature = "python")]
 mod python;
+#[cfg(feature = "python")]
+mod python_exact;
 
 #[cfg(feature = "wasm")]
 mod wasm;

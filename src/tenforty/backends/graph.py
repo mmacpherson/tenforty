@@ -8,6 +8,7 @@ import logging
 import pathlib
 import sys
 from collections.abc import Callable, Iterable
+from decimal import Decimal
 from functools import lru_cache
 
 from .. import state_facts as _facts
@@ -96,8 +97,32 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     values["itemized_amt_difference"] = 0.0
     if model is not None:
         values["itemized_deductions"] = model.regular_tax
-        values["itemized_amt_difference"] = model.regular_tax - model.amt
+        values["itemized_amt_difference"] = _decimal_difference(
+            model.regular_tax, model.amt
+        )
     return values
+
+
+def _decimal_difference(minuend: float, subtrahend: float) -> float:
+    """Subtract two amounts as the decimals the exact engine reads them as.
+
+    Each float input enters the graph as its shortest round-trip decimal, so
+    the difference must be the difference of those decimals, not a float
+    subtraction: 0.3 - 0.1 is 0.2, where float arithmetic gives
+    0.19999999999999998. The result is returned as the float whose shortest
+    decimal is that exact difference, which holds whenever the difference has
+    at most 15 significant digits (any amount in cents below $10^13).
+    """
+    exact = Decimal(repr(minuend)) - Decimal(repr(subtrahend))
+    result = float(exact)
+    if Decimal(repr(result)) != exact:
+        raise UnsupportedInputError(
+            "federal_itemized regular_tax and amt differ by an amount with more "
+            "than 15 significant digits, which the graph cannot read exactly.",
+            code="input_precision",
+            identifier="federal_itemized",
+        )
+    return result
 
 
 _INCOME_TAX_STATES_WITHOUT_GRAPH_CONFIG = {
@@ -724,23 +749,42 @@ def _load_resolved_graph_snapshot(year: int):
 
 
 def _load_resolved_graph(year: int):
-    """Return the evaluator graph from the verified year snapshot."""
+    """Return the float graph (gradients and the solver) for the year."""
     graph, _ = _load_resolved_graph_snapshot(year)
     return graph
 
 
-def _input_runtime(tax_input: TaxReturnInput):
-    """Populate a runtime from the normalized natural inputs and supplied facts."""
+@lru_cache(maxsize=4)
+def _load_exact_graph(year: int):
+    """Return the exact graph, from the same verified snapshot, for evaluation."""
+    from ..graphlib import graphlib as native
+
+    _, graph_json = _load_resolved_graph_snapshot(year)
+    return native._ExactGraph.from_json(graph_json)
+
+
+def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
+    """Populate a runtime from the normalized natural inputs and supplied facts.
+
+    Evaluation uses the exact runtime. ``exact=False`` gives the float runtime
+    that gradients and the legacy solver need; it is never used for a value
+    a public evaluate call returns.
+    """
     from ..graphlib import FilingStatus, Runtime
+    from ..graphlib import graphlib as native
 
     inputs_dict = _natural_values(tax_input)
-    graph = _load_resolved_graph(tax_input.year.value)
+    year = tax_input.year.value
+    graph = _load_resolved_graph(year)
     filing_status = FilingStatus.from_str(
         FILING_STATUS_MAP.get(tax_input.filing_status, "single")
     )
-    evaluator = Runtime(graph, filing_status)
+    evaluator = (
+        native._ExactRuntime(_load_exact_graph(year), filing_status)
+        if exact
+        else Runtime(graph, filing_status)
+    )
 
-    year = tax_input.year.value
     form = _form_for(tax_input.state, year)
     bound_facts = (
         {fact["node"]: fact for fact in form["facts"] if fact["kind"] == "bound"}
@@ -884,10 +928,10 @@ class GraphBackend:
             self._available = False
         return self._available
 
-    def _create_evaluator(self, tax_input: TaxReturnInput):
-        """Create an evaluator for the given input."""
+    def _create_evaluator(self, tax_input: TaxReturnInput, *, exact: bool = True):
+        """Create an evaluator: exact for values, float for slopes and solves."""
         require_supported_inputs([tax_input])
-        return _input_runtime(tax_input)
+        return _input_runtime(tax_input, exact=exact)
 
     def evaluate(
         self, tax_input: TaxReturnInput, *, allow_unvalidated: bool = False
@@ -1050,7 +1094,7 @@ class GraphBackend:
                 normalized.setdefault(name, []).append(float(value))
         inputs = normalized
 
-        graph = _load_resolved_graph(year)
+        graph = _load_exact_graph(year)
 
         graph_inputs = {}
         form = _form_for(state, year)
@@ -1112,10 +1156,10 @@ class GraphBackend:
                 f"absent from the resolved graph: {missing_outputs}"
             )
 
-        # Call the batch API
+        # Rows are concrete by now (cross mode expanded above); the exact batch
+        # evaluates each one as the scalar path does, in parallel.
         graph_statuses = [FILING_STATUS_MAP.get(s, s) for s in statuses]
-        eval_fn = graph.eval_scenarios_zip if mode == "zip" else graph.eval_scenarios
-        status_col, input_cols, output_cols = eval_fn(
+        status_col, input_cols, output_cols = graph.eval_scenarios_zip(
             graph_inputs, graph_statuses, requested_nodes
         )
 
@@ -1375,7 +1419,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
@@ -1399,7 +1443,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, None)
@@ -1450,7 +1494,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])

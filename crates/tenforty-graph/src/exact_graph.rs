@@ -1,9 +1,12 @@
+use crate::eval::{EvalError, EvaluationGraph};
 use crate::exact::RatioText;
 use crate::exact_limits::{ExactLimits, WorkMeter};
 use crate::exact_number::{Exact, NumberError};
 use crate::graph::{
     Bracket, BracketTable, FactSchemaError, FilingStatus, Graph, Invariant, Node, NodeId, Op,
+    TableId,
 };
+use crate::operations::{BracketView, Tables};
 use std::collections::HashMap;
 
 pub(crate) type ExactGraphData = Graph<Exact, Option<Exact>>;
@@ -202,5 +205,33 @@ impl ExactGraph {
     #[cfg(test)]
     pub fn encode(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(&self.data)
+    }
+}
+
+impl BracketView<Exact> for Bracket<Exact, Option<Exact>> {
+    fn threshold(&self) -> Option<&Exact> {
+        self.threshold.as_ref()
+    }
+
+    fn rate(&self) -> &Exact {
+        &self.rate
+    }
+}
+
+impl Tables<Exact> for ExactGraphData {
+    type Bracket = Bracket<Exact, Option<Exact>>;
+
+    fn brackets(&self, status: FilingStatus, table: &TableId) -> Option<&[Self::Bracket]> {
+        self.tables
+            .get(table)
+            .map(|table| table.brackets.get(status).as_slice())
+    }
+}
+
+impl EvaluationGraph<Exact> for ExactGraphData {
+    const METERED: bool = true;
+    fn validate_active(_: &Op<Exact>, _: NodeId) -> Result<(), EvalError> {
+        // The bounded loader validates every exact operation before execution.
+        Ok(())
     }
 }

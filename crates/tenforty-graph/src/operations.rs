@@ -117,6 +117,7 @@ pub(crate) struct Context<'g, G = Graph> {
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 pub(crate) enum PointStart<'g, S, B> {
@@ -134,6 +135,7 @@ trait Definition<S: Scalar> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -215,6 +217,7 @@ pub(crate) fn value(
 #[cfg(any(
     test,
     feature = "python",
+    feature = "wasm",
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 pub(crate) fn point_start<'g, S: Scalar, G: Tables<S>>(
@@ -305,6 +308,7 @@ impl<S: Scalar> Definition<S> for Source {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -368,6 +372,7 @@ impl<S: Scalar> Definition<S> for ReadState {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -430,6 +435,7 @@ impl<S: Scalar> Definition<S> for Literal<'_, S> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -489,6 +495,7 @@ macro_rules! binary {
             #[cfg(any(
                 test,
                 feature = "python",
+                feature = "wasm",
                 all(target_arch = "wasm32", feature = "exact-runtime-qa")
             ))]
             fn point_start<'g, G: Tables<$scalar>>(
@@ -629,6 +636,7 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -713,6 +721,7 @@ impl<S: Scalar> Definition<S> for Neg {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -793,6 +802,7 @@ impl<S: Scalar> Definition<S> for Floor {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -885,6 +895,7 @@ impl<S: Scalar> Definition<S> for Quantize<'_, S> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1069,6 +1080,7 @@ impl<S: Scalar> Definition<S> for BracketTax<'_> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1220,6 +1232,7 @@ impl<S: Scalar> Definition<S> for PhaseOut<'_, S> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1323,6 +1336,7 @@ impl<S: Scalar> Definition<S> for Status<'_> {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(
@@ -1397,6 +1411,7 @@ impl<S: Scalar> Definition<S> for IfPositive {
     #[cfg(any(
         test,
         feature = "python",
+        feature = "wasm",
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     fn point_start<'g, G: Tables<S>>(

@@ -1,5 +1,31 @@
 ## [Unreleased]
 
+### Changed (graph evaluation is exact)
+
+- `evaluate_return(backend="graph")`, `evaluate_returns(backend="graph")`,
+  `"auto"` when it routes to the graph, `tenforty.graphlib.ResolvedRuntime`
+  and the browser calculator now compute every line on the exact engine: each
+  amount is read as its shortest decimal (`0.1` is 1/10) and every line is an
+  exact rational, returned as the nearest float. See "What is exact" in
+  [docs/exact-solver-runtime.md](docs/exact-solver-runtime.md).
+- Lines the graph leaves unrounded lose float residue: 2024 Single with
+  $15,049.99 of wages has taxable income `449.99`, not `449.9899999999998`.
+- **A Tax Table row reached through cents that cancel is now the right row.**
+  2024 Single with $20,000.00 of interest and a $0.01 long-term gain owes
+  $543 (Tax Table row 5,400-5,450; worksheet line 5 = 20,000.01 - 14,600 -
+  0.01 = 5,400.00), not $538: floating point read line 5 as 5,399.999... and
+  took the row below. Such a change needs amounts whose cents cancel exactly
+  at a row edge or rounding tie; over 265,000 returns with wages on a grid,
+  every whole dollar from $20,000 to $24,000 and cents-valued income mixes, no
+  other rounded line changed.
+- `federal_itemized`'s AMT difference is the difference of the two decimals.
+- `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
+  engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
+  marginal rate can describe the neighbouring row.
+- The browser's WASM module grows from 547 KB to 782 KB (195 KB to 270 KB
+  gzipped).
+
+
 ### Changed (typed solver errors; exact runtime in the extension)
 
 - `solve_for_income` and `GraphBackend.solve` now raise

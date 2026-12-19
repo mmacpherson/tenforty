@@ -3342,6 +3342,23 @@
   ],
   "parity_cases": [
     {
+      "id": "federal-tax-table-cents-edge-2024",
+      "year": 2024,
+      "jurisdiction": "US",
+      "filing_status": "single",
+      "inputs": {
+        "taxable_interest": 20000,
+        "long_term_capital_gains": 0.01
+      },
+      "expected": {
+        "federal_adjusted_gross_income": 20000.01,
+        "federal_taxable_income": 5400.01,
+        "federal_total_tax": 543,
+        "state_total_tax": 0,
+        "total_tax": 543
+      }
+    },
+    {
       "id": "federal-wages-2024",
       "year": 2024,
       "jurisdiction": "US",

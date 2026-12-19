@@ -93,7 +93,8 @@ impl Exact {
         Ok(Self(BigRational::new(numerator, denominator)))
     }
 
-    #[cfg(test)]
+    /// The nearest binary64, ties to even; overflow is `float_overflow`.
+    #[cfg(any(test, feature = "python", feature = "wasm"))]
     pub fn to_f64(&self, meter: &WorkMeter) -> Result<f64, &'static str> {
         // Conversion may align an operand to the IEEE subnormal range
         // before dividing and rounding the significand.

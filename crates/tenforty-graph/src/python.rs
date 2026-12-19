@@ -14,7 +14,7 @@ use crate::{autodiff, solver, viz};
 
 #[pyclass(from_py_object)]
 #[derive(Clone)]
-pub struct FilingStatus(RsFilingStatus);
+pub struct FilingStatus(pub(crate) RsFilingStatus);
 
 #[pymethods]
 impl FilingStatus {
@@ -77,7 +77,7 @@ impl FilingStatus {
     }
 }
 
-fn parse_filing_status(s: &str) -> PyResult<RsFilingStatus> {
+pub(crate) fn parse_filing_status(s: &str) -> PyResult<RsFilingStatus> {
     match s.to_lowercase().replace(['-', ' '], "_").as_str() {
         "single" => Ok(RsFilingStatus::Single),
         "married_joint" | "married_filing_jointly" | "mfj" => Ok(RsFilingStatus::MarriedJoint),
@@ -113,7 +113,7 @@ type EvaluatedRow = (
     HashMap<String, f64>,
 );
 
-fn python_input_number(
+pub(crate) fn python_input_number(
     spec: Option<&FactSpec>,
     name: &str,
     value: &Bound<'_, PyAny>,
@@ -848,6 +848,8 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FilingStatus>()?;
     m.add_class::<Graph>()?;
     m.add_class::<Runtime>()?;
+    m.add_class::<crate::python_exact::ExactGraph>()?;
+    m.add_class::<crate::python_exact::ExactRuntime>()?;
     structured_error_py::register(m)?;
     m.add_function(wrap_pyfunction!(_qa_natural_federal, m)?)?;
     m.add_function(wrap_pyfunction!(_qa_ms_prepared, m)?)?;
@@ -857,7 +859,7 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
 // Raises native structured failures as tenforty.errors classes. The public
 // Runtime solve methods use it; `_qa_raise_structured` lets tests build any
 // record without a graph.
-mod structured_error_py {
+pub(crate) mod structured_error_py {
     use super::*;
     use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
     use pyo3::types::PyList;
@@ -895,7 +897,7 @@ mod structured_error_py {
         }
     }
 
-    pub(super) fn to_py_err(py: Python<'_>, error: &StructuredError) -> PyResult<PyErr> {
+    pub(crate) fn to_py_err(py: Python<'_>, error: &StructuredError) -> PyResult<PyErr> {
         let record = json_value(py, &error.as_record())?;
         let exception = py
             .import("tenforty.errors")?
