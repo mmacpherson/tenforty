@@ -83,6 +83,7 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 
 | | OTS | Graph | Why |
 |---|---|---|---|
+| `Widow(er)` | Refused, `UnsupportedInputError` | Refused | Form 1 has no such status; Single and Head_of_House price differently, so the caller says which (tenforty-r91.9) |
 | `state_taxable_income` | Line 21 (line 19 plus interest and dividends) | Line 19 | Both are Form 1 lines; graph reports 5.0% income after exemptions, as other states report income after deductions and exemptions. Compare the tax, not this field |
 | Tax table | 5% of (line 21 + $25) | The printed row | The table prices each $50 row at its midpoint (upstream report 23 (d)) |
 | `state_total_tax` | Line 28 | Line 28 less line 29 | Decision 3 below; the OTS map does not fill line 29 (tenforty-we49) |

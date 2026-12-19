@@ -14,6 +14,53 @@
   and `spouse_adjusted_gross_income`). The text for a single missing fact is
   unchanged in every state.
 
+### Changed (OTS backend: California tax over $1,000,000 is higher)
+
+- **Every California return on the OTS backend with taxable income over
+  $1,000,000 now includes Form 540 line 62**, the 1% Mental Health Services
+  Tax (Behavioral Health Services Tax from 2025) on the excess over $1,000,000,
+  so `state_total_tax` rises by that amount. OTS is the default backend for
+  tax years before 2024, so this changes default results for 2018-2023; for
+  2024-2025 it changes `backend="ots"` results. OTS reads line 62 as an entered
+  amount and tenforty never passed it, so these returns were understated by 1%
+  of the excess. Example, 2023, Single, `w2_income=1_205_363` (line 19
+  $1,200,000): `state_total_tax` was 129,589 and is now 131,589, the Form 540
+  figure (tenforty-s48h.108).
+
+### Fixed (OTS backend: filing statuses and New York)
+
+- **Pennsylvania** on OTS (2023-2025) accepts `filing_status="Head_of_House"`
+  and files it as Single (S), as PA-40 requires of an unmarried filer; it used
+  to fail with a bare `OTSError` ("non-zero exit code: 1"). `Widow(er)` also
+  files as Single, as before. OTS's PA tax does not depend on the status:
+  2024, `w2_income=80_000` gives 2,456.
+- **Virginia** on OTS (2023-2025) accepts `Head_of_House` and `Widow(er)` and
+  files them as Filing Status 1, as the Form 760 instructions and
+  tax.virginia.gov/filing-status require; they used to raise `ValueError`.
+  2024, `w2_income=80_000`: taxable income 70,570, tax 3,800.28 for all three.
+- **Massachusetts** `Widow(er)` on OTS is still refused, now with
+  `UnsupportedInputError` (a `ValueError`) that says to pass Single or
+  Head_of_House as Massachusetts rules give the filer; the graph refuses it
+  for the same reason.
+- **New York on OTS no longer ends the Python process.** A 2021-2025 Single or
+  Married/Sep return with New York taxable income over $5,000,000 used to exit
+  the interpreter with status 1 and no traceback; one over $25,000,000 of New
+  York AGI came out at a tenth of the tax. Both now raise
+  `UnsupportedInputError` before OTS runs its New York program, naming
+  `backend="graph"` where the graph computes the year (2024-2025). Example,
+  2024, Single, `w2_income=6_000_000`: the process exited; now the call raises.
+  For 2021 the same refusal covers three more worksheets where OTS departs from
+  IT-201-I: joint and surviving-spouse returns with New York AGI over
+  $2,205,350 and under $5,049,998 (2021, `w2_income=4_000_000` gave 2,550,603,
+  the form gives 384,451), head-of-household returns with taxable income over
+  $1,616,450 (taxed at 1.09%), and single or separate returns with AGI from
+  $1,127,500 to $1,127,547. No backend computes those 2021 returns
+  (tenforty-s48h.94).
+- Ohio 2025 returns on OTS whose income inputs reach $750,000 report
+  `oh.ots.exemption.allowed_at_750000`: OTS still allows the $1,900 exemption
+  at Ohio MAGI of $750,000 or more, which the 2025 IT 1040 does not
+  (upstream report 25).
+
 ### Changed (Oregon no-surprises pass)
 
 - Oregon 2024–2025 graph returns now require
