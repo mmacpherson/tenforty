@@ -12,7 +12,7 @@ import warnings
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 
 import dotenv
@@ -1083,6 +1083,32 @@ def _require_ots_federal_itemized(
         )
 
 
+_CA_LINE_62_THRESHOLD = Decimal(1_000_000)
+_CA_LINE_62_RATE = Decimal("0.01")
+
+
+def _ca_line_62(state: OTSState, state_return: dict[str, Any] | None) -> int:
+    """Form 540 line 62 from line 19 of a CA_540 run, or 0.
+
+    Line 62 is the Mental Health Services Tax (the Behavioral Health Services
+    Tax from 2025): 1% of line 19 taxable income over $1,000,000, "using whole
+    dollars only" (Form 540 booklet, line 62 worksheet, 2018-2025). OTS CA_540
+    reads line 62 as an entered amount and adds it into total tax (line 64;
+    line 65 in 2020 and 2021), so it is computed here and entered on a second
+    run. Nothing OTS computes before line 64 reads line 62, so line 19 is the
+    same on both runs.
+    """
+    if state != OTSState.CA or not state_return:
+        return 0
+    taxable_income = Decimal(str(state_return["L19"])).quantize(
+        Decimal(1), ROUND_HALF_UP
+    )
+    excess = taxable_income - _CA_LINE_62_THRESHOLD
+    if excess <= 0:
+        return 0
+    return int((excess * _CA_LINE_62_RATE).quantize(Decimal(1), ROUND_HALF_UP))
+
+
 def _ots_template_keys(year: int, form_id: str) -> frozenset[str]:
     return frozenset(field.key for field in OTS_FORM_CONFIG[(year, form_id)].fields)
 
@@ -1266,6 +1292,18 @@ def evaluate_natural_input_form(
         on_error,
         fed_import_map or None,
     )
+    ca_line_62 = _ca_line_62(state, ots_output["state"])
+    if ca_line_62:
+        state_form_values["L62"] = ca_line_62
+        ots_output = _evaluate_form_typed(
+            year.value,
+            federal_form_id,
+            state_form_id,
+            federal_form_values,
+            state_form_values,
+            on_error,
+            fed_import_map or None,
+        )
 
     # Phase 3: Evaluate subordinate forms that need federal results.
     for sub_cfg in subordinate_configs:
