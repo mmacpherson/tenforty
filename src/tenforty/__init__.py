@@ -28,3 +28,4 @@ from .models import (  # noqa: F401
     UnsupportedInputError,
     UnsupportedReturnError,
 )
+from .solve_tolerance import SOLVE_TOLERANCE  # noqa: F401

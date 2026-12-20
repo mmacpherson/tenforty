@@ -21,6 +21,10 @@ selected next-dollar sensitivities from a grouped autodiff vector. State and
 combined slopes are shown on state returns. Effective rates remain separate from these local effects, and
 qualified-dividend sensitivity is labeled as a reclassification.
 
+The calculator evaluates on the exact engine, but its `solve` (find the income
+for a target tax) stays on the float solver for this release, unlike the
+Python `solve_for_income`, which solves exactly.
+
 Build and serve it locally with:
 
 ```console

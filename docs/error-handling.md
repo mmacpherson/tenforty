@@ -256,18 +256,54 @@ The error message is accessible via `str(e)` (inherited from `Exception`).
 Raised by `solve_for_income` and `GraphBackend.solve` when the graph solver
 does not reach the target, and by the raw `Runtime.solve`, `solve_multi` and
 `solve_multi_output`. It is a `ValueError`, one of the `GraphRuntimeError`
-classes in `tenforty.errors`, and carries `code` and `stage` (`"solve"`):
+classes in `tenforty.errors`, and carries `code` and `stage`.
+
+The exact solve (`solve_for_income` and `GraphBackend.solve` on a natural
+amount axis; see [the exact solver doc](exact-solver-runtime.md#exact-public-solve)),
+at stage `"solve"`:
+
+- `no_bracket`: the outward probes from the input's value found no input on
+  the other side of the target, within the search domain (in `details`).
+- `bracket_exhausted`: two adjacent float inputs straddle the target and
+  neither is within `tenforty.SOLVE_TOLERANCE` of it. `details["endpoints"]`
+  carries each one's `bits` (the float, as 16 hex digits), exact `coordinate`
+  and exact `residual` (output minus target), as `{"n", "d"}` integer text.
+  A target between two Tax Table rows ends this way.
+- `iteration_limit`: the solver used its trial budget.
+
+and at stage `"replay"`, `replay_mismatch`: the public evaluation of the
+solved return did not reproduce the exact output the solver accepted.
+
+Before searching, the exact solve raises `GraphInputError` with code
+`invalid_config` for an output that is not a fixed multiple of a sum of lines
+(the effective tax rates, `federal_income_tax`), and with code `invalid_axis`
+for an input the return has no line for, or a count. On every path the solve
+raises `GraphInputError` with code `nonfinite_input` for an infinite or NaN
+`target_tax`, `unknown_output` for an `output` that names no result field or
+graph line of this return (a state field without a state, or one the state
+does not report; the message lists the accepted fields), `unknown_input` for a
+`for_input` that is no field of the return and no graph input line,
+`discrete_axis` for a yes/no or count input, and `invalid_axis` for a
+prepared itemized amount. A state output of a jurisdiction with no income tax
+is the constant zero: a target within tolerance of zero is met at the
+starting input, any other raises `no_bracket`.
+
+Each says only what the probes showed. `bracket_exhausted` is evidence about
+one interval, not a claim that its endpoints are the nearest reachable values;
+`no_bracket` does not show the target is unattainable (an output that touches
+the target from one side, on a plateau no probe lands on, ends this way too).
+
+The float solver (raw `Runtime` solves, and `solve_for_income` on a line alias
+or raw node axis, or an undeclared state),
+at stage `"solve"`:
 
 - `iteration_limit`: the solver used its iteration budget.
 - `no_progress`: it stopped without reaching the target: it returned to an
   input it had tried, met a zero planning slope, or narrowed its search
   interval to adjacent floats.
 
-Neither code says the target is unattainable. The current solver does not
-establish that a target lies between two steps; it only reports that its search
-stopped. Stepped outputs, such as total tax inside the federal Tax Table or
-after whole-dollar state rounding, can fail this way; making the solve exact
-is tracked as `tenforty-s48h.79`.
+Neither float code says the target is unattainable; the float solver only
+reports that its search stopped.
 
 A failure to evaluate the return while solving raises its own class instead
 (`GraphDomainError`, `GraphInputError` or `GraphResourceError`). Its `stage`

@@ -1,5 +1,53 @@
 ## [Unreleased]
 
+### Changed (exact `solve_for_income`)
+
+- `solve_for_income` and `GraphBackend.solve` solve exactly on a natural
+  amount axis (tenforty-s48h.79): they search outward from the input's value
+  for two inputs whose exact outputs straddle the target, bisect between
+  them, and return an input whose exact output is within the new
+  `tenforty.SOLVE_TOLERANCE` (an exact `Fraction`) of the target, compared
+  inclusively; the old float solver compared strictly. Every answer is
+  replayed through public evaluation first. Targets on a stepped output (the
+  Tax Table, whole-dollar state rounding) that used to fail now solve onto
+  their step, and 2024 Oregon Married/Joint `total_tax` round-trips.
+- Failures carry new `GraphSolverError` codes: `no_bracket`,
+  `bracket_exhausted` (with both endpoint inputs and their exact residuals in
+  `details`, e.g. $545 between the $543 and $548 rows of the 2024 Tax
+  Table), `iteration_limit`, and `replay_mismatch` at stage `"replay"`.
+  `no_progress` now comes only from the float solver.
+- Solving for self-employment income alongside wages re-derives the Schedule
+  SE wage carrier on every candidate, so it no longer reports a point that is
+  not a root (tenforty-gxk).
+- **`target_tax` is now in the output's public units.** For
+  `output="federal_tax_bracket"` or `"state_tax_bracket"` it is the
+  percentage `evaluate_return` reports (24.0), where the solver used to read
+  the rate (0.24). `federal_tax_bracket` used to be refused as an unknown
+  node. Effective tax rates and `federal_income_tax` are refused with
+  `GraphInputError` code `invalid_config`.
+- State-only dollar inputs (`dependent_exemptions`, `state_adjustment`) solve
+  exactly where the state's form reads them, and raise `invalid_axis`
+  elsewhere; counts raise `invalid_axis`.
+- An infinite or NaN `target_tax` raises `GraphInputError` `nonfinite_input`;
+  an unknown `output` raises `unknown_output` and an unknown `for_input`
+  `unknown_input`, each naming the value and what is accepted.
+- An exact solve takes roughly 0.1 to 0.2 s (60 to 70 exact evaluations), where
+  the float solver took about 6 to 120 ms when it converged.
+- `SOLVE_TOLERANCE` is one millionth of a dollar, exact and inclusive. At very
+  large magnitudes the float result and the float target can differ by
+  slightly more, while the exact values are within it.
+- MS and VA Married/Joint: a state-dependent output still raises
+  `planning_needs_owner`. A federal-only output now solves exactly where the
+  form's consistency rules allow it: VA solves; MS's joint AGI facts are held
+  fixed, and when the solve reaches an income at which they no longer
+  satisfy Mississippi's consistency rule it raises `UnsupportedInputError`
+  `invariant_failed` and returns no income (before, both used the float
+  solver, and MS could return an income `evaluate_return` refuses).
+- The search never goes below zero, as before. A line alias or raw graph
+  node as `for_input`, and a state outside graph scope with no manifest
+  declaration, keep the float solver, as does the browser calculator's
+  `solve` for this release.
+
 ### Changed (graph evaluation is exact)
 
 - `evaluate_return(backend="graph")`, `evaluate_returns(backend="graph")`,
@@ -32,9 +80,8 @@
 - The browser runtime keeps its two engines in step after `solve`, reports
   exact failures with structured `code`, `category`, `stage` and `node`, and
   adds `Runtime.evalDerived`.
-- `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
-  engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
-  marginal rate can describe the neighbouring row.
+- `marginal_rate(s)` and gradients still run on the float engine; at a
+  cents-cancelling edge a marginal rate can describe the neighbouring row.
 - The browser's WASM module grows from 547 KB to 833 KB.
 
 ### Changed (OTS separate returns in CA, AZ and NY; federal separate filers)

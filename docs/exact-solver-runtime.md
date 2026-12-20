@@ -29,6 +29,12 @@ Exact:
 - The whole-dollar amounts the state assumptions disclose (for example the
   Illinois and California net-of-entered readings): they are the engine's
   own reading of the input, rounded half up exactly.
+- `solve_for_income` and `GraphBackend.solve` on a natural amount axis
+  (since yxun.6 PR4; see "Exact public solve" below): each candidate is
+  prepared from the return's natural inputs and evaluated exactly, the
+  residual against the target's shortest round-trip decimal is exact, and an
+  input is accepted when that residual is within `tenforty.SOLVE_TOLERANCE`,
+  inclusively. The accepted input is replayed through public evaluation.
 - Declared Require invariants checked before a return is computed, and the
   browser runtime's state after a `solve`: on success both engines hold the
   solved input, on failure both keep the input as set.
@@ -44,9 +50,10 @@ Not yet exact:
 - Marginal rates and gradients (`marginal_rate`, `marginal_rates`,
   `GraphBackend.gradient(s)`, and the browser's slope plots): they run on the
   float engine.
-- `solve_for_income`, `GraphBackend.solve` and the browser's `solve`, until
-  the exact solve is activated (PR4). The private exact solver described below
-  is not on a public path.
+- The browser's `solve`, which stays on the float solver for this release.
+- `solve_for_income` / `GraphBackend.solve` when the axis is a line alias or
+  raw graph node, or when the state has no manifest declaration (reachable
+  only with `allow_unvalidated`). These keep the float solver.
 - The raw float `tenforty.graphlib.Runtime` and `Graph`, kept for gradients,
   solves and arbitrary graphs.
 - The OTS backend, which is OpenTaxSolver's C code working in C doubles; it is
@@ -66,9 +73,10 @@ The private solver works on a prepared exact graph snapshot. It is available
 to crate tests and the opt-in source oracle, and the default Python extension
 carries it with the exact runtime and structured errors, reachable only
 through the private `_qa_*` test seams. The QA WASM overlay uses it for
-measurements. Existing Python, WASM, and Rust public solver entry points
-continue to use their existing numerical policy; their Python failures raise
-`GraphSolverError` or the matching structured graph error.
+measurements. The public Python solve drives it through the same transport
+(see "Exact public solve"); the WASM and raw Rust solver entry points keep
+their float policy, and their Python failures raise `GraphSolverError` or the
+matching structured graph error.
 
 A trial's finite binary64 candidate passes through the same canonical
 shortest-decimal conversion used by the exact point evaluator. A trial writes
@@ -204,6 +212,96 @@ Exact graph load has its own limits. The solve ledger covers named lookups,
 destination binding, candidate ingress, dependent carriers, point evaluation,
 and fresh replay. Tests invoke the transport on the installed extension, or
 on another build named by `TENFORTY_GXK_QA_LIBRARY`.
+
+### Exact public solve
+
+`solve_for_income` and `GraphBackend.solve` send the validated return, its
+output nodes, the axis and the target to the natural row transport with a
+search domain of `[0, max(2**50, value)]` and the axis's current value as the
+seed. The solver probes the seed, then outward at distances 1, 2, 4, ...
+dollars on both sides, clamped to the domain, the side the seed's residual
+points to first. A step below the seed's float spacing moves nothing and does
+not close a side; only the domain edge does. Two consecutive probes on one
+side with opposite residual signs are bisected to an accepted input or to two
+adjacent floats (`bracket_exhausted`, with both endpoints). Running out of
+domain on both sides is `no_bracket`. Neither failure claims more than its
+probes show: a target met only on a plateau the output touches from one side
+is found only if a probe lands on it.
+
+The target is in the requested output's public units. A public field is a
+fixed multiple of a sum of graph lines: `total_tax` is federal plus state
+total tax, and `federal_tax_bracket` and `state_tax_bracket` are their rate
+lines times 100, as `evaluate_return` reports them. The solver works on the
+line sum against the target divided by that multiple, with the tolerance
+divided by it too, so acceptance is still exact in the field's units. A field
+that is not such a multiple (the effective tax rates, a ratio, and
+`federal_income_tax`, whose lines have different signs) is refused with
+`GraphInputError` code `invalid_config`. Every other public field is its
+line.
+
+The tolerance bounds the exact output. The float the result reports is the
+nearest float to it, and the target's float is the nearest to its decimal, so
+at large magnitudes the two floats can differ by more than the tolerance: with
+$30,000,000,000.05 of wages, an exact residual of exactly -1/1,000,000 shows
+as a float difference of 1.9e-6.
+
+An accepted input passes the solver's own fresh replay, then a public one:
+the return is rebuilt with the solved input (the same validation and state
+facts as the caller's) and evaluated with `GraphBackend.evaluate`, and the
+requested field is read from that result (a raw node or line, which has no
+field, is summed exactly from the exact evaluator and rounded once). That
+float must equal the nearest float to the exact output the solver accepted,
+or the solve raises `replay_mismatch` at stage `replay`.
+
+Cost: the shipped graph and its manifest are loaded once per process (the
+transport checks the request's graph is byte-for-byte the compiled-in one; any
+other graph is loaded per call), so a solve's time is its trials. A solve
+from $50,000 to a target near $123,000 of wages takes 67 trials: about 34
+outward probes and about 33 bisection steps to bring an unrounded output
+within the tolerance. Each trial prepares the return and evaluates it exactly,
+about 1.7 ms federal and 2.5 ms with a state on the development machine, so a
+solve takes roughly 0.1 to 0.2 s, against about 6 to 120 ms for the float
+solver. That is the price of exact arithmetic and bisection, not setup.
+
+Why it is slower than the float solver it replaces: that solver ran Newton's
+method on float slopes, a handful of steps at about 0.1 ms per evaluation.
+On stepped totals (Tax Table rows, whole-dollar state rounding) Newton cycled
+across a step or stopped, and could report an input whose output was not the
+target. The exact solve instead brackets by doubling outward (about 34
+evaluations) and bisects to within the tolerance (about 33 more), and each of
+its roughly 67 evaluations prepares the whole return and evaluates it in exact
+rational arithmetic from scratch. Fewer evaluations (a float hint,
+secant-style closing) are planned in a follow-up.
+
+The float solver serves exactly the stated exceptions (a line alias or raw
+node as the axis, an undeclared state); every other solve is exact or
+refused, typed.
+
+The tolerance, `tenforty.SOLVE_TOLERANCE`, is one millionth of a dollar
+(`Fraction(1, 1_000_000)`), exact and inclusive. The float solver before it
+compared strictly.
+
+Joint returns in a state whose form declares an ownership rule (MS, VA): a
+state-dependent output along an owned axis raises `planning_needs_owner`, as
+the rule says. A federal-only output goes on the exact path, and the form's
+Require invariants decide every candidate and the replay. VA's hold, so it
+solves. MS's two joint AGI facts are held fixed while income moves; if the
+solve reaches a candidate income at which they no longer satisfy
+Mississippi's consistency rule, that return would be refused, so the solve
+raises `UnsupportedInputError` `invariant_failed`
+(`ms_agi_fact_consistency`) and returns no income, saying to solve
+federal-only outputs with `state=None`. A nearby income that still satisfies
+the rule can be returned. Wrong facts at the starting income are reported before the
+ownership refusal. Any dollar field can be the axis, a count
+cannot (`invalid_axis`). State-only dollar inputs (`dependent_exemptions`,
+`state_adjustment`) are overlaid on the state fact the form binds them to;
+where the form binds none, the solve raises `invalid_axis`. Any raw amount
+field can be the axis. `w2_income`, `self_employment_income`
+and the two dividend fields have preparation of their own (the SE wage
+carrier and the dividend lift, re-derived on every candidate); the others are
+plain carriers that are fanned out like a supplied value. Prepared itemized
+carriers stay fixed. A candidate the public path would refuse (a
+line-conditional fact it needs, a declared invariant) raises that refusal.
 
 ### Private natural directions
 

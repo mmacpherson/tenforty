@@ -35,6 +35,9 @@ enum Mode {
     #[cfg(test)]
     Newton,
     Bisection,
+    /// Search outward from the seed, within the configured domain, for two
+    /// probes whose residuals have opposite signs, then bisect between them.
+    Discover,
 }
 
 #[derive(serde::Deserialize)]
@@ -57,6 +60,7 @@ struct Config {
     work: u64,
 }
 
+#[derive(Clone)]
 struct Trial {
     bits: u64,
     coordinate: Exact,
@@ -111,7 +115,7 @@ impl Failure {
                 let mut record = StructuredError::new(
                     kind,
                     ErrorStage::Solve,
-                    format!("Solver failed: {}", kind.code()),
+                    invalid_message(kind.code()).into(),
                 );
                 record.node = node;
                 Ok(record)
@@ -134,6 +138,24 @@ impl Failure {
                 Ok(record)
             }
         }
+    }
+}
+
+/// A readable message for a solver refusal that carries no details of its own.
+fn invalid_message(code: &str) -> &'static str {
+    match code {
+        "invalid_axis" => "The solve axis is not an amount this return can vary.",
+        "duplicate_axis" => "The solve names the same axis twice.",
+        "unknown_input" => "The solve names an input this return does not have.",
+        "invalid_scalar" => "An amount is outside the range its line accepts.",
+        "nonfinite_input" => "An amount is not a finite number.",
+        "node_not_found" => "The solve names a line this return does not have.",
+        "resource_limit" => "The solve exceeded its work allowance.",
+        "iteration_limit" => "The solve used its trial budget without accepting an input.",
+        "no_bracket" => "The probes found no input on the other side of the target.",
+        "no_progress" => "The solve stopped without accepting an input.",
+        "replay_mismatch" => "The fresh replay of the accepted input did not accept it.",
+        _ => "The solve could not be prepared for this return.",
     }
 }
 
@@ -291,7 +313,7 @@ impl Solver<'_, '_> {
         }
 
         if let Some(row) = self.natural {
-            if !matches!(self.config.mode, Mode::Bisection)
+            if !matches!(self.config.mode, Mode::Bisection | Mode::Discover)
                 || !matches!(self.config.policy, Policy::Inclusive)
                 || self.axes.len() != 1
             {
@@ -315,7 +337,9 @@ impl Solver<'_, '_> {
                 return Err(invalid("invalid_config"));
             }
         }
-        if matches!(self.config.mode, Mode::Bisection) && (lower.is_none() || upper.is_none()) {
+        if matches!(self.config.mode, Mode::Bisection | Mode::Discover)
+            && (lower.is_none() || upper.is_none())
+        {
             return Err(invalid("invalid_config"));
         }
         let problem = Problem {
@@ -534,7 +558,66 @@ impl Solver<'_, '_> {
         if matches!(self.config.mode, Mode::Newton) {
             return self.newton(&problem);
         }
+        if matches!(self.config.mode, Mode::Discover) {
+            return self.discover(&problem);
+        }
         self.configured_bracket(&problem, "no_bracket")
+    }
+
+    /// Probe outward from the seed at distances 1, 2, 4, ... in both
+    /// directions, clamped to the domain, the side the residual points to
+    /// first. Two consecutive probes on one side with opposite residual signs
+    /// form a bracket, which is bisected. The probes are local evidence only:
+    /// running out of domain on both sides is `no_bracket`, not a claim that
+    /// the target is unattainable between probes.
+    fn discover(&mut self, problem: &Problem) -> Result<Trial, Failure> {
+        let (Some(lower), Some(upper)) = (self.config.lower, self.config.upper) else {
+            return Err(invalid("invalid_config"));
+        };
+        // Signed zeros share a coordinate; probe from +0.
+        let seed = self.config.seed.clamp(lower, upper) + 0.0;
+        let origin = self.trial(seed, problem)?;
+        if origin.accepted {
+            return self.replay(origin, problem);
+        }
+        let toward = if origin.sign.is_gt() { -1.0 } else { 1.0 };
+        let mut sides = [(toward, Some(origin.clone())), (-toward, Some(origin))];
+        let mut step = 1.0_f64;
+        loop {
+            self.meter
+                .charge(1)
+                .ok_or_else(|| self.site(self.outputs[0]).limit())?;
+            let mut open = false;
+            for (direction, previous) in &mut sides {
+                let Some(prior) = previous.take() else {
+                    continue;
+                };
+                let value = (seed + *direction * step).clamp(lower, upper) + 0.0;
+                if value == prior.candidate() {
+                    // A step below the seed's float spacing moves nothing yet;
+                    // only the domain edge closes a side.
+                    let edge = if *direction < 0.0 { lower } else { upper };
+                    if value != edge {
+                        *previous = Some(prior);
+                        open = true;
+                    }
+                    continue;
+                }
+                let trial = self.trial(value, problem)?;
+                if trial.accepted {
+                    return self.replay(trial, problem);
+                }
+                if opposite(&prior, &trial) {
+                    return self.bisect(prior, trial, problem);
+                }
+                *previous = Some(trial);
+                open = true;
+            }
+            if !open {
+                return Err(invalid("no_bracket"));
+            }
+            step *= 2.0;
+        }
     }
 
     #[cfg(test)]

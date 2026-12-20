@@ -70,11 +70,40 @@ struct Raw<'a> {
 
 pub(super) struct BoundFederal<'a> {
     bindings: Bindings,
+    /// Raw amount fields by primary node, and whether each is nonnegative.
+    /// Any of them can be a solve axis.
+    amounts: BTreeMap<&'a str, (NodeId, bool)>,
     raw: Vec<Raw<'a>>,
     copies: Vec<(NodeId, NodeId)>,
     fixed: [(NodeId, i64); 8],
     itemized: Option<(&'a Itemized, NodeId, NodeId)>,
     ms: Option<ms_natural::BoundMs>,
+}
+
+/// Whether a raw amount field must be nonnegative, or None if the field is
+/// not a raw amount.
+fn amount_sign(field: &str) -> Option<bool> {
+    match field {
+        "tax_exempt_interest"
+        | "qbi_w2_wages"
+        | "qbi_ubia"
+        | "state_and_local_taxes"
+        | "qualified_tips"
+        | "qualified_overtime"
+        | "vehicle_loan_interest" => Some(true),
+        "w2_income"
+        | "self_employment_income"
+        | "qualified_dividends"
+        | "ordinary_dividends"
+        | "taxable_interest"
+        | "short_term_capital_gains"
+        | "long_term_capital_gains"
+        | "schedule_1_income"
+        | "rental_income"
+        | "itemized_deductions"
+        | "incentive_stock_option_gains" => Some(false),
+        _ => None,
+    }
 }
 
 /// Whether a node reads no input or fact at all (a jurisdiction with no income
@@ -165,31 +194,15 @@ impl<'a> FederalRow<'a> {
             ordinary_dividends: id("ordinary_dividends")?,
             se_wages: id("schedule_se_ss_wages")?,
         };
+        let amounts = primary
+            .iter()
+            .filter_map(|(&field, node)| Some((field, ((*node)?, amount_sign(field)?))))
+            .collect();
         let mut seen = HashSet::new();
         let mut raw = Vec::new();
         for (field, amount) in self.raw {
             charge()?;
-            let nonnegative = match *field {
-                "tax_exempt_interest"
-                | "qbi_w2_wages"
-                | "qbi_ubia"
-                | "state_and_local_taxes"
-                | "qualified_tips"
-                | "qualified_overtime"
-                | "vehicle_loan_interest" => true,
-                "w2_income"
-                | "self_employment_income"
-                | "qualified_dividends"
-                | "ordinary_dividends"
-                | "taxable_interest"
-                | "short_term_capital_gains"
-                | "long_term_capital_gains"
-                | "schedule_1_income"
-                | "rental_income"
-                | "itemized_deductions"
-                | "incentive_stock_option_gains" => false,
-                _ => return Err(invalid("unknown_input")),
-            };
+            let nonnegative = amount_sign(field).ok_or_else(|| invalid("unknown_input"))?;
             if !seen.insert(field) {
                 return Err(invalid("invalid_config"));
             }
@@ -255,6 +268,7 @@ impl<'a> FederalRow<'a> {
             .transpose()?;
         Ok(BoundFederal {
             bindings,
+            amounts,
             raw,
             copies,
             fixed,
@@ -413,18 +427,19 @@ impl<'a> FederalRow<'a> {
                         .map_or(&[][..], |state| state.conditional.as_slice());
                     evaluate_prepared(snapshot, &[], self.require, conditional, meter)
                 });
+            // A joint return whose form declares an ownership rule cannot vary
+            // income for a state-dependent output. A federal-only output goes
+            // ahead; the form's Require invariants decide each candidate.
             let rejection = preflight.err().or_else(|| {
-                (self.status == FilingStatus::MarriedJoint && ms.owns_joint_perturbation()).then(
-                    || {
-                        let state_output = outputs.iter().any(|node| {
-                            self.graph.data.nodes[node]
-                                .name
-                                .as_deref()
-                                .is_some_and(|name| ms.is_state_output(name))
-                        });
-                        ms.refuse_mfj_solve(state_output, axis)
-                    },
-                )
+                let state_output = outputs.iter().any(|node| {
+                    self.graph.data.nodes[node]
+                        .name
+                        .as_deref()
+                        .is_some_and(|name| ms.is_state_output(name))
+                });
+                (self.status == FilingStatus::MarriedJoint && state_output)
+                    .then(|| ms.ownership_refusal(axis))
+                    .flatten()
             });
             if let Some(error) = rejection {
                 return Outcome {
@@ -439,13 +454,21 @@ impl<'a> FederalRow<'a> {
             "self_employment_income" => bound.bindings.self_employment,
             "qualified_dividends" => bound.bindings.qualified_dividends,
             "ordinary_dividends" => bound.bindings.ordinary_dividends,
-            _ => {
-                return Outcome {
-                    result: Err(invalid("invalid_axis")),
-                    stats: Stats::default(),
-                    work: meter.spent(),
+            field => match bound
+                .amounts
+                .get(field)
+                .map(|&(node, _)| node)
+                .or_else(|| bound.ms.as_ref().and_then(|ms| ms.axes.get(field).copied()))
+            {
+                Some(node) => node,
+                None => {
+                    return Outcome {
+                        result: Err(invalid("invalid_axis")),
+                        stats: Stats::default(),
+                        work: meter.spent(),
+                    }
                 }
-            }
+            },
         };
         let runtime = ExactRuntime::new(self.graph, self.status);
         solve_with_meter(&runtime, outputs, &[node], config, Some(&natural), meter)
@@ -453,6 +476,49 @@ impl<'a> FederalRow<'a> {
 }
 
 impl BoundFederal<'_> {
+    /// Whether a node is a raw amount axis with no preparation of its own,
+    /// and so whether a candidate may overlay it. Prepared itemized carriers
+    /// are held fixed.
+    pub(super) fn plain_axis(&self, node: NodeId) -> bool {
+        let natural = [
+            self.bindings.wages,
+            self.bindings.self_employment,
+            self.bindings.qualified_dividends,
+            self.bindings.ordinary_dividends,
+            self.bindings.se_wages,
+        ];
+        let state = self
+            .ms
+            .as_ref()
+            .is_some_and(|ms| ms.axes.values().any(|&axis| axis == node));
+        !natural.contains(&node)
+            && (state || self.amounts.values().any(|&(axis, _)| axis == node))
+            && self
+                .itemized
+                .is_none_or(|(_, regular, difference)| node != regular && node != difference)
+    }
+
+    /// Refuse a negative candidate on a nonnegative raw amount axis.
+    pub(super) fn check_axis_value(
+        &self,
+        node: NodeId,
+        value: &Exact,
+        meter: &WorkMeter,
+    ) -> Result<(), Failure> {
+        let nonnegative = self
+            .amounts
+            .values()
+            .any(|&(axis, nonnegative)| axis == node && nonnegative);
+        let site = OperationSite {
+            node,
+            meter: Some(meter),
+        };
+        if nonnegative && value.lt(&Exact::zero(), site)? {
+            return Err(Failure::Invalid("invalid_scalar", Some(node)));
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     pub(super) fn copy_routes(&self) -> &[(NodeId, NodeId)] {
         &self.copies

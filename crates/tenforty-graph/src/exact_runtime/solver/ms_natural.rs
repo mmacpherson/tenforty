@@ -26,6 +26,9 @@ pub(super) struct MsContext<'a> {
 pub(super) struct BoundMs {
     pub recipe: StateRecipe,
     pub fixed: Vec<(NodeId, Amount)>,
+    /// State-only naturals (no federal route) by field, with the fact node
+    /// each one is written to. A solve may overlay any of them.
+    pub axes: BTreeMap<String, NodeId>,
 }
 
 /// The manifest's spelling of a filing status.
@@ -83,6 +86,7 @@ impl MsContext<'_> {
             .ok_or_else(|| invalid("invalid_config"))?;
         let _ = details;
         let mut targets = HashSet::new();
+        let mut axes = BTreeMap::new();
         let mut carriers = Vec::new();
         let mut fixed = Vec::new();
         for fact in facts {
@@ -165,6 +169,7 @@ impl MsContext<'_> {
                 if bits.len() != 16 {
                     return Err(Failure::Invalid("invalid_scalar", Some(target)));
                 }
+                axes.insert(field.to_owned(), target);
                 let zero = decode_bits(bits)? == 0.0;
                 if !zero || explicit {
                     meter.charge(1).ok_or(EvalError::ResourceLimit(target))?;
@@ -216,11 +221,13 @@ impl MsContext<'_> {
                 conditional,
             },
             fixed,
+            axes,
         })
     }
 
     /// Whether the form declares a perturbation-ownership rule for joint
     /// returns: its prepared joint facts cannot follow an income change.
+    #[cfg(test)]
     pub(super) fn owns_joint_perturbation(&self) -> bool {
         self.form["planning"].as_array().is_some_and(|rules| {
             rules.iter().any(|rule| {
@@ -238,41 +245,49 @@ impl MsContext<'_> {
             .is_some_and(|prefix| name.starts_with(prefix))
     }
 
-    pub(super) fn refuse_mfj_solve(&self, state_output: bool, axis: &str) -> Failure {
+    /// The declared ownership refusal for a joint solve of a state-dependent
+    /// output along `axis`, when the form's planning rule names the axis.
+    pub(super) fn ownership_refusal(&self, axis: &str) -> Option<Failure> {
         let concept = self.form["concept_fields"].as_object().and_then(|fields| {
             fields
                 .iter()
                 .find(|(_, field)| field.as_str() == Some(axis))
                 .map(|(concept, _)| concept.as_str())
         });
-        if state_output {
-            if let Some(rule) = self.form["planning"].as_array().and_then(|rules| {
-                rules.iter().find(|rule| {
-                    rule["outputs"] == "state_dependent"
-                        && rule["statuses"].as_array().is_some_and(|statuses| {
-                            statuses.iter().any(|status| status == "Married/Joint")
-                        })
-                        && rule["concepts"].as_array().is_some_and(|concepts| {
-                            concept
-                                .is_some_and(|concept| concepts.iter().any(|item| item == concept))
-                        })
-                })
-            }) {
-                if let (Some(id), Some(message)) = (rule["id"].as_str(), rule["message"].as_str()) {
-                    let mut record = StructuredError::new(
-                        ErrorKind::PlanningNeedsOwner,
-                        ErrorStage::Prepare,
-                        message.to_owned(),
-                    );
-                    record.identifier = Some(id.to_owned());
-                    return Failure::Structured(Box::new(record));
-                }
-            }
-        }
-        Failure::Structured(Box::new(StructuredError::new(
-            ErrorKind::InvalidConfig,
+        let rule = self.form["planning"].as_array().and_then(|rules| {
+            rules.iter().find(|rule| {
+                rule["outputs"] == "state_dependent"
+                    && rule["statuses"].as_array().is_some_and(|statuses| {
+                        statuses.iter().any(|status| status == "Married/Joint")
+                    })
+                    && rule["concepts"].as_array().is_some_and(|concepts| {
+                        concept.is_some_and(|concept| concepts.iter().any(|item| item == concept))
+                    })
+            })
+        })?;
+        let (Some(id), Some(message)) = (rule["id"].as_str(), rule["message"].as_str()) else {
+            return None;
+        };
+        let mut record = StructuredError::new(
+            ErrorKind::PlanningNeedsOwner,
             ErrorStage::Prepare,
-            "This state's joint facts cannot follow a solved income change; private natural solves require a non-joint filing status.".into(),
-        )))
+            message.to_owned(),
+        );
+        record.identifier = Some(id.to_owned());
+        Some(Failure::Structured(Box::new(record)))
+    }
+
+    #[cfg(test)]
+    pub(super) fn refuse_mfj_solve(&self, state_output: bool, axis: &str) -> Failure {
+        state_output
+            .then(|| self.ownership_refusal(axis))
+            .flatten()
+            .unwrap_or_else(|| {
+                Failure::Structured(Box::new(StructuredError::new(
+                    ErrorKind::InvalidConfig,
+                    ErrorStage::Prepare,
+                    "This state's joint facts cannot follow a solved income change.".into(),
+                )))
+            })
     }
 }

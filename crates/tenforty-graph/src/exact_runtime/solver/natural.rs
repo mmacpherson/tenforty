@@ -61,8 +61,23 @@ impl NaturalRow<'_> {
     pub(super) fn validate(&self, axis: Option<NodeId>, meter: &WorkMeter) -> Result<(), Failure> {
         let natural = self.bindings.natural();
         if let Some(axis) = axis {
-            if !natural.contains(&axis) {
+            let plain = self.federal.is_some_and(|federal| federal.plain_axis(axis));
+            if !natural.contains(&axis) && !plain {
                 return Err(Failure::Invalid("invalid_axis", Some(axis)));
+            }
+            if plain {
+                self.charge(axis, meter)?;
+                // A federal amount writes an input; a state-only natural writes
+                // its bound, writable fact.
+                let op = self.graph.data.nodes.get(&axis).map(|entry| &entry.op);
+                let writable = match op {
+                    Some(Op::Input) => true,
+                    Some(Op::Fact { .. }) => self.graph.data.writable_fact(axis)?.is_some(),
+                    _ => false,
+                };
+                if !writable {
+                    return Err(Failure::Invalid("invalid_axis", Some(axis)));
+                }
             }
         }
         let mut seen = HashSet::new();
@@ -124,6 +139,9 @@ impl NaturalRow<'_> {
                 .charge_estimate(coordinate.bits())
                 .ok_or_else(|| Self::site(axis, meter).limit())?;
             graph.validate_set(axis, coordinate)?;
+            if let Some(federal) = self.federal {
+                federal.check_axis_value(axis, coordinate, meter)?;
+            }
             prepared.insert(axis, coordinate.clone());
         }
 

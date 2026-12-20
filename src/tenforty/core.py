@@ -21,6 +21,7 @@ from pydantic import TypeAdapter
 
 from . import state_facts as _facts
 from ._ots_extension import load_otslib
+from .errors import GraphInputError
 from .graph_scope import graph_state_in_scope
 from .models import (
     FINITE_FLOAT_COLUMNS,
@@ -2566,14 +2567,20 @@ _DISCRETE_INPUTS = frozenset(
 def _require_differentiable(tax_input: TaxReturnInput, name: str) -> None:
     """Refuse a derivative or solve axis the itemized contract does not offer."""
     if name.split(".")[0] == "federal_itemized":
-        raise ValueError(
+        raise GraphInputError(
             f"{name} is unsupported as a derivative or solve axis: federal_itemized "
-            "amounts are prepared amounts, held fixed."
+            "amounts are prepared amounts, held fixed.",
+            code="invalid_axis",
+            stage="prepare",
+            details={"input": name},
         )
     if name == "itemized_deductions" and tax_input.federal_itemized is not None:
-        raise ValueError(
+        raise GraphInputError(
             "itemized_deductions is not an axis of a call that passes "
-            "federal_itemized, whose amounts are held fixed."
+            "federal_itemized, whose amounts are held fixed.",
+            code="invalid_axis",
+            stage="prepare",
+            details={"input": name},
         )
 
 
@@ -2838,19 +2845,58 @@ def solve_for_income(
 
     A state return outside graph scope, which graph is not yet validated for, raises
     ``UnsupportedReturnError`` before computing unless ``allow_unvalidated=True``.
-    Whole-dollar rounding on a line carries an identity planning slope, so
-    state and total-tax slopes include the state's rate; a step phase-out
-    (a floor of whole thousands or intervals) contributes zero.
 
-    Raises ``GraphSolverError`` when the solver does not reach the target: its
-    ``code`` is ``iteration_limit`` or ``no_progress`` and its ``stage`` is
-    ``"solve"``. Stepped outputs (Tax Table rows, whole-dollar state rounding)
-    can still fail to converge (tenforty-s48h.79).
+    On a natural amount (``w2_income``, ``self_employment_income``, dividends,
+    interest, gains and the other dollar inputs) the solve is exact. It
+    searches outward from the input's value in this call, never below zero,
+    for two inputs whose exact outputs straddle the target, bisects between
+    them, and returns an input whose exact output is within
+    ``tenforty.SOLVE_TOLERANCE`` of the target, inclusively. The target is read
+    as the shortest decimal that round-trips its float. Every returned input is
+    replayed through public evaluation first. On a stepped output (Tax Table
+    rows, whole-dollar state rounding) any input on the target's step may be
+    returned. The tolerance bounds the exact output: at large magnitudes the
+    float the result reports can differ from the float target by more.
+
+    ``target_tax`` is in the units ``evaluate_return`` reports for ``output``:
+    ``federal_tax_bracket`` and ``state_tax_bracket`` are percentages (24.0,
+    not 0.24). An output that is not a fixed multiple of a sum of lines (the
+    effective tax rates, ``federal_income_tax``) raises ``GraphInputError``
+    with code ``invalid_config``. A dollar input the return has no line for
+    raises ``GraphInputError`` with code ``invalid_axis``, as does a count.
+
+    Raises ``GraphSolverError`` with ``stage`` ``"solve"`` when no input is
+    accepted: ``code`` ``no_bracket`` when the outward probes found no input on
+    the other side of the target, ``bracket_exhausted`` when two adjacent float
+    inputs straddle the target and neither is within tolerance (``details``
+    carries both endpoints; it is evidence about that interval only, e.g. a
+    target between two Tax Table rows), or ``iteration_limit``. A replay that
+    disagrees raises ``replay_mismatch`` at stage ``"replay"``. A candidate the
+    public path would refuse (a state fact it needs, a failed consistency
+    check) raises that refusal.
+
+    On a Married/Joint return in a state whose form declares a joint
+    ownership rule (MS, VA), a state-dependent output raises
+    ``planning_needs_owner``; a federal-only output solves exactly, and the
+    form's consistency rules decide each candidate: VA solves; MS's joint AGI
+    facts are held fixed, and if the solve reaches an income at which they no
+    longer satisfy Mississippi's consistency rule, it raises
+    ``UnsupportedInputError`` with code ``invariant_failed`` (pass
+    ``state=None`` to solve a federal-only output).
+
+    A line alias or raw graph node as ``for_input``, and a state with no
+    manifest declaration (``allow_unvalidated``), use the float solver, whose
+    ``code`` on failure is ``iteration_limit`` or ``no_progress``.
     """
     if for_input in _DISCRETE_INPUTS:
-        raise ValueError(f"{for_input} is discrete and cannot be solved continuously")
+        raise GraphInputError(
+            f"{for_input} is discrete and cannot be solved continuously",
+            code="discrete_axis",
+            stage="prepare",
+            details={"input": for_input},
+        )
     warn_legacy_itemized([itemized_deductions])
-    tax_input = TaxReturnInput(
+    arguments = dict(
         year=year,
         state=state,
         filing_status=filing_status,
@@ -2886,6 +2932,12 @@ def solve_for_income(
 
     from .backends import require_available
 
+    def rebuild(value: float) -> TaxReturnInput:
+        candidate = TaxReturnInput(**(arguments | {for_input: value}))
+        _graph_facts(candidate, state_facts, allow_unvalidated)
+        return candidate
+
+    tax_input = TaxReturnInput(**arguments)
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
 
@@ -2896,6 +2948,8 @@ def solve_for_income(
         target=target_tax,
         var=for_input,
         allow_unvalidated=True,
+        rebuild=rebuild,
+        original_ordinary=float(ordinary_dividends),
     )
     if result is None:
         raise RuntimeError("Graph backend is not available")

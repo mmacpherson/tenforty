@@ -26,6 +26,10 @@ struct Request {
     formless: Option<String>,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
+    /// With bounds, search outward from this value within them (discovery)
+    /// instead of bisecting the bounds themselves.
+    #[serde(default)]
+    seed: Option<String>,
     axis: String,
     target: Amount,
     tolerance: Amount,
@@ -106,12 +110,19 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     } else {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     };
-    let graph = ExactGraph::load(graph, ExactLimits::default()).map_err(Failure::Load)?;
+    let loaded;
+    let graph = match shipped_graph(graph, request.year)? {
+        Some(shipped) => shipped,
+        None => {
+            loaded = ExactGraph::load(graph, ExactLimits::default()).map_err(Failure::Load)?;
+            &loaded
+        }
+    };
     let meter = WorkMeter::new(graph.limits, request.work.min(graph.limits.eval_work));
     let outputs = request
         .outputs
         .iter()
-        .map(|name| lookup(&graph, name, None, &meter))
+        .map(|name| lookup(graph, name, None, &meter))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     meter
@@ -121,7 +132,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         })?;
     let formless_outputs = formless_lines
         .iter()
-        .map(|name| lookup(&graph, name, None, &meter))
+        .map(|name| lookup(graph, name, None, &meter))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let (names, amounts): (Vec<_>, Vec<_>) = request.raw.into_iter().unzip();
@@ -131,7 +142,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .map(|(name, amount)| (name.as_str(), amount))
         .collect::<Vec<_>>();
     let row = FederalRow {
-        graph: &graph,
+        graph,
         year: request.year,
         status: request.status,
         raw: &raw,
@@ -144,18 +155,24 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
         let upper = decode_bits(&upper_bits)?;
+        let (seed, mode, max_trials) = match request.seed.as_deref() {
+            // Outward probes double to the domain edge on each side; bisection
+            // can then halve down to adjacent floats, through subnormals at zero.
+            Some(seed) => (decode_bits(seed)?, Mode::Discover, 2400),
+            None => (lower, Mode::Bisection, 100),
+        };
         let outcome = row.solve_with_meter(
             &outputs,
             &request.axis,
             Config {
-                seed: lower,
+                seed,
                 lower: Some(lower),
                 upper: Some(upper),
                 target: request.target,
                 tolerance: request.tolerance,
                 policy: Policy::Inclusive,
-                mode: Mode::Bisection,
-                max_trials: 100,
+                mode,
+                max_trials,
                 #[cfg(test)]
                 work: request.work,
             },
@@ -216,27 +233,64 @@ pub(crate) fn run_ms_prepared(graph: &str, payload: &str) -> Result<String, Box<
     })
 }
 
-/// The manifest that ships with this exact graph, after checking the graph is
-/// the shipped one.
-fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
-    const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
-    let (expected_graph, manifest) = match year {
-        2024 => (
+/// The graph and manifest text compiled into this extension for a year.
+fn shipped(year: u16) -> Option<(usize, &'static str, &'static str)> {
+    match year {
+        2024 => Some((
+            0,
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json"),
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.manifest.json"),
-        ),
-        2025 => (
+        )),
+        2025 => Some((
+            1,
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json"),
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.manifest.json"),
-        ),
-        _ => return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare)),
+        )),
+        _ => None,
+    }
+}
+
+static SHIPPED_GRAPHS: [std::sync::OnceLock<ExactGraph>; 2] =
+    [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
+static SHIPPED_MANIFESTS: [std::sync::OnceLock<serde_json::Value>; 2] =
+    [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
+
+/// The loaded exact graph when `source` is byte-for-byte the graph compiled
+/// into this extension for `year`, loaded once per process; None for any
+/// other source, which the caller loads itself. The cached graph is the same
+/// load of the same bytes, under the same limits.
+fn shipped_graph(source: &str, year: u16) -> Result<Option<&'static ExactGraph>, Failure> {
+    let Some((slot, expected, _)) = shipped(year) else {
+        return Ok(None);
+    };
+    if source != expected {
+        return Ok(None);
+    }
+    let cell = &SHIPPED_GRAPHS[slot];
+    if cell.get().is_none() {
+        let graph = ExactGraph::load(expected, ExactLimits::default()).map_err(Failure::Load)?;
+        let _ = cell.set(graph);
+    }
+    Ok(cell.get())
+}
+
+/// The manifest that ships with this exact graph, after checking the graph is
+/// the shipped one. Parsed once per process.
+fn verified_manifest(source: &str, year: u16) -> Result<&'static serde_json::Value, Failure> {
+    const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
+    let Some((slot, expected_graph, manifest)) = shipped(year) else {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     };
     if source != expected_graph || manifest.len() > MAX_MANIFEST_BYTES {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
-    let declared: serde_json::Value = serde_json::from_str(manifest)
-        .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-    Ok(declared)
+    let cell = &SHIPPED_MANIFESTS[slot];
+    if cell.get().is_none() {
+        let declared: serde_json::Value = serde_json::from_str(manifest)
+            .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
+        let _ = cell.set(declared);
+    }
+    Ok(cell.get().expect("set above"))
 }
 
 /// The tax lines of a jurisdiction that the verified manifest positively
@@ -396,14 +450,21 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
     {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
-    let graph = ExactGraph::load(source, ExactLimits::default()).map_err(Failure::Load)?;
+    let loaded;
+    let graph = match shipped_graph(source, request.year)? {
+        Some(shipped) => shipped,
+        None => {
+            loaded = ExactGraph::load(source, ExactLimits::default()).map_err(Failure::Load)?;
+            &loaded
+        }
+    };
     let meter = WorkMeter::new(graph.limits, request.work.min(graph.limits.eval_work));
-    let output = lookup(&graph, &request.outputs[0], None, &meter)
+    let output = lookup(graph, &request.outputs[0], None, &meter)
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
-    let mut snapshot = ExactRuntime::new(&graph, request.status);
+    let mut snapshot = ExactRuntime::new(graph, request.status);
     let mut seen = HashSet::new();
     for (name, amount) in request.inputs {
-        let node = lookup(&graph, &name, Some(output), &meter)
+        let node = lookup(graph, &name, Some(output), &meter)
             .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         if !seen.insert(node) {
             return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
@@ -432,7 +493,7 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
         let name = fact["node"]
             .as_str()
             .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-        let node = lookup(&graph, name, Some(output), &meter)
+        let node = lookup(graph, name, Some(output), &meter)
             .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         let op = &graph
             .data
