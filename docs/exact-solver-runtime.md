@@ -275,11 +275,13 @@ Joint returns in a state whose form declares an ownership rule (MS, VA): a
 state-dependent output along an owned axis raises `planning_needs_owner`, as
 the rule says. A federal-only output goes on the exact path, and the form's
 Require invariants decide every candidate and the replay. VA's hold, so it
-solves. MS's joint AGI facts are fixed while income moves, so they stop
-adding up at the first candidate away from the starting income; the solve
+solves. MS's two joint AGI facts are held fixed while income moves; if the
+solve reaches a candidate income at which they no longer satisfy
+Mississippi's consistency rule, that return would be refused, so the solve
 raises `UnsupportedInputError` `invariant_failed`
-(`ms_agi_fact_consistency`), saying why and to solve federal-only outputs
-with `state=None`. Wrong facts at the starting income are reported before the
+(`ms_agi_fact_consistency`) and returns no income, saying to solve
+federal-only outputs with `state=None`. A nearby income that still satisfies
+the rule can be returned. Wrong facts at the starting income are reported before the
 ownership refusal. Any dollar field can be the axis, a count
 cannot (`invalid_axis`). State-only dollar inputs (`dependent_exemptions`,
 `state_adjustment`) are overlaid on the state fact the form binds them to;

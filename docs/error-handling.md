@@ -285,8 +285,8 @@ does not report; the message lists the accepted fields), `unknown_input` for a
 `for_input` that is no field of the return and no graph input line,
 `discrete_axis` for a yes/no or count input, and `invalid_axis` for a
 prepared itemized amount. A state output of a jurisdiction with no income tax
-is the constant zero: a target of zero is met at the starting input, any
-other raises `no_bracket`.
+is the constant zero: a target within tolerance of zero is met at the
+starting input, any other raises `no_bracket`.
 
 Each says only what the probes showed. `bracket_exhausted` is evidence about
 one interval, not a claim that its endpoints are the nearest reachable values;

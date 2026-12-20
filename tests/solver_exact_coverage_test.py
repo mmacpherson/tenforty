@@ -258,12 +258,12 @@ def test_va_joint_federal_only_solve_is_exact(year):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_ms_joint_federal_only_solve_is_refused_with_its_reason(year):
-    """Option D: MS joint AGI facts are fixed while income moves, so they stop adding up.
+    """Option D: the solve reaches an income the fixed MS AGI facts do not fit.
 
-    The facts split the joint AGI at the starting wages. A different wage gives
-    a different AGI, which the fixed split no longer sums to, so public
-    evaluation would refuse every other candidate: the solve says so instead of
-    returning one.
+    The facts split the joint AGI at the starting wages. A candidate far enough
+    away gives an AGI the fixed split no longer satisfies Mississippi's
+    consistency rule for, so public evaluation would refuse it: the solve says
+    so, and what to do, instead of returning one.
     """
     kw = {
         "year": year,
@@ -284,8 +284,10 @@ def test_ms_joint_federal_only_solve_is_refused_with_its_reason(year):
     assert refused.value.code == "invariant_failed"
     assert refused.value.identifier == "ms_agi_fact_consistency"
     message = str(refused.value)
-    assert "held fixed" in message
+    assert "holds fixed" in message
     assert "state=None" in message
+    assert "inconsistent" not in message
+    assert "Supply both" not in message
 
 
 def test_se_solution_crosses_the_zero_boundary():

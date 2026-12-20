@@ -408,9 +408,10 @@ def test_no_tax_state_effective_rate_is_refused_as_a_ratio():
 
 
 def test_no_tax_state_total_is_a_typed_explained_outcome():
-    """TX total state tax is zero at every income: zero is met, anything else is not."""
+    """TX state tax is zero at every income: a target within tolerance of zero is met."""
     kw = {"year": 2025, "state": "TX", "w2_income": 50_000.0, "eitc_eligible": False}
     assert solve_for_income(0.0, **kw, output="state_total_tax") == 50_000.0
+    assert solve_for_income(1e-7, **kw, output="state_total_tax") == 50_000.0
     with pytest.raises(GraphSolverError) as raised:
         solve_for_income(100.0, **kw, output="state_total_tax")
     assert raised.value.code == "no_bracket"
@@ -429,3 +430,93 @@ def test_va_joint_federal_only_goes_exact(routes):
     target = evaluate_return(backend="graph", **kw, w2_income=400_000).federal_total_tax
     solve_for_income(target, **kw, w2_income=250_000, output="federal_total_tax")
     assert routes == ["exact"]
+
+
+MS_JOINT = {
+    "year": 2025,
+    "state": "MS",
+    "filing_status": "Married/Joint",
+    "eitc_eligible": False,
+    "allow_unvalidated": True,
+}
+
+
+def test_ms_joint_consistent_facts_refusal_leads_with_the_reason_and_action():
+    """Consistent facts: the message says what the solve did, not to fix the facts."""
+    kw = MS_JOINT | {
+        "w2_income": 80_000.0,
+        "state_facts": state_facts.MS(
+            taxpayer_adjusted_gross_income=50_000, spouse_adjusted_gross_income=30_000
+        ),
+    }
+    evaluate_return(backend="graph", **kw)
+    with pytest.raises(UnsupportedInputError) as refused:
+        solve_for_income(9000.0, **kw, output="federal_total_tax")
+    message = str(refused.value)
+    assert refused.value.code == "invariant_failed"
+    assert refused.value.identifier == "ms_agi_fact_consistency"
+    assert message.startswith("The solve reached")
+    assert "state=None" in message
+    assert "ms_agi_fact_consistency" not in message
+    assert "inconsistent" not in message
+
+
+def test_ms_joint_inconsistent_seed_facts_are_reported_as_such():
+    """Facts already wrong at the starting income: fix the facts comes first."""
+    kw = MS_JOINT | {
+        "w2_income": 50_000.0,
+        "state_facts": state_facts.MS(
+            taxpayer_adjusted_gross_income=1, spouse_adjusted_gross_income=0
+        ),
+    }
+    with pytest.raises(UnsupportedInputError) as refused:
+        solve_for_income(9000.0, **kw, output="federal_total_tax")
+    assert refused.value.code == "invariant_failed"
+    assert "Supply both" in str(refused.value)
+    assert "state=None" not in str(refused.value)
+
+
+def test_ms_joint_nearby_income_that_keeps_the_facts_consistent_solves():
+    """A candidate the fixed facts still fit is returned (Astra's witness)."""
+    kw = MS_JOINT | {
+        "w2_income": 50_000.0,
+        "state_facts": state_facts.MS(
+            taxpayer_adjusted_gross_income=30_000, spouse_adjusted_gross_income=20_000
+        ),
+    }
+    solved = solve_for_income(50_000.25, **kw, output="federal_adjusted_gross_income")
+    public = evaluate_return(backend="graph", **(kw | {"w2_income": solved}))
+    assert _within(public.federal_adjusted_gross_income, 50_000.25)
+
+
+OWNER_FACTS = {
+    "MS": state_facts.MS(
+        taxpayer_adjusted_gross_income=50_000, spouse_adjusted_gross_income=30_000
+    ),
+    "VA": state_facts.VA(spouse_virginia_adjusted_gross_income=0),
+}
+
+
+@pytest.mark.parametrize(
+    ("state", "operation", "phrase"),
+    [
+        ("MS", "solve", "state=None"),
+        ("MS", "derivative", "Federal-only derivatives are supported"),
+        ("VA", "solve", "Explicit federal-only outputs are supported"),
+        ("VA", "derivative", "Explicit federal-only outputs are supported"),
+    ],
+)
+def test_ownership_refusal_says_what_federal_only_does(state, operation, phrase):
+    """The ownership text is accurate for each state and operation."""
+    kw = MS_JOINT | {
+        "state": state,
+        "w2_income": 80_000.0,
+        "state_facts": OWNER_FACTS[state],
+    }
+    with pytest.raises(UnsupportedInputError) as refused:
+        if operation == "solve":
+            solve_for_income(9000.0, **kw, output="total_tax")
+        else:
+            tenforty.marginal_rate(**kw, output="total_tax")
+    assert refused.value.code == "planning_needs_owner"
+    assert phrase in str(refused.value)

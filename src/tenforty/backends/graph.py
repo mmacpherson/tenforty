@@ -992,22 +992,16 @@ def _held_fact_refusal(
 ) -> UnsupportedInputError:
     """Explain a declared consistency rule that fails at a solve candidate.
 
-    The return passed the rule at its own values, so it is the candidate that
-    breaks it: the state facts are held fixed while the input moves.
+    The return passed the rule at its own values (checked before the solve,
+    with the rule's own message), so it is a candidate that breaks it: the
+    state facts are held fixed while the input moves.
     """
-    form = _form_for(tax_input.state, tax_input.year.value) or {}
-    rule = next(
-        (rule for rule in form.get("invariants", ()) if rule["id"] == error.identifier),
-        None,
-    )
-    reason = f"{rule['message']} " if rule else ""
+    state = tax_input.state.value
     return UnsupportedInputError(
-        f"{reason}A solve keeps this return's state facts held fixed while {var} "
-        f"moves, and at another value of {var} they no longer satisfy "
-        f"{error.identifier}, so public evaluation would refuse it. No income "
-        "is returned. To solve a federal-only output, solve the return without "
-        "its state (state=None); a state output on this return needs facts "
-        "that follow the income, which the solve cannot supply.",
+        f"The solve reached a value of {var} at which the {state} state facts "
+        f"you supplied, which it holds fixed, no longer satisfy {state}'s "
+        "consistency rule for them, so that return would be refused. No income "
+        "is returned. To solve a federal-only output, pass state=None.",
         code="invariant_failed",
         identifier=error.identifier,
         details={"input": var},

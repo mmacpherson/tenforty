@@ -38,9 +38,10 @@
   slightly more, while the exact values are within it.
 - MS and VA Married/Joint: a state-dependent output still raises
   `planning_needs_owner`. A federal-only output now solves exactly where the
-  form's consistency rules allow it: VA solves; MS raises
-  `UnsupportedInputError` `invariant_failed`, because its joint AGI facts are
-  fixed while income moves and stop adding up (before, both used the float
+  form's consistency rules allow it: VA solves; MS's joint AGI facts are held
+  fixed, and when the solve reaches an income at which they no longer
+  satisfy Mississippi's consistency rule it raises `UnsupportedInputError`
+  `invariant_failed` and returns no income (before, both used the float
   solver, and MS could return an income `evaluate_return` refuses).
 - The search never goes below zero, as before. A line alias or raw graph
   node as `for_input`, and a state outside graph scope with no manifest

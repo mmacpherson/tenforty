@@ -2878,9 +2878,11 @@ def solve_for_income(
     On a Married/Joint return in a state whose form declares a joint
     ownership rule (MS, VA), a state-dependent output raises
     ``planning_needs_owner``; a federal-only output solves exactly, and the
-    form's consistency rules decide each candidate: VA solves, while MS's
-    joint AGI facts, held fixed, stop adding up once income moves, so it
-    raises ``UnsupportedInputError`` with code ``invariant_failed``.
+    form's consistency rules decide each candidate: VA solves; MS's joint AGI
+    facts are held fixed, and if the solve reaches an income at which they no
+    longer satisfy Mississippi's consistency rule, it raises
+    ``UnsupportedInputError`` with code ``invariant_failed`` (pass
+    ``state=None`` to solve a federal-only output).
 
     A line alias or raw graph node as ``for_input``, and a state with no
     manifest declaration (``allow_unvalidated``), use the float solver, whose
