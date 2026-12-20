@@ -296,3 +296,44 @@ def test_native_refusals_never_read_solver_failed():
             for_input="dependent_exemptions",
         )
     assert "Solver failed" not in str(refused.value)
+
+
+@pytest.mark.parametrize("state", [None, "CA"])
+def test_an_altered_graph_is_refused_after_the_shipped_one_is_cached(
+    monkeypatch, state
+):
+    """The per-process graph cache is keyed by the exact shipped bytes.
+
+    A solve first loads (and caches) the shipped graph. The same native
+    request with altered graph text must not reuse it: a state row is refused
+    by the manifest check, and a federal row whose graph claims another form
+    is refused when that altered graph is loaded on its own.
+    """
+    from tenforty import _exact_federal_qa as qa
+
+    captured = {}
+    original = qa._native
+
+    def capture():
+        native = original()
+
+        def call(graph, request):
+            captured["graph"], captured["request"] = graph, request
+            return native(graph, request)
+
+        return call
+
+    monkeypatch.setattr(qa, "_native", capture)
+    kw = {"year": 2025, "state": state, "filing_status": "Single"}
+    kw |= {"eitc_eligible": False, "w2_income": 60_000.0}
+    target = evaluate_return(backend="graph", **kw).total_tax
+    assert solve_for_income(target, **kw) == 60_000.0
+
+    native = original()
+    shipped, request = captured["graph"], captured["request"]
+    assert native(shipped, request)
+    altered = shipped.replace('"form_id":"resolved"', '"form_id":"altered"', 1)
+    assert altered != shipped
+    with pytest.raises(GraphInputError) as refused:
+        native(altered, request)
+    assert refused.value.code == "invalid_config"

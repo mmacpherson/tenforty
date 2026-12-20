@@ -276,7 +276,7 @@ fn shipped_graph(source: &str, year: u16) -> Result<Option<&'static ExactGraph>,
 
 /// The manifest that ships with this exact graph, after checking the graph is
 /// the shipped one. Parsed once per process.
-fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
+fn verified_manifest(source: &str, year: u16) -> Result<&'static serde_json::Value, Failure> {
     const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
     let Some((slot, expected_graph, manifest)) = shipped(year) else {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
@@ -290,7 +290,7 @@ fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failu
             .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
         let _ = cell.set(declared);
     }
-    Ok(cell.get().cloned().expect("set above"))
+    Ok(cell.get().expect("set above"))
 }
 
 /// The tax lines of a jurisdiction that the verified manifest positively
