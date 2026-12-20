@@ -1,4 +1,8 @@
-"""Private scalar transport for federal and Mississippi exact graph QA."""
+"""Private transport to the exact natural solver.
+
+`run` is the QA adapter over raw solve_for_income arguments; `solve_row` is the
+exact public solve's engine over a validated return.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +10,7 @@ import inspect
 import json
 import math
 import struct
+from fractions import Fraction
 
 from pydantic import ConfigDict, TypeAdapter
 
@@ -44,6 +49,8 @@ _FIXED = frozenset(
     {"standard_or_itemized", "filer_65_or_older", "spouse_65_or_older", "qbi_is_sstb"}
 )
 _AMOUNTS = frozenset(NATURAL_TO_NODES) - _DERIVED - _FIXED
+EXACT_AXES = _AMOUNTS
+"""Natural amounts the exact solve can vary."""
 _OUTPUTS = {value: key for key, value in FEDERAL_OUTPUT_NODES.items()}
 
 
@@ -86,6 +93,159 @@ def _copy_fields(values: dict) -> dict:
         else:
             _bound_scalar(value)
     return copy
+
+
+def _row(model: TaxReturnInput, supplied: set[str]) -> tuple[str, dict, dict]:
+    """Authenticate the graph and describe a validated row's fixed context.
+
+    Returns the graph text, the request fields that do not depend on the
+    question asked, and the outputs the row can name by public field.
+    """
+    year = model.year.value
+    graph, manifest = verify_graph_artifact(_forms_dir(), year)
+    # No federal form obligations can be skipped if one is added later.
+    if any(form["form"].startswith("us_") for form in manifest["forms"]):
+        raise ValueError("Private federal declaration preflight is unavailable")
+    state = None
+    require = []
+    available_outputs = {field: (node,) for field, node in _OUTPUTS.items()}
+    available_outputs["total_tax"] = (_OUTPUTS["federal_total_tax"],)
+    form = next(
+        (
+            item
+            for item in manifest["forms"]
+            if model.state != OTSState.NONE
+            and item["jurisdiction"] == model.state.value
+        ),
+        None,
+    )
+    if form is not None:
+        _validate_declared_bound_facts(model, form)
+        require = [rule["id"] for rule in form["invariants"]]
+        concepts = concept_fields(year)
+        status = model.filing_status.value
+        # A bound fact whose natural has no federal route (a count, or a
+        # state-only amount) carries the row's value; the rest are copied
+        # from the prepared federal values in Rust.
+        unrouted = sorted(
+            {
+                concepts[fact["concept"]][0]
+                for fact in form["facts"]
+                if fact["kind"] == "bound"
+                and any(policy["status"] == status for policy in fact["policies"])
+                and concepts[fact["concept"]][0] not in NATURAL_TO_NODES
+            }
+        )
+        state = {
+            "jurisdiction": model.state.value,
+            "supplied": sorted(supplied),
+            "facts": [
+                [fact["node"], _bits(float(model._state_facts[fact["field"]]))]
+                for fact in form["facts"]
+                if fact["kind"] == "state"
+                and model._state_facts.get(fact["field"]) is not None
+            ],
+            "naturals": [
+                [field, _bits(float(getattr(model, field) or 0))] for field in unrouted
+            ],
+        }
+        for output in form["outputs"]:
+            available_outputs[output["field"]] = (output["node"],)
+    formless = None
+    if form is None and model.state != OTSState.NONE:
+        # A jurisdiction with no manifest form (no income tax) still has its
+        # public output lines. Rust authenticates the jurisdiction against the
+        # verified manifest and admits only its own input-free nodes.
+        formless = model.state.value
+        form_name = STATE_FORM_NAMES[model.state]
+        for field, line in state_output_lines(model.state, year).items():
+            available_outputs[field] = (_state_output_node(form_name, line),)
+    if "state_total_tax" in available_outputs:
+        available_outputs["total_tax"] += available_outputs["state_total_tax"]
+
+    return (
+        graph,
+        {
+            "year": year,
+            "status": FILING_STATUS_MAP[model.filing_status],
+            "require": require,
+            "state": state,
+            "formless": formless,
+            "routes": {
+                name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES
+            },
+        },
+        available_outputs,
+    )
+
+
+def _details(model: TaxReturnInput) -> dict:
+    itemized = model.federal_itemized
+    return {
+        "itemized": (
+            {"regular": _bits(itemized.regular_tax), "amt": _bits(itemized.amt)}
+            if itemized is not None
+            else None
+        ),
+        "dependents": model.num_dependents,
+        "ctc_dependents": model.num_ctc_dependents,
+        "eic_children": model.num_eitc_children,
+        "eic_eligible": model.eitc_eligible,
+        "deduction_choice": int(DEDUCTION_CHOICE_ENCODING[model.standard_or_itemized]),
+        "filer_65": model.filer_65_or_older,
+        "spouse_65": model.spouse_65_or_older,
+        "sstb": model.qbi_is_sstb,
+    }
+
+
+def _raw(model: TaxReturnInput, names, original_ordinary: float) -> list:
+    return [
+        [
+            name,
+            _bits(
+                original_ordinary
+                if name == "ordinary_dividends"
+                else getattr(model, name)
+            ),
+        ]
+        for name in sorted(names)
+    ]
+
+
+def solve_row(
+    model: TaxReturnInput,
+    *,
+    original_ordinary: float,
+    outputs: tuple[str, ...],
+    axis: str,
+    target: float,
+    tolerance: Fraction,
+    seed: float,
+    domain: tuple[float, float],
+) -> dict:
+    """Solve one validated return exactly, searching outward from ``seed``.
+
+    State facts are already attached to the model. Every amount the model
+    holds as set is sent as supplied, as public evaluation of the same model
+    reads it.
+    """
+    supplied = set(model.model_fields_set)
+    graph, base, _ = _row(model, supplied)
+    request = base | {
+        "raw": _raw(model, supplied & _AMOUNTS, original_ordinary),
+        "details": _details(model),
+        "outputs": list(outputs),
+        "bounds": [_bits(bound)["bits"] for bound in domain],
+        "seed": _bits(seed)["bits"],
+        "axis": axis,
+        "target": _bits(target),
+        "tolerance": {
+            "n": str(tolerance.numerator),
+            "d": str(tolerance.denominator),
+        },
+        "work": 1 << 40,
+    }
+    return json.loads(_native()(graph, json.dumps(request, allow_nan=False)))
 
 
 def run(
@@ -149,70 +309,10 @@ def run(
         )
     ):
         raise ValueError("Private natural solve accepts only federal inputs")
-    year = model.year.value
-    graph, manifest = verify_graph_artifact(_forms_dir(), year)
-    # No federal form obligations can be skipped if one is added later.
-    if any(form["form"].startswith("us_") for form in manifest["forms"]):
-        raise ValueError("Private federal declaration preflight is unavailable")
-    state = None
-    require = []
-    available_outputs = {field: (node,) for field, node in _OUTPUTS.items()}
-    available_outputs["total_tax"] = (_OUTPUTS["federal_total_tax"],)
     if model.state != OTSState.NONE:
         _graph_facts(model, options["state_facts"], options["allow_unvalidated"])
         _require_supported_inputs_before_invariants((model,))
-    form = next(
-        (
-            item
-            for item in manifest["forms"]
-            if model.state != OTSState.NONE
-            and item["jurisdiction"] == model.state.value
-        ),
-        None,
-    )
-    if form is not None:
-        _validate_declared_bound_facts(model, form)
-        require = [rule["id"] for rule in form["invariants"]]
-        concepts = concept_fields(year)
-        status = model.filing_status.value
-        # A bound fact whose natural has no federal route (a count, or a
-        # state-only amount) carries the row's value; the rest are copied
-        # from the prepared federal values in Rust.
-        unrouted = sorted(
-            {
-                concepts[fact["concept"]][0]
-                for fact in form["facts"]
-                if fact["kind"] == "bound"
-                and any(policy["status"] == status for policy in fact["policies"])
-                and concepts[fact["concept"]][0] not in NATURAL_TO_NODES
-            }
-        )
-        state = {
-            "jurisdiction": model.state.value,
-            "supplied": sorted(supplied),
-            "facts": [
-                [fact["node"], _bits(float(model._state_facts[fact["field"]]))]
-                for fact in form["facts"]
-                if fact["kind"] == "state"
-                and model._state_facts.get(fact["field"]) is not None
-            ],
-            "naturals": [
-                [field, _bits(float(getattr(model, field) or 0))] for field in unrouted
-            ],
-        }
-        for output in form["outputs"]:
-            available_outputs[output["field"]] = (output["node"],)
-    formless = None
-    if form is None and model.state != OTSState.NONE:
-        # A jurisdiction with no manifest form (no income tax) still has its
-        # public output lines. Rust authenticates the jurisdiction against the
-        # verified manifest and admits only its own input-free nodes.
-        formless = model.state.value
-        form_name = STATE_FORM_NAMES[model.state]
-        for field, line in state_output_lines(model.state, year).items():
-            available_outputs[field] = (_state_output_node(form_name, line),)
-    if "state_total_tax" in available_outputs:
-        available_outputs["total_tax"] += available_outputs["state_total_tax"]
+    graph, base, available_outputs = _row(model, supplied)
 
     outputs = qa_outputs
     if outputs is None:
@@ -242,46 +342,15 @@ def run(
     if not isinstance(axis, str) or len(axis) > 64:
         raise ValueError("Unsupported private federal solve axis")
     source_names = _AMOUNTS if qa_model is not None else supplied & _AMOUNTS
-    raw = [
-        [
-            name,
-            _bits(
-                original_ordinary
-                if name == "ordinary_dividends"
-                else getattr(model, name)
-            ),
-        ]
-        for name in sorted(source_names)
-    ]
-    itemized = model.federal_itemized
-    details = {
-        "itemized": (
-            {"regular": _bits(itemized.regular_tax), "amt": _bits(itemized.amt)}
-            if itemized is not None
-            else None
-        ),
-        "dependents": model.num_dependents,
-        "ctc_dependents": model.num_ctc_dependents,
-        "eic_children": model.num_eitc_children,
-        "eic_eligible": model.eitc_eligible,
-        "deduction_choice": int(DEDUCTION_CHOICE_ENCODING[model.standard_or_itemized]),
-        "filer_65": model.filer_65_or_older,
-        "spouse_65": model.spouse_65_or_older,
-        "sstb": model.qbi_is_sstb,
-    }
+    raw = _raw(model, source_names, original_ordinary)
+    details = _details(model)
     _bound_scalar(options["target_tax"])
     _bound_scalar(qa_tolerance)
     target = _bits(_FLOAT.validate_python(options["target_tax"]))
     tolerance = _bits(_FLOAT.validate_python(qa_tolerance))
-    request = {
-        "year": year,
-        "status": FILING_STATUS_MAP[model.filing_status],
+    request = base | {
         "raw": raw,
         "details": details,
-        "require": require,
-        "state": state,
-        "formless": formless,
-        "routes": {name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES},
         "outputs": outputs,
         "bounds": bounds,
         "axis": axis,

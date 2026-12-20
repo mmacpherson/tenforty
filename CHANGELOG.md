@@ -1,5 +1,28 @@
 ## [Unreleased]
 
+### Changed (exact `solve_for_income`)
+
+- `solve_for_income` and `GraphBackend.solve` solve exactly on a natural
+  amount axis (tenforty-s48h.79): they search outward from the input's value
+  for two inputs whose exact outputs straddle the target, bisect between
+  them, and return an input whose exact output is within the new
+  `tenforty.SOLVE_TOLERANCE` (an exact `Fraction`) of the target, compared
+  inclusively; the old float solver compared strictly. Every answer is
+  replayed through public evaluation first. Targets on a stepped output (the
+  Tax Table, whole-dollar state rounding) that used to fail now solve onto
+  their step, and 2024 Oregon Married/Joint `total_tax` round-trips.
+- Failures carry new `GraphSolverError` codes: `no_bracket`,
+  `bracket_exhausted` (with both endpoint inputs and their exact residuals in
+  `details`, e.g. $545 between the $543 and $548 rows of the 2024 Tax
+  Table), `iteration_limit`, and `replay_mismatch` at stage `"replay"`.
+  `no_progress` now comes only from the float solver.
+- Solving for self-employment income alongside wages re-derives the Schedule
+  SE wage carrier on every candidate, so it no longer reports a point that is
+  not a root (tenforty-gxk).
+- The search never goes below zero, as before. A line alias or raw graph
+  node as `for_input`, a state outside graph scope with no manifest
+  declaration, and an MS or VA Married/Joint return keep the float solver.
+
 ### Changed (graph evaluation is exact)
 
 - `evaluate_return(backend="graph")`, `evaluate_returns(backend="graph")`,
@@ -32,9 +55,8 @@
 - The browser runtime keeps its two engines in step after `solve`, reports
   exact failures with structured `code`, `category`, `stage` and `node`, and
   adds `Runtime.evalDerived`.
-- `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
-  engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
-  marginal rate can describe the neighbouring row.
+- `marginal_rate(s)` and gradients still run on the float engine; at a
+  cents-cancelling edge a marginal rate can describe the neighbouring row.
 - The browser's WASM module grows from 547 KB to 833 KB.
 
 ### Changed (OTS separate returns in CA, AZ and NY; federal separate filers)

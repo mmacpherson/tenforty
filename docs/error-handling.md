@@ -256,18 +256,40 @@ The error message is accessible via `str(e)` (inherited from `Exception`).
 Raised by `solve_for_income` and `GraphBackend.solve` when the graph solver
 does not reach the target, and by the raw `Runtime.solve`, `solve_multi` and
 `solve_multi_output`. It is a `ValueError`, one of the `GraphRuntimeError`
-classes in `tenforty.errors`, and carries `code` and `stage` (`"solve"`):
+classes in `tenforty.errors`, and carries `code` and `stage`.
+
+The exact solve (`solve_for_income` and `GraphBackend.solve` on a natural
+amount axis; see [the exact solver doc](exact-solver-runtime.md#exact-public-solve)),
+at stage `"solve"`:
+
+- `no_bracket`: the outward probes from the input's value found no input on
+  the other side of the target, within the search domain (in `details`).
+- `bracket_exhausted`: two adjacent float inputs straddle the target and
+  neither is within `tenforty.SOLVE_TOLERANCE` of it. `details["endpoints"]`
+  carries each one's `bits` (the float, as 16 hex digits), exact `coordinate`
+  and exact `residual` (output minus target), as `{"n", "d"}` integer text.
+  A target between two Tax Table rows ends this way.
+- `iteration_limit`: the solver used its trial budget.
+
+and at stage `"replay"`, `replay_mismatch`: the public evaluation of the
+solved return did not reproduce the exact output the solver accepted.
+
+Each says only what the probes showed. `bracket_exhausted` is evidence about
+one interval, not a claim that its endpoints are the nearest reachable values;
+`no_bracket` does not show the target is unattainable (an output that touches
+the target from one side, on a plateau no probe lands on, ends this way too).
+
+The float solver (raw `Runtime` solves, and `solve_for_income` on a line alias
+or raw node axis, an undeclared state, or an MS or VA Married/Joint return),
+at stage `"solve"`:
 
 - `iteration_limit`: the solver used its iteration budget.
 - `no_progress`: it stopped without reaching the target: it returned to an
   input it had tried, met a zero planning slope, or narrowed its search
   interval to adjacent floats.
 
-Neither code says the target is unattainable. The current solver does not
-establish that a target lies between two steps; it only reports that its search
-stopped. Stepped outputs, such as total tax inside the federal Tax Table or
-after whole-dollar state rounding, can fail this way; making the solve exact
-is tracked as `tenforty-s48h.79`.
+Neither float code says the target is unattainable; the float solver only
+reports that its search stopped.
 
 A failure to evaluate the return while solving raises its own class instead
 (`GraphDomainError`, `GraphInputError` or `GraphResourceError`). Its `stage`

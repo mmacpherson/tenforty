@@ -82,18 +82,20 @@ SINGLE_2024 = {"year": 2024, "filing_status": "Single", "eitc_eligible": False}
 
 
 # Moving brackets: the solution lies far from the starting value, above or
-# below it, on each axis the natural preparation owns.
+# below it, on each axis the natural preparation owns. Dividend rows carry
+# $120,000 of wages, so qualified dividends are past the 0% band and the
+# total rises with them (see the touching-plateau test for the 0% band).
 AXES = [
     pytest.param("w2_income", {}, id="wages"),
     pytest.param("self_employment_income", {"w2_income": 30_000.0}, id="se"),
     pytest.param(
         "qualified_dividends",
-        {"w2_income": 30_000.0, "ordinary_dividends": 2_000.0},
+        {"w2_income": 120_000.0, "ordinary_dividends": 2_000.0},
         id="qualified",
     ),
     pytest.param(
         "ordinary_dividends",
-        {"w2_income": 30_000.0, "qualified_dividends": 1_000.0},
+        {"w2_income": 120_000.0, "qualified_dividends": 1_000.0},
         id="ordinary",
     ),
 ]
@@ -294,6 +296,46 @@ def test_qualified_solution_crosses_the_dividend_lift():
         for_input="qualified_dividends",
     )
     _assert_reached(kw | {"qualified_dividends": solved}, target)
+
+
+def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it():
+    """A target met only where the output touches it from one side: no bracket.
+
+    2025 Single, $30,000 of wages and $2,000 of ordinary dividends: taxable
+    income stays inside the 0% qualified-dividend band (Form 1040 Qualified
+    Dividends and Capital Gain Tax Worksheet; $48,350 for Single in 2025,
+    Rev. Proc. 2024-40), so the total is flat for qualified dividends from
+    $2,000 until that band fills, and higher below $2,000, where part of the
+    ordinary dividends is not qualified. The output never falls below the
+    target, so there is no sign change to bracket. From $900,000 the outward
+    probes do not land on the plateau, and the solve says only that its
+    probes found no bracket. From a value on the plateau it is accepted at once.
+    """
+    kw = {
+        "year": 2025,
+        "filing_status": "Single",
+        "eitc_eligible": False,
+        "w2_income": 30_000.0,
+        "ordinary_dividends": 2_000.0,
+    }
+    target = _output(kw | {"qualified_dividends": 22_000.75})
+    with pytest.raises(GraphSolverError) as raised:
+        solve_for_income(
+            target_tax=target,
+            **kw,
+            qualified_dividends=900_000.0,
+            for_input="qualified_dividends",
+        )
+    assert raised.value.code == "no_bracket"
+    assert "unattainable" in str(raised.value)
+    assert "do not show" in str(raised.value)
+    solved = solve_for_income(
+        target_tax=target,
+        **kw,
+        qualified_dividends=10_000.0,
+        for_input="qualified_dividends",
+    )
+    assert solved == 10_000.0
 
 
 def test_attainable_published_step_solves_into_its_row():

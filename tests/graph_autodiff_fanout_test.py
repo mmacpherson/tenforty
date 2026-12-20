@@ -177,8 +177,8 @@ def _solve_for(natural: str, **known) -> float:
 
 # Cases chosen so that `schedule_se_ss_wages` — a computed field derived from
 # both w2_income and self_employment_income — is unaffected by hiding the
-# unknown. Where it IS affected the solver is still wrong, for a reason that
-# has nothing to do with fan-out; see tenforty-gxk and the xfail below.
+# unknown. Where it IS affected, the exact solve re-derives it on every
+# candidate; see test_solve_through_derived_input_rederives_it.
 SOLVE_CASES = [
     ("w2_income", 180_000.0, dict(taxable_interest=5_000.0)),
     ("self_employment_income", 60_000.0, {}),
@@ -250,22 +250,18 @@ def test_solve_recovers_wages_through_the_derived_schedule_se_node():
     )
 
 
-@pytest.mark.xfail(
-    reason="tenforty-gxk: solve freezes computed input fields at construction, "
-    "so hiding the unknown collapses schedule_se_ss_wages and the solver "
-    "converges on a point that is not a root",
-    strict=True,
-)
 @skip_if_graph_unavailable
-def test_solve_through_derived_input_is_wrong():
-    """Solving for SE income alongside wages searches the wrong model.
+def test_solve_through_derived_input_rederives_it():
+    """Solving for SE income alongside wages searches the model the library computes.
 
     `schedule_se_ss_wages` is derived from both wages and self-employment
-    income, and is deliberately zero when there is no SE income. Hiding SE
-    income to solve for it therefore also zeroes the wage-base offset, so
-    Schedule SE charges the full 12.4% OASDI on earnings the filer's wages had
-    already carried past the base. The solver reports success on a value that
-    is not a root of the function the library actually computes.
+    income, and is deliberately zero when there is no SE income. The float
+    solve froze it at construction, so hiding SE income to solve for it zeroed
+    the wage-base offset and Schedule SE charged the full 12.4% OASDI on
+    earnings the filer's wages had already carried past the base: a reported
+    root that was not one (tenforty-gxk, a strict xfail here). The exact solve
+    prepares every candidate from the natural inputs, re-deriving the carrier,
+    so it recovers the SE income the target was observed at (yxun.6 PR4).
     """
     solved = _solve_for(
         "self_employment_income",

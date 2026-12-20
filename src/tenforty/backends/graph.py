@@ -6,16 +6,20 @@ import itertools
 import json
 import logging
 import pathlib
+import struct
 import sys
 from collections.abc import Callable, Iterable
+from fractions import Fraction
 from functools import lru_cache
 
 from .. import state_facts as _facts
+from ..errors import GraphSolverError
 from ..form_manifest import (
     by_jurisdiction,
     concept_fields,
     jurisdiction_form,
     limitation_reasons,
+    manifest_for,
     require_writable_node,
     verify_graph_artifact,
 )
@@ -944,6 +948,86 @@ def _require_validated(year: object, state: object, allow_unvalidated: bool) -> 
     select_backend("graph", year, state, allow_unvalidated=allow_unvalidated)
 
 
+_SOLVE_DOMAIN_UPPER = float(2**50)
+"""The exact solve's default upper search bound, in dollars."""
+
+
+def _joint_ownership_pending(tax_input: TaxReturnInput) -> bool:
+    """Report a joint return in a state whose form declares a joint ownership rule.
+
+    MS and VA today. Their joint solves keep the float solver's behaviour
+    until the owner of a hypothetical income change is decided (yxun.6, an
+    open decision): state-dependent outputs are refused above, and a
+    federal-only output still solves on float slopes.
+    """
+    if tax_input.filing_status.value != "Married/Joint":
+        return False
+    form = _form_for(tax_input.state, tax_input.year.value)
+    return form is not None and any(
+        "Married/Joint" in rule["statuses"] for rule in form["planning"]
+    )
+
+
+def _state_declared(tax_input: TaxReturnInput) -> bool:
+    """Whether the manifest declares the row's state, as a form or as no-tax.
+
+    The exact preparation binds a state's carriers only from its manifest
+    declarations. A state outside graph scope without them (reachable with
+    allow_unvalidated) keeps the float solver.
+    """
+    if not tax_input.state or tax_input.state == OTSState.NONE:
+        return True
+    year = tax_input.year.value
+    if _form_for(tax_input.state, year) is not None:
+        return True
+    prefix = f"{tax_input.state.value.lower()}_"
+    manifest = manifest_for(year) or {}
+    return any(
+        entry["form"].startswith(prefix) and entry.get("no_individual_income_tax")
+        for entry in manifest.get("inventory", ())
+    )
+
+
+def _validated_copy(
+    tax_input: TaxReturnInput, var: str
+) -> Callable[[float], TaxReturnInput]:
+    """Rebuild a model with one amount changed, validated, keeping its facts."""
+
+    def rebuild(value: float) -> TaxReturnInput:
+        fields = {name: getattr(tax_input, name) for name in tax_input.model_fields_set}
+        replay = TaxReturnInput.model_validate(fields | {var: value})
+        replay.__pydantic_private__ = dict(tax_input.__pydantic_private__ or {})
+        return replay
+
+    return rebuild
+
+
+def _solver_error_for(
+    error: GraphSolverError, var: str, seed: float, domain: tuple[float, float]
+) -> GraphSolverError:
+    """Restate a native solver failure in terms of the public input."""
+    if error.code == "no_bracket":
+        message = (
+            f"No probe of {var} outward from {seed!r}, within [{domain[0]!r}, "
+            f"{domain[1]!r}], gave an output on the other side of the target. "
+            "The probes are local evidence; they do not show the target is "
+            "unattainable."
+        )
+        details = {"input": var, "seed": seed, "domain": list(domain)}
+    elif error.code == "bracket_exhausted":
+        message = (
+            f"Two adjacent values of {var} straddle the target and neither is "
+            "within tolerance of it. This is evidence about that local interval "
+            "only; the endpoints are in details."
+        )
+        details = dict(error.details) | {"input": var}
+    else:
+        return error
+    return GraphSolverError(
+        message, code=error.code, stage=error.stage, details=details
+    )
+
+
 class GraphBackend:
     """Backend using tax computation graph with autodiff and solver support.
 
@@ -1474,27 +1558,33 @@ class GraphBackend:
         var: str,
         *,
         allow_unvalidated: bool = False,
+        rebuild: Callable[[float], TaxReturnInput] | None = None,
+        original_ordinary: float | None = None,
     ) -> float | None:
-        """Solve for input value that produces target output.
+        """Solve for an input value whose output is within tolerance of the target.
 
-        Uses Newton's method with autodiff gradients. The solver:
-        - Constrains solutions to be non-negative (income inputs can't be negative)
-        - Uses a minimum initial guess of $50k to avoid zero-gradient regions
-        - Raises GraphSolverError if it does not reach the target (code
-          ``iteration_limit`` or ``no_progress``); an evaluation failure met
-          while solving raises its own graph error class
-        - Returns None only when the graph backend is unavailable
+        On a natural amount axis the search is exact: it probes outward from
+        the input's current value (within [0, max(2**50, value)]) for two
+        inputs whose exact outputs straddle the target, bisects between them,
+        and accepts an input whose exact output is within SOLVE_TOLERANCE of
+        the target's shortest round-trip decimal, inclusively. The accepted
+        input is replayed through public evaluation before it is returned.
 
-        Limitations:
-        - For underdetermined problems (multiple inputs affect the output),
-          returns *a* solution, not necessarily *the* solution
-        - May not converge for targets outside the achievable range
+        Raises GraphSolverError with code ``no_bracket`` when the probes found
+        no sign change, ``bracket_exhausted`` when two adjacent float inputs
+        straddle the target and neither is within tolerance (details carry
+        both endpoints; this is evidence about that local interval only),
+        ``iteration_limit``, or ``replay_mismatch``. Returns None only when
+        the graph backend is unavailable.
+
+        ``rebuild`` makes the public return for a candidate value (default: a
+        validated copy of ``tax_input``); ``original_ordinary`` is the ordinary
+        dividends before any lift to qualified dividends (default: the model's).
         """
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
@@ -1502,6 +1592,84 @@ class GraphBackend:
         _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
+        from .._exact_federal_qa import EXACT_AXES
+
+        if (
+            var not in EXACT_AXES
+            or _joint_ownership_pending(tax_input)
+            or not _state_declared(tax_input)
+        ):
+            return self._float_solve(tax_input, output_nodes, target, var, input_nodes)
+        require_supported_inputs([tax_input])
+        if rebuild is None:
+            rebuild = _validated_copy(tax_input, var)
+        if original_ordinary is None:
+            original_ordinary = tax_input.ordinary_dividends
+        return self._exact_solve(
+            tax_input, output_nodes, float(target), var, rebuild, original_ordinary
+        )
+
+    def _exact_solve(
+        self,
+        tax_input: TaxReturnInput,
+        output_nodes: list[str],
+        target: float,
+        var: str,
+        rebuild: Callable[[float], TaxReturnInput],
+        original_ordinary: float,
+    ) -> float:
+        from .._exact_federal_qa import solve_row
+        from ..solve_tolerance import SOLVE_TOLERANCE
+
+        seed = float(getattr(tax_input, var))
+        domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
+        try:
+            reply = solve_row(
+                tax_input,
+                original_ordinary=original_ordinary,
+                outputs=tuple(output_nodes),
+                axis=var,
+                target=target,
+                tolerance=SOLVE_TOLERANCE,
+                seed=seed,
+                domain=domain,
+            )
+        except GraphSolverError as error:
+            raise _solver_error_for(error, var, seed, domain) from None
+        result = reply["result"]
+        solution = struct.unpack(">d", bytes.fromhex(result["bits"]))[0]
+        residual = Fraction(int(result["residual"]["n"]), int(result["residual"]["d"]))
+        exact_output = Fraction(repr(target)) + residual
+        public = self._replayed_output(rebuild(solution), output_nodes)
+        if abs(residual) > SOLVE_TOLERANCE or public != float(exact_output):
+            raise GraphSolverError(
+                f"The public evaluation of the solved {var} does not reproduce the "
+                "exact solve's output.",
+                code="replay_mismatch",
+                stage="replay",
+                details={"input": var},
+            )
+        return solution
+
+    def _replayed_output(
+        self, replay_input: TaxReturnInput, output_nodes: list[str]
+    ) -> float:
+        """Evaluate a solved return publicly and read its output, rounded once."""
+        self.evaluate(replay_input, allow_unvalidated=True)
+        evaluator, _ = self._create_evaluator(replay_input)
+        spec = {"linear": [[node, 1] for node in output_nodes]}
+        return evaluator.eval_derived(json.dumps([spec]))[0]
+
+    def _float_solve(
+        self,
+        tax_input: TaxReturnInput,
+        output_nodes: list[str],
+        target: float,
+        var: str,
+        input_nodes: list[str],
+    ) -> float:
+        """Newton's method on float slopes, for axes the exact solve does not take."""
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         natural_values = _natural_values(tax_input)
         current_val = natural_values.get(var, 0)
 

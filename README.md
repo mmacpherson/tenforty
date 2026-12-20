@@ -751,9 +751,15 @@ outside graph scope:
 
 - `marginal_rates(...)` gives the planning sensitivity of an output to every
   continuous input at once; `marginal_rate(..., wrt=...)` does one input.
-- `solve_for_income(target_tax, ..., for_input="w2_income")` finds the value of
-  one input that produces a target output. When it cannot, it raises
-  `GraphSolverError` (see [docs/error-handling.md](docs/error-handling.md)).
+  Marginal rates are float slopes: they are not computed on the exact engine.
+- `solve_for_income(target_tax, ..., for_input="w2_income")` finds a value of
+  one input whose output is within `tenforty.SOLVE_TOLERANCE` of the target,
+  on the exact engine, searching outward from the input's value. On a stepped
+  output (Tax Table rows, whole-dollar state rounding) any input on the
+  target's step can come back. When it cannot reach the target, it raises
+  `GraphSolverError` (see [docs/error-handling.md](docs/error-handling.md)),
+  for example with the two adjacent inputs that straddle a target between two
+  Tax Table rows.
 
 ### Marginal Rates for Every Input
 

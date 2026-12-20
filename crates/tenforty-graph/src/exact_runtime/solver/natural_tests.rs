@@ -1531,3 +1531,63 @@ fn natural_direction_composes_authenticated_ms_dividend_presence() {
     .ok()
     .unwrap();
 }
+
+/// Discovery on the synthetic joint row, whose output 5 is the SE amount itself.
+fn discover(seed: f64, lower: f64, upper: f64, target: (&str, &str)) -> Outcome {
+    let graph = graph();
+    let inputs = [(0, amount("10"))];
+    solve_natural(
+        NaturalRow {
+            graph: &graph,
+            status: FilingStatus::MarriedJoint,
+            inputs: &inputs,
+            bindings: bindings(),
+            require: &[],
+            federal: None,
+            state: None,
+        },
+        &[5],
+        1,
+        Config {
+            seed,
+            target: Amount::Ratio(RatioText {
+                n: target.0.into(),
+                d: target.1.into(),
+            }),
+            mode: Mode::Discover,
+            max_trials: 2400,
+            ..config(lower, upper, "0", u64::MAX)
+        },
+    )
+}
+
+#[test]
+fn discovery_probes_outward_then_bisects_the_first_sign_change() {
+    // Probes 0, 1, 2, 4, ..., 64 bracket 75/2 in [32, 64]; bisection lands on it.
+    let found = discover(0.0, 0.0, 1000.0, ("75", "2"));
+    let trial = found.result.ok().unwrap();
+    assert_eq!(trial.candidate(), 37.5);
+    assert_eq!(found.stats.replays, 1);
+    // Above the target the downward side is probed first: 100, 99, 101, 98, ...
+    let below = discover(100.0, 0.0, 1000.0, ("3", "1"));
+    assert_eq!(below.result.ok().unwrap().candidate(), 3.0);
+}
+
+#[test]
+fn discovery_keeps_a_side_open_while_steps_are_below_float_spacing() {
+    // At 2^60 one ulp is 256: steps 1 to 128 move nothing, which is not the
+    // domain edge.
+    let seed = 2f64.powi(60);
+    let found = discover(seed, 0.0, 2f64.powi(61), ("1152921504606848000", "1"));
+    assert_eq!(found.result.ok().unwrap().candidate(), seed + 1024.0);
+}
+
+#[test]
+fn discovery_reports_no_bracket_after_both_domain_edges() {
+    let outcome = discover(3.0, 0.0, 8.0, ("-1", "1"));
+    let failure = outcome.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(failure.code(), "no_bracket");
+    // 3, then 2 and 4, 1 and 5, 0 (edge) and 7, then 8 (edge).
+    assert_eq!(outcome.stats.trials, 8);
+    assert_eq!(outcome.stats.replays, 0);
+}

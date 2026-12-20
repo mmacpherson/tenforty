@@ -29,6 +29,12 @@ Exact:
 - The whole-dollar amounts the state assumptions disclose (for example the
   Illinois and California net-of-entered readings): they are the engine's
   own reading of the input, rounded half up exactly.
+- `solve_for_income` and `GraphBackend.solve` on a natural amount axis
+  (since yxun.6 PR4; see "Exact public solve" below): each candidate is
+  prepared from the return's natural inputs and evaluated exactly, the
+  residual against the target's shortest round-trip decimal is exact, and an
+  input is accepted when that residual is within `tenforty.SOLVE_TOLERANCE`,
+  inclusively. The accepted input is replayed through public evaluation.
 - Declared Require invariants checked before a return is computed, and the
   browser runtime's state after a `solve`: on success both engines hold the
   solved input, on failure both keep the input as set.
@@ -44,9 +50,12 @@ Not yet exact:
 - Marginal rates and gradients (`marginal_rate`, `marginal_rates`,
   `GraphBackend.gradient(s)`, and the browser's slope plots): they run on the
   float engine.
-- `solve_for_income`, `GraphBackend.solve` and the browser's `solve`, until
-  the exact solve is activated (PR4). The private exact solver described below
-  is not on a public path.
+- The browser's `solve`, and `solve_for_income` / `GraphBackend.solve` when
+  the axis is a line alias or raw graph node, when the state has no manifest
+  declaration (reachable only with `allow_unvalidated`), or on a
+  Married/Joint return in a state whose form declares a joint ownership rule
+  (MS and VA; held for a decision on who owns a hypothetical income change).
+  These keep the float solver.
 - The raw float `tenforty.graphlib.Runtime` and `Graph`, kept for gradients,
   solves and arbitrary graphs.
 - The OTS backend, which is OpenTaxSolver's C code working in C doubles; it is
@@ -66,9 +75,10 @@ The private solver works on a prepared exact graph snapshot. It is available
 to crate tests and the opt-in source oracle, and the default Python extension
 carries it with the exact runtime and structured errors, reachable only
 through the private `_qa_*` test seams. The QA WASM overlay uses it for
-measurements. Existing Python, WASM, and Rust public solver entry points
-continue to use their existing numerical policy; their Python failures raise
-`GraphSolverError` or the matching structured graph error.
+measurements. The public Python solve drives it through the same transport
+(see "Exact public solve"); the WASM and raw Rust solver entry points keep
+their float policy, and their Python failures raise `GraphSolverError` or the
+matching structured graph error.
 
 A trial's finite binary64 candidate passes through the same canonical
 shortest-decimal conversion used by the exact point evaluator. A trial writes
@@ -204,6 +214,35 @@ Exact graph load has its own limits. The solve ledger covers named lookups,
 destination binding, candidate ingress, dependent carriers, point evaluation,
 and fresh replay. Tests invoke the transport on the installed extension, or
 on another build named by `TENFORTY_GXK_QA_LIBRARY`.
+
+### Exact public solve
+
+`solve_for_income` and `GraphBackend.solve` send the validated return, its
+output nodes, the axis and the target to the natural row transport with a
+search domain of `[0, max(2**50, value)]` and the axis's current value as the
+seed. The solver probes the seed, then outward at distances 1, 2, 4, ...
+dollars on both sides, clamped to the domain, the side the seed's residual
+points to first. A step below the seed's float spacing moves nothing and does
+not close a side; only the domain edge does. Two consecutive probes on one
+side with opposite residual signs are bisected to an accepted input or to two
+adjacent floats (`bracket_exhausted`, with both endpoints). Running out of
+domain on both sides is `no_bracket`. Neither failure claims more than its
+probes show: a target met only on a plateau the output touches from one side
+is found only if a probe lands on it.
+
+An accepted input passes the solver's own fresh replay, then a public one:
+the return is rebuilt with the solved input (the same validation and state
+facts as the caller's), evaluated with `GraphBackend.evaluate`, and the
+requested output is summed exactly and rounded once. That float must equal
+the nearest float to the exact output the solver accepted, or the solve
+raises `replay_mismatch` at stage `replay`.
+
+Any raw amount field can be the axis. `w2_income`, `self_employment_income`
+and the two dividend fields have preparation of their own (the SE wage
+carrier and the dividend lift, re-derived on every candidate); the others are
+plain carriers that are fanned out like a supplied value. Prepared itemized
+carriers stay fixed. A candidate the public path would refuse (a
+line-conditional fact it needs, a declared invariant) raises that refusal.
 
 ### Private natural directions
 

@@ -3,9 +3,10 @@
 Until this change the public float solver's failures reached callers as a raw
 RuntimeError ("did not converge") or ValueError ("repeated an input"), and the
 exact runtime with its structured errors existed only in test and QA builds.
-These tests fix the error contract only. Whether a stepped target converges
-is tenforty-s48h.79, closed by the exact solve activation; here either
-outcome is accepted as long as a success verifies and a failure is typed.
+These tests fix the error contract only. The public solve is now exact
+(yxun.6 PR4, tenforty-s48h.79) and reports its own codes; the raw float
+runtime entry points keep the float solver's. Either outcome is accepted as
+long as a success verifies and a failure is typed.
 
 No expected tax amount appears: targets are taken from evaluations, and a
 success is checked by re-evaluating its answer.
@@ -32,6 +33,10 @@ SOLVER_CODES = {"no_progress", "iteration_limit"}
 """The float solver never certifies an opposite-sign bracket, so it reports
 only stalls; bracket_exhausted is reserved for the exact solver's evidence."""
 
+EXACT_SOLVER_CODES = {"no_bracket", "bracket_exhausted", "iteration_limit"}
+"""The exact public solve's failures: no bracket found, a local bracket of
+adjacent floats with no accepted input, or its trial budget."""
+
 NODE_ID = re.compile(r"\b(us|ca|az|ny|in)_[a-z0-9_]+|\bnode \d+", re.IGNORECASE)
 
 STATES = [None, "CA", "AZ", "NY", "IN"]
@@ -57,6 +62,15 @@ def _assert_typed_solver_failure(error: BaseException) -> None:
     assert "between two steps" in str(error)
 
 
+def _assert_typed_exact_solve_failure(error: BaseException) -> None:
+    assert type(error) is GraphSolverError, repr(error)
+    assert error.category == "solver"
+    assert error.code in EXACT_SOLVER_CODES
+    assert error.stage == "solve"
+    assert NODE_ID.search(str(error)) is None, str(error)
+    assert "nearest" not in str(error).lower()
+
+
 @pytest.mark.parametrize("delta", [1000, 1000.37])
 @pytest.mark.parametrize("wages", [30_000.0, 100_000.0, 400_000.0])
 @pytest.mark.parametrize("state", STATES)
@@ -67,7 +81,7 @@ def test_bead_probe_verifies_or_raises_a_typed_solver_error(state, wages, delta)
     try:
         solved = tenforty.solve_for_income(target_tax=target, **kw, w2_income=wages)
     except GraphRuntimeError as error:
-        _assert_typed_solver_failure(error)
+        _assert_typed_exact_solve_failure(error)
     else:
         assert math.isfinite(solved)
         assert _total_tax(kw, solved) == pytest.approx(target, abs=SOLVER_TOLERANCE)
@@ -86,7 +100,7 @@ def test_backend_solve_raises_instead_of_returning_none(state):
             observed + 0.5,
             "w2_income",
         )
-    _assert_typed_solver_failure(raised.value)
+    _assert_typed_exact_solve_failure(raised.value)
 
 
 def _runtime(nodes: dict, inputs: list[int], outputs: list[int]):

@@ -26,6 +26,10 @@ struct Request {
     formless: Option<String>,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
+    /// With bounds, search outward from this value within them (discovery)
+    /// instead of bisecting the bounds themselves.
+    #[serde(default)]
+    seed: Option<String>,
     axis: String,
     target: Amount,
     tolerance: Amount,
@@ -144,18 +148,24 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
         let upper = decode_bits(&upper_bits)?;
+        let (seed, mode, max_trials) = match request.seed.as_deref() {
+            // Outward probes double to the domain edge on each side; bisection
+            // can then halve down to adjacent floats, through subnormals at zero.
+            Some(seed) => (decode_bits(seed)?, Mode::Discover, 2400),
+            None => (lower, Mode::Bisection, 100),
+        };
         let outcome = row.solve_with_meter(
             &outputs,
             &request.axis,
             Config {
-                seed: lower,
+                seed,
                 lower: Some(lower),
                 upper: Some(upper),
                 target: request.target,
                 tolerance: request.tolerance,
                 policy: Policy::Inclusive,
-                mode: Mode::Bisection,
-                max_trials: 100,
+                mode,
+                max_trials,
                 #[cfg(test)]
                 work: request.work,
             },
