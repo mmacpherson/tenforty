@@ -1,44 +1,43 @@
 {
- "source": "AGY sweep 2026-12-20 (Task 5A2 (b)): calls main 22703214 solves within tolerance and #554 12d1a390 fails. Targets were observed by evaluating the graph; these are structural round-trip cases, not tax-law values.",
+ "source": "AGY sweep 2026-12-20 (Task 5A2 (b)): calls that main 22703214 solves and #554 12d1a390 fails. Each case stores the call's seed, output and axis, and attained_at: the input main returned for it. The test computes the target by public evaluation at attained_at, then solves from the seed; no target value is stored.",
  "calls": [
   {
-   "target_tax": 30179.5,
    "output": "federal_amt",
    "year": 2024,
    "filing_status": "Single",
    "incentive_stock_option_gains": 150000.0,
    "eitc_eligible": false,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 150000.00000000015
   },
   {
-   "target_tax": 60947.0,
    "output": "federal_amt",
    "year": 2024,
    "filing_status": "Married/Joint",
    "incentive_stock_option_gains": 250000.0,
    "eitc_eligible": false,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 299999.99999999977
   },
   {
-   "target_tax": 60947.0,
    "output": "federal_amt",
    "year": 2024,
    "filing_status": "Married/Joint",
    "incentive_stock_option_gains": 250000.0,
    "eitc_eligible": false,
-   "w2_income": 1650000.0
+   "w2_income": 1650000.0,
+   "attained_at": 300000.0
   },
   {
-   "target_tax": 60724.0,
    "output": "federal_amt",
    "year": 2025,
    "filing_status": "Married/Joint",
    "incentive_stock_option_gains": 250000.0,
    "eitc_eligible": false,
-   "w2_income": 1650000.0
+   "w2_income": 1650000.0,
+   "attained_at": 299999.99999999953
   },
   {
-   "target_tax": 3526.0,
    "output": "federal_earned_income_credit",
    "for_input": "self_employment_income",
    "year": 2024,
@@ -47,46 +46,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 41983.5106116734
   },
   {
-   "target_tax": 4984.0,
-   "output": "federal_earned_income_credit",
-   "for_input": "self_employment_income",
-   "year": 2024,
-   "filing_status": "Married/Joint",
-   "eitc_eligible": true,
-   "num_eitc_children": 2,
-   "num_dependents": 2,
-   "num_ctc_dependents": 2,
-   "self_employment_income": 0.0
-  },
-  {
-   "target_tax": 3851.0,
-   "output": "federal_earned_income_credit",
-   "for_input": "self_employment_income",
-   "year": 2025,
-   "filing_status": "Single",
-   "eitc_eligible": true,
-   "num_eitc_children": 2,
-   "num_dependents": 2,
-   "num_ctc_dependents": 2,
-   "self_employment_income": 0.0
-  },
-  {
-   "target_tax": 3526.0,
-   "output": "federal_earned_income_credit",
-   "for_input": "self_employment_income",
-   "year": 2024,
-   "filing_status": "Single",
-   "eitc_eligible": true,
-   "num_eitc_children": 2,
-   "num_dependents": 2,
-   "num_ctc_dependents": 2,
-   "self_employment_income": 19000.0
-  },
-  {
-   "target_tax": 4984.0,
    "output": "federal_earned_income_credit",
    "for_input": "self_employment_income",
    "year": 2024,
@@ -95,10 +58,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "self_employment_income": 19000.0
+   "self_employment_income": 0.0,
+   "attained_at": 41983.5106116734
   },
   {
-   "target_tax": 3851.0,
    "output": "federal_earned_income_credit",
    "for_input": "self_employment_income",
    "year": 2025,
@@ -107,10 +70,46 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "self_employment_income": 19000.0
+   "self_employment_income": 0.0,
+   "attained_at": 41983.5106116734
   },
   {
-   "target_tax": 6960.0,
+   "output": "federal_earned_income_credit",
+   "for_input": "self_employment_income",
+   "year": 2024,
+   "filing_status": "Single",
+   "eitc_eligible": true,
+   "num_eitc_children": 2,
+   "num_dependents": 2,
+   "num_ctc_dependents": 2,
+   "self_employment_income": 19000.0,
+   "attained_at": 41983.5106116734
+  },
+  {
+   "output": "federal_earned_income_credit",
+   "for_input": "self_employment_income",
+   "year": 2024,
+   "filing_status": "Married/Joint",
+   "eitc_eligible": true,
+   "num_eitc_children": 2,
+   "num_dependents": 2,
+   "num_ctc_dependents": 2,
+   "self_employment_income": 19000.0,
+   "attained_at": 41983.5106116734
+  },
+  {
+   "output": "federal_earned_income_credit",
+   "for_input": "self_employment_income",
+   "year": 2025,
+   "filing_status": "Single",
+   "eitc_eligible": true,
+   "num_eitc_children": 2,
+   "num_dependents": 2,
+   "num_ctc_dependents": 2,
+   "self_employment_income": 19000.0,
+   "attained_at": 41983.5106116734
+  },
+  {
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Single",
@@ -118,10 +117,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 22697.056030389365
   },
   {
-   "target_tax": 2894.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Single",
@@ -129,10 +128,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 7830.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Single",
@@ -140,10 +139,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 22697.056030389365
   },
   {
-   "target_tax": 2922.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Single",
@@ -151,10 +150,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 3352.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -162,10 +161,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 6960.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -173,10 +172,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 29615.384615384617
   },
   {
-   "target_tax": 4352.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -184,10 +183,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42046.533713200384
   },
   {
-   "target_tax": 7830.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -195,10 +194,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 29615.384615384617
   },
   {
-   "target_tax": 4379.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -206,10 +205,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 6960.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Head_of_House",
@@ -217,10 +216,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 22697.056030389365
   },
   {
-   "target_tax": 2894.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Head_of_House",
@@ -228,10 +227,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 7830.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Head_of_House",
@@ -239,10 +238,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 22697.056030389365
   },
   {
-   "target_tax": 2922.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Head_of_House",
@@ -250,10 +249,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 6960.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Widow(er)",
@@ -261,10 +260,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 22697.056030389365
   },
   {
-   "target_tax": 2894.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Widow(er)",
@@ -272,10 +271,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 7830.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Widow(er)",
@@ -283,10 +282,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 22697.056030389365
   },
   {
-   "target_tax": 2922.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Widow(er)",
@@ -294,10 +293,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 2462.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -305,10 +304,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 7152.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -316,10 +315,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 23323.83665716999
   },
   {
-   "target_tax": 3219.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -327,10 +326,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 8046.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -338,10 +337,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 23323.83665716999
   },
   {
-   "target_tax": 3271.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -349,10 +348,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46044.63437796771
   },
   {
-   "target_tax": 3600.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -360,10 +359,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 7152.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -371,10 +370,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 30446.343779677114
   },
   {
-   "target_tax": 4719.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -382,10 +381,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42046.533713200384
   },
   {
-   "target_tax": 8046.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -393,10 +392,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 30446.343779677114
   },
   {
-   "target_tax": 4770.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -404,10 +403,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 2462.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -415,10 +414,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 7152.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -426,10 +425,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 23323.83665716999
   },
   {
-   "target_tax": 3219.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -437,10 +436,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 8046.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -448,10 +447,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 23323.83665716999
   },
   {
-   "target_tax": 3271.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -459,10 +458,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46044.63437796771
   },
   {
-   "target_tax": 2462.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -470,10 +469,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 7152.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -481,10 +480,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 23323.83665716999
   },
   {
-   "target_tax": 3219.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -492,10 +491,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 8046.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -503,10 +502,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 23323.83665716999
   },
   {
-   "target_tax": 3271.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -514,10 +513,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 0.0
+   "w2_income": 0.0,
+   "attained_at": 46044.63437796771
   },
   {
-   "target_tax": 2894.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Single",
@@ -525,10 +524,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 2922.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Single",
@@ -536,10 +535,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 3352.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -547,10 +546,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 15000.0
+   "w2_income": 15000.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 4352.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -558,10 +557,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42046.533713200384
   },
   {
-   "target_tax": 4379.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Married/Joint",
@@ -569,10 +568,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 2894.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Head_of_House",
@@ -580,10 +579,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 2922.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Head_of_House",
@@ -591,10 +590,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 2894.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Widow(er)",
@@ -602,10 +601,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 2922.0,
    "output": "federal_earned_income_credit",
    "year": 2024,
    "filing_status": "Widow(er)",
@@ -613,10 +612,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 2462.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -624,10 +623,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 15000.0
+   "w2_income": 15000.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 3219.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -635,10 +634,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 3271.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Single",
@@ -646,10 +645,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46044.63437796771
   },
   {
-   "target_tax": 3600.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -657,10 +656,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 15000.0
+   "w2_income": 15000.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 4719.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -668,10 +667,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42046.533713200384
   },
   {
-   "target_tax": 4770.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Married/Joint",
@@ -679,10 +678,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46001.899335232665
   },
   {
-   "target_tax": 2462.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -690,10 +689,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 15000.0
+   "w2_income": 15000.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 3219.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -701,10 +700,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 3271.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Head_of_House",
@@ -712,10 +711,10 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46044.63437796771
   },
   {
-   "target_tax": 2462.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -723,10 +722,10 @@
    "num_eitc_children": 1,
    "num_dependents": 1,
    "num_ctc_dependents": 1,
-   "w2_income": 15000.0
+   "w2_income": 15000.0,
+   "attained_at": 35000.0
   },
   {
-   "target_tax": 3219.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -734,10 +733,10 @@
    "num_eitc_children": 2,
    "num_dependents": 2,
    "num_ctc_dependents": 2,
-   "w2_income": 19000.0
+   "w2_income": 19000.0,
+   "attained_at": 42003.79867046534
   },
   {
-   "target_tax": 3271.0,
    "output": "federal_earned_income_credit",
    "year": 2025,
    "filing_status": "Widow(er)",
@@ -745,205 +744,206 @@
    "num_eitc_children": 3,
    "num_dependents": 3,
    "num_ctc_dependents": 3,
-   "w2_income": 20000.0
+   "w2_income": 20000.0,
+   "attained_at": 46044.63437796771
   },
   {
-   "target_tax": 35440.33925,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 204999.99999906687
   },
   {
-   "target_tax": 31128.859556247244,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 183150.0138289228
   },
   {
-   "target_tax": 34966.9485,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 210000.0
   },
   {
-   "target_tax": 33965.3255387184,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 204923.91257591796
   },
   {
-   "target_tax": 73957.92775,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 415000.0
   },
   {
-   "target_tax": 58084.261533129495,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 334554.4425674577
   },
   {
-   "target_tax": 35117.33925,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 205000.000003113
   },
   {
-   "target_tax": 37218.728876097244,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 215649.55364090312
   },
   {
-   "target_tax": 34528.9485,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 210000.00000200424
   },
   {
-   "target_tax": 40448.604,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 239999.99999999997
   },
   {
-   "target_tax": 73404.92775,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 415000.0
   },
   {
-   "target_tax": 70084.7541039545,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 0.0
+   "self_employment_income": 0.0,
+   "attained_at": 398173.8165537901
   },
   {
-   "target_tax": 35440.33925,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 204999.99999906687
   },
   {
-   "target_tax": 34966.9485,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 210000.0
   },
   {
-   "target_tax": 33965.3255387184,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 204923.91257591796
   },
   {
-   "target_tax": 73957.92775,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2024,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 250000.0
+   "self_employment_income": 250000.0,
+   "attained_at": 415000.0
   },
   {
-   "target_tax": 35117.33925,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 205000.000003113
   },
   {
-   "target_tax": 37218.728876097244,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Single",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 215649.55364090312
   },
   {
-   "target_tax": 34528.9485,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 210000.00000200424
   },
   {
-   "target_tax": 40448.604,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Head_of_House",
    "eitc_eligible": false,
-   "self_employment_income": 120000.0
+   "self_employment_income": 120000.0,
+   "attained_at": 239999.99999999997
   },
   {
-   "target_tax": 73404.92775,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 250000.0
+   "self_employment_income": 250000.0,
+   "attained_at": 415000.0
   },
   {
-   "target_tax": 70084.7541039545,
    "output": "federal_qbi_deduction",
    "for_input": "self_employment_income",
    "year": 2025,
    "filing_status": "Married/Joint",
    "eitc_eligible": false,
-   "self_employment_income": 250000.0
+   "self_employment_income": 250000.0,
+   "attained_at": 398173.8165537901
   }
  ]
 }

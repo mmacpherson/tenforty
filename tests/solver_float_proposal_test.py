@@ -7,8 +7,10 @@ conservative search runs from the original seed, and its outcome is returned.
 
 Every expectation is a structural round trip: the returned input's public
 evaluation equals the target within tenforty.SOLVE_TOLERANCE. No particular
-income is asserted, and no expected tax value comes from running tenforty;
-targets are observed outputs from the review sweeps cited below.
+income is asserted and no target value is stored: each case stores an input
+at which its target is attained (from the review sweeps cited below), and
+the test computes the target by public evaluation there before solving from
+the case's own seed.
 """
 
 import json
@@ -34,11 +36,17 @@ def _within(observed: float, target: float) -> bool:
     )
 
 
+def _attained(kw: dict, output: str, axis: str, at: float) -> float:
+    """Return the public output at the attaining input: the case's target."""
+    return getattr(evaluate_return(backend="graph", **(kw | {axis: at})), output)
+
+
 def _round_trip(call: dict) -> None:
     kw = dict(call)
-    target = kw.pop("target_tax")
+    at = kw.pop("attained_at")
     output = kw.pop("output", "total_tax")
     axis = kw.pop("for_input", "w2_income")
+    target = _attained(kw, output, axis, at)
     solved = solve_for_income(target, **kw, output=output, for_input=axis)
     public = getattr(evaluate_return(backend="graph", **(kw | {axis: solved})), output)
     assert _within(public, target), (solved, public, target)
@@ -55,17 +63,17 @@ def test_calls_main_solves_round_trip(call):
 
 EIC = "federal_earned_income_credit"
 
+# (attaining wages: #554's answer in AGY's report, seed, children); the ids
+# keep the review's target names.
 WITNESSES = [
-    pytest.param(649.0, 25_000.0, 0, id="astra-649-no-children"),
-    pytest.param(400.0, 25_000.0, 0, id="400-no-children"),
-    pytest.param(3008.0, 60_000.0, 2, id="3008-two-children"),
+    pytest.param(8_616.0, 25_000.0, 0, id="astra-649-no-children"),
+    pytest.param(13_864.0, 25_000.0, 0, id="400-no-children"),
+    pytest.param(43_040.0, 60_000.0, 2, id="3008-two-children"),
 ]
 
 
-@pytest.mark.parametrize(("target", "seed", "children"), WITNESSES)
-def test_eic_targets_the_conservative_schedule_reaches_still_solve(
-    target, seed, children
-):
+@pytest.mark.parametrize(("at", "seed", "children"), WITNESSES)
+def test_eic_targets_the_conservative_schedule_reaches_still_solve(at, seed, children):
     """Review witnesses: each solved on #554 and failed on the first #557 head."""
     kw = {
         "year": 2025,
@@ -73,17 +81,19 @@ def test_eic_targets_the_conservative_schedule_reaches_still_solve(
         "eitc_eligible": True,
         "num_eitc_children": children,
     }
+    target = _attained(kw, EIC, "w2_income", at)
     solved = solve_for_income(target, **kw, w2_income=seed, output=EIC)
     public = getattr(evaluate_return(backend="graph", **kw, w2_income=solved), EIC)
     assert _within(public, target)
 
 
 # A spread of AGY's 40 bump-shaped regressions (2026-12-20 sweep): each solved
-# on #554 and raised no_bracket on 15809c46. (call kwargs, output, axis)
+# on #554 and raised no_bracket on 15809c46. attained_at is #554's answer in
+# AGY's report. (call kwargs, output, axis)
 AGY_CASES = [
     pytest.param(
         {
-            "target_tax": 649.0,
+            "attained_at": 12_216.0,
             "year": 2025,
             "filing_status": "Married/Joint",
             "eitc_eligible": True,
@@ -98,7 +108,7 @@ AGY_CASES = [
     ),
     pytest.param(
         {
-            "target_tax": 354.0,
+            "attained_at": 15_588.0,
             "year": 2025,
             "filing_status": "Single",
             "eitc_eligible": True,
@@ -113,7 +123,7 @@ AGY_CASES = [
     ),
     pytest.param(
         {
-            "target_tax": 1250.0,
+            "attained_at": 214_320.0,
             "year": 2024,
             "filing_status": "Single",
             "eitc_eligible": False,
@@ -127,7 +137,7 @@ AGY_CASES = [
     ),
     pytest.param(
         {
-            "target_tax": 1353.0,
+            "attained_at": 45_024.0,
             "year": 2025,
             "filing_status": "Married/Joint",
             "eitc_eligible": False,
@@ -141,7 +151,7 @@ AGY_CASES = [
     ),
     pytest.param(
         {
-            "target_tax": 35440.33925,
+            "attained_at": 228_939.67600250244,
             "year": 2024,
             "filing_status": "Single",
             "eitc_eligible": False,
@@ -153,7 +163,7 @@ AGY_CASES = [
     ),
     pytest.param(
         {
-            "target_tax": 27616.681,
+            "attained_at": 180_000.0,
             "year": 2024,
             "filing_status": "Married/Joint",
             "eitc_eligible": False,
@@ -165,7 +175,7 @@ AGY_CASES = [
     ),
     pytest.param(
         {
-            "target_tax": 60947.0,
+            "attained_at": 522_107.1428527832,
             "year": 2024,
             "filing_status": "Married/Joint",
             "incentive_stock_option_gains": 250_000.0,
@@ -185,7 +195,8 @@ def test_bump_shaped_outputs_the_conservative_schedule_reaches_still_solve(
 ):
     """AGY regressions across EIC, CTC, QBI and AMT, both input axes."""
     kw = dict(call)
-    target = kw.pop("target_tax")
+    at = kw.pop("attained_at")
+    target = _attained(kw, output, axis, at)
     solved = solve_for_income(target, **kw, output=output, for_input=axis)
     public = getattr(evaluate_return(backend="graph", **(kw | {axis: solved})), output)
     assert _within(public, target)
