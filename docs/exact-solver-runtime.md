@@ -248,9 +248,11 @@ meter holding the request's full allowance and its full trial budget, and
 its result, or its error with its evidence, is returned. A failed search's
 details carry `proposal`: `not_converged`, `out_of_domain`, `not_accepted`,
 or `unavailable` (the float graph has no node for that input). That detail
-records how the candidate ended; it is no claim about the target. The
-reply's `trials` counts every attempt (start, candidate, search), while its
-`work` is the selected attempt's alone; each attempt has its own meter.
+records how the candidate ended; it is no claim about the target. Each
+native reply's `trials` counts the attempts in that call: the seed call's
+reply counts the start, and the second call's counts the candidate and the
+search. Its `work` is the selected attempt's alone; each attempt has its own
+meter. To count a whole solve, add the two replies' trials.
 
 How often the candidate is the answer depends on the input. On 60 round
 trips per input (2025 Single; federal, CA, NY, PA; targets observed at

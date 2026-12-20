@@ -93,6 +93,15 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
 
+    // A phase belongs only to a seeded search with its domain bounds.
+    if request.phase.as_deref().is_some_and(|phase| {
+        !matches!(phase, "seed" | "after_seed")
+            || request.seed.is_none()
+            || request.bounds.is_none()
+    }) {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+
     // A row with a manifest form never claims a formless jurisdiction.
     if request.formless.is_some() && request.state.is_some() {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
@@ -203,12 +212,9 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         let (check_seed, seed_only) = match request.phase.as_deref() {
             None => (true, false),
             Some("seed") => (true, true),
-            Some("after_seed") => (false, false),
-            Some(_) => return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare)),
+            // "after_seed": any other phase was refused before dispatch.
+            Some(_) => (false, false),
         };
-        if request.phase.is_some() && !matches!(mode, Mode::Discover) {
-            return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
-        }
         let mut seed_open = true;
         if matches!(mode, Mode::Discover) && check_seed {
             // The starting input first, exactly. A starting input refused
