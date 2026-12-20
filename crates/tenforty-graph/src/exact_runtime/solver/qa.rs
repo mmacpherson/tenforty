@@ -30,6 +30,13 @@ struct Request {
     /// instead of bisecting the bounds themselves.
     #[serde(default)]
     seed: Option<String>,
+    /// With a seed: an untrusted candidate input (any binary64, as bits),
+    /// tried after the seed and before the search.
+    #[serde(default)]
+    proposal: Option<String>,
+    /// Why there is no proposal, recorded on a failed search's details.
+    #[serde(default)]
+    proposal_note: Option<String>,
     axis: String,
     target: Amount,
     tolerance: Amount,
@@ -161,28 +168,95 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
             Some(seed) => (decode_bits(seed)?, Mode::Discover, 2400),
             None => (lower, Mode::Bisection, 100),
         };
-        let outcome = row.solve_with_meter(
-            &outputs,
-            &request.axis,
-            Config {
-                seed,
-                lower: Some(lower),
-                upper: Some(upper),
-                target: request.target,
-                tolerance: request.tolerance,
-                policy: Policy::Inclusive,
-                mode,
-                max_trials,
-                #[cfg(test)]
-                work: request.work,
-            },
-            &meter,
-        );
+        let allowance = request.work.min(graph.limits.eval_work);
+        // One exact attempt: a degenerate bracket tries a single input through
+        // the same trial and replay as the search; the search itself is the
+        // seeded mode. Each attempt has its own meter and trial budget.
+        let attempt = |mode, seed: f64, lower: f64, upper: f64, max_trials, meter: &WorkMeter| {
+            row.solve_with_meter(
+                &outputs,
+                &request.axis,
+                Config {
+                    seed,
+                    lower: Some(lower),
+                    upper: Some(upper),
+                    target: request.target.clone(),
+                    tolerance: request.tolerance.clone(),
+                    policy: Policy::Inclusive,
+                    mode,
+                    max_trials,
+                    #[cfg(test)]
+                    work: request.work,
+                },
+                meter,
+            )
+        };
+        let mut trials = 0;
+        let mut accepted = None;
+        let mut note = request.proposal_note.clone();
+        if matches!(mode, Mode::Discover) {
+            // The starting input first, exactly. A starting input refused
+            // outright (not merely off target) goes straight to the search,
+            // which tries it again first and reports it as #554 does.
+            let start = seed.clamp(lower, upper) + 0.0;
+            let first = attempt(
+                Mode::Bisection,
+                start,
+                start,
+                start,
+                1,
+                &WorkMeter::new(graph.limits, allowance),
+            );
+            trials += first.stats.trials;
+            if first.result.is_ok() || replay_mismatch(first.result.as_ref().err()) {
+                accepted = Some(first);
+            } else if !not_accepted(first.result.as_ref().err()) {
+                note = None;
+            } else if let Some(bits) = request.proposal.as_deref() {
+                let proposal = decode_bits(bits)?;
+                if !(proposal.is_finite() && proposal >= lower && proposal <= upper) {
+                    note = Some("out_of_domain".into());
+                } else {
+                    let proposal = proposal + 0.0;
+                    let tried = attempt(
+                        Mode::Bisection,
+                        proposal,
+                        proposal,
+                        proposal,
+                        1,
+                        &WorkMeter::new(graph.limits, allowance),
+                    );
+                    trials += tried.stats.trials;
+                    if tried.result.is_ok() || replay_mismatch(tried.result.as_ref().err()) {
+                        accepted = Some(tried);
+                    } else {
+                        // Not within tolerance, or refused there (a failed
+                        // invariant, a required fact): the search decides.
+                        note = Some("not_accepted".into());
+                    }
+                }
+            }
+        }
+        let search_meter = WorkMeter::new(graph.limits, allowance);
+        let outcome = match accepted {
+            Some(outcome) => outcome,
+            None => {
+                let searched = attempt(mode, seed, lower, upper, max_trials, &search_meter);
+                trials += searched.stats.trials;
+                searched
+            }
+        };
+        let outcome = Outcome {
+            result: outcome
+                .result
+                .map_err(|error| with_proposal_note(error, note.as_deref())),
+            ..outcome
+        };
         let trial = outcome.result?;
         serde_json::json!({"result": {
             "bits": format!("{:016x}", trial.bits),
             "coordinate": trial.coordinate.wire(), "residual": trial.residual.wire()
-        }, "work": outcome.work, "trials": outcome.stats.trials,
+        }, "work": outcome.work, "trials": trials,
             "replays": outcome.stats.replays, "work_before_replay": outcome.stats.work_before_replay,
             "work_before_replay_require": outcome.stats.work_before_replay_require.get()})
     } else {
@@ -193,6 +267,44 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         serde_json::json!({"point": point.wire(), "work": meter.spent()})
     };
     Ok(reply.to_string())
+}
+
+/// Whether an attempt failed only in its replay: a correctness diagnostic to
+/// raise, never a reason to keep searching.
+fn replay_mismatch(error: Option<&Failure>) -> bool {
+    match error {
+        Some(Failure::AtStage(_, inner)) => replay_mismatch(Some(inner)),
+        Some(Failure::Invalid(kind, _)) => *kind == "replay_mismatch",
+        _ => false,
+    }
+}
+
+/// Whether a single-input attempt ended only because its input was not
+/// within tolerance (a degenerate bracket with no sign change).
+fn not_accepted(error: Option<&Failure>) -> bool {
+    match error {
+        Some(Failure::AtStage(_, inner)) => not_accepted(Some(inner)),
+        Some(Failure::Invalid(kind, _)) => *kind == "no_bracket",
+        _ => false,
+    }
+}
+
+/// Record on a failed search how the proposal before it ended.
+fn with_proposal_note(error: Failure, note: Option<&str>) -> Failure {
+    let Some(note) = note else {
+        return error;
+    };
+    match error.into_structured() {
+        Ok(mut record) => {
+            record.details.insert("proposal".into(), note.into());
+            Failure::Structured(Box::new(record))
+        }
+        Err(_) => Failure::Structured(Box::new(StructuredError::new(
+            ErrorKind::InternalError,
+            ErrorStage::Internal,
+            "Unmapped private natural solve failure.".into(),
+        ))),
+    }
 }
 
 /// Feature-gated, shipped-MS-only prepared point; not a natural state solver.

@@ -40,7 +40,7 @@ enum Mode {
     Discover,
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, serde::Deserialize)]
 #[serde(untagged)]
 enum Amount {
     Ratio(RatioText),

@@ -949,6 +949,10 @@ def _require_validated(year: object, state: object, allow_unvalidated: bool) -> 
     select_backend("graph", year, state, allow_unvalidated=allow_unvalidated)
 
 
+PROPOSAL_ITERATIONS = 20
+"""The float solver's iteration cap when it only proposes a candidate for the
+exact solve."""
+
 _SOLVE_DOMAIN_UPPER = float(2**50)
 """The exact solve's default upper search bound, in dollars."""
 
@@ -1062,7 +1066,11 @@ def _solver_error_for(
             "The probes are local evidence; they do not show the target is "
             "unattainable."
         )
-        details = {"input": var, "seed": seed, "domain": list(domain)}
+        details = dict(error.details) | {
+            "input": var,
+            "seed": seed,
+            "domain": list(domain),
+        }
     elif error.code == "bracket_exhausted":
         message = (
             f"Two adjacent values of {var} straddle the target and neither is "
@@ -1671,6 +1679,7 @@ class GraphBackend:
             var,
             rebuild,
             original_ordinary,
+            input_nodes,
         )
 
     def _solve_input_nodes(
@@ -1775,6 +1784,7 @@ class GraphBackend:
         var: str,
         rebuild: Callable[[float], TaxReturnInput],
         original_ordinary: float,
+        input_nodes: list[str],
     ) -> float:
         from .._exact_federal_qa import solve_row
         from ..solve_tolerance import SOLVE_TOLERANCE
@@ -1783,6 +1793,17 @@ class GraphBackend:
         public_target = Fraction(repr(target))
         seed = float(getattr(tax_input, var))
         domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
+        # An untrusted proposal: the exact trial and both replays decide.
+        # The float graph has no node for some state-only inputs; there is
+        # then no proposer, and the search alone decides.
+        known = _graph_node_names(tax_input.year.value)
+        if all(node in known for node in input_nodes):
+            proposal = self._float_proposal(
+                tax_input, output_nodes, target / scale, var, input_nodes
+            )
+            note = "not_converged"
+        else:
+            proposal, note = None, "unavailable"
         try:
             reply = solve_row(
                 tax_input,
@@ -1793,6 +1814,8 @@ class GraphBackend:
                 tolerance=SOLVE_TOLERANCE / scale,
                 seed=seed,
                 domain=domain,
+                proposal=proposal,
+                proposal_note=note,
             )
         except GraphSolverError as error:
             raise _solver_error_for(error, var, seed, domain) from None
@@ -1841,6 +1864,37 @@ class GraphBackend:
         spec = {"linear": [[node, 1] for node in output_nodes]}
         return evaluator.eval_derived(json.dumps([spec]))[0]
 
+    def _float_proposal(
+        self,
+        tax_input: TaxReturnInput,
+        output_nodes: list[str],
+        target: float,
+        var: str,
+        input_nodes: list[str],
+    ) -> float | None:
+        """Ask the float solver, capped, for an untrusted candidate input.
+
+        None when it reports one of its documented search failures (no
+        progress, its iteration cap) or returns a non-finite value. Any
+        other error propagates. The candidate is only a hint: the exact
+        solve tries it after the starting input and accepts it only through
+        its own exact trial and replays.
+        """
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        try:
+            proposal = evaluator.solve_multi_output(
+                output_nodes,
+                target,
+                input_nodes,
+                _float_guess(tax_input, var, target),
+                max_iterations=PROPOSAL_ITERATIONS,
+            )
+        except GraphSolverError as error:
+            if error.code in ("iteration_limit", "no_progress"):
+                return None
+            raise
+        return proposal if math.isfinite(proposal) else None
+
     def _float_solve(
         self,
         tax_input: TaxReturnInput,
@@ -1851,25 +1905,25 @@ class GraphBackend:
     ) -> float:
         """Newton's method on float slopes, for axes the exact solve does not take."""
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
-        natural_values = _natural_values(tax_input)
-        current_val = natural_values.get(var, 0)
-
-        if current_val == 0:
-            natural_var = var
-            # Reverse lookup attempt
-            for nat, nodes in NATURAL_TO_NODES.items():
-                if var in nodes:
-                    natural_var = nat
-                    break
-            current_val = natural_values.get(natural_var, 0)
-
-        min_guess = 50000
-        tax_estimate = max(target * 5, min_guess) if target > 0 else min_guess
-        if current_val > 0:
-            initial_guess = max(current_val, tax_estimate)
-        else:
-            initial_guess = tax_estimate
-
         return evaluator.solve_multi_output(
-            output_nodes, target, input_nodes, initial_guess
+            output_nodes, target, input_nodes, _float_guess(tax_input, var, target)
         )
+
+
+def _float_guess(tax_input: TaxReturnInput, var: str, target: float) -> float:
+    """Return the float solver's start: the input's value, or a guess from the target."""
+    natural_values = _natural_values(tax_input)
+    current_val = natural_values.get(var, 0)
+    if current_val == 0:
+        natural_var = var
+        # Reverse lookup attempt
+        for nat, nodes in NATURAL_TO_NODES.items():
+            if var in nodes:
+                natural_var = nat
+                break
+        current_val = natural_values.get(natural_var, 0)
+    min_guess = 50000
+    tax_estimate = max(target * 5, min_guess) if target > 0 else min_guess
+    if current_val > 0:
+        return max(current_val, tax_estimate)
+    return tax_estimate

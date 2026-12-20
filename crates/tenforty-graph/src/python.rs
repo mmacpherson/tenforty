@@ -765,13 +765,15 @@ impl Runtime {
     }
 
     /// Solve for an input quantity against the sum of several output nodes.
-    #[pyo3(signature = (outputs, target, for_inputs, initial_guess=None))]
+    /// `max_iterations` caps Newton's iterations (default: the solver's own).
+    #[pyo3(signature = (outputs, target, for_inputs, initial_guess=None, max_iterations=None))]
     fn solve_multi_output(
         &mut self,
         outputs: Vec<String>,
         target: f64,
         for_inputs: Vec<String>,
         initial_guess: Option<f64>,
+        max_iterations: Option<u32>,
     ) -> PyResult<f64> {
         let guess = initial_guess.unwrap_or(target);
         self.inner.with_runtime_mut(|rt| {
@@ -799,8 +801,20 @@ impl Runtime {
                 )));
             }
 
-            solver::solve_multi_output(rt, &output_ids, target, &input_ids, guess)
-                .map_err(solve_error_to_py)
+            let config = solver::SolverConfig {
+                max_iterations: max_iterations
+                    .unwrap_or(solver::SolverConfig::default().max_iterations),
+                ..solver::SolverConfig::default()
+            };
+            solver::solve_multi_output_with_config(
+                rt,
+                &output_ids,
+                target,
+                &input_ids,
+                guess,
+                &config,
+            )
+            .map_err(solve_error_to_py)
         })
     }
 
