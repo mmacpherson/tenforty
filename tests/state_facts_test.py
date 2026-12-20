@@ -855,3 +855,22 @@ def test_derivatives_never_select_metadata_as_an_output():
     """Assumptions is metadata, not a differentiable output."""
     with pytest.raises(ValueError):
         tenforty.marginal_rate(year=2024, w2_income=50_000, output="assumptions")
+
+
+def test_dir_shows_only_the_public_surface():
+    """dir() lists the state classes and public helpers, not imports."""
+    from tenforty import state_facts
+
+    shown = dir(state_facts)
+    assert {"CA", "OH", "NY", "StateFacts", "available"} <= set(shown)
+    assert set(state_facts.MODELS) <= set(shown)
+    assert "BaseModel" not in shown
+    assert "ClassVar" not in shown
+    assert "CA_AMT_ID" not in shown
+
+
+def test_internal_names_stay_importable_despite_dir():
+    """Hiding names from dir() must not stop internal imports."""
+    from tenforty.state_facts import CA_AMT_ID, MODELS, BaseModel, FactRow, Fraction
+
+    assert CA_AMT_ID and MODELS and BaseModel and Fraction and FactRow
