@@ -741,7 +741,7 @@ impl Solver<'_, '_> {
         }
         // Illinois weights on each endpoint's residual, halved each time the
         // same endpoint is kept twice in a row.
-        let mut weights = (Exact::from_integer(1), Exact::from_integer(1));
+        let mut weights = (Exact::one(), Exact::one());
         let mut kept: Option<bool> = None;
         // Bracket widths before each of the interpolation steps since the
         // last midpoint step.
@@ -797,7 +797,7 @@ impl Solver<'_, '_> {
                 // leave the proved opposite-sign bracket intact.
                 return Err(invalid("no_progress"));
             };
-            let one = || Exact::from_integer(1);
+            let one = Exact::one;
             if replaced_low {
                 weights.0 = one();
             } else {
