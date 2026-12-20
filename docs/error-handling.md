@@ -187,7 +187,7 @@ Raised when the OTS engine returns a non-zero exit code. This typically
 indicates a problem with the input data that OTS couldn't process.
 
 ```python
-from tenforty import OTSError
+from tenforty import OTSError, evaluate_return
 
 try:
     result = evaluate_return(w2_income=50000, backend="ots")
@@ -236,7 +236,7 @@ Raised when OTS output cannot be parsed. This usually indicates an unexpected
 output format from OTS.
 
 ```python
-from tenforty import OTSParseError
+from tenforty import OTSParseError, evaluate_return
 
 try:
     result = evaluate_return(w2_income=50000, backend="ots")
