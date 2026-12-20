@@ -1817,16 +1817,15 @@ class GraphBackend:
             # accepted start never runs the float solver.
             reply = row(phase="seed")
             if "seed" in reply:
-                proposal, note = None, None
-                if reply["seed"] == "not_accepted":
-                    proposal, note = self._proposal(
-                        tax_input,
-                        output_nodes,
-                        target / scale,
-                        var,
-                        input_nodes,
-                        domain,
-                    )
+                # The start is within the domain but off target.
+                proposal, note = self._proposal(
+                    tax_input,
+                    output_nodes,
+                    target / scale,
+                    var,
+                    input_nodes,
+                    domain,
+                )
                 reply = row(phase="after_seed", proposal=proposal, proposal_note=note)
         except GraphSolverError as error:
             raise _solver_error_for(error, var, seed, domain) from None

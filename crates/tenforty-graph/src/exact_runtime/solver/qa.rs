@@ -229,9 +229,16 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
             } else {
                 seed_open = not_accepted(first.result.as_ref().err());
                 if seed_only {
-                    // The caller decides whether proposal work is worth doing.
-                    let ending = if seed_open { "not_accepted" } else { "refused" };
-                    return Ok(serde_json::json!({"seed": ending, "trials": trials}).to_string());
+                    if !seed_open {
+                        // Refused outright: the search would report this same
+                        // failure at its first trial, so report it now.
+                        return Err(first.result.err().expect("checked above"));
+                    }
+                    // Off target: the caller decides whether proposal work is
+                    // worth doing.
+                    return Ok(
+                        serde_json::json!({"seed": "not_accepted", "trials": trials}).to_string(),
+                    );
                 }
                 if !seed_open {
                     note = None;
