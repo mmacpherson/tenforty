@@ -427,18 +427,19 @@ impl<'a> FederalRow<'a> {
                         .map_or(&[][..], |state| state.conditional.as_slice());
                     evaluate_prepared(snapshot, &[], self.require, conditional, meter)
                 });
+            // A joint return whose form declares an ownership rule cannot vary
+            // income for a state-dependent output. A federal-only output goes
+            // ahead; the form's Require invariants decide each candidate.
             let rejection = preflight.err().or_else(|| {
-                (self.status == FilingStatus::MarriedJoint && ms.owns_joint_perturbation()).then(
-                    || {
-                        let state_output = outputs.iter().any(|node| {
-                            self.graph.data.nodes[node]
-                                .name
-                                .as_deref()
-                                .is_some_and(|name| ms.is_state_output(name))
-                        });
-                        ms.refuse_mfj_solve(state_output, axis)
-                    },
-                )
+                let state_output = outputs.iter().any(|node| {
+                    self.graph.data.nodes[node]
+                        .name
+                        .as_deref()
+                        .is_some_and(|name| ms.is_state_output(name))
+                });
+                (self.status == FilingStatus::MarriedJoint && state_output)
+                    .then(|| ms.ownership_refusal(axis))
+                    .flatten()
             });
             if let Some(error) = rejection {
                 return Outcome {

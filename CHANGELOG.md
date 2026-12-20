@@ -33,9 +33,19 @@
   `unknown_input`, each naming the value and what is accepted.
 - An exact solve takes roughly 0.1 to 0.2 s (60 to 70 exact evaluations), where
   the float solver took about 6 to 120 ms when it converged.
+- `SOLVE_TOLERANCE` is one millionth of a dollar, exact and inclusive. At very
+  large magnitudes the float result and the float target can differ by
+  slightly more, while the exact values are within it.
+- MS and VA Married/Joint: a state-dependent output still raises
+  `planning_needs_owner`. A federal-only output now solves exactly where the
+  form's consistency rules allow it: VA solves; MS raises
+  `UnsupportedInputError` `invariant_failed`, because its joint AGI facts are
+  fixed while income moves and stop adding up (before, both used the float
+  solver, and MS could return an income `evaluate_return` refuses).
 - The search never goes below zero, as before. A line alias or raw graph
-  node as `for_input`, a state outside graph scope with no manifest
-  declaration, and an MS or VA Married/Joint return keep the float solver.
+  node as `for_input`, and a state outside graph scope with no manifest
+  declaration, keep the float solver, as does the browser calculator's
+  `solve` for this release.
 
 ### Changed (graph evaluation is exact)
 

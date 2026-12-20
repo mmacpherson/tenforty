@@ -294,7 +294,7 @@ one interval, not a claim that its endpoints are the nearest reachable values;
 the target from one side, on a plateau no probe lands on, ends this way too).
 
 The float solver (raw `Runtime` solves, and `solve_for_income` on a line alias
-or raw node axis, an undeclared state, or an MS or VA Married/Joint return),
+or raw node axis, or an undeclared state),
 at stage `"solve"`:
 
 - `iteration_limit`: the solver used its iteration budget.

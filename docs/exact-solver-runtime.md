@@ -50,12 +50,10 @@ Not yet exact:
 - Marginal rates and gradients (`marginal_rate`, `marginal_rates`,
   `GraphBackend.gradient(s)`, and the browser's slope plots): they run on the
   float engine.
-- The browser's `solve`, and `solve_for_income` / `GraphBackend.solve` when
-  the axis is a line alias or raw graph node, when the state has no manifest
-  declaration (reachable only with `allow_unvalidated`), or on a
-  Married/Joint return in a state whose form declares a joint ownership rule
-  (MS and VA; held for a decision on who owns a hypothetical income change).
-  These keep the float solver.
+- The browser's `solve`, which stays on the float solver for this release.
+- `solve_for_income` / `GraphBackend.solve` when the axis is a line alias or
+  raw graph node, or when the state has no manifest declaration (reachable
+  only with `allow_unvalidated`). These keep the float solver.
 - The raw float `tenforty.graphlib.Runtime` and `Graph`, kept for gradients,
   solves and arbitrary graphs.
 - The OTS backend, which is OpenTaxSolver's C code working in C doubles; it is
@@ -266,8 +264,23 @@ solve takes roughly 0.1 to 0.2 s, against about 6 to 120 ms for the float
 solver. That is the price of exact arithmetic and bisection, not setup.
 
 The float solver serves exactly the stated exceptions (a line alias or raw
-node as the axis, an undeclared state, a pending joint return); every other
-solve is exact or refused, typed. Any dollar field can be the axis, a count
+node as the axis, an undeclared state); every other solve is exact or
+refused, typed.
+
+The tolerance, `tenforty.SOLVE_TOLERANCE`, is one millionth of a dollar
+(`Fraction(1, 1_000_000)`), exact and inclusive. The float solver before it
+compared strictly.
+
+Joint returns in a state whose form declares an ownership rule (MS, VA): a
+state-dependent output along an owned axis raises `planning_needs_owner`, as
+the rule says. A federal-only output goes on the exact path, and the form's
+Require invariants decide every candidate and the replay. VA's hold, so it
+solves. MS's joint AGI facts are fixed while income moves, so they stop
+adding up at the first candidate away from the starting income; the solve
+raises `UnsupportedInputError` `invariant_failed`
+(`ms_agi_fact_consistency`), saying why and to solve federal-only outputs
+with `state=None`. Wrong facts at the starting income are reported before the
+ownership refusal. Any dollar field can be the axis, a count
 cannot (`invalid_axis`). State-only dollar inputs (`dependent_exemptions`,
 `state_adjustment`) are overlaid on the state fact the form binds them to;
 where the form binds none, the solve raises `invalid_axis`. Any raw amount

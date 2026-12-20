@@ -953,22 +953,6 @@ _SOLVE_DOMAIN_UPPER = float(2**50)
 """The exact solve's default upper search bound, in dollars."""
 
 
-def _joint_ownership_pending(tax_input: TaxReturnInput) -> bool:
-    """Report a joint return in a state whose form declares a joint ownership rule.
-
-    MS and VA today. Their joint solves keep the float solver's behaviour
-    until the owner of a hypothetical income change is decided (yxun.6, an
-    open decision): state-dependent outputs are refused above, and a
-    federal-only output still solves on float slopes.
-    """
-    if tax_input.filing_status.value != "Married/Joint":
-        return False
-    form = _form_for(tax_input.state, tax_input.year.value)
-    return form is not None and any(
-        "Married/Joint" in rule["statuses"] for rule in form["planning"]
-    )
-
-
 _UNSOLVABLE_OUTPUTS = frozenset(
     {"federal_effective_tax_rate", "state_effective_tax_rate", "federal_income_tax"}
 )
@@ -1003,18 +987,40 @@ def _require_known_input(
     )
 
 
+def _held_fact_refusal(
+    tax_input: TaxReturnInput, var: str, error: GraphInputError
+) -> UnsupportedInputError:
+    """Explain a declared consistency rule that fails at a solve candidate.
+
+    The return passed the rule at its own values, so it is the candidate that
+    breaks it: the state facts are held fixed while the input moves.
+    """
+    form = _form_for(tax_input.state, tax_input.year.value) or {}
+    rule = next(
+        (rule for rule in form.get("invariants", ()) if rule["id"] == error.identifier),
+        None,
+    )
+    reason = f"{rule['message']} " if rule else ""
+    return UnsupportedInputError(
+        f"{reason}A solve keeps this return's state facts held fixed while {var} "
+        f"moves, and at another value of {var} they no longer satisfy "
+        f"{error.identifier}, so public evaluation would refuse it. No income "
+        "is returned. To solve a federal-only output, solve the return without "
+        "its state (state=None); a state output on this return needs facts "
+        "that follow the income, which the solve cannot supply.",
+        code="invariant_failed",
+        identifier=error.identifier,
+        details={"input": var},
+    )
+
+
 def _float_solve_exception(tax_input: TaxReturnInput, var: str) -> bool:
     """Report whether the float solver serves this solve; all others are exact.
 
-    A line alias or raw graph node as the axis, a state with no manifest
-    declaration (allow_unvalidated), or a joint return whose ownership rule
-    is pending.
+    A line alias or raw graph node as the axis, or a state with no manifest
+    declaration (allow_unvalidated).
     """
-    return (
-        var not in TaxReturnInput.model_fields
-        or not _state_declared(tax_input)
-        or _joint_ownership_pending(tax_input)
-    )
+    return var not in TaxReturnInput.model_fields or not _state_declared(tax_input)
 
 
 def _state_declared(tax_input: TaxReturnInput) -> bool:
@@ -1797,6 +1803,8 @@ class GraphBackend:
         except GraphSolverError as error:
             raise _solver_error_for(error, var, seed, domain) from None
         except GraphInputError as error:
+            if error.code == "invariant_failed":
+                raise _held_fact_refusal(tax_input, var, error) from None
             if error.code != "invalid_axis":
                 raise
             raise GraphInputError(

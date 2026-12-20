@@ -2875,10 +2875,16 @@ def solve_for_income(
     public path would refuse (a state fact it needs, a failed consistency
     check) raises that refusal.
 
-    A line alias or raw graph node as ``for_input``, and a Married/Joint
-    return in a state whose form declares a joint ownership rule (MS, VA), use
-    the float solver, whose ``code`` on failure is ``iteration_limit`` or
-    ``no_progress``.
+    On a Married/Joint return in a state whose form declares a joint
+    ownership rule (MS, VA), a state-dependent output raises
+    ``planning_needs_owner``; a federal-only output solves exactly, and the
+    form's consistency rules decide each candidate: VA solves, while MS's
+    joint AGI facts, held fixed, stop adding up once income moves, so it
+    raises ``UnsupportedInputError`` with code ``invariant_failed``.
+
+    A line alias or raw graph node as ``for_input``, and a state with no
+    manifest declaration (``allow_unvalidated``), use the float solver, whose
+    ``code`` on failure is ``iteration_limit`` or ``no_progress``.
     """
     if for_input in _DISCRETE_INPUTS:
         raise GraphInputError(
