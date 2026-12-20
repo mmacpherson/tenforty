@@ -1,7 +1,7 @@
-use crate::eval::{EvalError, NodeMap, Runtime};
+use crate::eval::{EvalError, NodeHashBuilder, NodeMap, NodeSet, Runtime};
 use crate::graph::{NodeId, Op};
 use crate::operations::{self, Boundary, Context, DirectionResolver, Jet, Mode, Tangent};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 /// Compute the adjoint of every node with respect to an output node.
 ///
@@ -11,14 +11,14 @@ use std::collections::{HashMap, HashSet};
 /// repeatedly.
 pub fn adjoints(runtime: &mut Runtime, output: NodeId) -> Result<HashMap<NodeId, f64>, EvalError> {
     let (adjoints, _) = adjoints_with_order(runtime, output, Mode::Planning)?;
-    Ok(adjoints)
+    Ok(adjoints.into_iter().collect())
 }
 
 fn adjoints_with_order(
     runtime: &mut Runtime,
     output: NodeId,
     mode: Mode,
-) -> Result<(HashMap<NodeId, f64>, Vec<NodeId>), EvalError> {
+) -> Result<(NodeMap<f64>, Vec<NodeId>), EvalError> {
     runtime.eval_node(output)?;
 
     let order = runtime
@@ -26,7 +26,7 @@ fn adjoints_with_order(
         .reachable_topological_order(&[output], runtime.filing_status())?;
     let values = runtime.get_all_values();
 
-    let mut adjoints: HashMap<NodeId, f64> = HashMap::new();
+    let mut adjoints = NodeMap::default();
     adjoints.insert(output, 1.0);
 
     for &node_id in order.iter().rev() {
@@ -90,7 +90,7 @@ fn gradient_slices(
         runtime.graph().require_continuous_axis(input)?;
     }
     let (adjoints, order) = adjoints_with_order(runtime, output, Mode::Planning)?;
-    let mut table_paths = HashSet::new();
+    let mut table_paths = NodeSet::default();
     for &id in &order {
         let Some(node) = runtime.graph().nodes.get(&id) else {
             continue;
@@ -109,7 +109,7 @@ fn gradient_slices(
 
     for inputs in input_groups {
         if table_paths.contains(&output) {
-            let mut cache = HashMap::new();
+            let mut cache = DirectionalCache::default();
             let (_, Tangent(tangent)) =
                 table_directional(runtime, output, inputs, Mode::Planning, &mut cache)?;
             gradients.push(tangent);
@@ -130,7 +130,7 @@ fn gradient_slices(
     Ok(gradients)
 }
 
-type DirectionalCache = HashMap<(NodeId, Mode), Result<Jet, EvalError>>;
+type DirectionalCache = HashMap<(NodeId, Mode), Result<Jet, EvalError>, NodeHashBuilder>;
 
 /// One cache belongs to one input group and keeps true and planning jets
 /// separate. Only point values reach the ordinary runtime.
@@ -229,7 +229,7 @@ pub(crate) fn benchmark_directional(
     }
     let mut jets = Vec::new();
     for group in groups {
-        let mut cache = HashMap::new();
+        let mut cache = DirectionalCache::default();
         for &output in outputs {
             jets.push(table_directional(runtime, output, group, mode, &mut cache)?);
         }
@@ -262,7 +262,7 @@ pub(crate) fn traced_direction(
                 .map(|(_, delta)| *delta)
                 .sum()
         },
-        cache: &mut HashMap::new(),
+        cache: &mut DirectionalCache::default(),
         trace: Some(trace),
         speculative: false,
     }
@@ -273,7 +273,7 @@ pub(crate) fn traced_direction(
 pub(crate) fn true_adjoints(
     runtime: &mut Runtime,
     output: NodeId,
-) -> Result<HashMap<NodeId, f64>, EvalError> {
+) -> Result<NodeMap<f64>, EvalError> {
     adjoints_with_order(runtime, output, Mode::True).map(|(adjoints, _)| adjoints)
 }
 
@@ -293,12 +293,12 @@ pub fn gradient_sums(
 
 fn has_active_kink(
     runtime: &Runtime,
-    adjoints: &HashMap<NodeId, f64>,
+    adjoints: &NodeMap<f64>,
     inputs: &[NodeId],
     order: &[NodeId],
 ) -> Result<bool, EvalError> {
-    let active_nodes: HashSet<NodeId> = order.iter().copied().collect();
-    let mut reachable: HashSet<NodeId> = inputs
+    let active_nodes: NodeSet = order.iter().copied().collect();
+    let mut reachable: NodeSet = inputs
         .iter()
         .copied()
         .filter(|input| active_nodes.contains(input))
@@ -437,7 +437,7 @@ fn backprop(
     values: &NodeMap<f64>,
     runtime: &Runtime,
     mode: Mode,
-    adjoints: &mut HashMap<NodeId, f64>,
+    adjoints: &mut NodeMap<f64>,
 ) -> Result<(), EvalError> {
     operations::partials(
         op,
@@ -511,7 +511,7 @@ mod tests {
             },
         );
         let mut runtime = Runtime::new(&graph, FilingStatus::Single);
-        let mut cache = DirectionalCache::new();
+        let mut cache = DirectionalCache::default();
         for mode in [Mode::True, Mode::Planning] {
             for _ in 0..20 {
                 assert!(matches!(

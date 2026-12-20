@@ -1,3 +1,4 @@
+use crate::eval::NodeSet;
 use crate::exact::{ScalarDecode, ScalarEncode, ThresholdDecode, ThresholdEncode};
 use crate::exact_limits::WorkMeter;
 use crate::fact::{Absence, Comparison, FactSpec, FactUnit, IntegerExpr};
@@ -770,16 +771,16 @@ impl Graph {
         filing_status: FilingStatus,
     ) -> Result<Vec<NodeId>, GraphError> {
         let mut result = Vec::new();
-        let mut visited = std::collections::HashSet::new();
-        let mut temp_mark = std::collections::HashSet::new();
+        let mut visited = NodeSet::default();
+        let mut temp_mark = NodeSet::default();
         let mut stack = Vec::new();
 
         fn visit(
             id: NodeId,
             graph: &Graph,
             filing_status: FilingStatus,
-            visited: &mut std::collections::HashSet<NodeId>,
-            temp_mark: &mut std::collections::HashSet<NodeId>,
+            visited: &mut NodeSet,
+            temp_mark: &mut NodeSet,
             stack: &mut Vec<NodeId>,
             result: &mut Vec<NodeId>,
         ) -> Result<(), GraphError> {

@@ -90,6 +90,18 @@ impl Hasher for NodeHasher {
     fn write_u32(&mut self, value: u32) {
         self.add(u64::from(value));
     }
+
+    fn write_u64(&mut self, value: u64) {
+        self.add(value);
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        self.add(value as u64);
+    }
+
+    fn write_isize(&mut self, value: isize) {
+        self.add(value as u64);
+    }
 }
 
 impl NodeHasher {
@@ -98,8 +110,9 @@ impl NodeHasher {
     }
 }
 
-pub(crate) type NodeMap<V> = HashMap<NodeId, V, BuildHasherDefault<NodeHasher>>;
-pub(crate) type NodeSet = HashSet<NodeId, BuildHasherDefault<NodeHasher>>;
+pub(crate) type NodeHashBuilder = BuildHasherDefault<NodeHasher>;
+pub(crate) type NodeMap<V> = HashMap<NodeId, V, NodeHashBuilder>;
+pub(crate) type NodeSet = HashSet<NodeId, NodeHashBuilder>;
 
 pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     graph: &'g Graph<S, T>,
