@@ -427,6 +427,7 @@ W2 incomes at finer resolution than before.
 
 ``` python
 import seaborn.objects as so
+from tenforty import evaluate_returns
 
 df = evaluate_returns(w2_income=list(range(0, 250_001, 1_000)))
 
@@ -449,10 +450,13 @@ supports back to the 2018 tax year, every year computed on OTS by default when
 OTS is installed (its
 authors have published an edition every year for over two decades). Here we
 show the federal tax on
-$100K of W2 income for each supported year.
+$100K of W2 income for each supported year. This example needs the OTS
+backend, because the graph backend does not compute 2018.
 
 ``` python
 import polars as pl
+import seaborn.objects as so
+from tenforty import evaluate_returns
 
 df = evaluate_returns(
     year=[2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025], w2_income=100_000
@@ -485,6 +489,8 @@ taxes:
 
 ``` python
 import polars as pl
+import seaborn.objects as so
+from tenforty import evaluate_returns
 
 df = (
     evaluate_returns(
@@ -529,6 +535,8 @@ the tax excluding AMT and the AMT itself; the two layers sum to the total.
 
 ``` python
 import polars as pl
+import seaborn.objects as so
+from tenforty import evaluate_returns
 
 df = (
     evaluate_returns(
@@ -722,6 +730,8 @@ federal-only return or a state in graph scope, and a state outside it only with
 difference to expect between `"ots"` and `"auto"`:
 
 ``` python
+from tenforty import evaluate_return
+
 evaluate_return(year=2025, state="IL", w2_income=100_000, backend="graph")
 evaluate_return(
     year=2025, state="CO", w2_income=100_000, backend="graph", allow_unvalidated=True
