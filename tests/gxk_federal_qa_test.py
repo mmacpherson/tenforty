@@ -234,7 +234,12 @@ def test_ms_qss_qualified_axis_replays_original_ordinary_lift(qa):
 
 
 def test_ms_joint_candidate_cannot_choose_owner_after_valid_preflight(qa):
-    """Fixed, valid actual columns do not identify who earns the candidate."""
+    """Fixed, valid actual columns do not identify who earns the candidate.
+
+    A state-dependent output is refused for ownership. A federal-only output
+    goes ahead (option D, Mike's decision of 2026-12-19): the starting income
+    is accepted, and a candidate away from it breaks the fixed AGI split.
+    """
     from tenforty.state_facts import MS
 
     args = dict(
@@ -251,6 +256,10 @@ def test_ms_joint_candidate_cannot_choose_owner_after_valid_preflight(qa):
         qa(10.0, **args, qa_outputs=("ms_80105_L38_wages",))
     assert ownership.value.code == "planning_needs_owner"
     assert ownership.value.identifier == "ms_perturbation_ownership"
-    with pytest.raises(GraphInputError, match="non-joint") as limited:
-        qa(10.0, **args, qa_outputs=("us_1040_L1a_wages",))
-    assert limited.value.stage == "prepare"
+    accepted = qa(10.0, **args, qa_outputs=("us_1040_L1a_wages",))
+    assert accepted["replays"] == 1
+    moved = args | {"qa_bounds": (10.0, 20.0)}
+    with pytest.raises(GraphInputError) as broken:
+        qa(20.0, **moved, qa_outputs=("us_1040_L1a_wages",))
+    assert broken.value.code == "invariant_failed"
+    assert broken.value.identifier == "ms_agi_fact_consistency"
