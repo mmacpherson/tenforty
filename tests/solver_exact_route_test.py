@@ -240,3 +240,59 @@ def test_the_stated_exceptions_use_the_float_solver(routes, kw):
         target, **base, w2_income=250_000, for_input=for_input, output=output
     )
     assert routes == ["float"]
+
+
+@pytest.mark.parametrize("target", [math.inf, -math.inf, math.nan])
+def test_a_nonfinite_target_is_a_typed_input_error(target):
+    """The target must be finite; the error names it in the caller's terms."""
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(target_tax=target, year=2025, filing_status="Single")
+    assert refused.value.code == "nonfinite_input"
+    assert "target_tax" in str(refused.value)
+    assert "private" not in str(refused.value).lower()
+
+
+def test_an_unknown_output_is_named_with_what_is_accepted():
+    """An output name that resolves to nothing is refused before solving."""
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(
+            target_tax=1000.0,
+            year=2025,
+            filing_status="Single",
+            for_input="w2_income",
+            output="not_a_real_output",
+        )
+    assert refused.value.code == "unknown_output"
+    message = str(refused.value)
+    assert "not_a_real_output" in message
+    assert "total_tax" in message
+    assert "Solver failed" not in message
+
+
+def test_an_unknown_input_is_named_with_what_is_accepted():
+    """An input name that is no field, line or node is refused before solving."""
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(
+            target_tax=1000.0,
+            year=2025,
+            filing_status="Single",
+            for_input="not_a_real_input",
+        )
+    assert refused.value.code == "unknown_input"
+    message = str(refused.value)
+    assert "not_a_real_input" in message
+    assert "w2_income" in message
+
+
+def test_native_refusals_never_read_solver_failed():
+    """A native solver refusal on the public path carries a readable message."""
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(
+            100.0,
+            year=2025,
+            state="CA",
+            w2_income=50_000.0,
+            eitc_eligible=False,
+            for_input="dependent_exemptions",
+        )
+    assert "Solver failed" not in str(refused.value)
