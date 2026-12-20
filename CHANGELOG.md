@@ -1,5 +1,42 @@
 ## [Unreleased]
 
+### Changed (graph evaluation is exact)
+
+- `evaluate_return(backend="graph")`, `evaluate_returns(backend="graph")`,
+  `"auto"` when it routes to the graph, `tenforty.graphlib.ResolvedRuntime`
+  and the browser calculator now compute every line on the exact engine: each
+  amount is read as its shortest decimal (`0.1` is 1/10) and every line is an
+  exact rational, returned as the nearest float. See "What is exact" in
+  [docs/exact-solver-runtime.md](docs/exact-solver-runtime.md).
+- Lines the graph leaves unrounded lose float residue: 2024 Single with
+  $15,049.99 of wages has taxable income `449.99`, not `449.9899999999998`.
+- **A Tax Table row reached through cents that cancel is now the right row.**
+  2024 Single with $20,000.00 of interest and a $0.01 long-term gain owes
+  $543 (Tax Table row 5,400-5,450; worksheet line 5 = 20,000.01 - 14,600 -
+  0.01 = 5,400.00), not $538: floating point read line 5 as 5,399.999... and
+  took the row below. Such a change needs amounts whose cents cancel exactly
+  at a row edge; Oregon follows it through its federal tax subtraction. Over
+  625,616 returns (wages on a $250 grid with row-edge offsets, every whole
+  dollar from $20,000 to $24,000, cents-valued income mixes, and a grid built
+  to put cents-cancelling gains on Tax Table edges), that is the only class of
+  rounded figure that changed: 34,194 returns of the edge grid, by $2 to $11.
+- `federal_itemized`'s AMT difference is the difference of the two decimals,
+  computed in Rust whatever the Python `decimal` context.
+- `total_tax`, `federal_income_tax`, the effective tax rates and the bracket
+  percents are computed on the exact values and converted once, on every
+  path: 2025 Single with $400,000.01 of wages has `federal_income_tax`
+  104034.7535, not 104034.75349999999.
+- State assumption amounts use the engine's reading of the input:
+  `tax_exempt_interest=nextafter(0.5, 0)` is $0, not $1, in the Illinois
+  net-of-entered disclosure.
+- The browser runtime keeps its two engines in step after `solve`, reports
+  exact failures with structured `code`, `category`, `stage` and `node`, and
+  adds `Runtime.evalDerived`.
+- `marginal_rate(s)`, gradients and `solve_for_income` still run on the float
+  engine (the exact solve is tenforty-s48h.79); at a cents-cancelling edge a
+  marginal rate can describe the neighbouring row.
+- The browser's WASM module grows from 547 KB to 833 KB.
+
 ### Changed (OTS separate returns in CA, AZ and NY; federal separate filers)
 
 - OTS Married/Sep returns in California, Arizona and New York (every year

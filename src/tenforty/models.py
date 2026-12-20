@@ -1304,7 +1304,11 @@ class InterpretedTaxReturn(BaseModel):
 
     @model_validator(mode="after")
     def compute_federal_income_tax(self) -> "InterpretedTaxReturn":  # noqa: D102
-        if self.federal_income_tax == 0.0 and self.federal_total_tax > 0.0:
+        if (
+            "federal_income_tax" not in self.model_fields_set
+            and self.federal_income_tax == 0.0
+            and self.federal_total_tax > 0.0
+        ):
             self.federal_income_tax = (
                 self.federal_total_tax
                 - self.federal_se_tax

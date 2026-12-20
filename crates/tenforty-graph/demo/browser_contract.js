@@ -141,28 +141,46 @@ function evaluateGradientVector(runtime, outputs, inputGroups, context) {
   return values;
 }
 
-function calculateDerivedOutput(specification, values) {
-  if (specification.formula === "subtract") {
-    return specification.values.reduce(
-      (value, name) => value - values[name],
-      values[specification.from],
+// Derived outputs are computed by the exact engine from node values and
+// converted once, so they match Python's figures: each named value expands
+// to integer-weighted node terms (a missing state total contributes none).
+function derivedTerms(name, coefficient, nodes, specifications) {
+  if (name in nodes) {
+    return nodes[name] ? [[nodes[name], coefficient]] : [];
+  }
+  const specification = specifications[name];
+  if (!specification || specification.formula === "ratio_percent") {
+    throw new BrowserContractError(`Derived output cannot be summed: ${name}`);
+  }
+  const terms = (names, sign) =>
+    names.flatMap((value) =>
+      derivedTerms(value, coefficient * sign, nodes, specifications),
     );
+  if (specification.formula === "subtract") {
+    return [
+      ...terms([specification.from], 1),
+      ...terms(specification.values, -1),
+    ];
   }
   if (specification.formula === "sum") {
-    return specification.values.reduce(
-      (total, name) => total + values[name],
-      0,
-    );
-  }
-  if (specification.formula === "ratio_percent") {
-    const denominator = values[specification.denominator];
-    return denominator > 0
-      ? (values[specification.numerator] / denominator) * 100
-      : 0;
+    return terms(specification.values, 1);
   }
   throw new BrowserContractError(
     `Unknown output formula: ${specification.formula}`,
   );
+}
+
+function derivedRequest(specification, nodes, specifications) {
+  const linear = (name) => derivedTerms(name, 1, nodes, specifications);
+  if (specification.formula === "ratio_percent") {
+    return {
+      ratio_percent: {
+        numerator: linear(specification.numerator),
+        denominator: linear(specification.denominator),
+      },
+    };
+  }
+  return { linear: linear(specification.name) };
 }
 
 export async function loadBrowserContract(url = "browser_contract.json") {
@@ -559,12 +577,35 @@ export class BrowserTaxRuntime {
           : null;
     }
 
-    for (const specification of this.contract.derived_outputs) {
-      values[specification.name] = calculateDerivedOutput(
+    const nodes = {};
+    for (const [name, specification] of Object.entries(this.contract.outputs)) {
+      nodes[name] = specification.node;
+    }
+    for (const name of Object.keys(this.contract.state_outputs)) {
+      nodes[name] = stateOutputs[name] ?? null;
+    }
+    const specifications = Object.fromEntries(
+      this.contract.derived_outputs.map((specification) => [
+        specification.name,
         specification,
-        values,
+      ]),
+    );
+    const requests = this.contract.derived_outputs.map((specification) =>
+      derivedRequest(specification, nodes, specifications),
+    );
+    let derived;
+    try {
+      derived = this.runtime.evalDerived(JSON.stringify(requests));
+    } catch (error) {
+      throw new BrowserContractError(
+        `Browser contract derived outputs failed (${this.jurisdiction}): ${error}`,
+        { cause: error },
       );
     }
+    this.contract.derived_outputs.forEach((specification, index) => {
+      // A ratio over a non-positive denominator reads 0 on the page.
+      values[specification.name] = derived[index] ?? 0;
+    });
     return values;
   }
 }

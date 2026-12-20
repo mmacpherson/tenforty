@@ -263,6 +263,24 @@ STATE_NAMES = {
 
 PARITY_CASES = [
     {
+        # Cents that cancel: worksheet line 5 is 20,000.01 - 14,600 - 0.01 =
+        # 5,400.00 exactly, the 2024 Tax Table row 5,400-5,450 (Single, $543);
+        # the gain is taxed at 0%. A float engine reads 5,399.999... and the
+        # 5,350 row ($538), so this case pins that the page reads exact values.
+        "id": "federal-tax-table-cents-edge-2024",
+        "year": 2024,
+        "jurisdiction": "US",
+        "filing_status": "single",
+        "inputs": {"taxable_interest": 20000, "long_term_capital_gains": 0.01},
+        "expected": {
+            "federal_adjusted_gross_income": 20000.01,
+            "federal_taxable_income": 5400.01,
+            "federal_total_tax": 543,
+            "state_total_tax": 0,
+            "total_tax": 543,
+        },
+    },
+    {
         "id": "federal-wages-2024",
         "year": 2024,
         "jurisdiction": "US",

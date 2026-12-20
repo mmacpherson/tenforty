@@ -31,13 +31,18 @@ __all__ = [
 
 
 class ResolvedRuntime:
-    """Python raw-node access to a packaged graph with its declared setters."""
+    """Python raw-node access to a packaged graph with its declared setters.
+
+    Values come from the exact runtime, as for evaluate_return: each float set
+    is read as its shortest decimal and each value returned is the nearest
+    float to the exact result.
+    """
 
     def __init__(self, year: int, filing_status: FilingStatus) -> None:
         """Open the verified graph for one packaged year and filing status."""
-        from ..backends.graph import _load_resolved_graph
+        from ..backends.graph import _load_exact_graph
 
-        self._runtime = Runtime(_load_resolved_graph(year), filing_status)
+        self._runtime = _graphlib._ExactRuntime(_load_exact_graph(year), filing_status)
         self._declarations = tuple(by_jurisdiction(year).values())
 
     def set(self, node: str, value: int | float | bool) -> None:

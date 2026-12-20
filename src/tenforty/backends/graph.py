@@ -96,8 +96,24 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     values["itemized_amt_difference"] = 0.0
     if model is not None:
         values["itemized_deductions"] = model.regular_tax
+        # The float runtime reads this float difference. The exact runtime
+        # sets the node itself from the two amounts (_set_exact_differences).
         values["itemized_amt_difference"] = model.regular_tax - model.amt
     return values
+
+
+_EXACT_DIFFERENCES = {"itemized_amt_difference"}
+"""Naturals that are a difference of two amounts: the exact runtime reads
+them as the difference of the two canonical decimals, in Rust."""
+
+
+def _difference_operands(
+    tax_input: TaxReturnInput, natural: str
+) -> tuple[float, float]:
+    model = tax_input.federal_itemized
+    if natural != "itemized_amt_difference":
+        raise KeyError(natural)
+    return (0.0, 0.0) if model is None else (model.regular_tax, model.amt)
 
 
 _INCOME_TAX_STATES_WITHOUT_GRAPH_CONFIG = {
@@ -686,18 +702,65 @@ def _state_output_node_for_field(state: OTSState, field: str, year: int) -> str:
     return _state_output_node(form_name, line_name)
 
 
-def _effective_tax_rate(tax: float, taxable_income: float) -> float | None:
-    """Tax as a percent of taxable income; not defined unless income is positive."""
-    return tax / taxable_income * 100.0 if taxable_income > 0 else None
+def _derived_requests(state: OTSState | None, year: int) -> list[tuple[str, dict]]:
+    """List derived result fields as exact combinations of graph nodes.
 
-
-def _bracket_percent(rate_per_dollar: float | None) -> float | None:
-    """Per-dollar bracket rate as a percent, rounded to 10 places.
-
-    Rounding removes binary noise from the x100 (0.0637 -> 6.370000000000001);
-    published rates carry at most four decimals in percent, so no rate moves.
+    Each is computed on the exact values and converted to a float once:
+    sums and differences of money, rates as percents, and effective rates as
+    tax / taxable income x 100 (none unless taxable income is positive).
     """
-    return None if rate_per_dollar is None else round(rate_per_dollar * 100.0, 10)
+    fed = _FEDERAL_FIELD_TO_NODE
+    federal_total = fed["federal_total_tax"]
+    requests = [
+        (
+            "federal_income_tax",
+            {
+                "linear": [
+                    [federal_total, 1],
+                    [fed["federal_se_tax"], -1],
+                    [fed["federal_niit"], -1],
+                    [fed["federal_additional_medicare_tax"], -1],
+                ]
+            },
+        ),
+        (
+            "federal_effective_tax_rate",
+            {
+                "ratio_percent": {
+                    "numerator": [[federal_total, 1]],
+                    "denominator": [[fed["federal_taxable_income"], 1]],
+                }
+            },
+        ),
+        ("federal_tax_bracket", {"linear": [[FEDERAL_BRACKET_RATE_NODE, 100]]}),
+    ]
+    total = [[federal_total, 1]]
+    if state and state != OTSState.NONE:
+        form = STATE_FORM_NAMES[state]
+        lines = {
+            key: _state_output_node(form, line)
+            for key, line in state_output_lines(state, year).items()
+        }
+        if "state_total_tax" in lines:
+            total.append([lines["state_total_tax"], 1])
+            if "state_taxable_income" in lines:
+                requests.append(
+                    (
+                        "state_effective_tax_rate",
+                        {
+                            "ratio_percent": {
+                                "numerator": [[lines["state_total_tax"], 1]],
+                                "denominator": [[lines["state_taxable_income"], 1]],
+                            }
+                        },
+                    )
+                )
+        if "state_tax_bracket" in lines:
+            requests.append(
+                ("state_tax_bracket", {"linear": [[lines["state_tax_bracket"], 100]]})
+            )
+    requests.append(("total_tax", {"linear": total}))
+    return requests
 
 
 def _forms_dir() -> pathlib.Path:
@@ -724,23 +787,42 @@ def _load_resolved_graph_snapshot(year: int):
 
 
 def _load_resolved_graph(year: int):
-    """Return the evaluator graph from the verified year snapshot."""
+    """Return the float graph (gradients and the solver) for the year."""
     graph, _ = _load_resolved_graph_snapshot(year)
     return graph
 
 
-def _input_runtime(tax_input: TaxReturnInput):
-    """Populate a runtime from the normalized natural inputs and supplied facts."""
+@lru_cache(maxsize=4)
+def _load_exact_graph(year: int):
+    """Return the exact graph, from the same verified snapshot, for evaluation."""
+    from ..graphlib import graphlib as native
+
+    _, graph_json = _load_resolved_graph_snapshot(year)
+    return native._ExactGraph.from_json(graph_json)
+
+
+def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
+    """Populate a runtime from the normalized natural inputs and supplied facts.
+
+    Evaluation uses the exact runtime. ``exact=False`` gives the float runtime
+    that gradients and the legacy solver need; it is never used for a value
+    a public evaluate call returns.
+    """
     from ..graphlib import FilingStatus, Runtime
+    from ..graphlib import graphlib as native
 
     inputs_dict = _natural_values(tax_input)
-    graph = _load_resolved_graph(tax_input.year.value)
+    year = tax_input.year.value
+    graph = _load_resolved_graph(year)
     filing_status = FilingStatus.from_str(
         FILING_STATUS_MAP.get(tax_input.filing_status, "single")
     )
-    evaluator = Runtime(graph, filing_status)
+    evaluator = (
+        native._ExactRuntime(_load_exact_graph(year), filing_status)
+        if exact
+        else Runtime(graph, filing_status)
+    )
 
-    year = tax_input.year.value
     form = _form_for(tax_input.state, year)
     bound_facts = (
         {fact["node"]: fact for fact in form["facts"] if fact["kind"] == "bound"}
@@ -760,7 +842,12 @@ def _input_runtime(tax_input: TaxReturnInput):
                 ):
                     continue
             if value != 0 or (fact and natural_name in tax_input.model_fields_set):
-                evaluator.set(node_name, value)
+                if exact and natural_name in _EXACT_DIFFERENCES:
+                    evaluator.set_difference(
+                        node_name, *_difference_operands(tax_input, natural_name)
+                    )
+                else:
+                    evaluator.set(node_name, value)
     for node_name, value in _fact_node_values(tax_input).items():
         evaluator.set(node_name, value)
 
@@ -884,10 +971,10 @@ class GraphBackend:
             self._available = False
         return self._available
 
-    def _create_evaluator(self, tax_input: TaxReturnInput):
-        """Create an evaluator for the given input."""
+    def _create_evaluator(self, tax_input: TaxReturnInput, *, exact: bool = True):
+        """Create an evaluator: exact for values, float for slopes and solves."""
         require_supported_inputs([tax_input])
-        return _input_runtime(tax_input)
+        return _input_runtime(tax_input, exact=exact)
 
     def evaluate(
         self, tax_input: TaxReturnInput, *, allow_unvalidated: bool = False
@@ -923,14 +1010,6 @@ class GraphBackend:
 
         if not tax_input.eitc_determined:
             result["federal_earned_income_credit"] = None
-        total_tax = result["federal_total_tax"]
-        result["total_tax"] = total_tax
-        result["federal_effective_tax_rate"] = _effective_tax_rate(
-            total_tax, result["federal_taxable_income"]
-        )
-        result["federal_tax_bracket"] = _bracket_percent(
-            evaluator.eval(FEDERAL_BRACKET_RATE_NODE)
-        )
 
         for field in _STATE_ZERO_FIELDS:
             result[field] = 0.0
@@ -938,19 +1017,12 @@ class GraphBackend:
             result[field] = None
 
         if tax_input.state and tax_input.state != OTSState.NONE:
-            state_result = self._evaluate_state(
-                evaluator, tax_input.state, tax_input.year.value
+            result.update(
+                self._evaluate_state(evaluator, tax_input.state, tax_input.year.value)
             )
-            result.update(state_result)
-            result["state_tax_bracket"] = _bracket_percent(
-                state_result.get("state_tax_bracket")
-            )
-            result["state_effective_tax_rate"] = _effective_tax_rate(
-                result["state_total_tax"], result["state_taxable_income"]
-            )
-            result["total_tax"] = result["federal_total_tax"] + result.get(
-                "state_total_tax", 0.0
-            )
+        requests = _derived_requests(tax_input.state, tax_input.year.value)
+        values = evaluator.eval_derived(json.dumps([spec for _, spec in requests]))
+        result.update(zip((field for field, _ in requests), values, strict=True))
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
@@ -1050,7 +1122,7 @@ class GraphBackend:
                 normalized.setdefault(name, []).append(float(value))
         inputs = normalized
 
-        graph = _load_resolved_graph(year)
+        graph = _load_exact_graph(year)
 
         graph_inputs = {}
         form = _form_for(state, year)
@@ -1112,11 +1184,26 @@ class GraphBackend:
                 f"absent from the resolved graph: {missing_outputs}"
             )
 
-        # Call the batch API
+        # Rows are concrete by now (cross mode expanded above); the exact batch
+        # evaluates each one as the scalar path does, in parallel, with the
+        # same exact differences and derived values.
+        differences = {}
+        for natural_name in _EXACT_DIFFERENCES:
+            pairs = [_difference_operands(row, natural_name) for row in tax_inputs]
+            for node_name in _lowered_input_nodes(natural_name, state, year):
+                graph_inputs.pop(node_name, None)
+                differences[node_name] = (
+                    [minuend for minuend, _ in pairs],
+                    [subtrahend for _, subtrahend in pairs],
+                )
+        requests = _derived_requests(state, year)
         graph_statuses = [FILING_STATUS_MAP.get(s, s) for s in statuses]
-        eval_fn = graph.eval_scenarios_zip if mode == "zip" else graph.eval_scenarios
-        status_col, input_cols, output_cols = eval_fn(
-            graph_inputs, graph_statuses, requested_nodes
+        status_col, input_cols, output_cols, derived_rows = graph.eval_scenarios_zip(
+            graph_inputs,
+            graph_statuses,
+            requested_nodes,
+            differences=differences,
+            derived=json.dumps([spec for _, spec in requests]),
         )
 
         # Build final dictionary
@@ -1159,56 +1246,13 @@ class GraphBackend:
             for row in range(len(status_col))
         ]
 
-        # Derived fields: the same definitions as the single path.
-        final_results["federal_tax_bracket"] = [
-            _bracket_percent(rate) for rate in final_results["federal_tax_bracket"]
-        ]
-        final_results["federal_effective_tax_rate"] = [
-            _effective_tax_rate(tax, taxable)
-            for tax, taxable in zip(
-                final_results["federal_total_tax"],
-                final_results["federal_taxable_income"],
-                strict=True,
-            )
-        ]
-
+        # Derived fields: the same exact definitions as the single path.
         for field in _STATE_ZERO_FIELDS:
             final_results.setdefault(field, [0.0] * count)
-        has_state = bool(state and state != OTSState.NONE)
-        final_results["state_tax_bracket"] = [
-            _bracket_percent(rate)
-            for rate in final_results.get("state_tax_bracket", [None] * count)
-        ]
-        final_results["state_effective_tax_rate"] = [
-            _effective_tax_rate(tax, taxable) if has_state else None
-            for tax, taxable in zip(
-                final_results["state_total_tax"],
-                final_results["state_taxable_income"],
-                strict=True,
-            )
-        ]
-
-        final_results["total_tax"] = [
-            f + s
-            for f, s in zip(
-                final_results["federal_total_tax"],
-                final_results["state_total_tax"],
-                strict=True,
-            )
-        ]
-
-        # federal_income_tax = total federal tax minus the subordinate taxes,
-        # the decomposition the InterpretedTaxReturn validator applies.
-        final_results["federal_income_tax"] = [
-            ft - se - niit - admed
-            for ft, se, niit, admed in zip(
-                final_results["federal_total_tax"],
-                final_results["federal_se_tax"],
-                final_results["federal_niit"],
-                final_results["federal_additional_medicare_tax"],
-                strict=True,
-            )
-        ]
+        for field in _STATE_RATE_FIELDS:
+            final_results[field] = [None] * count
+        for index, (field, _) in enumerate(requests):
+            final_results[field] = [row[index] for row in derived_rows]
 
         return final_results
 
@@ -1375,7 +1419,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
@@ -1399,7 +1443,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, None)
@@ -1450,7 +1494,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input, exact=False)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])

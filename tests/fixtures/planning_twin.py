@@ -173,7 +173,11 @@ def _case_evaluator(case: dict, graph):
             graph_backend, "_require_declared_invariants", lambda _tax_input: None
         ),
     ):
-        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(tax_input)
+        # The twin is a float planning construct (fractional quantizers), so
+        # it is built and read on the float runtime the gradients use.
+        evaluator, _ = graph_backend.GraphBackend()._create_evaluator(
+            tax_input, exact=False
+        )
     return evaluator
 
 

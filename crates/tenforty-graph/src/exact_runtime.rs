@@ -1,41 +1,14 @@
 use crate::canonical_float::canonical_f64_decimal;
-use crate::eval::{EvalError, EvaluationGraph, Runtime};
+use crate::eval::{EvalError, Runtime};
 #[cfg(test)]
 use crate::exact::RatioText;
-use crate::exact_graph::{ExactGraph, ExactGraphData};
+use crate::exact_graph::ExactGraph;
+#[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
+use crate::exact_graph::ExactGraphData;
 use crate::exact_limits::{ExactLimits, WorkMeter};
 use crate::exact_number::{Exact, NumberError};
-use crate::graph::{Bracket, FilingStatus, NodeId, Op, TableId};
-use crate::operations::{BracketView, Tables};
+use crate::graph::{FilingStatus, NodeId, Op};
 use std::collections::HashMap;
-
-impl BracketView<Exact> for Bracket<Exact, Option<Exact>> {
-    fn threshold(&self) -> Option<&Exact> {
-        self.threshold.as_ref()
-    }
-
-    fn rate(&self) -> &Exact {
-        &self.rate
-    }
-}
-
-impl Tables<Exact> for ExactGraphData {
-    type Bracket = Bracket<Exact, Option<Exact>>;
-
-    fn brackets(&self, status: FilingStatus, table: &TableId) -> Option<&[Self::Bracket]> {
-        self.tables
-            .get(table)
-            .map(|table| table.brackets.get(status).as_slice())
-    }
-}
-
-impl EvaluationGraph<Exact> for ExactGraphData {
-    const METERED: bool = true;
-    fn validate_active(_: &Op<Exact>, _: NodeId) -> Result<(), EvalError> {
-        // The bounded loader validates every exact operation before execution.
-        Ok(())
-    }
-}
 
 #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
 #[derive(Debug, thiserror::Error)]

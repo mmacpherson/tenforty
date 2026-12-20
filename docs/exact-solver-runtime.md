@@ -1,4 +1,66 @@
-# Private exact solver
+# Exact evaluation and the private exact solver
+
+## What is exact
+
+Since yxun.6 PR2 the graph backend evaluates returns on the exact engine.
+
+Exact:
+
+- Graph evaluation of every form line, federal and state, for
+  `evaluate_return(backend="graph")`, `evaluate_returns(backend="graph")`
+  (each row on the same exact engine, in parallel), the `"auto"` backend
+  whenever it routes to the graph, `tenforty.graphlib.ResolvedRuntime`, and the
+  browser calculator (its WASM `Runtime.eval`, `evalDerived` and
+  `checkInvariants`). Every operation, rounding step, Tax Table row and
+  threshold comparison works on exact rationals.
+- How a float that reaches the graph is read: as its shortest round-trip
+  decimal, by one canonical Rust conversion. `0.1` means 1/10, and `15049.99`
+  means 1504999/100, not the binary fraction nearest to it.
+- The derived result fields: `total_tax`, `federal_income_tax` (total federal
+  tax less Schedule SE tax, NIIT and Additional Medicare Tax), the effective
+  tax rates (tax / taxable income x 100, browser: tax / AGI x 100) and the
+  bracket percents are computed on the exact values and converted once, on
+  the scalar, batch and browser paths alike.
+- The one arithmetic step the Python preparation performs on amounts, the AMT
+  difference `federal_itemized.regular_tax - federal_itemized.amt`: the exact
+  engine subtracts the two canonical decimals in Rust (`0.3 - 0.1` is `0.2`),
+  whatever Python's `decimal` context. Copies, the qualified-into-ordinary
+  dividend lift (a maximum) and selections are exact as they are.
+- The whole-dollar amounts the state assumptions disclose (for example the
+  Illinois and California net-of-entered readings): they are the engine's
+  own reading of the input, rounded half up exactly.
+- Declared Require invariants checked before a return is computed, and the
+  browser runtime's state after a `solve`: on success both engines hold the
+  solved input, on failure both keep the input as set.
+
+Not yet exact:
+
+- The returned numbers: each is the nearest binary64 float to its exact
+  value (ties to even). The exact rational itself is not offered yet (PR5).
+- Inputs before they reach the graph: each passes the input model and the
+  setters as a Python or JavaScript float, so an `int` above 2**53 is already
+  rounded (tenforty-yxun.10), and state facts arrive as floats. Decimal, text
+  and fraction inputs are PR5.
+- Marginal rates and gradients (`marginal_rate`, `marginal_rates`,
+  `GraphBackend.gradient(s)`, and the browser's slope plots): they run on the
+  float engine.
+- `solve_for_income`, `GraphBackend.solve` and the browser's `solve`, until
+  the exact solve is activated (PR4). The private exact solver described below
+  is not on a public path.
+- The raw float `tenforty.graphlib.Runtime` and `Graph`, kept for gradients,
+  solves and arbitrary graphs.
+- The OTS backend, which is OpenTaxSolver's C code working in C doubles; it is
+  not ours to change.
+
+Resource limits: every exact evaluation runs under the runtime's size and work
+limits. A scalar call gets a fresh work budget for each `eval` and each
+`eval_derived`; a batch row gets one budget for all its line outputs and a
+second, fresh one for its derived values. No
+return in the 625,616-return comparison came near a limit (values at most 32
+bits wide, at most about 0.3 million work units against 4.3 billion), but no
+worst-case bound over all inputs is established.
+
+## Private exact solver
 
 The private solver works on a prepared exact graph snapshot. It is available
 to crate tests and the opt-in source oracle, and the default Python extension
@@ -47,7 +109,7 @@ still fail if there is insufficient work to replay it.
 Run the opt-in source oracle with
 `TENFORTY_RUN_EXACT_SOLVER_ORACLE=1 uv run pytest tests/exact_solver_oracle_test.py`.
 
-## Natural-input bisection pilot
+### Natural-input bisection pilot
 
 A crate-test-only pilot serves verified, pre-resolved mappings with five
 distinct plain graph inputs. The natural axis can be W-2 wages,
