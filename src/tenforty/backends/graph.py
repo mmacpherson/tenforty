@@ -969,6 +969,12 @@ def _joint_ownership_pending(tax_input: TaxReturnInput) -> bool:
     )
 
 
+_UNSOLVABLE_OUTPUTS = frozenset(
+    {"federal_effective_tax_rate", "state_effective_tax_rate", "federal_income_tax"}
+)
+"""Result fields that are no fixed multiple of a sum of lines, on any return."""
+
+
 @lru_cache(maxsize=4)
 def _graph_node_names(year: int) -> frozenset[str]:
     return frozenset(_load_resolved_graph(year).node_names())
@@ -1640,10 +1646,7 @@ class GraphBackend:
 
         output_nodes, scale, field = self._solve_output(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
-        input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
-        _require_known_input(tax_input, var, input_nodes)
-        _require_prepared_amounts_fixed(tax_input, input_nodes)
-        _require_declared_axes(tax_input.year.value, input_nodes)
+        input_nodes = self._solve_input_nodes(tax_input, var, output_nodes[0])
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         if _float_solve_exception(tax_input, var):
@@ -1670,6 +1673,38 @@ class GraphBackend:
             original_ordinary,
         )
 
+    def _solve_input_nodes(
+        self, tax_input: TaxReturnInput, var: str, output_node: str
+    ) -> list[str]:
+        """Resolve and check a solve axis, refusing a bad one with a typed error."""
+        try:
+            input_nodes = self._input_nodes(tax_input, var, output_node)
+        except NotImplementedError as error:
+            if getattr(error, "code", None):
+                raise
+            raise UnsupportedInputError(
+                str(error), code="invalid_axis", details={"input": var}
+            ) from None
+        _require_known_input(tax_input, var, input_nodes)
+        try:
+            _require_prepared_amounts_fixed(tax_input, input_nodes)
+        except ValueError as error:
+            if getattr(error, "code", None):
+                raise
+            raise GraphInputError(
+                str(error), code="invalid_axis", stage="prepare", details={"input": var}
+            ) from None
+        try:
+            _require_declared_axes(tax_input.year.value, input_nodes)
+        except ValueError as error:
+            raise GraphInputError(
+                str(error),
+                code="discrete_axis",
+                stage="prepare",
+                details={"input": var},
+            ) from None
+        return input_nodes
+
     def _solve_output(
         self, tax_input: TaxReturnInput, output: str
     ) -> tuple[list[str], int, str | None]:
@@ -1680,6 +1715,8 @@ class GraphBackend:
         solved: a ratio, or lines with different signs, is refused.
         """
         derived = dict(_derived_requests(tax_input.state, tax_input.year.value))
+        if output in _UNSOLVABLE_OUTPUTS and output not in derived:
+            derived[output] = {"ratio_percent": {}}
         if output in derived:
             spec = derived[output]
             terms = spec.get("linear")
@@ -1701,9 +1738,16 @@ class GraphBackend:
                 nodes,
             )
             return nodes, scales.pop(), output
-        resolved = self._resolve_output_nodes(tax_input, output)
+        try:
+            resolved = self._resolve_output_nodes(tax_input, output)
+        except ValueError as error:
+            if getattr(error, "code", None):
+                raise
+            resolved, reason = [], f" {error}."
+        else:
+            reason = ""
         known = _graph_node_names(tax_input.year.value)
-        if not all(node in known for node in resolved):
+        if not resolved or not all(node in known for node in resolved):
             accepted = sorted(
                 {"total_tax", *_FEDERAL_FIELD_TO_NODE, *derived}
                 | set(
@@ -1713,8 +1757,8 @@ class GraphBackend:
                 )
             )
             raise GraphInputError(
-                f"output {output!r} is not an output of this return. Pass a "
-                f"result field ({', '.join(accepted)}) or a graph line name.",
+                f"output {output!r} is not an output of this return.{reason} Pass "
+                f"a result field ({', '.join(accepted)}) or a graph line name.",
                 code="unknown_output",
                 stage="prepare",
                 details={"output": output},

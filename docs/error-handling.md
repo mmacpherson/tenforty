@@ -280,8 +280,13 @@ Before searching, the exact solve raises `GraphInputError` with code
 for an input the return has no line for, or a count. On every path the solve
 raises `GraphInputError` with code `nonfinite_input` for an infinite or NaN
 `target_tax`, `unknown_output` for an `output` that names no result field or
-graph line (the message lists the accepted fields), and `unknown_input` for a
-`for_input` that is no field of the return and no graph input line.
+graph line of this return (a state field without a state, or one the state
+does not report; the message lists the accepted fields), `unknown_input` for a
+`for_input` that is no field of the return and no graph input line,
+`discrete_axis` for a yes/no or count input, and `invalid_axis` for a
+prepared itemized amount. A state output of a jurisdiction with no income tax
+is the constant zero: a target of zero is met at the starting input, any
+other raises `no_bracket`.
 
 Each says only what the probes showed. `bracket_exhausted` is evidence about
 one interval, not a claim that its endpoints are the nearest reachable values;

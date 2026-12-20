@@ -21,6 +21,7 @@ from pydantic import TypeAdapter
 
 from . import state_facts as _facts
 from ._ots_extension import load_otslib
+from .errors import GraphInputError
 from .graph_scope import graph_state_in_scope
 from .models import (
     FINITE_FLOAT_COLUMNS,
@@ -2566,14 +2567,20 @@ _DISCRETE_INPUTS = frozenset(
 def _require_differentiable(tax_input: TaxReturnInput, name: str) -> None:
     """Refuse a derivative or solve axis the itemized contract does not offer."""
     if name.split(".")[0] == "federal_itemized":
-        raise ValueError(
+        raise GraphInputError(
             f"{name} is unsupported as a derivative or solve axis: federal_itemized "
-            "amounts are prepared amounts, held fixed."
+            "amounts are prepared amounts, held fixed.",
+            code="invalid_axis",
+            stage="prepare",
+            details={"input": name},
         )
     if name == "itemized_deductions" and tax_input.federal_itemized is not None:
-        raise ValueError(
+        raise GraphInputError(
             "itemized_deductions is not an axis of a call that passes "
-            "federal_itemized, whose amounts are held fixed."
+            "federal_itemized, whose amounts are held fixed.",
+            code="invalid_axis",
+            stage="prepare",
+            details={"input": name},
         )
 
 
@@ -2874,7 +2881,12 @@ def solve_for_income(
     ``no_progress``.
     """
     if for_input in _DISCRETE_INPUTS:
-        raise ValueError(f"{for_input} is discrete and cannot be solved continuously")
+        raise GraphInputError(
+            f"{for_input} is discrete and cannot be solved continuously",
+            code="discrete_axis",
+            stage="prepare",
+            details={"input": for_input},
+        )
     warn_legacy_itemized([itemized_deductions])
     arguments = dict(
         year=year,
