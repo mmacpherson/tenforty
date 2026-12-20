@@ -33,9 +33,7 @@ STATUSES = ("Single", "Married/Joint", "Married/Sep", "Head_of_House", "Widow(er
 
 def _states(year):
     return sorted(
-        state.value
-        for state in STATE_FORM_NAMES
-        if graph_state_in_scope(state, year) and state.value != "MS"
+        state.value for state in STATE_FORM_NAMES if graph_state_in_scope(state, year)
     )
 
 
@@ -284,4 +282,77 @@ def test_other_jurisdictions_constants_are_not_outputs(qa):
             eitc_eligible=False,
             w2_income=50_000,
         )
+    assert refused.value.code == "invalid_config"
+
+
+def _captured_request(**kw):
+    """Capture the adapter's native request for a row before it is sent."""
+    import json
+
+    from tenforty import _exact_federal_qa
+
+    captured = {}
+
+    def capture(graph, request):
+        captured["graph"], captured["request"] = graph, json.loads(request)
+        return json.dumps({"point": {"n": "0", "d": "1"}, "work": 0})
+
+    original = _exact_federal_qa._native
+    _exact_federal_qa._native = lambda: capture
+    try:
+        _exact_federal_qa.run(0.0, **kw)
+    finally:
+        _exact_federal_qa._native = original
+    return captured["graph"], captured["request"]
+
+
+def _native_point(graph, request):
+    import json
+
+    return json.loads(
+        native_graph_module()._qa_natural_federal(graph, json.dumps(request))
+    )
+
+
+@pytest.mark.parametrize(
+    ("output", "accepted"),
+    [
+        pytest.param("tx_notax_L1_tx_tax", True, id="own-no-tax-line"),
+        pytest.param("ky_740_L10_std", False, id="foreign-nonzero-constant"),
+        pytest.param("ak_notax_L1_ak_tax", False, id="foreign-zero"),
+        pytest.param("ca_540_L64_ca_total_tax", False, id="input-reading"),
+    ],
+)
+def test_formless_output_ownership_is_authenticated_natively(output, accepted):
+    """Rust decides a formless row's own outputs from the verified manifest.
+
+    The request is edited after the adapter builds it, so the native boundary
+    itself must refuse outputs the selected no-tax jurisdiction does not own.
+    """
+    graph, request = _captured_request(
+        year=2025, state="TX", eitc_eligible=False, w2_income=50_000
+    )
+    request["outputs"] = [output]
+    # An allowlist carried in the request would be the caller's word, not
+    # proof; edit any such field too, as a forged request would.
+    if "state_outputs" in request:
+        request["state_outputs"] = [output]
+    if accepted:
+        reply = _native_point(graph, request)
+        assert reply["point"] == {"n": "0", "d": "1"}
+    else:
+        with pytest.raises(GraphInputError) as refused:
+            _native_point(graph, request)
+        assert refused.value.code == "invalid_config"
+
+
+def test_formless_override_is_refused_on_a_row_with_a_form():
+    """A CA row (which has a manifest form) cannot claim a no-tax jurisdiction."""
+    graph, request = _captured_request(
+        year=2025, state="CA", eitc_eligible=False, w2_income=50_000
+    )
+    request["formless"] = "KY"
+    request["outputs"] = ["ky_740_L10_std"]
+    with pytest.raises(GraphInputError) as refused:
+        _native_point(graph, request)
     assert refused.value.code == "invalid_config"
