@@ -724,8 +724,9 @@ impl Solver<'_, '_> {
     /// Narrow an opposite-sign bracket to an accepted input or to two adjacent
     /// floats. In discovery mode each step proposes an Illinois (weighted
     /// false-position) point from the exact residuals, and takes the midpoint instead whenever the
-    /// proposal is not strictly inside the bracket or the last three
-    /// interpolation steps did not together halve it. Acceptance, the adjacency
+    /// proposal is not strictly inside the bracket, the last step landed on
+    /// the same output as the endpoint it replaced (a plateau), or the last
+    /// three interpolation steps did not together halve it. Acceptance, the adjacency
     /// stop and the progress check are those of plain bisection.
     fn bisect(
         &mut self,
@@ -746,6 +747,9 @@ impl Solver<'_, '_> {
         // Bracket widths before each of the interpolation steps since the
         // last midpoint step.
         let mut widths: Vec<f64> = Vec::new();
+        // The last step landed on the same output as the endpoint it
+        // replaced: a plateau, where interpolation carries no information.
+        let mut flat = false;
         loop {
             self.meter
                 .charge(1)
@@ -772,7 +776,7 @@ impl Solver<'_, '_> {
             // Three interpolation steps that did not halve the bracket between
             // them yield to a midpoint step.
             let force_midpoint =
-                widths.len() >= 3 && upper - lower > widths[widths.len() - 3] / 2.0;
+                flat || (widths.len() >= 3 && upper - lower > widths[widths.len() - 3] / 2.0);
             // The configured-bracket mode (the QA transport) keeps plain
             // bisection; discovery interpolates.
             let interpolated = if force_midpoint || !matches!(self.config.mode, Mode::Discover) {
@@ -786,10 +790,13 @@ impl Solver<'_, '_> {
             if trial.accepted {
                 return self.replay(trial, problem);
             }
+            let site = self.site(self.outputs[0]);
             let replaced_low = if trial.sign == low.sign {
+                flat = trial.residual.eqv(&low.residual, site)?;
                 low = trial;
                 true
             } else if trial.sign == high.sign {
+                flat = trial.residual.eqv(&high.residual, site)?;
                 high = trial;
                 false
             } else {
@@ -807,7 +814,6 @@ impl Solver<'_, '_> {
             // steps in a row, its residual weight halves. A midpoint step
             // does not count.
             if interpolated.is_some() && kept == Some(replaced_low) {
-                let site = self.site(self.outputs[0]);
                 let stale = if replaced_low {
                     &mut weights.1
                 } else {

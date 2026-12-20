@@ -230,8 +230,10 @@ one side with opposite residual signs form a bracket, which is narrowed to an
 accepted input or to two adjacent floats (`bracket_exhausted`, with both
 endpoints). Each narrowing step proposes an Illinois (weighted
 false-position) point computed from the exact residuals, and takes the
-midpoint instead when the proposal is not strictly inside the bracket or
-three interpolation steps have not together halved it. Plateaus and jumps
+midpoint instead when the proposal is not strictly inside the bracket, the
+last step landed on the same output as the endpoint it replaced (a plateau,
+where interpolation carries no information), or three interpolation steps
+have not together halved it. Plateaus and jumps
 defeat interpolation, so a solve can still need many steps; the guard keeps
 it from doing worse than about one halving per three steps. Running out of
 domain on both sides is `no_bracket`. Neither failure claims more than its
