@@ -12,4 +12,6 @@ waNoTax_2025 = form "wa_notax" 2025 $ do
   -- Washington has no state income tax
   _l1 <- keyOutput "L1" "wa_tax" "Washington tax (no state income tax)" $ lit 0
 
+  noIndividualIncomeTax "Washington levies no individual income tax." "L1"
+
   outputs ["L1"]

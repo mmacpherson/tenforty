@@ -164,24 +164,40 @@ The test-only ratio transport also provides precision witnesses. The public disp
 ### Python QA transport
 
 The default Python extension exports a private PyO3 transport,
-`_qa_natural_federal` and `_qa_ms_prepared`, for scalar federal and
-Mississippi point and bounded solve checks; `_qa_raise_structured` builds any
+`_qa_natural_federal` and `_qa_ms_prepared`, for scalar federal and state
+point and bounded solve checks; `_qa_raise_structured` builds any
 structured error record for tests. These are unsupported internal test seams.
 They do not activate public exact dispatch, and their limits (four natural
-axes, the Mississippi recipe only, and prebuilt models that keep only
+axes, the declared state recipes, and prebuilt models that keep only
 normalized values) are not the public exact boundary, which is still to be
 designed. The Python adapter binds the
 existing solve signature and preserves the supplied field set and pre-lift
 ordinary dividends. It passes finite binary64 bits, current federal routes, and
 the existing verified graph snapshot. A prebuilt model requires acknowledgment
-that only its normalized values remain. The Mississippi lane uses the shipped graph and complete authenticated state
-Require list. State context and fixed facts are checked even for federal
-outputs requested on a Mississippi row. The four natural axes reuse the
-federal preparation rules, then project the resulting values into the
-declared state carriers with original suppliedness. Each trial and replay
-runs the exact state rules on a fresh snapshot. Mississippi joint rows
-retain point checks. The private solve accepts non-joint statuses, since
-fixed actual AGI columns do not identify the owner of an income change.
+that only its normalized values remain. A state row (any in-scope state, since
+yxun.6 PR3) uses the shipped graph and the state's complete authenticated
+Require list from the verified manifest. Its carriers come from the manifest
+too, with nothing named per state: each bound fact's concept names the natural
+field it reads; a field with a federal route is copied from the prepared
+federal values (after the dividend lift and the Schedule SE wage derivation),
+and any other field (a count, a state-only amount) carries the row's value,
+each set only when nonzero or supplied, as the public path sets it. Declared
+presence nodes are set with their facts. Outputs must be federal, the state
+form's own, or a node of the selected no-income-tax jurisdiction's own form
+that reads no input at all (its literal zero). Eligibility is a positive
+declaration, not an absence: the spec's no-tax forms declare
+`noIndividualIncomeTax` with the line carrying their zero, and the manifest's
+inventory carries it (`no_individual_income_tax`). Rust admits a formless
+jurisdiction only with that declaration, and only its declared lines; a row
+with a declared form cannot claim one. State
+context and fixed facts are checked even for federal outputs requested on a
+state row. Each prepared point, trial and replay runs the form's declared
+Require invariants and its line-conditional fact requirements (a fact the
+return did not supply is required wherever its condition line reads 1, as the
+public preflight decides) on a fresh snapshot. A form that declares a perturbation-ownership rule for joint returns
+(Mississippi and Virginia) refuses joint solves: `planning_needs_owner` for a
+covered state output and axis, otherwise the non-joint requirement, since
+fixed joint facts do not identify the owner of an income change.
 
 Python validation and bounded native request decoding precede solve work.
 Exact graph load has its own limits. The solve ledger covers named lookups,
@@ -196,9 +212,11 @@ self-employment profit, ordinary dividends or qualified dividends from a
 frozen natural row. It retains the checked point snapshot and separately
 certifies the exact affine right-side value and presence of each changed
 carrier. The same meter covers natural preparation, point Require, the
-local-constancy proof and the composed directional traversal. Changed or
-unproven active Require dependencies refuse. Joint Mississippi rows still
-check the point and require independently established ownership to vary income.
+local-constancy proof and the composed directional traversal. A Require
+operand is proved constant when no source in its dependency closure carries
+a side certificate; changed or unproven active Require dependencies refuse.
+Joint rows of a form that declares perturbation ownership still check the
+point and require independently established ownership to vary income.
 
 For example, take fixed wages of 10 and exactly zero self-employment profit.
 The non-joint SE wage carrier is 0 at the point. With a positive profit

@@ -11,12 +11,15 @@ from pydantic import ConfigDict, TypeAdapter
 
 from .backends.graph import (
     FEDERAL_OUTPUT_NODES,
+    STATE_FORM_NAMES,
     _forms_dir,
     _require_supported_inputs_before_invariants,
+    _state_output_node,
     _validate_declared_bound_facts,
+    state_output_lines,
 )
 from .core import _graph_facts, solve_for_income
-from .form_manifest import verify_graph_artifact
+from .form_manifest import concept_fields, verify_graph_artifact
 from .mappings import FILING_STATUS_MAP, NATURAL_TO_NODES, federal_nodes_for
 from .models import DEDUCTION_CHOICE_ENCODING, FederalItemized, OTSState, TaxReturnInput
 
@@ -135,13 +138,8 @@ def run(
     if "ordinary_dividends" in fields:
         fields["ordinary_dividends"] = original_ordinary
     model = TaxReturnInput.model_validate(fields)
-    if model.state not in {OTSState.NONE, OTSState.MS} or model.year.value not in (
-        2024,
-        2025,
-    ):
-        raise ValueError(
-            "Private natural solve accepts only 2024/2025 federal or Mississippi inputs"
-        )
+    if model.year.value not in (2024, 2025):
+        raise ValueError("Private natural solve accepts only 2024/2025 inputs")
     if (qa_model and qa_model._state_facts) or (
         model.state == OTSState.NONE
         and (
@@ -156,17 +154,41 @@ def run(
     # No federal form obligations can be skipped if one is added later.
     if any(form["form"].startswith("us_") for form in manifest["forms"]):
         raise ValueError("Private federal declaration preflight is unavailable")
-    ms = None
+    state = None
     require = []
     available_outputs = {field: (node,) for field, node in _OUTPUTS.items()}
     available_outputs["total_tax"] = (_OUTPUTS["federal_total_tax"],)
-    if model.state == OTSState.MS:
+    if model.state != OTSState.NONE:
         _graph_facts(model, options["state_facts"], options["allow_unvalidated"])
         _require_supported_inputs_before_invariants((model,))
-        form = next(item for item in manifest["forms"] if item["jurisdiction"] == "MS")
+    form = next(
+        (
+            item
+            for item in manifest["forms"]
+            if model.state != OTSState.NONE
+            and item["jurisdiction"] == model.state.value
+        ),
+        None,
+    )
+    if form is not None:
         _validate_declared_bound_facts(model, form)
         require = [rule["id"] for rule in form["invariants"]]
-        ms = {
+        concepts = concept_fields(year)
+        status = model.filing_status.value
+        # A bound fact whose natural has no federal route (a count, or a
+        # state-only amount) carries the row's value; the rest are copied
+        # from the prepared federal values in Rust.
+        unrouted = sorted(
+            {
+                concepts[fact["concept"]][0]
+                for fact in form["facts"]
+                if fact["kind"] == "bound"
+                and any(policy["status"] == status for policy in fact["policies"])
+                and concepts[fact["concept"]][0] not in NATURAL_TO_NODES
+            }
+        )
+        state = {
+            "jurisdiction": model.state.value,
             "supplied": sorted(supplied),
             "facts": [
                 [fact["node"], _bits(float(model._state_facts[fact["field"]]))]
@@ -174,9 +196,22 @@ def run(
                 if fact["kind"] == "state"
                 and model._state_facts.get(fact["field"]) is not None
             ],
+            "naturals": [
+                [field, _bits(float(getattr(model, field) or 0))] for field in unrouted
+            ],
         }
         for output in form["outputs"]:
             available_outputs[output["field"]] = (output["node"],)
+    formless = None
+    if form is None and model.state != OTSState.NONE:
+        # A jurisdiction with no manifest form (no income tax) still has its
+        # public output lines. Rust authenticates the jurisdiction against the
+        # verified manifest and admits only its own input-free nodes.
+        formless = model.state.value
+        form_name = STATE_FORM_NAMES[model.state]
+        for field, line in state_output_lines(model.state, year).items():
+            available_outputs[field] = (_state_output_node(form_name, line),)
+    if "state_total_tax" in available_outputs:
         available_outputs["total_tax"] += available_outputs["state_total_tax"]
 
     outputs = qa_outputs
@@ -244,7 +279,8 @@ def run(
         "raw": raw,
         "details": details,
         "require": require,
-        "ms": ms,
+        "state": state,
+        "formless": formless,
         "routes": {name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES},
         "outputs": outputs,
         "bounds": bounds,
