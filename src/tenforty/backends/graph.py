@@ -949,7 +949,7 @@ def _require_validated(year: object, state: object, allow_unvalidated: bool) -> 
     select_backend("graph", year, state, allow_unvalidated=allow_unvalidated)
 
 
-PROPOSAL_ITERATIONS = 20
+PROPOSAL_ITERATIONS = 15
 """The float solver's iteration cap when it only proposes a candidate for the
 exact solve."""
 

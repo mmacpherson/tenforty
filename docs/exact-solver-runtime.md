@@ -218,7 +218,38 @@ on another build named by `TENFORTY_GXK_QA_LIBRARY`.
 `solve_for_income` and `GraphBackend.solve` send the validated return, its
 output nodes, the axis and the target to the natural row transport with a
 search domain of `[0, max(2**50, value)]` and the axis's current value as the
-seed. The solver probes the seed, then outward at distances 1, 2, 4, ...
+seed.
+
+First the starting input is checked exactly; if it is within tolerance it is
+returned. Then the float solver (Newton's method on float slopes, at most 15
+iterations) is asked for a candidate from the original request. The float
+solver is an untrusted proposer: the exact check is the only authority. The
+candidate is used only if it is finite and inside the search domain, and it
+is accepted only through the same single-input exact trial, fresh native
+replay and public replay as any other input, with its own work meter. It
+never carries the float runtime's state into the exact evaluation: the exact
+trial prepares the return from the original request. A candidate that is not
+within tolerance, or at which the return would be refused (a failed form
+invariant, a missing required fact), is dropped. A replay mismatch on an
+accepted candidate is raised, as for any accepted input. Only the float
+solver's documented search failures (no progress, its iteration cap) or a
+non-finite result mean there is no candidate; any other error from it
+propagates.
+
+Otherwise the search below runs from the original seed, with a fresh work
+meter holding the request's full allowance and its full trial budget, and
+its result, or its error with its evidence, is returned. A failed search's
+details carry `proposal`: `not_converged`, `out_of_domain`, `not_accepted`,
+or `unavailable` (the float graph has no node for that input). That detail
+records how the candidate ended; it is no claim about the target.
+
+Which of several acceptable inputs is returned is not promised: on a stepped
+or non-monotone output the candidate and the search can find different ones,
+and floating-point results can differ between platforms, so the same call
+need not return the same input everywhere. Every returned input meets the
+exact tolerance and has been replayed.
+
+The search probes the seed, then outward at distances 1, 2, 4, ...
 dollars on both sides, clamped to the domain, the side the seed's residual
 points to first. A step below the seed's float spacing moves nothing and does
 not close a side; only the domain edge does. Two consecutive probes on one
