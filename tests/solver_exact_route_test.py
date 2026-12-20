@@ -1,0 +1,242 @@
+"""Exact solve review findings (#554): public-field units, routing, precedence.
+
+- The target and the replay are in the requested public field's units: the
+  bracket percentages are the rate node times 100, as evaluate_return reports
+  them; fields that are not a scaled sum of nodes are refused, typed.
+- Every natural amount axis of an in-scope state goes to the exact solve or
+  raises a typed refusal; the float solver serves only the stated exceptions.
+- MS joint: wrong facts are reported before the ownership refusal.
+
+Expected values are round trips through public evaluation, or follow from the
+inputs alone (a tax of zero, a bracket percentage that no rate schedule has).
+"""
+
+import math
+from fractions import Fraction
+
+import pytest
+
+import tenforty
+from tenforty import (
+    GraphInputError,
+    GraphRuntimeError,
+    GraphSolverError,
+    UnsupportedInputError,
+    UnsupportedReturnError,
+    evaluate_return,
+    solve_for_income,
+    state_facts,
+)
+from tenforty.backends.graph import GraphBackend
+from tenforty.graph_scope import IN_SCOPE
+from tenforty.models import TaxReturnInput
+
+from .fixtures.required_facts import credit_neutral_facts
+
+pytestmark = pytest.mark.requires_graph
+
+
+def _within(observed: float, target: float) -> bool:
+    slack = Fraction(math.ulp(observed))
+    return abs(Fraction(observed) - Fraction(repr(target))) <= (
+        Fraction(tenforty.SOLVE_TOLERANCE) + slack
+    )
+
+
+@pytest.fixture
+def routes(monkeypatch):
+    """Record which engine each solve ran on."""
+    seen = []
+    exact, floating = GraphBackend._exact_solve, GraphBackend._float_solve
+
+    def record_exact(self, *args, **kwargs):
+        seen.append("exact")
+        return exact(self, *args, **kwargs)
+
+    def record_float(self, *args, **kwargs):
+        seen.append("float")
+        return floating(self, *args, **kwargs)
+
+    monkeypatch.setattr(GraphBackend, "_exact_solve", record_exact)
+    monkeypatch.setattr(GraphBackend, "_float_solve", record_float)
+    return seen
+
+
+BRACKETS = [
+    pytest.param(None, "federal_tax_bracket", id="federal"),
+    pytest.param("CA", "state_tax_bracket", id="CA"),
+    pytest.param("NY", "state_tax_bracket", id="NY"),
+]
+
+
+@pytest.mark.parametrize(("state", "field"), BRACKETS)
+def test_bracket_percentage_round_trips_in_public_units(state, field):
+    """A bracket percentage observed publicly is reached, read back publicly."""
+    kw = {"year": 2025, "state": state, "filing_status": "Single"}
+    kw["eitc_eligible"] = False
+    target = getattr(evaluate_return(backend="graph", **kw, w2_income=180_000), field)
+    assert target > 1  # a percentage, not a fraction
+    solved = solve_for_income(target_tax=target, **kw, w2_income=30_000, output=field)
+    public = getattr(evaluate_return(backend="graph", **kw, w2_income=solved), field)
+    assert _within(public, target)
+
+
+def test_a_fractional_target_is_not_a_percentage():
+    """The review's witness: 0.06 percent is no CA bracket, so no input meets it."""
+    kw = {"year": 2025, "state": "CA", "w2_income": 50_000, "eitc_eligible": False}
+    with pytest.raises(GraphSolverError):
+        solve_for_income(0.06, **kw, output="state_tax_bracket")
+
+
+@pytest.mark.parametrize(
+    ("state", "field"),
+    [
+        pytest.param(None, "federal_effective_tax_rate", id="federal-effective"),
+        pytest.param("CA", "state_effective_tax_rate", id="state-effective"),
+        pytest.param(None, "federal_income_tax", id="federal-income-tax"),
+    ],
+)
+def test_a_field_that_is_not_a_scaled_sum_is_refused(state, field):
+    """A ratio or a mixed-sign combination of lines has no exact solve; say so."""
+    kw = {"year": 2025, "state": state, "filing_status": "Single"}
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(
+            10.0, **kw, eitc_eligible=False, w2_income=50_000, output=field
+        )
+    assert refused.value.code == "invalid_config"
+    assert field in str(refused.value)
+
+
+def test_the_replay_reads_the_public_field(monkeypatch):
+    """The replay compares the field evaluate_return reports, not raw nodes."""
+    from tenforty.models import InterpretedTaxReturn
+
+    original = GraphBackend.evaluate
+
+    def shifted(self, tax_input, **kwargs):
+        result = original(self, tax_input, **kwargs)
+        data = result.model_dump() | {"federal_tax_bracket": 99.0}
+        return InterpretedTaxReturn(**data)
+
+    monkeypatch.setattr(GraphBackend, "evaluate", shifted)
+    kw = {"year": 2025, "filing_status": "Single", "eitc_eligible": False}
+    with pytest.raises(GraphSolverError) as raised:
+        solve_for_income(24.0, **kw, w2_income=120_000, output="federal_tax_bracket")
+    assert raised.value.code == "replay_mismatch"
+
+
+def _natural_axes() -> list[str]:
+    return [
+        name
+        for name, field in TaxReturnInput.model_fields.items()
+        if field.annotation is float
+    ]
+
+
+ROUTE_CASES = [
+    pytest.param(state.value, axis, id=f"{state.value}-{axis}")
+    for state, year in sorted(IN_SCOPE, key=lambda item: item[0].value)
+    if year == 2025
+    for axis in _natural_axes()
+] + [pytest.param(None, axis, id=f"federal-{axis}") for axis in _natural_axes()]
+
+
+@pytest.mark.parametrize(("state", "axis"), ROUTE_CASES)
+def test_every_natural_axis_in_scope_goes_exact_or_refuses_typed(routes, state, axis):
+    """No in-scope natural amount solve reaches the float solver."""
+    kw = {
+        "year": 2025,
+        "state": state,
+        "filing_status": "Single",
+        "eitc_eligible": False,
+        "w2_income": 50_000.0,
+        "state_facts": credit_neutral_facts(state, "Single"),
+    }
+    output = "total_tax"
+    try:
+        target = evaluate_return(backend="graph", **kw).total_tax
+        solved = solve_for_income(
+            target_tax=target, **kw, for_input=axis, output=output
+        )
+    except (GraphRuntimeError, UnsupportedReturnError) as typed:
+        assert "float" not in routes, typed
+        return
+    assert routes == ["exact"]
+    public = evaluate_return(backend="graph", **(kw | {axis: solved})).total_tax
+    assert _within(public, target)
+
+
+def test_state_only_natural_solves_exactly(routes):
+    """IN dependent exemptions: zero Indiana tax is reached on the exact path.
+
+    Exemptions are subtracted from Indiana AGI, so a large enough amount leaves
+    no Indiana income tax (county tax is zero with county code 0).
+    """
+    kw = {
+        "year": 2025,
+        "state": "IN",
+        "filing_status": "Single",
+        "eitc_eligible": False,
+        "w2_income": 50_000.0,
+        "state_facts": state_facts.IN(county_code=0),
+    }
+    solved = solve_for_income(
+        0.0, **kw, for_input="dependent_exemptions", output="state_total_tax"
+    )
+    assert routes == ["exact"]
+    assert solved > 0
+    public = evaluate_return(backend="graph", **kw, dependent_exemptions=solved)
+    assert public.state_total_tax == 0.0
+
+
+def test_ms_joint_wrong_facts_are_reported_before_ownership():
+    """Unchanged precedence: an inconsistent AGI split is refused first."""
+    with pytest.raises(UnsupportedInputError) as refused:
+        solve_for_income(
+            1000.0,
+            year=2025,
+            state="MS",
+            filing_status="Married/Joint",
+            w2_income=50_000.0,
+            eitc_eligible=False,
+            state_facts=state_facts.MS(
+                taxpayer_adjusted_gross_income=1, spouse_adjusted_gross_income=0
+            ),
+            output="state_total_tax",
+            allow_unvalidated=True,
+        )
+    assert refused.value.code == "invariant_failed"
+    assert refused.value.identifier == "ms_agi_fact_consistency"
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        pytest.param({"for_input": "L1a_wages"}, id="line-alias"),
+        pytest.param({"for_input": "us_1040_L1a_wages"}, id="raw-node"),
+        pytest.param({"state": "AL", "allow_unvalidated": True}, id="undeclared"),
+        pytest.param(
+            {
+                "state": "VA",
+                "filing_status": "Married/Joint",
+                "state_facts": state_facts.VA(spouse_virginia_adjusted_gross_income=0),
+                "output": "federal_total_tax",
+                "allow_unvalidated": True,
+            },
+            id="joint-pending",
+        ),
+    ],
+)
+def test_the_stated_exceptions_use_the_float_solver(routes, kw):
+    """Line aliases, raw nodes, undeclared states and pending joint returns."""
+    base = {"year": 2025, "filing_status": "Single", "eitc_eligible": False}
+    base |= kw
+    output = base.pop("output", "total_tax")
+    for_input = base.pop("for_input", "w2_income")
+    target = getattr(
+        evaluate_return(backend="graph", **base, w2_income=400_000), output
+    )
+    solve_for_income(
+        target, **base, w2_income=250_000, for_input=for_input, output=output
+    )
+    assert routes == ["float"]
