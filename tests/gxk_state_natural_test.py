@@ -356,3 +356,27 @@ def test_formless_override_is_refused_on_a_row_with_a_form():
     with pytest.raises(GraphInputError) as refused:
         _native_point(graph, request)
     assert refused.value.code == "invalid_config"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("jurisdiction", "output"),
+    [
+        pytest.param("KY", "ky_740_L10_std", id="KY"),
+        pytest.param("DC", "dc_d40_L5_dc_standard_deduction", id="DC"),
+    ],
+)
+def test_undeclared_income_tax_jurisdiction_is_not_formless(year, jurisdiction, output):
+    """An out-of-scope income-tax form cannot pass as a no-tax jurisdiction.
+
+    Kentucky and DC levy income tax; their forms are only undeclared in the
+    manifest. Eligibility must come from a positive no-income-tax declaration.
+    """
+    graph, request = _captured_request(
+        year=year, state="TX", eitc_eligible=False, w2_income=50_000
+    )
+    request["formless"] = jurisdiction
+    request["outputs"] = [output]
+    with pytest.raises(GraphInputError) as refused:
+        _native_point(graph, request)
+    assert refused.value.code == "invalid_config"
