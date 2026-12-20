@@ -183,8 +183,11 @@ federal values (after the dividend lift and the Schedule SE wage derivation),
 and any other field (a count, a state-only amount) carries the row's value,
 each set only when nonzero or supplied, as the public path sets it. Declared
 presence nodes are set with their facts. Outputs must be federal, the state
-form's own, or a declared output line of a jurisdiction with no manifest form
-that reads no input at all (a no-income-tax state's literal zero). State
+form's own, or a node of the selected no-income-tax jurisdiction's own form
+that reads no input at all (its literal zero). Rust authenticates that
+jurisdiction against the verified manifest: it must have no declared form and
+exactly one inventoried form with its code as prefix; a row with a declared
+form cannot claim one. State
 context and fixed facts are checked even for federal outputs requested on a
 state row. Each prepared point, trial and replay runs the form's declared
 Require invariants and its line-conditional fact requirements (a fact the

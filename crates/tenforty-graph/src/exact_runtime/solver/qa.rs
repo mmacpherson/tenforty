@@ -21,8 +21,9 @@ struct Request {
     require: Vec<String>,
     state: Option<StateRequest>,
     routes: Routes,
+    /// The selected jurisdiction when it has no manifest form.
     #[serde(default)]
-    state_outputs: Vec<String>,
+    formless: Option<String>,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
     axis: String,
@@ -75,6 +76,15 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
 
+    // A row with a manifest form never claims a formless jurisdiction.
+    if request.formless.is_some() && request.state.is_some() {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+    let formless_form = request
+        .formless
+        .as_deref()
+        .map(|jurisdiction| authenticated_formless_form(graph, request.year, jurisdiction))
+        .transpose()?;
     // Verified input bytes are supplied by Python; graph load has its own cap.
     let form = request
         .state
@@ -108,16 +118,6 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .ok_or_else(|| {
             Failure::from(EvalError::ResourceLimit(outputs[0])).at_stage(ErrorStage::Prepare)
         })?;
-    if request.state_outputs.len() > 8 || request.state_outputs.iter().any(|name| name.len() > 128)
-    {
-        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
-    }
-    let state_outputs = request
-        .state_outputs
-        .iter()
-        .map(|name| lookup(&graph, name, None, &meter))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let (names, amounts): (Vec<_>, Vec<_>) = request.raw.into_iter().unzip();
     let raw = names
         .iter()
@@ -133,7 +133,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         require: &require,
         routes: &request.routes,
         ms: context.as_ref(),
-        state_outputs: &state_outputs,
+        formless_form: formless_form.as_deref(),
     };
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
@@ -210,21 +210,9 @@ pub(crate) fn run_ms_prepared(graph: &str, payload: &str) -> Result<String, Box<
     })
 }
 
-pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
-    let form = authenticated_state_form(source, year, "MS")?;
-    if form["invariants"].as_array().is_none_or(Vec::is_empty) {
-        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
-    }
-    Ok(form)
-}
-
-/// The verified manifest's declarations for one jurisdiction, with the
-/// manifest's concept-to-field map and the form's node prefix attached.
-pub(crate) fn authenticated_state_form(
-    source: &str,
-    year: u16,
-    jurisdiction: &str,
-) -> Result<serde_json::Value, Failure> {
+/// The manifest that ships with this exact graph, after checking the graph is
+/// the shipped one.
+fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
     const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
     let (expected_graph, manifest) = match year {
         2024 => (
@@ -242,6 +230,58 @@ pub(crate) fn authenticated_state_form(
     }
     let declared: serde_json::Value = serde_json::from_str(manifest)
         .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
+    Ok(declared)
+}
+
+/// The form id of a jurisdiction the verified manifest inventories but does
+/// not declare (a no-income-tax state): exactly one inventoried form whose id
+/// starts with the jurisdiction's lowercase code, and no declared form.
+fn authenticated_formless_form(
+    source: &str,
+    year: u16,
+    jurisdiction: &str,
+) -> Result<String, Failure> {
+    let invalid = || invalid("invalid_config").at_stage(ErrorStage::Prepare);
+    let manifest = verified_manifest(source, year)?;
+    if jurisdiction.len() != 2 || !jurisdiction.bytes().all(|byte| byte.is_ascii_uppercase()) {
+        return Err(invalid());
+    }
+    let declared = manifest["forms"].as_array().ok_or_else(invalid)?;
+    if declared
+        .iter()
+        .any(|form| form["jurisdiction"] == jurisdiction)
+    {
+        return Err(invalid());
+    }
+    let prefix = format!("{}_", jurisdiction.to_ascii_lowercase());
+    let mut forms = manifest["inventory"]
+        .as_array()
+        .ok_or_else(invalid)?
+        .iter()
+        .filter_map(|entry| entry["form"].as_str())
+        .filter(|form| form.starts_with(&prefix));
+    match (forms.next(), forms.next()) {
+        (Some(form), None) => Ok(form.to_owned()),
+        _ => Err(invalid()),
+    }
+}
+
+pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
+    let form = authenticated_state_form(source, year, "MS")?;
+    if form["invariants"].as_array().is_none_or(Vec::is_empty) {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+    Ok(form)
+}
+
+/// The verified manifest's declarations for one jurisdiction, with the
+/// manifest's concept-to-field map and the form's node prefix attached.
+pub(crate) fn authenticated_state_form(
+    source: &str,
+    year: u16,
+    jurisdiction: &str,
+) -> Result<serde_json::Value, Failure> {
+    let declared = verified_manifest(source, year)?;
     let form = declared["forms"]
         .as_array()
         .and_then(|forms| {

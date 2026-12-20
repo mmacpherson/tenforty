@@ -499,7 +499,7 @@ fn exact_federal_point_and_solve_fan_out_raw_slots() {
             year,
             routes: fixture_routes(year),
             ms: None,
-            state_outputs: &[],
+            formless_form: None,
             status: FilingStatus::Single,
             raw: &raw,
             details: &details,
@@ -578,7 +578,7 @@ fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
         year: 2024,
         routes: fixture_routes(2024),
         ms: None,
-        state_outputs: &[],
+        formless_form: None,
         status: FilingStatus::Single,
         raw: &[],
         details: &details,
@@ -641,7 +641,7 @@ fn federal_binder_keeps_fixed_selectors_counts_and_eic_refusal() {
         year: 2025,
         routes: fixture_routes(2025),
         ms: None,
-        state_outputs: &[],
+        formless_form: None,
         status: FilingStatus::Single,
         raw: &[],
         details: &details,
@@ -881,7 +881,7 @@ fn ms_immutable_binding_rejects_duplicate_targets_with_absent_sources() {
         require: &[],
         routes: fixture_routes(2024),
         ms: Some(&context),
-        state_outputs: &[],
+        formless_form: None,
     };
 
     let outcome = row.solve(&[output], "w2_income", config(0.0, 4.0, "0", u64::MAX));
@@ -999,7 +999,7 @@ fn natural_direction_routes_all_authenticated_federal_wage_copies_once() {
         require: &[],
         routes,
         ms: None,
-        state_outputs: &[],
+        formless_form: None,
     };
     let wage_routes = &routes["w2_income"];
     assert!(wage_routes.len() > 1);
@@ -1398,7 +1398,7 @@ fn natural_direction_authenticated_ms_joint_checks_point_before_ownership_refusa
             require: &require,
             routes: fixture_routes(2025),
             ms: Some(&context),
-            state_outputs: &[],
+            formless_form: None,
         };
         let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
         let error = row
@@ -1505,7 +1505,7 @@ fn natural_direction_composes_authenticated_ms_dividend_presence() {
         require: &require,
         routes: fixture_routes(2025),
         ms: Some(&context),
-        state_outputs: &[],
+        formless_form: None,
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
     let outputs = [target];
