@@ -13,7 +13,7 @@ from fractions import Fraction
 from functools import lru_cache
 
 from .. import state_facts as _facts
-from ..errors import GraphSolverError
+from ..errors import GraphInputError, GraphSolverError
 from ..form_manifest import (
     by_jurisdiction,
     concept_fields,
@@ -968,6 +968,20 @@ def _joint_ownership_pending(tax_input: TaxReturnInput) -> bool:
     )
 
 
+def _float_solve_exception(tax_input: TaxReturnInput, var: str) -> bool:
+    """Report whether the float solver serves this solve; all others are exact.
+
+    A line alias or raw graph node as the axis, a state with no manifest
+    declaration (allow_unvalidated), or a joint return whose ownership rule
+    is pending.
+    """
+    return (
+        var not in TaxReturnInput.model_fields
+        or not _state_declared(tax_input)
+        or _joint_ownership_pending(tax_input)
+    )
+
+
 def _state_declared(tax_input: TaxReturnInput) -> bool:
     """Whether the manifest declares the row's state, as a form or as no-tax.
 
@@ -1584,36 +1598,81 @@ class GraphBackend:
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        # The return's own facts and invariants are checked before any
+        # question about the solve, as they always were.
+        require_supported_inputs([tax_input])
 
-        output_nodes = self._output_nodes(tax_input, output)
+        output_nodes, scale, field = self._solve_output(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
         _require_prepared_amounts_fixed(tax_input, input_nodes)
         _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
-        from .._exact_federal_qa import EXACT_AXES
-
-        if (
-            var not in EXACT_AXES
-            or _joint_ownership_pending(tax_input)
-            or not _state_declared(tax_input)
-        ):
-            return self._float_solve(tax_input, output_nodes, target, var, input_nodes)
-        require_supported_inputs([tax_input])
+        if _float_solve_exception(tax_input, var):
+            return self._float_solve(
+                tax_input, output_nodes, float(target) / scale, var, input_nodes
+            )
+        if TaxReturnInput.model_fields[var].annotation is not float:
+            raise GraphInputError(
+                f"{var} is not a dollar amount; the solve varies dollar amounts only.",
+                code="invalid_axis",
+                stage="prepare",
+                details={"input": var},
+            )
         if rebuild is None:
             rebuild = _validated_copy(tax_input, var)
         if original_ordinary is None:
             original_ordinary = tax_input.ordinary_dividends
         return self._exact_solve(
-            tax_input, output_nodes, float(target), var, rebuild, original_ordinary
+            tax_input,
+            output_nodes,
+            (float(target), scale, field),
+            var,
+            rebuild,
+            original_ordinary,
         )
+
+    def _solve_output(
+        self, tax_input: TaxReturnInput, output: str
+    ) -> tuple[list[str], int, str | None]:
+        """Resolve a solve output to nodes, the public field's scale, and the field.
+
+        A public field's value is a fixed multiple of the sum of its nodes
+        (the bracket percentages are the rate node times 100), or it cannot be
+        solved: a ratio, or lines with different signs, is refused.
+        """
+        derived = dict(_derived_requests(tax_input.state, tax_input.year.value))
+        if output in derived:
+            spec = derived[output]
+            terms = spec.get("linear")
+            scales = {coefficient for _, coefficient in terms or ()}
+            if terms is None or len(scales) != 1 or 0 in scales:
+                raise GraphInputError(
+                    f"{output} is not a fixed multiple of a sum of graph lines, so "
+                    "it cannot be solved for; solve for a tax line instead.",
+                    code="invalid_config",
+                    stage="prepare",
+                    details={"output": output},
+                )
+            nodes = [node for node, _ in terms]
+            _require_eic_determined_for(tax_input, nodes)
+            _require_declared_outputs(
+                tax_input.state,
+                tax_input.year.value,
+                tax_input.filing_status.value,
+                nodes,
+            )
+            return nodes, scales.pop(), output
+        nodes = self._output_nodes(tax_input, output)
+        public = output in InterpretedTaxReturn.model_fields
+        return nodes, 1, output if public else None
 
     def _exact_solve(
         self,
         tax_input: TaxReturnInput,
         output_nodes: list[str],
-        target: float,
+        question: tuple[float, int, str | None],
         var: str,
         rebuild: Callable[[float], TaxReturnInput],
         original_ordinary: float,
@@ -1621,6 +1680,8 @@ class GraphBackend:
         from .._exact_federal_qa import solve_row
         from ..solve_tolerance import SOLVE_TOLERANCE
 
+        target, scale, field = question
+        public_target = Fraction(repr(target))
         seed = float(getattr(tax_input, var))
         domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
         try:
@@ -1629,18 +1690,30 @@ class GraphBackend:
                 original_ordinary=original_ordinary,
                 outputs=tuple(output_nodes),
                 axis=var,
-                target=target,
-                tolerance=SOLVE_TOLERANCE,
+                target=public_target / scale,
+                tolerance=SOLVE_TOLERANCE / scale,
                 seed=seed,
                 domain=domain,
             )
         except GraphSolverError as error:
             raise _solver_error_for(error, var, seed, domain) from None
+        except GraphInputError as error:
+            if error.code != "invalid_axis":
+                raise
+            raise GraphInputError(
+                f"This return has no line that reads {var} as an amount the "
+                "solve can vary.",
+                code="invalid_axis",
+                stage=error.stage,
+                details={"input": var},
+            ) from None
         result = reply["result"]
         solution = struct.unpack(">d", bytes.fromhex(result["bits"]))[0]
-        residual = Fraction(int(result["residual"]["n"]), int(result["residual"]["d"]))
-        exact_output = Fraction(repr(target)) + residual
-        public = self._replayed_output(rebuild(solution), output_nodes)
+        residual = scale * Fraction(
+            int(result["residual"]["n"]), int(result["residual"]["d"])
+        )
+        exact_output = public_target + residual
+        public = self._replayed_output(rebuild(solution), output_nodes, field)
         if abs(residual) > SOLVE_TOLERANCE or public != float(exact_output):
             raise GraphSolverError(
                 f"The public evaluation of the solved {var} does not reproduce the "
@@ -1652,10 +1725,17 @@ class GraphBackend:
         return solution
 
     def _replayed_output(
-        self, replay_input: TaxReturnInput, output_nodes: list[str]
+        self, replay_input: TaxReturnInput, output_nodes: list[str], field: str | None
     ) -> float:
-        """Evaluate a solved return publicly and read its output, rounded once."""
-        self.evaluate(replay_input, allow_unvalidated=True)
+        """Evaluate a solved return publicly and read the requested output.
+
+        A public field is read from the result evaluate returns. A raw node
+        or line, which has no field, is read from the exact evaluator, its
+        nodes summed exactly and rounded once.
+        """
+        result = self.evaluate(replay_input, allow_unvalidated=True)
+        if field is not None:
+            return getattr(result, field)
         evaluator, _ = self._create_evaluator(replay_input)
         spec = {"linear": [[node, 1] for node in output_nodes]}
         return evaluator.eval_derived(json.dumps([spec]))[0]

@@ -230,14 +230,38 @@ domain on both sides is `no_bracket`. Neither failure claims more than its
 probes show: a target met only on a plateau the output touches from one side
 is found only if a probe lands on it.
 
+The target is in the requested output's public units. A public field is a
+fixed multiple of a sum of graph lines: `total_tax` is federal plus state
+total tax, and `federal_tax_bracket` and `state_tax_bracket` are their rate
+lines times 100, as `evaluate_return` reports them. The solver works on the
+line sum against the target divided by that multiple, with the tolerance
+divided by it too, so acceptance is still exact in the field's units. A field
+that is not such a multiple (the effective tax rates, a ratio, and
+`federal_income_tax`, whose lines have different signs) is refused with
+`GraphInputError` code `invalid_config`. Every other public field is its
+line.
+
+The tolerance bounds the exact output. The float the result reports is the
+nearest float to it, and the target's float is the nearest to its decimal, so
+at large magnitudes the two floats can differ by more than the tolerance: with
+$30,000,000,000.05 of wages, an exact residual of exactly -1/1,000,000 shows
+as a float difference of 1.9e-6.
+
 An accepted input passes the solver's own fresh replay, then a public one:
 the return is rebuilt with the solved input (the same validation and state
-facts as the caller's), evaluated with `GraphBackend.evaluate`, and the
-requested output is summed exactly and rounded once. That float must equal
-the nearest float to the exact output the solver accepted, or the solve
-raises `replay_mismatch` at stage `replay`.
+facts as the caller's) and evaluated with `GraphBackend.evaluate`, and the
+requested field is read from that result (a raw node or line, which has no
+field, is summed exactly from the exact evaluator and rounded once). That
+float must equal the nearest float to the exact output the solver accepted,
+or the solve raises `replay_mismatch` at stage `replay`.
 
-Any raw amount field can be the axis. `w2_income`, `self_employment_income`
+The float solver serves exactly the stated exceptions (a line alias or raw
+node as the axis, an undeclared state, a pending joint return); every other
+solve is exact or refused, typed. Any dollar field can be the axis, a count
+cannot (`invalid_axis`). State-only dollar inputs (`dependent_exemptions`,
+`state_adjustment`) are overlaid on the state fact the form binds them to;
+where the form binds none, the solve raises `invalid_axis`. Any raw amount
+field can be the axis. `w2_income`, `self_employment_income`
 and the two dividend fields have preparation of their own (the SE wage
 carrier and the dividend lift, re-derived on every candidate); the others are
 plain carriers that are fanned out like a supplied value. Prepared itemized

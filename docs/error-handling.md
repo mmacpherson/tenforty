@@ -274,6 +274,11 @@ at stage `"solve"`:
 and at stage `"replay"`, `replay_mismatch`: the public evaluation of the
 solved return did not reproduce the exact output the solver accepted.
 
+Before searching, the exact solve raises `GraphInputError` with code
+`invalid_config` for an output that is not a fixed multiple of a sum of lines
+(the effective tax rates, `federal_income_tax`), and with code `invalid_axis`
+for an input the return has no line for, or a count.
+
 Each says only what the probes showed. `bracket_exhausted` is evidence about
 one interval, not a claim that its endpoints are the nearest reachable values;
 `no_bracket` does not show the target is unattainable (an output that touches

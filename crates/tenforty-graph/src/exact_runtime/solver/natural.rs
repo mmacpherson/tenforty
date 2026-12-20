@@ -67,10 +67,15 @@ impl NaturalRow<'_> {
             }
             if plain {
                 self.charge(axis, meter)?;
-                if !matches!(
-                    self.graph.data.nodes.get(&axis).map(|entry| &entry.op),
-                    Some(Op::Input)
-                ) {
+                // A federal amount writes an input; a state-only natural writes
+                // its bound, writable fact.
+                let op = self.graph.data.nodes.get(&axis).map(|entry| &entry.op);
+                let writable = match op {
+                    Some(Op::Input) => true,
+                    Some(Op::Fact { .. }) => self.graph.data.writable_fact(axis)?.is_some(),
+                    _ => false,
+                };
+                if !writable {
                     return Err(Failure::Invalid("invalid_axis", Some(axis)));
                 }
             }

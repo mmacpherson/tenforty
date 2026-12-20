@@ -453,8 +453,13 @@ impl<'a> FederalRow<'a> {
             "self_employment_income" => bound.bindings.self_employment,
             "qualified_dividends" => bound.bindings.qualified_dividends,
             "ordinary_dividends" => bound.bindings.ordinary_dividends,
-            field => match bound.amounts.get(field) {
-                Some(&(node, _)) => node,
+            field => match bound
+                .amounts
+                .get(field)
+                .map(|&(node, _)| node)
+                .or_else(|| bound.ms.as_ref().and_then(|ms| ms.axes.get(field).copied()))
+            {
+                Some(node) => node,
                 None => {
                     return Outcome {
                         result: Err(invalid("invalid_axis")),
@@ -481,8 +486,12 @@ impl BoundFederal<'_> {
             self.bindings.ordinary_dividends,
             self.bindings.se_wages,
         ];
+        let state = self
+            .ms
+            .as_ref()
+            .is_some_and(|ms| ms.axes.values().any(|&axis| axis == node));
         !natural.contains(&node)
-            && self.amounts.values().any(|&(axis, _)| axis == node)
+            && (state || self.amounts.values().any(|&(axis, _)| axis == node))
             && self
                 .itemized
                 .is_none_or(|(_, regular, difference)| node != regular && node != difference)

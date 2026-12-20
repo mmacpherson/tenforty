@@ -2848,7 +2848,15 @@ def solve_for_income(
     as the shortest decimal that round-trips its float. Every returned input is
     replayed through public evaluation first. On a stepped output (Tax Table
     rows, whole-dollar state rounding) any input on the target's step may be
-    returned.
+    returned. The tolerance bounds the exact output: at large magnitudes the
+    float the result reports can differ from the float target by more.
+
+    ``target_tax`` is in the units ``evaluate_return`` reports for ``output``:
+    ``federal_tax_bracket`` and ``state_tax_bracket`` are percentages (24.0,
+    not 0.24). An output that is not a fixed multiple of a sum of lines (the
+    effective tax rates, ``federal_income_tax``) raises ``GraphInputError``
+    with code ``invalid_config``. A dollar input the return has no line for
+    raises ``GraphInputError`` with code ``invalid_axis``, as does a count.
 
     Raises ``GraphSolverError`` with ``stage`` ``"solve"`` when no input is
     accepted: ``code`` ``no_bracket`` when the outward probes found no input on

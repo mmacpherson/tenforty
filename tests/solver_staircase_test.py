@@ -44,9 +44,10 @@ def _tolerance() -> Fraction:
 def _within(value: float, target: float) -> bool:
     """|exact - target| <= tolerance, seen through the returned float.
 
-    The returned float is the nearest binary64 to the exact value, so it may
-    sit up to half an ulp from it; one ulp of slack covers that and nothing
-    else.
+    The tolerance bounds the exact output, not its float view. The returned
+    float is the nearest binary64 to the exact value, so it may sit up to half
+    an ulp from it, which at large magnitudes exceeds the tolerance itself;
+    one ulp of slack covers that and nothing else.
     """
     slack = Fraction(math.ulp(value))
     return abs(Fraction(value) - Fraction(target)) <= _tolerance() + slack

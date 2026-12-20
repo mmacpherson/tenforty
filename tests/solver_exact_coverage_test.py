@@ -57,8 +57,9 @@ def _output(kw: dict, output: str = "total_tax") -> float:
 def _assert_reached(kw: dict, target: float, output: str = "total_tax") -> None:
     """Check the public output at the solved row is within tolerance of the target.
 
-    The public float is the nearest binary64 to the exact output, so one ulp of
-    slack covers its rounding and nothing else.
+    The tolerance bounds the exact output. The public float is the nearest
+    binary64 to it, so one ulp of slack covers its rounding, which at large
+    magnitudes exceeds the tolerance itself, and nothing else.
     """
     observed = _output(kw, output)
     slack = Fraction(math.ulp(observed))

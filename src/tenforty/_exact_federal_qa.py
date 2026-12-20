@@ -49,8 +49,6 @@ _FIXED = frozenset(
     {"standard_or_itemized", "filer_65_or_older", "spouse_65_or_older", "qbi_is_sstb"}
 )
 _AMOUNTS = frozenset(NATURAL_TO_NODES) - _DERIVED - _FIXED
-EXACT_AXES = _AMOUNTS
-"""Natural amounts the exact solve can vary."""
 _OUTPUTS = {value: key for key, value in FEDERAL_OUTPUT_NODES.items()}
 
 
@@ -64,6 +62,10 @@ def _bits(amount: float) -> dict[str, str]:
     if not math.isfinite(amount):
         raise ValueError("Private natural solve requires a finite amount")
     return {"bits": struct.pack(">d", amount).hex()}
+
+
+def _ratio(value: Fraction) -> dict[str, str]:
+    return {"n": str(value.numerator), "d": str(value.denominator)}
 
 
 def _bound_scalar(value) -> None:
@@ -218,7 +220,7 @@ def solve_row(
     original_ordinary: float,
     outputs: tuple[str, ...],
     axis: str,
-    target: float,
+    target: Fraction,
     tolerance: Fraction,
     seed: float,
     domain: tuple[float, float],
@@ -238,11 +240,8 @@ def solve_row(
         "bounds": [_bits(bound)["bits"] for bound in domain],
         "seed": _bits(seed)["bits"],
         "axis": axis,
-        "target": _bits(target),
-        "tolerance": {
-            "n": str(tolerance.numerator),
-            "d": str(tolerance.denominator),
-        },
+        "target": _ratio(target),
+        "tolerance": _ratio(tolerance),
         "work": 1 << 40,
     }
     return json.loads(_native()(graph, json.dumps(request, allow_nan=False)))

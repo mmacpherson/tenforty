@@ -19,6 +19,15 @@
 - Solving for self-employment income alongside wages re-derives the Schedule
   SE wage carrier on every candidate, so it no longer reports a point that is
   not a root (tenforty-gxk).
+- **`target_tax` is now in the output's public units.** For
+  `output="federal_tax_bracket"` or `"state_tax_bracket"` it is the
+  percentage `evaluate_return` reports (24.0), where the solver used to read
+  the rate (0.24). `federal_tax_bracket` used to be refused as an unknown
+  node. Effective tax rates and `federal_income_tax` are refused with
+  `GraphInputError` code `invalid_config`.
+- State-only dollar inputs (`dependent_exemptions`, `state_adjustment`) solve
+  exactly where the state's form reads them, and raise `invalid_axis`
+  elsewhere; counts raise `invalid_axis`.
 - The search never goes below zero, as before. A line alias or raw graph
   node as `for_input`, a state outside graph scope with no manifest
   declaration, and an MS or VA Married/Joint return keep the float solver.

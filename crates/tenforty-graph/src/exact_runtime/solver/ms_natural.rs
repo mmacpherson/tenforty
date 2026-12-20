@@ -26,6 +26,9 @@ pub(super) struct MsContext<'a> {
 pub(super) struct BoundMs {
     pub recipe: StateRecipe,
     pub fixed: Vec<(NodeId, Amount)>,
+    /// State-only naturals (no federal route) by field, with the fact node
+    /// each one is written to. A solve may overlay any of them.
+    pub axes: BTreeMap<String, NodeId>,
 }
 
 /// The manifest's spelling of a filing status.
@@ -83,6 +86,7 @@ impl MsContext<'_> {
             .ok_or_else(|| invalid("invalid_config"))?;
         let _ = details;
         let mut targets = HashSet::new();
+        let mut axes = BTreeMap::new();
         let mut carriers = Vec::new();
         let mut fixed = Vec::new();
         for fact in facts {
@@ -165,6 +169,7 @@ impl MsContext<'_> {
                 if bits.len() != 16 {
                     return Err(Failure::Invalid("invalid_scalar", Some(target)));
                 }
+                axes.insert(field.to_owned(), target);
                 let zero = decode_bits(bits)? == 0.0;
                 if !zero || explicit {
                     meter.charge(1).ok_or(EvalError::ResourceLimit(target))?;
@@ -216,6 +221,7 @@ impl MsContext<'_> {
                 conditional,
             },
             fixed,
+            axes,
         })
     }
 
