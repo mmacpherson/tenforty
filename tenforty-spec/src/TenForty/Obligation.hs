@@ -107,4 +107,7 @@ data Obligation
     -- so the graph can tell an absent fact from a supplied zero.
     FactPresence Text LineId
   | PublicOutput Text LineId
+  | -- | A positive declaration that the jurisdiction levies no individual
+    -- income tax, with the line that carries its zero tax.
+    NoIndividualIncomeTax Text LineId
   deriving stock (Eq, Show)

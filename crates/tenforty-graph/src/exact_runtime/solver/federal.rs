@@ -56,10 +56,10 @@ pub(super) struct FederalRow<'a> {
     pub require: &'a [&'a str],
     pub routes: &'a Routes,
     pub ms: Option<&'a ms_natural::MsContext<'a>>,
-    /// The authenticated form id of a selected jurisdiction that has no
-    /// manifest form (a no-income-tax state); its own nodes are admitted as
-    /// outputs only if they read no input.
-    pub formless_form: Option<&'a str>,
+    /// The tax lines a selected jurisdiction declares as carrying its zero
+    /// tax, under a positive no-individual-income-tax declaration in the
+    /// verified manifest; admitted as outputs only if they read no input.
+    pub formless_outputs: &'a [NodeId],
 }
 
 struct Raw<'a> {
@@ -126,13 +126,7 @@ impl<'a> FederalRow<'a> {
             let declared = graph.nodes[node].name.as_deref().is_some_and(|name| {
                 name.starts_with("us_") || self.ms.is_some_and(|state| state.is_state_output(name))
             });
-            let own_formless = self.formless_form.is_some_and(|form| {
-                graph.nodes[node]
-                    .name
-                    .as_deref()
-                    .and_then(|name| name.strip_prefix(form))
-                    .is_some_and(|rest| rest.starts_with('_'))
-            });
+            let own_formless = self.formless_outputs.contains(node);
             if !declared && !(own_formless && constant(graph, *node, meter)?) {
                 return Err(Failure::Invalid("invalid_config", Some(*node)));
             }

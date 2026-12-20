@@ -80,11 +80,12 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     if request.formless.is_some() && request.state.is_some() {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
-    let formless_form = request
+    let formless_lines = request
         .formless
         .as_deref()
-        .map(|jurisdiction| authenticated_formless_form(graph, request.year, jurisdiction))
-        .transpose()?;
+        .map(|jurisdiction| authenticated_formless_outputs(graph, request.year, jurisdiction))
+        .transpose()?
+        .unwrap_or_default();
     // Verified input bytes are supplied by Python; graph load has its own cap.
     let form = request
         .state
@@ -118,6 +119,11 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .ok_or_else(|| {
             Failure::from(EvalError::ResourceLimit(outputs[0])).at_stage(ErrorStage::Prepare)
         })?;
+    let formless_outputs = formless_lines
+        .iter()
+        .map(|name| lookup(&graph, name, None, &meter))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let (names, amounts): (Vec<_>, Vec<_>) = request.raw.into_iter().unzip();
     let raw = names
         .iter()
@@ -133,7 +139,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         require: &require,
         routes: &request.routes,
         ms: context.as_ref(),
-        formless_form: formless_form.as_deref(),
+        formless_outputs: &formless_outputs,
     };
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
@@ -233,14 +239,15 @@ fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failu
     Ok(declared)
 }
 
-/// The form id of a jurisdiction the verified manifest inventories but does
-/// not declare (a no-income-tax state): exactly one inventoried form whose id
-/// starts with the jurisdiction's lowercase code, and no declared form.
-fn authenticated_formless_form(
+/// The tax lines of a jurisdiction that the verified manifest positively
+/// declares levies no individual income tax: exactly one inventoried form
+/// with the jurisdiction's lowercase code as prefix, carrying that
+/// declaration, and no declared form. Absence of declarations is not enough.
+fn authenticated_formless_outputs(
     source: &str,
     year: u16,
     jurisdiction: &str,
-) -> Result<String, Failure> {
+) -> Result<Vec<String>, Failure> {
     let invalid = || invalid("invalid_config").at_stage(ErrorStage::Prepare);
     let manifest = verified_manifest(source, year)?;
     if jurisdiction.len() != 2 || !jurisdiction.bytes().all(|byte| byte.is_ascii_uppercase()) {
@@ -254,16 +261,36 @@ fn authenticated_formless_form(
         return Err(invalid());
     }
     let prefix = format!("{}_", jurisdiction.to_ascii_lowercase());
-    let mut forms = manifest["inventory"]
+    let mut entries = manifest["inventory"]
         .as_array()
         .ok_or_else(invalid)?
         .iter()
-        .filter_map(|entry| entry["form"].as_str())
-        .filter(|form| form.starts_with(&prefix));
-    match (forms.next(), forms.next()) {
-        (Some(form), None) => Ok(form.to_owned()),
-        _ => Err(invalid()),
-    }
+        .filter(|entry| {
+            entry["form"]
+                .as_str()
+                .is_some_and(|form| form.starts_with(&prefix))
+        });
+    let (Some(entry), None) = (entries.next(), entries.next()) else {
+        return Err(invalid());
+    };
+    let form = entry["form"].as_str().ok_or_else(invalid)?;
+    let lines = entry["no_individual_income_tax"]
+        .as_array()
+        .filter(|lines| !lines.is_empty())
+        .ok_or_else(invalid)?;
+    lines
+        .iter()
+        .map(|line| {
+            line["node"]
+                .as_str()
+                .filter(|node| {
+                    node.strip_prefix(form)
+                        .is_some_and(|rest| rest.starts_with('_'))
+                })
+                .map(str::to_owned)
+                .ok_or_else(invalid)
+        })
+        .collect()
 }
 
 pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
