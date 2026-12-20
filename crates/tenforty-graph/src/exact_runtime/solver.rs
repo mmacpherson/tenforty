@@ -115,7 +115,7 @@ impl Failure {
                 let mut record = StructuredError::new(
                     kind,
                     ErrorStage::Solve,
-                    format!("Solver failed: {}", kind.code()),
+                    invalid_message(kind.code()).into(),
                 );
                 record.node = node;
                 Ok(record)
@@ -138,6 +138,24 @@ impl Failure {
                 Ok(record)
             }
         }
+    }
+}
+
+/// A readable message for a solver refusal that carries no details of its own.
+fn invalid_message(code: &str) -> &'static str {
+    match code {
+        "invalid_axis" => "The solve axis is not an amount this return can vary.",
+        "duplicate_axis" => "The solve names the same axis twice.",
+        "unknown_input" => "The solve names an input this return does not have.",
+        "invalid_scalar" => "An amount is outside the range its line accepts.",
+        "nonfinite_input" => "An amount is not a finite number.",
+        "node_not_found" => "The solve names a line this return does not have.",
+        "resource_limit" => "The solve exceeded its work allowance.",
+        "iteration_limit" => "The solve used its trial budget without accepting an input.",
+        "no_bracket" => "The probes found no input on the other side of the target.",
+        "no_progress" => "The solve stopped without accepting an input.",
+        "replay_mismatch" => "The fresh replay of the accepted input did not accept it.",
+        _ => "The solve could not be prepared for this return.",
     }
 }
 

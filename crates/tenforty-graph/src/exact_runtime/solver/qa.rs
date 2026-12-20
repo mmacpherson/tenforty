@@ -110,7 +110,14 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     } else {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     };
-    let graph = ExactGraph::load(graph, ExactLimits::default()).map_err(Failure::Load)?;
+    let loaded;
+    let graph = match shipped_graph(graph, request.year)? {
+        Some(shipped) => shipped,
+        None => {
+            loaded = ExactGraph::load(graph, ExactLimits::default()).map_err(Failure::Load)?;
+            &loaded
+        }
+    };
     let meter = WorkMeter::new(graph.limits, request.work.min(graph.limits.eval_work));
     let outputs = request
         .outputs
@@ -226,27 +233,64 @@ pub(crate) fn run_ms_prepared(graph: &str, payload: &str) -> Result<String, Box<
     })
 }
 
-/// The manifest that ships with this exact graph, after checking the graph is
-/// the shipped one.
-fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
-    const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
-    let (expected_graph, manifest) = match year {
-        2024 => (
+/// The graph and manifest text compiled into this extension for a year.
+fn shipped(year: u16) -> Option<(usize, &'static str, &'static str)> {
+    match year {
+        2024 => Some((
+            0,
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.json"),
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2024.manifest.json"),
-        ),
-        2025 => (
+        )),
+        2025 => Some((
+            1,
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.json"),
             include_str!("../../../../../src/tenforty/forms/us_tax_graph_2025.manifest.json"),
-        ),
-        _ => return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare)),
+        )),
+        _ => None,
+    }
+}
+
+static SHIPPED_GRAPHS: [std::sync::OnceLock<ExactGraph>; 2] =
+    [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
+static SHIPPED_MANIFESTS: [std::sync::OnceLock<serde_json::Value>; 2] =
+    [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
+
+/// The loaded exact graph when `source` is byte-for-byte the graph compiled
+/// into this extension for `year`, loaded once per process; None for any
+/// other source, which the caller loads itself. The cached graph is the same
+/// load of the same bytes, under the same limits.
+fn shipped_graph(source: &str, year: u16) -> Result<Option<&'static ExactGraph>, Failure> {
+    let Some((slot, expected, _)) = shipped(year) else {
+        return Ok(None);
+    };
+    if source != expected {
+        return Ok(None);
+    }
+    let cell = &SHIPPED_GRAPHS[slot];
+    if cell.get().is_none() {
+        let graph = ExactGraph::load(expected, ExactLimits::default()).map_err(Failure::Load)?;
+        let _ = cell.set(graph);
+    }
+    Ok(cell.get())
+}
+
+/// The manifest that ships with this exact graph, after checking the graph is
+/// the shipped one. Parsed once per process.
+fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
+    const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
+    let Some((slot, expected_graph, manifest)) = shipped(year) else {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     };
     if source != expected_graph || manifest.len() > MAX_MANIFEST_BYTES {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
-    let declared: serde_json::Value = serde_json::from_str(manifest)
-        .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-    Ok(declared)
+    let cell = &SHIPPED_MANIFESTS[slot];
+    if cell.get().is_none() {
+        let declared: serde_json::Value = serde_json::from_str(manifest)
+            .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
+        let _ = cell.set(declared);
+    }
+    Ok(cell.get().cloned().expect("set above"))
 }
 
 /// The tax lines of a jurisdiction that the verified manifest positively
@@ -406,9 +450,16 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
     {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
-    let graph = ExactGraph::load(source, ExactLimits::default()).map_err(Failure::Load)?;
+    let loaded;
+    let graph = match shipped_graph(source, request.year)? {
+        Some(shipped) => shipped,
+        None => {
+            loaded = ExactGraph::load(source, ExactLimits::default()).map_err(Failure::Load)?;
+            &loaded
+        }
+    };
     let meter = WorkMeter::new(graph.limits, request.work.min(graph.limits.eval_work));
-    let output = lookup(&graph, &request.outputs[0], None, &meter)
+    let output = lookup(graph, &request.outputs[0], None, &meter)
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let mut snapshot = ExactRuntime::new(&graph, request.status);
     let mut seen = HashSet::new();

@@ -28,6 +28,11 @@
 - State-only dollar inputs (`dependent_exemptions`, `state_adjustment`) solve
   exactly where the state's form reads them, and raise `invalid_axis`
   elsewhere; counts raise `invalid_axis`.
+- An infinite or NaN `target_tax` raises `GraphInputError` `nonfinite_input`;
+  an unknown `output` raises `unknown_output` and an unknown `for_input`
+  `unknown_input`, each naming the value and what is accepted.
+- An exact solve takes roughly 0.1 to 0.2 s (60 to 70 exact evaluations), where
+  the float solver took about 6 to 120 ms when it converged.
 - The search never goes below zero, as before. A line alias or raw graph
   node as `for_input`, a state outside graph scope with no manifest
   declaration, and an MS or VA Married/Joint return keep the float solver.

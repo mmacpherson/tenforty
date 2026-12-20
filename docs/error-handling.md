@@ -277,7 +277,11 @@ solved return did not reproduce the exact output the solver accepted.
 Before searching, the exact solve raises `GraphInputError` with code
 `invalid_config` for an output that is not a fixed multiple of a sum of lines
 (the effective tax rates, `federal_income_tax`), and with code `invalid_axis`
-for an input the return has no line for, or a count.
+for an input the return has no line for, or a count. On every path the solve
+raises `GraphInputError` with code `nonfinite_input` for an infinite or NaN
+`target_tax`, `unknown_output` for an `output` that names no result field or
+graph line (the message lists the accepted fields), and `unknown_input` for a
+`for_input` that is no field of the return and no graph input line.
 
 Each says only what the probes showed. `bracket_exhausted` is evidence about
 one interval, not a claim that its endpoints are the nearest reachable values;

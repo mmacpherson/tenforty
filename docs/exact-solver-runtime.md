@@ -255,6 +255,16 @@ field, is summed exactly from the exact evaluator and rounded once). That
 float must equal the nearest float to the exact output the solver accepted,
 or the solve raises `replay_mismatch` at stage `replay`.
 
+Cost: the shipped graph and its manifest are loaded once per process (the
+transport checks the request's graph is byte-for-byte the compiled-in one; any
+other graph is loaded per call), so a solve's time is its trials. A solve
+from $50,000 to a target near $123,000 of wages takes 67 trials: about 34
+outward probes and about 33 bisection steps to bring an unrounded output
+within the tolerance. Each trial prepares the return and evaluates it exactly,
+about 1.7 ms federal and 2.5 ms with a state on the development machine, so a
+solve takes roughly 0.1 to 0.2 s, against about 6 to 120 ms for the float
+solver. That is the price of exact arithmetic and bisection, not setup.
+
 The float solver serves exactly the stated exceptions (a line alias or raw
 node as the axis, an undeclared state, a pending joint return); every other
 solve is exact or refused, typed. Any dollar field can be the axis, a count

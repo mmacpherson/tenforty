@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import json
 import logging
+import math
 import pathlib
 import struct
 import sys
@@ -968,6 +969,34 @@ def _joint_ownership_pending(tax_input: TaxReturnInput) -> bool:
     )
 
 
+@lru_cache(maxsize=4)
+def _graph_node_names(year: int) -> frozenset[str]:
+    return frozenset(_load_resolved_graph(year).node_names())
+
+
+def _require_known_input(
+    tax_input: TaxReturnInput, var: str, input_nodes: list[str]
+) -> None:
+    """Refuse a solve axis that is no field of the return and no graph input."""
+    if var in TaxReturnInput.model_fields:
+        return
+    known = _graph_node_names(tax_input.year.value)
+    if input_nodes and all(node in known for node in input_nodes):
+        return
+    amounts = sorted(
+        name
+        for name, field in TaxReturnInput.model_fields.items()
+        if field.annotation is float
+    )
+    raise GraphInputError(
+        f"for_input {var!r} is not an input of this return. Pass a dollar field "
+        f"({', '.join(amounts)}) or a graph input line name.",
+        code="unknown_input",
+        stage="prepare",
+        details={"input": var},
+    )
+
+
 def _float_solve_exception(tax_input: TaxReturnInput, var: str) -> bool:
     """Report whether the float solver serves this solve; all others are exact.
 
@@ -1598,6 +1627,13 @@ class GraphBackend:
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
+        if not math.isfinite(target):
+            raise GraphInputError(
+                f"target_tax must be a finite number, not {target!r}.",
+                code="nonfinite_input",
+                stage="prepare",
+                details={"input": "target_tax"},
+            )
         # The return's own facts and invariants are checked before any
         # question about the solve, as they always were.
         require_supported_inputs([tax_input])
@@ -1605,6 +1641,7 @@ class GraphBackend:
         output_nodes, scale, field = self._solve_output(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, var, output_nodes[0])
+        _require_known_input(tax_input, var, input_nodes)
         _require_prepared_amounts_fixed(tax_input, input_nodes)
         _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
@@ -1664,6 +1701,24 @@ class GraphBackend:
                 nodes,
             )
             return nodes, scales.pop(), output
+        resolved = self._resolve_output_nodes(tax_input, output)
+        known = _graph_node_names(tax_input.year.value)
+        if not all(node in known for node in resolved):
+            accepted = sorted(
+                {"total_tax", *_FEDERAL_FIELD_TO_NODE, *derived}
+                | set(
+                    state_output_lines(tax_input.state, tax_input.year.value)
+                    if tax_input.state and tax_input.state != OTSState.NONE
+                    else ()
+                )
+            )
+            raise GraphInputError(
+                f"output {output!r} is not an output of this return. Pass a "
+                f"result field ({', '.join(accepted)}) or a graph line name.",
+                code="unknown_output",
+                stage="prepare",
+                details={"output": output},
+            )
         nodes = self._output_nodes(tax_input, output)
         public = output in InterpretedTaxReturn.model_fields
         return nodes, 1, output if public else None
