@@ -218,12 +218,22 @@ on another build named by `TENFORTY_GXK_QA_LIBRARY`.
 `solve_for_income` and `GraphBackend.solve` send the validated return, its
 output nodes, the axis and the target to the natural row transport with a
 search domain of `[0, max(2**50, value)]` and the axis's current value as the
-seed. The solver probes the seed, then outward at distances 1, 2, 4, ...
-dollars on both sides, clamped to the domain, the side the seed's residual
-points to first. A step below the seed's float spacing moves nothing and does
-not close a side; only the domain edge does. Two consecutive probes on one
-side with opposite residual signs are bisected to an accepted input or to two
-adjacent floats (`bracket_exhausted`, with both endpoints). Running out of
+seed. The solver probes the seed, then outward on both sides, clamped to the
+domain, the side the seed's residual points to first. Each side starts one
+dollar out and at least doubles its distance every round: it grows eightfold
+across a flat stretch (output unchanged since that side's previous probe),
+and where the residual has moved toward the target it reaches 1.25 times the
+secant estimate of the crossing from the seed, between double and 1024 times
+its last distance. A step below the seed's float spacing moves nothing and
+does not close a side; only the domain edge does. Two consecutive probes on
+one side with opposite residual signs form a bracket, which is narrowed to an
+accepted input or to two adjacent floats (`bracket_exhausted`, with both
+endpoints). Each narrowing step proposes an Illinois (weighted
+false-position) point computed from the exact residuals, and takes the
+midpoint instead when the proposal is not strictly inside the bracket or
+three interpolation steps have not together halved it. Plateaus and jumps
+defeat interpolation, so a solve can still need many steps; the guard keeps
+it from doing worse than about one halving per three steps. Running out of
 domain on both sides is `no_bracket`. Neither failure claims more than its
 probes show: a target met only on a plateau the output touches from one side
 is found only if a probe lands on it.
@@ -255,23 +265,20 @@ or the solve raises `replay_mismatch` at stage `replay`.
 
 Cost: the shipped graph and its manifest are loaded once per process (the
 transport checks the request's graph is byte-for-byte the compiled-in one; any
-other graph is loaded per call), so a solve's time is its trials. A solve
-from $50,000 to a target near $123,000 of wages takes 67 trials: about 34
-outward probes and about 33 bisection steps to bring an unrounded output
-within the tolerance. Each trial prepares the return and evaluates it exactly,
-about 1.7 ms federal and 2.5 ms with a state on the development machine, so a
-solve takes roughly 0.1 to 0.2 s, against about 6 to 120 ms for the float
-solver. That is the price of exact arithmetic and bisection, not setup.
+other graph is loaded per call), so a solve's time is its trials. Each trial
+prepares the return and evaluates it exactly, about 1.7 ms federal and 2.5 ms
+with a state on the development machine. With plain doubling and plain
+bisection a solve from $50,000 to a target near $123,000 of wages took 67
+trials; the reaching discovery and Illinois narrowing above take far fewer on
+smooth and stepped stretches alike, though no count is promised.
 
 Why it is slower than the float solver it replaces: that solver ran Newton's
 method on float slopes, a handful of steps at about 0.1 ms per evaluation.
 On stepped totals (Tax Table rows, whole-dollar state rounding) Newton cycled
 across a step or stopped, and could report an input whose output was not the
-target. The exact solve instead brackets by doubling outward (about 34
-evaluations) and bisects to within the tolerance (about 33 more), and each of
-its roughly 67 evaluations prepares the whole return and evaluates it in exact
-rational arithmetic from scratch. Fewer evaluations (a float hint,
-secant-style closing) are planned in a follow-up.
+target. The exact solve instead brackets the target and narrows the bracket,
+and each of its evaluations prepares the whole return and evaluates it in
+exact rational arithmetic from scratch, at 15 to 25 times the float cost.
 
 The float solver serves exactly the stated exceptions (a line alias or raw
 node as the axis, an undeclared state); every other solve is exact or

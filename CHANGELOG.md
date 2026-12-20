@@ -31,8 +31,10 @@
 - An infinite or NaN `target_tax` raises `GraphInputError` `nonfinite_input`;
   an unknown `output` raises `unknown_output` and an unknown `for_input`
   `unknown_input`, each naming the value and what is accepted.
-- An exact solve takes roughly 0.1 to 0.2 s (60 to 70 exact evaluations), where
-  the float solver took about 6 to 120 ms when it converged.
+- An exact solve takes roughly 30 to 70 ms on the development machine, where
+  the float solver took about 6 to 120 ms when it converged: each exact
+  evaluation costs 15 to 25 times a float one, and the search narrows a
+  bracket with Illinois (false-position) steps on exact residuals.
 - `SOLVE_TOLERANCE` is one millionth of a dollar, exact and inclusive. At very
   large magnitudes the float result and the float target can differ by
   slightly more, while the exact values are within it.
