@@ -261,3 +261,78 @@ def test_extreme_finite_values_keep_the_554_outcome(
     assert expected == "ok", solved
     public = getattr(evaluate_return(backend="graph", **kw, w2_income=solved), output)
     assert _within(public, target)
+
+
+def _captured_requests(monkeypatch, kw, target, start):
+    """Solve once, capturing every native request and reply."""
+    import json
+
+    from tenforty import _exact_federal_qa as qa
+
+    calls = []
+    original = qa._native
+
+    def capture():
+        native = original()
+
+        def call(graph, request):
+            reply = native(graph, request)
+            calls.append((graph, json.loads(request), json.loads(reply)))
+            return reply
+
+        return call
+
+    monkeypatch.setattr(qa, "_native", capture)
+    solve_for_income(
+        target, **kw, w2_income=start, output="federal_adjusted_gross_income"
+    )
+    return calls, original()
+
+
+AGI_KW = {"year": 2025, "filing_status": "Single", "eitc_eligible": False}
+
+
+@pytest.mark.parametrize("phase", ["seed", "after_seed", "bad"])
+def test_a_phase_on_a_point_request_is_invalid_config(monkeypatch, phase):
+    """A phase belongs only to a seeded search; on a point request it is refused."""
+    import json
+
+    from tenforty import GraphInputError
+
+    calls, native = _captured_requests(monkeypatch, AGI_KW, 90_000.0, 60_000.0)
+    graph, request, _ = calls[0]
+    point = request | {"bounds": None, "seed": None, "phase": phase}
+    with pytest.raises(GraphInputError) as refused:
+        native(graph, json.dumps(point))
+    assert refused.value.code == "invalid_config"
+    assert refused.value.stage == "prepare"
+
+
+def test_an_unknown_phase_on_a_seeded_search_is_invalid_config(monkeypatch):
+    """The control: an unknown phase on a seeded search is refused too."""
+    import json
+
+    from tenforty import GraphInputError
+
+    calls, native = _captured_requests(monkeypatch, AGI_KW, 90_000.0, 60_000.0)
+    graph, request, _ = calls[0]
+    with pytest.raises(GraphInputError) as refused:
+        native(graph, json.dumps(request | {"phase": "bad"}))
+    assert refused.value.code == "invalid_config"
+    assert refused.value.stage == "prepare"
+
+
+def test_each_native_reply_counts_its_own_trials(monkeypatch):
+    """Two native calls, two counts: the start, then the candidate.
+
+    From $60,000 of wages to the federal AGI observed at $90,000, the seed
+    call tries the start (one trial, off target) and the second call tries
+    the candidate (one trial, accepted). Neither reply sums both.
+    """
+    calls, _ = _captured_requests(monkeypatch, AGI_KW, 90_000.0, 60_000.0)
+    [(_, seed_request, seed_reply), (_, after_request, after_reply)] = calls
+    assert seed_request["phase"] == "seed"
+    assert seed_reply == {"seed": "not_accepted", "trials": 1}
+    assert after_request["phase"] == "after_seed"
+    assert after_reply["trials"] == 1
+    assert "result" in after_reply
