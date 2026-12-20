@@ -263,6 +263,16 @@ about 1.7 ms federal and 2.5 ms with a state on the development machine, so a
 solve takes roughly 0.1 to 0.2 s, against about 6 to 120 ms for the float
 solver. That is the price of exact arithmetic and bisection, not setup.
 
+Why it is slower than the float solver it replaces: that solver ran Newton's
+method on float slopes, a handful of steps at about 0.1 ms per evaluation.
+On stepped totals (Tax Table rows, whole-dollar state rounding) Newton cycled
+across a step or stopped, and could report an input whose output was not the
+target. The exact solve instead brackets by doubling outward (about 34
+evaluations) and bisects to within the tolerance (about 33 more), and each of
+its roughly 67 evaluations prepares the whole return and evaluates it in exact
+rational arithmetic from scratch. Fewer evaluations (a float hint,
+secant-style closing) are planned in a follow-up.
+
 The float solver serves exactly the stated exceptions (a line alias or raw
 node as the axis, an undeclared state); every other solve is exact or
 refused, typed.
