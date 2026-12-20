@@ -165,7 +165,7 @@ mod tests {
 
         let graph = Graph {
             meta: None,
-            nodes,
+            nodes: nodes.into(),
             imports: vec![],
             tables: HashMap::new(),
             inputs: vec![0],

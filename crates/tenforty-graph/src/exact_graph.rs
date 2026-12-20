@@ -215,7 +215,7 @@ impl ExactGraph {
             data: Graph {
                 meta: raw.meta,
                 imports: raw.imports,
-                nodes,
+                nodes: nodes.into(),
                 tables,
                 inputs: raw.inputs,
                 outputs: raw.outputs,
