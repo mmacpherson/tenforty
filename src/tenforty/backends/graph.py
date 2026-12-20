@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import itertools
 import json
 import logging
@@ -949,9 +950,11 @@ def _require_validated(year: object, state: object, allow_unvalidated: bool) -> 
     select_backend("graph", year, state, allow_unvalidated=allow_unvalidated)
 
 
-PROPOSAL_ITERATIONS = 15
-"""The float solver's iteration cap when it only proposes a candidate for the
-exact solve."""
+PROPOSAL_ITERATIONS = 25
+"""The float solver's Newton iteration cap when it only proposes a candidate
+for the exact solve. A stall can add as many bisection midpoints inside the
+float solver, so a proposal takes at most about twice this many residual
+evaluations (plus gradients)."""
 
 _SOLVE_DOMAIN_UPPER = float(2**50)
 """The exact solve's default upper search bound, in dollars."""
@@ -1055,6 +1058,11 @@ def _validated_copy(
     return rebuild
 
 
+def _detail_number(value: float) -> float | str:
+    """Return a float error detail, as its decimal string beyond 2**53 - 1."""
+    return value if abs(value) <= (1 << 53) - 1 else repr(value)
+
+
 def _solver_error_for(
     error: GraphSolverError, var: str, seed: float, domain: tuple[float, float]
 ) -> GraphSolverError:
@@ -1068,8 +1076,8 @@ def _solver_error_for(
         )
         details = dict(error.details) | {
             "input": var,
-            "seed": seed,
-            "domain": list(domain),
+            "seed": _detail_number(seed),
+            "domain": [_detail_number(bound) for bound in domain],
         }
     elif error.code == "bracket_exhausted":
         message = (
@@ -1793,30 +1801,33 @@ class GraphBackend:
         public_target = Fraction(repr(target))
         seed = float(getattr(tax_input, var))
         domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
-        # An untrusted proposal: the exact trial and both replays decide.
-        # The float graph has no node for some state-only inputs; there is
-        # then no proposer, and the search alone decides.
-        known = _graph_node_names(tax_input.year.value)
-        if all(node in known for node in input_nodes):
-            proposal = self._float_proposal(
-                tax_input, output_nodes, target / scale, var, input_nodes
-            )
-            note = "not_converged"
-        else:
-            proposal, note = None, "unavailable"
+        row = functools.partial(
+            solve_row,
+            tax_input,
+            original_ordinary=original_ordinary,
+            outputs=tuple(output_nodes),
+            axis=var,
+            target=public_target / scale,
+            tolerance=SOLVE_TOLERANCE / scale,
+            seed=seed,
+            domain=domain,
+        )
         try:
-            reply = solve_row(
-                tax_input,
-                original_ordinary=original_ordinary,
-                outputs=tuple(output_nodes),
-                axis=var,
-                target=public_target / scale,
-                tolerance=SOLVE_TOLERANCE / scale,
-                seed=seed,
-                domain=domain,
-                proposal=proposal,
-                proposal_note=note,
-            )
+            # The starting input first, exactly, before any proposal work: an
+            # accepted start never runs the float solver.
+            reply = row(phase="seed")
+            if "seed" in reply:
+                proposal, note = None, None
+                if reply["seed"] == "not_accepted":
+                    proposal, note = self._proposal(
+                        tax_input,
+                        output_nodes,
+                        target / scale,
+                        var,
+                        input_nodes,
+                        domain,
+                    )
+                reply = row(phase="after_seed", proposal=proposal, proposal_note=note)
         except GraphSolverError as error:
             raise _solver_error_for(error, var, seed, domain) from None
         except GraphInputError as error:
@@ -1864,6 +1875,28 @@ class GraphBackend:
         spec = {"linear": [[node, 1] for node in output_nodes]}
         return evaluator.eval_derived(json.dumps([spec]))[0]
 
+    def _proposal(
+        self,
+        tax_input: TaxReturnInput,
+        output_nodes: list[str],
+        target: float,
+        var: str,
+        input_nodes: list[str],
+        domain: tuple[float, float],
+    ) -> tuple[float | None, str]:
+        """Return an untrusted candidate and the note for when there is none.
+
+        The float graph has no node for some state-only inputs; there is then
+        no proposer, and the search alone decides.
+        """
+        known = _graph_node_names(tax_input.year.value)
+        if not all(node in known for node in input_nodes):
+            return None, "unavailable"
+        proposal = self._float_proposal(
+            tax_input, output_nodes, target, var, input_nodes, domain
+        )
+        return proposal, "not_converged"
+
     def _float_proposal(
         self,
         tax_input: TaxReturnInput,
@@ -1871,6 +1904,7 @@ class GraphBackend:
         target: float,
         var: str,
         input_nodes: list[str],
+        domain: tuple[float, float],
     ) -> float | None:
         """Ask the float solver, capped, for an untrusted candidate input.
 
@@ -1881,12 +1915,16 @@ class GraphBackend:
         its own exact trial and replays.
         """
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        # The float solver's own starting guess, kept inside the exact
+        # search's domain (finite whenever the request's values are).
+        lower, upper = domain
+        guess = min(max(_float_guess(tax_input, var, target), lower), upper)
         try:
             proposal = evaluator.solve_multi_output(
                 output_nodes,
                 target,
                 input_nodes,
-                _float_guess(tax_input, var, target),
+                guess,
                 max_iterations=PROPOSAL_ITERATIONS,
             )
         except GraphSolverError as error:

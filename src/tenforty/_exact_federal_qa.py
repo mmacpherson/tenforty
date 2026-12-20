@@ -225,7 +225,8 @@ def solve_row(
     seed: float,
     domain: tuple[float, float],
     proposal: float | None = None,
-    proposal_note: str = "not_converged",
+    proposal_note: str | None = None,
+    phase: str | None = None,
 ) -> dict:
     """Solve one validated return exactly, searching outward from ``seed``.
 
@@ -246,6 +247,7 @@ def solve_row(
         # the domain. None means the float solver gave no proposal.
         "proposal": None if proposal is None else struct.pack(">d", proposal).hex(),
         "proposal_note": proposal_note if proposal is None else None,
+        "phase": phase,
         "axis": axis,
         "target": _ratio(target),
         "tolerance": _ratio(tolerance),

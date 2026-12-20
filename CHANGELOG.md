@@ -31,8 +31,9 @@
 - An infinite or NaN `target_tax` raises `GraphInputError` `nonfinite_input`;
   an unknown `output` raises `unknown_output` and an unknown `for_input`
   `unknown_input`, each naming the value and what is accepted.
-- The float solver now proposes a candidate first (at most 15 iterations); the
-  exact check is the only authority. A candidate is accepted only through the
+- After the starting input is checked exactly, the float solver proposes a
+  candidate (at most 25 Newton iterations); the exact check is the only
+  authority. A candidate is accepted only through the
   same exact trial and replays as any input; otherwise the exact search runs
   from the original input with its full budget, and a failure's `details`
   record how the candidate ended (`proposal`). Which of several acceptable

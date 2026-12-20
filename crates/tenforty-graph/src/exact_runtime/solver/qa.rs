@@ -37,6 +37,12 @@ struct Request {
     /// Why there is no proposal, recorded on a failed search's details.
     #[serde(default)]
     proposal_note: Option<String>,
+    /// With a seed: "seed" checks only the starting input (so the caller can
+    /// skip proposal work when it is accepted); "after_seed" runs the
+    /// proposal and the search without checking the start again. Absent, all
+    /// three run in order.
+    #[serde(default)]
+    phase: Option<String>,
     axis: String,
     target: Amount,
     tolerance: Amount,
@@ -194,7 +200,17 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         let mut trials = 0;
         let mut accepted = None;
         let mut note = request.proposal_note.clone();
-        if matches!(mode, Mode::Discover) {
+        let (check_seed, seed_only) = match request.phase.as_deref() {
+            None => (true, false),
+            Some("seed") => (true, true),
+            Some("after_seed") => (false, false),
+            Some(_) => return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare)),
+        };
+        if request.phase.is_some() && !matches!(mode, Mode::Discover) {
+            return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+        }
+        let mut seed_open = true;
+        if matches!(mode, Mode::Discover) && check_seed {
             // The starting input first, exactly. A starting input refused
             // outright (not merely off target) goes straight to the search,
             // which tries it again first and reports it as #554 does.
@@ -210,9 +226,20 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
             trials += first.stats.trials;
             if first.result.is_ok() || replay_mismatch(first.result.as_ref().err()) {
                 accepted = Some(first);
-            } else if !not_accepted(first.result.as_ref().err()) {
-                note = None;
-            } else if let Some(bits) = request.proposal.as_deref() {
+            } else {
+                seed_open = not_accepted(first.result.as_ref().err());
+                if seed_only {
+                    // The caller decides whether proposal work is worth doing.
+                    let ending = if seed_open { "not_accepted" } else { "refused" };
+                    return Ok(serde_json::json!({"seed": ending, "trials": trials}).to_string());
+                }
+                if !seed_open {
+                    note = None;
+                }
+            }
+        }
+        if accepted.is_none() && seed_open && matches!(mode, Mode::Discover) {
+            if let Some(bits) = request.proposal.as_deref() {
                 let proposal = decode_bits(bits)?;
                 if !(proposal.is_finite() && proposal >= lower && proposal <= upper) {
                     note = Some("out_of_domain".into());
