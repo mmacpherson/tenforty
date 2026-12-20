@@ -337,7 +337,9 @@ def test_qualified_solution_crosses_the_dividend_lift():
     _assert_reached(kw | {"qualified_dividends": solved}, target)
 
 
-def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it():
+def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it(
+    monkeypatch,
+):
     """A target met only where the output touches it from one side: no bracket.
 
     2025 Single, $30,000 of wages and $2,000 of ordinary dividends: taxable
@@ -349,7 +351,13 @@ def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it():
     target, so there is no sign change to bracket. From $900,000 the outward
     probes do not land on the plateau, and the solve says only that its
     probes found no bracket. From a value on the plateau it is accepted at once.
+
+    The search's limitation is pinned with no float proposal (the injected
+    no-proposal seam), so the conservative search alone decides; the default
+    path, where a proposal can land on the plateau, is tested separately.
     """
+    from tenforty.backends.graph import GraphBackend
+
     kw = {
         "year": 2025,
         "filing_status": "Single",
@@ -358,7 +366,8 @@ def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it():
         "ordinary_dividends": 2_000.0,
     }
     target = _output(kw | {"qualified_dividends": 22_000.75})
-    with pytest.raises(GraphSolverError) as raised:
+    with monkeypatch.context() as patch, pytest.raises(GraphSolverError) as raised:
+        patch.setattr(GraphBackend, "_float_proposal", lambda self, *a, **k: None)
         solve_for_income(
             target_tax=target,
             **kw,
@@ -375,6 +384,29 @@ def test_a_plateau_touched_without_crossing_is_found_only_by_landing_on_it():
         for_input="qualified_dividends",
     )
     assert solved == 10_000.0
+
+
+def test_the_default_path_solves_the_touched_plateau_from_far_away():
+    """The case above, from $900,000, with the float proposal: it round-trips.
+
+    The float solver's proposal lands on the plateau, and the exact check
+    accepts it; the conservative search alone does not (pinned above).
+    """
+    kw = {
+        "year": 2025,
+        "filing_status": "Single",
+        "eitc_eligible": False,
+        "w2_income": 30_000.0,
+        "ordinary_dividends": 2_000.0,
+    }
+    target = _output(kw | {"qualified_dividends": 22_000.75})
+    solved = solve_for_income(
+        target_tax=target,
+        **kw,
+        qualified_dividends=900_000.0,
+        for_input="qualified_dividends",
+    )
+    _assert_reached(kw | {"qualified_dividends": solved}, target)
 
 
 def test_attainable_published_step_solves_into_its_row():
