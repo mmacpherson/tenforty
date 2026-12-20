@@ -337,3 +337,90 @@ def test_an_altered_graph_is_refused_after_the_shipped_one_is_cached(
     with pytest.raises(GraphInputError) as refused:
         native(altered, request)
     assert refused.value.code == "invalid_config"
+
+
+def _typed(error: BaseException) -> bool:
+    return isinstance(error, (GraphRuntimeError, UnsupportedReturnError)) and bool(
+        getattr(error, "code", None)
+    )
+
+
+_OUTPUT_NAMES = sorted(
+    {
+        name
+        for name in __import__(
+            "tenforty.models", fromlist=["InterpretedTaxReturn"]
+        ).InterpretedTaxReturn.model_fields
+        if name.startswith(("federal_", "state_")) or name == "total_tax"
+    }
+    | {"state_not_a_real_output", "federal_not_a_real_output", "not_a_real_output"}
+)
+_SWEEP_STATES = [None, "CA", "TX"]
+
+
+@pytest.mark.parametrize("state", _SWEEP_STATES)
+@pytest.mark.parametrize("output", _OUTPUT_NAMES)
+def test_every_output_name_solves_or_refuses_typed(state, output):
+    """Real and invented output names, with a form, a no-tax state and none."""
+    kw = {"year": 2025, "state": state, "filing_status": "Single"}
+    kw |= {"eitc_eligible": False, "w2_income": 60_000.0}
+    try:
+        solve_for_income(1000.0, **kw, output=output)
+    except Exception as error:
+        assert _typed(error), repr(error)
+
+
+@pytest.mark.parametrize("state", _SWEEP_STATES)
+@pytest.mark.parametrize(
+    "axis",
+    sorted(
+        {*TaxReturnInput.model_fields, "not_a_real_input", "federal_itemized.amt"}
+        | {"L1a_wages", "us_1040_L1a_wages", "us_1040_not_a_line"}
+    ),
+)
+def test_every_input_name_solves_or_refuses_typed(state, axis):
+    """Every field of the return, plus aliases and invented names, as for_input."""
+    kw = {"year": 2025, "state": state, "filing_status": "Single"}
+    kw |= {"eitc_eligible": False, "w2_income": 60_000.0}
+    target = evaluate_return(backend="graph", **kw).total_tax
+    try:
+        solve_for_income(target, **kw, for_input=axis)
+    except Exception as error:
+        assert _typed(error), repr(error)
+
+
+def test_unknown_state_output_is_unknown_output():
+    """The review's witness: a state-prefixed invented name."""
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(
+            1,
+            year=2025,
+            state="CA",
+            w2_income=50_000,
+            eitc_eligible=False,
+            output="state_not_a_real_output",
+        )
+    assert refused.value.code == "unknown_output"
+
+
+def test_no_tax_state_effective_rate_is_refused_as_a_ratio():
+    """An effective rate is a ratio, refused even where the state has no form."""
+    with pytest.raises(GraphInputError) as refused:
+        solve_for_income(
+            1,
+            year=2025,
+            state="TX",
+            w2_income=50_000,
+            eitc_eligible=False,
+            output="state_effective_tax_rate",
+        )
+    assert refused.value.code == "invalid_config"
+
+
+def test_no_tax_state_total_is_a_typed_explained_outcome():
+    """TX total state tax is zero at every income: zero is met, anything else is not."""
+    kw = {"year": 2025, "state": "TX", "w2_income": 50_000.0, "eitc_eligible": False}
+    assert solve_for_income(0.0, **kw, output="state_total_tax") == 50_000.0
+    with pytest.raises(GraphSolverError) as raised:
+        solve_for_income(100.0, **kw, output="state_total_tax")
+    assert raised.value.code == "no_bracket"
