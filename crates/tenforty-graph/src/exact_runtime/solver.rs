@@ -564,12 +564,15 @@ impl Solver<'_, '_> {
         self.configured_bracket(&problem, "no_bracket")
     }
 
-    /// Probe outward from the seed at distances 1, 2, 4, ... in both
-    /// directions, clamped to the domain, the side the residual points to
-    /// first. Two consecutive probes on one side with opposite residual signs
-    /// form a bracket, which is bisected. The probes are local evidence only:
-    /// running out of domain on both sides is `no_bracket`, not a claim that
-    /// the target is unattainable between probes.
+    /// Probe outward from the seed in both directions, clamped to the domain,
+    /// the side the residual points to first. Each side starts one dollar out
+    /// and at least doubles its distance per round: eightfold across a flat
+    /// stretch, and where its residual has moved toward the target, to 1.25
+    /// times the secant estimate of the crossing from the seed (at most 1024
+    /// times its last distance). Two consecutive probes on one side with opposite residual
+    /// signs form a bracket, which is narrowed. The probes are local evidence
+    /// only: running out of domain on both sides is `no_bracket`, not a claim
+    /// that the target is unattainable between probes.
     fn discover(&mut self, problem: &Problem) -> Result<Trial, Failure> {
         let (Some(lower), Some(upper)) = (self.config.lower, self.config.upper) else {
             return Err(invalid("invalid_config"));
@@ -581,24 +584,27 @@ impl Solver<'_, '_> {
             return self.replay(origin, problem);
         }
         let toward = if origin.sign.is_gt() { -1.0 } else { 1.0 };
-        let mut sides = [(toward, Some(origin.clone())), (-toward, Some(origin))];
-        let mut step = 1.0_f64;
+        let mut sides = [
+            (toward, 1.0_f64, Some(origin.clone())),
+            (-toward, 1.0_f64, Some(origin.clone())),
+        ];
         loop {
             self.meter
                 .charge(1)
                 .ok_or_else(|| self.site(self.outputs[0]).limit())?;
             let mut open = false;
-            for (direction, previous) in &mut sides {
+            for (direction, step, previous) in &mut sides {
                 let Some(prior) = previous.take() else {
                     continue;
                 };
-                let value = (seed + *direction * step).clamp(lower, upper) + 0.0;
+                let value = (seed + *direction * *step).clamp(lower, upper) + 0.0;
                 if value == prior.candidate() {
                     // A step below the seed's float spacing moves nothing yet;
                     // only the domain edge closes a side.
                     let edge = if *direction < 0.0 { lower } else { upper };
                     if value != edge {
                         *previous = Some(prior);
+                        *step *= 2.0;
                         open = true;
                     }
                     continue;
@@ -610,14 +616,52 @@ impl Solver<'_, '_> {
                 if opposite(&prior, &trial) {
                     return self.bisect(prior, trial, problem);
                 }
+                *step = self.reach(&origin, &prior, &trial, *step)?;
                 *previous = Some(trial);
                 open = true;
             }
             if !open {
                 return Err(invalid("no_bracket"));
             }
-            step *= 2.0;
         }
+    }
+
+    /// The next outward distance after a probe at `step` with the same
+    /// residual sign as the seed: eight times it where the output did not
+    /// move since the previous probe on this side (a flat stretch), 1.25
+    /// times the secant estimate of the crossing where the residual moved
+    /// toward the target (between double and 1024 times the step), and
+    /// double it otherwise.
+    fn reach(
+        &self,
+        origin: &Trial,
+        prior: &Trial,
+        probe: &Trial,
+        step: f64,
+    ) -> Result<f64, Failure> {
+        let site = self.site(self.outputs[0]);
+        let doubled = step * 2.0;
+        if probe.residual.eqv(&prior.residual, site)? {
+            return Ok(step * 8.0);
+        }
+        let toward = probe
+            .residual
+            .compare(&origin.residual, site)?
+            .is_some_and(|order| order == origin.sign.reverse());
+        if !toward {
+            return Ok(doubled);
+        }
+        let drop = origin.residual.sub(&probe.residual, site)?;
+        let ratio = origin.residual.quotient(&drop, site)?;
+        let Ok(ratio) = ratio.to_f64(self.meter) else {
+            return Ok(doubled);
+        };
+        let estimate = 1.25 * step * ratio;
+        Ok(if estimate.is_finite() {
+            estimate.clamp(doubled, step * 1024.0)
+        } else {
+            doubled
+        })
     }
 
     #[cfg(test)]
@@ -677,6 +721,12 @@ impl Solver<'_, '_> {
         self.bisect(low, high, problem)
     }
 
+    /// Narrow an opposite-sign bracket to an accepted input or to two adjacent
+    /// floats. In discovery mode each step proposes an Illinois (weighted
+    /// false-position) point from the exact residuals, and takes the midpoint instead whenever the
+    /// proposal is not strictly inside the bracket or the last three
+    /// interpolation steps did not together halve it. Acceptance, the adjacency
+    /// stop and the progress check are those of plain bisection.
     fn bisect(
         &mut self,
         mut low: Trial,
@@ -689,6 +739,13 @@ impl Solver<'_, '_> {
         {
             std::mem::swap(&mut low, &mut high);
         }
+        // Illinois weights on each endpoint's residual, halved each time the
+        // same endpoint is kept twice in a row.
+        let mut weights = (Exact::from_integer(1), Exact::from_integer(1));
+        let mut kept: Option<bool> = None;
+        // Bracket widths before each of the interpolation steps since the
+        // last midpoint step.
+        let mut widths: Vec<f64> = Vec::new();
         loop {
             self.meter
                 .charge(1)
@@ -707,25 +764,90 @@ impl Solver<'_, '_> {
                 return Err(Failure::BracketExhausted(Box::new([low, high])));
             }
             let midpoint = lower.midpoint(upper);
-            let value = if midpoint > lower && midpoint < upper {
+            let midpoint = if midpoint > lower && midpoint < upper {
                 midpoint
             } else {
                 adjacent
             };
+            // Three interpolation steps that did not halve the bracket between
+            // them yield to a midpoint step.
+            let force_midpoint =
+                widths.len() >= 3 && upper - lower > widths[widths.len() - 3] / 2.0;
+            // The configured-bracket mode (the QA transport) keeps plain
+            // bisection; discovery interpolates.
+            let interpolated = if force_midpoint || !matches!(self.config.mode, Mode::Discover) {
+                None
+            } else {
+                self.illinois(&low, &high, &weights)?
+                    .filter(|value| *value > lower && *value < upper)
+            };
+            let value = interpolated.unwrap_or(midpoint);
             let trial = self.trial(value, problem)?;
             if trial.accepted {
                 return self.replay(trial, problem);
             }
-            if trial.sign == low.sign {
+            let replaced_low = if trial.sign == low.sign {
                 low = trial;
+                true
             } else if trial.sign == high.sign {
                 high = trial;
+                false
             } else {
                 // Strict zero tolerance refuses even an exactly zero residual;
                 // leave the proved opposite-sign bracket intact.
                 return Err(invalid("no_progress"));
+            };
+            let one = || Exact::from_integer(1);
+            if replaced_low {
+                weights.0 = one();
+            } else {
+                weights.1 = one();
+            }
+            // The endpoint not replaced was kept; kept by two interpolation
+            // steps in a row, its residual weight halves. A midpoint step
+            // does not count.
+            if interpolated.is_some() && kept == Some(replaced_low) {
+                let site = self.site(self.outputs[0]);
+                let stale = if replaced_low {
+                    &mut weights.1
+                } else {
+                    &mut weights.0
+                };
+                *stale = stale.mul(&Exact::half(), site)?;
+            }
+            if interpolated.is_some() {
+                kept = Some(replaced_low);
+            }
+            if interpolated.is_some() {
+                widths.push(upper - lower);
+            } else {
+                widths.clear();
             }
         }
+    }
+
+    /// The weighted false-position point of a bracket, as the nearest float,
+    /// or None if it cannot be formed.
+    fn illinois(
+        &self,
+        low: &Trial,
+        high: &Trial,
+        weights: &(Exact, Exact),
+    ) -> Result<Option<f64>, Failure> {
+        let site = self.site(self.outputs[0]);
+        let low_residual = low.residual.mul(&weights.0, site)?;
+        let high_residual = high.residual.mul(&weights.1, site)?;
+        let spread = high_residual.sub(&low_residual, site)?;
+        if spread.eqv(&Exact::zero(), site)? {
+            return Ok(None);
+        }
+        let width = high.coordinate.sub(&low.coordinate, site)?;
+        let step = low_residual.mul(&width, site)?.quotient(&spread, site)?;
+        let point = low.coordinate.sub(&step, site)?;
+        Ok(point
+            .to_f64(self.meter)
+            .ok()
+            .filter(|value| value.is_finite()))
     }
 }
 

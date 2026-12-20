@@ -1587,7 +1587,59 @@ fn discovery_reports_no_bracket_after_both_domain_edges() {
     let outcome = discover(3.0, 0.0, 8.0, ("-1", "1"));
     let failure = outcome.result.err().unwrap().into_structured().unwrap();
     assert_eq!(failure.code(), "no_bracket");
-    // 3, then 2 and 4, 1 and 5, 0 (edge) and 7, then 8 (edge).
-    assert_eq!(outcome.stats.trials, 8);
+    // 3, then 2 and 4. Toward the target the residual fell from 4 to 3, so
+    // the down side reaches 1.25 x the secant estimate (5): 0, the edge. The
+    // up side doubles: 5, 7, then 8 (edge). Both edges reached, no sign change.
+    assert_eq!(outcome.stats.trials, 7);
     assert_eq!(outcome.stats.replays, 0);
+}
+
+#[test]
+fn discovery_reaches_by_secant_toward_the_target() {
+    // Output 5 is the SE amount; with a target of 100 from 0.5 the residual
+    // moves toward the target, so the secant reach finds the bracket at once.
+    let moving = discover(0.5, 0.0, 1000.0, ("100", "1"));
+    assert_eq!(moving.result.ok().unwrap().candidate(), 100.0);
+    assert!(moving.stats.trials <= 6, "{}", moving.stats.trials);
+}
+
+#[test]
+fn interpolation_narrows_a_linear_bracket_in_few_steps() {
+    // A far target on a linear output: bisection from the first bracket to an
+    // exact hit would take about forty halvings; Illinois takes a few.
+    let found = discover(0.0, 0.0, 1e9, ("123456789", "1"));
+    assert_eq!(found.result.ok().unwrap().candidate(), 123456789.0);
+    assert!(found.stats.trials <= 12, "{}", found.stats.trials);
+}
+
+#[test]
+fn discovery_reaches_across_a_flat_stretch_eightfold() {
+    // Output 4, the SE wage carrier, is 0 on a joint row whatever the axis:
+    // flat everywhere. From the domain's lower edge the up side probes 1, 8,
+    // 64, ... (eightfold) to the edge at 1e6: 8 probes after the seed, where
+    // doubling would take 21.
+    let graph = graph();
+    let inputs = [(0, amount("10"))];
+    let outcome = solve_natural(
+        NaturalRow {
+            graph: &graph,
+            status: FilingStatus::MarriedJoint,
+            inputs: &inputs,
+            bindings: bindings(),
+            require: &[],
+            federal: None,
+            state: None,
+        },
+        &[4],
+        1,
+        Config {
+            seed: 0.0,
+            mode: Mode::Discover,
+            max_trials: 2400,
+            ..config(0.0, 1e6, "1", u64::MAX)
+        },
+    );
+    let failure = outcome.result.err().unwrap().into_structured().unwrap();
+    assert_eq!(failure.code(), "no_bracket");
+    assert_eq!(outcome.stats.trials, 9);
 }
