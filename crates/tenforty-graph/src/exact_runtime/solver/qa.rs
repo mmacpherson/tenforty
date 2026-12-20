@@ -122,7 +122,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     let outputs = request
         .outputs
         .iter()
-        .map(|name| lookup(&graph, name, None, &meter))
+        .map(|name| lookup(graph, name, None, &meter))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     meter
@@ -132,7 +132,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         })?;
     let formless_outputs = formless_lines
         .iter()
-        .map(|name| lookup(&graph, name, None, &meter))
+        .map(|name| lookup(graph, name, None, &meter))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let (names, amounts): (Vec<_>, Vec<_>) = request.raw.into_iter().unzip();
@@ -142,7 +142,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .map(|(name, amount)| (name.as_str(), amount))
         .collect::<Vec<_>>();
     let row = FederalRow {
-        graph: &graph,
+        graph,
         year: request.year,
         status: request.status,
         raw: &raw,
@@ -461,10 +461,10 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
     let meter = WorkMeter::new(graph.limits, request.work.min(graph.limits.eval_work));
     let output = lookup(graph, &request.outputs[0], None, &meter)
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
-    let mut snapshot = ExactRuntime::new(&graph, request.status);
+    let mut snapshot = ExactRuntime::new(graph, request.status);
     let mut seen = HashSet::new();
     for (name, amount) in request.inputs {
-        let node = lookup(&graph, &name, Some(output), &meter)
+        let node = lookup(graph, &name, Some(output), &meter)
             .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         if !seen.insert(node) {
             return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
@@ -493,7 +493,7 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
         let name = fact["node"]
             .as_str()
             .ok_or_else(|| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
-        let node = lookup(&graph, name, Some(output), &meter)
+        let node = lookup(graph, name, Some(output), &meter)
             .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         let op = &graph
             .data
