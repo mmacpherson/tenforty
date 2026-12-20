@@ -6,6 +6,7 @@ use crate::operations::{self, Context, Tables, ValueResolver};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -69,11 +70,42 @@ pub(crate) fn ensure_finite(name: &str, value: f64) -> Result<(), EvalError> {
     }
 }
 
+/// Hashes a `NodeId` key with one multiply (the FxHash step). Node ids are
+/// small integers fixed by the graph, whose author already controls the whole
+/// computation, so SipHash's resistance to chosen-key collisions guards nothing.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct NodeHasher(u64);
+
+impl Hasher for NodeHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.add(u64::from(byte));
+        }
+    }
+
+    fn write_u32(&mut self, value: u32) {
+        self.add(u64::from(value));
+    }
+}
+
+impl NodeHasher {
+    fn add(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
+
+pub(crate) type NodeMap<V> = HashMap<NodeId, V, BuildHasherDefault<NodeHasher>>;
+pub(crate) type NodeSet = HashSet<NodeId, BuildHasherDefault<NodeHasher>>;
+
 pub struct Runtime<'g, S = f64, T = f64, M = ()> {
     graph: &'g Graph<S, T>,
     filing_status: FilingStatus,
-    inputs: HashMap<NodeId, S>,
-    cache: HashMap<NodeId, S>,
+    inputs: NodeMap<S>,
+    cache: NodeMap<S>,
     meter: M,
     #[cfg(any(
         test,
@@ -82,7 +114,7 @@ pub struct Runtime<'g, S = f64, T = f64, M = ()> {
         all(target_arch = "wasm32", feature = "exact-runtime-qa")
     ))]
     pub(crate) requests: Option<Vec<NodeId>>,
-    visiting: HashSet<NodeId>,
+    visiting: NodeSet,
     stack: Vec<NodeId>,
 }
 
@@ -210,7 +242,7 @@ impl<'g> Runtime<'g> {
         result
     }
 
-    pub fn get_all_values(&self) -> &HashMap<NodeId, f64> {
+    pub(crate) fn get_all_values(&self) -> &NodeMap<f64> {
         &self.cache
     }
 
@@ -265,14 +297,14 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
     pub(crate) fn with_inputs(
         graph: &'g Graph<S, T>,
         filing_status: FilingStatus,
-        inputs: HashMap<NodeId, S>,
+        inputs: impl IntoIterator<Item = (NodeId, S)>,
         meter: M,
     ) -> Self {
         Self {
             graph,
             filing_status,
-            inputs,
-            cache: HashMap::new(),
+            inputs: inputs.into_iter().collect(),
+            cache: NodeMap::default(),
             meter,
             #[cfg(any(
                 test,
@@ -281,24 +313,24 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
                 all(target_arch = "wasm32", feature = "exact-runtime-qa")
             ))]
             requests: None,
-            visiting: HashSet::new(),
+            visiting: NodeSet::default(),
             stack: Vec::new(),
         }
     }
 
     /// Start from values a previous traversal over the same inputs resolved.
     #[cfg(any(feature = "python", feature = "wasm"))]
-    pub(crate) fn seed_cache(&mut self, cache: HashMap<NodeId, S>) {
+    pub(crate) fn seed_cache(&mut self, cache: NodeMap<S>) {
         self.cache = cache;
     }
 
     #[cfg(any(feature = "python", feature = "wasm"))]
-    pub(crate) fn take_cache(&mut self) -> HashMap<NodeId, S> {
+    pub(crate) fn take_cache(&mut self) -> NodeMap<S> {
         std::mem::take(&mut self.cache)
     }
 
     #[cfg(any(test, all(target_arch = "wasm32", feature = "exact-runtime-qa")))]
-    pub(crate) fn point_cache(&self) -> &HashMap<NodeId, S> {
+    pub(crate) fn point_cache(&self) -> &NodeMap<S> {
         &self.cache
     }
 
@@ -412,7 +444,7 @@ impl<'g, S, T, M> Runtime<'g, S, T, M> {
         let context = || Context { graph, status };
         let meter = self.meter.meter();
         let mut frames = Vec::new();
-        let mut visiting = HashSet::new();
+        let mut visiting = NodeSet::default();
         let mut requested = root;
 
         'request: loop {
@@ -698,7 +730,7 @@ where
 impl<S, T> Graph<S, T> {
     pub(crate) fn source_value(
         &self,
-        inputs: &HashMap<NodeId, S>,
+        inputs: &HashMap<NodeId, S, impl BuildHasher>,
         status: FilingStatus,
         id: NodeId,
     ) -> Result<S, EvalError>

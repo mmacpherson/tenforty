@@ -1,4 +1,4 @@
-use crate::eval::{EvalError, Runtime};
+use crate::eval::{EvalError, NodeMap, Runtime};
 use crate::graph::{NodeId, Op};
 use crate::operations::{self, Boundary, Context, DirectionResolver, Jet, Mode, Tangent};
 use std::collections::{HashMap, HashSet};
@@ -434,7 +434,7 @@ fn backprop(
     op: &Op,
     node_id: NodeId,
     adj: f64,
-    values: &HashMap<NodeId, f64>,
+    values: &NodeMap<f64>,
     runtime: &Runtime,
     mode: Mode,
     adjoints: &mut HashMap<NodeId, f64>,

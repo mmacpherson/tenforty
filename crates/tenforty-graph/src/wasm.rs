@@ -3,15 +3,12 @@ use wasm_bindgen::prelude::*;
 
 use ouroboros::self_referencing;
 
-use std::collections::HashMap;
-
-use crate::eval::{EvalError, Runtime as RsRuntime};
+use crate::eval::{EvalError, NodeMap, Runtime as RsRuntime};
 use crate::exact_graph::ExactGraph;
 use crate::exact_limits::ExactLimits;
 use crate::exact_number::Exact;
 use crate::exact_point::{self, PointFailure};
 use crate::fact::{ComparisonOp, FactUnit, INTEGER_LIMIT};
-use crate::graph::NodeId;
 use crate::graph::{FilingStatus as RsFilingStatus, Graph as RsGraph};
 use crate::structured_error::{ErrorStage, StructuredError};
 use crate::{autodiff, solver};
@@ -244,8 +241,8 @@ struct OwnedRuntime {
 pub struct Runtime {
     inner: OwnedRuntime,
     exact: Rc<ExactGraph>,
-    exact_inputs: HashMap<NodeId, Exact>,
-    exact_cache: HashMap<NodeId, Exact>,
+    exact_inputs: NodeMap<Exact>,
+    exact_cache: NodeMap<Exact>,
 }
 
 #[wasm_bindgen]
@@ -261,8 +258,8 @@ impl Runtime {
             }
             .build(),
             exact: Rc::clone(&graph.exact),
-            exact_inputs: HashMap::new(),
-            exact_cache: HashMap::new(),
+            exact_inputs: NodeMap::default(),
+            exact_cache: NodeMap::default(),
         }
     }
 
