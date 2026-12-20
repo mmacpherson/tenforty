@@ -52,7 +52,10 @@ impl NaturalRow<'_> {
             self.prepare(None, meter)
         })()
         .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
-        evaluate_prepared(snapshot, outputs, self.require, meter)
+        let conditional = self
+            .state
+            .map_or(&[][..], |state| state.conditional.as_slice());
+        evaluate_prepared(snapshot, outputs, self.require, conditional, meter)
     }
 
     pub(super) fn validate(&self, axis: Option<NodeId>, meter: &WorkMeter) -> Result<(), Failure> {

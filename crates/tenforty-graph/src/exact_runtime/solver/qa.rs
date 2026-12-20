@@ -21,6 +21,9 @@ struct Request {
     require: Vec<String>,
     state: Option<StateRequest>,
     routes: Routes,
+    /// The selected jurisdiction when it has no manifest form.
+    #[serde(default)]
+    formless: Option<String>,
     outputs: Vec<String>,
     bounds: Option<[String; 2]>,
     axis: String,
@@ -73,6 +76,16 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
     }
 
+    // A row with a manifest form never claims a formless jurisdiction.
+    if request.formless.is_some() && request.state.is_some() {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+    let formless_lines = request
+        .formless
+        .as_deref()
+        .map(|jurisdiction| authenticated_formless_outputs(graph, request.year, jurisdiction))
+        .transpose()?
+        .unwrap_or_default();
     // Verified input bytes are supplied by Python; graph load has its own cap.
     let form = request
         .state
@@ -106,6 +119,11 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         .ok_or_else(|| {
             Failure::from(EvalError::ResourceLimit(outputs[0])).at_stage(ErrorStage::Prepare)
         })?;
+    let formless_outputs = formless_lines
+        .iter()
+        .map(|name| lookup(&graph, name, None, &meter))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
     let (names, amounts): (Vec<_>, Vec<_>) = request.raw.into_iter().unzip();
     let raw = names
         .iter()
@@ -121,6 +139,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
         require: &require,
         routes: &request.routes,
         ms: context.as_ref(),
+        formless_outputs: &formless_outputs,
     };
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
@@ -197,21 +216,9 @@ pub(crate) fn run_ms_prepared(graph: &str, payload: &str) -> Result<String, Box<
     })
 }
 
-pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
-    let form = authenticated_state_form(source, year, "MS")?;
-    if form["invariants"].as_array().is_none_or(Vec::is_empty) {
-        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
-    }
-    Ok(form)
-}
-
-/// The verified manifest's declarations for one jurisdiction, with the
-/// manifest's concept-to-field map and the form's node prefix attached.
-pub(crate) fn authenticated_state_form(
-    source: &str,
-    year: u16,
-    jurisdiction: &str,
-) -> Result<serde_json::Value, Failure> {
+/// The manifest that ships with this exact graph, after checking the graph is
+/// the shipped one.
+fn verified_manifest(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
     const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
     let (expected_graph, manifest) = match year {
         2024 => (
@@ -229,6 +236,79 @@ pub(crate) fn authenticated_state_form(
     }
     let declared: serde_json::Value = serde_json::from_str(manifest)
         .map_err(|_| invalid("invalid_config").at_stage(ErrorStage::Prepare))?;
+    Ok(declared)
+}
+
+/// The tax lines of a jurisdiction that the verified manifest positively
+/// declares levies no individual income tax: exactly one inventoried form
+/// with the jurisdiction's lowercase code as prefix, carrying that
+/// declaration, and no declared form. Absence of declarations is not enough.
+fn authenticated_formless_outputs(
+    source: &str,
+    year: u16,
+    jurisdiction: &str,
+) -> Result<Vec<String>, Failure> {
+    let invalid = || invalid("invalid_config").at_stage(ErrorStage::Prepare);
+    let manifest = verified_manifest(source, year)?;
+    if jurisdiction.len() != 2 || !jurisdiction.bytes().all(|byte| byte.is_ascii_uppercase()) {
+        return Err(invalid());
+    }
+    let declared = manifest["forms"].as_array().ok_or_else(invalid)?;
+    if declared
+        .iter()
+        .any(|form| form["jurisdiction"] == jurisdiction)
+    {
+        return Err(invalid());
+    }
+    let prefix = format!("{}_", jurisdiction.to_ascii_lowercase());
+    let mut entries = manifest["inventory"]
+        .as_array()
+        .ok_or_else(invalid)?
+        .iter()
+        .filter(|entry| {
+            entry["form"]
+                .as_str()
+                .is_some_and(|form| form.starts_with(&prefix))
+        });
+    let (Some(entry), None) = (entries.next(), entries.next()) else {
+        return Err(invalid());
+    };
+    let form = entry["form"].as_str().ok_or_else(invalid)?;
+    let lines = entry["no_individual_income_tax"]
+        .as_array()
+        .filter(|lines| !lines.is_empty())
+        .ok_or_else(invalid)?;
+    lines
+        .iter()
+        .map(|line| {
+            line["node"]
+                .as_str()
+                .filter(|node| {
+                    node.strip_prefix(form)
+                        .is_some_and(|rest| rest.starts_with('_'))
+                })
+                .map(str::to_owned)
+                .ok_or_else(invalid)
+        })
+        .collect()
+}
+
+pub(crate) fn authenticated_ms_form(source: &str, year: u16) -> Result<serde_json::Value, Failure> {
+    let form = authenticated_state_form(source, year, "MS")?;
+    if form["invariants"].as_array().is_none_or(Vec::is_empty) {
+        return Err(invalid("invalid_config").at_stage(ErrorStage::Prepare));
+    }
+    Ok(form)
+}
+
+/// The verified manifest's declarations for one jurisdiction, with the
+/// manifest's concept-to-field map and the form's node prefix attached.
+pub(crate) fn authenticated_state_form(
+    source: &str,
+    year: u16,
+    jurisdiction: &str,
+) -> Result<serde_json::Value, Failure> {
+    let declared = verified_manifest(source, year)?;
     let form = declared["forms"]
         .as_array()
         .and_then(|forms| {
@@ -373,7 +453,7 @@ fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failu
         }
     }
     let work_before_require = meter.spent();
-    let result = evaluate_prepared(snapshot, &[output], &require, &meter)?;
+    let result = evaluate_prepared(snapshot, &[output], &require, &[], &meter)?;
     let work_before_projection = meter.spent();
     meter.charge_estimate(result.bits()).ok_or_else(|| {
         Failure::from(EvalError::ResourceLimit(output)).at_stage(ErrorStage::Output)

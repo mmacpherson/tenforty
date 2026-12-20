@@ -28,6 +28,17 @@ pub(super) struct BoundMs {
     pub fixed: Vec<(NodeId, Amount)>,
 }
 
+/// The manifest's spelling of a filing status.
+fn public_status(status: FilingStatus) -> &'static str {
+    match status {
+        FilingStatus::Single => "Single",
+        FilingStatus::MarriedJoint => "Married/Joint",
+        FilingStatus::MarriedSeparate => "Married/Sep",
+        FilingStatus::HeadOfHousehold => "Head_of_House",
+        FilingStatus::QualifyingWidow => "Widow(er)",
+    }
+}
+
 impl MsContext<'_> {
     pub(super) fn bind(
         &self,
@@ -166,8 +177,44 @@ impl MsContext<'_> {
         if !fixed_facts.is_empty() || !naturals.is_empty() {
             return Err(invalid("invalid_config"));
         }
+        let jurisdiction = self.form["jurisdiction"]
+            .as_str()
+            .ok_or_else(|| invalid("invalid_config"))?;
+        let status_name = public_status(status);
+        let mut conditional = Vec::new();
+        for fact in facts.iter().filter(|fact| fact["kind"] == "state") {
+            let (Some(name), Some(field)) = (fact["node"].as_str(), fact["field"].as_str()) else {
+                return Err(invalid("invalid_config"));
+            };
+            if self
+                .inputs
+                .facts
+                .iter()
+                .any(|(supplied, _)| supplied == name)
+            {
+                continue;
+            }
+            for condition in fact["required_when"].as_array().into_iter().flatten() {
+                meter.charge(1).ok_or_else(|| invalid("resource_limit"))?;
+                let Some(line) = condition["line"].as_str() else {
+                    continue;
+                };
+                let applies = condition["statuses"]
+                    .as_array()
+                    .is_some_and(|statuses| statuses.iter().any(|item| item == status_name));
+                if applies {
+                    conditional.push((
+                        lookup(graph, line, None, meter)?,
+                        format!("state_facts.{jurisdiction}.{field}"),
+                    ));
+                }
+            }
+        }
         Ok(BoundMs {
-            recipe: StateRecipe { carriers },
+            recipe: StateRecipe {
+                carriers,
+                conditional,
+            },
             fixed,
         })
     }

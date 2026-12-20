@@ -350,6 +350,16 @@ checkObligations form =
           ]
       PublicOutput field lid ->
         complain "Invalid public output declaration" [hasContent field, Set.member lid (formOutputIds form)]
+      NoIndividualIncomeTax statement lid ->
+        complain
+          "Invalid no-income-tax declaration"
+          [ hasContent statement,
+            Set.member lid (formOutputIds form),
+            null (formInputs form),
+            all isNoTaxDeclaration (formObligations form)
+          ]
+    isNoTaxDeclaration NoIndividualIncomeTax {} = True
+    isNoTaxDeclaration _ = False
     conditionalFactConcepts =
       [ ("state.itemized_deductions.federal_expenses", ["itemized-deductions", "federal-itemized", "state-and-local-taxes"]),
         ("state.age_65.subtractions", ["filer-age-65", "spouse-age-65"]),

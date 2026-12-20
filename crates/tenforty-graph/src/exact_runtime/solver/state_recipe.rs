@@ -17,6 +17,10 @@ impl Carrier {
 
 pub(super) struct StateRecipe {
     pub(super) carriers: Vec<Carrier>,
+    /// Declared line-conditional requirements whose fact was not supplied:
+    /// the condition line and the fact's public path. Checked on every
+    /// prepared point, candidate and replay.
+    pub(super) conditional: Vec<(NodeId, String)>,
 }
 
 impl StateRecipe {

@@ -183,10 +183,18 @@ federal values (after the dividend lift and the Schedule SE wage derivation),
 and any other field (a count, a state-only amount) carries the row's value,
 each set only when nonzero or supplied, as the public path sets it. Declared
 presence nodes are set with their facts. Outputs must be federal, the state
-form's own, or read no input at all (a no-income-tax state's literal zero).
-State context and fixed facts are checked even for federal outputs requested
-on a state row. Each trial and replay runs the exact state rules on a fresh
-snapshot. A form that declares a perturbation-ownership rule for joint returns
+form's own, or a node of the selected no-income-tax jurisdiction's own form
+that reads no input at all (its literal zero). Eligibility is a positive
+declaration, not an absence: the spec's no-tax forms declare
+`noIndividualIncomeTax` with the line carrying their zero, and the manifest's
+inventory carries it (`no_individual_income_tax`). Rust admits a formless
+jurisdiction only with that declaration, and only its declared lines; a row
+with a declared form cannot claim one. State
+context and fixed facts are checked even for federal outputs requested on a
+state row. Each prepared point, trial and replay runs the form's declared
+Require invariants and its line-conditional fact requirements (a fact the
+return did not supply is required wherever its condition line reads 1, as the
+public preflight decides) on a fresh snapshot. A form that declares a perturbation-ownership rule for joint returns
 (Mississippi and Virginia) refuses joint solves: `planning_needs_owner` for a
 covered state output and axis, otherwise the non-joint requirement, since
 fixed joint facts do not identify the owner of an income change.

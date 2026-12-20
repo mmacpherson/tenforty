@@ -11,9 +11,12 @@ from pydantic import ConfigDict, TypeAdapter
 
 from .backends.graph import (
     FEDERAL_OUTPUT_NODES,
+    STATE_FORM_NAMES,
     _forms_dir,
     _require_supported_inputs_before_invariants,
+    _state_output_node,
     _validate_declared_bound_facts,
+    state_output_lines,
 )
 from .core import _graph_facts, solve_for_income
 from .form_manifest import concept_fields, verify_graph_artifact
@@ -199,8 +202,17 @@ def run(
         }
         for output in form["outputs"]:
             available_outputs[output["field"]] = (output["node"],)
-        if "state_total_tax" in available_outputs:
-            available_outputs["total_tax"] += available_outputs["state_total_tax"]
+    formless = None
+    if form is None and model.state != OTSState.NONE:
+        # A jurisdiction with no manifest form (no income tax) still has its
+        # public output lines. Rust authenticates the jurisdiction against the
+        # verified manifest and admits only its own input-free nodes.
+        formless = model.state.value
+        form_name = STATE_FORM_NAMES[model.state]
+        for field, line in state_output_lines(model.state, year).items():
+            available_outputs[field] = (_state_output_node(form_name, line),)
+    if "state_total_tax" in available_outputs:
+        available_outputs["total_tax"] += available_outputs["state_total_tax"]
 
     outputs = qa_outputs
     if outputs is None:
@@ -268,6 +280,7 @@ def run(
         "details": details,
         "require": require,
         "state": state,
+        "formless": formless,
         "routes": {name: federal_nodes_for(name, year) for name in NATURAL_TO_NODES},
         "outputs": outputs,
         "bounds": bounds,
