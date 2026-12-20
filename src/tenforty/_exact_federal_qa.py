@@ -224,12 +224,16 @@ def solve_row(
     tolerance: Fraction,
     seed: float,
     domain: tuple[float, float],
+    proposal: float | None = None,
+    proposal_note: str | None = None,
+    phase: str | None = None,
 ) -> dict:
     """Solve one validated return exactly, searching outward from ``seed``.
 
     State facts are already attached to the model. Every amount the model
     holds as set is sent as supplied, as public evaluation of the same model
-    reads it.
+    reads it. ``proposal`` is an untrusted candidate tried after the seed and
+    before the search, accepted only by the same exact trial and replay.
     """
     supplied = set(model.model_fields_set)
     graph, base, _ = _row(model, supplied)
@@ -239,6 +243,11 @@ def solve_row(
         "outputs": list(outputs),
         "bounds": [_bits(bound)["bits"] for bound in domain],
         "seed": _bits(seed)["bits"],
+        # Any float, even non-finite: the native side refuses one outside
+        # the domain. None means the float solver gave no proposal.
+        "proposal": None if proposal is None else struct.pack(">d", proposal).hex(),
+        "proposal_note": proposal_note if proposal is None else None,
+        "phase": phase,
         "axis": axis,
         "target": _ratio(target),
         "tolerance": _ratio(tolerance),

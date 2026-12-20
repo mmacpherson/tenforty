@@ -2848,10 +2848,13 @@ def solve_for_income(
 
     On a natural amount (``w2_income``, ``self_employment_income``, dividends,
     interest, gains and the other dollar inputs) the solve is exact. It
-    searches outward from the input's value in this call, never below zero,
-    for two inputs whose exact outputs straddle the target, bisects between
-    them, and returns an input whose exact output is within
-    ``tenforty.SOLVE_TOLERANCE`` of the target, inclusively. The target is read
+    checks the input's value in this call, then a candidate proposed by the
+    float solver (capped; an untrusted proposer whose candidate is accepted
+    only by the exact check), and otherwise searches outward from the input's
+    value, never below zero, for two inputs whose exact outputs straddle the
+    target and bisects between them. It returns an input whose exact output
+    is within ``tenforty.SOLVE_TOLERANCE`` of the target, inclusively; which of
+    several such inputs is not promised. The target is read
     as the shortest decimal that round-trips its float. Every returned input is
     replayed through public evaluation first. On a stepped output (Tax Table
     rows, whole-dollar state rounding) any input on the target's step may be

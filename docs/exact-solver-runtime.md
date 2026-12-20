@@ -218,7 +218,67 @@ on another build named by `TENFORTY_GXK_QA_LIBRARY`.
 `solve_for_income` and `GraphBackend.solve` send the validated return, its
 output nodes, the axis and the target to the natural row transport with a
 search domain of `[0, max(2**50, value)]` and the axis's current value as the
-seed. The solver probes the seed, then outward at distances 1, 2, 4, ...
+seed.
+
+First the starting input is checked exactly, in a native call of its own; if
+it is within tolerance it is returned and the float solver never runs. Only
+then is the float solver (Newton's method on float slopes) asked for a
+candidate from the original request, from its usual starting guess kept
+inside the search domain. Its cap is 25 Newton iterations; a stall can add up
+to 25 bisection midpoints inside the float solver, so a proposal costs at
+most about 50 residual evaluations plus gradients. The candidate and the
+search then run in a second native call. The extra call costs 2 to 4 ms on a
+solve that reaches the candidate; a solve whose start is accepted is 2 to 6
+ms faster, because no proposal is made. The float
+solver is an untrusted proposer: the exact check is the only authority. The
+candidate is used only if it is finite and inside the search domain, and it
+is accepted only through the same single-input exact trial, fresh native
+replay and public replay as any other input, with its own work meter. It
+never carries the float runtime's state into the exact evaluation: the exact
+trial prepares the return from the original request. A candidate that is not
+within tolerance, or at which the return would be refused (a failed form
+invariant, a missing required fact), is dropped. A replay mismatch on an
+accepted candidate is raised, as for any accepted input. Only the float
+solver's documented search failures (no progress, its iteration cap) or a
+non-finite result mean there is no candidate; any other error from it
+propagates.
+
+Otherwise the search below runs from the original seed, with a fresh work
+meter holding the request's full allowance and its full trial budget, and
+its result, or its error with its evidence, is returned. A failed search's
+details carry `proposal`: `not_converged`, `out_of_domain`, `not_accepted`,
+or `unavailable` (the float graph has no node for that input). That detail
+records how the candidate ended; it is no claim about the target. Each
+native reply's `trials` counts the attempts in that call: the seed call's
+reply counts the start, and the second call's counts the candidate and the
+search. Its `work` is the selected attempt's alone; each attempt has its own
+meter. To count a whole solve, add the two replies' trials.
+
+How often the candidate is the answer depends on the input. On 60 round
+trips per input (2025 Single; federal, CA, NY, PA; targets observed at
+$9,000 to $400,000; starts at $0, $60,000 and $250,000; dividend, gain and
+interest rows with $40,000 of wages), at the cap of 25:
+
+| input | candidate accepted | reached the search | median | p90 | worst | failing solve median / worst |
+|---|---:|---:|---:|---:|---:|---:|
+| `w2_income` | 57 | 3 | 50 ms | 112 ms | 120 ms | 270 / 442 ms |
+| `self_employment_income` | 38 | 22 | 167 ms | 369 ms | 465 ms | 184 / 517 ms |
+| `qualified_dividends` | 37 | 23 | 136 ms | 338 ms | 441 ms | 182 / 478 ms |
+| `long_term_capital_gains` | 49 | 11 | 88 ms | 342 ms | 429 ms | 134 / 485 ms |
+| `taxable_interest` | 60 | 0 | 55 ms | 121 ms | 126 ms | 126 / 444 ms |
+
+On qualified dividends many candidates converge and are refused: the float
+solver holds derived inputs fixed (here ordinary dividends, which the exact
+preparation lifts to match qualified dividends on every candidate), so it
+solves a slightly different function.
+
+Which of several acceptable inputs is returned is not promised: on a stepped
+or non-monotone output the candidate and the search can find different ones,
+and floating-point results can differ between platforms, so the same call
+need not return the same input everywhere. Every returned input meets the
+exact tolerance and has been replayed.
+
+The search probes the seed, then outward at distances 1, 2, 4, ...
 dollars on both sides, clamped to the domain, the side the seed's residual
 points to first. A step below the seed's float spacing moves nothing and does
 not close a side; only the domain edge does. Two consecutive probes on one
