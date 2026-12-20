@@ -19,6 +19,7 @@ module TenForty.DSL
     reportedWhenLine,
     ignoredByLaw,
     publicOutput,
+    noIndividualIncomeTax,
     present,
     ifTrue,
     asDollars,
@@ -183,6 +184,11 @@ ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw con
 
 reportedWhenLine :: Text -> Text -> LineId -> Bool -> Text -> FormBuilder ()
 reportedWhenLine ident path lid eitcOnly message = declare (ReportedWhenLine ident path lid eitcOnly message)
+
+-- | Declare that the jurisdiction levies no individual income tax; the line
+-- carries its zero tax. The form may have no inputs and no other obligation.
+noIndividualIncomeTax :: Text -> LineId -> FormBuilder ()
+noIndividualIncomeTax statement lid = declare (NoIndividualIncomeTax statement lid)
 
 publicOutput :: Text -> LineId -> FormBuilder ()
 publicOutput field lid = declare (PublicOutput field lid) >> setOutput lid

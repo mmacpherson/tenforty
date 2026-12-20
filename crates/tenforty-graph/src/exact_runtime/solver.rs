@@ -390,7 +390,11 @@ impl Solver<'_, '_> {
                     .work_before_replay_require
                     .set(Some(self.meter.spent()));
             }
-            let sum = evaluate_prepared(snapshot, self.outputs, require, self.meter)?;
+            let conditional = self
+                .natural
+                .and_then(|row| row.state)
+                .map_or(&[][..], |state| state.conditional.as_slice());
+            let sum = evaluate_prepared(snapshot, self.outputs, require, conditional, self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual
                 .compare(&Exact::zero(), site)?
@@ -669,6 +673,7 @@ fn evaluate_prepared(
     snapshot: ExactRuntime<'_>,
     outputs: &[NodeId],
     require: &[&str],
+    conditional: &[(NodeId, String)],
     meter: &WorkMeter,
 ) -> Result<Exact, Failure> {
     use crate::structured_error::ErrorStage;
@@ -681,6 +686,22 @@ fn evaluate_prepared(
     point
         .check_require(require)
         .map_err(|error| Failure::from(error).at_stage(ErrorStage::Invariant))?;
+    // A fact the return did not supply is required where its condition line
+    // reads 1 at this prepared point, as the public preflight decides it.
+    for (line, fact) in conditional {
+        let site = OperationSite {
+            node: *line,
+            meter: Some(meter),
+        };
+        let needed = point
+            .resolve(*line)
+            .and_then(|value| value.ge(&Exact::half(), site))
+            .map_err(|error| Failure::from(error).at_stage(ErrorStage::Invariant))?;
+        if needed {
+            return Err(Failure::from(EvalError::RequiredFact(fact.clone()))
+                .at_stage(ErrorStage::Invariant));
+        }
+    }
     let sum = outputs.iter().try_fold(Exact::zero(), |sum, &node| {
         sum.add(
             &point.resolve(node)?,

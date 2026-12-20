@@ -10,6 +10,10 @@ import TenForty.Form
 import TenForty.Obligation
 import TenForty.Types
 
+noTax :: Obligation -> Bool
+noTax NoIndividualIncomeTax {} = True
+noTax _ = False
+
 compileManifest :: Int -> Text -> [Form] -> Value
 compileManifest year digest forms =
   object
@@ -21,7 +25,7 @@ compileManifest year digest forms =
       "concepts" .= map conceptEntry concepts,
       "context_fields" .= contextFields,
       "derived_fields" .= derivedFields,
-      "forms" .= [formEntry f | f <- forms, not (null (formObligations f))],
+      "forms" .= [formEntry f | f <- forms, not (all noTax (formObligations f))],
       "inventory" .= map inventory forms
     ]
 
@@ -146,7 +150,7 @@ statusLabel QualifyingWidow = "Widow(er)"
 
 inventory :: Form -> Value
 inventory form =
-  object
+  object $
     [ "form" .= unFormId (formId form),
       "bound" .= length [() | DeclaredFact Fact {factKind = Bound _} <- obligations],
       "state" .= length [() | DeclaredFact Fact {factKind = StateFact _} <- obligations],
@@ -156,6 +160,14 @@ inventory form =
       "rejected" .= sum [length cs | DeclaredRejection (WhenNonzero _ cs _) <- obligations],
       "unclassified" .= [verboseLineId line' | line' <- formInputs form, lineId line' `notElem` classified]
     ]
+      ++ [ "no_individual_income_tax" .= declarations
+         | let declarations =
+                 [ object ["statement" .= statement, "node" .= (unFormId (formId form) <> "_" <> verboseLineId line')]
+                 | NoIndividualIncomeTax statement lid <- obligations,
+                   Just line' <- [lookupLine form lid]
+                 ],
+           not (null declarations)
+         ]
   where
     obligations = formObligations form
     classified = [factLine f | DeclaredFact f <- obligations]
