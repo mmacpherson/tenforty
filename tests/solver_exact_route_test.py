@@ -215,20 +215,10 @@ def test_ms_joint_wrong_facts_are_reported_before_ownership():
         pytest.param({"for_input": "L1a_wages"}, id="line-alias"),
         pytest.param({"for_input": "us_1040_L1a_wages"}, id="raw-node"),
         pytest.param({"state": "AL", "allow_unvalidated": True}, id="undeclared"),
-        pytest.param(
-            {
-                "state": "VA",
-                "filing_status": "Married/Joint",
-                "state_facts": state_facts.VA(spouse_virginia_adjusted_gross_income=0),
-                "output": "federal_total_tax",
-                "allow_unvalidated": True,
-            },
-            id="joint-pending",
-        ),
     ],
 )
 def test_the_stated_exceptions_use_the_float_solver(routes, kw):
-    """Line aliases, raw nodes, undeclared states and pending joint returns."""
+    """Line aliases, raw nodes and undeclared states: the only float routes."""
     base = {"year": 2025, "filing_status": "Single", "eitc_eligible": False}
     base |= kw
     output = base.pop("output", "total_tax")
@@ -424,3 +414,18 @@ def test_no_tax_state_total_is_a_typed_explained_outcome():
     with pytest.raises(GraphSolverError) as raised:
         solve_for_income(100.0, **kw, output="state_total_tax")
     assert raised.value.code == "no_bracket"
+
+
+def test_va_joint_federal_only_goes_exact(routes):
+    """Option D: joint ownership states no longer route to the float solver."""
+    kw = {
+        "year": 2025,
+        "state": "VA",
+        "filing_status": "Married/Joint",
+        "eitc_eligible": False,
+        "state_facts": state_facts.VA(spouse_virginia_adjusted_gross_income=0),
+        "allow_unvalidated": True,
+    }
+    target = evaluate_return(backend="graph", **kw, w2_income=400_000).federal_total_tax
+    solve_for_income(target, **kw, w2_income=250_000, output="federal_total_tax")
+    assert routes == ["exact"]

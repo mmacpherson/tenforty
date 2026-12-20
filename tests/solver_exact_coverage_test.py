@@ -229,11 +229,15 @@ def test_joint_state_output_still_needs_an_owner(state):
     assert refused.value.code == "planning_needs_owner"
 
 
-@pytest.mark.parametrize("state", ["MS", "VA"])
-def test_joint_federal_only_solve_in_an_ownership_state_is_unchanged(state):
-    """MS/VA joint, federal output: today's answer stays (held for Mike's decision)."""
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_va_joint_federal_only_solve_is_exact(year):
+    """Option D: a federal-only output on a VA joint return solves exactly.
+
+    VA's declared Require invariants hold at every candidate (the spouse's
+    VAGI is a fact that income on the federal return does not move).
+    """
     kw = {
-        "year": 2025,
+        "year": year,
         "filing_status": "Married/Joint",
         "eitc_eligible": False,
     }
@@ -241,15 +245,47 @@ def test_joint_federal_only_solve_in_an_ownership_state_is_unchanged(state):
     solved = solve_for_income(
         target_tax=target,
         **kw,
-        state=state,
-        state_facts=OWNERSHIP_ROWS[state],
+        state="VA",
+        state_facts=OWNERSHIP_ROWS["VA"],
         w2_income=61_611.8,
         output="federal_total_tax",
         allow_unvalidated=True,
     )
-    assert _output(kw | {"w2_income": solved}, "federal_total_tax") == pytest.approx(
-        target, abs=0.01
-    )
+    _assert_reached(kw | {"w2_income": solved}, target, "federal_total_tax")
+    va = kw | {"state": "VA", "state_facts": OWNERSHIP_ROWS["VA"], "w2_income": solved}
+    evaluate_return(backend="graph", **va, allow_unvalidated=True)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ms_joint_federal_only_solve_is_refused_with_its_reason(year):
+    """Option D: MS joint AGI facts are fixed while income moves, so they stop adding up.
+
+    The facts split the joint AGI at the starting wages. A different wage gives
+    a different AGI, which the fixed split no longer sums to, so public
+    evaluation would refuse every other candidate: the solve says so instead of
+    returning one.
+    """
+    kw = {
+        "year": year,
+        "filing_status": "Married/Joint",
+        "eitc_eligible": False,
+    }
+    target = _output(kw | {"w2_income": 80_000.0}, "federal_total_tax")
+    with pytest.raises(UnsupportedInputError) as refused:
+        solve_for_income(
+            target_tax=target,
+            **kw,
+            state="MS",
+            state_facts=OWNERSHIP_ROWS["MS"],
+            w2_income=61_611.8,
+            output="federal_total_tax",
+            allow_unvalidated=True,
+        )
+    assert refused.value.code == "invariant_failed"
+    assert refused.value.identifier == "ms_agi_fact_consistency"
+    message = str(refused.value)
+    assert "held fixed" in message
+    assert "state=None" in message
 
 
 def test_se_solution_crosses_the_zero_boundary():
