@@ -139,4 +139,27 @@ release({});
 await old;
 assert.equal(element("total-tax").textContent, "456");
 assert.equal(renderedPoints.at(-1), 456);
+
+// A state's reported assumptions render beside its figures, one item each,
+// tagged with the Python assumption id; none hides the block.
+const noteElements = new Map();
+const noteContext = vm.createContext({
+  byId: (id) => {
+    if (!noteElements.has(id)) noteElements.set(id, { hidden: true, textContent: "", children: ["stale"], replaceChildren(...nodes) { this.children = nodes; } });
+    return noteElements.get(id);
+  },
+  setText: (id, value) => { noteContext.byId(id).textContent = String(value); },
+  document: { createElement: () => ({ attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }) },
+});
+vm.runInContext(source(app, "renderAssumptions"), noteContext);
+noteContext.notes = [{ id: "nj.nj_1040.line_29.retirement_facts_assumed", text: "taken as under 62" }];
+vm.runInContext('renderAssumptions(notes, { name: "New Jersey" })', noteContext);
+assert.equal(noteContext.byId("state-notes").hidden, false);
+assert.equal(noteContext.byId("state-notes-label").textContent, "New Jersey assumptions");
+assert.equal(noteContext.byId("state-notes-list").children.length, 1);
+assert.equal(noteContext.byId("state-notes-list").children[0].textContent, "taken as under 62");
+assert.equal(noteContext.byId("state-notes-list").children[0].attrs["data-assumption"], "nj.nj_1040.line_29.retirement_facts_assumed");
+vm.runInContext('renderAssumptions([], { name: "New Jersey" })', noteContext);
+assert.equal(noteContext.byId("state-notes").hidden, true);
+assert.deepEqual(noteContext.byId("state-notes-list").children, []);
 console.log("Browser partial-result compatibility passed.");

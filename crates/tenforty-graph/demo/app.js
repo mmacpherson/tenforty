@@ -659,6 +659,21 @@ function selectedJurisdiction() {
   return contract.jurisdictions[scenario.jurisdiction];
 }
 
+// The state's reported assumptions beside its figures: each one the return
+// triggered, as the Python result lists it. Hidden when there are none.
+function renderAssumptions(notes, jurisdiction) {
+  byId("state-notes").hidden = notes.length === 0;
+  setText("state-notes-label", `${jurisdiction.name} assumptions`);
+  byId("state-notes-list").replaceChildren(
+    ...notes.map((note) => {
+      const item = document.createElement("li");
+      item.textContent = note.text;
+      item.setAttribute("data-assumption", note.id);
+      return item;
+    }),
+  );
+}
+
 function renderResults(results, elapsedMilliseconds) {
   const jurisdiction = selectedJurisdiction();
   const federalOnly = scenario.jurisdiction === "US";
@@ -716,6 +731,11 @@ function renderResults(results, elapsedMilliseconds) {
       formatCurrency(results.state_taxable_income),
     );
   }
+
+  renderAssumptions(
+    federalOnly ? [] : (results.assumptions ?? []),
+    jurisdiction,
+  );
 
   setText("federal-income-tax", formatCurrency(results.federal_income_tax));
   setOptionalMoney("se-tax-row", "federal-se-tax", results.federal_se_tax);

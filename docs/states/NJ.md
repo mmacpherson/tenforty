@@ -102,11 +102,14 @@ follow the output:
 | Output | The facts are required when |
 |---|---|
 | Tax: `state_total_tax`, `total_tax` (lines 43, 54, 66 to 68) | Tax can change, as for `evaluate_return` |
-| Any other New Jersey figure: `state_adjusted_gross_income`, `state_taxable_income`, `state_tax_bracket` and raw New Jersey lines | Lines 28a to 28c can change: at the point, and for a solve also at its answer |
+| Any other New Jersey figure: `state_adjusted_gross_income`, `state_taxable_income`, `state_tax_bracket` and raw New Jersey lines | Lines 28a to 28c can change: at the point; for a solve also at every input it returns or reports (its answer, on a natural or raw axis, and both ends of a `bracket_exhausted` step) |
 | Federal outputs | Never: they do not read the New Jersey return |
 
 `evaluate_returns` batches never refuse for this; each row reports the
-assumption instead.
+assumption instead. The browser calculator shows it beside the New Jersey
+figures, as it shows every assumption the graph reports by a line. The
+pension notice cannot arise there: the browser has no
+`taxable_other_income`.
 
 Optional facts:
 

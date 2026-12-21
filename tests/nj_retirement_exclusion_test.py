@@ -824,3 +824,57 @@ def test_joint_requiredness_matches_completions(
         assert error.code == "required_fact"
         refused = True
     assert refused == (len(taxes) > 1)
+
+
+def test_raw_axis_solve_checks_its_answer():
+    """Over the raw line 15 node the answer is wages 0, where age moves gross income."""
+    from tenforty import solve_for_income
+
+    common = dict(
+        year=2025,
+        state="NJ",
+        w2_income=5_000,
+        taxable_interest=15_000,
+        output="state_adjusted_gross_income",
+        for_input="nj_1040_L15_wages",
+    )
+    with pytest.raises(UnsupportedInputError) as raised:
+        solve_for_income(15_000, **common, state_facts=_covered_facts())
+    assert raised.value.code == "required_fact"
+    assert raised.value.identifier == "state_facts.NJ.filer_62_or_older"
+    assert (
+        solve_for_income(
+            15_000, **common, state_facts=_covered_facts(filer_62_or_older=False)
+        )
+        == 0
+    )
+
+
+def test_bracket_exhausted_checks_its_endpoints():
+    """The reported ends straddle $150,000 of line 27, where the spouse's age moves the output."""
+    from tenforty import GraphSolverError, solve_for_income
+
+    common = dict(
+        year=2025,
+        state="NJ",
+        filing_status="Married/Joint",
+        taxable_interest=200_000,
+        output="state_adjusted_gross_income",
+        for_input="taxable_interest",
+    )
+    facts = dict(
+        filer_62_or_older=True,
+        eligible_spouse_income=20_000,
+        medical_expense_deduction=200_000,
+    )
+    with pytest.raises(UnsupportedInputError) as raised:
+        solve_for_income(140_000, **common, state_facts=state_facts.NJ(**facts))
+    assert raised.value.code == "required_fact"
+    assert raised.value.identifier == "state_facts.NJ.spouse_62_or_older"
+    with pytest.raises(GraphSolverError) as exhausted:
+        solve_for_income(
+            140_000,
+            **common,
+            state_facts=state_facts.NJ(**facts, spouse_62_or_older=False),
+        )
+    assert exhausted.value.code == "bracket_exhausted"

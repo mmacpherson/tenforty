@@ -10,7 +10,7 @@ import math
 import pathlib
 import struct
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from fractions import Fraction
 from functools import lru_cache
 
@@ -546,14 +546,20 @@ def _require_line_conditional_facts(tax_input: TaxReturnInput, form: dict) -> No
             )
 
 
-def _require_planning_facts(tax_input: TaxReturnInput, output_nodes: list[str]) -> None:
+def _require_planning_facts(
+    tax_input: TaxReturnInput,
+    output_nodes: list[str],
+    overrides: Mapping[str, float] | None = None,
+) -> None:
     """Refuse a derivative or solve whose output depends on an absent fact here.
 
     A fact's ``planning_required_when`` applies when the output reads one of
     the form's nodes other than its exempt (tax-only) outputs: such a figure
     can move with the fact even where tax does not, so plain evaluation
     reports the default it took, and planning asks for the fact. Checked at
-    the point of a derivative and at a solve's answer.
+    the point of a derivative and, through ``_require_planning_facts_at``, at
+    every input a solve returns or reports. ``overrides`` sets raw graph
+    inputs (a raw solve axis) on top of the return.
     """
     form = _form_for(tax_input.state, tax_input.year.value)
     if form is None:
@@ -574,6 +580,8 @@ def _require_planning_facts(tax_input: TaxReturnInput, output_nodes: list[str]) 
     if not pending:
         return
     evaluator, _ = _input_runtime(tax_input)
+    for node, value in (overrides or {}).items():
+        evaluator.set(node, value)
     for fact, condition in pending:
         if evaluator.eval(condition["line"]) >= 0.5:
             path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
@@ -585,8 +593,43 @@ def _require_planning_facts(tax_input: TaxReturnInput, output_nodes: list[str]) 
                     "criterion": condition["id"],
                     "status": status,
                     "outputs": output_nodes,
+                    **({"inputs": dict(overrides)} if overrides else {}),
                 },
             )
+
+
+def _require_planning_facts_at(
+    tax_input: TaxReturnInput,
+    output_nodes: list[str],
+    var: str,
+    input_nodes: list[str],
+    values: Iterable[float],
+) -> None:
+    """Check the planning facts at every input a solve returns or reports.
+
+    Called on a solve's answer on every path (exact, float, natural or raw
+    axis) and on both ends of a ``bracket_exhausted`` failure, whose details
+    state an output at an input. A natural axis is rebuilt as a validated
+    return; a raw axis is set on the return's runtime. An input where the
+    absent facts could move the output is refused with ``required_fact``.
+    """
+    natural = var in TaxReturnInput.model_fields
+    rebuild = _validated_copy(tax_input, var) if natural else None
+    for value in values:
+        if rebuild is not None:
+            _require_planning_facts(rebuild(value), output_nodes)
+        else:
+            _require_planning_facts(
+                tax_input, output_nodes, {node: value for node in input_nodes}
+            )
+
+
+def _bracket_ends(error: GraphSolverError) -> list[float]:
+    """Return the two adjacent inputs a ``bracket_exhausted`` failure reports."""
+    return [
+        struct.unpack(">d", bytes.fromhex(endpoint["bits"]))[0]
+        for endpoint in error.details.get("endpoints", ())
+    ]
 
 
 def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
@@ -1712,9 +1755,13 @@ class GraphBackend:
 
         _require_planning_facts(tax_input, output_nodes)
         if _float_solve_exception(tax_input, var):
-            return self._float_solve(
+            answer = self._float_solve(
                 tax_input, output_nodes, float(target) / scale, var, input_nodes
             )
+            _require_planning_facts_at(
+                tax_input, output_nodes, var, input_nodes, [answer]
+            )
+            return answer
         if TaxReturnInput.model_fields[var].annotation is not float:
             raise GraphInputError(
                 f"{var} is not a dollar amount; the solve varies dollar amounts only.",
@@ -1737,7 +1784,9 @@ class GraphBackend:
         )
         # Where the absent facts cannot move the output at the answer, the
         # answer holds under every value they could take.
-        _require_planning_facts(rebuild(solution), output_nodes)
+        _require_planning_facts_at(
+            tax_input, output_nodes, var, input_nodes, [solution]
+        )
         return solution
 
     def _solve_input_nodes(
@@ -1878,6 +1927,11 @@ class GraphBackend:
                 )
                 reply = row(phase="after_seed", proposal=proposal, proposal_note=note)
         except GraphSolverError as error:
+            if error.code == "bracket_exhausted":
+                # Its details state the output at both ends.
+                _require_planning_facts_at(
+                    tax_input, output_nodes, var, input_nodes, _bracket_ends(error)
+                )
             raise _solver_error_for(error, var, seed, domain) from None
         except GraphInputError as error:
             if error.code == "invariant_failed":

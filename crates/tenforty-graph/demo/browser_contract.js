@@ -606,6 +606,20 @@ export class BrowserTaxRuntime {
       // A ratio over a non-positive denominator reads 0 on the page.
       values[specification.name] = derived[index] ?? 0;
     });
+    // The state's line-conditional assumptions, as Python reports them: each
+    // whose condition line is 1 for this return.
+    const conventions =
+      this.jurisdictionSpec.reported_assumptions?.[this.yearKey] ?? [];
+    values.assumptions = conventions
+      .filter(
+        (convention) =>
+          evaluateNode(
+            this.runtime,
+            convention.node,
+            `${this.jurisdiction} ${convention.id}`,
+          ) >= 0.5,
+      )
+      .map((convention) => ({ id: convention.id, text: convention.text }));
     return values;
   }
 }

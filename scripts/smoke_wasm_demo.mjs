@@ -213,6 +213,15 @@ for (const testCase of contract.parity_cases) {
       `${testCase.id}/${name}: expected ${expected}, received ${actual[name]}`,
     );
   }
+  if (testCase.expected_assumptions) {
+    const reported = (actual.assumptions ?? []).map((note) => note.id);
+    for (const id of testCase.expected_assumptions) {
+      assert.ok(
+        reported.includes(id),
+        `${testCase.id}: expected the page to report ${id}, received ${reported.join(", ")}`,
+      );
+    }
+  }
 }
 
 for (const testCase of contract.gradient_cases) {

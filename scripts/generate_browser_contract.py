@@ -263,6 +263,25 @@ STATE_NAMES = {
 
 PARITY_CASES = [
     {
+        # Independent derivation (2025 NJ-1040 booklet): line 27 is the 9,000
+        # of interest; with no age given the filer is taken as under 62, so
+        # line 28c is 0 and line 29 is 9,000, at or below the $10,000 Single
+        # filing threshold (p. 20), so no tax. A filer 62 or older would
+        # exclude all of it (Worksheet D, $75,000 maximum): line 29 0, tax 0.
+        # Tax is the same either way, so the age is not required, and the
+        # page must show the assumption Python reports.
+        "id": "nj-retirement-facts-assumed-2025",
+        "year": 2025,
+        "jurisdiction": "NJ",
+        "filing_status": "single",
+        "inputs": {"taxable_interest": 9000},
+        "expected": {
+            "state_adjusted_gross_income": 9000,
+            "state_total_tax": 0,
+        },
+        "expected_assumptions": ["nj.nj_1040.line_29.retirement_facts_assumed"],
+    },
+    {
         # Cents that cancel: worksheet line 5 is 20,000.01 - 14,600 - 0.01 =
         # 5,400.00 exactly, the 2024 Tax Table row 5,400-5,450 (Single, $543);
         # the gain is taxed at 0%. A float engine reads 5,399.999... and the
@@ -624,6 +643,7 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
             "unsupported_inputs": {},
             "refused_statuses": {},
             "required_facts": {},
+            "reported_assumptions": {},
             "validated": {
                 str(year): graph_state_in_scope(state, year) for year in years
             },
@@ -664,6 +684,18 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
                     )
                     for fact in declared["facts"]
                     for condition in fact.get("required_when", ())
+                ]
+                # Line-conditional assumptions: the page shows each one whose
+                # line is 1, as Python reports it. The browser never supplies
+                # the earned income credit, so those reported only while it is
+                # undetermined apply as written.
+                jurisdiction["reported_assumptions"][str(year)] = [
+                    {
+                        "id": convention["id"],
+                        "node": convention["node"],
+                        "text": convention["message"],
+                    }
+                    for convention in declared.get("line_conventions", ())
                 ]
             allowed_nodes = (
                 None
