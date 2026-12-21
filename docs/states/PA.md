@@ -1,7 +1,7 @@
 # Pennsylvania (PA-40, 2024 and 2025)
 
 Graph computes the Pennsylvania PA-40 and Schedule SP for full-year residents
-in 2024 and 2025, and `backend="auto"` sends these returns to graph. OTS
+in 2024 and 2025, and the default, `backend="auto"`, sends these returns to graph. OTS
 computes 2023.
 
 ## What each result means

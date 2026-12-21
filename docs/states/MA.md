@@ -1,7 +1,7 @@
 # Massachusetts (Form 1, 2024 and 2025)
 
 Graph computes Massachusetts Form 1 for full-year residents in 2024 and 2025,
-and `backend="auto"` sends these returns to graph. OTS computes earlier years.
+and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
 ## What each result means
 

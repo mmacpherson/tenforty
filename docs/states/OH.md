@@ -2,7 +2,7 @@
 
 Graph computes the Ohio IT 1040, with the Schedule of Business Income and part
 of the Schedule of Credits, for full-year residents in 2024 and 2025, and
-`backend="auto"` sends these returns to graph. OTS computes earlier years.
+The default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
 ## What each result means
 

@@ -503,6 +503,7 @@ jobs:
             lambda: get_backend("graph"),
             lambda: tenforty.evaluate_return(year=2024, w2_income=75_000, backend="graph"),
             lambda: tenforty.evaluate_return(year=2024, w2_income=75_000, backend="auto"),
+            lambda: tenforty.evaluate_return(year=2024, w2_income=75_000),
         ):
             try:
                 route()

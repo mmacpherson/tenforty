@@ -308,12 +308,15 @@ def test_late_row_missing_required_fact_refuses_the_whole_batch(engine_calls):
     assert engine_calls == []
 
 
+@requires_graph
 @pytest.mark.requires_ots
 def test_ots_routed_oh_mfj_needs_no_fact():
-    """The OTS path has no graph requirement, and the default takes it."""
+    """The OTS path has no graph requirement; the default goes to graph and has it."""
     args = _oh()
     del args["backend"], args["allow_unvalidated"]
-    assert evaluate_return(**args) == evaluate_return(**(args | {"backend": "ots"}))
+    assert evaluate_return(**(args | {"backend": "ots"})).state_total_tax >= 0
+    with pytest.raises(UnsupportedInputError, match=OH_FIELD):
+        evaluate_return(**args)
 
 
 @pytest.mark.parametrize("value", [True, False])

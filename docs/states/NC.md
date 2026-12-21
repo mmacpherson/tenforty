@@ -1,7 +1,7 @@
 # North Carolina (Form D-400 and Schedule S, 2024 and 2025)
 
 Graph computes North Carolina Form D-400 for full-year residents in 2024 and
-2025, and `backend="auto"` sends these returns to graph. OTS computes 2023.
+2025, and the default, `backend="auto"`, sends these returns to graph. OTS computes 2023.
 
 ## What each result means
 

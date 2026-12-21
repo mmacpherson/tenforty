@@ -1,5 +1,6 @@
 """Choose the backend that computes a return, from the request's year and state.
 
+The default is ``backend="auto"``, on every install and in every entry point.
 ``backend="ots"`` and ``backend="graph"`` are never reinterpreted: each is
 validated against what that backend covers and either honoured or refused.
 ``backend="graph"`` also refuses a state return outside graph scope
@@ -11,10 +12,8 @@ validated against what that backend covers and either honoured or refused.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from enum import Enum
 from typing import Literal
 
-from . import _ots_extension
 from .graph_scope import exclusion_reasons, graph_state_in_scope
 from .mappings import STATE_FORM_NAMES
 from .models import (
@@ -23,17 +22,6 @@ from .models import (
     OTSState,
     UnsupportedReturnError,
 )
-
-
-class _DefaultBackend(Enum):
-    """Distinguish an omitted backend from every explicit argument."""
-
-    OMITTED = "omitted"
-
-    def __repr__(self) -> str:
-        """Show the installation-dependent default in public signatures."""
-        return "<default backend>"
-
 
 BackendChoice = Literal["auto", "ots", "graph"]
 Engine = Literal["ots", "graph"]
@@ -196,7 +184,7 @@ def _refuse(backend: str, year: int, state: OTSState | None) -> UnsupportedRetur
 
 
 def select_backend(
-    backend: str | _DefaultBackend,
+    backend: str,
     year: object,
     state: object,
     *,
@@ -220,8 +208,6 @@ def select_backend(
             "it is an explicit acknowledgment that the graph is not yet "
             "validated for the return."
         )
-    if backend is _DefaultBackend.OMITTED:
-        backend = "ots" if _ots_extension.ots_extension_installed() else "auto"
     if backend not in BACKEND_CHOICES:
         choices = ", ".join(repr(choice) for choice in BACKEND_CHOICES)
         raise ValueError(f"Unknown backend: {backend!r}; expected one of {choices}")

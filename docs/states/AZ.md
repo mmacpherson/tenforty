@@ -1,7 +1,7 @@
 # Arizona (Form 140, 2024 and 2025)
 
 Graph computes Arizona Form 140 for full-year residents in 2024 and 2025, and
-`backend="auto"` sends these returns to graph. OTS computes earlier years.
+The default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
 ## What each result means
 

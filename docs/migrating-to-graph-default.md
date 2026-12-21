@@ -1,22 +1,195 @@
-# Migrating between backends
+# Migrating to the graph default
 
-## Graph-only installs: omission follows auto
+## What changed
 
-On an install without the compiled OTS extension, omitting `backend` now routes
-exactly as `backend="auto"` in `evaluate_return`, `evaluate_returns` and
-`get_backend`. This includes `TENFORTY_GRAPH_ONLY=1` and Windows builds. Bare
-2024–2025 federal-only and in-scope state calls compute on graph, subject to the
-same supported inputs and required facts. No extra backend argument is needed.
+**The default backend is now `"auto"`, on every install.** A call to
+`evaluate_return`, `evaluate_returns` or `tenforty.backends.get_backend` that
+names no backend computes a 2024 or 2025 return on tenforty's graph engine when
+the return is federal-only or its state is in graph scope, and on Open Tax
+Solver (OTS) otherwise. Until now, a full install computed every such call on
+OTS; graph-only installs (Windows, `TENFORTY_GRAPH_ONLY=1`) already used
+`"auto"` and see no change.
 
-Installs with OTS keep the OTS default described below. An explicit backend is
-never reinterpreted. A valid route needing unavailable OTS raises
-`BackendUnavailableError`; unsupported/known-defective routes and unsupported
-inputs keep their earlier typed refusals and remedy text. `on_error` does not
-suppress preflight refusals. An omitted mixed batch is still checked whole before
-any row runs. This changes the default route on graph-only installs, not either
-backend's computed figures or graph validation scope.
+- **2024 and 2025:** federal-only returns, AZ, CA, IL, IN, MA, ME, MI, MS, NC,
+  NJ, NY, OH, OR, PA, VA and the states without an income tax compute on graph.
+  That includes every state OTS covers, so a 2024 or 2025 return reaches OTS
+  only when you pass `backend="ots"`. Other states raise
+  `UnsupportedReturnError` as before; see
+  [Graph scope](backends.md#graph-scope).
+- **2018–2023:** unchanged. OTS computes them.
+- **`backend="ots"`** is never reinterpreted: it computes on OTS exactly as the
+  old default did, with the same figures.
+- **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
+  a 2024 or 2025 call that names no backend now raises
+  `BackendUnavailableError`. Pass `backend="ots"` there.
+- **Illinois, Indiana, Maine, Michigan and Mississippi** no longer need
+  `backend="auto"`. OTS has no program for Illinois, Indiana, Maine and
+  Mississippi, and refuses Michigan; the default computes all five.
 
-## 2025.14: the OTS default is back
+## What to do
+
+1. **To keep the figures you had, pass `backend="ots"`.** Nothing about OTS
+   changed.
+2. **To move to the default, run your workload with no backend and compare it
+   with `backend="ots"`.** The table below lists what differs and which engine
+   is right; anything else is a bug we want to hear about.
+3. **If a call now raises `UnsupportedInputError` naming a state fact, pass
+   that fact** (see [Returns that now ask for a fact](#returns-that-now-ask-for-a-fact)).
+   Each such error names the fact and how to pass it. OTS computed these
+   returns by silently assuming the answer.
+4. **Read new entries in `result.assumptions`.** The graph engine reports more
+   of what it had to assume, state by state.
+
+## What changes, state by state
+
+For a caller who passes no backend, comparing 2024 and 2025 results with
+`backend="ots"`. Measured on a grid of common returns (wages from $15,000 to
+$400,000 in every filing status, dependents, interest and dividends, capital
+gains and losses, self-employment, rental income, age 65, itemizing,
+incentive stock options, Schedule 1 income and tax-exempt interest). "Graph
+right" means the graph follows the cited form instruction or published table
+where OTS does not; the state pages have the detail.
+
+| Return | Figures that change | Which is right | Now raises where OTS computed | New or changed `assumptions` |
+|---|---|---|---|---|
+| Federal only (every state too) | 2024 Head of Household with taxable income above $191,150: up to $64 less federal tax. Self-employment returns: AGI and taxable income can differ by a cent | Graph: OTS starts the 2024 Head of Household 32% bracket at $191,150, not $191,950 ([upstream report 1](upstream-ots-reports.md#1-2024-head-of-household-32-bracket-floor-is-191150-should-be-191950)). The cent is OTS rounding Schedule SE amounts it passes between programs | Nothing | None |
+| [Arizona](states/AZ.md) | Up to 50 cents: graph rounds the tax to whole dollars | Graph (Form 140 instructions p. 4) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the Arizona fact | Married/Sep: `az.itemized_deductions.separate_spouse_consistent` replaces `az.ots.form_140.line_43.separate_spouse_not_known`; long-term gains report `az.long_term_gain.acquired_before_2012` |
+| [California](states/CA.md) | Filers 65 or older: $149 (2024) or $153 (2025) less tax per person | Graph: the senior exemption credit (Form 540 line 9), which OTS ignores | Nonzero `schedule_1_income` or `tax_exempt_interest` without the California fact; nonzero `incentive_stock_option_gains` without `CA(alternative_minimum_tax=...)` (OTS returned no California AMT) | Married/Sep: `ca.itemized_deductions.separate_spouse_consistent` replaces `ca.ots.form_540.line_18.separate_spouse_not_known` |
+| [Massachusetts](states/MA.md) | Low incomes: the Limited Income Credit, up to about $300 less tax (a $15,000 head of household pays $60, not $354). Around $30,000: $2 less, from the printed tax table | Graph: Form 1 line 29, which the OTS map does not fill, and the printed table row, which OTS prices at income plus $25 ([upstream report 23](upstream-ots-reports.md)) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the Massachusetts fact | None. `state_taxable_income` is Form 1 line 19 on graph and line 21 on OTS, so it leaves out interest and dividends; compare the tax |
+| [Michigan](states/MI.md) | Computes; OTS refused every Michigan return | Graph: OTS applies no MI-1040 line 9a exemption | An age-65 flag without `MI(subtractions=...)` (OTS refused these too) | Not comparable: OTS refused |
+| [North Carolina](states/NC.md) | Low incomes: tax 0 where OTS reported a negative tax (as low as −$472.50); `state_taxable_income` 0, not negative. Elsewhere up to 50 cents of rounding | Graph: D-400 line 15 "If zero or less, enter a zero" ([upstream report 6](upstream-ots-reports.md#6-nc-d-400-line-15-can-go-negative-finding-nc-ots-negative-tax)) | Every Married/Sep return without `NC(spouse_claims_itemized_deductions=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the North Carolina fact | None |
+| [New Jersey](states/NJ.md) | $1 to $4 more tax on many returns | Graph: the Tax Table row "at least / but less than", where OTS prices the row below ([upstream report 22](upstream-ots-reports.md)) | Federal itemized expenses without `NJ(medical_expense_deduction=..., property_tax_deduction=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the New Jersey fact | `nj.nj_1040.line_41.property_tax_deduction_not_claimed` on most returns; `nj.nj_1040.line_16a.us_obligation_interest_taxed` with interest |
+| [New York](states/NY.md) | Dependents: $1,000 less New York taxable income each (about $55 of tax). Household credit at federal AGI up to $32,000: $5 to $15 less tax per household member on joint, head of household and surviving-spouse returns. Married/Sep with low income: up to $22 more tax (below). Taxable income of $65,000 or more: about $2 either way | Graph: line 36 dependent exemptions and the published household credit tables, which our OTS map does not feed; the rate schedule above $65,000 ([upstream report 8](upstream-ots-reports.md#8-ny-it-201-line-39-keeps-the-tax-table-above-65000-of-taxable-income-finding-ny-ots-table-above-65k)) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the New York fact | Married/Sep: `ny.household_credit.separate_spouse_not_supplied` (no household credit without the spouse's AGI and dependents; OTS gave a credit from the filer's own AGI) and `ny.itemized_deductions.separate_spouse_consistent` |
+| [Ohio](states/OH.md) | Self-employment: the Business Income Deduction, often hundreds of dollars less (a $60,000 Schedule C pays $0, not about $1,100). 65 or older: $50 less. Elsewhere under $1 of rounding | Graph: the Schedule of Business Income and the senior citizen credit, which OTS leaves out (and reported as `oh.ots.*.not_taken`) | **Every Married/Joint return** without `OH(spouses_both_have_qualifying_income=...)`; rental income without `OH(other_business_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Ohio fact | `oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined` on low incomes, until you pass `eitc_eligible` |
+| [Oregon](states/OR.md) | Up to about $1, occasionally up to $5.88, from tax table pricing | Graph: the published table row | Federal itemized expenses without `OR(itemized_deductions=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Oregon fact | `or.local_income_tax_not_included` at higher incomes; `or.itemized_deductions.separate_spouse_consistent` on Married/Sep |
+| [Pennsylvania](states/PA.md) | Low incomes: Schedule SP Tax Forgiveness (a $15,000 joint return pays $369, not $460.50). Incentive stock options: taxed (3.07% of the spread). Up to 50 cents of rounding | Graph: PA-40 line 21 and line 1a, which OTS leaves out | Low-income Married/Sep without `PA(spouse_eligibility_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Pennsylvania fact | `pa.pa_40.line_2.us_obligation_interest_taxed` with interest |
+| [Virginia](states/VA.md) | Low incomes: the Credit for Low-Income Individuals (a $15,000 single filer pays $0, not $148.50). Up to 50 cents of rounding | Graph: Form 760 line 23 credits, which OTS does not compute | **Every Married/Joint return** without `VA(spouse_virginia_adjusted_gross_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Virginia fact | `va.credit.federal_eic_not_determined` on low incomes, until you pass `eitc_eligible` |
+
+Two rows are worth a second look:
+
+- **New York married filing separately at low income.** Without the spouse's
+  federal AGI and dependents, the graph claims no household credit and says so
+  in `assumptions`; OTS claimed a credit from the filer's own AGI. The credit
+  needs the spouses' combined AGI to be $32,000 or less, so for most couples
+  the graph's 0 is right. If yours qualify, pass
+  `NY(spouse_federal_agi=..., spouse_dependents=...)`.
+- **Ohio and Virginia joint returns raise without their fact.** OTS computed
+  them by assuming the answer: Ohio's joint filing credit was never taken, and
+  Virginia's Spouse Tax Adjustment never applied, which overstates a
+  two-earner couple's tax by up to $259. Pass the fact the error names.
+
+### Returns that now ask for a fact
+
+A fact without a default raises `UnsupportedInputError` before anything is
+computed, naming the fact; in `evaluate_returns` one such row refuses the
+whole batch. [State facts](state-facts.md) lists every fact. The ones a common
+return meets:
+
+| Fact | Needed when |
+|---|---|
+| `OH(spouses_both_have_qualifying_income=...)` | Every Ohio Married/Joint return |
+| `VA(spouse_virginia_adjusted_gross_income=...)` | Every Virginia Married/Joint return |
+| `NC(spouse_claims_itemized_deductions=...)` | Every North Carolina Married/Sep return |
+| `IN(county_code=...)` | Every Indiana return (OTS never computed Indiana) |
+| `<state>(taxable_other_income=...)` | A nonzero `schedule_1_income`, in AZ, CA, MA, NC, NJ, NY, OH, OR, PA and VA |
+| `<state>(taxable_exempt_interest=...)` | A nonzero `tax_exempt_interest`, in the same states |
+| The state's own itemized amount | Federal itemized expenses in AZ, CA, NC, NJ, NY, OR and VA ([prepared state itemized deductions](state-facts.md#prepared-state-itemized-deductions)) |
+| `OH(other_business_income=...)` | Ohio with `rental_income` |
+| `PA(spouse_eligibility_income=...)` | Pennsylvania Married/Sep at low income |
+| `CA(alternative_minimum_tax=...)` | California with `incentive_stock_option_gains` |
+
+### Result fields
+
+- **Whole dollars.** AZ, CA, MA, NC, NJ, NY, OH, PA and VA report state AGI,
+  taxable income and tax in whole dollars, as the forms do; OTS kept cents.
+- **Brackets at full precision.** `state_tax_bracket` reads 1.75, 5.525 or
+  6.85 where OTS printed 1.8, 5.5 or 6.9.
+- **`None` where a rate is undefined.** A state effective rate is `None` when
+  state taxable income is 0, which the graph reaches more often (for example
+  an Ohio self-employed return after the Business Income Deduction), where
+  OTS reported a number.
+- **Massachusetts `state_taxable_income`** is Form 1 line 19 on graph, line
+  21 on OTS (above).
+- **The earned income credit** (`federal_earned_income_credit`) is computed
+  once you pass `eitc_eligible` and `num_eitc_children`; OTS always reports
+  `None`.
+
+### Still the same
+
+Federal-only returns agree apart from the federal row above and the less
+common cases under
+[Known differences](#known-differences-between-ots-and-the-default). The frame
+schema, `on_error` and the refusal of a state outside graph scope do not depend
+on which engine computes.
+
+## Known differences between OTS and the default
+
+`tests/graph_default_compat_test.py` runs the same public calls both ways over
+2024–2025, all five filing statuses, and income profiles covering wages,
+interest, dividends, capital gains and losses, self-employment, QBI (in the
+phase-in, wage- and property-limited, and specified service businesses inside
+and above the phase-out), Schedule 1 other income (positive and negative),
+rental income, itemized deductions, dependents (including the
+child/other-dependent split), ISO/AMT and the 2025 OBBBA inputs. It covers federal-only returns, OR,
+the no-income-tax states, routing for every other OTS state, and scalar and
+batch calls in both modes. Every difference must be one of these; each bound
+comes from the cited mechanism, not from observed output. Every output field
+is either compared or checked by its defining identity on both backends, and
+every entry below is necessary: removing any one of them leaves some
+difference in the corpus unexplained.
+
+The other states the default now sends to graph differ from OTS as the
+[state-by-state table](#what-changes-state-by-state) says; each state page
+has a "Differences from OTS" section with the full list.
+
+| Entry | Kind | Where | What you see by default |
+|---|---|---|---|
+| F11 (OTS upstream report 1) | OTS defect | 2024 head of household, taxable income above $191,150 | Up to $64 less federal tax: OTS starts the 32% bracket $800 early |
+| F12 | Contract | The deprecated `itemized_deductions` with itemizing | Less or no AMT. The aggregate does not say how much of it the AMT allows, so each backend applies its shipped convention: OTS treats it as Schedule A "other taxes", added back in full; graph treats it as "other itemized deductions", allowed in full. Either can be wrong for a given return, in opposite directions, so auto can be less accurate than OTS here (and the reverse). The exact input is `federal_itemized=FederalItemized(regular_tax=..., amt=...)`, which states the AMT amount and which both backends honour (OTS refuses an `amt` above `regular_tax`, and any nonzero amount for AZ, CA and NY); see [Itemized deductions](itemized-deductions.md). Keeping each backend's shipped number for the legacy scalar is a bounded transition exception Mike approved, not an AMT default: a nonzero value raises `LegacyItemizedDeductionsWarning`, every itemizing return reports `federal.itemized_deductions.legacy_amt` in `assumptions`, and the scalar is removed in the first release after the North Carolina, Maryland and Maine itemized slices and the OTS Arizona/California/New York follow-ups |
+| F31 (OTS upstream report 11) | OTS defect | 2025 MFS, SALT, MAGI between $250,000 and $500,000 | Smaller SALT deduction: graph applies the MFS phase-down OTS skips |
+| OTS-6251-8Z (OTS upstream report 17) | OTS defect | Negative `schedule_1_income` | Less or no AMT. OTS reads Schedule 1 line 8z into Form 6251 lines 2b and 2e, so a negative 8z adds twice its size to AMTI. Example: 2024 MFS, wages $80,000, `schedule_1_income=-15000`: OTS AMT $1,224, auto $0 |
+| OR rate chart | Precision | OR | Up to $5.88 of OR tax below $50,000 of OR taxable income (OTS prices the tax table's $100 rows differently), up to $2 (2024) or $3.50 (2025) above it (OTS rounds each rate-chart increment) |
+| OTS bracket print | Precision | Brackets | Full-precision brackets where OTS prints 0.1% |
+| OTS cent import | Precision | Self-employment returns | A few cents: OTS passes Schedule SE and Form 8995 amounts between programs at cents. Inside the QBI phase-in the rounding is amplified, so taxable income can differ by a few cents more |
+
+**New York 2024–2025** routes to graph under auto. The graph follows Form
+IT-201 and its instructions; these are the differences from OTS, each with its
+cause. [New York](states/NY.md) has the full list of facts, assumptions and gaps.
+
+| Entry | Kind | Where | What you see by default |
+|---|---|---|---|
+| NY-OTS-TABLE-ABOVE-65K (OTS upstream report 8) | OTS defect | Taxable income $65,000 or more, New York AGI $107,650 or less | Up to about $2 of NY tax either way: the form sends these returns to the rate schedule, while OTS keeps pricing $50 table rows at their midpoint |
+| NY worksheet 11 | OTS defect | Single and married filing separately, New York AGI over $25,000,000 | Ten times OTS's NY tax: OTS applies 1.09% instead of 10.9% (Single, $30,000,000 wages: OTS 326,912.80, graph 3,269,128) |
+| NY over $5M | OTS defect | Single and married filing separately, taxable income over $5,000,000 with New York AGI of $25,000,000 or less | A result: on OTS the computation ends the Python process |
+| NY household credit rows | OTS defect | Federal AGI exactly on a household credit table boundary ($5,000, $6,000, $7,000, $20,000, $22,000, $25,000, $28,000) | The published row: the tables read "over ... but not over", and OTS moves to the next row at the boundary |
+| NY separate household credit | OTS defect | Married filing separately with the spouse facts | The published whole-dollar Table 3 amount from both spouses' AGI and dependents; OTS uses half-dollar amounts ($37.50, $32.50) and the filer's own AGI |
+| NY whole dollars | Precision | Every NY return | Line 39 and the money lines in whole dollars, as the form requires; OTS keeps cents |
+| NY Schedule 1 income | Our OTS mapping | NY with `schedule_1_income` | Less NY tax when part of it is exempt (Social Security, a state tax refund): graph subtracts the part outside `state_facts.NY(taxable_other_income=...)`; OTS taxes it all |
+| MAP-NY-DEPENDENTS | Our OTS mapping | NY with `num_dependents` | $1,000 less NY taxable income per dependent (line 36), and a household credit that counts dependents; our OTS map passes neither |
+
+**Outside auto today: `state_adjustment`.** It is deprecated:
+a nonzero value emits a `DeprecationWarning`, and we recommend against new use.
+Its meaning depends on the state and the backend:
+
+| Backend and state | What `state_adjustment` does |
+|---|---|
+| OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
+| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)`, and the other Schedule CA (540) Part I income adjustments as `state_facts.CA(income_subtractions=..., income_additions=...)`, which leave out what tenforty enters from `taxable_exempt_interest`, `taxable_other_income` and `state_wages` ([California](states/CA.md)) |
+| Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
+| Everywhere else | OTS ignores it; the graph refuses a nonzero value |
+
+In CA the same value moves taxable income in opposite directions on the two
+backends. AL stays out of graph scope under auto until this is resolved; graph
+CA refuses a nonzero value.
+Named single-meaning inputs will replace it.
+
+## Earlier releases
+
+The sections below describe releases 2025.13 and 2025.14, when the default
+was, in turn, `"auto"` and then `"ots"`. Their statements about the default
+describe those releases.
+
+### 2025.14: the OTS default is back
 
 - **The default is `backend="ots"` again.** 2025.13 made `"auto"` the default;
   2025.14 restores `"ots"` for `evaluate_return`, `evaluate_returns` and
@@ -25,9 +198,9 @@ backend's computed figures or graph validation scope.
   incomplete: so far validated for 2024 and 2025 federal-only returns and for
   IL, IN, MA, ME, NC, OR and VA, MS in 2024, and the eight states without an income tax (AK, FL,
   NV, SD, TN, TX, WA and WY). MS 2025 is out of scope until its whole-dollar
-  tax rounds every half-dollar tie up (tenforty-s48h.77). Other states refuse unless `allow_unvalidated=True`,
-  because they aren't validated yet; tenforty-s48h tracks the work to validate
-  every 2024–2025 state.
+  tax rounds every half-dollar tie up. Other states refuse unless `allow_unvalidated=True`,
+  because they aren't validated yet; work to validate every 2024–2025
+  state continues.
 - **What the OTS default covers:** federal returns for 2018–2025, and for
   2024–2025 the states AZ, CA, MA, MI, NC, NJ, NY, OH, OR, PA and VA plus the
   states without an income tax. Any other state raises
@@ -51,11 +224,10 @@ backend's computed figures or graph validation scope.
      for a state outside graph scope, decide whether you accept an unvalidated
      figure. If you do, pass `allow_unvalidated=True`.
 
-### Graph planning answers state-dependent outputs again
+#### Graph planning answers state-dependent outputs again
 
 2025.14 refused derivatives and solves of any output that depended on the state
-return, because graph state derivatives read zero for IL, MS and OR
-(tenforty-s48h.76). That is fixed: `marginal_rate`, `marginal_rates` and
+return, because graph state derivatives read zero for IL, MS and OR. That is fixed: `marginal_rate`, `marginal_rates` and
 `solve_for_income` (and the `GraphBackend` gradient, gradients and solve
 methods) answer the state outputs, `total_tax` on a state return, and raw state
 node names. The MS Married/Joint spouse-ownership refusal for income
@@ -63,7 +235,7 @@ derivatives and solves is separate and still applies. Code that passed
 `output="federal_total_tax"` to work around the refusal keeps its federal-only
 meaning.
 
-### Every public entry point applies the refusals
+#### Every public entry point applies the refusals
 
 `GraphBackend`, the objects `get_backend` returns, and
 `core.evaluate_natural_input_form` apply the same refusals as
@@ -71,17 +243,17 @@ meaning.
 `True` or `False` (the string `"False"` raises `TypeError`). The browser
 calculator offers only the validated jurisdictions and withholds state slopes.
 
-### OTS refuses every Michigan return
+#### OTS refuses every Michigan return
 
 tenforty's MI_1040 map passes no exemption count, so OTS Michigan applies no
 MI-1040 line 9a exemption (for the filer, the spouse and each dependent) to any
 return: Single and Married/Joint returns at the same income owe the same tax.
 2025.14 refuses every 2024 and 2025 Michigan return on OTS with
 `UnsupportedReturnError`, under the OTS default and `backend="ots"`, before
-computing (tenforty-r91.10). Graph Michigan computes the exemptions and is in
+computing. Graph Michigan computes the exemptions and is in
 graph scope, so `backend="graph"` and `backend="auto"` compute these returns.
 
-### OTS refuses state inputs its maps do not deliver
+#### OTS refuses state inputs its maps do not deliver
 
 For these state forms the federal 1040 reads the input, but tenforty's map
 never passes it to the state program, which would compute the state tax as if
@@ -90,34 +262,34 @@ with `UnsupportedInputError` before computing, on every route into OTS (the
 default, `backend="ots"`, and `backend="auto"` where it routes to OTS), for a
 single return and for a whole batch. Zero passes, and an input the state does
 not use is never refused. Each refusal names the input, the state and year,
-the form line and the bead that tracks the map fix (2025.15). Lines marked as
+and the form line. Lines marked as
 OTS template labels were taken from OTS's own templates; the rest are from
 the official 2024 and 2025 forms.
 
-| State form | Years | Refused when nonzero | Where the state form uses it | Tracked in |
-|---|---|---|---|---|
-| MA_1 | 2018–2023 | `taxable_interest`, `ordinary_dividends` | MA Form 1 line 20, interest and dividends from Schedule B (label from the OTS 2024 and 2025 MA_1 templates) | tenforty-r91.14 |
-| MA_1 | 2018–2025 | `short_term_capital_gains` | MA Form 1 line 23a, 8.5% income from Schedule B (label from the OTS 2024 and 2025 MA_1 templates). OTS has no Schedule D, and its No Tax Status test omits gains | tenforty-r91.14 |
-| MA_1 | 2018–2025 | `long_term_capital_gains` | MA Form 1 line 24, long-term capital gains from Schedule D (label from the OTS 2024 and 2025 MA_1 templates). OTS has no Schedule D, and its No Tax Status test omits gains | tenforty-r91.14 |
-| MA_1 | 2018–2025 | `filer_65_or_older`, `spouse_65_or_older` | MA Form 1 line 2c, the age 65 or over exemption ($700 per person; label from the OTS 2024 and 2025 MA_1 templates) | tenforty-r91.14 |
-| MA_1 | 2019–2023 | `self_employment_income` | MA Form 1 line 6a, business income from Schedule C (label from the OTS 2024 and 2025 MA_1 templates) | tenforty-r91.14 |
-| MA_1 | 2019–2023 | `rental_income` | MA Form 1 line 7, rental, royalty and REMIC income (label from the OTS 2024 and 2025 MA_1 templates) | tenforty-r91.14 |
-| MA_1 | 2024–2025 | `taxable_interest`, `ordinary_dividends`, when Form 1 line 19 plus the interest and dividends exceeds the 4% surtax threshold ($1,053,750 for 2024, $1,083,150 for 2025) | The 4% surtax base includes Schedule B income; OTS measures it on line 19 alone | tenforty-r91.14 |
-| MA_1 | 2024–2025 | `taxable_interest`, `ordinary_dividends`, for Single, Head of Household or joint returns whose exemptions exceed ordinary income less line 11 | Schedule B line 36: excess exemptions apply against interest and dividends; OTS does not. Married/Sep cannot transfer, so it is not refused | tenforty-r91.14 |
-| VA_760 | 2023–2025 | `filer_65_or_older`, `spouse_65_or_older` | Form 760 line 12, the $800 exemption per 65-or-over box, and line 4, the age deduction | tenforty-r91.16 |
-| VA_760 | 2023–2025 | `federal_itemized`, `itemized_deductions`, `state_and_local_taxes` (unless `standard_or_itemized="Standard"`) | Form 760 line 10, itemized deductions, which Virginia requires when the federal return itemizes | tenforty-r91.16 |
-| VA_760 | 2023–2025 | `num_dependents` | Form 760 line 12, the $930 exemption per dependent | tenforty-r91.22 |
-| NC_D400 | 2023–2025 | `federal_itemized`, `itemized_deductions`, `state_and_local_taxes` (unless `standard_or_itemized="Standard"`) | D-400 line 11, N.C. itemized deductions (Form D-400 Schedule A) | tenforty-r91.17 |
-| AZ_140 | 2024–2025 | `num_dependents` | AZ Form 140 lines 10a and 10b, dependents, for the dependent tax credit (label from the OTS AZ_140 template) | tenforty-s48h.51 |
-| AZ_140 | 2024–2025 | `filer_65_or_older`, `spouse_65_or_older` | AZ Form 140 line 8, filers age 65 or over, for the age exemption (label from the OTS AZ_140 template) | tenforty-s48h.51 |
+| State form | Years | Refused when nonzero | Where the state form uses it |
+|---|---|---|---|
+| MA_1 | 2018–2023 | `taxable_interest`, `ordinary_dividends` | MA Form 1 line 20, interest and dividends from Schedule B (label from the OTS 2024 and 2025 MA_1 templates) |
+| MA_1 | 2018–2025 | `short_term_capital_gains` | MA Form 1 line 23a, 8.5% income from Schedule B (label from the OTS 2024 and 2025 MA_1 templates). OTS has no Schedule D, and its No Tax Status test omits gains |
+| MA_1 | 2018–2025 | `long_term_capital_gains` | MA Form 1 line 24, long-term capital gains from Schedule D (label from the OTS 2024 and 2025 MA_1 templates). OTS has no Schedule D, and its No Tax Status test omits gains |
+| MA_1 | 2018–2025 | `filer_65_or_older`, `spouse_65_or_older` | MA Form 1 line 2c, the age 65 or over exemption ($700 per person; label from the OTS 2024 and 2025 MA_1 templates) |
+| MA_1 | 2019–2023 | `self_employment_income` | MA Form 1 line 6a, business income from Schedule C (label from the OTS 2024 and 2025 MA_1 templates) |
+| MA_1 | 2019–2023 | `rental_income` | MA Form 1 line 7, rental, royalty and REMIC income (label from the OTS 2024 and 2025 MA_1 templates) |
+| MA_1 | 2024–2025 | `taxable_interest`, `ordinary_dividends`, when Form 1 line 19 plus the interest and dividends exceeds the 4% surtax threshold ($1,053,750 for 2024, $1,083,150 for 2025) | The 4% surtax base includes Schedule B income; OTS measures it on line 19 alone |
+| MA_1 | 2024–2025 | `taxable_interest`, `ordinary_dividends`, for Single, Head of Household or joint returns whose exemptions exceed ordinary income less line 11 | Schedule B line 36: excess exemptions apply against interest and dividends; OTS does not. Married/Sep cannot transfer, so it is not refused |
+| VA_760 | 2023–2025 | `filer_65_or_older`, `spouse_65_or_older` | Form 760 line 12, the $800 exemption per 65-or-over box, and line 4, the age deduction |
+| VA_760 | 2023–2025 | `federal_itemized`, `itemized_deductions`, `state_and_local_taxes` (unless `standard_or_itemized="Standard"`) | Form 760 line 10, itemized deductions, which Virginia requires when the federal return itemizes |
+| VA_760 | 2023–2025 | `num_dependents` | Form 760 line 12, the $930 exemption per dependent |
+| NC_D400 | 2023–2025 | `federal_itemized`, `itemized_deductions`, `state_and_local_taxes` (unless `standard_or_itemized="Standard"`) | D-400 line 11, N.C. itemized deductions (Form D-400 Schedule A) |
+| AZ_140 | 2024–2025 | `num_dependents` | AZ Form 140 lines 10a and 10b, dependents, for the dependent tax credit (label from the OTS AZ_140 template) |
+| AZ_140 | 2024–2025 | `filer_65_or_older`, `spouse_65_or_older` | AZ Form 140 line 8, filers age 65 or over, for the age exemption (label from the OTS AZ_140 template) |
 
 `qualified_dividends` is refused on MA through `ordinary_dividends`, which
 includes it. On VA and NC a filer who takes the standard deduction passes
 `standard_or_itemized="Standard"` and the state computes with its standard
 deduction; North Carolina lets a filer itemize on its return even with the
-federal standard deduction, which this does not yet model (tenforty-r91.17).
+federal standard deduction, which this does not yet model.
 
-## 2025.13: what `"auto"` changes
+### 2025.13: what `"auto"` changes
 
 The rest of this note describes `backend="auto"` as it shipped as the 2025.13
 default; read "the default" there as `backend="auto"`.
@@ -145,7 +317,7 @@ default; read "the default" there as `backend="auto"`.
 - **What you should do:**
   1. Run your workload on `backend="auto"` and compare it with
      `backend="ots"`. The differences you can expect are listed under
-     [Known differences](#known-differences-between-ots-and-auto); anything else
+     [Known differences](#known-differences-between-ots-and-the-default); anything else
      is a bug we want to hear about.
   2. Treat a `None` rate as "not defined" and a `NaN` field as "this return
      failed". Neither is ever a real zero.
@@ -159,12 +331,12 @@ default; read "the default" there as `backend="auto"`.
   5. If you install from source, you now need a Rust toolchain, or
      `TENFORTY_WITHOUT_GRAPH=1` for an OTS-only build.
 
-## What changes for callers
+### What changed for callers in 2025.13
 
 These are the caller-visible changes from #416 to #431, then the flip itself.
 The CHANGELOG has the full wording.
 
-### Routing
+#### Routing
 
 - `backend="auto"` picks the backend by year and state scope. `evaluate_return`,
   `evaluate_returns` and `get_backend` share one selector. A mixed batch is split
@@ -177,13 +349,13 @@ The CHANGELOG has the full wording.
 - ME, NC, NJ and VA 2024–2025 are in auto graph scope with their
   [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
   MD is out of auto scope: its local income tax is not a public input
-  (`tenforty-scvq`), and for 2025 Form 502CG is also pending (`tenforty-jusn`).
+ , and for 2025 Form 502CG is also pending.
 - VA joint (Married/Joint) graph returns require
   `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`, the spouse's VAGI
   for the Spouse Tax Adjustment; there is no default, so under auto a VA joint
   call without it raises. OTS never computes the adjustment, which overstates a
   two-earner couple's tax by up to $259. NC auto selects graph; a married-filing-separately return requires
-  `state_facts.NC(spouse_claims_itemized_deductions=...)` (`tenforty-nbkr`).
+  `state_facts.NC(spouse_claims_itemized_deductions=...)`.
   OTS gives every such return the N.C. standard deduction, which is wrong when
   the spouse itemizes, and reports that.
 - A request no backend can serve raises `UnsupportedReturnError` before
@@ -191,7 +363,7 @@ The CHANGELOG has the full wording.
   used to raise `FileNotFoundError`. A batch is checked whole before any row
   runs.
 
-### Inputs refused where they do not apply
+#### Inputs refused where they do not apply
 
 The graph backend refuses a nonzero input it cannot apply, with
 `UnsupportedInputError` (a `NotImplementedError` and a `ValueError`), instead of
@@ -208,7 +380,7 @@ dropping it. On the returns auto sends to graph that matters for these inputs:
 No OTS-covered return that auto sends to graph uses `dependent_exemptions` or
 `state_adjustment` on OTS, so
 refusing them loses nothing that was computed before. Checked empirically for
-every OTS-covered state and year (tenforty-aqx.4.1.2).
+every OTS-covered state and year.
 
 OTS refuses a nonzero `dependent_exemptions` too, on every return in every
 year, with `UnsupportedInputError` naming the input, state and year. That
@@ -231,12 +403,11 @@ adjustment. 2020 onward read the line and are unchanged.
 It also covers an input tenforty mapped to a line a year's OTS template does
 not have, so it never reached OTS: `state_adjustment` on CA 2018 and 2019
 returns. A nonzero value there now raises `UnsupportedInputError`; no other
-backend computes those years. The mapping is being corrected (tenforty-8tlh).
+backend computes those years. The mapping is being corrected.
 Zero is unchanged. `self_employment_income` and `rental_income` on 2018 returns
-had the same defect and are now mapped to Schedule 1 lines 12 and 17
-(tenforty-s2gx).
+had the same defect and are now mapped to Schedule 1 lines 12 and 17.
 
-### Deduction choice
+#### Deduction choice
 
 `standard_or_itemized` now defaults to `"Auto"`, the larger of the standard
 deduction and Schedule A. `"Auto"` is what the old default `"Standard"` meant,
@@ -248,7 +419,7 @@ On both backends the election also sets Form 6251 line 2a. OTS refuses a forced
 state itemizing from the federal Schedule A. See
 [the deduction-choice contract](deduction-choice-contract.md).
 
-### Results
+#### Results
 
 - **Failures are NaN, never zero.** Under `on_error="warn"` or `"ignore"`, a
   failed return has NaN in every numeric output field and `assumptions` is
@@ -269,7 +440,7 @@ state itemizing from the federal Schedule A. See
   `ValueError`. On OTS, a non-zero OTS exit or a failed required subordinate
   form now fails the return instead of producing a wrong one.
 
-### State facts and assumptions
+#### State facts and assumptions
 
 - `state_facts=` takes explicit state-specific facts ([State facts](state-facts.md)).
   A graph Ohio Married/Joint return now **requires**
@@ -278,8 +449,7 @@ state itemizing from the federal Schedule A. See
   no joint filing credit. OH is in graph scope, so `backend="auto"` and
   `backend="graph"` callers see this; so does any OH return with
   `rental_income`, which needs `OH(other_business_income=...)`.
-- MS remained in auto scope in that release. (Since tenforty-s48h.77, MS 2025
-  is out of scope and MS 2024 stays; see "Graph scope" above.) MS MFJ requires both actual rounded line-13 AGIs
+- MS remained in auto scope in that release. MS MFJ requires both actual rounded line-13 AGIs
   through `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`.
   Federal QSS requires `MS(head_of_family_eligible=...)`; HoH has the documented
   resident-dependent baseline True and an optional False override. Missing or inconsistent
@@ -299,7 +469,7 @@ state itemizing from the federal Schedule A. See
   an `assumptions` column (`List(String)`, after the numeric outputs). Code
   that iterates every output column as a float must skip `assumptions`.
 
-### Batch frames
+#### Batch frames
 
 - One declared schema for every `evaluate_returns` frame, on both backends, in
   both modes, including empty, failed and mixed-engine batches.
@@ -318,7 +488,7 @@ state itemizing from the federal Schedule A. See
     particular `ordinary_dividends` is no longer raised to
     `qualified_dividends` in the frame (the computation still does that).
 
-### New inputs and outputs
+#### New inputs and outputs
 
 - `num_ctc_dependents` (default: every dependent) says how many of
   `num_dependents` are qualifying children for the child tax credit; the rest
@@ -342,7 +512,7 @@ state itemizing from the federal Schedule A. See
   `UnsupportedInputError`. `eitc_eligible=False` (a determined 0, no child
   count) is accepted, for a filer who cannot claim the credit.
 
-### Installation
+#### Installation
 
 - **Source builds need Rust.** Without setuptools-rust and a Rust toolchain the
   build stops with an explanation. `TENFORTY_WITHOUT_GRAPH=1` builds the legacy
@@ -353,66 +523,9 @@ state itemizing from the federal Schedule A. See
   and musl) and macOS arm64 and x86_64. Every wheel is smoke-tested on both
   backends before release.
 - **Windows is not supported.** No Windows wheels are built while graph runtime
-  crashes there are root-caused (tenforty-aqx.6.1).
+  crashes there are root-caused.
 
-### Rollback
+#### Rollback
 
 Pass `backend="ots"`. It is never reinterpreted, and it gives the OTS results
 described above. Nothing about the flip changes what `"ots"` computes.
-
-## Known differences between OTS and auto
-
-`tests/graph_default_compat_test.py` runs the same public calls both ways over
-2024–2025, all five filing statuses, and income profiles covering wages,
-interest, dividends, capital gains and losses, self-employment, QBI (in the
-phase-in, wage- and property-limited, and specified service businesses inside
-and above the phase-out), Schedule 1 other income (positive and negative),
-rental income, itemized deductions, dependents (including the
-child/other-dependent split), ISO/AMT and the 2025 OBBBA inputs. It covers federal-only returns, OR,
-the no-income-tax states, routing for every other OTS state, and scalar and
-batch calls in both modes. Every difference must be one of these; each bound
-comes from the cited mechanism, not from observed output. Every output field
-is either compared or checked by its defining identity on both backends, and
-every entry below is necessary: removing any one of them leaves some
-difference in the corpus unexplained.
-
-| Entry | Kind | Where | What you see on auto |
-|---|---|---|---|
-| F11 (OTS upstream report 1) | OTS defect | 2024 head of household, taxable income above $191,150 | Up to $64 less federal tax: OTS starts the 32% bracket $800 early |
-| F12 | Contract | The deprecated `itemized_deductions` with itemizing | Less or no AMT. The aggregate does not say how much of it the AMT allows, so each backend applies its shipped convention: OTS treats it as Schedule A "other taxes", added back in full; graph treats it as "other itemized deductions", allowed in full. Either can be wrong for a given return, in opposite directions, so auto can be less accurate than OTS here (and the reverse). The exact input is `federal_itemized=FederalItemized(regular_tax=..., amt=...)`, which states the AMT amount and which both backends honour (OTS refuses an `amt` above `regular_tax`, and any nonzero amount for AZ, CA and NY); see [Itemized deductions](itemized-deductions.md). Keeping each backend's shipped number for the legacy scalar is a bounded transition exception Mike approved, not an AMT default: a nonzero value raises `LegacyItemizedDeductionsWarning`, every itemizing return reports `federal.itemized_deductions.legacy_amt` in `assumptions`, and the scalar is removed in the first release after the North Carolina, Maryland and Maine itemized slices and the OTS Arizona/California/New York follow-ups (tenforty-nuc6) |
-| F31 (OTS upstream report 11) | OTS defect | 2025 MFS, SALT, MAGI between $250,000 and $500,000 | Smaller SALT deduction: graph applies the MFS phase-down OTS skips |
-| OTS-6251-8Z (OTS upstream report 17) | OTS defect | Negative `schedule_1_income` | Less or no AMT. OTS reads Schedule 1 line 8z into Form 6251 lines 2b and 2e, so a negative 8z adds twice its size to AMTI. Example: 2024 MFS, wages $80,000, `schedule_1_income=-15000`: OTS AMT $1,224, auto $0 |
-| OR rate chart | Precision | OR | Up to $5.88 of OR tax below $50,000 of OR taxable income (OTS prices the tax table's $100 rows differently), up to $2 (2024) or $3.50 (2025) above it (OTS rounds each rate-chart increment) |
-| OTS bracket print | Precision | Brackets | Full-precision brackets where OTS prints 0.1% |
-| OTS cent import | Precision | Self-employment returns | A few cents: OTS passes Schedule SE and Form 8995 amounts between programs at cents. Inside the QBI phase-in the rounding is amplified, so taxable income can differ by a few cents more |
-
-**New York 2024–2025** routes to graph under auto. The graph follows Form
-IT-201 and its instructions; these are the differences from OTS, each with its
-cause. [New York](states/NY.md) has the full list of facts, assumptions and gaps.
-
-| Entry | Kind | Where | What you see on auto |
-|---|---|---|---|
-| NY-OTS-TABLE-ABOVE-65K (OTS upstream report 8) | OTS defect | Taxable income $65,000 or more, New York AGI $107,650 or less | Up to about $2 of NY tax either way: the form sends these returns to the rate schedule, while OTS keeps pricing $50 table rows at their midpoint |
-| NY worksheet 11 | OTS defect | Single and married filing separately, New York AGI over $25,000,000 | Ten times OTS's NY tax: OTS applies 1.09% instead of 10.9% (Single, $30,000,000 wages: OTS 326,912.80, graph 3,269,128) |
-| NY over $5M (tenforty-s48h.94) | OTS defect | Single and married filing separately, taxable income over $5,000,000 with New York AGI of $25,000,000 or less | A result: on OTS the computation ends the Python process |
-| NY household credit rows | OTS defect | Federal AGI exactly on a household credit table boundary ($5,000, $6,000, $7,000, $20,000, $22,000, $25,000, $28,000) | The published row: the tables read "over ... but not over", and OTS moves to the next row at the boundary |
-| NY separate household credit | OTS defect | Married filing separately with the spouse facts | The published whole-dollar Table 3 amount from both spouses' AGI and dependents; OTS uses half-dollar amounts ($37.50, $32.50) and the filer's own AGI |
-| NY whole dollars | Precision | Every NY return | Line 39 and the money lines in whole dollars, as the form requires; OTS keeps cents |
-| NY Schedule 1 income | Our OTS mapping | NY with `schedule_1_income` | Less NY tax when part of it is exempt (Social Security, a state tax refund): graph subtracts the part outside `state_facts.NY(taxable_other_income=...)`; OTS taxes it all |
-| MAP-NY-DEPENDENTS | Our OTS mapping | NY with `num_dependents` | $1,000 less NY taxable income per dependent (line 36), and a household credit that counts dependents; our OTS map passes neither |
-
-**Outside auto today: `state_adjustment` (tenforty-yu51).** It is deprecated:
-a nonzero value emits a `DeprecationWarning`, and we recommend against new use.
-Its meaning depends on the state and the backend:
-
-| Backend and state | What `state_adjustment` does |
-|---|---|
-| OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
-| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)`, and the other Schedule CA (540) Part I income adjustments as `state_facts.CA(income_subtractions=..., income_additions=...)`, which leave out what tenforty enters from `taxable_exempt_interest`, `taxable_other_income` and `state_wages` ([California](states/CA.md)) |
-| Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
-| Everywhere else | OTS ignores it; the graph refuses a nonzero value |
-
-In CA the same value moves taxable income in opposite directions on the two
-backends. AL stays out of graph scope under auto until this is resolved; graph
-CA refuses a nonzero value.
-Named single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2).

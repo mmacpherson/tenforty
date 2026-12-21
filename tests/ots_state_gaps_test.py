@@ -15,6 +15,7 @@ import pytest
 
 import tenforty
 from tenforty import (
+    BackendUnavailableError,
     FederalItemized,
     UnsupportedInputError,
     UnsupportedReturnError,
@@ -170,6 +171,24 @@ def test_gaps_are_unique():
             seen.add(key)
 
 
+def _assert_default_is_auto(year, state, inputs):
+    """Assert an omitted backend gives auto's result, or its refusal, verbatim."""
+    try:
+        auto = tenforty.evaluate_return(
+            year=year, state=state, backend="auto", **inputs
+        )
+    except (
+        BackendUnavailableError,
+        UnsupportedInputError,
+        UnsupportedReturnError,
+    ) as auto_refusal:
+        with pytest.raises(type(auto_refusal)) as default_refusal:
+            tenforty.evaluate_return(year=year, state=state, **inputs)
+        assert str(default_refusal.value) == str(auto_refusal)
+        return
+    assert tenforty.evaluate_return(year=year, state=state, **inputs) == auto
+
+
 REFUSAL_CASES = [
     pytest.param(*case.values, backend, id=f"{case.id}-{backend}")
     for case in GAP_CASES
@@ -183,9 +202,13 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
     """Each route refuses unsupported inputs with its own capability reason.
 
     Auto sends a state and year in graph scope to graph, which computes the
-    input instead (MA 2024-2025, tenforty-b72.40).
+    input instead (MA 2024-2025, tenforty-b72.40). An omitted backend is
+    "auto": it computes, or refuses, exactly as auto does.
     """
-    choice = {} if backend is None else {"backend": backend}
+    if backend is None:
+        _assert_default_is_auto(year, _state(gap), _with(gap, NONZERO[gap.name]))
+        return
+    choice = {"backend": backend}
     graph_auto = backend == "auto" and year in (2024, 2025)
     if graph_auto and gap.form_id == "VA_760" and gap.name not in ITEMIZING_INPUTS:
         # VA 2024-2025 auto routes to the graph, which computes the age boxes
@@ -277,7 +300,10 @@ def test_auto_computes_arizona_inputs_ots_refuses(year, inputs, tax):
 def test_zero_passes(gap, year):
     """A zero value is not a dropped input, so the return computes."""
     result = tenforty.evaluate_return(
-        year=year, state=_state(gap), **_with(gap, ZERO.get(gap.name, 0.0))
+        year=year,
+        state=_state(gap),
+        backend="ots",
+        **_with(gap, ZERO.get(gap.name, 0.0)),
     )
     assert result.state_total_tax >= 0
 
@@ -297,8 +323,10 @@ def test_an_unaffected_input_still_computes_and_moves_the_state(
     state, year, unaffected
 ):
     """Inputs the map does carry are not refused, and still reach the state."""
-    base = tenforty.evaluate_return(year=year, state=state, **SINGLE)
-    changed = tenforty.evaluate_return(year=year, state=state, **SINGLE, **unaffected)
+    base = tenforty.evaluate_return(year=year, state=state, backend="ots", **SINGLE)
+    changed = tenforty.evaluate_return(
+        year=year, state=state, backend="ots", **SINGLE, **unaffected
+    )
     assert changed.state_total_tax != base.state_total_tax
 
 
@@ -311,7 +339,12 @@ def test_itemizing_inputs_pass_when_the_standard_deduction_is_forced(form_id, na
     if name == "state_and_local_taxes":
         extra["federal_itemized"] = FederalItemized(regular_tax=0.0, amt=0.0)
     result = tenforty.evaluate_return(
-        year=2025, state=state, standard_or_itemized="Standard", **SINGLE, **extra
+        year=2025,
+        state=state,
+        standard_or_itemized="Standard",
+        backend="ots",
+        **SINGLE,
+        **extra,
     )
     assert result.state_total_tax > 0
 
@@ -322,7 +355,7 @@ def test_itemizing_refusal_names_the_standard_remedy(form_id):
     state = FORM_STATE[form_id].value
     with pytest.raises(UnsupportedInputError, match="standard_or_itemized='Standard'"):
         tenforty.evaluate_return(
-            year=2025, state=state, itemized_deductions=1, **SINGLE
+            year=2025, state=state, itemized_deductions=1, backend="ots", **SINGLE
         )
 
 
@@ -399,11 +432,11 @@ def test_only_michigan_is_refused_whole():
 
 
 @pytest.mark.parametrize("year", MI_YEARS)
-@pytest.mark.parametrize("backend", ["ots", None])
+@pytest.mark.parametrize("backend", ["ots"])
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
 def test_ots_michigan_is_refused(year, backend, on_error):
-    """OTS and the OTS default refuse MI under every on_error, naming the reason."""
-    choice = {} if backend is None else {"backend": backend}
+    """OTS refuses MI under every on_error, naming the reason."""
+    choice = {"backend": backend}
     with pytest.raises(UnsupportedReturnError) as refusal:
         tenforty.evaluate_return(
             year=year, state="MI", **SINGLE, on_error=on_error, **choice
@@ -426,6 +459,20 @@ def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
             mode="zip",
             backend=backend,
         )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", MI_YEARS)
+@pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
+def test_the_default_computes_michigan_on_graph(year, on_error):
+    """The default is auto, which computes MI on graph where OTS refuses it."""
+    result = tenforty.evaluate_return(
+        year=year, state="MI", **SINGLE, on_error=on_error
+    )
+    assert result == tenforty.evaluate_return(
+        year=year, state="MI", **SINGLE, on_error=on_error, backend="graph"
+    )
+    assert result.state_total_tax > 0
 
 
 @pytest.mark.requires_graph

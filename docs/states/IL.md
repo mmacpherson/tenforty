@@ -2,10 +2,9 @@
 
 Graph computes Illinois Form IL-1040 for full-year residents in 2024 and 2025,
 with Schedule M lines that the inputs reach and Schedule ICR Sections A and B.
-`backend="auto"` sends these returns to graph. OTS has no Illinois program in
-any year, so there is no OTS result to compare. The default backend is OTS
-when the OTS extension is installed, and it refuses Illinois: pass
-`backend="auto"` or `backend="graph"`.
+The default, `backend="auto"`, sends these returns to graph. OTS has no
+Illinois program in any year, so there is no OTS result to compare, and
+`backend="ots"` refuses Illinois.
 
 ## What each result means
 

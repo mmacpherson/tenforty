@@ -1,5 +1,39 @@
 ## [Unreleased]
 
+### Changed — BREAKING: the default backend is `"auto"`, graph where supported
+
+- **A call that names no backend now uses `backend="auto"` on every
+  install**, in `evaluate_return`, `evaluate_returns` and
+  `tenforty.backends.get_backend`. A 2024 or 2025 return that is federal-only
+  or in a state in graph scope (AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ, NY,
+  OH, OR, PA, VA and the states without an income tax) computes on the graph
+  backend; everything else, including every 2018–2023 return, computes on OTS
+  as before. Until now a full install computed every such call on OTS, and
+  only graph-only installs used `"auto"`; the same bare call now gives the
+  same result on every install.
+- **What you will notice** on 2024 and 2025 returns: figures that follow the
+  form where OTS does not (for example the California senior exemption
+  credit, the Ohio Business Income Deduction, Massachusetts, Pennsylvania and
+  Virginia low-income credits, New York dependent exemptions and household
+  credit, the New Jersey tax table, no negative North Carolina tax); whole-dollar
+  state amounts and full-precision brackets; new `assumptions` records; and
+  `UnsupportedInputError` asking for a state fact where OTS assumed one,
+  notably every Ohio and Virginia Married/Joint return and every North
+  Carolina Married/Sep return.
+  [Migrating to the graph default](docs/migrating-to-graph-default.md) has
+  the table, state by state, with which engine is right and why.
+- **To keep the old figures, pass `backend="ots"`.** It is never
+  reinterpreted and computes exactly what the old default did.
+- Illinois, Indiana, Maine, Michigan and Mississippi no longer need
+  `backend="auto"`.
+- The OTS-only package (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
+  a 2024 or 2025 call that names no backend raises `BackendUnavailableError`
+  there; pass `backend="ots"`.
+- The `backend` parameter's default is the literal `"auto"` in every
+  signature, replacing the install-dependent `<default backend>` marker.
+  Installed-artifact smoke checks and the OTS-only CI check exercise the
+  default.
+
 ### Documentation (a shorter README)
 
 - The README is now a short introduction: install, a first return, the common
@@ -964,17 +998,6 @@
     `short_term_capital_gains` or `long_term_capital_gains`. It is not refused,
     because household totals cannot show the spouses' split. Per-spouse PA
     class inputs are tenforty-s48h.75.
-
-### Changed (graph-only default)
-- When the compiled OTS extension is absent, an omitted `backend` follows
-  `"auto"` in `evaluate_return`, `evaluate_returns` and `get_backend`. Bare
-  supported 2024–2025 returns compute on graph, including in graph-only and
-  Windows builds. Full installs keep the OTS default. Explicit choices,
-  graph scope, state facts, typed refusals and whole-batch preflight remain
-  unchanged. The same supported bare call can produce different figures by
-  platform wherever the engines differ; see
-  [Migrating between backends](docs/migrating-to-graph-default.md).
-  Installed-artifact smoke checks now exercise the default too.
 
 ### Changed (graph JSON schema version 2: exact literals)
 - **Graph values are exact rationals from the spec** (tenforty-yxun.3). In the

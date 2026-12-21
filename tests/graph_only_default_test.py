@@ -1,4 +1,4 @@
-"""An omitted backend uses auto only when the OTS extension is absent."""
+"""On a graph-only install an omitted backend is "auto", as on every install."""
 
 import pytest
 
@@ -104,13 +104,20 @@ def test_explicit_none_is_not_omission(graph_only_install, entry):
         _request(entry, dict(year=2025, backend=None))
 
 
-def test_present_but_unavailable_ots_is_not_a_graph_only_install(monkeypatch):
-    """Default selection checks installed OTS, not runtime availability."""
+def test_present_but_unavailable_ots_leaves_the_default_auto(monkeypatch):
+    """Default selection depends on neither installed nor available OTS.
+
+    With OTS installed but unavailable, the default still routes 2025 to graph,
+    and a year only OTS computes raises BackendUnavailableError, as under auto.
+    """
     monkeypatch.setattr(_ots_extension, "ots_extension_installed", lambda: True)
     monkeypatch.setattr(OTSBackend, "is_available", lambda self: False)
-    with pytest.raises(BackendUnavailableError):
-        get_backend(year=2025)
+    assert get_backend(year=2025).name == "graph"
     assert get_backend("auto", 2025).name == "graph"
+    with pytest.raises(BackendUnavailableError):
+        get_backend(year=2023)
+    with pytest.raises(BackendUnavailableError):
+        get_backend("auto", 2023)
 
 
 @pytest.mark.parametrize("entry", ["scalar", "cross", "zip"])
@@ -133,15 +140,11 @@ def test_default_still_requires_mississippi_spouse_facts(
     assert str(default.value) == str(auto.value)
 
 
-def test_public_signatures_show_readable_omission_marker():
-    """Every public default is the shared sentinel with a readable display."""
+def test_public_signatures_show_the_auto_default():
+    """Every public default is the literal "auto", readable in the signature."""
     import inspect
 
-    from tenforty.routing import _DefaultBackend
-
-    sentinel = _DefaultBackend.OMITTED
-    assert repr(sentinel) == "<default backend>"
     for function in (tenforty.evaluate_return, tenforty.evaluate_returns, get_backend):
         signature = inspect.signature(function)
-        assert signature.parameters["backend"].default is sentinel
-        assert "= <default backend>" in str(signature)
+        assert signature.parameters["backend"].default == "auto"
+        assert str(signature.parameters["backend"]).endswith("= 'auto'")

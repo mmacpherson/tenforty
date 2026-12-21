@@ -2,10 +2,10 @@
 
 This page lists, for each kind of return and the engine that computes it, what
 the tests check against independent published values and what they only check
-structurally. The default, `backend="ots"`, computes every return on OTS. The
-graph sections apply to the opt-in backends: `backend="auto"` (graph for
-2024–2025 federal returns and the states in graph scope) and `backend="graph"`
-(which refuses a state outside graph scope unless `allow_unvalidated=True`). The suite's headline test count does not certify a typical
+structurally. The default, `backend="auto"`, computes 2024–2025 federal
+returns and the states in graph scope on graph, and everything else on OTS;
+`backend="graph"` refuses a state outside graph scope unless
+`allow_unvalidated=True`, and `backend="ots"` computes every return on OTS. The suite's headline test count does not certify a typical
 return. Many tests repeat one regime at many points, and many check agreement
 or shape rather than dollar values.
 
@@ -34,8 +34,9 @@ both directions.
 
 ## Federal, 2024–2025 (graph)
 
-The value evidence below is established on the graph engine. Under the OTS
-default, federal 2024–2025 returns are checked against graph by parity
+The value evidence below is established on the graph engine, which computes
+these returns by default. On `backend="ots"`, federal 2024–2025 returns are
+checked against graph by parity
 (`tests/parity/`), and some value suites also run on OTS (for example
 `tests/deduction_choice_values_test.py` and `tests/obbba_2025_test.py`).
 
@@ -67,10 +68,10 @@ other than the EIC, and retirement and benefit income. See the [API reference](a
 
 ## Returns on OTS
 
-The default sends every return to OTS. `backend="auto"` sends 2018–2023, and
-2024–2025 in CA, MA, NY and VA, to OTS (Michigan goes to graph;
-OTS Michigan applies no personal exemption and is refused). Its evidence is
-older and mostly federal:
+The default sends 2018–2023 returns to OTS; every state OTS covers for
+2024–2025 is in graph scope, so those returns reach OTS only under
+`backend="ots"` (which refuses Michigan: OTS Michigan applies no personal
+exemption). Its evidence is older and mostly federal:
 
 - IRS Direct File scenarios for 2022–2023 ([IRS Validation](irs-validation.md),
   a historical record) and formula-derived bracket checks.
@@ -81,7 +82,7 @@ older and mostly federal:
 - OTS defects found against the official forms are reported upstream and
   recorded as strict xfails ([upstream reports](upstream-ots-reports.md)). OTS
   also has known mapping bugs in our layer, such as OH status and exemptions, NY
-  exemptions and the NC child deduction. Being the default is not a
+  exemptions and the NC child deduction. Having been the default is not a
   certification.
 
 ## Not evidence of correct values

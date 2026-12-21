@@ -1,7 +1,7 @@
 # Mississippi (Form 80-105, 2024 and 2025)
 
 Graph computes Mississippi Form 80-105, the resident return, for full-year
-residents in 2024 and 2025, and `backend="auto"` sends both years to graph.
+residents in 2024 and 2025, and the default, `backend="auto"`, sends both years to graph.
 OTS has no Mississippi return in any year, so there is no OTS comparison.
 
 ## What each result means

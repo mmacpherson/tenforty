@@ -1,7 +1,7 @@
 # Maine (Form 1040ME, 2024 and 2025)
 
 Graph computes Maine Form 1040ME for full-year residents in 2024 and 2025,
-and `backend="auto"` sends these returns to graph. OTS has no Maine program
+and the default, `backend="auto"`, sends these returns to graph. OTS has no Maine program
 in any year, so every `backend="ots"` Maine return is refused and there is no
 OTS result to compare.
 

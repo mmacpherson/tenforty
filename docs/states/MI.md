@@ -1,7 +1,7 @@
 # Michigan (MI-1040, 2024 and 2025)
 
 Graph computes Michigan MI-1040 for full-year residents in 2024 and 2025, and
-`backend="auto"` sends these returns to graph. OTS refuses every Michigan
+The default, `backend="auto"`, sends these returns to graph. OTS refuses every Michigan
 return: it has no Michigan program before 2024, and for 2024 and 2025 its map
 applies no personal exemption (tenforty-r91.10).
 

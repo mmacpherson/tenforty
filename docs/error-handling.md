@@ -57,20 +57,18 @@ even when some fail. Use `"raise"` (the default) to stop at the first failure.
 
 ## Choosing a backend
 
-Omitting `backend` selects `"ots"` when its compiled extension is installed,
-and `"auto"` otherwise. Explicit choices retain these meanings:
+The default is `"auto"`, on every install. The choices mean:
 
 | `backend` | 2018-2023 | 2024-2025 |
 |-----------|-----------|-----------|
 | `"ots"` | OTS | OTS |
 | `"graph"` | raises `UnsupportedReturnError` | graph for federal-only returns and states in graph scope; another state raises `UnsupportedReturnError` unless `allow_unvalidated=True` |
-| `"auto"` | OTS | graph for federal-only returns and states in graph scope; otherwise OTS, or `UnsupportedReturnError` |
+| `"auto"` (default) | OTS | graph for federal-only returns and states in graph scope; otherwise OTS, or `UnsupportedReturnError` |
 
-The graph backend is opt-in on installs with OTS. On graph-only installs,
-omission uses `"auto"`. `"auto"` picks the backend per return: graph for a
-2024 or 2025 return that is federal-only or whose state is in graph scope
-(below), OTS otherwise. 2025.13 made `"auto"` the default; 2025.14 restored
-`"ots"` (see [Migrating between backends](./migrating-to-graph-default.md)).
+`"auto"` picks the backend per return: graph for a 2024 or 2025 return that
+is federal-only or whose state is in graph scope (below), OTS otherwise. It
+became the default after 2025.14, which computed on OTS by default (see
+[Migrating to the graph default](./migrating-to-graph-default.md)).
 
 An explicit `"ots"` or `"graph"` is never reinterpreted: it is honoured or
 refused before evaluation. `"auto"` splits a mixed-year batch by year and
@@ -161,12 +159,12 @@ an `ImportError`, and also a `RuntimeError` for callers that caught the earlier
 
 The OTS-only package (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so it
 raises this for `backend="graph"` and for any 2024 or 2025 return that
-`"auto"` routes to graph; it never falls back to OTS. The OTS default works
-with that package.
+`"auto"` routes to graph, including a 2024 or 2025 return that names no
+backend; it never falls back to OTS. Pass `backend="ots"` with that package.
 
 A graph-only install (`TENFORTY_GRAPH_ONLY=1`, and every Windows build) has no
-OTS extension. Its omitted backend uses `"auto"`, so supported 2024–2025
-federal-only and in-scope state returns compute on graph. A valid request routed
+OTS extension. Supported 2024–2025 federal-only and in-scope state returns
+compute on graph, by default as on every install. A valid request routed
 to OTS raises `BackendUnavailableError`: an explicit `backend="ots"`, a
 2018–2023 return, a state `"auto"` keeps on OTS, or `core.evaluate_form`.
 Unsupported or known-defective routes retain their `UnsupportedReturnError`,

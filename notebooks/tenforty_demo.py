@@ -58,26 +58,21 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    With the default backend, which states have an income tax return depends on
-    the tax year:
+    Which states have an income tax return depends on the tax year:
 
     | Tax years | States |
     |---|---|
-    | 2024 to 2025 | AZ, CA, MA, MI, NC, NJ, NY, OH, OR, PA, VA |
+    | 2024 to 2025 | AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ, NY, OH, OR, PA, VA |
     | 2023 | CA, MA, NC, NJ, NY, OH, PA, VA |
     | 2018 to 2022 | CA, MA, NY |
 
     The states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) work in
-    every year. In 2025.14 OTS refuses every Michigan return, and some state
-    inputs its maps do not yet deliver (the migration guide lists them).
-
-    The graph backend is opt-in: pass `backend="graph"` or `backend="auto"`. It
-    has forms for every state for 2024 and 2025, and is so far validated for
-    2024 and 2025 federal-only returns, for IL and OR, for MS in 2024, and for
-    the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY).
-    Other states
-    refuse unless you pass `allow_unvalidated=True`, because they aren't
-    validated yet.
+    every year. For 2024 and 2025, tenforty computes these returns on its own
+    engine, the graph backend; earlier years use Open Tax Solver. Pass
+    `backend="ots"` to compute a return on Open Tax Solver instead. The graph
+    backend has forms for every state for 2024 and 2025; the states not listed
+    refuse unless you pass `backend="graph"` with `allow_unvalidated=True`,
+    because they aren't validated yet.
 
     The available tax years and filing statuses:
     """)

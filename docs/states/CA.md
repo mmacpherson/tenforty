@@ -1,7 +1,7 @@
 # California (Form 540, 2024 and 2025)
 
 Graph computes California Form 540 for full-year residents in 2024 and 2025,
-and `backend="auto"` sends these returns to graph. OTS computes earlier years.
+and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 Part-year residents and nonresidents (Form 540NR) are not covered.
 
 ## What each result means

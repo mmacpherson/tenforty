@@ -87,9 +87,7 @@ explains both.
   [Indiana][in], [Maine][me], [Massachusetts][ma], [Michigan][mi],
   [Mississippi][ms], [New Jersey][nj], [New York][ny], [North Carolina][nc],
   [Ohio][oh], [Oregon][or], [Pennsylvania][pa] and [Virginia][va]. Each state's
-  page says what its results mean and what it needs from you. Illinois,
-  Indiana, Maine, Michigan and Mississippi need `backend="auto"`, explained
-  under "Choosing the calculation engine" below.
+  page says what its results mean and what it needs from you.
 - **No state income tax:** AK, FL, NV, SD, TN, TX, WA and WY, in every year.
 - **States before 2024:** fewer, varying by year;
   [Backends][states-before-2024] lists them.
@@ -192,24 +190,25 @@ them: `solve_for_income` then raises an error that says where, and
 
 ## Choosing the calculation engine
 
-For 2024 and 2025 returns, pass `backend="auto"` to use `tenforty`'s newer
-engine wherever it supports the return: it covers more states and reads the
-state facts below, and it is the engine behind `marginal_rate` and
-`solve_for_income`. Returns it does not support, including every year before
-2024, go to [Open Tax Solver][ots], a long-running open-source tax program,
-where that program covers them. Without a `backend` argument, Open Tax Solver
-is used when it is installed, and `"auto"` otherwise.
+For 2024 and 2025 returns, `tenforty` uses its own engine wherever it supports
+the return. It covers more states, such as Illinois, reads the state facts
+below, and is the engine behind `marginal_rate` and `solve_for_income`:
 
 ``` python
 from tenforty import evaluate_return
 
-evaluate_return(year=2025, state="IL", w2_income=100_000, backend="auto").state_total_tax
+evaluate_return(year=2025, state="IL", w2_income=100_000).state_total_tax
 ```
 
 <!-- readme-output: value -->
 ``` python
 4809.0
 ```
+
+Returns it does not support, including every year before 2024, go to
+[Open Tax Solver][ots], a long-running open-source tax program, where that
+program covers them. Pass `backend="ots"` to compute a return on Open Tax
+Solver instead.
 
 [Backends][backends] says which engine computes each return and how the two
 differ.
@@ -230,7 +229,6 @@ evaluate_return(
     state="OH",
     filing_status="Married/Joint",
     w2_income=90_000,
-    backend="auto",
     state_facts=OH(spouses_both_have_qualifying_income=True),
 ).state_total_tax
 ```
@@ -302,8 +300,8 @@ prompt to start from.
 - [API reference][api]: every input, result field and batch column.
 - [Backends][backends]: which engine computes which return.
 - [Error handling][error-handling]: exceptions and the `on_error` policies.
-- [Migrating between backends][migrating]: what changes when you switch to
-  `backend="auto"`.
+- [Migrating to the graph default][migrating]: what changes from releases
+  that computed on Open Tax Solver by default.
 - [Related projects][related-projects]: Tax-Calculator, TAXSIM and
   PolicyEngine, built for policy research, and how `tenforty` differs.
 - [A blog post][blog] on the ideas behind `tenforty`.

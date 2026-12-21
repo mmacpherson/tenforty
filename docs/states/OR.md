@@ -1,7 +1,7 @@
 # Oregon (Form OR-40, 2024 and 2025)
 
 Graph computes Oregon Form OR-40 for full-year residents in 2024 and 2025,
-and `backend="auto"` sends these returns to graph. OTS also has an Oregon
+and the default, `backend="auto"`, sends these returns to graph. OTS also has an Oregon
 program for 2024 and 2025, used with `backend="ots"`, and when `backend` is
 omitted while the OTS extension is installed; it accepts no state facts. No
 backend computes Oregon before 2024. The state facts model is
