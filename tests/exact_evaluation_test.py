@@ -40,7 +40,7 @@ from tenforty.backends.graph import (
 )
 from tenforty.core import _graph_facts
 from tenforty.models import FederalItemized, OTSState, TaxReturnInput
-from tenforty.state_facts import IN, OH, VA
+from tenforty.state_facts import IN, NJ, OH, VA
 
 pytestmark = pytest.mark.requires_graph
 
@@ -80,6 +80,12 @@ def _facts(state, status):
         return OH(spouses_both_have_qualifying_income=False)
     if state == "VA" and status == "Married/Joint":
         return VA(spouse_virginia_adjusted_gross_income=0)
+    if state == "NJ":
+        # Under 62: an investment-only return can otherwise need the NJ-1040
+        # line 28b age fact. These properties test federal lines.
+        if status == "Married/Joint":
+            return NJ(filer_62_or_older=False, spouse_62_or_older=False)
+        return NJ(filer_62_or_older=False)
     return None
 
 

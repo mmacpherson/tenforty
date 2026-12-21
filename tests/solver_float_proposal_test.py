@@ -222,6 +222,13 @@ def _dividend_kw(state, year, status):
     facts = None
     if state == "PA" and status == "Married/Sep":
         facts = state_facts.PA(spouse_eligibility_income=0)
+    if state == "NJ":
+        # Under 62: the solver passes through dividend-only returns that need
+        # the NJ-1040 line 28b age fact; the test is about the federal tax.
+        facts = state_facts.NJ(
+            filer_62_or_older=False,
+            **({"spouse_62_or_older": False} if status == "Married/Joint" else {}),
+        )
     return {
         "year": year,
         "state": state,

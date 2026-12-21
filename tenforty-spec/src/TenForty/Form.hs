@@ -342,6 +342,17 @@ checkObligations form =
             any (\f -> factKind f == StateFact field && all (`elem` map fst (factPolicies f)) statuses) facts,
             hasContent message
           ]
+      PlanningRequiredWhenLine field ident statuses lid exempt message ->
+        complain
+          "Invalid planning fact requirement"
+          [ field `elem` stateFields,
+            hasContent ident,
+            not (null statuses),
+            Map.member lid (formLineMap form),
+            all (`Set.member` formOutputIds form) exempt,
+            any (\f -> factKind f == StateFact field && all (`elem` map fst (factPolicies f)) statuses) facts,
+            hasContent message
+          ]
       FactPresence field lid ->
         complain
           "Invalid fact presence declaration"

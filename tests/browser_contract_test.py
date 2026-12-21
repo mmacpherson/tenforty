@@ -160,6 +160,45 @@ def test_browser_parity_cases_match_python_graph_backend(case):
 
     for name, expected in case["expected"].items():
         assert getattr(result, name) == pytest.approx(expected, abs=1e-6)
+    if case.get("expected_assumptions"):
+        from tenforty import evaluate_return
+
+        public = evaluate_return(
+            year=case["year"],
+            state=state.value or None,
+            filing_status=FILING_STATUSES[case["filing_status"]].value,
+            backend="graph",
+            allow_unvalidated=True,
+            **case["inputs"],
+        )
+        assert set(case["expected_assumptions"]) <= {
+            record.id for record in public.assumptions
+        }
+
+
+def test_browser_contract_carries_the_line_conditional_assumptions():
+    """The page can show every assumption the graph reports by a line."""
+    from tenforty.form_manifest import jurisdiction_form
+
+    for code, specification in CONTRACT["jurisdictions"].items():
+        for year in CONTRACT["supported_years"]:
+            declared = jurisdiction_form(year, code) if code != "US" else None
+            expected = sorted(
+                convention["id"]
+                for convention in (declared or {}).get("line_conventions", ())
+            )
+            carried = sorted(
+                note["id"]
+                for note in specification.get("reported_assumptions", {}).get(
+                    str(year), ()
+                )
+            )
+            assert carried == expected, (code, year)
+    nj = CONTRACT["jurisdictions"]["NJ"]["reported_assumptions"]["2025"]
+    assert {
+        "nj.nj_1040.line_29.retirement_facts_assumed",
+        "nj.nj_1040.line_28a.pension_exclusion_not_applied",
+    } <= {note["id"] for note in nj}
 
 
 @pytest.mark.parametrize(

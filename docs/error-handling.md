@@ -336,6 +336,16 @@ or to the cent with "about") and the output; `details["value"]` is exact. A
 `no_bracket` or `iteration_limit` message there adds that the probes counted
 the undetermined credit as 0.
 
+A state fact can be required for planning only: where it cannot change tax,
+evaluation takes its default and reports it, but a derivative or solve of a
+figure it moves asks for it (New Jersey's 62-or-older facts and
+`eligible_spouse_income` for every New Jersey output but tax; see
+[docs/states/NJ.md](states/NJ.md)). A solve checks this at every input it
+returns or reports: its answer on any axis, both ends of a
+`bracket_exhausted` step (`details["neighbours"]`) and the `on_step="closer"`
+result. It raises `UnsupportedInputError` (code `required_fact`,
+`identifier` the `state_facts` path).
+
 The float solver (raw `Runtime` solves, and `solve_for_income` on a line alias
 or raw node axis, or an undeclared state),
 at stage `"solve"`:

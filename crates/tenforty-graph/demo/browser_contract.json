@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "bc2c7655c1094245f8c898311c51f28413efb6832d3eded5c82ef5d7480648b7",
-        "manifest_sha256": "772794b34ac114380b43f420807bcd38cf1f710e3d9d836b790b09ab6d79610c"
+        "sha256": "9a5d8d2e0e15d9bf598f6a2cbd2ac4d8a7553bb696cc1b484b4899f4873c48ba",
+        "manifest_sha256": "a726f0b9c7f594de282a257df1f6322f3b66e35d56bb7a8f98108c06cca108bd"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "7899f2cc77fa238d69e1e4bf64c7c8e6abf9035f8cdfaef3687297959217b51f",
-        "manifest_sha256": "9e360c0a24e7ddb085b698af3646e0c45f89a6e25d935a9dcb4c0c6b10999e6d"
+        "sha256": "bb7f92c52d23a3bb77fa17508620f2a310b91f948fa699de9e12682ceff1a43f",
+        "manifest_sha256": "8f37c52c4d824a0a734d64ddfd74900214acdc8f123635540b50d80c58c9e20c"
       }
     }
   },
@@ -353,6 +353,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -394,6 +395,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -435,6 +437,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -527,6 +530,10 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [],
+        "2025": []
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -617,6 +624,22 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "ca.form_540.line_46.renters_credit_not_claimed",
+            "node": "ca_540_ReportRentersCredit",
+            "text": "No nonrefundable renter's credit (Form 540 line 46) is claimed: no input shows whether the filer paid rent for at least half of 2024 on a California principal residence, and the other Qualification Record conditions. California AGI (line 17) is within its limit ($52,421 single or married/RDP filing separately, $104,842 otherwise), so a qualifying renter owes less: $60 single, $120 joint, head of household or qualifying surviving spouse/RDP, and $60 or $120 married/RDP filing separately by the Record's rule for spouses; line 48 is not less than 0. See the Nonrefundable Renter's Credit Qualification Record in the Form 540 booklet."
+          }
+        ],
+        "2025": [
+          {
+            "id": "ca.form_540.line_46.renters_credit_not_claimed",
+            "node": "ca_540_ReportRentersCredit",
+            "text": "No nonrefundable renter's credit (Form 540 line 46) is claimed: no input shows whether the filer paid rent for at least half of 2025 on a California principal residence, and the other Qualification Record conditions. California AGI (line 17) is within its limit ($53,994 single or married/RDP filing separately, $107,988 otherwise), so a qualifying renter owes less: $60 single, $120 joint, head of household or qualifying surviving spouse/RDP, and $60 or $120 married/RDP filing separately by the Record's rule for spouses; line 48 is not less than 0. See the Nonrefundable Renter's Credit Qualification Record in the Form 540 booklet."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -654,6 +677,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -691,6 +715,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -728,6 +753,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -769,6 +795,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -802,6 +829,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -843,6 +871,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -884,6 +913,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -921,6 +951,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -958,6 +989,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1021,6 +1053,42 @@
             "description": "Nonzero schedule_1_income requires the part Illinois taxes: Illinois subtracts taxable Social Security and qualified retirement income (IL-1040 line 5), an Illinois refund (line 6) and other states' refunds (Schedule M line 25), but not unemployment or gambling winnings, and the federal aggregate does not identify them.",
             "unless_standard": false,
             "inputs": ["schedule_1_income"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "il.schedule_icr.line_4.property_tax_credit_not_claimed",
+            "node": "il_1040_ReportPropertyTaxCredit",
+            "text": "No Illinois property tax credit (Schedule ICR Section A, IL-1040 line 16) is taken: no input carries the property tax paid on an Illinois principal residence the filer owns. Federal AGI is within the credit's limit and there is tax for it to reduce, so a homeowner owes less: 5% of the property tax paid, up to the tax. Pass state_facts.IL(property_tax_paid=...), 0 for a renter."
+          },
+          {
+            "id": "il.schedule_icr.line_7.education_expense_credit_not_claimed",
+            "node": "il_1040_ReportEducationCredit",
+            "text": "No Illinois K-12 education expense credit (Schedule ICR Section B, IL-1040 line 16) is taken: no input carries tuition, book and lab fees paid for a K-12 student at an Illinois school or home school. The return has dependents, federal AGI is within the credit's limit and tax remains, so a parent with such expenses owes less: 25% of the expenses over $250, at most $750. Pass state_facts.IL(k12_education_expenses=...), 0 if none."
+          },
+          {
+            "id": "il.schedule_m.line_22.us_obligation_interest_taxed",
+            "node": "il_1040_ReportUsObligationIncome",
+            "text": "Schedule M line 22 subtracts interest and dividends from U.S. Treasury bonds, bills, notes, savings bonds and U.S. agency obligations included in federal AGI. No input separates them from taxable_interest or ordinary_dividends, so none was subtracted: Illinois tax is too high by 4.95% of any such income (tenforty-s48h.91). Include it in state_facts.IL(other_subtractions=...); supplying that fact, 0 included, ends this record."
+          }
+        ],
+        "2025": [
+          {
+            "id": "il.schedule_icr.line_4.property_tax_credit_not_claimed",
+            "node": "il_1040_ReportPropertyTaxCredit",
+            "text": "No Illinois property tax credit (Schedule ICR Section A, IL-1040 line 16) is taken: no input carries the property tax paid on an Illinois principal residence the filer owns. Federal AGI is within the credit's limit and there is tax for it to reduce, so a homeowner owes less: 5% of the property tax paid, up to the tax. Pass state_facts.IL(property_tax_paid=...), 0 for a renter."
+          },
+          {
+            "id": "il.schedule_icr.line_7.education_expense_credit_not_claimed",
+            "node": "il_1040_ReportEducationCredit",
+            "text": "No Illinois K-12 education expense credit (Schedule ICR Section B, IL-1040 line 16) is taken: no input carries tuition, book and lab fees paid for a K-12 student at an Illinois school or home school. The return has dependents, federal AGI is within the credit's limit and tax remains, so a parent with such expenses owes less: 25% of the expenses over $250, at most $750. Pass state_facts.IL(k12_education_expenses=...), 0 if none."
+          },
+          {
+            "id": "il.schedule_m.line_22.us_obligation_interest_taxed",
+            "node": "il_1040_ReportUsObligationIncome",
+            "text": "Schedule M line 22 subtracts interest and dividends from U.S. Treasury bonds, bills, notes, savings bonds and U.S. agency obligations included in federal AGI. No input separates them from taxable_interest or ordinary_dividends, so none was subtracted: Illinois tax is too high by 4.95% of any such income (tenforty-s48h.91). Include it in state_facts.IL(other_subtractions=...); supplying that fact, 0 included, ends this record."
           }
         ]
       },
@@ -1156,6 +1224,32 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "in.schedule_2.lines_1_2.housing_deductions_not_claimed",
+            "node": "in_it40_ReportHousingMissing",
+            "text": "No renter's deduction (Schedule 2 line 1, up to $3,000, or $1,500 married filing separately) or homeowner's residential property tax deduction (line 2, up to $2,500, or $1,250) is taken: neither state_facts.IN.rent_paid nor property_tax_paid is given. A filer who rented or owned an Indiana principal residence pays up to about $90 more state tax, plus county tax on the same amount. Pass the one that applies; 0 states there is none."
+          },
+          {
+            "id": "in.schedule_2.line_4.us_obligation_interest_taxed",
+            "node": "in_it40_ReportUsObligationInterest",
+            "text": "Schedule 2 line 4, the deduction for interest on direct U.S. government obligations (U.S. savings bonds, Treasury bills, notes and bonds), is taken as 0: no input says how much of taxable_interest came from them. Indiana does not tax that interest, so if any of it did, state tax is overstated by 3.05% (2024) or 3% (2025) of that amount, plus county tax at the county's rate (tenforty-s48h.91)."
+          }
+        ],
+        "2025": [
+          {
+            "id": "in.schedule_2.lines_1_2.housing_deductions_not_claimed",
+            "node": "in_it40_ReportHousingMissing",
+            "text": "No renter's deduction (Schedule 2 line 1, up to $3,000, or $1,500 married filing separately) or homeowner's residential property tax deduction (line 2, up to $2,500, or $1,250) is taken: neither state_facts.IN.rent_paid nor property_tax_paid is given. A filer who rented or owned an Indiana principal residence pays up to about $90 more state tax, plus county tax on the same amount. Pass the one that applies; 0 states there is none."
+          },
+          {
+            "id": "in.schedule_2.line_4.us_obligation_interest_taxed",
+            "node": "in_it40_ReportUsObligationInterest",
+            "text": "Schedule 2 line 4, the deduction for interest on direct U.S. government obligations (U.S. savings bonds, Treasury bills, notes and bonds), is taken as 0: no input says how much of taxable_interest came from them. Indiana does not tax that interest, so if any of it did, state tax is overstated by 3.05% (2024) or 3% (2025) of that amount, plus county tax at the county's rate (tenforty-s48h.91)."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -1253,6 +1347,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1290,6 +1385,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1327,6 +1423,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1403,6 +1500,10 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [],
+        "2025": []
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -1456,6 +1557,10 @@
             "inputs": ["itemized_deductions"]
           }
         ]
+      },
+      "reported_assumptions": {
+        "2024": [],
+        "2025": []
       },
       "validated": {
         "2024": false,
@@ -1532,6 +1637,42 @@
             "description": "Nonzero federal itemized expenses require Maine Schedule 2 line 7: Maine removes state and local income or sales taxes from federal Schedule A line 17, adds back property taxes and limits the result ($35,250 for 2024, $36,300 for 2025, medical expenses not limited). The federal amounts do not settle it.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "me.schedule_1a.line_3.no_mainepers_contributions",
+            "node": "me_1040me_ReportMainePers",
+            "text": "Form 1040ME Schedule 1A line 3 adds the Maine Public Employees Retirement System contributions shown on a Maine state or municipal Form W-2, which federal wages leave out. None was added, because state_facts.ME.public_employee_414h_contributions is absent: a MainePERS member's Maine tax is too low by 5.8% to 7.15% of the contributions ($58 to $71.50 per $1,000). Pass the W-2 amount, or 0 to state that there are none."
+          },
+          {
+            "id": "me.itemized_deductions.federal_optimum",
+            "node": "me_1040me_ReportFederalOptimum",
+            "text": "Auto chooses the federal deduction using federal amounts, then applies that election to Maine: Maine itemizes only when the federal return does. It does not optimize combined federal and Maine tax. Compare explicit Standard and Itemized elections with prepared Maine itemized deductions when choosing a joint federal/state election."
+          },
+          {
+            "id": "me.schedule_1s.line_1.us_obligation_interest_taxed",
+            "node": "me_1040me_ReportUsObligationIncome",
+            "text": "Maine Form 1040ME Schedule 1S line 1 subtracts income from direct obligations of the U.S. Government (Series EE and HH savings bonds, Treasury bills and notes) included in federal AGI. No input separates it from taxable_interest or ordinary_dividends, so none was subtracted: Maine tax is too high by 5.8% to 7.15% of any such income ($58 to $71.50 per $1,000; tenforty-s48h.91)."
+          }
+        ],
+        "2025": [
+          {
+            "id": "me.schedule_1a.line_3.no_mainepers_contributions",
+            "node": "me_1040me_ReportMainePers",
+            "text": "Form 1040ME Schedule 1A line 3 adds the Maine Public Employees Retirement System contributions shown on a Maine state or municipal Form W-2, which federal wages leave out. None was added, because state_facts.ME.public_employee_414h_contributions is absent: a MainePERS member's Maine tax is too low by 5.8% to 7.15% of the contributions ($58 to $71.50 per $1,000). Pass the W-2 amount, or 0 to state that there are none."
+          },
+          {
+            "id": "me.itemized_deductions.federal_optimum",
+            "node": "me_1040me_ReportFederalOptimum",
+            "text": "Auto chooses the federal deduction using federal amounts, then applies that election to Maine: Maine itemizes only when the federal return does. It does not optimize combined federal and Maine tax. Compare explicit Standard and Itemized elections with prepared Maine itemized deductions when choosing a joint federal/state election."
+          },
+          {
+            "id": "me.schedule_1s.line_1.us_obligation_interest_taxed",
+            "node": "me_1040me_ReportUsObligationIncome",
+            "text": "Maine Form 1040ME Schedule 1S line 1 subtracts income from direct obligations of the U.S. Government (Series EE and HH savings bonds, Treasury bills and notes) included in federal AGI. No input separates it from taxable_interest or ordinary_dividends, so none was subtracted: Maine tax is too high by 5.8% to 7.15% of any such income ($58 to $71.50 per $1,000; tenforty-s48h.91)."
           }
         ]
       },
@@ -1613,6 +1754,10 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [],
+        "2025": []
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -1654,6 +1799,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1749,6 +1895,7 @@
         }
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -1865,6 +2012,32 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "ms.form_80108.part_ii.us_obligation_interest_taxed",
+            "node": "ms_80105_ReportUsObligationIncome",
+            "text": "Form 80-108 Part II subtracts interest on U.S. government obligations (Treasury bills, notes and bonds, savings bonds) from interest (Schedule B line 2) and the part of dividends paid from such interest (line 5). No input separates it from taxable_interest or ordinary_dividends, so none was subtracted: Mississippi tax is too high by the 4.7% (2024) or 4.4% (2025) rate on any such amount (tenforty-s48h.91)."
+          },
+          {
+            "id": "ms.form_80105.line_38.federal_wages",
+            "node": "ms_80105_ReportFederalWages",
+            "text": "Form 80-105 line 38 takes wages from W-2 box 16 (state wages). state_wages was not given, so line 38 is w2_income (box 1). Where box 16 differs, pass state_facts.MS(state_wages=...)."
+          }
+        ],
+        "2025": [
+          {
+            "id": "ms.form_80108.part_ii.us_obligation_interest_taxed",
+            "node": "ms_80105_ReportUsObligationIncome",
+            "text": "Form 80-108 Part II subtracts interest on U.S. government obligations (Treasury bills, notes and bonds, savings bonds) from interest (Schedule B line 2) and the part of dividends paid from such interest (line 5). No input separates it from taxable_interest or ordinary_dividends, so none was subtracted: Mississippi tax is too high by the 4.7% (2024) or 4.4% (2025) rate on any such amount (tenforty-s48h.91)."
+          },
+          {
+            "id": "ms.form_80105.line_38.federal_wages",
+            "node": "ms_80105_ReportFederalWages",
+            "text": "Form 80-105 line 38 takes wages from W-2 box 16 (state wages). state_wages was not given, so line 38 is w2_income (box 1). Where box 16 differs, pass state_facts.MS(state_wages=...)."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -1950,6 +2123,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2038,6 +2212,10 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [],
+        "2025": []
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -2103,6 +2281,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2150,6 +2329,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2193,6 +2373,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2260,6 +2441,36 @@
             "inputs": ["schedule_1_income"]
           },
           {
+            "field": "state_facts.NJ.filer_62_or_older",
+            "description": "The filer is not flagged 65 or older, and whether the filer is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Filer62Needed",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.NJ.spouse_62_or_older",
+            "description": "On a joint return the spouse is not flagged 65 or older, and whether the spouse is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Spouse62Needed",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.NJ.eligible_spouse_income",
+            "description": "On a joint return exactly one spouse is 62 or older, and only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b); the cap can change New Jersey tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_EligibleSpouseIncomeNeeded",
+            "statuses": ["married_joint"]
+          },
+          {
             "field": "state_facts.NJ.medical_expense_deduction",
             "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
             "unless_standard": false,
@@ -2286,6 +2497,36 @@
             "inputs": ["schedule_1_income"]
           },
           {
+            "field": "state_facts.NJ.filer_62_or_older",
+            "description": "The filer is not flagged 65 or older, and whether the filer is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Filer62Needed",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.NJ.spouse_62_or_older",
+            "description": "On a joint return the spouse is not flagged 65 or older, and whether the spouse is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Spouse62Needed",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.NJ.eligible_spouse_income",
+            "description": "On a joint return exactly one spouse is 62 or older, and only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b); the cap can change New Jersey tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_EligibleSpouseIncomeNeeded",
+            "statuses": ["married_joint"]
+          },
+          {
             "field": "state_facts.NJ.medical_expense_deduction",
             "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
             "unless_standard": false,
@@ -2296,6 +2537,42 @@
             "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.",
             "unless_standard": false,
             "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "nj.nj_1040.line_29.retirement_facts_assumed",
+            "node": "nj_1040_RetirementFactsAssumed",
+            "text": "The retirement exclusions (NJ-1040 lines 28a to 28c) took the filer, and on a joint return the spouse, as under 62 where state_facts.NJ.filer_62_or_older or spouse_62_or_older was not given (and, with one spouse 62 or older, took state_facts.NJ.eligible_spouse_income as 0 where it was not given). New Jersey tax is the same either way here, so those facts were not required. But New Jersey gross income (line 29, state_adjusted_gross_income), taxable income (lines 39 and 42) and the bracket can be overstated by up to the exclusion they could give, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate. Give those facts to settle it."
+          },
+          {
+            "id": "nj.nj_1040.line_28a.pension_exclusion_not_applied",
+            "node": "nj_1040_ReportPensionExclusionNotApplied",
+            "text": "NJ-1040 line 20a (taxable pensions, annuities and IRA withdrawals) and the line 28a pension exclusion are 0: no input carries pension income. Line 27 is at most $150,000, and lines 15, 18, 21 and 22 total more than $3,000, which rules out the Other Retirement Income Exclusion (line 28b) but not line 28a. If the filer or, on a joint return, the spouse was 62 or older on December 31 (or blind or disabled), and part of state_facts.NJ.taxable_other_income is their pension, annuity or IRA income, New Jersey lets that part be excluded on line 28a, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate (less above $100,000 of line 27), and New Jersey tax here is overstated by up to 10.75% of it. Not reported once state_facts.NJ says no one on the return is 62 or older."
+          },
+          {
+            "id": "nj.nj_1040.line_16a.us_obligation_interest_taxed",
+            "node": "nj_1040_ReportUsObligationIncome",
+            "text": "Interest on direct federal obligations (U.S. Savings Bonds and Treasury bills, notes and bonds), and mutual fund distributions to the extent they are attributable to interest earned on federal obligations, are New Jersey exempt income (NJ-1040 instructions, Exempt Income). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 16a and 17 take them whole: if any did, New Jersey tax is overstated by up to 10.75% of that amount (tenforty-s48h.91)."
+          }
+        ],
+        "2025": [
+          {
+            "id": "nj.nj_1040.line_29.retirement_facts_assumed",
+            "node": "nj_1040_RetirementFactsAssumed",
+            "text": "The retirement exclusions (NJ-1040 lines 28a to 28c) took the filer, and on a joint return the spouse, as under 62 where state_facts.NJ.filer_62_or_older or spouse_62_or_older was not given (and, with one spouse 62 or older, took state_facts.NJ.eligible_spouse_income as 0 where it was not given). New Jersey tax is the same either way here, so those facts were not required. But New Jersey gross income (line 29, state_adjusted_gross_income), taxable income (lines 39 and 42) and the bracket can be overstated by up to the exclusion they could give, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate. Give those facts to settle it."
+          },
+          {
+            "id": "nj.nj_1040.line_28a.pension_exclusion_not_applied",
+            "node": "nj_1040_ReportPensionExclusionNotApplied",
+            "text": "NJ-1040 line 20a (taxable pensions, annuities and IRA withdrawals) and the line 28a pension exclusion are 0: no input carries pension income. Line 27 is at most $150,000, and lines 15, 18, 21 and 22 total more than $3,000, which rules out the Other Retirement Income Exclusion (line 28b) but not line 28a. If the filer or, on a joint return, the spouse was 62 or older on December 31 (or blind or disabled), and part of state_facts.NJ.taxable_other_income is their pension, annuity or IRA income, New Jersey lets that part be excluded on line 28a, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate (less above $100,000 of line 27), and New Jersey tax here is overstated by up to 10.75% of it. Not reported once state_facts.NJ says no one on the return is 62 or older."
+          },
+          {
+            "id": "nj.nj_1040.line_16a.us_obligation_interest_taxed",
+            "node": "nj_1040_ReportUsObligationIncome",
+            "text": "Interest on direct federal obligations (U.S. Savings Bonds and Treasury bills, notes and bonds), and mutual fund distributions to the extent they are attributable to interest earned on federal obligations, are New Jersey exempt income (NJ-1040 instructions, Exempt Income). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 16a and 17 take them whole: if any did, New Jersey tax is overstated by up to 10.75% of that amount (tenforty-s48h.91)."
           }
         ]
       },
@@ -2336,6 +2613,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2369,6 +2647,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2444,6 +2723,22 @@
             "description": "Nonzero federal itemized expenses require New York's own itemized deduction: pass state_facts.NY(itemized_deductions=...) with Form IT-196 line 49. New York chooses its deduction independently of the federal return, so the amount is needed under the federal Standard election too.",
             "unless_standard": false,
             "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "ny.it201.line_28.us_obligation_interest_taxed",
+            "node": "ny_it201_ReportUsObligationIncome",
+            "text": "IT-201 line 28 subtracts interest on U.S. government bonds and other obligations of the U.S. government, and the qualifying part of dividends from a mutual fund that invests in them and meets the 50% asset requirement each quarter (IT-201 instructions, Line 28). No input says how much of taxable_interest or ordinary_dividends came from them, so none was subtracted: if any did, New York tax is overstated by up to 10.9% of that amount (tenforty-s48h.91)."
+          }
+        ],
+        "2025": [
+          {
+            "id": "ny.it201.line_28.us_obligation_interest_taxed",
+            "node": "ny_it201_ReportUsObligationIncome",
+            "text": "IT-201 line 28 subtracts interest on U.S. government bonds and other obligations of the U.S. government, and the qualifying part of dividends from a mutual fund that invests in them and meets the 50% asset requirement each quarter (IT-201 instructions, Line 28). No input says how much of taxable_interest or ordinary_dividends came from them, so none was subtracted: if any did, New York tax is overstated by up to 10.9% of that amount (tenforty-s48h.91)."
           }
         ]
       },
@@ -2539,6 +2834,42 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "oh.schedule_of_adjustments.us_obligation_interest_taxed",
+            "node": "oh_it1040_ReportUsObligationIncome",
+            "text": "The Schedule of Adjustments deduction for interest and dividends on U.S. obligations (Treasury bills, notes and bonds, savings bonds, and fund dividends from them; 2024 line 25, 2025 line 26) is taken as 0: no input says how much of taxable_interest or ordinary_dividends came from them. Ohio does not tax that income, so if any of it did, Ohio tax is overstated by up to 3.125% of that amount (tenforty-s48h.91)."
+          },
+          {
+            "id": "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined",
+            "node": "oh_it1040_ReportEicUndetermined",
+            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so the Ohio earned income credit (Schedule of Credits line 13: 30% of the federal credit, nonrefundable) is computed as 0. The return has dependents or files as head of household, federal AGI is under the federal credit's limit for three qualifying children, and Ohio tax remains, so the credit could lower state_total_tax. Pass eitc_eligible and num_eitc_children to compute it."
+          },
+          {
+            "id": "oh.schedule_of_credits.retirement_income_credit.not_claimed",
+            "node": "oh_it1040_ReportRetirementIncome",
+            "text": "No Ohio retirement income credit is computed (Schedule of Credits line 2, Table 2: $25 to $200 per return). The credit is for income from a pension, profit-sharing or retirement plan (such as a traditional IRA or 401(k)) received on account of retirement and included in Ohio AGI, at any age; Social Security and other amounts deducted on the Schedule of Adjustments do not count. No input carries such income except schedule_1_income, and this return keeps $501 or more of it in Ohio AGI (taxable_other_income), which may instead be unemployment compensation, gambling winnings or other income that earns no credit. MAGI less exemptions is under $100,000 and Ohio tax remains, so the credit would lower the tax if part of that income is retirement income. Pass state_facts.OH(retirement_income=...) with the retirement income included in Ohio AGI (both spouses together on a joint return), or 0 if none of it is or a lump sum retirement credit was ever taken."
+          }
+        ],
+        "2025": [
+          {
+            "id": "oh.schedule_of_adjustments.us_obligation_interest_taxed",
+            "node": "oh_it1040_ReportUsObligationIncome",
+            "text": "The Schedule of Adjustments deduction for interest and dividends on U.S. obligations (Treasury bills, notes and bonds, savings bonds, and fund dividends from them; 2024 line 25, 2025 line 26) is taken as 0: no input says how much of taxable_interest or ordinary_dividends came from them. Ohio does not tax that income, so if any of it did, Ohio tax is overstated by up to 3.125% of that amount (tenforty-s48h.91)."
+          },
+          {
+            "id": "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined",
+            "node": "oh_it1040_ReportEicUndetermined",
+            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so the Ohio earned income credit (Schedule of Credits line 13: 30% of the federal credit, nonrefundable) is computed as 0. The return has dependents or files as head of household, federal AGI is under the federal credit's limit for three qualifying children, and Ohio tax remains, so the credit could lower state_total_tax. Pass eitc_eligible and num_eitc_children to compute it."
+          },
+          {
+            "id": "oh.schedule_of_credits.retirement_income_credit.not_claimed",
+            "node": "oh_it1040_ReportRetirementIncome",
+            "text": "No Ohio retirement income credit is computed (Schedule of Credits line 2, Table 2: $25 to $200 per return). The credit is for income from a pension, profit-sharing or retirement plan (such as a traditional IRA or 401(k)) received on account of retirement and included in Ohio AGI, at any age; Social Security and other amounts deducted on the Schedule of Adjustments do not count. No input carries such income except schedule_1_income, and this return keeps $501 or more of it in Ohio AGI (taxable_other_income), which may instead be unemployment compensation, gambling winnings or other income that earns no credit. MAGI less exemptions is under $100,000 and Ohio tax remains, so the credit would lower the tax if part of that income is retirement income. Pass state_facts.OH(retirement_income=...) with the retirement income included in Ohio AGI (both spouses together on a joint return), or 0 if none of it is or a lump sum retirement credit was ever taken."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -2604,6 +2935,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2679,6 +3011,42 @@
             "description": "Nonzero federal itemized expenses require the Oregon itemized deductions, Schedule OR-A line 23: Oregon leaves out Oregon income tax (line 5), which the federal amounts do not separate, and takes the larger of Schedule OR-A and its small standard deduction (OR-40 line 18). 0 is valid when nothing is deductible for Oregon.",
             "unless_standard": true,
             "inputs": ["itemized_deductions"]
+          }
+        ]
+      },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "or.schedule_or_asc.code_315.us_obligation_interest_taxed",
+            "node": "or_40_ReportUsObligationIncome",
+            "text": "Oregon subtracts interest and dividends from U.S. government bonds and notes included in federal income (Schedule OR-ASC subtraction code 315: savings bonds, Treasury bills, notes and bonds, and fund dividends paid from them). No input separates it from taxable_interest or ordinary_dividends, so none was subtracted: Oregon tax is too high by the marginal rate (4.75% to 9.9%) on any such income (tenforty-s48h.91)."
+          },
+          {
+            "id": "or.local_income_tax_not_included",
+            "node": "or_40_ReportLocalIncomeTax",
+            "text": "state_total_tax is the Oregon income tax only (OR-40 line 31). Oregon taxable income is above $125,000 (single or married filing separately) or $200,000 (joint, head of household or qualifying surviving spouse), where two Portland-area income taxes begin. They are filed on separate returns with the City of Portland Revenue Division and are not computed: a full-year resident of the Metro district owes the Supportive Housing Services tax, 1% of Oregon taxable income above that threshold (Form MET-40), and a full-year Multnomah County resident owes the Preschool for All tax, 1.5% above it plus another 1.5% above $250,000 or $400,000 (Form MC-40). A filer who lives in neither owes neither."
+          },
+          {
+            "id": "or.schedule_or_a.itemized_deductions_not_supplied",
+            "node": "or_40_ReportItemizedNotSupplied",
+            "text": "Oregon itemized deductions (Schedule OR-A line 23) were not supplied, so Oregon took its standard deduction (OR-40 line 17), although the federal itemized total, forced to the standard deduction federally with standard_or_itemized='Standard', is larger than it. Oregon takes the larger of the two whatever the federal return does, so Oregon tax may be too high by the marginal rate (4.75% to 9.9%) on the difference. Pass state_facts.OR(itemized_deductions=...), Schedule OR-A line 23, which leaves out Oregon income tax."
+          }
+        ],
+        "2025": [
+          {
+            "id": "or.schedule_or_asc.code_315.us_obligation_interest_taxed",
+            "node": "or_40_ReportUsObligationIncome",
+            "text": "Oregon subtracts interest and dividends from U.S. government bonds and notes included in federal income (Schedule OR-ASC subtraction code 315: savings bonds, Treasury bills, notes and bonds, and fund dividends paid from them). No input separates it from taxable_interest or ordinary_dividends, so none was subtracted: Oregon tax is too high by the marginal rate (4.75% to 9.9%) on any such income (tenforty-s48h.91)."
+          },
+          {
+            "id": "or.local_income_tax_not_included",
+            "node": "or_40_ReportLocalIncomeTax",
+            "text": "state_total_tax is the Oregon income tax only (OR-40 line 31). Oregon taxable income is above $125,000 (single or married filing separately) or $200,000 (joint, head of household or qualifying surviving spouse), where two Portland-area income taxes begin. They are filed on separate returns with the City of Portland Revenue Division and are not computed: a full-year resident of the Metro district owes the Supportive Housing Services tax, 1% of Oregon taxable income above that threshold (Form MET-40), and a full-year Multnomah County resident owes the Preschool for All tax, 1.5% above it plus another 1.5% above $250,000 or $400,000 (Form MC-40). A filer who lives in neither owes neither."
+          },
+          {
+            "id": "or.schedule_or_a.itemized_deductions_not_supplied",
+            "node": "or_40_ReportItemizedNotSupplied",
+            "text": "Oregon itemized deductions (Schedule OR-A line 23) were not supplied, so Oregon took its standard deduction (OR-40 line 17), although the federal itemized total, forced to the standard deduction federally with standard_or_itemized='Standard', is larger than it. Oregon takes the larger of the two whatever the federal return does, so Oregon tax may be too high by the marginal rate (4.75% to 9.9%) on the difference. Pass state_facts.OR(itemized_deductions=...), Schedule OR-A line 23, which leaves out Oregon income tax."
           }
         ]
       },
@@ -2796,6 +3164,32 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "pa.schedule_sp.dependents_are_children",
+            "node": "pa_40_ReportDependentsAreChildren",
+            "text": "Schedule SP line 19b counts dependent children only (your children, grandchildren or foster children claimed as federal dependents), but num_dependents counts every federal dependent, so a dependent parent or other relative raises the Tax Forgiveness credit too far. Reported where the eligibility income allows more forgiveness with these dependents than with none. If the federal figures allow it, pass num_dependents as the number of dependent children only. That also changes the federal return: a dependent parent or other relative is dropped from the $500 credit for other dependents, so federal_child_tax_credit falls by $500 each, and a lower num_dependents must still be at least num_ctc_dependents."
+          },
+          {
+            "id": "pa.pa_40.line_2.us_obligation_interest_taxed",
+            "node": "pa_40_ReportUsObligationIncome",
+            "text": "Interest from direct obligations of the U.S. government is PA tax-exempt (PA-40 instructions, Line 2. Interest Income), and so is the part of a fund's dividends from exempt federal obligations (PA Schedule B instructions). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 2 and 3 take them whole: if any did, PA tax is overstated by up to 3.07% of that amount (tenforty-s48h.91). Schedule SP eligibility income counts such interest either way."
+          }
+        ],
+        "2025": [
+          {
+            "id": "pa.schedule_sp.dependents_are_children",
+            "node": "pa_40_ReportDependentsAreChildren",
+            "text": "Schedule SP line 19b counts dependent children only (your children, grandchildren or foster children claimed as federal dependents), but num_dependents counts every federal dependent, so a dependent parent or other relative raises the Tax Forgiveness credit too far. Reported where the eligibility income allows more forgiveness with these dependents than with none. If the federal figures allow it, pass num_dependents as the number of dependent children only. That also changes the federal return: a dependent parent or other relative is dropped from the $500 credit for other dependents, so federal_child_tax_credit falls by $500 each, and a lower num_dependents must still be at least num_ctc_dependents."
+          },
+          {
+            "id": "pa.pa_40.line_2.us_obligation_interest_taxed",
+            "node": "pa_40_ReportUsObligationIncome",
+            "text": "Interest from direct obligations of the U.S. government is PA tax-exempt (PA-40 instructions, Line 2. Interest Income), and so is the part of a fund's dividends from exempt federal obligations (PA Schedule B instructions). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 2 and 3 take them whole: if any did, PA tax is overstated by up to 3.07% of that amount (tenforty-s48h.91). Schedule SP eligibility income counts such interest either way."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -2833,6 +3227,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2870,6 +3265,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -2909,6 +3305,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2942,6 +3339,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -2975,6 +3373,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -3012,6 +3411,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -3100,6 +3500,112 @@
           }
         ]
       },
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "va.itemized_deductions.federal_optimum",
+            "node": "va_760_ReportFederalOptimum",
+            "text": "Auto chooses the federal deduction using federal amounts, then applies that election to Virginia, which must follow it. It does not optimize combined federal and Virginia tax. Compare explicit Standard and Itemized elections with the prepared Virginia Schedule A amount when choosing a joint federal/state election."
+          },
+          {
+            "id": "va.credit.dependents_without_virginia_income",
+            "node": "va_760_ReportDependentIncome",
+            "text": "The Credit for Low-Income Individuals takes family VAGI as this return's Virginia AGI (Form 760 line 9): the dependents are taken to have no Virginia income of their own. Schedule ADJ line 10 adds each dependent's VAGI; if a dependent had income, family VAGI is larger and the credit may not apply."
+          },
+          {
+            "id": "va.credit.married_separate_spouse_income",
+            "node": "va_760_ReportSeparateSpouseIncome",
+            "text": "No Credit for Low-Income Individuals is computed on a married-filing-separately return: Schedule ADJ line 10 adds the spouse's VAGI to family VAGI, and it is not an input. The filer's own VAGI is at or under the poverty guideline, so the credit ($300 per exemption, against the tax) may be available; only one spouse may claim it."
+          },
+          {
+            "id": "va.credit.refundable_eic_chosen",
+            "node": "va_760_RefundableChosen",
+            "text": "Virginia's refundable earned income credit (Schedule ADJ line 16b) is worth more than the nonrefundable option, so Schedule ADJ line 17 and Form 760 line 23 take it. It is paid like a payment, so state_total_tax is line 18 with no line 23 credit; the refundable credit is the stated percentage of federal_earned_income_credit (2024: 15%, 2025: 20%)."
+          },
+          {
+            "id": "va.credit.federal_eic_not_determined",
+            "node": "va_760_ReportEicUndetermined",
+            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: state_total_tax includes only the Credit for Low-Income Individuals. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Pass eitc_eligible and num_eitc_children to compute them."
+          },
+          {
+            "id": "va.credit.age_benefits_claimed",
+            "node": "va_760_ReportAgeBenefitsTaken",
+            "text": "The return claims the age deduction and the 65-or-over exemption, which bar the Credit for Low-Income Individuals and both Virginia earned income credits. Virginia lets the filer give up the age benefits to claim a credit instead; that alternative is not computed. Here it might be worth comparing: the return has a federal earned income credit, or its VAGI before the age deduction is at or under the poverty guideline."
+          },
+          {
+            "id": "va.age_deduction.filer_born_after_january_1_1939",
+            "node": "va_760_ReportFilerBornLater",
+            "text": "The filer's age deduction is income-tested and reduced by income: the filer is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(filer_born_on_or_before_january_1_1939=True) if so."
+          },
+          {
+            "id": "va.age_deduction.spouse_born_after_january_1_1939",
+            "node": "va_760_ReportSpouseBornLater",
+            "text": "The spouse's age deduction is income-tested and reduced by income: the spouse is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(spouse_born_on_or_before_january_1_1939=True) if so."
+          },
+          {
+            "id": "va.schedule_adj.line_4.no_us_obligation_income",
+            "node": "va_760_ReportUsObligationIncome",
+            "text": "Schedule ADJ line 4, the subtraction for interest, dividends and gains from U.S. obligations (Treasury bills, notes and bonds, savings bonds, and fund dividends from them), is taken as 0: no input says how much of taxable_interest or ordinary_dividends came from them. Virginia does not tax that income, so if any of it did, Virginia tax is overstated by up to 5.75% of that amount (tenforty-s48h.91)."
+          },
+          {
+            "id": "va.age_deduction.no_social_security_in_exempt_income",
+            "node": "va_760_ReportNoSocialSecurity",
+            "text": "The age deduction's income test uses adjusted federal AGI, which excludes taxable Social Security and Tier 1 benefits. None of the exempt part of schedule_1_income is taken to be Social Security, so the test uses the full federal AGI and the deduction may be understated. Pass state_facts.VA(taxable_social_security=...) with the Social Security part."
+          }
+        ],
+        "2025": [
+          {
+            "id": "va.itemized_deductions.federal_optimum",
+            "node": "va_760_ReportFederalOptimum",
+            "text": "Auto chooses the federal deduction using federal amounts, then applies that election to Virginia, which must follow it. It does not optimize combined federal and Virginia tax. Compare explicit Standard and Itemized elections with the prepared Virginia Schedule A amount when choosing a joint federal/state election."
+          },
+          {
+            "id": "va.credit.dependents_without_virginia_income",
+            "node": "va_760_ReportDependentIncome",
+            "text": "The Credit for Low-Income Individuals takes family VAGI as this return's Virginia AGI (Form 760 line 9): the dependents are taken to have no Virginia income of their own. Schedule ADJ line 10 adds each dependent's VAGI; if a dependent had income, family VAGI is larger and the credit may not apply."
+          },
+          {
+            "id": "va.credit.married_separate_spouse_income",
+            "node": "va_760_ReportSeparateSpouseIncome",
+            "text": "No Credit for Low-Income Individuals is computed on a married-filing-separately return: Schedule ADJ line 10 adds the spouse's VAGI to family VAGI, and it is not an input. The filer's own VAGI is at or under the poverty guideline, so the credit ($300 per exemption, against the tax) may be available; only one spouse may claim it."
+          },
+          {
+            "id": "va.credit.refundable_eic_chosen",
+            "node": "va_760_RefundableChosen",
+            "text": "Virginia's refundable earned income credit (Schedule ADJ line 16b) is worth more than the nonrefundable option, so Schedule ADJ line 17 and Form 760 line 23 take it. It is paid like a payment, so state_total_tax is line 18 with no line 23 credit; the refundable credit is the stated percentage of federal_earned_income_credit (2024: 15%, 2025: 20%)."
+          },
+          {
+            "id": "va.credit.federal_eic_not_determined",
+            "node": "va_760_ReportEicUndetermined",
+            "text": "The federal earned income credit is not determined (eitc_eligible unset, or True without num_eitc_children), so Virginia's earned income credit options (Schedule ADJ lines 14-16b) are computed as 0: state_total_tax includes only the Credit for Low-Income Individuals. With a federal credit, the filer may take a larger nonrefundable credit (2024) or the refundable credit instead. Pass eitc_eligible and num_eitc_children to compute them."
+          },
+          {
+            "id": "va.credit.age_benefits_claimed",
+            "node": "va_760_ReportAgeBenefitsTaken",
+            "text": "The return claims the age deduction and the 65-or-over exemption, which bar the Credit for Low-Income Individuals and both Virginia earned income credits. Virginia lets the filer give up the age benefits to claim a credit instead; that alternative is not computed. Here it might be worth comparing: the return has a federal earned income credit, or its VAGI before the age deduction is at or under the poverty guideline."
+          },
+          {
+            "id": "va.age_deduction.filer_born_after_january_1_1939",
+            "node": "va_760_ReportFilerBornLater",
+            "text": "The filer's age deduction is income-tested and reduced by income: the filer is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(filer_born_on_or_before_january_1_1939=True) if so."
+          },
+          {
+            "id": "va.age_deduction.spouse_born_after_january_1_1939",
+            "node": "va_760_ReportSpouseBornLater",
+            "text": "The spouse's age deduction is income-tested and reduced by income: the spouse is taken to have been born after January 1, 1939. Someone born on or before that date gets $12,000 with no income test; pass state_facts.VA(spouse_born_on_or_before_january_1_1939=True) if so."
+          },
+          {
+            "id": "va.schedule_adj.line_4.no_us_obligation_income",
+            "node": "va_760_ReportUsObligationIncome",
+            "text": "Schedule ADJ line 4, the subtraction for interest, dividends and gains from U.S. obligations (Treasury bills, notes and bonds, savings bonds, and fund dividends from them), is taken as 0: no input says how much of taxable_interest or ordinary_dividends came from them. Virginia does not tax that income, so if any of it did, Virginia tax is overstated by up to 5.75% of that amount (tenforty-s48h.91)."
+          },
+          {
+            "id": "va.age_deduction.no_social_security_in_exempt_income",
+            "node": "va_760_ReportNoSocialSecurity",
+            "text": "The age deduction's income test uses adjusted federal AGI, which excludes taxable Social Security and Tier 1 benefits. None of the exempt part of schedule_1_income is taken to be Social Security, so the test uses the full federal AGI and the deduction may be understated. Pass state_facts.VA(taxable_social_security=...) with the Social Security part."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true
@@ -3169,6 +3675,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -3214,6 +3721,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -3255,6 +3763,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -3292,6 +3801,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": false,
         "2025": false
@@ -3325,6 +3835,7 @@
         "2025": {}
       },
       "required_facts": {},
+      "reported_assumptions": {},
       "validated": {
         "2024": true,
         "2025": true
@@ -3369,6 +3880,20 @@
     }
   ],
   "parity_cases": [
+    {
+      "id": "nj-retirement-facts-assumed-2025",
+      "year": 2025,
+      "jurisdiction": "NJ",
+      "filing_status": "single",
+      "inputs": {
+        "taxable_interest": 9000
+      },
+      "expected": {
+        "state_adjusted_gross_income": 9000,
+        "state_total_tax": 0
+      },
+      "expected_assumptions": ["nj.nj_1040.line_29.retirement_facts_assumed"]
+    },
     {
       "id": "federal-tax-table-cents-edge-2024",
       "year": 2024,
