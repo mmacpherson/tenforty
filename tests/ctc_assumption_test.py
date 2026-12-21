@@ -91,6 +91,7 @@ def test_scalar_omitted_vs_explicit_ctc_dependents(
     assert CTC_QUALIFYING_CHILDREN_ID not in _assumption_ids(no_dependents)
 
 
+@pytest.mark.requires_ots
 def test_ots_year_boundary_2022_vs_2023() -> None:
     """The assumption fires starting in 2023 when Schedule 8812 is modeled, not 2022."""
     # Schedule 8812 is modeled starting in 2023, not in 2022.
