@@ -3,6 +3,36 @@
 Graph computes Virginia Form 760 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
+## Quick start
+
+Use this for a full-year Virginia resident who cannot be claimed as someone
+else's dependent (a dependent filer with unearned income gets a reduced or $0
+standard deduction on Form 760 line 11, which tenforty does not yet model; see
+[Known gaps](#known-gaps)). `state_total_tax` is Virginia income tax after the
+Spouse Tax Adjustment and low-income credits, before other-state and Schedule CR
+credits.
+
+On a joint return, pass the household total wages and the spouse's Virginia AGI
+for the Spouse Tax Adjustment (pass `0` for a one-earner couple):
+
+```python
+from tenforty import evaluate_return, state_facts
+
+result = evaluate_return(
+    year=2025,
+    state="VA",
+    filing_status="Married/Joint",
+    w2_income=100_000,
+    state_facts=state_facts.VA(spouse_virginia_adjusted_gross_income=50_000),
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+See [Required facts](#required-facts) for itemized deductions (Virginia follows
+the federal itemizing election) and Schedule 1 or tax-exempt interest facts.
+
 ## What each result means
 
 | Result field | Form 760 line | After which credits |

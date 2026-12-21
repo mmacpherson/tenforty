@@ -4,12 +4,38 @@ Graph computes the Pennsylvania PA-40 and Schedule SP for full-year residents
 in 2024 and 2025, and the default, `backend="auto"`, sends these returns to graph. OTS
 computes 2023.
 
+## Quick start
+
+Use this for a full-year Pennsylvania resident. `state_total_tax` is PA-40 line
+12 less Schedule SP Tax Forgiveness (line 21), before other-state and local
+earned income taxes. Schedule O deductions (line 10, including 529
+contributions and the 2025 student-loan interest deduction) are not public
+inputs; see [What each result means](#what-each-result-means).
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="PA",
+    filing_status="Single",
+    w2_income=50_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+If your W-2 box 16 state wages differ from federal box 1 (for example, 401(k)
+or 403(b) deferrals, which Pennsylvania taxes), pass
+`state_facts=state_facts.PA(state_wages=...)`; see [Required facts](#required-facts).
+
 ## What each result means
 
 | Result field | PA-40 line | After which credits |
 |---|---|---|
 | `state_adjusted_gross_income` | Line 9, total PA taxable income: the positive income classes added, a loss in one class offsetting nothing | not a tax |
-| `state_taxable_income` | Line 11: line 9 less Schedule O deductions (line 10, not a public input, so equal to line 9) | not a tax |
+| `state_taxable_income` | Line 11: line 9 less Schedule O deductions (line 10, including 529 contributions and the 2025 student-loan interest deduction — not a public input, so equal to line 9) | not a tax |
 | `state_total_tax` | Line 12 (line 11 × 3.07%) less line 21, the Schedule SP Tax Forgiveness Credit, never below 0 | After Tax Forgiveness only. Before the resident credit for tax paid to other states (line 22), other credits (line 23), withholding and payments, none of which is a public input |
 
 Every entry and line 12 are whole dollars, 50 cents and over rounded up, as
