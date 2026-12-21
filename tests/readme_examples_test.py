@@ -26,6 +26,8 @@ import polars as pl
 import pytest
 import seaborn.objects as so
 
+from tests.fixtures.readme_links import link_targets
+
 ROOT = pathlib.Path(__file__).parent.parent
 README = ROOT / "README.md"
 FENCE = re.compile(r"^``` ?(\w*)\s*$")
@@ -140,12 +142,12 @@ MIN_IMAGES = {"docs/examples.md": 4}
 
 
 REPOSITORY = "https://github.com/mmacpherson/tenforty/blob/main/"
-LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 
 def test_readme_links_resolve_in_this_repository():
     """README links work on PyPI too: absolute, to files that exist here."""
-    targets = LINK.findall(README.read_text(encoding="utf-8"))
+    targets, undefined = link_targets(README.read_text(encoding="utf-8"))
+    assert not undefined, f"README.md uses undefined link labels {undefined}"
     relative = [t for t in targets if not t.startswith(("http", "#", "mailto:"))]
     assert not relative, f"use {REPOSITORY}<path> for {relative}"
     paths = [t.removeprefix(REPOSITORY).split("#")[0] for t in targets]

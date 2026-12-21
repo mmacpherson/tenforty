@@ -13,6 +13,7 @@ import pytest
 from tenforty import state_facts
 from tenforty.form_manifest import jurisdiction_form
 from tenforty.models import OTSYear
+from tests.fixtures.readme_links import link_targets
 
 PAGES = Path(__file__).resolve().parents[1] / "docs" / "states"
 STATES_WITH_PAGES = sorted(page.stem for page in PAGES.glob("*.md"))
@@ -62,16 +63,25 @@ def test_page_names_every_fact_and_assumption(state):
 
 
 README = PAGES.parents[1] / "README.md"
-# The README links into the repository by absolute URL so the links also work
-# on PyPI; tests/readme_examples_test.py checks that each target exists.
+# The README links into the repository by absolute URL, inline or by reference
+# definition, so the links also work on PyPI; tests/readme_examples_test.py
+# checks that each target exists.
 REPOSITORY = "https://github.com/mmacpherson/tenforty/blob/main/"
+
+
+def _readme_link_targets() -> list[str]:
+    targets, undefined = link_targets(README.read_text())
+    assert not undefined, f"README.md uses undefined link labels {undefined}"
+    return targets
+
+
 STATE_FACTS_INDEX = PAGES.parent / "state-facts.md"
 
 
 @pytest.mark.parametrize("state", STATES_WITH_PAGES)
 def test_readme_and_index_link_every_state_page(state):
     """A new user finds every state page from the README and the facts index."""
-    assert f"]({REPOSITORY}docs/states/{state}.md)" in README.read_text()
+    assert f"{REPOSITORY}docs/states/{state}.md" in _readme_link_targets()
     assert f"](states/{state}.md)" in STATE_FACTS_INDEX.read_text()
 
 
@@ -95,7 +105,7 @@ def test_state_facts_index_names_every_fact_required_without_a_default():
     """
     required = _required_facts()
     assert ("IN", "county_code") in required
-    assert f"]({REPOSITORY}docs/state-facts.md)" in README.read_text()
+    assert f"{REPOSITORY}docs/state-facts.md" in _readme_link_targets()
     text = " ".join(STATE_FACTS_INDEX.read_text().split())
     missing = sorted(
         (state, field)
