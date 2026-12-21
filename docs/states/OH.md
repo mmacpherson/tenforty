@@ -210,8 +210,11 @@ dividends). Tax-exempt interest on OTS is reported as
    17). The names and condition ids match the other states; 0 is valid.
 8. **The Ohio earned income credit is computed, and an undetermined federal
    credit counts as 0 and is reported** (review decision, 2026-12-18;
-   Schedule of Credits line 13), as for Virginia. Derivatives and solves of
-   Ohio tax refuse an undetermined credit: pass `eitc_eligible`.
+   Schedule of Credits line 13), as for Virginia. Derivatives of Ohio tax
+   refuse an undetermined credit: pass `eitc_eligible`. A solve counts it as
+   0 and refuses only where the output at the input it returns or reports
+   depends on the facts (proposed 2026-12-20, pending the maintainer's ruling;
+   see [the exact solver doc](../exact-solver-runtime.md#the-earned-income-credit-on-ohio-and-virginia-solves)).
 9. **The retirement income credit is an optional fact, reported when absent
    on a return with at least $501 of `taxable_other_income`, at any age**
    (review decision, 2026-12-18; age condition dropped by the maintainer,

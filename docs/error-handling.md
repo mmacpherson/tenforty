@@ -265,14 +265,39 @@ at stage `"solve"`:
 - `no_bracket`: the outward probes from the input's value found no input on
   the other side of the target, within the search domain (in `details`).
 - `bracket_exhausted`: two adjacent float inputs straddle the target and
-  neither is within `tenforty.SOLVE_TOLERANCE` of it. `details["endpoints"]`
-  carries each one's `bits` (the float, as 16 hex digits), exact `coordinate`
-  and exact `residual` (output minus target), as `{"n", "d"}` integer text.
-  A target between two Tax Table rows ends this way.
+  neither is within `tenforty.SOLVE_TOLERANCE` of it. The two are adjacent
+  floats; the message names the step by the one with the shorter decimal
+  (the round figure) and the other as just below or just above it, with the
+  output at each, and says how to get the closer one. The outputs, the
+  target and the miss are written from their exact values, to the cent (or
+  with "about" where an exact value has finer digits), so values a cent or
+  more apart stay distinct where their nearest floats coincide; values less
+  than a cent apart can share one "about" figure:
+
+  ```
+  total_tax steps from 14,995.00 to 15,006.00 at w2_income 107,050.00 (just
+  below it: 14,995.00; at it: 15,006.00), skipping the target 15,000.00. Pass
+  on_step="closer" to get the closer side (here just below 107,050.00, 5.00
+  under the target). This is local evidence: another w2_income elsewhere may
+  come closer.
+  ```
+
+  `details["neighbours"]` holds the same two as numbers,
+  `[{"input", "output"}, ...]`, lower input first, with `details["target"]`
+  and `details["output"]`. Like every number in error details, each is a
+  float up to 2**53 - 1 in magnitude and beyond that its shortest decimal
+  string (`repr`), so the details stay exact JSON.
+  `details["endpoints"]` keeps the exact record:
+  each one's `bits` (the float, as 16 hex digits), exact `coordinate` and
+  exact `residual` (output minus target), as `{"n", "d"}` integer text.
+  A target between two Tax Table rows ends this way. Pass
+  `on_step="closer"` to receive the closer input instead (see below).
 - `iteration_limit`: the solver used its trial budget.
 
 and at stage `"replay"`, `replay_mismatch`: the public evaluation of the
-solved return did not reproduce the exact output the solver accepted.
+solved return did not reproduce the exact output the solver accepted, or,
+with `on_step="closer"`, a fresh exact evaluation of the chosen input did
+not reproduce the output the search recorded for it.
 
 Before searching, the exact solve raises `GraphInputError` with code
 `invalid_config` for an output that is not a fixed multiple of a sum of lines
@@ -292,6 +317,26 @@ Each says only what the probes showed. `bracket_exhausted` is evidence about
 one interval, not a claim that its endpoints are the nearest reachable values;
 `no_bracket` does not show the target is unattainable (an output that touches
 the target from one side, on a plateau no probe lands on, ends this way too).
+
+With `on_step="closer"`, `solve_for_income` returns a `tenforty.SolveResult`
+rather than a float, whether or not the target is hit. Where the default
+would raise `bracket_exhausted`, it returns the end of that interval whose
+exact output is closer to the target (the lower input on a tie), checked by
+a fresh exact evaluation and a public replay, with `hit=False`, the miss
+in `residual` and both
+ends in `step`. It promises no more than the error does: the closer end of
+the step this solve found, not the nearest reachable value. Every other
+failure, `no_bracket` included, still raises. See
+[the exact solver doc](exact-solver-runtime.md#when-the-output-steps-over-the-target).
+
+On an Ohio or Virginia return without `eitc_eligible`, a solve that would
+return or report an input whose output depends on the federal earned income
+credit facts raises `UnsupportedInputError` (code `required_fact`,
+`identifier` the missing fact, `eitc_eligible` or, when it is already True,
+`num_eitc_children`), naming the input (as in the step message,
+or to the cent with "about") and the output; `details["value"]` is exact. A
+`no_bracket` or `iteration_limit` message there adds that the probes counted
+the undetermined credit as 0.
 
 The float solver (raw `Runtime` solves, and `solve_for_income` on a line alias
 or raw node axis, or an undeclared state),
