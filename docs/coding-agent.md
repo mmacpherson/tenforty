@@ -4,9 +4,37 @@ Start with the return you expect to file. Ask which deductions and credits
 matter most, then change one thing and compare. Take the questions that
 remain to your accountant or check them against your filing software.
 
-**New to this?** [Use Claude, ChatGPT or Gemini](#use-claude-chatgpt-or-gemini) with
-the browser calculator. You can try it with fictional figures in two tabs.
-You don't need Python, Claude Code or a developer account.
+If you already use a terminal, [run a Python script](#run-a-python-script).
+For a quick look without installing anything, [try the browser example](#try-a-sample-return).
+
+## Use a desktop app
+
+An assistant can set up tenforty and run it for you. Start with an empty
+folder called **Tax Preview**. Leave personal files out of it. Even when
+the calculation runs on your computer, a hosted assistant may send file
+contents and results to its provider. [Choose where your figures go](#choose-where-your-figures-go)
+before using real amounts.
+
+Open the folder in one of these apps. You may need a paid plan, permission
+to install packages or a separate Python installation.
+
+- [Claude Desktop](https://code.claude.com/docs/en/desktop-quickstart) — select **Code** and start a local session.
+- [ChatGPT Desktop](https://learn.chatgpt.com/docs/app) — select **Codex** and open a local project.
+- [Google Antigravity](https://antigravity.google/docs/get-started/) — open a project in the desktop app and select a Gemini model.
+
+Try this first with fictional figures.
+
+> Work only in this folder. Check for Python, create an isolated environment
+> and install tenforty from PyPI. Ask me before installing system software.
+> Save a script and run it for a single filer in 2025 with $75,000 in wages,
+> federal only. Run it again adding $12,000 in long-term capital gains.
+> Show the installed version, the inputs and the actual output of both runs.
+> Compare the two federal tax amounts. If setup fails, stop and tell me
+> what’s missing. Don’t estimate the answer yourself.
+
+Check that the app ran the script and that only the gain changed between
+runs. If setup stalls, [try the same example in your browser](#try-a-sample-return).
+If it works, try the [household example](#run-a-python-script) next.
 
 ## Choose where your figures go
 
@@ -16,11 +44,12 @@ numbers and Social Security numbers out of the conversation.
 
 ### Work offline
 
-**Skills needed** — installing a desktop app and downloading a model.
+For the browser example, try a local chat app such as
+[LM Studio](https://lmstudio.ai/docs/app/offline) or Ollama.
 You’ll need enough memory and disk space for the model.
 
-1. Follow the [Ollama quickstart](https://docs.ollama.com/quickstart).
-   Download a model that runs on your computer. Turn off cloud features
+1. Download a local model in LM Studio or follow the
+   [Ollama quickstart](https://docs.ollama.com/quickstart). In Ollama, turn off cloud features
    using [Ollama’s local-only setting](https://docs.ollama.com/faq).
 2. Open the [calculator](https://mmacpherson.github.io/tenforty/#calculator), choose
    the tax year and wait for the first estimate. Keep this tab open.
@@ -30,20 +59,23 @@ You’ll need enough memory and disk space for the model.
    Keep transcripts out of cloud sync and close the calculator tab
    before reconnecting.
 
-If you prefer a script, [connect OpenCode to Ollama](https://docs.ollama.com/integrations/opencode)
-and [install tenforty](#run-a-python-script) before going offline.
+Running scripts offline takes more setup. One option to test is
+[OpenCode with a local model](https://opencode.ai/docs/models/).
+Install tenforty while online, then disconnect and ask the assistant to
+rerun the saved example. Confirm it can actually run the script offline.
 
 ### Use a zero-retention host
 
-**Skills needed** — using a terminal, managing an API key and checking
-account settings. The host processes what you send. Expect usage charges.
+This setup is for people comfortable with a terminal, an API key and
+account settings. Test it with fictional amounts first. The host processes
+what you send. Expect usage charges.
 
 1. For one concrete setup, follow [Together AI’s OpenCode guide](https://docs.together.ai/docs/how-to-use-opencode).
    Keep your API key out of prompts and scripts.
 2. Check [Together’s zero data retention policy](https://docs.together.ai/docs/administration/zero-data-retention).
    Confirm prompt storage is off for your organization and that the
-   model you select is covered. Check what the host may cache and what
-   OpenCode stores on your computer.
+   model you select is covered. Together may cache intermediate computations
+   for up to 24 hours. Check what OpenCode saves on your computer too.
 3. Select the Together model in OpenCode and try the [sample return](#try-a-sample-return)
    in a fresh folder without personal files. Paste only the sample
    results, or let OpenCode [run a Python script](#run-a-python-script).

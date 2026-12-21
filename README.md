@@ -11,16 +11,17 @@ state income taxes.
 
 ## Understand your return
 
-Start with [the browser calculator][calculator]. Ask an AI assistant
-to explain the results in plain English. “What drives my tax bill?
-Why is my taxable income lower than my pay?” Then change one thing.
-“What if I sold another $50,000 of stock?”
+“What drives my tax bill? Why is my taxable income lower than my pay?”
+Ask an assistant to explain the figures that `tenforty` computes. Then
+try a change. “What if I sold another $50,000 of stock?”
 
-`tenforty` does the arithmetic. You choose where your figures go.
+[Have a desktop app run tenforty for you][desktop], or [run it yourself](#install)
+if you’re comfortable with a terminal. For a quick look without installing
+anything, try [the browser calculator][calculator].
 
-- [Keep everything offline][offline] · Set up a model on your computer.
-- [Use a zero-retention host][zdr] · Configure an API key and a terminal app.
-- [Use Claude, ChatGPT or Gemini][chat] · Just a browser and your usual login. No coding.
+Choose [where your figures go][privacy] before using personal amounts.
+You can explore offline, use a host with zero data retention, or work
+with your usual AI assistant.
 
 Prefer to write your own Python? Try Colab with sample data.
 [![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
@@ -351,9 +352,8 @@ how tests use official sources.
 [itemized-deductions]: https://github.com/mmacpherson/tenforty/blob/main/docs/itemized-deductions.md
 [evidence-summary]: https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md
 [calculator]: https://mmacpherson.github.io/tenforty/#calculator
-[offline]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#work-offline
-[zdr]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-zero-retention-host
-[chat]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-claude-chatgpt-or-gemini
+[desktop]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-desktop-app
+[privacy]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#choose-where-your-figures-go
 [error-handling]: https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md
 [migrating]: https://github.com/mmacpherson/tenforty/blob/main/docs/migrating-to-graph-default.md
 [related-projects]: https://github.com/mmacpherson/tenforty/blob/main/docs/related-projects.md
