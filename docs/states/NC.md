@@ -3,6 +3,36 @@
 Graph computes North Carolina Form D-400 for full-year residents in 2024 and
 2025, and the default, `backend="auto"`, sends these returns to graph. OTS computes 2023.
 
+## Quick start
+
+Use this for a full-year North Carolina resident. North Carolina has no city or
+county income tax; `state_total_tax` is Form D-400 line 15 before line 16
+credits.
+
+If you claim dependents, pass `num_ctc_dependents` explicitly (`0` if none are
+qualifying children under 17 for the federal child tax credit) — omitting it
+treats every dependent as a qualifying child for D-400 line 10b:
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="NC",
+    filing_status="Single",
+    num_dependents=1,
+    num_ctc_dependents=0,
+    w2_income=30_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+For Married Filing Separately, you must also pass
+`state_facts=state_facts.NC(spouse_claims_itemized_deductions=...)`; see
+[Required facts](#required-facts).
+
 ## What each result means
 
 | Result field | Form D-400 line | After which credits |

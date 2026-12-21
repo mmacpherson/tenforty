@@ -1,7 +1,34 @@
 # Arizona (Form 140, 2024 and 2025)
 
 Graph computes Arizona Form 140 for full-year residents in 2024 and 2025, and
-The default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
+the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
+
+## Quick start
+
+Use this for a full-year Arizona resident. Arizona has no city or county income
+tax; `state_total_tax` is Form 140 line 52 (after the dependent and family
+income tax credits, before Form 301 credits). Note that the Form 140 line 44
+charitable-contribution increase to the standard deduction is not a public
+input (see [Known gaps](#known-gaps)).
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="AZ",
+    filing_status="Single",
+    w2_income=60_030,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+If you have long-term capital gains on assets acquired after December 31, 2011,
+pass `state_facts=state_facts.AZ(post_2011_long_term_capital_gains=...)` for
+the 25% line 24 subtraction; see [Required facts](#required-facts) for itemized
+deductions and Schedule 1 or tax-exempt interest.
 
 ## What each result means
 

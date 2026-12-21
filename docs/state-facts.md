@@ -19,8 +19,13 @@ tenforty.evaluate_return(
 )
 ```
 
-Each state with a page lists its facts and assumptions there in plain
-language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Michigan](states/MI.md), [Mississippi](states/MS.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
+Each state with graph facts has a page saying what its results mean, which
+facts it requires and how it differs from OTS: [Arizona](states/AZ.md),
+[California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md),
+[Maine](states/ME.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md),
+[Mississippi](states/MS.md), [New Jersey](states/NJ.md), [New York](states/NY.md),
+[North Carolina](states/NC.md), [Ohio](states/OH.md), [Oregon](states/OR.md),
+[Pennsylvania](states/PA.md), [Virginia](states/VA.md).
 
 ## Facts a return cannot compute without
 
@@ -58,12 +63,6 @@ below marks each one **Required**.
 - which backends require it, restricted to `required_statuses` when present;
 - silent documented `baselines` by filing status (distinct from assumptions);
 - its source.
-
-Each state with graph facts has a page saying what its results mean, which
-facts it requires and how it differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
-[Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Massachusetts](states/MA.md), [Michigan](states/MI.md),
-[Mississippi](states/MS.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md),
-[Ohio](states/OH.md), [Oregon](states/OR.md), [Pennsylvania](states/PA.md), [Virginia](states/VA.md).
 
 An unknown state or year raises `ValueError`. A known return with no facts
 gives `()`.

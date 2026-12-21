@@ -1,9 +1,40 @@
 # Michigan (MI-1040, 2024 and 2025)
 
 Graph computes Michigan MI-1040 for full-year residents in 2024 and 2025, and
-The default, `backend="auto"`, sends these returns to graph. OTS refuses every Michigan
+the default, `backend="auto"`, sends these returns to graph. OTS refuses every Michigan
 return: it has no Michigan program before 2024, and for 2024 and 2025 its map
 applies no personal exemption (tenforty-r91.10).
+
+## Quick start
+
+Use this for a full-year Michigan resident who cannot be claimed as someone
+else's dependent (a claimable dependent gets a $1,500 line 9e exemption instead
+of the $5,600/$5,800 line 9a personal exemption, so tenforty understates tax
+for dependent filers; see [Known gaps](#known-gaps)). `state_total_tax` covers
+Michigan state income tax only; Michigan city income taxes are separate.
+
+Filers 65 or older must pass `state_facts.MI(subtractions=...)` (Schedule 1
+line 31 less any untaxed `schedule_1_income` already excluded via
+`taxable_other_income`; pass `0` for age 65–66 with no eligible subtraction):
+
+```python
+from tenforty import evaluate_return, state_facts
+
+result = evaluate_return(
+    year=2025,
+    state="MI",
+    filing_status="Single",
+    w2_income=40_000,
+    filer_65_or_older=True,
+    state_facts=state_facts.MI(subtractions=0),
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+See [Required facts](#required-facts) for age-65+ retirement/standard-deduction
+subtractions and Schedule 1 or tax-exempt interest.
 
 ## What each result means
 
