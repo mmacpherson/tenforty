@@ -184,6 +184,11 @@ solve_for_income(20_000, year=2025, filing_status="Single")
 `output=` targets another result, such as `"state_total_tax"`.
 `marginal_rate` and `solve_for_income` work for the 2024 and 2025 tax years.
 
+Tax often moves in small steps, so a round target can fall between two of
+them: `solve_for_income` then raises an error that says where, and
+`on_step="closer"` returns the nearer side and how far it misses
+([details][solver-steps]).
+
 
 ## Choosing the calculation engine
 
@@ -351,3 +356,4 @@ how tests use official sources.
 [contributing]: https://github.com/mmacpherson/tenforty/blob/main/CONTRIBUTING.md
 [develop]: https://github.com/mmacpherson/tenforty/blob/main/docs/develop.md
 [irs-validation]: https://github.com/mmacpherson/tenforty/blob/main/docs/irs-validation.md
+[solver-steps]: https://github.com/mmacpherson/tenforty/blob/main/docs/exact-solver-runtime.md#when-the-output-steps-over-the-target

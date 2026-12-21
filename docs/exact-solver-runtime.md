@@ -363,6 +363,97 @@ plain carriers that are fanned out like a supplied value. Prepared itemized
 carriers stay fixed. A candidate the public path would refuse (a
 line-conditional fact it needs, a declared invariant) raises that refusal.
 
+### When the output steps over the target
+
+A stepped output (Tax Table rows, whole-dollar state rounding) can jump over
+a target: with 2025 Single wages, total tax is $14,995 just below $107,050 of
+wages and $15,006 from it, so no wage gives $15,000. The search then ends at
+two adjacent floats, one on each side, and by default raises
+`bracket_exhausted`, naming both inputs and their outputs in dollars.
+
+`on_step="closer"` asks for one of them instead. The solve returns a
+`tenforty.SolveResult`:
+
+| field | meaning |
+|---|---|
+| `value` | the input |
+| `output_value` | the requested output at `value`, from public evaluation |
+| `target` | the target as given |
+| `residual` | `output_value` minus `target`: the nearest float to the exact difference |
+| `hit` | True when the exact output is within `SOLVE_TOLERANCE` of the target |
+| `step` | None on a hit; otherwise both ends, `((input, output), (input, output))`, lower input first |
+
+The output figures (`output_value`, `target` and the outputs in `step`) are
+floats: nearest to the exact values, and at very large magnitudes two
+different exact outputs and the target can share one float (about 9e17 of
+total tax, where a few dollars are below the float spacing). `residual` is
+the nearest float to the exact difference, so it stays true there, and
+`hit` is decided exactly. The exact outputs of a step are in the
+`bracket_exhausted` error's `details["endpoints"]` (with
+`on_step="raise"`); `details["neighbours"]` holds the same float views as
+`step`.
+
+The rules:
+
+- Only `bracket_exhausted` changes. A hit is returned with `hit=True` and
+  `step=None`; `no_bracket`, `iteration_limit`, `replay_mismatch` and every
+  refusal still raise. A plateau that never reaches the target is not a
+  step, and there is no closer value to give.
+- Of the two adjacent inputs, the one whose exact output is closer to the
+  target is returned, compared exactly. On a tie, the lower input wins: it
+  does not depend on which way the output moves, and it is the input the
+  bisection holds as its lower end.
+- The search does not replay the ends of an exhausted bracket, so the chosen
+  end gets its own fresh native trial and replay: one exact evaluation of
+  that input, prepared from the request as any trial is, at zero tolerance
+  against the output the search recorded. It must give that output exactly
+  (not the target), or the solve raises `replay_mismatch`; a refusal at that
+  input (a failed invariant, a missing fact) raises as in the search. Then
+  it is replayed through public evaluation like an accepted input:
+  `output_value` is that replay, and it must equal the nearest float to the
+  exact output or the solve raises `replay_mismatch`.
+- It is the closer end of the step this solve found, not a proven nearest
+  reachable value. On an output that is nondecreasing in the input and
+  passes the target once it is the only step over that target, but the
+  solve does not check that. Another input elsewhere, on another step or a
+  non-monotone stretch, can come closer.
+- The returned input is a float as the bisection left it, often one unit
+  in the last place below a row edge (107,049.99999999999), not a rounded
+  amount. Its output is the exact evaluation of that float.
+- The float solver (a line alias or graph node as the input, a state outside
+  graph scope) has no step to report and refuses `on_step="closer"` with
+  `invalid_config`.
+
+Why a record and not a float: the closer input does not hit the target, and
+a bare float would look like an answer that does. The record is opt-in, so a
+caller who passes `on_step="closer"` gets the miss in the same object as the
+value, every time, hit or not, and existing callers keep a float. A float
+subclass carrying the miss would lose it on the first arithmetic, and a
+warning can be filtered away unseen.
+
+### The earned income credit on Ohio and Virginia solves
+
+Ohio and Virginia read the federal earned income credit only for an optional
+state credit, and evaluation counts an undetermined credit as 0, reporting it
+where it can matter. A solve of an output that reads the credit only through
+those state lines does not require `eitc_eligible`. It searches with the
+credit counted as 0, which is exactly the graph's input for a filer who
+cannot claim it, and then checks the inputs it would give the caller: the
+returned input, or both inputs of a reported step. At each, the requested
+output must be exactly the same, compared as exact rationals from fresh
+native evaluations, not as floats, for every value of the facts (not
+eligible, which is the searched value, and eligible with 0, 1, 2 and 3
+qualifying children; the credit counts at most 3). A float comparison is
+not enough: at very large totals a $30 state credit is below the float
+spacing. Where it is not the same, the solve raises `UnsupportedInputError`
+(`required_fact`) naming the input and output, with `identifier` the
+missing fact (`num_eitc_children` when `eitc_eligible=True` is already
+given). Probes on the way may have counted the credit as 0 where it
+could apply; that changes only which input is found, and a `no_bracket` or
+`iteration_limit` message says so. An output that reads the federal credit
+itself (`federal_earned_income_credit`), a Missouri return, and every
+derivative still refuse an undetermined credit up front.
+
 ### Private natural directions
 
 The crate-test composition prepares a signed direction in wages,
