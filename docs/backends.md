@@ -61,8 +61,10 @@ the table. Graph requests outside scope need `allow_unvalidated=True`.
   The other states stay out for a named reason: an open defect, missing
   evidence, or a decision.
   [Graph state scope](error-handling.md#graph-state-scope-under-auto) has the
-  reasons. CA, MD, ME, NC and NY use
-  [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
+  reasons. AZ, CA, MD, ME, NC, NY and VA take
+  [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions)
+  when federal itemized expenses are present, as Mississippi does (below);
+  New Jersey takes its own two deductions as facts instead.
   Some graph returns need a [state fact](state-facts.md) that has no default
   before they compute, even with only wages: every Indiana return needs
   `state_facts.IN(county_code=...)`; Married/Joint returns in Ohio
@@ -95,14 +97,16 @@ the table. Graph requests outside scope need `allow_unvalidated=True`.
   needs both spouses' actual Mississippi AGIs,
   `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`;
   a Widow(er) return needs `MS(head_of_family_eligible=...)` (Head_of_House
-  defaults to the documented resident-dependent baseline). Without them the
-  call raises `UnsupportedInputError` before computing. MS Married/Joint
-  state and total-tax derivatives and solves over household income are
-  unsupported, and a nonzero `schedule_1_income`, `state_adjustment`,
-  `dependent_exemptions`, `itemized_deductions`, `state_and_local_taxes` or
-  `federal_itemized` regular-tax amount is refused for MS: itemizing on MS is
-  not supported through either itemized input. [Mississippi](states/MS.md)
-  has the details.
+  defaults to the documented resident-dependent baseline). A nonzero
+  `schedule_1_income` needs `MS(taxable_other_income=...)`, a nonzero
+  `tax_exempt_interest` needs `MS(taxable_exempt_interest=...)`, and a nonzero
+  `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` needs
+  the Mississippi itemized amount, `MS(itemized_deductions=...)`. Without a
+  required fact the call raises `UnsupportedInputError` before computing. A
+  nonzero `state_adjustment` or `dependent_exemptions` is refused, since
+  Mississippi has no line for them. MS Married/Joint state and total-tax
+  derivatives and solves over household income are unsupported.
+  [Mississippi](states/MS.md) has the details.
 - **The earned income credit needs facts.** `eitc_eligible=False` gives a
   determined 0, with no child count needed. `eitc_eligible=True` with
   `num_eitc_children` computes the credit. Otherwise it is `None` (not

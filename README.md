@@ -23,7 +23,7 @@ its results are estimates, not a filing.
 pip install tenforty
 ```
 
-Python 3.10–3.15 on Linux, macOS and Windows. [Installation](./docs/installation.md)
+Python 3.10–3.15 on Linux, macOS and Windows. [Installation](https://github.com/mmacpherson/tenforty/blob/main/docs/installation.md)
 covers Windows, which computes 2024 and 2025 only, and building from source.
 
 
@@ -54,9 +54,9 @@ result.federal_total_tax, result.state_total_tax, result.total_tax
 `"Head_of_House"` or `"Widow(er)"`; it defaults to `"Single"`, and `year`
 defaults to 2025. Other income goes in its own input, such as `taxable_interest`,
 `ordinary_dividends`, `long_term_capital_gains` or `self_employment_income`.
-The result also has adjusted gross income, taxable income, tax brackets,
-effective rates and credits for both returns; `result.model_dump()` shows them
-all. The [API reference](./docs/api-reference.md) lists every input and result
+The result also has adjusted gross income, taxable income, tax brackets and
+effective rates for both returns, plus the federal credits;
+`result.model_dump()` shows them all. The [API reference](https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md) lists every input and result
 field.
 
 ### What tenforty assumed
@@ -77,28 +77,37 @@ so in `result.assumptions`:
 Each assumption's `text` explains the choice in plain words and says which
 input replaces it. Here, California's renter's credit was not claimed, and
 California wages were taken to equal federal wages. The
-[California page](./docs/states/CA.md) explains both.
+[California page](https://github.com/mmacpherson/tenforty/blob/main/docs/states/CA.md) explains both.
 
 
 ## What is covered
 
 - **Tax years:** federal returns for 2018–2025.
-- **States, 2024–2025:** [Arizona](./docs/states/AZ.md),
-  [California](./docs/states/CA.md), [Illinois](./docs/states/IL.md),
-  [Indiana](./docs/states/IN.md), [Maine](./docs/states/ME.md),
-  [Massachusetts](./docs/states/MA.md), [Michigan](./docs/states/MI.md),
-  [Mississippi](./docs/states/MS.md), [New Jersey](./docs/states/NJ.md),
-  [New York](./docs/states/NY.md), [North Carolina](./docs/states/NC.md),
-  [Ohio](./docs/states/OH.md), [Oregon](./docs/states/OR.md),
-  [Pennsylvania](./docs/states/PA.md) and [Virginia](./docs/states/VA.md),
-  plus AK, FL, NV, SD, TN, TX, WA and WY, which have no state income tax.
+- **States, 2024–2025:**
+  [Arizona](https://github.com/mmacpherson/tenforty/blob/main/docs/states/AZ.md),
+  [California](https://github.com/mmacpherson/tenforty/blob/main/docs/states/CA.md),
+  [Illinois](https://github.com/mmacpherson/tenforty/blob/main/docs/states/IL.md),
+  [Indiana](https://github.com/mmacpherson/tenforty/blob/main/docs/states/IN.md),
+  [Maine](https://github.com/mmacpherson/tenforty/blob/main/docs/states/ME.md),
+  [Massachusetts](https://github.com/mmacpherson/tenforty/blob/main/docs/states/MA.md),
+  [Michigan](https://github.com/mmacpherson/tenforty/blob/main/docs/states/MI.md),
+  [Mississippi](https://github.com/mmacpherson/tenforty/blob/main/docs/states/MS.md),
+  [New Jersey](https://github.com/mmacpherson/tenforty/blob/main/docs/states/NJ.md),
+  [New York](https://github.com/mmacpherson/tenforty/blob/main/docs/states/NY.md),
+  [North Carolina](https://github.com/mmacpherson/tenforty/blob/main/docs/states/NC.md),
+  [Ohio](https://github.com/mmacpherson/tenforty/blob/main/docs/states/OH.md),
+  [Oregon](https://github.com/mmacpherson/tenforty/blob/main/docs/states/OR.md),
+  [Pennsylvania](https://github.com/mmacpherson/tenforty/blob/main/docs/states/PA.md) and
+  [Virginia](https://github.com/mmacpherson/tenforty/blob/main/docs/states/VA.md).
   Each state's page says what its results mean and what it needs from you.
-  Illinois, Indiana, Maine, Michigan and Mississippi need `backend="auto"`
-  ([below](#choosing-the-calculation-engine)).
-- **States before 2024:** fewer, varying by year; [Backends](./docs/backends.md#states-before-2024)
+  Illinois, Indiana, Maine, Michigan and Mississippi need `backend="auto"`,
+  explained under "Choosing the calculation engine" below.
+- **No state income tax:** AK, FL, NV, SD, TN, TX, WA and WY, in every year.
+- **States before 2024:** fewer, varying by year;
+  [Backends](https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#states-before-2024)
   lists them.
 - **Other states:** still in progress, so not computed unless you ask; see
-  [Backends](./docs/backends.md).
+  [Backends](https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md).
 
 
 ## Compare many scenarios at once
@@ -139,15 +148,15 @@ divide tax by taxable income:
 |    250000 |                      15.44 |                  24 |                     5.79 |               9.3 |
 
 Pass `mode="zip"` to pair the lists element by element instead of crossing
-them. [Examples](./docs/examples.md) plots tax against income, year, capital
+them. [Examples](https://github.com/mmacpherson/tenforty/blob/main/docs/examples.md) plots tax against income, year, capital
 gains and stock options.
 
 
-## How much will the next dollar cost?
+## What is my marginal rate?
 
-`marginal_rate` gives the tax on one more dollar of an input, as a fraction.
-A single filer in California earning $120,000 pays about 33 cents of federal
-and state tax on the next dollar of wages:
+`marginal_rate` gives your marginal tax rate on an input, as a fraction, for
+planning. A single filer in California earning $120,000 pays about 33 cents of
+federal and state tax per extra dollar of wages:
 
 ``` python
 from tenforty import marginal_rate
@@ -160,9 +169,11 @@ marginal_rate(year=2025, state="CA", w2_income=120_000)
 0.333
 ```
 
-Pass `wrt="long_term_capital_gains"` (or any other dollar input) for a
-different input, or use `marginal_rates` to get every input at once.
-[More marginal-rate planning examples](./docs/autodiff-applications.md) work
+Tax tables and rounding to whole dollars mean the actual change from one
+extra dollar can differ; [the API reference](https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md#marginal-rates-for-every-input)
+explains. Pass `wrt="long_term_capital_gains"` (or any other dollar input) for
+a different input, or use `marginal_rates` to get every input at once.
+[More marginal-rate planning examples](https://github.com/mmacpherson/tenforty/blob/main/docs/autodiff-applications.md) work
 through larger cases.
 
 
@@ -195,8 +206,8 @@ state facts below, and it is the engine behind `marginal_rate` and
 `solve_for_income`. Returns it does not support, including every year before
 2024, go to [Open Tax Solver](https://opentaxsolver.sourceforge.net/), a
 long-running open-source tax program, where that program covers them. Without
-a `backend` argument, Open Tax Solver computes every return it covers, except
-on Windows, where `"auto"` is the default.
+a `backend` argument, Open Tax Solver is used when it is installed, and
+`"auto"` otherwise.
 
 ``` python
 from tenforty import evaluate_return
@@ -209,7 +220,7 @@ evaluate_return(year=2025, state="IL", w2_income=100_000, backend="auto").state_
 4809.0
 ```
 
-[Backends](./docs/backends.md) says which engine computes each return and how
+[Backends](https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md) says which engine computes each return and how
 the two differ.
 
 
@@ -241,7 +252,7 @@ evaluate_return(
 Indiana returns, joint returns in Ohio, Virginia and Mississippi, separate
 returns in North Carolina, and a qualifying surviving spouse's return in
 Mississippi each need such a fact. Without it, `tenforty` raises an error
-naming the exact fact to pass, instead of guessing; [State facts](./docs/state-facts.md)
+naming the exact fact to pass, instead of guessing; [State facts](https://github.com/mmacpherson/tenforty/blob/main/docs/state-facts.md)
 lists them all.
 
 
@@ -273,7 +284,7 @@ result.federal_taxable_income
 
 `tenforty` itemizes when that beats the standard deduction; pass
 `standard_or_itemized="Standard"` or `"Itemized"` to choose.
-[Itemized deductions](./docs/itemized-deductions.md) explains both amounts and
+[Itemized deductions](https://github.com/mmacpherson/tenforty/blob/main/docs/itemized-deductions.md) explains both amounts and
 how states treat them.
 
 
@@ -283,7 +294,7 @@ how states treat them.
   2024 and 2025 only. Earlier years report them as zero, which understates
   the total tax if they apply to you.
 - How thoroughly results are checked varies by state and income type. The
-  [evidence summary](./docs/evidence-summary.md) says what is checked against
+  [evidence summary](https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md) says what is checked against
   independent published values for each kind of return.
 
 
@@ -291,20 +302,20 @@ how states treat them.
 
 A practical way to use `tenforty` on your own taxes is to let a coding agent
 map your figures onto its inputs and run the return.
-[Previewing your own return](./docs/coding-agent.md) covers privacy, what to
+[Previewing your own return](https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md) covers privacy, what to
 share, and a prompt to start from.
 
 
 ## More documentation
 
-- [API reference](./docs/api-reference.md): every input, result field and
+- [API reference](https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md): every input, result field and
   batch column.
-- [Backends](./docs/backends.md): which engine computes which return.
-- [Error handling](./docs/error-handling.md): exceptions and the `on_error`
+- [Backends](https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md): which engine computes which return.
+- [Error handling](https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md): exceptions and the `on_error`
   policies.
-- [Migrating between backends](./docs/migrating-to-graph-default.md): what
+- [Migrating between backends](https://github.com/mmacpherson/tenforty/blob/main/docs/migrating-to-graph-default.md): what
   changes when you switch to `backend="auto"`.
-- [Related projects](./docs/related-projects.md): Tax-Calculator, TAXSIM and
+- [Related projects](https://github.com/mmacpherson/tenforty/blob/main/docs/related-projects.md): Tax-Calculator, TAXSIM and
   PolicyEngine, built for policy research, and how `tenforty` differs.
 - [A blog post](https://finedataproducts.com/posts/2024-03-10-tax-scenarios-with-ai/)
   on the ideas behind `tenforty`.
@@ -312,9 +323,9 @@ share, and a prompt to start from.
 
 ## Contributing
 
-Contributions are welcome. See the [Contributing Guidelines](CONTRIBUTING.md),
-the [Development Guide](./docs/develop.md) and the
-[IRS validation](./docs/irs-validation.md) record of how tests use official
+Contributions are welcome. See the [Contributing Guidelines](https://github.com/mmacpherson/tenforty/blob/main/CONTRIBUTING.md),
+the [Development Guide](https://github.com/mmacpherson/tenforty/blob/main/docs/develop.md) and the
+[IRS validation](https://github.com/mmacpherson/tenforty/blob/main/docs/irs-validation.md) record of how tests use official
 sources.
 
 

@@ -202,9 +202,12 @@ rate the rows step through, not the zero inside a row. Some comparisons of nearl
 also take the wrong side of a tie in floating point, which is tracked as
 `tenforty-msj2`.
 
-Values and slopes come from two engines. `evaluate_return` reads each amount
-as the decimal you typed and computes every line exactly; the marginal-rate
-APIs still differentiate in floating point. Where an input puts a line exactly
+Values and slopes come from two engines. When the graph backend computes a
+return (`backend="graph"`, or `"auto"` when it routes there), it reads each
+amount as the shortest decimal that round-trips the float you passed (`0.1` is
+1/10) and computes every line exactly; OTS, the default where it is installed,
+does not. [What is exact](exact-solver-runtime.md#what-is-exact) lists the
+limits. The marginal-rate APIs still differentiate in floating point. Where an input puts a line exactly
 on a threshold or Tax Table row edge through cents that cancel (interest of
 $20,000.00 with a $0.01 gain, say), the exact value takes the row the form
 does, while a slope computed in floating point can describe the row beside it.

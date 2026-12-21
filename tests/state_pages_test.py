@@ -62,13 +62,16 @@ def test_page_names_every_fact_and_assumption(state):
 
 
 README = PAGES.parents[1] / "README.md"
+# The README links into the repository by absolute URL so the links also work
+# on PyPI; tests/readme_examples_test.py checks that each target exists.
+REPOSITORY = "https://github.com/mmacpherson/tenforty/blob/main/"
 STATE_FACTS_INDEX = PAGES.parent / "state-facts.md"
 
 
 @pytest.mark.parametrize("state", STATES_WITH_PAGES)
 def test_readme_and_index_link_every_state_page(state):
     """A new user finds every state page from the README and the facts index."""
-    assert f"](./docs/states/{state}.md)" in README.read_text()
+    assert f"]({REPOSITORY}docs/states/{state}.md)" in README.read_text()
     assert f"](states/{state}.md)" in STATE_FACTS_INDEX.read_text()
 
 
@@ -92,7 +95,7 @@ def test_state_facts_index_names_every_fact_required_without_a_default():
     """
     required = _required_facts()
     assert ("IN", "county_code") in required
-    assert "](./docs/state-facts.md)" in README.read_text()
+    assert f"]({REPOSITORY}docs/state-facts.md)" in README.read_text()
     text = " ".join(STATE_FACTS_INDEX.read_text().split())
     missing = sorted(
         (state, field)

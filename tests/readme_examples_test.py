@@ -139,6 +139,22 @@ MIN_SHOWN_OUTPUTS = {"README.md": 2}
 MIN_IMAGES = {"docs/examples.md": 4}
 
 
+REPOSITORY = "https://github.com/mmacpherson/tenforty/blob/main/"
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def test_readme_links_resolve_in_this_repository():
+    """README links work on PyPI too: absolute, to files that exist here."""
+    targets = LINK.findall(README.read_text(encoding="utf-8"))
+    relative = [t for t in targets if not t.startswith(("http", "#", "mailto:"))]
+    assert not relative, f"use {REPOSITORY}<path> for {relative}"
+    paths = [t.removeprefix(REPOSITORY).split("#")[0] for t in targets]
+    repository_paths = [p for p, t in zip(paths, targets, strict=True) if t != p]
+    assert len(repository_paths) >= 20
+    missing = [p for p in repository_paths if not (ROOT / p).exists()]
+    assert not missing, missing
+
+
 def test_readme_has_examples_and_shown_outputs():
     """Guard: the parser finds the README's code and its marked outputs."""
     kinds = [kind for kind, _ in _segments(README)]
