@@ -375,7 +375,7 @@ mod tests {
 
         Graph {
             meta: None,
-            nodes,
+            nodes: nodes.into(),
             imports: vec![],
             tables: HashMap::new(),
             inputs: vec![0],
@@ -429,7 +429,7 @@ mod tests {
 
         Graph {
             meta: None,
-            nodes,
+            nodes: nodes.into(),
             imports: vec![],
             tables,
             inputs: vec![0],

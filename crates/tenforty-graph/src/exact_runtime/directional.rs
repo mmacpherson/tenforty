@@ -1,4 +1,5 @@
 use super::*;
+use crate::eval::NodeMap;
 use crate::exact_limits::OperationSite;
 use crate::operation_math::Scalar;
 use crate::operations::{
@@ -451,7 +452,7 @@ impl<'g> Session<'_, 'g> {
         &mut self,
         output: NodeId,
         value: Exact,
-        point: &HashMap<NodeId, Exact>,
+        point: &NodeMap<Exact>,
         mode: Mode,
         tangent_only: bool,
     ) -> Result<DirectionalValue, QueryError> {
@@ -493,7 +494,7 @@ impl<'g> Session<'_, 'g> {
     fn smooth_tangent(
         &self,
         output: NodeId,
-        point: &HashMap<NodeId, Exact>,
+        point: &NodeMap<Exact>,
     ) -> Result<Option<Exact>, EvalError> {
         let graph = &self.runtime.graph.data;
         let status = self.runtime.status;

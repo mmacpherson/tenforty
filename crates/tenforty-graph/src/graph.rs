@@ -1,8 +1,10 @@
+use crate::eval::NodeSet;
 use crate::exact::{ScalarDecode, ScalarEncode, ThresholdDecode, ThresholdEncode};
 use crate::exact_limits::WorkMeter;
 use crate::fact::{Absence, Comparison, FactSpec, FactUnit, IntegerExpr};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 use thiserror::Error;
 
 pub type NodeId = u32;
@@ -292,6 +294,145 @@ pub enum Invariant<S = f64> {
     },
 }
 
+/// A graph's nodes by id, with an index from name to node.
+///
+/// Reads go through `Deref` to the map. Every way to change a node goes
+/// through a method here that drops the index, so the index, rebuilt on the
+/// next lookup, always describes the current nodes.
+#[derive(Clone)]
+pub struct Nodes<S = f64> {
+    by_id: HashMap<NodeId, Node<S>>,
+    by_name: OnceLock<HashMap<String, NameSlot>>,
+}
+
+#[derive(Clone, Copy)]
+enum NameSlot {
+    Unique(NodeId),
+    /// Several nodes carry this name. The answer is whichever the scan meets
+    /// first, so lookup runs the scan rather than pick one here.
+    Shared,
+}
+
+impl<S> Nodes<S> {
+    fn names(&self) -> &HashMap<String, NameSlot> {
+        self.by_name.get_or_init(|| {
+            let mut names = HashMap::with_capacity(self.by_id.len());
+            for (&key, node) in &self.by_id {
+                if let Some(name) = &node.name {
+                    names
+                        .entry(name.clone())
+                        .and_modify(|slot| *slot = NameSlot::Shared)
+                        .or_insert(NameSlot::Unique(key));
+                }
+            }
+            names
+        })
+    }
+
+    /// The node named `name`: the node a scan over every node would return.
+    pub fn by_name(&self, name: &str) -> Option<&Node<S>> {
+        match self.names().get(name)? {
+            NameSlot::Unique(key) => self.by_id.get(key),
+            NameSlot::Shared => self
+                .by_id
+                .values()
+                .find(|node| node.name.as_deref() == Some(name)),
+        }
+    }
+
+    fn changed(&mut self) -> &mut HashMap<NodeId, Node<S>> {
+        self.by_name.take();
+        &mut self.by_id
+    }
+
+    pub fn insert(&mut self, id: NodeId, node: Node<S>) -> Option<Node<S>> {
+        self.changed().insert(id, node)
+    }
+
+    pub fn get_mut(&mut self, id: &NodeId) -> Option<&mut Node<S>> {
+        self.changed().get_mut(id)
+    }
+
+    pub fn remove(&mut self, id: &NodeId) -> Option<Node<S>> {
+        self.changed().remove(id)
+    }
+
+    pub fn into_inner(self) -> HashMap<NodeId, Node<S>> {
+        self.by_id
+    }
+}
+
+impl<S> std::ops::Deref for Nodes<S> {
+    type Target = HashMap<NodeId, Node<S>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.by_id
+    }
+}
+
+impl<S> Default for Nodes<S> {
+    fn default() -> Self {
+        HashMap::new().into()
+    }
+}
+
+impl<S> From<HashMap<NodeId, Node<S>>> for Nodes<S> {
+    fn from(by_id: HashMap<NodeId, Node<S>>) -> Self {
+        Self {
+            by_id,
+            by_name: OnceLock::new(),
+        }
+    }
+}
+
+impl<S> FromIterator<(NodeId, Node<S>)> for Nodes<S> {
+    fn from_iter<I: IntoIterator<Item = (NodeId, Node<S>)>>(iter: I) -> Self {
+        HashMap::from_iter(iter).into()
+    }
+}
+
+impl<S> IntoIterator for Nodes<S> {
+    type Item = (NodeId, Node<S>);
+    type IntoIter = std::collections::hash_map::IntoIter<NodeId, Node<S>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.by_id.into_iter()
+    }
+}
+
+impl<'a, S> IntoIterator for &'a Nodes<S> {
+    type Item = (&'a NodeId, &'a Node<S>);
+    type IntoIter = std::collections::hash_map::Iter<'a, NodeId, Node<S>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.by_id.iter()
+    }
+}
+
+impl<S: std::fmt::Debug> std::fmt::Debug for Nodes<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.by_id.fmt(f)
+    }
+}
+
+impl<S> Serialize for Nodes<S>
+where
+    Node<S>: Serialize,
+{
+    fn serialize<Z: serde::Serializer>(&self, serializer: Z) -> Result<Z::Ok, Z::Error> {
+        self.by_id.serialize(serializer)
+    }
+}
+
+impl<'de, S> Deserialize<'de> for Nodes<S>
+where
+    Node<S>: Deserialize<'de>,
+{
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        HashMap::deserialize(deserializer).map(Self::from)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(bound(
     serialize = "S: ScalarEncode, T: ThresholdEncode",
@@ -302,7 +443,7 @@ pub struct Graph<S = f64, T = f64> {
     pub meta: Option<GraphMeta>,
     #[serde(default)]
     pub imports: Vec<Import>,
-    pub nodes: HashMap<NodeId, Node<S>>,
+    pub nodes: Nodes<S>,
     #[serde(default)]
     pub tables: HashMap<TableId, BracketTable<S, T>>,
     #[serde(default)]
@@ -508,6 +649,7 @@ impl Graph {
                 .validate(*id)
                 .map_err(<serde_json::Error as serde::de::Error>::custom)?;
         }
+        graph.nodes.names();
         Ok(graph)
     }
 
@@ -530,9 +672,7 @@ impl Graph {
 
 impl<S, T> Graph<S, T> {
     pub fn node_by_name(&self, name: &str) -> Option<&Node<S>> {
-        self.nodes
-            .values()
-            .find(|n| n.name.as_deref() == Some(name))
+        self.nodes.by_name(name)
     }
 
     pub fn node_id_by_name(&self, name: &str) -> Option<NodeId> {
@@ -631,16 +771,16 @@ impl Graph {
         filing_status: FilingStatus,
     ) -> Result<Vec<NodeId>, GraphError> {
         let mut result = Vec::new();
-        let mut visited = std::collections::HashSet::new();
-        let mut temp_mark = std::collections::HashSet::new();
+        let mut visited = NodeSet::default();
+        let mut temp_mark = NodeSet::default();
         let mut stack = Vec::new();
 
         fn visit(
             id: NodeId,
             graph: &Graph,
             filing_status: FilingStatus,
-            visited: &mut std::collections::HashSet<NodeId>,
-            temp_mark: &mut std::collections::HashSet<NodeId>,
+            visited: &mut NodeSet,
+            temp_mark: &mut NodeSet,
             stack: &mut Vec<NodeId>,
             result: &mut Vec<NodeId>,
         ) -> Result<(), GraphError> {
@@ -848,7 +988,7 @@ mod tests {
 
         let graph = Graph {
             meta: None,
-            nodes,
+            nodes: nodes.into(),
             imports: vec![],
             tables: HashMap::new(),
             inputs: vec![],

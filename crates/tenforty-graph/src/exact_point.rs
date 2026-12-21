@@ -3,17 +3,19 @@
 //! A float input is read as its canonical shortest round-trip decimal, every
 //! value is an exact rational, and each returned float is the nearest binary64
 //! to the exact result (ties to even).
-use std::collections::HashMap;
-
 use crate::canonical_float::canonical_f64_decimal;
-use crate::eval::{EvalError, Runtime};
+use crate::eval::{EvalError, NodeMap, Runtime};
 use crate::exact_graph::ExactGraph;
 use crate::exact_limits::{OperationSite, WorkMeter};
 use crate::exact_number::{Exact, NumberError};
 use crate::graph::{FilingStatus, NodeId};
 use crate::operation_math::Scalar;
 
-type Evaluated<T> = (HashMap<NodeId, Exact>, Result<Vec<T>, PointFailure>);
+fn cloned(inputs: &NodeMap<Exact>) -> impl Iterator<Item = (NodeId, Exact)> + '_ {
+    inputs.iter().map(|(&id, value)| (id, value.clone()))
+}
+
+type Evaluated<T> = (NodeMap<Exact>, Result<Vec<T>, PointFailure>);
 
 pub(crate) enum PointFailure {
     Eval(EvalError),
@@ -68,24 +70,24 @@ pub(crate) fn read_input(
 pub(crate) fn evaluate(
     graph: &ExactGraph,
     status: FilingStatus,
-    inputs: &HashMap<NodeId, Exact>,
-    cache: HashMap<NodeId, Exact>,
+    inputs: &NodeMap<Exact>,
+    cache: NodeMap<Exact>,
     outputs: &[NodeId],
 ) -> Evaluated<f64> {
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
-    let mut point = Runtime::with_inputs(&graph.data, status, inputs.clone(), &meter);
+    let mut point = Runtime::with_inputs(&graph.data, status, cloned(inputs), &meter);
     point.seed_cache(cache);
     let mut views = Vec::with_capacity(outputs.len());
     for &id in outputs {
         let value = match point.resolve(id) {
             Ok(value) => value,
-            Err(error) => return (HashMap::new(), Err(error.into())),
+            Err(error) => return (NodeMap::default(), Err(error.into())),
         };
         match value.to_f64(&meter) {
             Ok(view) => views.push(view),
             Err(kind) => {
                 return (
-                    HashMap::new(),
+                    NodeMap::default(),
                     Err(PointFailure::NoFloatView(Some(id), kind)),
                 )
             }
@@ -98,11 +100,11 @@ pub(crate) fn evaluate(
 pub(crate) fn check_invariants(
     graph: &ExactGraph,
     status: FilingStatus,
-    inputs: &HashMap<NodeId, Exact>,
+    inputs: &NodeMap<Exact>,
     ids: &[&str],
 ) -> Result<(), EvalError> {
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
-    Runtime::with_inputs(&graph.data, status, inputs.clone(), &meter).check_require(ids)
+    Runtime::with_inputs(&graph.data, status, cloned(inputs), &meter).check_require(ids)
 }
 
 #[cfg(feature = "python")]
@@ -190,12 +192,12 @@ fn linear<'g>(
 pub(crate) fn evaluate_derived(
     graph: &ExactGraph,
     status: FilingStatus,
-    inputs: &HashMap<NodeId, Exact>,
-    cache: HashMap<NodeId, Exact>,
+    inputs: &NodeMap<Exact>,
+    cache: NodeMap<Exact>,
     specs: &[Derived],
 ) -> Evaluated<Option<f64>> {
     let meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
-    let mut point = Runtime::with_inputs(&graph.data, status, inputs.clone(), &meter);
+    let mut point = Runtime::with_inputs(&graph.data, status, cloned(inputs), &meter);
     point.seed_cache(cache);
     let mut views = Vec::with_capacity(specs.len());
     for spec in specs {
@@ -229,7 +231,7 @@ pub(crate) fn evaluate_derived(
         });
         match converted {
             Ok(view) => views.push(view),
-            Err(failure) => return (HashMap::new(), Err(failure)),
+            Err(failure) => return (NodeMap::default(), Err(failure)),
         }
     }
     (point.take_cache(), Ok(views))

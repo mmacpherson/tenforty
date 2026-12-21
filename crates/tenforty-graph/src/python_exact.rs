@@ -8,7 +8,7 @@ use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::eval::EvalError;
+use crate::eval::{EvalError, NodeMap};
 use crate::exact_graph::ExactGraph as Loaded;
 use crate::exact_limits::ExactLimits;
 use crate::exact_number::Exact;
@@ -187,7 +187,7 @@ impl ExactGraph {
 
         type Row = (Vec<f64>, Vec<Option<f64>>);
         let run = |row: usize| -> Result<Row, Box<StructuredError>> {
-            let mut set = HashMap::new();
+            let mut set = NodeMap::default();
             for (name, id, values) in &columns {
                 if let Some(value) = values[row] {
                     let exact = exact_point::read_input(graph, *id, name, value)
@@ -202,7 +202,7 @@ impl ExactGraph {
                 set.insert(*id, exact);
             }
             let (cache, values) =
-                exact_point::evaluate(graph, parsed[row], &set, HashMap::new(), &output_ids);
+                exact_point::evaluate(graph, parsed[row], &set, NodeMap::default(), &output_ids);
             let values = values.map_err(|failure| record(ErrorStage::Point, failure))?;
             let derived = exact_point::evaluate_derived(graph, parsed[row], &set, cache, &specs)
                 .1
@@ -265,8 +265,8 @@ impl ExactGraph {
 pub struct ExactRuntime {
     graph: Arc<Loaded>,
     status: RsFilingStatus,
-    inputs: HashMap<NodeId, Exact>,
-    cache: HashMap<NodeId, Exact>,
+    inputs: NodeMap<Exact>,
+    cache: NodeMap<Exact>,
 }
 
 #[pymethods]
@@ -276,8 +276,8 @@ impl ExactRuntime {
         Self {
             graph: Arc::clone(&graph.inner),
             status: filing_status.0,
-            inputs: HashMap::new(),
-            cache: HashMap::new(),
+            inputs: NodeMap::default(),
+            cache: NodeMap::default(),
         }
     }
 

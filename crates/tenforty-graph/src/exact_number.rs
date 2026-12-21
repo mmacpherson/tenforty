@@ -175,6 +175,12 @@ impl Exact {
         )
     }
 
+    /// Both numerators, when both values are integers: an integer result is
+    /// already in lowest terms, so the rational's gcd reduction can be skipped.
+    fn integers<'a>(&'a self, rhs: &'a Self) -> Option<(&'a BigInt, &'a BigInt)> {
+        (self.0.is_integer() && rhs.0.is_integer()).then(|| (self.0.numer(), rhs.0.numer()))
+    }
+
     fn sum_width(&self, rhs: &Self) -> Option<u64> {
         Some(
             self.cross_width(rhs)?
@@ -212,12 +218,20 @@ impl Scalar for Exact {
 
     fn add(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
         let meter = Self::charge(site, self.sum_width(other))?;
-        Self::finish(&self.0 + &other.0, site, meter)
+        let sum = match self.integers(other) {
+            Some((left, right)) => BigRational::from_integer(left + right),
+            None => &self.0 + &other.0,
+        };
+        Self::finish(sum, site, meter)
     }
 
     fn sub(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
         let meter = Self::charge(site, self.sum_width(other))?;
-        Self::finish(&self.0 - &other.0, site, meter)
+        let difference = match self.integers(other) {
+            Some((left, right)) => BigRational::from_integer(left - right),
+            None => &self.0 - &other.0,
+        };
+        Self::finish(difference, site, meter)
     }
 
     fn mul(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
@@ -229,7 +243,11 @@ impl Scalar for Exact {
             .zip(self.0.denom().bits().checked_add(other.0.denom().bits()))
             .map(|(numerator, denominator)| numerator.max(denominator));
         let meter = Self::charge(site, bound)?;
-        Self::finish(&self.0 * &other.0, site, meter)
+        let product = match self.integers(other) {
+            Some((left, right)) => BigRational::from_integer(left * right),
+            None => &self.0 * &other.0,
+        };
+        Self::finish(product, site, meter)
     }
 
     fn quotient(&self, other: &Self, site: OperationSite<'_>) -> Result<Self, EvalError> {
@@ -261,5 +279,40 @@ impl Scalar for Exact {
 
     fn is_finite(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::exact_limits::ExactLimits;
+
+    /// Integer operands take a shortcut past the gcd; the result must be the
+    /// value, numerator and denominator the general rational arithmetic gives.
+    #[test]
+    fn integer_shortcut_matches_the_reduced_rational() {
+        let limits = ExactLimits::default();
+        let meter = WorkMeter::new(limits, limits.eval_work);
+        let site = OperationSite {
+            node: 0,
+            meter: Some(&meter),
+        };
+        let values = [-1_000_003_i64, -12, -1, 0, 1, 2, 7, 100, 4_096, i64::MAX];
+        for &left in &values {
+            for &right in &values {
+                let exact = |value: i64| Exact(BigRational::from_integer(BigInt::from(value)));
+                let (a, b) = (exact(left), exact(right));
+                let general = [&a.0 + &b.0, &a.0 - &b.0, &a.0 * &b.0];
+                let shortcut = [
+                    a.add(&b, site).unwrap(),
+                    a.sub(&b, site).unwrap(),
+                    a.mul(&b, site).unwrap(),
+                ];
+                for (general, shortcut) in general.iter().zip(&shortcut) {
+                    assert_eq!(shortcut.0.numer(), general.numer(), "{left} {right}");
+                    assert_eq!(shortcut.0.denom(), general.denom(), "{left} {right}");
+                }
+            }
+        }
     }
 }
