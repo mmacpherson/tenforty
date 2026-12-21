@@ -50,7 +50,9 @@ result.federal_total_tax, result.state_total_tax, result.total_tax
 (3346.0, 1130.0, 4476.0)
 ```
 
-Other income goes in its own input, such as `taxable_interest`,
+`filing_status` is one of `"Single"`, `"Married/Joint"`, `"Married/Sep"`,
+`"Head_of_House"` or `"Widow(er)"`; it defaults to `"Single"`, and `year`
+defaults to 2025. Other income goes in its own input, such as `taxable_interest`,
 `ordinary_dividends`, `long_term_capital_gains` or `self_employment_income`.
 The result also has adjusted gross income, taxable income, tax brackets,
 effective rates and credits for both returns; `result.model_dump()` shows them
@@ -76,6 +78,27 @@ Each assumption's `text` explains the choice in plain words and says which
 input replaces it. Here, California's renter's credit was not claimed, and
 California wages were taken to equal federal wages. The
 [California page](./docs/states/CA.md) explains both.
+
+
+## What is covered
+
+- **Tax years:** federal returns for 2018–2025.
+- **States, 2024–2025:** [Arizona](./docs/states/AZ.md),
+  [California](./docs/states/CA.md), [Illinois](./docs/states/IL.md),
+  [Indiana](./docs/states/IN.md), [Maine](./docs/states/ME.md),
+  [Massachusetts](./docs/states/MA.md), [Michigan](./docs/states/MI.md),
+  [Mississippi](./docs/states/MS.md), [New Jersey](./docs/states/NJ.md),
+  [New York](./docs/states/NY.md), [North Carolina](./docs/states/NC.md),
+  [Ohio](./docs/states/OH.md), [Oregon](./docs/states/OR.md),
+  [Pennsylvania](./docs/states/PA.md) and [Virginia](./docs/states/VA.md),
+  plus AK, FL, NV, SD, TN, TX, WA and WY, which have no state income tax.
+  Each state's page says what its results mean and what it needs from you.
+  Illinois, Indiana, Maine, Michigan and Mississippi need `backend="auto"`
+  ([below](#choosing-the-calculation-engine)).
+- **States before 2024:** fewer, varying by year; [Backends](./docs/backends.md#states-before-2024)
+  lists them.
+- **Other states:** still in progress, so not computed unless you ask; see
+  [Backends](./docs/backends.md).
 
 
 ## Compare many scenarios at once
@@ -139,8 +162,8 @@ marginal_rate(year=2025, state="CA", w2_income=120_000)
 
 Pass `wrt="long_term_capital_gains"` (or any other dollar input) for a
 different input, or use `marginal_rates` to get every input at once.
-[Where autodiff helps tax analysis](./docs/autodiff-applications.md) works
-through larger planning examples.
+[More marginal-rate planning examples](./docs/autodiff-applications.md) work
+through larger cases.
 
 
 ## How much income gives a given tax?
@@ -164,50 +187,16 @@ solve_for_income(20_000, year=2025, filing_status="Single")
 `marginal_rate` and `solve_for_income` work for the 2024 and 2025 tax years.
 
 
-## Itemized deductions
-
-Pass your state and local taxes as `state_and_local_taxes`; `tenforty` applies
-the federal cap. Pass your other itemized deductions, after their federal
-limits, as a `FederalItemized`. It takes two amounts: what the regular tax
-allows and what the alternative minimum tax allows, which are the same unless
-one of your deductions is refigured for the AMT.
-
-``` python
-from tenforty import FederalItemized, evaluate_return
-
-result = evaluate_return(
-    year=2025,
-    filing_status="Single",
-    w2_income=150_000,
-    state_and_local_taxes=8_000,
-    federal_itemized=FederalItemized(regular_tax=25_000, amt=25_000),
-)
-result.federal_taxable_income
-```
-
-<!-- readme-output: value -->
-``` python
-117000.0
-```
-
-`tenforty` itemizes when that beats the standard deduction; pass
-`standard_or_itemized="Standard"` or `"Itemized"` to choose.
-[Itemized deductions](./docs/itemized-deductions.md) explains both amounts and
-how states treat them.
-
-
 ## Choosing the calculation engine
 
-`tenforty` has two engines. One wraps
-[Open Tax Solver](https://opentaxsolver.sourceforge.net/) (OTS), a
-long-running open-source tax program, and covers 2018–2025. The other is
-`tenforty`'s own engine, the graph backend, which covers 2024 and 2025 and
-more states, and is the one behind `marginal_rate` and `solve_for_income`.
-
-By default, returns are computed on OTS when it is installed. Pass
-`backend="auto"` to use the graph engine for every 2024–2025 return it
-supports and OTS for the rest. Illinois, Indiana, Maine, Michigan and
-Mississippi need it, because only the graph engine computes them:
+For 2024 and 2025 returns, pass `backend="auto"` to use `tenforty`'s newer
+engine wherever it supports the return: it covers more states and reads the
+state facts below, and it is the engine behind `marginal_rate` and
+`solve_for_income`. Returns it does not support, including every year before
+2024, go to [Open Tax Solver](https://opentaxsolver.sourceforge.net/), a
+long-running open-source tax program, where that program covers them. Without
+a `backend` argument, Open Tax Solver computes every return it covers, except
+on Windows, where `"auto"` is the default.
 
 ``` python
 from tenforty import evaluate_return
@@ -249,41 +238,43 @@ evaluate_return(
 1896.0
 ```
 
-The graph engine reads state facts. Where no safe default exists, it raises an
-error naming the fact you need, instead of guessing. That happens for every
-Indiana return (`state_facts.IN(county_code=...)`), for married couples filing
-jointly in Ohio (`state_facts.OH(spouses_both_have_qualifying_income=...)`),
-Virginia (`state_facts.VA(spouse_virginia_adjusted_gross_income=...)`) and
-Mississippi
-(`state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`),
-for a married couple filing separately in North Carolina
-(`state_facts.NC(spouse_claims_itemized_deductions=...)`), and for a qualifying
-surviving spouse in Mississippi (`state_facts.MS(head_of_family_eligible=...)`).
-[State facts](./docs/state-facts.md) lists every fact.
+Indiana returns, joint returns in Ohio, Virginia and Mississippi, separate
+returns in North Carolina, and a qualifying surviving spouse's return in
+Mississippi each need such a fact. Without it, `tenforty` raises an error
+naming the exact fact to pass, instead of guessing; [State facts](./docs/state-facts.md)
+lists them all.
 
 
-## What is covered
+## Itemized deductions
 
-- **Tax years:** federal returns for 2018–2025.
-- **States, 2024–2025:** [Arizona](./docs/states/AZ.md),
-  [California](./docs/states/CA.md), [Illinois](./docs/states/IL.md),
-  [Indiana](./docs/states/IN.md), [Maine](./docs/states/ME.md),
-  [Massachusetts](./docs/states/MA.md), [Michigan](./docs/states/MI.md),
-  [Mississippi](./docs/states/MS.md), [New Jersey](./docs/states/NJ.md),
-  [New York](./docs/states/NY.md), [North Carolina](./docs/states/NC.md),
-  [Ohio](./docs/states/OH.md), [Oregon](./docs/states/OR.md),
-  [Pennsylvania](./docs/states/PA.md) and [Virginia](./docs/states/VA.md),
-  plus AK, FL, NV, SD, TN, TX, WA and WY, which have no state income tax.
-  Each state's page says what its results mean and what it needs from you.
-  Five of them need `backend="auto"`, as shown above.
-- **States, earlier years:** those Open Tax Solver covered that year.
-- **Other states:** the graph engine has forms for every state and DC, but
-  the rest are not yet validated, so it computes them only when you pass
-  `backend="graph", allow_unvalidated=True`.
-- **Income and credits:** wages, interest, dividends, capital gains,
-  self-employment and business income, rental income, incentive stock options,
-  and the child tax credit, among others; see the
-  [API reference](./docs/api-reference.md).
+Pass your state and local taxes as `state_and_local_taxes`; `tenforty` applies
+the federal cap. Pass your other itemized deductions, after their federal
+limits, as a `FederalItemized`. It takes two amounts: what the regular tax
+allows and what the alternative minimum tax allows, which are the same unless
+one of your deductions is refigured for the AMT.
+
+``` python
+from tenforty import FederalItemized, evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    filing_status="Single",
+    w2_income=150_000,
+    state_and_local_taxes=8_000,
+    federal_itemized=FederalItemized(regular_tax=25_000, amt=25_000),
+)
+result.federal_taxable_income
+```
+
+<!-- readme-output: value -->
+``` python
+117000.0
+```
+
+`tenforty` itemizes when that beats the standard deduction; pass
+`standard_or_itemized="Standard"` or `"Itemized"` to choose.
+[Itemized deductions](./docs/itemized-deductions.md) explains both amounts and
+how states treat them.
 
 
 ## Limitations
@@ -312,7 +303,7 @@ share, and a prompt to start from.
 - [Error handling](./docs/error-handling.md): exceptions and the `on_error`
   policies.
 - [Migrating between backends](./docs/migrating-to-graph-default.md): what
-  changes when you move from OTS to the graph engine.
+  changes when you switch to `backend="auto"`.
 - [Related projects](./docs/related-projects.md): Tax-Calculator, TAXSIM and
   PolicyEngine, built for policy research, and how `tenforty` differs.
 - [A blog post](https://finedataproducts.com/posts/2024-03-10-tax-scenarios-with-ai/)

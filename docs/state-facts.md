@@ -22,6 +22,25 @@ tenforty.evaluate_return(
 Each state with a page lists its facts and assumptions there in plain
 language: [Arizona](states/AZ.md), [California](states/CA.md), [Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md), [Michigan](states/MI.md), [Mississippi](states/MS.md), [New Jersey](states/NJ.md), [New York](states/NY.md), [North Carolina](states/NC.md), [Pennsylvania](states/PA.md).
 
+## Facts a return cannot compute without
+
+Where no default would be right, a graph return raises `UnsupportedInputError`
+naming the fact, instead of guessing. Even a wages-only return needs one in
+these cases:
+
+- every Indiana return: `state_facts.IN(county_code=...)`;
+- a Married/Joint return in Ohio, `state_facts.OH(spouses_both_have_qualifying_income=...)`;
+  Virginia, `state_facts.VA(spouse_virginia_adjusted_gross_income=...)`; or
+  Mississippi,
+  `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`;
+- a Married/Sep return in North Carolina:
+  `state_facts.NC(spouse_claims_itemized_deductions=...)`;
+- a Widow(er) return in Mississippi: `state_facts.MS(head_of_family_eligible=...)`.
+
+Other facts become required only with a particular input, such as
+`taxable_exempt_interest` when `tax_exempt_interest` is nonzero; the table
+below marks each one **Required**.
+
 ## What exists
 
 `tenforty.state_facts.available(state, year)` lists the facts for a return, as

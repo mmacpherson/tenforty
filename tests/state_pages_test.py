@@ -85,14 +85,18 @@ def _required_facts() -> set[tuple[str, str]]:
     return required
 
 
-def test_readme_names_every_fact_required_without_a_default():
-    """Each state fact with no default, needed before a return computes."""
+def test_state_facts_index_names_every_fact_required_without_a_default():
+    """Each state fact with no default, needed before a return computes.
+
+    The README names the states and links this index, which names each fact.
+    """
     required = _required_facts()
     assert ("IN", "county_code") in required
-    text = " ".join(README.read_text().split())
+    assert "](./docs/state-facts.md)" in README.read_text()
+    text = " ".join(STATE_FACTS_INDEX.read_text().split())
     missing = sorted(
         (state, field)
         for state, field in required
         if f"state_facts.{state}(" not in text or field not in text
     )
-    assert not missing, f"README.md does not name {missing}"
+    assert not missing, f"docs/state-facts.md does not name {missing}"

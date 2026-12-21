@@ -21,11 +21,25 @@ per return.
 **With OTS installed, the default is OTS** (`backend="ots"`): every return is computed on OTS,
 federal returns for 2018–2025, and for 2024–2025 the states AZ, CA, MA, MI, NC,
 NJ, NY, OH, OR, PA and VA, plus the states without an income tax (earlier years
-have fewer states; see the Colab demo's table). Any other state raises
+have fewer states; see [States before 2024](#states-before-2024)). Any other state raises
 `UnsupportedReturnError` before computing, naming the graph alternative where
 there is one. In 2025.14 OTS also refuses what it would compute wrongly:
 every Michigan return, and the
 [state inputs its maps do not yet deliver](migrating-to-graph-default.md#ots-refuses-state-inputs-its-maps-do-not-deliver).
+
+### States before 2024
+
+Returns before 2024 are computed only on OTS, which has these states:
+
+| Tax years | States |
+|---|---|
+| 2018–2022 | CA, MA, NY |
+| 2023 | CA, MA, NC, NJ, NY, OH, PA, VA |
+
+plus, in every year, the states without an income tax. Any other state raises
+`UnsupportedReturnError`.
+
+### The graph backend and `backend="auto"`
 
 **On full installs the graph backend is opt-in** (`backend="graph"` or
 `backend="auto"`); [graph-only installs](installation.md#graph-only-installations)
