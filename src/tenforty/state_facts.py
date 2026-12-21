@@ -2221,11 +2221,11 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         CTC_QUALIFYING_CHILDREN_ID,
         "transition",
         "num_ctc_dependents",
-        "Approved by Mike, 2026-12-21 (tenforty-s48h.134): keep the shipped "
-        "numeric default that treats omitted num_ctc_dependents as all "
-        "num_dependents qualifying children for Schedule 8812 line 4 (2023-2025) "
-        "and state child deductions or credits that follow it, and report the "
-        "assumption whenever num_dependents > 0 and num_ctc_dependents is omitted.",
+        "Keep the shipped numeric default that treats omitted "
+        "num_ctc_dependents as all num_dependents qualifying children for "
+        "Schedule 8812 line 4 (2023-2025) and state child deductions or "
+        "credits that follow it, and report the assumption whenever "
+        "num_dependents > 0 and num_ctc_dependents is omitted.",
     ),
     DefaultDecision(
         PA_JOINT_CLASSES_ID,

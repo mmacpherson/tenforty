@@ -2235,10 +2235,11 @@ def evaluate_returns(
             offset += size
     else:
         row_indices = zip_groups
-    _preflight(group_params, engines, models, row_indices)
+    validated_groups = _preflight(group_params, engines, models, row_indices)
 
     def evaluate_group(group: tuple) -> list[dict]:
         rows = group_params[group]
+        validated_rows = validated_groups[group]
         engine = engines[group]
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
@@ -2256,18 +2257,23 @@ def evaluate_returns(
                         "assumptions": [
                             record.to_json()
                             for record in recorded_assumptions(
-                                params["itemized_deductions"],
+                                validated_input.itemized_deductions,
                                 engine,
                                 row,
                                 output[FEDERAL_ITEMIZES],
-                                params,
+                                validated_input.model_dump(),
                                 facts,
                                 output.get(REPORTED_LINES, ()),
                             )
                         ]
                     }
-                    for params, output, row, facts in zip(
-                        rows, outputs, row_facts, active_facts, strict=True
+                    for params, validated_input, output, row, facts in zip(
+                        rows,
+                        validated_rows,
+                        outputs,
+                        row_facts,
+                        active_facts,
+                        strict=True,
                     )
                 ]
         if evaluated is None:
@@ -2294,7 +2300,7 @@ def _preflight(
     engines: dict[tuple, Engine],
     models: dict[str, StateFacts],
     row_indices: dict,
-) -> None:
+) -> dict[tuple, list[TaxReturnInput]]:
     """Refuse the whole batch before any return is computed.
 
     Every row is validated first, then each graph group's inputs are checked
@@ -2334,6 +2340,7 @@ def _preflight(
                 tax_input.state,
                 tax_input.model_dump(exclude={"year", "state"}),
             )
+    return validated
 
 
 _BATCH_AXIS_FIELDS = frozenset(
