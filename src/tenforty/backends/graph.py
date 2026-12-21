@@ -1168,6 +1168,26 @@ def _closer_end(lower: _StepEnd, upper: _StepEnd) -> _StepEnd:
     return upper if abs(upper.residual) < abs(lower.residual) else lower
 
 
+def _about(value: float) -> str:
+    """Write an input in dollars and cents, marking a rounded figure."""
+    return _amount(value) if round(value, 2) == value else f"about {value:,.2f}"
+
+
+def _round_end(lower: _StepEnd, upper: _StepEnd) -> _StepEnd:
+    """Return the end a person would name: the shorter decimal of the two."""
+    return upper if len(repr(upper.value)) <= len(repr(lower.value)) else lower
+
+
+def _place(end: _StepEnd, ends: tuple[_StepEnd, _StepEnd]) -> str:
+    """Describe an end relative to the step's round figure."""
+    lower, upper = ends
+    edge = _round_end(lower, upper)
+    if end is edge:
+        return _amount(edge.value)
+    side = "below" if end is lower else "above"
+    return f"just {side} {_amount(edge.value)}"
+
+
 def _step_error(
     error: GraphSolverError,
     ends: tuple[_StepEnd, _StepEnd],
@@ -1175,21 +1195,23 @@ def _step_error(
     output: str,
     target: float,
 ) -> GraphSolverError:
-    """Restate bracket_exhausted in dollars, naming both inputs and their outputs."""
+    """Restate bracket_exhausted in dollars, at the step's round figure."""
     lower, upper = ends
+    edge = _round_end(lower, upper)
+    other = "below" if edge is upper else "above"
+    sides = [(f"just {other} it", lower if edge is upper else upper), ("at it", edge)]
+    if edge is lower:
+        sides.reverse()
     closer = _closer_end(lower, upper)
-    miss = abs(closer.residual)
-    side = "below" if closer.residual < 0 else "above"
+    under = "under" if closer.residual < 0 else "over"
     message = (
-        f"The solve found no {var} that gives {output} {_amount(target)} within "
-        f"tolerance: {output} steps over the target between two adjacent values "
-        f"of {var}. {var} {_amount(lower.value)} gives {output} "
-        f"{_amount(float(lower.output))}; {var} {_amount(upper.value)} gives "
-        f'{_amount(float(upper.output))}. Pass on_step="closer" to get the one '
-        f"whose {output} is closer to the target ({var} "
-        f"{_amount(closer.value)}, {_amount(float(miss))} {side} it), with its "
-        "output and the miss. These two inputs are local evidence, the ends of the "
-        "step the solve found; another input elsewhere can come closer."
+        f"{output} steps from {_amount(float(lower.output))} to "
+        f"{_amount(float(upper.output))} at {var} {_amount(edge.value)} ("
+        + "; ".join(f"{label}: {_amount(float(end.output))}" for label, end in sides)
+        + f'), skipping the target {_amount(target)}. Pass on_step="closer" to '
+        f"get the closer side (here {_place(closer, ends)}, "
+        f"{_amount(float(abs(closer.residual)))} {under} the target). This is "
+        f"local evidence: another {var} elsewhere may come closer."
     )
     details = dict(error.details) | {
         "input": var,
@@ -2001,7 +2023,12 @@ class GraphBackend:
             if eic_open:
                 for end in step:
                     self._require_eic_irrelevant(
-                        rebuild(end.value), output_nodes, field, output, var
+                        rebuild(end.value),
+                        output_nodes,
+                        field,
+                        output,
+                        var,
+                        _place(end, step),
                     )
             if on_step == "raise":
                 raise _step_error(error, step, var, output, target) from None
@@ -2034,7 +2061,9 @@ class GraphBackend:
         if public != float(exact_output):
             raise self._replay_mismatch(var)
         if eic_open and step is None:
-            self._require_eic_irrelevant(replay_input, output_nodes, field, output, var)
+            self._require_eic_irrelevant(
+                replay_input, output_nodes, field, output, var, _about(solution)
+            )
         return SolveResult(
             value=solution,
             output_value=public,
@@ -2063,6 +2092,7 @@ class GraphBackend:
         field: str | None,
         output: str,
         var: str,
+        where: str,
     ) -> None:
         """Refuse an answer whose output would change with the EIC facts.
 
@@ -2077,15 +2107,16 @@ class GraphBackend:
             determined = _with_eic_facts(candidate, True, children)
             if self._replayed_output(determined, output_nodes, field) != observed:
                 raise UnsupportedInputError(
-                    f"At {var} {_amount(getattr(candidate, var))}, where the solve "
-                    f"ended, {output} depends on the federal earned income "
-                    "credit, which is not determined: pass eitc_eligible=False "
-                    "if the filer cannot claim it, or eitc_eligible=True with "
-                    "num_eitc_children. A solve never counts an undetermined "
-                    "credit as 0 in its answer.",
+                    f"At {var} {where}, where the solve ended, {output} depends "
+                    "on the federal earned income credit: pass "
+                    "eitc_eligible=False if the filer cannot claim it, or "
+                    "eitc_eligible=True with num_eitc_children.",
                     code="required_fact",
                     identifier="eitc_eligible",
-                    details={"input": var},
+                    details={
+                        "input": var,
+                        "value": _detail_number(getattr(candidate, var)),
+                    },
                 )
 
     def _replayed_output(

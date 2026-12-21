@@ -49,10 +49,13 @@ def test_a_target_between_rows_raises_naming_both_neighbours_in_dollars():
     error = raised.value
     message = str(error)
     assert error.code == "bracket_exhausted"
-    assert "w2_income 107,049.99999999999 gives total_tax 14,995.00" in message
-    assert "w2_income 107,050.00 gives 15,006.00" in message
-    assert 'on_step="closer"' in message
-    assert "5.00 below it" in message
+    assert message.startswith(
+        "total_tax steps from 14,995.00 to 15,006.00 at w2_income 107,050.00 "
+        "(just below it: 14,995.00; at it: 15,006.00), skipping the target "
+        "15,000.00."
+    )
+    assert "(here just below 107,050.00, 5.00 under the target)" in message
+    assert "107,049.99" not in message
     assert error.details["neighbours"] == (
         {"input": BELOW_EDGE, "output": LOW_ROW},
         {"input": EDGE, "output": HIGH_ROW},

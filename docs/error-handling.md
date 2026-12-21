@@ -265,16 +265,17 @@ at stage `"solve"`:
 - `no_bracket`: the outward probes from the input's value found no input on
   the other side of the target, within the search domain (in `details`).
 - `bracket_exhausted`: two adjacent float inputs straddle the target and
-  neither is within `tenforty.SOLVE_TOLERANCE` of it. The message names both
-  in dollars, with the output each gives, and says how to get the closer one:
+  neither is within `tenforty.SOLVE_TOLERANCE` of it. The two are adjacent
+  floats; the message names the step by the one with the shorter decimal
+  (the round figure) and the other as just below or just above it, with the
+  output at each, and says how to get the closer one:
 
   ```
-  The solve found no w2_income that gives total_tax 15,000.00 within
-  tolerance: total_tax steps over the target between two adjacent values of
-  w2_income. w2_income 107,049.99999999999 gives total_tax 14,995.00;
-  w2_income 107,050.00 gives 15,006.00. Pass on_step="closer" to get the one
-  whose total_tax is closer to the target (w2_income 107,049.99999999999,
-  5.00 below it), with its output and the miss. ...
+  total_tax steps from 14,995.00 to 15,006.00 at w2_income 107,050.00 (just
+  below it: 14,995.00; at it: 15,006.00), skipping the target 15,000.00. Pass
+  on_step="closer" to get the closer side (here just below 107,050.00, 5.00
+  under the target). This is local evidence: another w2_income elsewhere may
+  come closer.
   ```
 
   `details["neighbours"]` holds the same two as plain floats,
@@ -321,7 +322,8 @@ failure, `no_bracket` included, still raises. See
 On an Ohio or Virginia return without `eitc_eligible`, a solve that would
 return or report an input whose output depends on the federal earned income
 credit facts raises `UnsupportedInputError` (code `required_fact`,
-`identifier` `eitc_eligible`), naming the input and the output. A
+`identifier` `eitc_eligible`), naming the input (as in the step message,
+or to the cent with "about") and the output; `details["value"]` is exact. A
 `no_bracket` or `iteration_limit` message there adds that the probes counted
 the undetermined credit as 0.
 
