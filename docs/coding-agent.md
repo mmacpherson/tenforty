@@ -1,53 +1,115 @@
-# Preview your return with a coding agent
+# Preview your taxes with an AI assistant
 
-Start with the return you expect to file. Ask the agent to walk you from
-income to taxable income to tax, and show which deductions and credits
-made the biggest difference. You can take the resulting questions to
-your accountant or check the figures against your filing software.
+Start with the return you expect to file. Ask which deductions and credits
+matter most, then change one thing and compare. Take the questions that
+remain to your accountant or check them against your filing software.
 
-The result gives you totals and selected fields. For each explanation,
-ask to see a field or a comparison that supports it. A full line-by-line
-return can include details the library doesn’t model.
-
-A coding agent can write and run a small Python script for you. Keep the
-script so you can see exactly what went into `tenforty` and run it again
-when a new form arrives.
+**New to this?** [Use Claude or ChatGPT](#use-claude-or-chatgpt) with
+the browser calculator. You can try it with fictional figures in two tabs.
+You don't need Python, Claude Code or a developer account.
 
 ## Choose where your figures go
 
-Running Python on your computer tells you where the arithmetic happens.
-The agent may still send your conversation, file contents and command
-output to a model provider. Choose a setup before entering real figures.
+The calculator runs in your browser. What you paste into a hosted chat
+goes to the provider. Start with sample data and leave names, account
+numbers and Social Security numbers out of the conversation.
 
-1. **Entirely offline.** Install the tools and download a local model
-   first. Connect your agent to a model on your computer. Turn off
-   cloud features (see [Ollama’s local-only setting](https://docs.ollama.com/faq)).
-   Work in a folder outside cloud sync. Disconnect before opening
-   your figures and keep the session and its logs local.
-2. **A host with zero data retention.** A configurable agent such as
-   [pi](https://github.com/badlogic/pi-mono) or
-   [OpenCode](https://opencode.ai) can use a hosted model. The host
-   receives your figures to process the request. Check that its policy
-   covers your account, model and endpoint, what it caches, and what
-   the agent itself saves. See [Together AI’s policy](https://docs.together.ai/docs/administration/zero-data-retention)
-   for an example.
-3. **A hosted assistant with standard settings.** If you already use
-   [Claude Code](https://claude.com/claude-code) or
-   [Codex](https://github.com/openai/codex), check your plan’s settings
-   for chat history, retention and training before deciding what to share.
-   Check for local transcripts and command logs too. They can contain
-   your figures.
+### Work offline
 
-You can also use either hosted option **without sharing your figures**.
-Ask for a script using the fictional example below. Review it for network
-calls, close the agent, and run the script offline with your own numbers
-in a folder you keep out of the agent’s workspace. Restrict the agent’s
-file access so it can’t read that folder later. Keep the output private too.
+**Skills needed** — installing a desktop app and downloading a model.
+You’ll need enough memory and disk space for the model.
 
-## Make a first estimate
+1. Follow the [Ollama quickstart](https://docs.ollama.com/quickstart).
+   Download a model that runs on your computer. Turn off cloud features
+   using [Ollama’s local-only setting](https://docs.ollama.com/faq).
+2. Open the [calculator](https://mmacpherson.github.io/tenforty/), choose
+   the tax year and wait for the first estimate. Keep this tab open.
+3. Disconnect from the network. Test both the calculation and the local
+   chat with the [sample below](#try-a-sample-return) before using your
+   figures. If either needs a connection, stop and check the setup.
+   Keep transcripts out of cloud sync and close the calculator tab
+   before reconnecting.
 
-In a fresh folder, install the library. If you use [uv](https://docs.astral.sh/uv/),
-run these commands while you're online.
+If you prefer a script, [connect OpenCode to Ollama](https://docs.ollama.com/integrations/opencode)
+and [install tenforty](#run-a-python-script) before going offline.
+
+### Use a zero-retention host
+
+**Skills needed** — using a terminal, managing an API key and checking
+account settings. The host processes what you send. Expect usage charges.
+
+1. For one concrete setup, follow [Together AI’s OpenCode guide](https://docs.together.ai/docs/how-to-use-opencode).
+   Keep your API key out of prompts and scripts.
+2. Check [Together’s zero data retention policy](https://docs.together.ai/docs/administration/zero-data-retention).
+   Confirm prompt storage is off for your organization and that the
+   model you select is covered. Check what the host may cache and what
+   OpenCode stores on your computer.
+3. Select the Together model in OpenCode and try the [sample return](#try-a-sample-return)
+   in a fresh folder without personal files. Paste only the sample
+   results, or let OpenCode [run a Python script](#run-a-python-script).
+
+### Use Claude or ChatGPT
+
+**Skills needed** — opening two browser tabs and copying a few numbers.
+
+1. Open the [calculator](https://mmacpherson.github.io/tenforty/) in one
+   tab. In another, sign in to [Claude](https://claude.ai/) or
+   [ChatGPT](https://chatgpt.com/) and start a new chat.
+2. Follow the [sample below](#try-a-sample-return). The calculator runs
+   `tenforty`, so the chat app doesn't need to install anything.
+3. Before using real amounts, check your plan’s history, training and
+   retention settings. You can keep the real figures in the calculator
+   and ask general questions in chat using made-up amounts.
+
+Some chats can run Python. [Claude’s code execution guide](https://support.claude.com/en/articles/12111783-create-and-edit-files-with-claude)
+explains when packages can be installed. [ChatGPT’s data analysis environment](https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt)
+restricts network access. If you ask a chat app to run `tenforty`, ask
+to see the executed code and output. If it can't import the package,
+use the calculator.
+
+## Try a sample return
+
+1. In the [calculator](https://mmacpherson.github.io/tenforty/), choose
+   **2025**, **Single** and **Federal only**. Set **Wages and salary** to
+   **75000** and leave other income at zero.
+2. Find **Estimated tax results** and **How it adds up**. Copy the
+   estimated total tax, federal adjusted gross income and federal taxable
+   income. Avoid **Copy share link** for personal returns. That link
+   includes your inputs.
+3. Paste the three labels and amounts into your assistant with this prompt.
+
+> This is a fictional 2025 federal return for a single person with $75,000
+> in wages. Walk me through the difference between wages, adjusted gross
+> income and taxable income. Which differences can you explain from these
+> figures alone? Tell me what you would need to check.
+
+Now change **Long-term capital gain or loss** from **0** to **12000**.
+Copy the same three results again and ask this follow-up.
+
+> Only the long-term gain changed. Show the two estimates side by side.
+> How much did estimated tax change? Separate what the figures show from
+> what you’re inferring about the tax rules.
+
+The estimate is for income tax. Withholding and payments also matter
+when working out a refund or balance due. Check [what the calculator
+covers](browser-calculator-contract.md) before using your own figures.
+
+## Run a Python script
+
+For more inputs, such as qualifying children, or to repeat a comparison,
+use the Python library. A coding agent such as [Claude Code](https://claude.com/claude-code)
+or [Codex](https://github.com/openai/codex) can write and run the script.
+Keep it so you can check the inputs and run it again when a new form arrives.
+A hosted agent may send file contents and command output to its provider
+even when Python runs locally. Check local transcripts and logs too.
+
+You can ask a hosted assistant to write the script with fictional data.
+Review it for network calls, close the assistant and run the script
+offline with real numbers. Restrict the assistant’s access to the folder
+and keep the output private.
+
+In a terminal, [install uv](https://docs.astral.sh/uv/getting-started/installation/)
+and run these commands while you're online.
 
 ```sh
 mkdir tax-preview && cd tax-preview
@@ -73,6 +135,9 @@ Leave those out. Here is a prompt you can try with invented figures.
 > what the calculation assumed. Back up each explanation with a printed
 > result or a second run changing one input. Label any inference. Give
 > me the script and a short list of things to check before filing.
+
+Save the script in that folder as `preview.py`. Run it with
+`uv run --no-sync python preview.py`.
 
 Check the mapping against the [API reference](api-reference.md) and
 [your state’s guidance](../README.md#what-is-covered). For instance, the

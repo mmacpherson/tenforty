@@ -9,17 +9,18 @@ Before you open TurboTax or meet with your accountant, preview your
 return with `tenforty`, a Python library that estimates US federal and
 state income taxes.
 
-## Understand your return with a coding agent
+## Understand your return
 
-A coding agent is an AI assistant that can write and run code. Ask it
-in plain English, “What drives my tax bill? How much do my credits save
-me?” The agent explains the results. `tenforty` does the arithmetic.
+Start with [the browser calculator][calculator]. Ask an AI assistant
+to explain the results in plain English. “What drives my tax bill?
+Why is my taxable income lower than my pay?” Then change one thing.
+“What if I sold another $50,000 of stock?”
 
-Then ask, “What if I sold another $50,000 of stock?” Compare the two
-estimates side by side.
+`tenforty` does the arithmetic. You choose where your figures go.
 
-[Try a sample return][coding-agent] offline, with a zero-retention host,
-or with a hosted assistant on its standard settings.
+- [Keep everything offline][offline] · Set up a model on your computer.
+- [Use a zero-retention host][zdr] · Configure an API key and a terminal app.
+- [Use Claude or ChatGPT][chat] · Just a browser and your usual login. No coding.
 
 Prefer to write your own Python? Try Colab with sample data.
 [![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
@@ -349,7 +350,10 @@ how tests use official sources.
 [state-facts]: https://github.com/mmacpherson/tenforty/blob/main/docs/state-facts.md
 [itemized-deductions]: https://github.com/mmacpherson/tenforty/blob/main/docs/itemized-deductions.md
 [evidence-summary]: https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md
-[coding-agent]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md
+[calculator]: https://mmacpherson.github.io/tenforty/
+[offline]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#work-offline
+[zdr]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-zero-retention-host
+[chat]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-claude-or-chatgpt
 [error-handling]: https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md
 [migrating]: https://github.com/mmacpherson/tenforty/blob/main/docs/migrating-to-graph-default.md
 [related-projects]: https://github.com/mmacpherson/tenforty/blob/main/docs/related-projects.md
