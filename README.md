@@ -20,7 +20,7 @@ Why is my taxable income lower than my pay?” Then change one thing.
 
 - [Keep everything offline][offline] · Set up a model on your computer.
 - [Use a zero-retention host][zdr] · Configure an API key and a terminal app.
-- [Use Claude or ChatGPT][chat] · Just a browser and your usual login. No coding.
+- [Use Claude, ChatGPT or Gemini][chat] · Just a browser and your usual login. No coding.
 
 Prefer to write your own Python? Try Colab with sample data.
 [![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
@@ -350,10 +350,10 @@ how tests use official sources.
 [state-facts]: https://github.com/mmacpherson/tenforty/blob/main/docs/state-facts.md
 [itemized-deductions]: https://github.com/mmacpherson/tenforty/blob/main/docs/itemized-deductions.md
 [evidence-summary]: https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md
-[calculator]: https://mmacpherson.github.io/tenforty/
+[calculator]: https://mmacpherson.github.io/tenforty/#calculator
 [offline]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#work-offline
 [zdr]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-zero-retention-host
-[chat]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-claude-or-chatgpt
+[chat]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-claude-chatgpt-or-gemini
 [error-handling]: https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md
 [migrating]: https://github.com/mmacpherson/tenforty/blob/main/docs/migrating-to-graph-default.md
 [related-projects]: https://github.com/mmacpherson/tenforty/blob/main/docs/related-projects.md

@@ -4,7 +4,7 @@ Start with the return you expect to file. Ask which deductions and credits
 matter most, then change one thing and compare. Take the questions that
 remain to your accountant or check them against your filing software.
 
-**New to this?** [Use Claude or ChatGPT](#use-claude-or-chatgpt) with
+**New to this?** [Use Claude, ChatGPT or Gemini](#use-claude-chatgpt-or-gemini) with
 the browser calculator. You can try it with fictional figures in two tabs.
 You don't need Python, Claude Code or a developer account.
 
@@ -22,7 +22,7 @@ You’ll need enough memory and disk space for the model.
 1. Follow the [Ollama quickstart](https://docs.ollama.com/quickstart).
    Download a model that runs on your computer. Turn off cloud features
    using [Ollama’s local-only setting](https://docs.ollama.com/faq).
-2. Open the [calculator](https://mmacpherson.github.io/tenforty/), choose
+2. Open the [calculator](https://mmacpherson.github.io/tenforty/#calculator), choose
    the tax year and wait for the first estimate. Keep this tab open.
 3. Disconnect from the network. Test both the calculation and the local
    chat with the [sample below](#try-a-sample-return) before using your
@@ -48,13 +48,13 @@ account settings. The host processes what you send. Expect usage charges.
    in a fresh folder without personal files. Paste only the sample
    results, or let OpenCode [run a Python script](#run-a-python-script).
 
-### Use Claude or ChatGPT
+### Use Claude, ChatGPT or Gemini
 
 **Skills needed** — opening two browser tabs and copying a few numbers.
 
-1. Open the [calculator](https://mmacpherson.github.io/tenforty/) in one
-   tab. In another, sign in to [Claude](https://claude.ai/) or
-   [ChatGPT](https://chatgpt.com/) and start a new chat.
+1. Open the [calculator](https://mmacpherson.github.io/tenforty/#calculator) in one
+   tab. In another, start a new chat in [Claude](https://claude.ai/),
+   [ChatGPT](https://chatgpt.com/) or [Gemini](https://gemini.google.com/).
 2. Follow the [sample below](#try-a-sample-return). The calculator runs
    `tenforty`, so the chat app doesn't need to install anything.
 3. Before using real amounts, check your plan’s history, training and
@@ -63,13 +63,14 @@ account settings. The host processes what you send. Expect usage charges.
 
 Some chats can run Python. [Claude’s code execution guide](https://support.claude.com/en/articles/12111783-create-and-edit-files-with-claude)
 explains when packages can be installed. [ChatGPT’s data analysis environment](https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt)
-restricts network access. If you ask a chat app to run `tenforty`, ask
+restricts network access. [Gemini can export Python to Colab](https://support.google.com/gemini/answer/14184041)
+where available. If you ask a chat app to run `tenforty`, ask
 to see the executed code and output. If it can't import the package,
 use the calculator.
 
 ## Try a sample return
 
-1. In the [calculator](https://mmacpherson.github.io/tenforty/), choose
+1. In the [calculator](https://mmacpherson.github.io/tenforty/#calculator), choose
    **2025**, **Single** and **Federal only**. Set **Wages and salary** to
    **75000** and leave other income at zero.
 2. Find **Estimated tax results** and **How it adds up**. Copy the
