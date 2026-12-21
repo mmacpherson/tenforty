@@ -4,7 +4,7 @@ Start with the return you expect to file. Ask which deductions and credits
 matter most, then change one thing and compare. Take the questions that
 remain to your accountant or check them against your filing software.
 
-If you already use a terminal, [run a Python script](#run-a-python-script).
+Already use Pi or OpenCode? [Start in your terminal](#use-a-terminal-agent).
 For a quick look without installing anything, [try the browser example](#try-a-sample-return).
 
 ## Use a desktop app
@@ -36,6 +36,22 @@ Check that the app ran the script and that only the gain changed between
 runs. If setup stalls, [try the same example in your browser](#try-a-sample-return).
 If it works, try the [household example](#run-a-python-script) next.
 
+## Use a terminal agent
+
+Open Pi or OpenCode in an empty folder and give it the [same sample request](#use-a-desktop-app).
+The agent runs tenforty on your computer. Where your prompts and results go
+depends on the model and provider you select.
+
+- **Local model.** Connect [Pi](https://docs.pi.dev/latest/models) or
+  [OpenCode](https://opencode.ai/docs/models/) to Ollama or LM Studio.
+  [Test the saved script offline](#work-offline) before using real amounts.
+- **Zero data retention.** A provider still receives your prompts.
+  [Check the provider’s settings](#use-a-zero-retention-host) for the
+  account and model you plan to use.
+- **Your usual hosted model.** Check the provider’s privacy settings and
+  what your agent saves locally. You can keep personal amounts out of
+  chat by asking for a script that uses fictional figures.
+
 ## Choose where your figures go
 
 The calculator runs in your browser. What you paste into a hosted chat
@@ -59,26 +75,23 @@ You’ll need enough memory and disk space for the model.
    Keep transcripts out of cloud sync and close the calculator tab
    before reconnecting.
 
-Running scripts offline takes more setup. One option to test is
-[OpenCode with a local model](https://opencode.ai/docs/models/).
-Install tenforty while online, then disconnect and ask the assistant to
-rerun the saved example. Confirm it can actually run the script offline.
+For a terminal agent, install tenforty and save the script while online
+using fictional amounts. Disconnect, then ask the agent to rerun it with
+a different wage. Check that it can show the new output offline.
 
 ### Use a zero-retention host
 
-This setup is for people comfortable with a terminal, an API key and
-account settings. Test it with fictional amounts first. The host processes
-what you send. Expect usage charges.
+With Pi, one setup to try is [a custom provider in `models.json`](https://docs.pi.dev/latest/models)
+using [Together AI’s compatible endpoint](https://docs.together.ai/docs/inference/sdk-integrations).
+For OpenCode, follow [Together’s setup guide](https://docs.together.ai/docs/how-to-use-opencode).
+Choose a model that supports tool calls. Keep the API key out of prompts
+and scripts. Expect usage charges.
 
-1. For one concrete setup, follow [Together AI’s OpenCode guide](https://docs.together.ai/docs/how-to-use-opencode).
-   Keep your API key out of prompts and scripts.
-2. Check [Together’s zero data retention policy](https://docs.together.ai/docs/administration/zero-data-retention).
-   Confirm prompt storage is off for your organization and that the
-   model you select is covered. Together may cache intermediate computations
-   for up to 24 hours. Check what OpenCode saves on your computer too.
-3. Select the Together model in OpenCode and try the [sample return](#try-a-sample-return)
-   in a fresh folder without personal files. Paste only the sample
-   results, or let OpenCode [run a Python script](#run-a-python-script).
+Check [Together’s retention policy](https://docs.together.ai/docs/administration/zero-data-retention)
+and confirm **Prompt storage** is off for your organization. Together can
+cache intermediate computations for up to 24 hours. Your agent may also
+save transcripts locally. Test the [sample request](#use-a-desktop-app)
+with fictional amounts before deciding what to share.
 
 ### Use Claude, ChatGPT or Gemini
 

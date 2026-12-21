@@ -17,7 +17,7 @@ and ask about any differences.
 ## Choose how to start
 
 - **[Ask an AI assistant to run tenforty][desktop]** in Claude Desktop, ChatGPT Desktop or Google Antigravity. Start with a sample request you can paste into the app.
-- **[Run it yourself in Python](#install)** if you’re comfortable with a terminal.
+- **[Use a terminal agent][terminal]** such as Pi or OpenCode. You can use a local model, a provider with zero data retention, or your usual hosted model.
 - **[Open the browser calculator][calculator]** or [walk through an example][sample]. There’s nothing to install, and your figures stay on your device unless you share them. For dependents or age-based deductions, use one of the first two options.
 
 **[Where do my figures go?][privacy]** A hosted assistant can receive your
@@ -354,6 +354,7 @@ how tests use official sources.
 [evidence-summary]: https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md
 [calculator]: https://mmacpherson.github.io/tenforty/#calculator
 [sample]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#try-a-sample-return
+[terminal]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-terminal-agent
 [desktop]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-desktop-app
 [privacy]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#choose-where-your-figures-go
 [error-handling]: https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md
