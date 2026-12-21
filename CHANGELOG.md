@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+### Changed (graph evaluation is faster; results unchanged)
+
+- The graph backend computes the same results, bit for bit, in less time
+  (tenforty-s48h.136.1). On a release build, one core: `evaluate_returns`
+  rises from about 3,160 to 3,720 returns per second on a wages-only batch
+  and from 1,670 to 1,870 on a heavier federal batch; `evaluate_return`
+  takes about 0.21 ms instead of 0.28; `marginal_rate` about 0.33 ms instead
+  of 0.60; `solve_for_income` about 1.8 ms instead of 3.5. Node lookup by
+  name is now constant-time, node-id maps use a cheap hasher, and exact
+  sums, differences and products of whole numbers skip a redundant gcd.
+
 ### Changed (exact `solve_for_income`)
 
 - `solve_for_income` and `GraphBackend.solve` solve exactly on a natural
