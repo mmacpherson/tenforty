@@ -109,6 +109,9 @@ class NJ(StateFacts):
     state_wages: float | None = None
     taxable_exempt_interest: float | None = None
     taxable_other_income: float | None = None
+    filer_62_or_older: bool | None = None
+    spouse_62_or_older: bool | None = None
+    eligible_spouse_income: float | None = None
     medical_expense_deduction: float | None = None
     property_tax_deduction: float | None = None
 

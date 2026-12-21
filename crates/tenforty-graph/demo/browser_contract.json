@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "bc2c7655c1094245f8c898311c51f28413efb6832d3eded5c82ef5d7480648b7",
-        "manifest_sha256": "772794b34ac114380b43f420807bcd38cf1f710e3d9d836b790b09ab6d79610c"
+        "sha256": "6d2ca5bf18628c7552af491c6e8b899cb1c13e6d771990e90dc8b3a4dbac541f",
+        "manifest_sha256": "1f056d5ec32add8ded253149ef092e3023267aa084f00e73029b2d199b39f8f6"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "7899f2cc77fa238d69e1e4bf64c7c8e6abf9035f8cdfaef3687297959217b51f",
-        "manifest_sha256": "9e360c0a24e7ddb085b698af3646e0c45f89a6e25d935a9dcb4c0c6b10999e6d"
+        "sha256": "7334ddd1bc97f787a253c3d2bc59fc12204d66b2c37173f6ed65f4af7d3f372f",
+        "manifest_sha256": "2edd33a5b4ac40002dcdccf75544c2f22ac7ed311cac6a81303a30a6420a798a"
       }
     }
   },
@@ -2260,6 +2260,36 @@
             "inputs": ["schedule_1_income"]
           },
           {
+            "field": "state_facts.NJ.filer_62_or_older",
+            "description": "The filer is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the filer is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Filer62Needed",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.NJ.spouse_62_or_older",
+            "description": "On a joint return the spouse is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the spouse is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Spouse62Needed",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.NJ.eligible_spouse_income",
+            "description": "On a joint return exactly one spouse is 62 or older and the retirement exclusions can apply (line 27 above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 at most $3,000 or line 20a entered): only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_EligibleSpouseIncomeNeeded",
+            "statuses": ["married_joint"]
+          },
+          {
             "field": "state_facts.NJ.medical_expense_deduction",
             "description": "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.",
             "unless_standard": false,
@@ -2284,6 +2314,36 @@
             "description": "Nonzero schedule_1_income requires the part New Jersey taxes, which the federal aggregate does not identify.",
             "unless_standard": false,
             "inputs": ["schedule_1_income"]
+          },
+          {
+            "field": "state_facts.NJ.filer_62_or_older",
+            "description": "The filer is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the filer is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Filer62Needed",
+            "statuses": [
+              "single",
+              "married_joint",
+              "married_separate",
+              "head_of_household",
+              "qualifying_widow"
+            ]
+          },
+          {
+            "field": "state_facts.NJ.spouse_62_or_older",
+            "description": "On a joint return the spouse is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the spouse is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_Spouse62Needed",
+            "statuses": ["married_joint"]
+          },
+          {
+            "field": "state_facts.NJ.eligible_spouse_income",
+            "description": "On a joint return exactly one spouse is 62 or older and the retirement exclusions can apply (line 27 above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 at most $3,000 or line 20a entered): only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b).",
+            "unless_standard": false,
+            "inputs": [],
+            "node": "nj_1040_EligibleSpouseIncomeNeeded",
+            "statuses": ["married_joint"]
           },
           {
             "field": "state_facts.NJ.medical_expense_deduction",

@@ -7,7 +7,7 @@ Graph computes the New Jersey NJ-1040 for full-year residents in 2024 and
 
 | Result field | NJ-1040 line | After which credits |
 |---|---|---|
-| `state_adjusted_gross_income` | Line 29, New Jersey gross income: lines 15 to 26 by category, a category with a net loss entering nothing | not a tax |
+| `state_adjusted_gross_income` | Line 29, New Jersey gross income: lines 15 to 26 by category, a category with a net loss entering nothing, less the retirement exclusions (line 28c, below) | not a tax |
 | `state_taxable_income` | Line 42: line 29 less exemptions and deductions (line 38) and the property tax deduction (line 41) | not a tax |
 | `state_total_tax` | Line 54. With the public inputs this is line 43, the tax from the Tax Table (below $100,000) or the Tax Rate Schedules; no tax at gross income of $10,000 or less ($20,000 joint, head of household, widow(er)) | Before every credit: the credit for taxes paid to other jurisdictions (line 44), lines 46 to 48, and the property tax credit, earned income credit and child tax credit, which the form counts as payments (lines 56, 58, 65) |
 | `state_tax_bracket` | The Tax Rate Schedule rate at line 42 | not a tax |
@@ -19,13 +19,64 @@ each (line 7). `dependent_exemptions` is the line 13 total, used when it is
 higher than what the inputs establish, for the blind, disabled, veteran or
 student exemptions.
 
+## Retirement exclusions (lines 28a to 28c)
+
+A filer, or on a joint return a spouse, who was 62 or older on December 31
+excludes retirement income when line 27 total income is $150,000 or less
+(NJ-1040 instructions, Lines 28a and 28b, p. 20; Worksheet D, p. 22; the same
+text in 2024 and 2025, and in 2023):
+
+| Line 27 | Joint | Single, head of household, widow(er) | Separate |
+|---|---|---|---|
+| $0 to $100,000 | $100,000 | $75,000 | $50,000 |
+| $100,001 to $125,000 | 50% of line 27 | 37.5% of line 27 | 25% of line 27 |
+| $125,001 to $150,000 | 25% of line 27 | 18.75% of line 27 | 12.5% of line 27 |
+| Over $150,000 | none | none | none |
+
+Line 28b, the Other Retirement Income Exclusion, is that maximum less line
+28a, and applies only when lines 15, 18, 21 and 22 (wages, business,
+partnership and S corporation income) total $3,000 or less (Worksheet D line
+8). Line 29 is line 27 less line 28c, never below zero.
+
+- **Age 62.** `filer_65_or_older` (and `spouse_65_or_older` on a joint return)
+  establishes it. Otherwise give `filer_62_or_older` (and, joint,
+  `spouse_62_or_older`) in `state_facts.NJ(...)`; see Required facts for when.
+- **Joint return, one spouse 62 or older.** Only that spouse's income can be
+  excluded (instructions p. 20 and the note under Worksheet D line 9), so lines
+  28a and 28b together cannot exceed that spouse's income,
+  `eligible_spouse_income` in `state_facts.NJ(...)`.
+  Worksheet D itself has no line that applies the limit; tenforty applies it
+  as the instruction says. Without it, line 28b would be the whole unused
+  maximum.
+- **Pensions (line 20a) and line 28a.** No public input carries pension,
+  annuity or IRA income, so line 20a and line 28a are 0 and the whole maximum
+  goes to line 28b. When Worksheet D's $3,000 test is met, this gives the same
+  line 28c as splitting the exclusion between 28a and 28b. When it is not met,
+  a pension that should have earned line 28a is missed; see Assumptions
+  reported.
+- **Percentages** of line 27 or line 20a are entered to the cent, half a cent
+  up, like line 43 (decision 8). The instructions give no rule for fractions of
+  a cent.
+- **Not modeled:** the blind or disabled route to line 28a (raw graph line 20a
+  only); the Special Exclusion ($6,000 joint, head of household or widow(er),
+  $3,000 single or separate) for filers who will never be eligible for Social
+  Security or Railroad Retirement benefits; part-year Worksheet E.
+
 ## Required facts
 
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.NJ(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | New Jersey taxes interest from other states' bonds (line 16a), not from New Jersey's or federal bonds (line 16b). The federal amount does not say which paid it. Give the other-state part; 0 is allowed, and it cannot exceed `tax_exempt_interest`. |
 | `state_facts.NJ(taxable_other_income=...)` | `schedule_1_income` is nonzero | Some federal other income is not New Jersey income (unemployment compensation from the state), and the aggregate does not say how much. Give the New Jersey-taxable part; 0 is allowed, and it cannot exceed a positive `schedule_1_income`. It is added to line 26. |
+| `state_facts.NJ(filer_62_or_older=...)` | `filer_65_or_older` is not set, lines 15, 18, 21 and 22 total $3,000 or less, and line 27 is above the filing threshold ($10,000 Single or separate, $20,000 otherwise) and at most $150,000 | The 62-or-older test decides the Other Retirement Income Exclusion (line 28b). True or False; False is refused when `filer_65_or_older` is set. |
+| `state_facts.NJ(spouse_62_or_older=...)` | Joint return, `spouse_65_or_older` is not set, and the same income tests | The same, for the spouse. |
+| `state_facts.NJ(eligible_spouse_income=...)` | Joint return with exactly one spouse 62 or older, and the same income tests | That spouse's own income in line 27 (half of income from jointly held property, unless you know otherwise). Only it can be excluded. Nonnegative. |
 | `state_facts.NJ(property_tax_deduction=..., medical_expense_deduction=...)` | Any federal itemized expense is present (`state_and_local_taxes`, `itemized_deductions` or `federal_itemized`), under any federal election | New Jersey has no itemized deduction. Its own deductions are line 41 (Worksheet H) and line 31 (Worksheet F), which the federal amounts cannot give. 0 is allowed. |
+
+Below the filing threshold the 62 facts are not required: there is no tax
+either way. Absent there, the filer is taken as under 62, so
+`state_adjusted_gross_income` (line 29) can be above what a filer 62 or
+older would enter, by up to the threshold.
 
 Optional facts:
 
@@ -67,6 +118,17 @@ Each appears in `result.assumptions` when it applies.
   them whole. Reported when either is positive and line 43 tax is positive;
   tax is too high by up to 10.75% of any such income (tenforty-s48h.91).
 
+- `nj.nj_1040.line_28a.pension_exclusion_not_applied` (graph): a filer or
+  spouse is 62 or older and line 27 is at most $150,000, but lines 15, 18, 21
+  and 22 total more than $3,000, so line 28b is ruled out, and
+  `taxable_other_income` is positive. If part of it is pension, annuity or IRA
+  income, New Jersey lets that part be excluded on line 28a, which no input
+  can express. Reported when line 43 tax is positive.
+- `nj.nj_1040.line_28b.not_computed` (OTS): OTS reads lines 28a and 28b as
+  prepared amounts and tenforty passes it none. Reported when wages and
+  business income total $3,000 or less and the other income tests hold, since
+  the age flags cannot rule out a filer 62 to 64.
+
 Line 31 is not reported: absent `medical_expense_deduction`, it is a silent 0.
 
 ## Inputs refused or not read
@@ -81,9 +143,9 @@ Line 31 is not reported: absent `medical_expense_deduction`, it is a silent 0.
   above), the federal tips, overtime and vehicle-loan deductions (tips and
   overtime are wages inside `w2_income`), `incentive_stock_option_gains` and
   the QBI inputs. Federal adjustments to income do not reduce line 29.
-- Lines 20a (pensions), 21, 22, 24, 25, 26 (prepared amounts), 28c
-  (retirement exclusions), 32 to 37, 44, 49 and 51 to 65 are raw graph inputs
-  only.
+- Lines 20a (pensions), 21, 22, 24, 25, 26 (prepared amounts), 32 to 37,
+  44, 49 and 51 to 65 are raw graph inputs only. Lines 28a to 28c are
+  computed; line 28a reads only the raw line 20a.
 
 ## Differences from OTS
 
@@ -95,6 +157,7 @@ Line 31 is not reported: absent `medical_expense_deduction`, it is a silent 0.
 | `tax_exempt_interest`, `schedule_1_income` | Not read: line 16a and line 26 get nothing | Read with the required facts | OTS has no New Jersey line for them |
 | Box 16 wages, line 41, line 31 | Not accepted | `state_wages`, `property_tax_deduction`, `medical_expense_deduction` | Graph-only state facts |
 | `dependent_exemptions` | Refused | Line 13 total | OTS takes no exemption total |
+| Retirement exclusions (lines 28a, 28b) | Not computed; `nj.nj_1040.line_28b.not_computed` reported | Computed for 2024 and 2025 | OTS reads them as prepared lines; tenforty's OTS map passes none. Not an OTS defect |
 
 The tests: `tests/ots_nj_gains_business_test.py` and
 `tests/ots_nj_exemptions_rental_test.py` (report 22),
@@ -113,8 +176,8 @@ The tests: `tests/ots_nj_gains_business_test.py` and
   Treasury interest is taxed too much; graph reports
   `nj.nj_1040.line_16a.us_obligation_interest_taxed`, OTS (2023, or
   `backend="ots"`) does not. Tracked in tenforty-s48h.91.
-- **Pensions and the retirement exclusions** (lines 20a and 28) are raw graph
-  inputs only.
+- **Pensions** (line 20a) are a raw graph input only; see Retirement
+  exclusions for what that means for line 28a.
 - **Capital loss carryover and NJ basis** (line 19): reported, not adjusted.
 
 ## Decisions
@@ -153,5 +216,13 @@ The tests: `tests/ots_nj_gains_business_test.py` and
    gives 100,050 x 0.0637 = 6,373.185, less 2,126.25, = 4,246.935, entered as
    $4,246.94. OTS rounds to the cent too.
 
+9. **Retirement exclusions computed; age 62 is a fact where it matters**
+   (2026-12-20). Lines 28a to 28c and Worksheet D as above. The federal flags
+   say only 65, and both "under 62" and "62 to 64" are common among filers
+   living on investment income, so the 62 facts are required exactly where
+   the answer changes tax. A joint return with one spouse 62 or older takes
+   the instruction's cap on that spouse's income, which needs their income.
+
 Evidence: docs/validation/derivations/nj-gains-business-2023-2025.md,
-nj-exemptions-rental-2024-2025.md and nj-facts-2024-2025.md.
+nj-exemptions-rental-2024-2025.md, nj-facts-2024-2025.md and
+nj-retirement-exclusion-2024-2025.md.
