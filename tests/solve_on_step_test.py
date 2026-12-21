@@ -200,3 +200,90 @@ def test_the_derivative_refusal_names_the_output_not_graph_lines():
     message = str(refused.value)
     assert message.startswith("total_tax depends on the federal earned income credit")
     assert not any(prefix in message for prefix in NODE_PREFIXES)
+
+
+# --- Exact checks behind a returned or reported input ----------------------
+
+
+def test_the_closer_end_gets_a_fresh_native_replay(monkeypatch):
+    """The chosen end is re-evaluated natively, at zero tolerance, before return."""
+    import tenforty._exact_federal_qa as qa
+
+    calls = []
+    real = qa.solve_row
+
+    def spy(*args, **kwargs):
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(qa, "solve_row", spy)
+    solve_for_income(15_000.0, **SINGLE_2025, on_step="closer")
+
+    replays = [
+        call for call in calls if call.get("phase") == "seed" and call["tolerance"] == 0
+    ]
+    assert [call["seed"] for call in replays] == [BELOW_EDGE]
+    assert replays[0]["target"] == LOW_ROW
+
+
+def test_a_recorded_end_the_native_replay_does_not_reproduce_is_refused(monkeypatch):
+    """A recorded output off by far less than a float's spacing is still caught."""
+    from fractions import Fraction
+
+    import tenforty.backends.graph as graph
+
+    real = graph._step_ends
+
+    def shifted(error, target, scale):
+        ends = real(error, target, scale)
+        ends[0].output += Fraction(1, 10**30)
+        return ends
+
+    monkeypatch.setattr(graph, "_step_ends", shifted)
+    with pytest.raises(GraphSolverError) as raised:
+        solve_for_income(15_000.0, **SINGLE_2025, on_step="closer")
+    assert raised.value.code == "replay_mismatch"
+    assert raised.value.stage == "replay"
+    assert str(raised.value).startswith("A fresh exact evaluation")
+
+
+# Two different exact totals that round to the same float: at 9e17 of total
+# tax a $30 state credit is below the float spacing, so only an exact
+# comparison sees that the EIC facts change the output.
+WIDE_OH = {
+    "year": 2025,
+    "state": "OH",
+    "w2_income": 1.0000000000000005e20,
+    "self_employment_income": -1e20,
+    "rental_income": 11_500.0,
+}
+
+
+@pytest.mark.parametrize("on_step", ["raise", "closer"])
+def test_eic_dependence_is_checked_exactly_not_on_the_float(on_step):
+    """The EIC check compares exact outputs, on both paths."""
+    from tenforty import state_facts
+
+    kw = WIDE_OH | {"state_facts": state_facts.OH(other_business_income=0)}
+    target = evaluate_return(**kw, backend="graph").total_tax
+    with pytest.raises(UnsupportedInputError) as refused:
+        solve_for_income(target, **kw, for_input="rental_income", on_step=on_step)
+    assert refused.value.code == "required_fact"
+    assert refused.value.identifier == "eitc_eligible"
+
+
+def test_the_eic_refusal_names_the_missing_children_count():
+    """With eitc_eligible=True already given, the missing fact is the count."""
+    from tenforty import state_facts
+
+    kw = WIDE_OH | {"state_facts": state_facts.OH(other_business_income=0)}
+    target = evaluate_return(**kw, backend="graph").total_tax
+    with pytest.raises(UnsupportedInputError) as refused:
+        solve_for_income(
+            target,
+            **kw,
+            eitc_eligible=True,
+            for_input="rental_income",
+            on_step="closer",
+        )
+    assert refused.value.identifier == "num_eitc_children"

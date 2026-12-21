@@ -393,9 +393,15 @@ The rules:
   target is returned, compared exactly. On a tie, the lower input wins: it
   does not depend on which way the output moves, and it is the input the
   bisection holds as its lower end.
-- The returned input is replayed through public evaluation like an accepted
-  one; `output_value` is that replay, and it must equal the nearest float
-  to the exact output or the solve raises `replay_mismatch`.
+- The search does not replay the ends of an exhausted bracket, so the chosen
+  end gets its own fresh native trial and replay: one exact evaluation of
+  that input, prepared from the request as any trial is, at zero tolerance
+  against the output the search recorded. It must give that output exactly
+  (not the target), or the solve raises `replay_mismatch`; a refusal at that
+  input (a failed invariant, a missing fact) raises as in the search. Then
+  it is replayed through public evaluation like an accepted input:
+  `output_value` is that replay, and it must equal the nearest float to the
+  exact output or the solve raises `replay_mismatch`.
 - It is the closer end of the step this solve found, not a proven nearest
   reachable value. On an output that is nondecreasing in the input and
   passes the target once it is the only step over that target, but the
@@ -424,11 +430,15 @@ those state lines does not require `eitc_eligible`. It searches with the
 credit counted as 0, which is exactly the graph's input for a filer who
 cannot claim it, and then checks the inputs it would give the caller: the
 returned input, or both inputs of a reported step. At each, the requested
-output must be the same for every value of the facts (not eligible, which is
-the searched value, and eligible with 0, 1, 2 and 3 qualifying children; the
-credit counts at most 3). Where it is not, the solve raises
-`UnsupportedInputError` naming the input and output and asking for
-`eitc_eligible`. Probes on the way may have counted the credit as 0 where it
+output must be exactly the same, compared as exact rationals from fresh
+native evaluations, not as floats, for every value of the facts (not
+eligible, which is the searched value, and eligible with 0, 1, 2 and 3
+qualifying children; the credit counts at most 3). A float comparison is
+not enough: at very large totals a $30 state credit is below the float
+spacing. Where it is not the same, the solve raises `UnsupportedInputError`
+(`required_fact`) naming the input and output, with `identifier` the
+missing fact (`num_eitc_children` when `eitc_eligible=True` is already
+given). Probes on the way may have counted the credit as 0 where it
 could apply; that changes only which input is found, and a `no_bracket` or
 `iteration_limit` message says so. An output that reads the federal credit
 itself (`federal_earned_income_credit`), a Missouri return, and every

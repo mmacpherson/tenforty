@@ -278,9 +278,12 @@ at stage `"solve"`:
   come closer.
   ```
 
-  `details["neighbours"]` holds the same two as plain floats,
+  `details["neighbours"]` holds the same two as numbers,
   `[{"input", "output"}, ...]`, lower input first, with `details["target"]`
-  and `details["output"]`. `details["endpoints"]` keeps the exact record:
+  and `details["output"]`. Like every number in error details, each is a
+  float up to 2**53 - 1 in magnitude and beyond that its shortest decimal
+  string (`repr`), so the details stay exact JSON.
+  `details["endpoints"]` keeps the exact record:
   each one's `bits` (the float, as 16 hex digits), exact `coordinate` and
   exact `residual` (output minus target), as `{"n", "d"}` integer text.
   A target between two Tax Table rows ends this way. Pass
@@ -288,7 +291,9 @@ at stage `"solve"`:
 - `iteration_limit`: the solver used its trial budget.
 
 and at stage `"replay"`, `replay_mismatch`: the public evaluation of the
-solved return did not reproduce the exact output the solver accepted.
+solved return did not reproduce the exact output the solver accepted, or,
+with `on_step="closer"`, a fresh exact evaluation of the chosen input did
+not reproduce the output the search recorded for it.
 
 Before searching, the exact solve raises `GraphInputError` with code
 `invalid_config` for an output that is not a fixed multiple of a sum of lines
@@ -312,8 +317,9 @@ the target from one side, on a plateau no probe lands on, ends this way too).
 With `on_step="closer"`, `solve_for_income` returns a `tenforty.SolveResult`
 rather than a float, whether or not the target is hit. Where the default
 would raise `bracket_exhausted`, it returns the end of that interval whose
-exact output is closer to the target (the lower input on a tie), replayed
-like any accepted input, with `hit=False`, the miss in `residual` and both
+exact output is closer to the target (the lower input on a tie), checked by
+a fresh exact evaluation and a public replay, with `hit=False`, the miss
+in `residual` and both
 ends in `step`. It promises no more than the error does: the closer end of
 the step this solve found, not the nearest reachable value. Every other
 failure, `no_bracket` included, still raises. See
@@ -322,7 +328,8 @@ failure, `no_bracket` included, still raises. See
 On an Ohio or Virginia return without `eitc_eligible`, a solve that would
 return or report an input whose output depends on the federal earned income
 credit facts raises `UnsupportedInputError` (code `required_fact`,
-`identifier` `eitc_eligible`), naming the input (as in the step message,
+`identifier` the missing fact, `eitc_eligible` or, when it is already True,
+`num_eitc_children`), naming the input (as in the step message,
 or to the cent with "about") and the output; `details["value"]` is exact. A
 `no_bracket` or `iteration_limit` message there adds that the probes counted
 the undetermined credit as 0.

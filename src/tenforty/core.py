@@ -2874,8 +2874,9 @@ def solve_for_income(
     accepted: ``code`` ``no_bracket`` when the outward probes found no input on
     the other side of the target, ``bracket_exhausted`` when two adjacent float
     inputs straddle the target and neither is within tolerance (the message
-    and ``details["neighbours"]`` give both inputs and their outputs as plain
-    floats; it is evidence about that interval only, e.g. a target between two
+    and ``details["neighbours"]`` give both inputs and their outputs, as
+    floats up to 2**53 - 1 and decimal strings beyond, as all error details
+    do; it is evidence about that interval only, e.g. a target between two
     Tax Table rows), or ``iteration_limit``. A replay that
     disagrees raises ``replay_mismatch`` at stage ``"replay"``. A candidate the
     public path would refuse (a state fact it needs, a failed consistency
@@ -2886,7 +2887,8 @@ def solve_for_income(
     ``residual`` (output minus target) and ``hit``. Where ``"raise"`` (the
     default) would raise ``bracket_exhausted``, it returns the one of the two
     adjacent inputs whose exact output is closer to the target, the lower
-    input on a tie, with ``hit=False`` and both ends in ``step``. That is the
+    input on a tie, with ``hit=False`` and both ends in ``step``. The chosen
+    end is re-evaluated exactly and replayed publicly before it is returned. That is the
     closer end of the step the solve found, not a proven nearest reachable
     value: another input elsewhere can come closer. Every other failure still
     raises, ``no_bracket`` included. The float solver has no step to report,
@@ -2894,8 +2896,8 @@ def solve_for_income(
 
     On an Ohio or Virginia return the solve does not need ``eitc_eligible``:
     it counts an undetermined federal earned income credit as 0, as
-    evaluation does, and then checks that the output at the input it returns
-    (or the two inputs it reports) is the same with every value of the facts
+    evaluation does, and then checks that the exact output at the input it
+    returns (or the two inputs it reports) is the same with every value of the facts
     (not eligible; eligible with 0 to 3 children). Where it is not, it raises
     ``UnsupportedInputError`` asking for them.
 

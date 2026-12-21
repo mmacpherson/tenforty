@@ -98,7 +98,8 @@ Each appears in `result.assumptions` only where it can change the result.
   income credit as 0 and reports it, but a derivative never does (review
   decision, 2026-12-16). A solve counts it as 0 and refuses only where the
   output at the input it returns or reports depends on the facts (proposed
-  2026-12-20; see [the exact solver doc](../exact-solver-runtime.md#the-earned-income-credit-on-ohio-and-virginia-solves)). On joint returns they also refuse
+  2026-12-20; see [the exact solver doc](../exact-solver-runtime.md#the-earned-income-credit-on-ohio-and-virginia-solves)).
+  On joint returns derivatives and solves also refuse
   household income axes, since the fixed spouse AGI does not say whose new
   income it is.
 

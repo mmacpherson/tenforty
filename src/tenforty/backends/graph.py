@@ -1790,7 +1790,7 @@ class GraphBackend:
         ``on_step="closer"`` returns a ``SolveResult`` instead of a float, and
         where ``bracket_exhausted`` would be raised returns the end of that
         step whose output is closer to the target (the lower input on a tie),
-        replayed like an accepted input; see ``solve_for_income``.
+        re-evaluated exactly and replayed publicly; see ``solve_for_income``.
 
         ``rebuild`` makes the public return for a candidate value (default: a
         validated copy of ``tax_input``); ``original_ordinary`` is the ordinary
@@ -1983,6 +1983,7 @@ class GraphBackend:
         target, scale, field = question
         public_target = Fraction(repr(target))
         seed = float(getattr(tax_input, var))
+        missing = "num_eitc_children" if tax_input.eitc_eligible else "eitc_eligible"
         if eic_open:
             # An undetermined credit is 0 on these returns, which is exactly
             # the graph's input for a filer who cannot claim it. The answer is
@@ -2000,6 +2001,49 @@ class GraphBackend:
             seed=seed,
             domain=domain,
         )
+
+        def gives(model: TaxReturnInput, value: float, exact_output: Fraction) -> bool:
+            """Whether a fresh native trial and replay of value gives exactly this.
+
+            One seed-only trial with zero inclusive tolerance against the
+            exact output: accepted (and freshly replayed natively) only if
+            the output is that value exactly. A refusal at the input (a
+            failed invariant, a missing fact) raises as it would in a search.
+            """
+            reply = solve_row(
+                model,
+                original_ordinary=original_ordinary,
+                outputs=tuple(output_nodes),
+                axis=var,
+                target=exact_output / scale,
+                tolerance=Fraction(0),
+                seed=value,
+                domain=domain,
+                phase="seed",
+            )
+            return "result" in reply
+
+        def require_eic_irrelevant(value: float, exact_output: Fraction, where: str):
+            """Refuse an input whose exact output changes with the EIC facts.
+
+            Eligible with 0 to 3 qualifying children (the credit counts at
+            most 3) must each give the exact output the search found with
+            the credit counted as 0.
+            """
+            for children in range(4):
+                if not gives(
+                    _with_eic_facts(tax_input, True, children), value, exact_output
+                ):
+                    raise UnsupportedInputError(
+                        f"At {var} {where}, where the solve ended, {output} "
+                        "depends on the federal earned income credit: pass "
+                        "eitc_eligible=False if the filer cannot claim it, or "
+                        "eitc_eligible=True with num_eitc_children.",
+                        code="required_fact",
+                        identifier=missing,
+                        details={"input": var, "value": _detail_number(value)},
+                    )
+
         step = None
         try:
             # The starting input first, exactly, before any proposal work: an
@@ -2022,14 +2066,7 @@ class GraphBackend:
             step = _step_ends(error, public_target, scale)
             if eic_open:
                 for end in step:
-                    self._require_eic_irrelevant(
-                        rebuild(end.value),
-                        output_nodes,
-                        field,
-                        output,
-                        var,
-                        _place(end, step),
-                    )
+                    require_eic_irrelevant(end.value, end.output, _place(end, step))
             if on_step == "raise":
                 raise _step_error(error, step, var, output, target) from None
         except GraphInputError as error:
@@ -2055,15 +2092,17 @@ class GraphBackend:
         else:
             chosen = _closer_end(*step)
             solution, residual = chosen.value, chosen.residual
+            # The search does not replay an exhausted bracket's ends; the
+            # chosen one gets a fresh native trial and replay of its output.
+            if not gives(tax_input, solution, chosen.output):
+                raise self._replay_mismatch(var, native=True)
         exact_output = public_target + residual
+        if eic_open and step is None:
+            require_eic_irrelevant(solution, exact_output, _about(solution))
         replay_input = rebuild(solution)
         public = self._replayed_output(replay_input, output_nodes, field)
         if public != float(exact_output):
             raise self._replay_mismatch(var)
-        if eic_open and step is None:
-            self._require_eic_irrelevant(
-                replay_input, output_nodes, field, output, var, _about(solution)
-            )
         return SolveResult(
             value=solution,
             output_value=public,
@@ -2076,48 +2115,17 @@ class GraphBackend:
         )
 
     @staticmethod
-    def _replay_mismatch(var: str) -> GraphSolverError:
+    def _replay_mismatch(var: str, *, native: bool = False) -> GraphSolverError:
         return GraphSolverError(
-            f"The public evaluation of the solved {var} does not reproduce the "
-            "exact solve's output.",
+            f"A fresh exact evaluation of the chosen {var} does not reproduce "
+            "the output the search recorded."
+            if native
+            else f"The public evaluation of the solved {var} does not reproduce "
+            "the exact solve's output.",
             code="replay_mismatch",
             stage="replay",
             details={"input": var},
         )
-
-    def _require_eic_irrelevant(
-        self,
-        candidate: TaxReturnInput,
-        output_nodes: list[str],
-        field: str | None,
-        output: str,
-        var: str,
-        where: str,
-    ) -> None:
-        """Refuse an answer whose output would change with the EIC facts.
-
-        The solve counts an undetermined federal earned income credit as 0 on
-        an Ohio or Virginia return, as evaluation does. An input it returns
-        or reports must give the same output whatever the facts are: not
-        eligible, or eligible with 0 to 3 qualifying children (the credit
-        counts at most 3).
-        """
-        observed = self._replayed_output(candidate, output_nodes, field)
-        for children in range(4):
-            determined = _with_eic_facts(candidate, True, children)
-            if self._replayed_output(determined, output_nodes, field) != observed:
-                raise UnsupportedInputError(
-                    f"At {var} {where}, where the solve ended, {output} depends "
-                    "on the federal earned income credit: pass "
-                    "eitc_eligible=False if the filer cannot claim it, or "
-                    "eitc_eligible=True with num_eitc_children.",
-                    code="required_fact",
-                    identifier="eitc_eligible",
-                    details={
-                        "input": var,
-                        "value": _detail_number(getattr(candidate, var)),
-                    },
-                )
 
     def _replayed_output(
         self, replay_input: TaxReturnInput, output_nodes: list[str], field: str | None
