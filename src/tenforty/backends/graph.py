@@ -1804,21 +1804,17 @@ class GraphBackend:
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         if _float_solve_exception(tax_input, var):
-            if on_step != "raise" or eic_open:
+            if eic_open:
+                _require_eic_determined_for(tax_input, output_nodes, output)
+            if on_step != "raise":
                 raise GraphInputError(
                     f"This solve of {output} along {var} uses the float solver "
                     "(a line alias or graph node as the input, or a state outside "
-                    "graph scope), which "
-                    + (
-                        "has no step to report, so on_step must be 'raise'."
-                        if on_step != "raise"
-                        else "needs the federal earned income credit determined: "
-                        "pass eitc_eligible=False if the filer cannot claim it, "
-                        "or eitc_eligible=True with num_eitc_children."
-                    ),
+                    "graph scope), which has no step to report, so on_step must "
+                    "be 'raise'.",
                     code="invalid_config",
                     stage="prepare",
-                    details={"input": "on_step" if on_step != "raise" else var},
+                    details={"input": "on_step"},
                 )
             return self._float_solve(
                 tax_input, output_nodes, float(target) / scale, var, input_nodes
