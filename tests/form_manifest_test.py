@@ -202,6 +202,7 @@ def test_reported_baseline_applies_only_when_the_fact_is_absent(monkeypatch):
         backend="graph",
         w2_income=50_000,
         num_dependents=1,
+        num_ctc_dependents=1,
     )
     # W-2 box 16 equals box 1, so the line 38 reading is not reported.
     applied = evaluate_return(**args, state_facts=state_facts.MS(state_wages=50_000))

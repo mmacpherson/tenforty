@@ -30,7 +30,7 @@ covers Windows, which computes 2024 and 2025 only, and building from source.
 ## Your first return
 
 `evaluate_return` computes one return. Here is a married couple in California
-with two children and $100,000 of wages, for the 2025 tax year:
+with two qualifying children and $100,000 of wages, for the 2025 tax year:
 
 ``` python
 from tenforty import evaluate_return
@@ -40,6 +40,7 @@ result = evaluate_return(
     state="CA",
     filing_status="Married/Joint",
     num_dependents=2,
+    num_ctc_dependents=2,
     w2_income=100_000,
 )
 result.federal_total_tax, result.state_total_tax, result.total_tax
@@ -109,6 +110,7 @@ evaluate_returns(
     state="CA",
     filing_status="Married/Joint",
     num_dependents=2,
+    num_ctc_dependents=2,
 )[
     [
         "w2_income",

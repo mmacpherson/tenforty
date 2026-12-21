@@ -34,6 +34,7 @@ from tenforty.models import (
     UnsupportedReturnError,
 )
 from tenforty.routing import ots_covers
+from tenforty.state_facts import CTC_QUALIFYING_CHILDREN_ID as CTC_ID
 from tenforty.state_facts import LEGACY_ITEMIZED_ID as LEGACY_ID
 from tenforty.state_facts import OR, legacy_itemized_assumption
 from tests.parity.state_parity_policy import (
@@ -603,6 +604,12 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     assumptions = tuple(
         record for record in assumptions if not record["id"].startswith("or.")
     )
+    ctc = [record for record in assumptions if record["id"] == CTC_ID]
+    expect_ctc = (
+        args.get("num_dependents", 0) > 0 and args.get("num_ctc_dependents") is None
+    )
+    assert len(ctc) == (1 if expect_ctc else 0), assumptions
+    assumptions = tuple(record for record in assumptions if record["id"] != CTC_ID)
     legacy = [record for record in assumptions if record["id"] == LEGACY_ID]
     assert len(legacy) == len(assumptions), assumptions
     expected = legacy_itemized_assumption(engine).model_dump()
