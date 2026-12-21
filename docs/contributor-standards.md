@@ -11,12 +11,14 @@ request. **Nice to have** is optional.
 
 ## Write for someone doing one return
 
-Picture a reader with a few minutes, a tax year and one state. They read
+Picture a newcomer with little time and no project context. They read
 the README from the top, look up the federal inputs, then go straight to
 their state. They may never read the backend guide.
 
 **Must**
 
+- Add at most one line and a link to the README per PR. Put the details
+  in the relevant guide.
 - Put a limitation where it changes a decision. Say who can use the
   estimate, which years it covers, what the result includes and which
   taxes the reader must handle separately. Name the public field.
@@ -28,12 +30,12 @@ their state. They may never read the backend guide.
   it matters. Keep internal issue IDs and implementation history out of
   instructions to users.
 
-**Should** Keep a README addition to a line and a link. Open a state
-page with scope, a short call and how to read the result. Then explain the
-first likely surprise, such as a spouse's income affecting a credit.
+**Should** Open a state page with scope, a short call and how to read
+the result. Then explain the first likely surprise, such as a spouse's
+income affecting a credit.
 Put line mappings, unusual cases and sources farther down. Link directly
-to the relevant section. Exercise code from the page itself, following
-[the README tests](../tests/readme_examples_test.py).
+to the relevant section. Run the page's code blocks in a test, as
+[the README tests](../tests/readme_examples_test.py) do.
 
 **Nice to have** Ask a fresh reader to try the example with their own
 filing status and explain what the total means.
@@ -48,11 +50,12 @@ it. When we make a material choice for the caller, report it with the
 result. Say what we chose, why it matters and how to change it. A note
 buried in a state page cannot do that job alone.
 
-For example, a dependent count alone cannot establish how many children
-qualify for the child tax credit. If the calculation assumes all qualify,
-the caller should see that choice. An explicit `num_ctc_dependents=0`
-means the caller has already answered the question. A separate question
-is whether someone else can claim the **filer**.
+For example, household wages alone cannot tell us whether both spouses
+have qualifying income for [Ohio's joint filing credit](states/OH.md).
+On a joint graph return, check that omitting
+`spouses_both_have_qualifying_income` raises a required-fact error.
+Check that an explicit `False` lets the calculation proceed without the
+credit. With `True`, use a case where the credit changes the result.
 
 **Should** Test a single return and a mixed batch. Check which row gets
 the assumption or error. Where applicable, check the browser, planning
@@ -110,17 +113,22 @@ the expected value.
    elections and output mapping before assigning fault. Separate a
    difference in scope from a defect. Preserve unresolved discrepancies
    with the evidence needed to settle them.
-3. Fix our defects here. For a reproducible defect that remains open in
-   an automated comparison, keep a focused test of the correct behavior
-   with `xfail(strict=True)`, a specific reason and a link to the finding.
-   Isolate the failing assertion so an unrelated error still fails.
-   Investigate any unexpected pass. Never skip the case or widen a tolerance to
-   make it pass.
-4. For a known difference in an automated comparison, bound the affected
-   inputs, fields, sign and magnitude from the mechanism. Test the
-   witness with that exception disabled. Keep checking the remaining
-   differences. Retire the exception and expected failure together once
-   the correction is verified, retaining ordinary regression coverage.
+3. **If the defect is ours**, fix it in the PR and keep a regression
+   test. If an unrelated defect is outside the scope of the change,
+   track it separately, explain it in the PR and keep a strict expected
+   failure linked to the finding.
+4. **If the defect is upstream**, draft a report with the reproducer.
+   In an automated comparison, add a strict expected failure and a
+   known-defect entry in the comparison policy. Limit the entry to the
+   affected inputs and fields. Derive the sign and size of the difference
+   from its cause. Run the reproducer with that entry disabled so the
+   test detects an upstream fix. Keep checking all other differences.
+
+Use `pytest.mark.xfail(strict=True)` with a specific reason and a link to
+the finding. Isolate the failing assertion so unrelated errors still fail.
+Never skip the case or widen a tolerance to make it pass. Investigate
+any unexpected pass. Once the fix is verified, retire the expected failure
+and any matching policy entry together. Keep the regression test.
 
 | Comparison | Where to record the evidence |
 | --- | --- |
@@ -128,8 +136,9 @@ the expected value.
 | Graph and OTS state returns | [Parity policy](../tests/parity/state_parity_policy.py), [witnesses](../tests/parity/backend_parity_test.py) and [draft OTS reports](upstream-ots-reports.md) |
 | Manual TAXSIM check | Record the input mapping, output field, run date and discrepancy alongside the relevant derivation or audit. Link the reproducer. |
 
-Keep upstream reports as drafts for review. Never change vendored OTS
-tax logic. Follow the [repository rules](../AGENTS.md) for OTS defects,
+Contributors and agents prepare drafts only. The maintainer reviews and
+files upstream reports. Never change vendored OTS tax logic.
+Follow the [repository rules](../AGENTS.md) for OTS defects,
 including the Tax-Calculator signature requirement, and the
 [patch registry](ots-patches.md) for portability and memory safety.
 
