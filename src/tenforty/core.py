@@ -51,6 +51,7 @@ from .models import (
     OTSState,
     OTSYear,
     OutputFieldSpec,
+    SolveResult,
     StrEnum,
     SubordinateFormConfig,
     TaxReturnInput,
@@ -2840,7 +2841,8 @@ def solve_for_income(
     allow_unvalidated: bool = False,
     for_input: str = "w2_income",
     output: str = "total_tax",
-) -> float:
+    on_step: str = "raise",
+) -> float | SolveResult:
     """Solve for an input value that produces a target output (graph backend only).
 
     A state return outside graph scope, which graph is not yet validated for, raises
@@ -2871,12 +2873,33 @@ def solve_for_income(
     Raises ``GraphSolverError`` with ``stage`` ``"solve"`` when no input is
     accepted: ``code`` ``no_bracket`` when the outward probes found no input on
     the other side of the target, ``bracket_exhausted`` when two adjacent float
-    inputs straddle the target and neither is within tolerance (``details``
-    carries both endpoints; it is evidence about that interval only, e.g. a
-    target between two Tax Table rows), or ``iteration_limit``. A replay that
+    inputs straddle the target and neither is within tolerance (the message
+    and ``details["neighbours"]`` give both inputs and their outputs, as
+    floats up to 2**53 - 1 and decimal strings beyond, as all error details
+    do; it is evidence about that interval only, e.g. a target between two
+    Tax Table rows), or ``iteration_limit``. A replay that
     disagrees raises ``replay_mismatch`` at stage ``"replay"``. A candidate the
     public path would refuse (a state fact it needs, a failed consistency
     check) raises that refusal.
+
+    ``on_step="closer"`` returns a ``SolveResult`` instead of a float: the
+    input as ``value``, the output there as ``output_value``, and the miss as
+    ``residual`` (output minus target) and ``hit``. Where ``"raise"`` (the
+    default) would raise ``bracket_exhausted``, it returns the one of the two
+    adjacent inputs whose exact output is closer to the target, the lower
+    input on a tie, with ``hit=False`` and both ends in ``step``. The chosen
+    end is re-evaluated exactly and replayed publicly before it is returned. That is the
+    closer end of the step the solve found, not a proven nearest reachable
+    value: another input elsewhere can come closer. Every other failure still
+    raises, ``no_bracket`` included. The float solver has no step to report,
+    so it refuses ``on_step="closer"`` with ``invalid_config``.
+
+    On an Ohio or Virginia return the solve does not need ``eitc_eligible``:
+    it counts an undetermined federal earned income credit as 0, as
+    evaluation does, and then checks that the exact output at the input it
+    returns (or the two inputs it reports) is the same with every value of the facts
+    (not eligible; eligible with 0 to 3 children). Where it is not, it raises
+    ``UnsupportedInputError`` asking for them.
 
     On a Married/Joint return in a state whose form declares a joint
     ownership rule (MS, VA), a state-dependent output raises
@@ -2953,6 +2976,7 @@ def solve_for_income(
         allow_unvalidated=True,
         rebuild=rebuild,
         original_ordinary=float(ordinary_dividends),
+        on_step=on_step,
     )
     if result is None:
         raise RuntimeError("Graph backend is not available")

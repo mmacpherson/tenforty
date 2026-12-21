@@ -878,3 +878,53 @@ def test_bracket_exhausted_checks_its_endpoints():
             state_facts=state_facts.NJ(**facts, spouse_62_or_older=False),
         )
     assert exhausted.value.code == "bracket_exhausted"
+
+
+def test_closer_step_end_checks_its_facts():
+    """on_step="closer" returns a step end, whose output the spouse's age moves."""
+    from tenforty import solve_for_income
+
+    common = dict(
+        year=2025,
+        state="NJ",
+        filing_status="Married/Joint",
+        taxable_interest=200_000,
+        output="state_adjusted_gross_income",
+        for_input="taxable_interest",
+        on_step="closer",
+    )
+    facts = dict(
+        filer_62_or_older=True,
+        eligible_spouse_income=20_000,
+        medical_expense_deduction=200_000,
+    )
+    with pytest.raises(UnsupportedInputError) as raised:
+        solve_for_income(140_000, **common, state_facts=state_facts.NJ(**facts))
+    assert raised.value.code == "required_fact"
+    assert raised.value.identifier == "state_facts.NJ.spouse_62_or_older"
+    result = solve_for_income(
+        140_000, **common, state_facts=state_facts.NJ(**facts, spouse_62_or_older=False)
+    )
+    assert not result.hit
+    assert result.step is not None
+
+
+def test_closer_hit_checks_its_facts():
+    """on_step="closer" on a target the solve reaches: the hit is checked too."""
+    from tenforty import solve_for_income
+
+    common = dict(
+        year=2025,
+        state="NJ",
+        taxable_interest=15_000,
+        output="state_adjusted_gross_income",
+        for_input="taxable_interest",
+        on_step="closer",
+    )
+    with pytest.raises(UnsupportedInputError) as raised:
+        solve_for_income(12_000, **common, state_facts=_covered_facts())
+    assert raised.value.code == "required_fact"
+    result = solve_for_income(
+        12_000, **common, state_facts=_covered_facts(filer_62_or_older=True)
+    )
+    assert result.hit

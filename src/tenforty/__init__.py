@@ -25,6 +25,7 @@ from .models import (  # noqa: F401
     OTSErrorPolicy,
     OTSInputError,
     OTSParseError,
+    SolveResult,
     UnsupportedInputError,
     UnsupportedReturnError,
 )
