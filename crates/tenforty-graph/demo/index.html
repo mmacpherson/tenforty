@@ -1,410 +1,180 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Estimate federal and state income taxes privately in your browser with tenforty."
+      content="Preview your US income taxes, explore the results with an AI assistant and compare them with your prepared return."
     />
-    <title>US income tax calculator · tenforty</title>
-    <link rel="stylesheet" href="style.css" />
+    <title>Understand your taxes · tenforty</title>
+    <script src="guide.js" defer></script>
+    <link rel="stylesheet" href="guide.css" />
   </head>
   <body>
-    <a class="skip-link" href="#calculator">Skip to calculator</a>
-
-    <header class="site-header">
-      <a class="brand" href="./" aria-label="tenforty calculator home">
-        <span class="brand-mark" aria-hidden="true">1040</span>
-        <span>tenforty</span>
-      </a>
-      <div class="header-actions">
-        <span class="privacy-note">
-          <span class="privacy-dot" aria-hidden="true"></span>
-          Runs locally in your browser
-        </span>
-        <a class="github-link" href="https://github.com/mmacpherson/tenforty"
-          >Source on GitHub</a
-        >
-      </div>
-    </header>
-
-    <main id="calculator">
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">
-          So far, validated for federal returns and IL, OR + the eight
-          no-income-tax states · 2024–2025
-        </p>
-        <h1 id="page-title">See what the<br />next dollar does.</h1>
-        <p class="intro-copy">
-          Most calculators give you one total. tenforty also shows the local
-          shape of the tax system: where your return sits, how the curve
-          changes, and what one more dollar does next.
-        </p>
-      </section>
-
-      <section class="scenario-bar" aria-labelledby="scenario-heading">
-        <div class="scenario-heading-wrap">
-          <p class="section-number">01</p>
-          <div>
-            <h2 id="scenario-heading">Your filing scenario</h2>
-            <p>Choose the return you want to model.</p>
-          </div>
-        </div>
-        <div class="scenario-controls">
-          <div class="control">
-            <label for="tax-year">Tax year</label>
-            <select id="tax-year" name="year"></select>
-          </div>
-          <div class="control control-wide">
-            <label for="filing-status">Filing status</label>
-            <select id="filing-status" name="filing_status"></select>
-          </div>
-          <div class="control control-wide">
-            <label for="jurisdiction">State</label>
-            <select id="jurisdiction" name="jurisdiction"></select>
-          </div>
-        </div>
-      </section>
-
-      <div id="notice-banner" class="error-banner" role="status" hidden>
-        <div>
-          <strong id="notice-title"></strong>
-          <p id="notice-message"></p>
-        </div>
-        <button id="dismiss-notice" type="button" aria-label="Dismiss notice">
-          ×
-        </button>
-      </div>
-
-      <div id="error-banner" class="error-banner" role="alert" hidden>
-        <div>
-          <strong>We couldn’t calculate this scenario.</strong>
-          <p id="error-message"></p>
-        </div>
-        <button id="dismiss-error" type="button" aria-label="Dismiss error">
-          ×
-        </button>
-      </div>
-
-      <section
-        id="analysis-lab"
-        class="analysis-lab"
-        aria-labelledby="analysis-heading"
-        aria-busy="true"
+    <header>
+      <a class="logo" href="./" aria-label="tenforty home"
+        ><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true">
+          <path d="M2 3h19l9 9v19H2z" fill="currentColor" />
+          <path d="M20 3v10h10" fill="#f6b85e" />
+          <path
+            d="M8 16l6 6 10-10"
+            fill="none"
+            stroke="white"
+            stroke-width="3"
+          /></svg
+        >tenforty</a
       >
-        <div class="analysis-copy">
-          <p class="analysis-eyebrow">03 · Local tax geometry</p>
-          <div class="analysis-title-row">
-            <div>
-              <h2 id="analysis-heading">What the next dollar costs</h2>
-              <p id="analysis-action">Earn $1 more in wages</p>
-            </div>
-            <label class="curve-control" for="curve-input">
-              Change the question
-              <select id="curve-input"></select>
-            </label>
-          </div>
-
-          <div class="next-dollar-readout" aria-live="polite">
-            <div class="next-dollar-number">
-              <strong id="next-dollar-cents">—</strong
-              ><span id="next-dollar-unit">¢</span>
-            </div>
-            <p>of the next $1 goes to modeled income tax</p>
-          </div>
-          <div class="rate-parts">
-            <div>
-              <span>Federal effect</span>
-              <strong id="next-dollar-federal">—</strong>
-            </div>
-            <div>
-              <span id="next-dollar-state-label">State effect</span>
-              <strong id="next-dollar-state">—</strong>
-            </div>
-            <div>
-              <span>Combined local slope</span>
-              <strong id="next-dollar-total">—</strong>
-            </div>
-          </div>
-          <p
-            id="derivative-interpretation"
-            class="derivative-interpretation"
-            role="status"
-            aria-live="polite"
-          >
-            This is a local, right-hand derivative—not your effective rate.
+      <nav aria-label="Main">
+        <a href="#guide">How it works</a><a href="#privacy">Privacy</a
+        ><a class="calc" href="calculator.html"
+          >Calculator <span aria-hidden="true">↗</span></a
+        >
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <p class="label">US federal &amp; state income tax</p>
+          <h1>Understand your taxes <em>before you file.</em></h1>
+          <p class="lead">
+            Preview your return with tenforty and ask an AI assistant what
+            drives your tax bill. Then compare it with your draft from TurboTax
+            or your accountant and ask about any differences.
           </p>
-        </div>
-
-        <div class="curve-panel">
-          <div class="curve-heading">
-            <div>
-              <span>Modeled total tax</span>
-              <strong id="curve-title">as wages change</strong>
-            </div>
-            <div class="curve-legend" aria-hidden="true">
-              <span class="legend-total">Total</span>
-              <span class="legend-federal">Federal</span>
-              <span class="legend-state">State</span>
-            </div>
+          <div class="actions">
+            <a class="primary" href="#guide"
+              >Try a sample return <span aria-hidden="true">↓</span></a
+            ><a href="calculator.html"
+              >Open calculator <span aria-hidden="true">↗</span></a
+            >
           </div>
-          <svg
-            id="tax-curve"
-            class="tax-curve"
-            viewBox="0 0 680 320"
-            role="img"
-            aria-labelledby="curve-title curve-summary"
-          >
-            <g id="curve-grid"></g>
-            <path id="curve-state" class="curve-line state-line"></path>
-            <path id="curve-federal" class="curve-line federal-line"></path>
-            <path id="curve-total" class="curve-line total-line"></path>
-            <line id="curve-tangent" class="curve-tangent"></line>
-            <line id="curve-guide" class="curve-guide"></line>
-            <circle id="curve-current" class="curve-current" r="6"></circle>
-            <g id="curve-labels"></g>
-          </svg>
-          <p
-            id="curve-summary"
-            class="sr-only"
-            role="status"
-            aria-live="polite"
-          ></p>
-          <p id="curve-error" role="status" aria-live="polite" hidden></p>
-          <p class="curve-caption">
-            The dot is your return. The short gold line is the exact local
-            slope; the full curve comes from evaluating nearby scenarios.
-          </p>
         </div>
-
-        <div class="sensitivity-panel">
-          <div>
-            <p class="analysis-eyebrow">Selected sensitivities</p>
-            <h3>Several questions, one gradient vector</h3>
-          </div>
-          <div id="sensitivity-list" class="sensitivity-list"></div>
-        </div>
-
-        <details class="derivative-note">
-          <summary>What “next dollar” means here</summary>
+        <img src="desk.svg" alt="" width="550" height="460" />
+      </section>
+      <section id="guide">
+        <p class="label">A quick walkthrough</p>
+        <h2>Start with two browser tabs.</h2>
+        <p>
+          tenforty does the arithmetic. Your assistant helps explain it. Try
+          these fictional numbers first. No code or installation needed.
+        </p>
+        <ol>
+          <li>
+            <h3>Preview a return</h3>
+            <p>
+              <a
+                href="calculator.html#year=2025&amp;jurisdiction=US&amp;filing_status=single&amp;w2_income=75000"
+                target="_blank"
+                rel="noopener"
+                >Open the example in a new tab ↗</a
+              >. It’s a single filer with $75,000 in wages and no other income.
+              Look for the federal tax estimate and the two income figures under
+              <b>How it adds up</b>.
+            </p>
+          </li>
+          <li>
+            <h3>Ask what explains the numbers</h3>
+            <p>
+              In <a href="https://claude.ai/">Claude</a>,
+              <a href="https://chatgpt.com/">ChatGPT</a> or
+              <a href="https://gemini.google.com/">Gemini</a>, paste the
+              question below and the three figures from the example. You can
+              also use a <a href="#privacy">local assistant</a>.
+            </p>
+            <blockquote id="question">
+              This is a 2025 federal estimate for a single person earning
+              $75,000. Walk me from wages to adjusted gross income, taxable
+              income and tax. What can you tell from these figures alone? What
+              would you need to check?
+            </blockquote>
+            <button data-copy="question" type="button">Copy question</button>
+            <p>
+              Curious about selling stock? Change
+              <b>Long-term capital gain or loss</b> from $0 to $12,000. Compare
+              the estimates. Enter the gain on the sale, not the sale price.
+            </p>
+          </li>
+          <li>
+            <h3>Compare it with your prepared return</h3>
+            <p>
+              When you have a draft, check that both calculations cover the same
+              year, filing status and income. Compare adjusted gross income
+              first, then taxable income, then tax. A refund or balance due also
+              reflects payments and withholding.
+            </p>
+            <blockquote id="comparison">
+              Where do these two estimates first differ? List the inputs or
+              assumptions I should check, then suggest two questions I can ask
+              my preparer. Flag anything the figures alone can’t explain.
+            </blockquote>
+            <button data-copy="comparison" type="button">Copy question</button>
+            <p>
+              Use this prompt with a short list of differences. A gap can be a
+              clue that the calculator leaves something out. Check the
+              <a
+                href="https://github.com/mmacpherson/tenforty/blob/main/docs/browser-calculator-contract.md"
+                >calculator’s coverage</a
+              >
+              before drawing conclusions.
+            </p>
+          </li>
+        </ol>
+      </section>
+      <section id="privacy">
+        <p class="label">Privacy</p>
+        <h2>Choose what you share.</h2>
+        <p>
+          The calculator runs in your browser. Pasting amounts into a hosted
+          chat sends them to that provider. You can use made-up numbers instead.
+          Keep tax documents, identifiers and calculator share links out of
+          chat.
+        </p>
+        <details>
+          <summary>Work offline</summary>
           <p>
-            This is the composed effect of one public input across every federal
-            and state graph node it writes. At an exact threshold, tenforty
-            shows the effect immediately to the right. Qualified dividends are a
-            reclassification of ordinary dividends, so their sensitivity can be
-            negative without implying that earning income creates a subsidy.
+            Download a local model and open the calculator while connected.
+            Choose the year and wait for the estimate. Turn off cloud features
+            and disconnect before using real figures. Try the example offline
+            first.
+            <a href="https://docs.ollama.com/quickstart">Set up Ollama ↗</a>
+          </p>
+        </details>
+        <details>
+          <summary>Use a zero-retention host</summary>
+          <p>
+            This option takes a terminal and an API key. The host still
+            processes your prompts. Check the model, storage settings and
+            <a
+              href="https://docs.together.ai/docs/administration/zero-data-retention"
+              >retention policy</a
+            >
+            before sharing anything.
+            <a href="https://docs.together.ai/docs/how-to-use-opencode"
+              >Connect OpenCode to Together AI ↗</a
+            >
+          </p>
+        </details>
+        <details>
+          <summary>Use your usual chat app</summary>
+          <p>
+            Sign in to your assistant in a second tab. Start with the
+            <a href="#guide">sample questions</a>. Review your account’s privacy
+            settings before sharing any figures. A local calculation doesn’t
+            make a hosted chat private.
           </p>
         </details>
       </section>
-
-      <form id="calculator-form" class="calculator-grid" novalidate>
-        <section
-          id="income-card"
-          class="input-card"
-          aria-labelledby="income-heading"
-        >
-          <div class="card-heading">
-            <p class="section-number">02</p>
-            <div>
-              <h2 id="income-heading">Income</h2>
-              <p>Start with the amounts that make up most returns.</p>
-            </div>
-          </div>
-          <div id="income-fields" class="field-grid"></div>
-        </section>
-
-        <details id="other-income-card" class="input-card expandable-card" open>
-          <summary>
-            <span>
-              <span class="summary-title">Investments &amp; other income</span>
-              <span class="summary-description"
-                >Capital gains, rentals, and business income</span
-              >
-            </span>
-            <span class="summary-icon" aria-hidden="true"></span>
-          </summary>
-          <div id="other-income-fields" class="field-grid details-fields"></div>
-        </details>
-
-        <section
-          id="deductions-card"
-          class="input-card"
-          aria-labelledby="deductions-heading"
-        >
-          <div class="card-heading compact-heading">
-            <div>
-              <h2 id="deductions-heading">Deductions</h2>
-              <p>Use the larger deduction automatically, or force itemizing.</p>
-            </div>
-          </div>
-          <div id="deduction-fields" class="field-grid"></div>
-        </section>
-
-        <details id="advanced-card" class="input-card expandable-card">
-          <summary>
-            <span>
-              <span class="summary-title">Advanced tax inputs</span>
-              <span class="summary-description"
-                >ISO exercise spread and qualified-business limits</span
-              >
-            </span>
-            <span class="summary-icon" aria-hidden="true"></span>
-          </summary>
-          <div id="advanced-fields" class="field-grid details-fields"></div>
-        </details>
-        <aside class="results-column" aria-labelledby="results-heading">
-          <section class="results-hero" aria-live="polite" aria-busy="true">
-            <div class="result-kicker">
-              <span id="result-year">2025</span> estimated total tax
-              <span id="result-state-context"></span>
-            </div>
-            <h2 id="results-heading" class="sr-only">Estimated tax results</h2>
-            <p id="total-tax" class="total-tax">—</p>
-            <div class="hero-breakdown">
-              <div>
-                <span>Federal</span>
-                <strong id="federal-tax">—</strong>
-              </div>
-              <div>
-                <span id="state-tax-label">State</span>
-                <strong id="state-tax">—</strong>
-              </div>
-            </div>
-            <div class="effective-rate-row">
-              <div>
-                <strong id="effective-rate">—</strong>
-                <span>Combined effective rate</span>
-              </div>
-              <div>
-                <strong id="federal-effective-rate">—</strong>
-                <span>Federal</span>
-              </div>
-              <div>
-                <strong id="state-effective-rate">—</strong>
-                <span>State</span>
-              </div>
-            </div>
-          </section>
-
-          <section class="result-details" aria-labelledby="detail-heading">
-            <div class="result-details-heading">
-              <div>
-                <p class="section-number">04</p>
-                <h2 id="detail-heading">How it adds up</h2>
-              </div>
-              <span id="calculation-status" class="calculation-status"
-                >Loading calculator…</span
-              >
-            </div>
-
-            <div class="result-group">
-              <h3>Income after deductions</h3>
-              <div class="result-row">
-                <span>Federal adjusted gross income</span>
-                <strong id="federal-agi">—</strong>
-              </div>
-              <div class="result-row">
-                <span>Federal taxable income</span>
-                <strong id="federal-taxable-income">—</strong>
-              </div>
-              <div class="result-row optional-result" id="qbi-row" hidden>
-                <span>Qualified-business deduction</span>
-                <strong id="federal-qbi-deduction">—</strong>
-              </div>
-              <div class="result-row optional-result" id="state-agi-row" hidden>
-                <span id="state-agi-label">State adjusted gross income</span>
-                <strong id="state-agi">—</strong>
-              </div>
-              <div
-                class="result-row optional-result"
-                id="state-taxable-income-row"
-                hidden
-              >
-                <span id="state-taxable-income-label"
-                  >State taxable income</span
-                >
-                <strong id="state-taxable-income">—</strong>
-              </div>
-              <div class="optional-result result-notes" id="state-notes" hidden>
-                <span id="state-notes-label">Assumptions</span>
-                <ul id="state-notes-list"></ul>
-              </div>
-            </div>
-
-            <div class="result-group">
-              <h3>Federal tax components</h3>
-              <div class="result-row">
-                <span>Income tax <small>includes AMT</small></span>
-                <strong id="federal-income-tax">—</strong>
-              </div>
-              <div class="result-row optional-result" id="se-tax-row" hidden>
-                <span>Self-employment tax</span>
-                <strong id="federal-se-tax">—</strong>
-              </div>
-              <div class="result-row optional-result" id="niit-row" hidden>
-                <span>Net investment income tax</span>
-                <strong id="federal-niit">—</strong>
-              </div>
-              <div
-                class="result-row optional-result"
-                id="medicare-tax-row"
-                hidden
-              >
-                <span>Additional Medicare tax</span>
-                <strong id="federal-medicare-tax">—</strong>
-              </div>
-              <div class="result-row informational" id="amt-row" hidden>
-                <span>Of income tax: alternative minimum tax</span>
-                <strong id="federal-amt">—</strong>
-              </div>
-            </div>
-
-            <div class="result-actions">
-              <button id="share-scenario" class="button primary" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M8.7 13.9 15.3 10M8.7 10.1l6.6 3.8M6 14.5a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm12 4a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"
-                  />
-                </svg>
-                Copy share link
-              </button>
-              <button
-                id="reset-scenario"
-                class="button secondary"
-                type="button"
-              >
-                Reset
-              </button>
-            </div>
-          </section>
-
-          <details class="scope-note">
-            <summary>What this estimate includes</summary>
-            <div id="limitations-list"></div>
-          </details>
-        </aside>
-      </form>
+      <p role="status" id="status"></p>
     </main>
-
-    <footer class="site-footer">
-      <div>
-        <strong>tenforty</strong>
-        <span>Open-source tax computation for exploration and planning.</span>
-      </div>
+    <footer>
       <p>
-        Estimates modeled income-tax liability before payments and refundable
-        credits. Not tax-return filing advice.
+        Estimates for planning only. tenforty doesn’t file returns or provide
+        tax advice.
       </p>
+      <a href="https://github.com/mmacpherson/tenforty"
+        >Python library on GitHub ↗</a
+      >
     </footer>
-
-    <div id="loading" class="loading" role="status">
-      <div class="loading-mark" aria-hidden="true">1040</div>
-      <p>Loading the tax graph…</p>
-    </div>
-
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-    <script type="module" src="app.js"></script>
   </body>
 </html>

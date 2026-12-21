@@ -207,3 +207,27 @@ console.log("Browser UI handler regressions passed (DOM stubs).");
 
 // Keep the partial-result contract in the existing browser UI/CI invocation.
 await import("./browser_partial_results_test.mjs");
+
+// Opening an old share link must never put the return in an HTTP query.
+const guideScript = readFileSync(
+  new URL("../crates/tenforty-graph/demo/guide.js", import.meta.url),
+  "utf8",
+);
+for (const [hash, search, expected] of [
+  ["", "", null],
+  ["#guide", "", null],
+  ["#privacy", "", null],
+  ["", "?utm_source=demo", null],
+  ["#calculator", "", "calculator.html"],
+  ["#year=2025&jurisdiction=CA&w2_income=50000", "", "calculator.html#year=2025&jurisdiction=CA&w2_income=50000"],
+  ["", "?year=2024&w2_income=50000", "calculator.html#year=2024&w2_income=50000"],
+]) {
+  let target = null;
+  vm.runInNewContext(guideScript, {
+    URLSearchParams,
+    location: { hash, search, replace(url) { target = url; } },
+    window: { addEventListener() {} },
+    document: { getElementById() {}, querySelectorAll() { return []; } },
+  });
+  assert.equal(target, expected);
+}

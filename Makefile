@@ -137,7 +137,7 @@ wasm-dev: ## Build wasm module (debug)
 wasm-serve: wasm-dev ## Serve the current Pages artifact locally
 	rm -rf target/pages-dev
 	mkdir -p target/pages-dev/forms
-	cp crates/tenforty-graph/demo/index.html target/pages-dev/
+	cp crates/tenforty-graph/demo/index.html crates/tenforty-graph/demo/calculator.html crates/tenforty-graph/demo/guide.css crates/tenforty-graph/demo/guide.js crates/tenforty-graph/demo/desk.svg target/pages-dev/
 	cp crates/tenforty-graph/demo/app.js target/pages-dev/
 	cp crates/tenforty-graph/demo/browser_contract.js target/pages-dev/
 	cp crates/tenforty-graph/demo/browser_contract.json target/pages-dev/

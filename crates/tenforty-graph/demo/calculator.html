@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Estimate federal and state income taxes privately in your browser with tenforty."
+    />
+    <title>US income tax calculator · tenforty</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#calculator">Skip to calculator</a>
+
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="tenforty home">
+        <svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true">
+          <path d="M2 3h19l9 9v19H2z" fill="currentColor" />
+          <path d="M20 3v10h10" fill="#f6b85e" />
+          <path
+            d="M8 16l6 6 10-10"
+            fill="none"
+            stroke="white"
+            stroke-width="3"
+          />
+        </svg>
+        <span>tenforty</span>
+      </a>
+      <div class="header-actions">
+        <span class="privacy-note">
+          <span class="privacy-dot" aria-hidden="true"></span>
+          Runs locally in your browser
+        </span>
+        <a class="github-link" href="./#guide">How it works</a>
+      </div>
+    </header>
+
+    <main id="calculator">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">US income tax · 2024 and 2025</p>
+        <h1 id="page-title">Preview your taxes</h1>
+        <p class="intro-copy">
+          Start with the sample or enter your own figures. The estimate updates
+          as you type. Check what it includes before comparing it with a
+          prepared return.
+        </p>
+      </section>
+
+      <section class="scenario-bar" aria-labelledby="scenario-heading">
+        <div class="scenario-heading-wrap">
+          <p class="section-number">01</p>
+          <div>
+            <h2 id="scenario-heading">Your filing scenario</h2>
+            <p>Choose the return you want to model.</p>
+          </div>
+        </div>
+        <div class="scenario-controls">
+          <div class="control">
+            <label for="tax-year">Tax year</label>
+            <select id="tax-year" name="year"></select>
+          </div>
+          <div class="control control-wide">
+            <label for="filing-status">Filing status</label>
+            <select id="filing-status" name="filing_status"></select>
+          </div>
+          <div class="control control-wide">
+            <label for="jurisdiction">State</label>
+            <select id="jurisdiction" name="jurisdiction"></select>
+          </div>
+        </div>
+      </section>
+
+      <div id="notice-banner" class="error-banner" role="status" hidden>
+        <div>
+          <strong id="notice-title"></strong>
+          <p id="notice-message"></p>
+        </div>
+        <button id="dismiss-notice" type="button" aria-label="Dismiss notice">
+          ×
+        </button>
+      </div>
+
+      <div id="error-banner" class="error-banner" role="alert" hidden>
+        <div>
+          <strong>We couldn’t calculate this scenario.</strong>
+          <p id="error-message"></p>
+        </div>
+        <button id="dismiss-error" type="button" aria-label="Dismiss error">
+          ×
+        </button>
+      </div>
+
+      <form id="calculator-form" class="calculator-grid" novalidate>
+        <section
+          id="income-card"
+          class="input-card"
+          aria-labelledby="income-heading"
+        >
+          <div class="card-heading">
+            <p class="section-number">02</p>
+            <div>
+              <h2 id="income-heading">Income</h2>
+              <p>Start with the amounts that make up most returns.</p>
+            </div>
+          </div>
+          <div id="income-fields" class="field-grid"></div>
+        </section>
+
+        <details id="other-income-card" class="input-card expandable-card" open>
+          <summary>
+            <span>
+              <span class="summary-title">Investments &amp; other income</span>
+              <span class="summary-description"
+                >Capital gains, rentals, and business income</span
+              >
+            </span>
+            <span class="summary-icon" aria-hidden="true"></span>
+          </summary>
+          <div id="other-income-fields" class="field-grid details-fields"></div>
+        </details>
+
+        <section
+          id="deductions-card"
+          class="input-card"
+          aria-labelledby="deductions-heading"
+        >
+          <div class="card-heading compact-heading">
+            <div>
+              <h2 id="deductions-heading">Deductions</h2>
+              <p>Use the larger deduction automatically, or force itemizing.</p>
+            </div>
+          </div>
+          <div id="deduction-fields" class="field-grid"></div>
+        </section>
+
+        <details id="advanced-card" class="input-card expandable-card">
+          <summary>
+            <span>
+              <span class="summary-title">Advanced tax inputs</span>
+              <span class="summary-description"
+                >ISO exercise spread and qualified-business limits</span
+              >
+            </span>
+            <span class="summary-icon" aria-hidden="true"></span>
+          </summary>
+          <div id="advanced-fields" class="field-grid details-fields"></div>
+        </details>
+        <aside class="results-column" aria-labelledby="results-heading">
+          <section class="results-hero" aria-live="polite" aria-busy="true">
+            <div class="result-kicker">
+              <span id="result-year">2025</span> estimated total tax
+              <span id="result-state-context"></span>
+            </div>
+            <h2 id="results-heading" class="sr-only">Estimated tax results</h2>
+            <p id="total-tax" class="total-tax">—</p>
+            <div class="hero-breakdown">
+              <div>
+                <span>Federal</span>
+                <strong id="federal-tax">—</strong>
+              </div>
+              <div>
+                <span id="state-tax-label">State</span>
+                <strong id="state-tax">—</strong>
+              </div>
+            </div>
+            <div class="effective-rate-row">
+              <div>
+                <strong id="effective-rate">—</strong>
+                <span>Combined effective rate</span>
+              </div>
+              <div>
+                <strong id="federal-effective-rate">—</strong>
+                <span>Federal</span>
+              </div>
+              <div>
+                <strong id="state-effective-rate">—</strong>
+                <span>State</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="result-details" aria-labelledby="detail-heading">
+            <div class="result-details-heading">
+              <div>
+                <p class="section-number">03</p>
+                <h2 id="detail-heading">How it adds up</h2>
+              </div>
+              <span id="calculation-status" class="calculation-status"
+                >Loading calculator…</span
+              >
+            </div>
+
+            <div class="result-group">
+              <h3>Income after deductions</h3>
+              <div class="result-row">
+                <span>Federal adjusted gross income</span>
+                <strong id="federal-agi">—</strong>
+              </div>
+              <div class="result-row">
+                <span>Federal taxable income</span>
+                <strong id="federal-taxable-income">—</strong>
+              </div>
+              <div class="result-row optional-result" id="qbi-row" hidden>
+                <span>Qualified-business deduction</span>
+                <strong id="federal-qbi-deduction">—</strong>
+              </div>
+              <div class="result-row optional-result" id="state-agi-row" hidden>
+                <span id="state-agi-label">State adjusted gross income</span>
+                <strong id="state-agi">—</strong>
+              </div>
+              <div
+                class="result-row optional-result"
+                id="state-taxable-income-row"
+                hidden
+              >
+                <span id="state-taxable-income-label"
+                  >State taxable income</span
+                >
+                <strong id="state-taxable-income">—</strong>
+              </div>
+              <div class="optional-result result-notes" id="state-notes" hidden>
+                <span id="state-notes-label">Assumptions</span>
+                <ul id="state-notes-list"></ul>
+              </div>
+            </div>
+
+            <div class="result-group">
+              <h3>Federal tax components</h3>
+              <div class="result-row">
+                <span>Income tax <small>includes AMT</small></span>
+                <strong id="federal-income-tax">—</strong>
+              </div>
+              <div class="result-row optional-result" id="se-tax-row" hidden>
+                <span>Self-employment tax</span>
+                <strong id="federal-se-tax">—</strong>
+              </div>
+              <div class="result-row optional-result" id="niit-row" hidden>
+                <span>Net investment income tax</span>
+                <strong id="federal-niit">—</strong>
+              </div>
+              <div
+                class="result-row optional-result"
+                id="medicare-tax-row"
+                hidden
+              >
+                <span>Additional Medicare tax</span>
+                <strong id="federal-medicare-tax">—</strong>
+              </div>
+              <div class="result-row informational" id="amt-row" hidden>
+                <span>Of income tax: alternative minimum tax</span>
+                <strong id="federal-amt">—</strong>
+              </div>
+            </div>
+
+            <p>Share links include the figures you entered.</p>
+            <div class="result-actions">
+              <button id="share-scenario" class="button primary" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M8.7 13.9 15.3 10M8.7 10.1l6.6 3.8M6 14.5a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm12 4a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"
+                  />
+                </svg>
+                Copy share link
+              </button>
+              <button
+                id="reset-scenario"
+                class="button secondary"
+                type="button"
+              >
+                Reset
+              </button>
+            </div>
+          </section>
+
+          <details class="scope-note">
+            <summary>What this estimate includes</summary>
+            <div id="limitations-list"></div>
+          </details>
+        </aside>
+      </form>
+      <section
+        id="analysis-lab"
+        class="analysis-lab"
+        aria-labelledby="analysis-heading"
+        aria-busy="true"
+      >
+        <div class="analysis-copy">
+          <p class="analysis-eyebrow">04 · Explore a change</p>
+          <div class="analysis-title-row">
+            <div>
+              <h2 id="analysis-heading">What the next dollar costs</h2>
+              <p id="analysis-action">Earn $1 more in wages</p>
+            </div>
+            <label class="curve-control" for="curve-input">
+              Change the question
+              <select id="curve-input"></select>
+            </label>
+          </div>
+
+          <div class="next-dollar-readout" aria-live="polite">
+            <div class="next-dollar-number">
+              <strong id="next-dollar-cents">—</strong
+              ><span id="next-dollar-unit">¢</span>
+            </div>
+            <p>of the next $1 goes to modeled income tax</p>
+          </div>
+          <div class="rate-parts">
+            <div>
+              <span>Federal effect</span>
+              <strong id="next-dollar-federal">—</strong>
+            </div>
+            <div>
+              <span id="next-dollar-state-label">State effect</span>
+              <strong id="next-dollar-state">—</strong>
+            </div>
+            <div>
+              <span>Combined local slope</span>
+              <strong id="next-dollar-total">—</strong>
+            </div>
+          </div>
+          <p
+            id="derivative-interpretation"
+            class="derivative-interpretation"
+            role="status"
+            aria-live="polite"
+          >
+            This is a local, right-hand derivative—not your effective rate.
+          </p>
+        </div>
+
+        <div class="curve-panel">
+          <div class="curve-heading">
+            <div>
+              <span>Modeled total tax</span>
+              <strong id="curve-title">as wages change</strong>
+            </div>
+            <div class="curve-legend" aria-hidden="true">
+              <span class="legend-total">Total</span>
+              <span class="legend-federal">Federal</span>
+              <span class="legend-state">State</span>
+            </div>
+          </div>
+          <svg
+            id="tax-curve"
+            class="tax-curve"
+            viewBox="0 0 680 320"
+            role="img"
+            aria-labelledby="curve-title curve-summary"
+          >
+            <g id="curve-grid"></g>
+            <path id="curve-state" class="curve-line state-line"></path>
+            <path id="curve-federal" class="curve-line federal-line"></path>
+            <path id="curve-total" class="curve-line total-line"></path>
+            <line id="curve-tangent" class="curve-tangent"></line>
+            <line id="curve-guide" class="curve-guide"></line>
+            <circle id="curve-current" class="curve-current" r="6"></circle>
+            <g id="curve-labels"></g>
+          </svg>
+          <p
+            id="curve-summary"
+            class="sr-only"
+            role="status"
+            aria-live="polite"
+          ></p>
+          <p id="curve-error" role="status" aria-live="polite" hidden></p>
+          <p class="curve-caption">
+            The dot is your return. The short gold line is the exact local
+            slope; the full curve comes from evaluating nearby scenarios.
+          </p>
+        </div>
+
+        <div class="sensitivity-panel">
+          <div>
+            <p class="analysis-eyebrow">Selected sensitivities</p>
+            <h3>Several questions, one gradient vector</h3>
+          </div>
+          <div id="sensitivity-list" class="sensitivity-list"></div>
+        </div>
+
+        <details class="derivative-note">
+          <summary>What “next dollar” means here</summary>
+          <p>
+            This is the composed effect of one public input across every federal
+            and state graph node it writes. At an exact threshold, tenforty
+            shows the effect immediately to the right. Qualified dividends are a
+            reclassification of ordinary dividends, so their sensitivity can be
+            negative without implying that earning income creates a subsidy.
+          </p>
+        </details>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>
+        <strong>tenforty</strong>
+        <span>Open-source tax computation for exploration and planning.</span>
+      </div>
+      <p>
+        Estimates modeled income-tax liability before payments and refundable
+        credits. Not tax-return filing advice.
+      </p>
+    </footer>
+
+    <div id="loading" class="loading" role="status">
+      <div class="loading-mark" aria-hidden="true">1040</div>
+      <p>Loading the tax graph…</p>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
