@@ -5,12 +5,21 @@
 [![Python Version](https://img.shields.io/pypi/pyversions/tenforty.svg)](https://pypi.org/project/tenforty/)
 [![License](https://img.shields.io/github/license/mmacpherson/tenforty.svg)](https://github.com/mmacpherson/tenforty/blob/main/LICENSE.txt)
 
-`tenforty` is a Python library that computes US federal and state income tax
-returns. Give it a filing status and some income, and it tells you what you
-owe, federal and state. Give it lists of values, and it gives you a table of
-what-if scenarios.
+Before you open TurboTax or meet with your accountant, get a detailed
+preview of your return. `tenforty` is a Python library that estimates
+US federal and state income taxes.
 
-You can try it in your browser first:
+## Understand your return with a coding agent
+
+“Where does most of my tax bill come from? Which deductions and credits
+make the biggest difference?” Ask in plain English. A coding agent can
+write the script and explain the results. `tenforty` does the arithmetic.
+
+Then ask “What if I sold another $50,000 of stock?” Compare the estimates side by side.
+
+[Choose how to try it][coding-agent] — offline, with a zero-retention host, or with a hosted assistant’s standard settings.
+
+Prefer to write your own Python? Try Colab with sample data.
 [![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
 
 `tenforty` is for information and education. It does not give tax advice, and
@@ -285,14 +294,6 @@ treat them.
 - How thoroughly results are checked varies by state and income type. The
   [evidence summary][evidence-summary] says what is checked against independent
   published values for each kind of return.
-
-
-## Previewing your own return with a coding agent
-
-A practical way to use `tenforty` on your own taxes is to let a coding agent
-map your figures onto its inputs and run the return.
-[Previewing your own return][coding-agent] covers privacy, what to share, and a
-prompt to start from.
 
 
 ## More documentation
