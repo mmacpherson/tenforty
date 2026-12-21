@@ -46,6 +46,7 @@ from ..models import (
     InterpretedTaxReturn,
     OTSDeductionType,
     OTSState,
+    SolveResult,
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
@@ -408,7 +409,8 @@ STATES_REPORTING_UNDETERMINED_EIC = frozenset({OTSState.OH, OTSState.VA})
 optional credit: an undetermined credit counts as 0 and the form reports that
 assumption where it can matter (Virginia Schedule ADJ lines 14-16b, the Ohio
 earned income credit on Schedule of Credits line 13). Derivatives
-and solves still refuse an undetermined credit."""
+still refuse an undetermined credit; a solve counts it as 0 and refuses only
+if the output at its answer depends on the facts."""
 
 
 def _require_eic_facts(tax_input: TaxReturnInput) -> None:
@@ -899,7 +901,9 @@ def _nodes_depending_on(graph_json: str, target: str) -> frozenset[str]:
 EIC_OUTPUT_NODE = _FEDERAL_FIELD_TO_NODE["federal_earned_income_credit"]
 
 
-def _require_eic_determined_for(tax_input: TaxReturnInput, nodes: list[str]) -> None:
+def _require_eic_determined_for(
+    tax_input: TaxReturnInput, nodes: list[str], output: str
+) -> None:
     """Refuse a derivative or solve whose output reads an undetermined EIC."""
     if tax_input.eitc_determined:
         return
@@ -907,12 +911,42 @@ def _require_eic_determined_for(tax_input: TaxReturnInput, nodes: list[str]) -> 
     if any(node in reading for node in nodes):
         missing = "num_eitc_children" if tax_input.eitc_eligible else "eitc_eligible"
         raise UnsupportedInputError(
-            f"{', '.join(nodes)} depends on the federal earned income credit, "
+            f"{output} depends on the federal earned income credit, "
             f"which is not determined without {missing}: pass "
             "eitc_eligible=False if the filer cannot claim it, or "
             "eitc_eligible=True with num_eitc_children. A derivative or solve "
-            "never treats an undetermined credit as 0."
+            "never treats an undetermined credit as 0.",
+            code="required_fact",
+            identifier=missing,
         )
+
+
+def _eic_left_open(tax_input: TaxReturnInput, nodes: list[str]) -> bool:
+    """Whether a solve may run with the EIC undetermined, checking its answer.
+
+    Only an Ohio or Virginia output whose only reading of the credit is the
+    state's optional credit: evaluation counts an undetermined credit as 0
+    there, and the solve then checks that its answer does not depend on it.
+    """
+    if tax_input.eitc_determined:
+        return False
+    if tax_input.state not in STATES_REPORTING_UNDETERMINED_EIC:
+        return False
+    reading = nodes_depending_on(tax_input.year.value, EIC_OUTPUT_NODE)
+    readers = [node for node in nodes if node in reading]
+    return bool(readers) and all(node.startswith(_STATE_PREFIXES) for node in readers)
+
+
+def _with_eic_facts(
+    candidate: TaxReturnInput, eligible: bool, children: int | None = None
+) -> TaxReturnInput:
+    """Copy a return with the EIC determined: not eligible, or with these children."""
+    fields = {name: getattr(candidate, name) for name in candidate.model_fields_set}
+    determined = TaxReturnInput.model_validate(
+        fields | {"eitc_eligible": eligible, "num_eitc_children": children}
+    )
+    determined.__pydantic_private__ = dict(candidate.__pydantic_private__ or {})
+    return determined
 
 
 STATE_PLANNING_DEFECT: str | None = None
@@ -1063,31 +1097,112 @@ def _detail_number(value: float) -> float | str:
     return value if abs(value) <= (1 << 53) - 1 else repr(value)
 
 
+def _amount(value: float) -> str:
+    """Write a float as dollars and cents when it has no finer digits, else in full."""
+    if round(value, 2) == value:
+        return f"{value:,.2f}"
+    return format(value, ",")
+
+
+_EIC_COUNTED_AS_ZERO = (
+    " The probes counted the federal earned income credit as 0 where it was "
+    "not determined (eitc_eligible unset, or True without num_eitc_children)."
+)
+
+
 def _solver_error_for(
-    error: GraphSolverError, var: str, seed: float, domain: tuple[float, float]
+    error: GraphSolverError,
+    var: str,
+    seed: float,
+    domain: tuple[float, float],
+    eic_open: bool = False,
 ) -> GraphSolverError:
     """Restate a native solver failure in terms of the public input."""
+    note = _EIC_COUNTED_AS_ZERO if eic_open else ""
     if error.code == "no_bracket":
         message = (
             f"No probe of {var} outward from {seed!r}, within [{domain[0]!r}, "
             f"{domain[1]!r}], gave an output on the other side of the target. "
             "The probes are local evidence; they do not show the target is "
-            "unattainable."
+            f"unattainable.{note}"
         )
         details = dict(error.details) | {
             "input": var,
             "seed": _detail_number(seed),
             "domain": [_detail_number(bound) for bound in domain],
         }
-    elif error.code == "bracket_exhausted":
-        message = (
-            f"Two adjacent values of {var} straddle the target and neither is "
-            "within tolerance of it. This is evidence about that local interval "
-            "only; the endpoints are in details."
-        )
-        details = dict(error.details) | {"input": var}
+    elif note:
+        message, details = f"{error}{note}", dict(error.details)
     else:
         return error
+    return GraphSolverError(
+        message, code=error.code, stage=error.stage, details=details
+    )
+
+
+class _StepEnd:
+    """One end of an exhausted bracket: an input and its exact output."""
+
+    def __init__(self, endpoint: dict, target: Fraction, scale: int) -> None:
+        self.value = struct.unpack(">d", bytes.fromhex(endpoint["bits"]))[0]
+        native = Fraction(
+            int(endpoint["residual"]["n"]), int(endpoint["residual"]["d"])
+        )
+        self.residual = scale * native
+        self.output = target + self.residual
+
+
+def _step_ends(
+    error: GraphSolverError, target: Fraction, scale: int
+) -> tuple[_StepEnd, _StepEnd]:
+    """Return the two adjacent inputs of a bracket_exhausted failure, lower first."""
+    lower, upper = sorted(
+        (_StepEnd(endpoint, target, scale) for endpoint in error.details["endpoints"]),
+        key=lambda end: end.value,
+    )
+    return lower, upper
+
+
+def _closer_end(lower: _StepEnd, upper: _StepEnd) -> _StepEnd:
+    """Return the end whose exact output is closer to the target; lower on a tie."""
+    return upper if abs(upper.residual) < abs(lower.residual) else lower
+
+
+def _step_error(
+    error: GraphSolverError,
+    ends: tuple[_StepEnd, _StepEnd],
+    var: str,
+    output: str,
+    target: float,
+) -> GraphSolverError:
+    """Restate bracket_exhausted in dollars, naming both inputs and their outputs."""
+    lower, upper = ends
+    closer = _closer_end(lower, upper)
+    miss = abs(closer.residual)
+    side = "below" if closer.residual < 0 else "above"
+    message = (
+        f"The solve found no {var} that gives {output} {_amount(target)} within "
+        f"tolerance: {output} steps over the target between two adjacent values "
+        f"of {var}. {var} {_amount(lower.value)} gives {output} "
+        f"{_amount(float(lower.output))}; {var} {_amount(upper.value)} gives "
+        f'{_amount(float(upper.output))}. Pass on_step="closer" to get the one '
+        f"whose {output} is closer to the target ({var} "
+        f"{_amount(closer.value)}, {_amount(float(miss))} {side} it), with its "
+        "output and the miss. These two inputs are local evidence, the ends of the "
+        "step the solve found; another input elsewhere can come closer."
+    )
+    details = dict(error.details) | {
+        "input": var,
+        "output": output,
+        "target": _detail_number(target),
+        "neighbours": [
+            {
+                "input": _detail_number(end.value),
+                "output": _detail_number(float(end.output)),
+            }
+            for end in ends
+        ],
+    }
     return GraphSolverError(
         message, code=error.code, stage=error.stage, details=details
     )
@@ -1509,10 +1624,17 @@ class GraphBackend:
 
         return [self._resolve_input_node(tax_input, var, output_node)]
 
-    def _output_nodes(self, tax_input: TaxReturnInput, output: str) -> list[str]:
-        """Resolve an output for a derivative or solve, refusing an unknown EIC."""
+    def _output_nodes(
+        self, tax_input: TaxReturnInput, output: str, *, eic_may_stay_open: bool = False
+    ) -> list[str]:
+        """Resolve an output for a derivative or solve, refusing an unknown EIC.
+
+        ``eic_may_stay_open`` lets a solve through where ``_eic_left_open``
+        holds; the solve then checks its answer instead.
+        """
         nodes = self._resolve_output_nodes(tax_input, output)
-        _require_eic_determined_for(tax_input, nodes)
+        if not (eic_may_stay_open and _eic_left_open(tax_input, nodes)):
+            _require_eic_determined_for(tax_input, nodes, output)
         _require_declared_outputs(
             tax_input.state, tax_input.year.value, tax_input.filing_status.value, nodes
         )
@@ -1625,7 +1747,8 @@ class GraphBackend:
         allow_unvalidated: bool = False,
         rebuild: Callable[[float], TaxReturnInput] | None = None,
         original_ordinary: float | None = None,
-    ) -> float | None:
+        on_step: str = "raise",
+    ) -> float | SolveResult | None:
         """Solve for an input value whose output is within tolerance of the target.
 
         On a natural amount axis the search is exact: it probes outward from
@@ -1642,12 +1765,24 @@ class GraphBackend:
         ``iteration_limit``, or ``replay_mismatch``. Returns None only when
         the graph backend is unavailable.
 
+        ``on_step="closer"`` returns a ``SolveResult`` instead of a float, and
+        where ``bracket_exhausted`` would be raised returns the end of that
+        step whose output is closer to the target (the lower input on a tie),
+        replayed like an accepted input; see ``solve_for_income``.
+
         ``rebuild`` makes the public return for a candidate value (default: a
         validated copy of ``tax_input``); ``original_ordinary`` is the ordinary
         dividends before any lift to qualified dividends (default: the model's).
         """
         if not self.is_available():
             return None
+        if on_step not in ("raise", "closer"):
+            raise GraphInputError(
+                f"on_step must be 'raise' or 'closer', not {on_step!r}.",
+                code="invalid_config",
+                stage="prepare",
+                details={"input": "on_step"},
+            )
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
         if not math.isfinite(target):
             raise GraphInputError(
@@ -1660,12 +1795,31 @@ class GraphBackend:
         # question about the solve, as they always were.
         require_supported_inputs([tax_input])
 
-        output_nodes, scale, field = self._solve_output(tax_input, output)
+        output_nodes, scale, field = self._solve_output(
+            tax_input, output, eic_may_stay_open=True
+        )
+        eic_open = _eic_left_open(tax_input, output_nodes)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._solve_input_nodes(tax_input, var, output_nodes[0])
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
         if _float_solve_exception(tax_input, var):
+            if on_step != "raise" or eic_open:
+                raise GraphInputError(
+                    f"This solve of {output} along {var} uses the float solver "
+                    "(a line alias or graph node as the input, or a state outside "
+                    "graph scope), which "
+                    + (
+                        "has no step to report, so on_step must be 'raise'."
+                        if on_step != "raise"
+                        else "needs the federal earned income credit determined: "
+                        "pass eitc_eligible=False if the filer cannot claim it, "
+                        "or eitc_eligible=True with num_eitc_children."
+                    ),
+                    code="invalid_config",
+                    stage="prepare",
+                    details={"input": "on_step" if on_step != "raise" else var},
+                )
             return self._float_solve(
                 tax_input, output_nodes, float(target) / scale, var, input_nodes
             )
@@ -1680,7 +1834,7 @@ class GraphBackend:
             rebuild = _validated_copy(tax_input, var)
         if original_ordinary is None:
             original_ordinary = tax_input.ordinary_dividends
-        return self._exact_solve(
+        solution = self._exact_solve(
             tax_input,
             output_nodes,
             (float(target), scale, field),
@@ -1688,7 +1842,11 @@ class GraphBackend:
             rebuild,
             original_ordinary,
             input_nodes,
+            output=output,
+            on_step=on_step,
+            eic_open=eic_open,
         )
+        return solution if on_step == "closer" else solution.value
 
     def _solve_input_nodes(
         self, tax_input: TaxReturnInput, var: str, output_node: str
@@ -1723,7 +1881,7 @@ class GraphBackend:
         return input_nodes
 
     def _solve_output(
-        self, tax_input: TaxReturnInput, output: str
+        self, tax_input: TaxReturnInput, output: str, *, eic_may_stay_open: bool = False
     ) -> tuple[list[str], int, str | None]:
         """Resolve a solve output to nodes, the public field's scale, and the field.
 
@@ -1747,7 +1905,8 @@ class GraphBackend:
                     details={"output": output},
                 )
             nodes = [node for node, _ in terms]
-            _require_eic_determined_for(tax_input, nodes)
+            if not (eic_may_stay_open and _eic_left_open(tax_input, nodes)):
+                _require_eic_determined_for(tax_input, nodes, output)
             _require_declared_outputs(
                 tax_input.state,
                 tax_input.year.value,
@@ -1780,7 +1939,9 @@ class GraphBackend:
                 stage="prepare",
                 details={"output": output},
             )
-        nodes = self._output_nodes(tax_input, output)
+        nodes = self._output_nodes(
+            tax_input, output, eic_may_stay_open=eic_may_stay_open
+        )
         public = output in InterpretedTaxReturn.model_fields
         return nodes, 1, output if public else None
 
@@ -1793,13 +1954,22 @@ class GraphBackend:
         rebuild: Callable[[float], TaxReturnInput],
         original_ordinary: float,
         input_nodes: list[str],
-    ) -> float:
+        *,
+        output: str,
+        on_step: str = "raise",
+        eic_open: bool = False,
+    ) -> SolveResult:
         from .._exact_federal_qa import solve_row
         from ..solve_tolerance import SOLVE_TOLERANCE
 
         target, scale, field = question
         public_target = Fraction(repr(target))
         seed = float(getattr(tax_input, var))
+        if eic_open:
+            # An undetermined credit is 0 on these returns, which is exactly
+            # the graph's input for a filer who cannot claim it. The answer is
+            # replayed on the caller's own return and checked for every fact.
+            tax_input = _with_eic_facts(tax_input, False)
         domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
         row = functools.partial(
             solve_row,
@@ -1812,6 +1982,7 @@ class GraphBackend:
             seed=seed,
             domain=domain,
         )
+        step = None
         try:
             # The starting input first, exactly, before any proposal work: an
             # accepted start never runs the float solver.
@@ -1828,7 +1999,16 @@ class GraphBackend:
                 )
                 reply = row(phase="after_seed", proposal=proposal, proposal_note=note)
         except GraphSolverError as error:
-            raise _solver_error_for(error, var, seed, domain) from None
+            if error.code != "bracket_exhausted":
+                raise _solver_error_for(error, var, seed, domain, eic_open) from None
+            step = _step_ends(error, public_target, scale)
+            if eic_open:
+                for end in step:
+                    self._require_eic_irrelevant(
+                        rebuild(end.value), output_nodes, field, output, var
+                    )
+            if on_step == "raise":
+                raise _step_error(error, step, var, output, target) from None
         except GraphInputError as error:
             if error.code == "invariant_failed":
                 raise _held_fact_refusal(tax_input, var, error) from None
@@ -1841,22 +2021,76 @@ class GraphBackend:
                 stage=error.stage,
                 details={"input": var},
             ) from None
-        result = reply["result"]
-        solution = struct.unpack(">d", bytes.fromhex(result["bits"]))[0]
-        residual = scale * Fraction(
-            int(result["residual"]["n"]), int(result["residual"]["d"])
-        )
-        exact_output = public_target + residual
-        public = self._replayed_output(rebuild(solution), output_nodes, field)
-        if abs(residual) > SOLVE_TOLERANCE or public != float(exact_output):
-            raise GraphSolverError(
-                f"The public evaluation of the solved {var} does not reproduce the "
-                "exact solve's output.",
-                code="replay_mismatch",
-                stage="replay",
-                details={"input": var},
+        if step is None:
+            result = reply["result"]
+            solution = struct.unpack(">d", bytes.fromhex(result["bits"]))[0]
+            residual = scale * Fraction(
+                int(result["residual"]["n"]), int(result["residual"]["d"])
             )
-        return solution
+            if abs(residual) > SOLVE_TOLERANCE:
+                raise self._replay_mismatch(var)
+        else:
+            chosen = _closer_end(*step)
+            solution, residual = chosen.value, chosen.residual
+        exact_output = public_target + residual
+        replay_input = rebuild(solution)
+        public = self._replayed_output(replay_input, output_nodes, field)
+        if public != float(exact_output):
+            raise self._replay_mismatch(var)
+        if eic_open and step is None:
+            self._require_eic_irrelevant(replay_input, output_nodes, field, output, var)
+        return SolveResult(
+            value=solution,
+            output_value=public,
+            target=target,
+            residual=float(residual),
+            hit=step is None,
+            step=None
+            if step is None
+            else tuple((end.value, float(end.output)) for end in step),
+        )
+
+    @staticmethod
+    def _replay_mismatch(var: str) -> GraphSolverError:
+        return GraphSolverError(
+            f"The public evaluation of the solved {var} does not reproduce the "
+            "exact solve's output.",
+            code="replay_mismatch",
+            stage="replay",
+            details={"input": var},
+        )
+
+    def _require_eic_irrelevant(
+        self,
+        candidate: TaxReturnInput,
+        output_nodes: list[str],
+        field: str | None,
+        output: str,
+        var: str,
+    ) -> None:
+        """Refuse an answer whose output would change with the EIC facts.
+
+        The solve counts an undetermined federal earned income credit as 0 on
+        an Ohio or Virginia return, as evaluation does. An input it returns
+        or reports must give the same output whatever the facts are: not
+        eligible, or eligible with 0 to 3 qualifying children (the credit
+        counts at most 3).
+        """
+        observed = self._replayed_output(candidate, output_nodes, field)
+        for children in range(4):
+            determined = _with_eic_facts(candidate, True, children)
+            if self._replayed_output(determined, output_nodes, field) != observed:
+                raise UnsupportedInputError(
+                    f"At {var} {_amount(getattr(candidate, var))}, where the solve "
+                    f"ended, {output} depends on the federal earned income "
+                    "credit, which is not determined: pass eitc_eligible=False "
+                    "if the filer cannot claim it, or eitc_eligible=True with "
+                    "num_eitc_children. A solve never counts an undetermined "
+                    "credit as 0 in its answer.",
+                    code="required_fact",
+                    identifier="eitc_eligible",
+                    details={"input": var},
+                )
 
     def _replayed_output(
         self, replay_input: TaxReturnInput, output_nodes: list[str], field: str | None

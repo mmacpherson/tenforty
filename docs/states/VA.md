@@ -93,10 +93,12 @@ Each appears in `result.assumptions` only where it can change the result.
   to pass the 1939 fact, compute the couple as Married/Joint, or prepare the
   separate return elsewhere.
 - A 1939 birth-date fact without the matching 65-or-older flag is refused.
-- Derivatives and solves of Virginia tax refuse without `eitc_eligible` (and,
-  when True, `num_eitc_children`): an evaluation counts an undetermined
-  federal earned income credit as 0 and reports it, but a derivative or solve
-  never does (review decision, 2026-12-16). On joint returns they also refuse
+- Derivatives of Virginia tax refuse without `eitc_eligible` (and, when True,
+  `num_eitc_children`): an evaluation counts an undetermined federal earned
+  income credit as 0 and reports it, but a derivative never does (review
+  decision, 2026-12-16). A solve counts it as 0 and refuses only where the
+  output at the input it returns or reports depends on the facts (proposed
+  2026-12-20; see [the exact solver doc](../exact-solver-runtime.md#the-earned-income-credit-on-ohio-and-virginia-solves)). On joint returns they also refuse
   household income axes, since the fixed spouse AGI does not say whose new
   income it is.
 
@@ -151,8 +153,10 @@ Each appears in `result.assumptions` only where it can change the result.
    deduction and 65-or-over exemption to claim a line 23 credit instead; that
    alternative is not computed but reported as
    `va.credit.age_benefits_claimed` where it might pay.
-9. **Derivatives and solves need the federal earned income credit facts**
-   (review decision, 2026-12-16), as everywhere in tenforty.
+9. **Derivatives need the federal earned income credit facts**
+   (review decision, 2026-12-16), as everywhere in tenforty. Solves need
+   them only where the answer depends on them (proposed 2026-12-20, pending
+   the maintainer's ruling).
 10. **Rate schedule, not the tax table** (review decision, 2026-12-16;
    instructions p. 13 allows either).
 

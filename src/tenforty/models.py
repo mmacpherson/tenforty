@@ -588,8 +588,8 @@ class TaxReturnInput(BaseModel):
             "(or True without num_eitc_children), federal_earned_income_credit "
             "is None: not determined. Missouri graph returns, whose line 9 "
             "subtracts the credit, need the facts and raise "
-            "UnsupportedInputError without them, as do derivatives and solves "
-            "whose output reads the credit. Married filing separately is "
+            "UnsupportedInputError without them, as do derivatives whose output "
+            "reads the credit and solves whose answer depends on it. Married filing separately is "
             "always 0 on the graph: the separated-spouse exception (Rule 3) is "
             "not modeled. Graph backend only."
         ),
@@ -1238,6 +1238,31 @@ class Assumption(BaseModel):
     def from_json(cls, encoded: str) -> "Assumption":
         """Decode a record written by ``to_json``."""
         return cls.model_validate_json(encoded)
+
+
+class SolveResult(BaseModel):
+    """What ``solve_for_income(..., on_step="closer")`` found, with its miss.
+
+    ``value`` is the input; ``output_value`` is the output public evaluation
+    reports at it, and ``residual`` is that output minus ``target`` (the
+    nearest float to the exact difference). ``hit`` is True when the exact
+    output is within ``tenforty.SOLVE_TOLERANCE`` of the target; ``step`` is
+    then None. When the output steps over the target between two adjacent
+    input values, ``hit`` is False, ``value`` is the one of the two whose
+    output is closer to the target (the lower input on a tie), and ``step``
+    holds both as ``((input, output), (input, output))``, lower input first.
+    The two are the ends of the step the solve found; another input elsewhere
+    can come closer.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    value: FiniteFloat
+    output_value: FiniteFloat
+    target: FiniteFloat
+    residual: FiniteFloat
+    hit: bool
+    step: tuple[tuple[FiniteFloat, FiniteFloat], tuple[FiniteFloat, FiniteFloat]] | None
 
 
 class InterpretedTaxReturn(BaseModel):
