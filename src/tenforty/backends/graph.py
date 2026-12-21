@@ -1097,6 +1097,19 @@ def _detail_number(value: float) -> float | str:
     return value if abs(value) <= (1 << 53) - 1 else repr(value)
 
 
+def _exact_amount(value: Fraction) -> str:
+    """Write an exact amount in dollars and cents, or "about" when it has more.
+
+    Formatted from the rational itself, so amounts that differ print
+    differently even where their nearest floats coincide.
+    """
+    sign = "-" if value < 0 else ""
+    cents = abs(value) * 100
+    whole_cents = round(cents)
+    text = f"{sign}{whole_cents // 100:,}.{whole_cents % 100:02d}"
+    return text if whole_cents == cents else f"about {text}"
+
+
 def _amount(value: float) -> str:
     """Write a float as dollars and cents when it has no finer digits, else in full."""
     if round(value, 2) == value:
@@ -1205,12 +1218,13 @@ def _step_error(
     closer = _closer_end(lower, upper)
     under = "under" if closer.residual < 0 else "over"
     message = (
-        f"{output} steps from {_amount(float(lower.output))} to "
-        f"{_amount(float(upper.output))} at {var} {_amount(edge.value)} ("
-        + "; ".join(f"{label}: {_amount(float(end.output))}" for label, end in sides)
-        + f'), skipping the target {_amount(target)}. Pass on_step="closer" to '
+        f"{output} steps from {_exact_amount(lower.output)} to "
+        f"{_exact_amount(upper.output)} at {var} {_amount(edge.value)} ("
+        + "; ".join(f"{label}: {_exact_amount(end.output)}" for label, end in sides)
+        + f"), skipping the target {_exact_amount(Fraction(repr(target)))}. "
+        'Pass on_step="closer" to '
         f"get the closer side (here {_place(closer, ends)}, "
-        f"{_amount(float(abs(closer.residual)))} {under} the target). This is "
+        f"{_exact_amount(abs(closer.residual))} {under} the target). This is "
         f"local evidence: another {var} elsewhere may come closer."
     )
     details = dict(error.details) | {

@@ -383,6 +383,16 @@ two adjacent floats, one on each side, and by default raises
 | `hit` | True when the exact output is within `SOLVE_TOLERANCE` of the target |
 | `step` | None on a hit; otherwise both ends, `((input, output), (input, output))`, lower input first |
 
+The output figures (`output_value`, `target` and the outputs in `step`) are
+floats: nearest to the exact values, and at very large magnitudes two
+different exact outputs and the target can share one float (about 9e17 of
+total tax, where a few dollars are below the float spacing). `residual` is
+the nearest float to the exact difference, so it stays true there, and
+`hit` is decided exactly. The exact outputs of a step are in the
+`bracket_exhausted` error's `details["endpoints"]` (with
+`on_step="raise"`); `details["neighbours"]` holds the same float views as
+`step`.
+
 The rules:
 
 - Only `bracket_exhausted` changes. A hit is returned with `hit=True` and

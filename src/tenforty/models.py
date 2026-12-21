@@ -1252,7 +1252,8 @@ class SolveResult(BaseModel):
     output is closer to the target (the lower input on a tie), and ``step``
     holds both as ``((input, output), (input, output))``, lower input first.
     The two are the ends of the step the solve found; another input elsewhere
-    can come closer.
+    can come closer. The outputs are floats and can coincide at very large
+    magnitudes; ``residual`` and ``hit`` come from the exact difference.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True)

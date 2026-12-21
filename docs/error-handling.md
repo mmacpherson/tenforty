@@ -268,7 +268,10 @@ at stage `"solve"`:
   neither is within `tenforty.SOLVE_TOLERANCE` of it. The two are adjacent
   floats; the message names the step by the one with the shorter decimal
   (the round figure) and the other as just below or just above it, with the
-  output at each, and says how to get the closer one:
+  output at each, and says how to get the closer one. The outputs, the
+  target and the miss are written from their exact values, to the cent (or
+  with "about" where an exact value has finer digits), so they stay distinct
+  where their nearest floats coincide:
 
   ```
   total_tax steps from 14,995.00 to 15,006.00 at w2_income 107,050.00 (just

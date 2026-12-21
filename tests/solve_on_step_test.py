@@ -287,3 +287,36 @@ def test_the_eic_refusal_names_the_missing_children_count():
             on_step="closer",
         )
     assert refused.value.identifier == "num_eitc_children"
+
+
+def test_the_step_message_prints_exact_amounts_where_floats_coincide():
+    """At about 9e17 the two ends and the target share one float; the text does not.
+
+    The exact ends are the target less 2 and plus 4 (details["endpoints"]),
+    so the message must print three different figures and a 2.00 miss.
+    """
+    from fractions import Fraction
+
+    from tenforty import state_facts
+
+    kw = WIDE_OH | {
+        "state_facts": state_facts.OH(other_business_income=0),
+        "eitc_eligible": False,
+    }
+    target = evaluate_return(**kw, backend="graph").total_tax
+    with pytest.raises(GraphSolverError) as raised:
+        solve_for_income(target, **kw, for_input="rental_income")
+
+    error = raised.value
+    exact_target = Fraction(repr(target))
+    residuals = sorted(
+        Fraction(int(end["residual"]["n"]), int(end["residual"]["d"]))
+        for end in error.details["endpoints"]
+    )
+    assert residuals == [-2, 4]
+    low, at, high = (f"{int(exact_target) + shift:,}.00" for shift in (-2, 0, 4))
+    assert len({low, at, high}) == 3
+    message = str(error)
+    assert f"steps from {low} to {high}" in message
+    assert f"skipping the target {at}." in message
+    assert "2.00 under the target" in message
