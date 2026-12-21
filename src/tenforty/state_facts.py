@@ -1111,14 +1111,65 @@ _NJ_FEDERAL_GAINS_TEXT = (
 )
 
 
+NJ_OTS_RETIREMENT_EXCLUSION_ID = "nj.nj_1040.line_28b.not_computed"
+_NJ_OTS_RETIREMENT_EXCLUSION_TEXT = (
+    "OTS does not compute NJ-1040 lines 28a and 28b: it reads both as prepared "
+    "amounts, and tenforty passes it none. A filer (or, on a joint return, a "
+    "spouse) who was 62 or older on December 31, with line 27 total income of "
+    "$150,000 or less and lines 15, 18, 21 and 22 (wages, business, "
+    "partnership and S corporation income) of $3,000 or less, excludes up to "
+    "$100,000 joint, $75,000 single, head of household or widow(er), $50,000 "
+    "separate, less above $100,000 of line 27 (NJ-1040 instructions, Lines 28a "
+    "and 28b, Worksheet D). The inputs here meet the income tests, so if anyone "
+    "on the return is 62 or older, New Jersey tax is overstated. "
+    "backend='graph' computes lines 28a to 28c for 2024 and 2025."
+)
+_NJ_FILING_THRESHOLD: dict[str, float] = {
+    "Single": 10_000.0,
+    "Married/Sep": 10_000.0,
+    "Married/Joint": 20_000.0,
+    "Head_of_House": 20_000.0,
+    "Widow(er)": 20_000.0,
+}
+
+
+def _nj_ots_retirement_exclusion_applies(
+    row: FactRow, inputs: Mapping[str, object]
+) -> bool:
+    """Whether an OTS NJ return meets Worksheet D's income tests.
+
+    The lines are the ones the OTS map fills: line 15 wages, 16a interest, 17
+    dividends, 18 business, 19 gains and 23 rents, each with a loss entered as
+    nothing. Age is not tested: the flags say 65, and 62 is enough.
+    """
+
+    def amount(name: str) -> float:
+        return float(inputs.get(name) or 0)
+
+    earned = amount("w2_income") + max(amount("self_employment_income"), 0.0)
+    total = (
+        earned
+        + amount("taxable_interest")
+        + amount("ordinary_dividends")
+        + max(
+            amount("short_term_capital_gains") + amount("long_term_capital_gains"),
+            0.0,
+        )
+        + max(amount("rental_income"), 0.0)
+    )
+    threshold = _NJ_FILING_THRESHOLD.get(row.status, 10_000.0)
+    return earned <= 3_000 and threshold < total <= 150_000
+
+
 def nj_line_assumptions(
     row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
-    """Return the NJ readings of federal wages and gains.
+    """Return the NJ readings of federal wages and gains, and OTS's line 28b.
 
     Both apply on OTS and the graph alike: both enter w2_income on NJ-1040
     line 15 and the federal gains on line 19. The graph reports the wage
-    reading only while state_facts.NJ.state_wages is absent.
+    reading only while state_facts.NJ.state_wages is absent. OTS also reports
+    that it leaves out the retirement exclusions where the income tests hold.
     """
     if not (row.state == "NJ" and row.engine):
         return ()
@@ -1143,6 +1194,16 @@ def nj_line_assumptions(
                 input_path=None,
                 value="federal_figures",
                 text=_NJ_FEDERAL_GAINS_TEXT,
+            )
+        )
+    if row.engine == "ots" and _nj_ots_retirement_exclusion_applies(row, inputs):
+        records.append(
+            Assumption(
+                id=NJ_OTS_RETIREMENT_EXCLUSION_ID,
+                state="NJ",
+                input_path=None,
+                value="not_computed",
+                text=_NJ_OTS_RETIREMENT_EXCLUSION_TEXT,
             )
         )
     return tuple(records)

@@ -163,6 +163,12 @@ scope, but no `backend`.
   for example with the two adjacent inputs that straddle a target between two
   Tax Table rows.
   `on_step="closer"` returns the closer of the two with its miss instead ([details](exact-solver-runtime.md#when-the-output-steps-over-the-target)).
+- A derivative or solve can need a state fact that `evaluate_return` only
+  reports as an assumption: one that moves the requested output but not the
+  tax, such as New Jersey's 62-or-older facts for every New Jersey output but
+  tax ([New Jersey](states/NJ.md)). A solve checks it at every input it
+  returns or reports, and raises `UnsupportedInputError` with code
+  `required_fact`.
   [Exact evaluation and the exact solver](exact-solver-runtime.md)
   has the details.
 

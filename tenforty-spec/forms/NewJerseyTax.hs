@@ -19,6 +19,18 @@
 -- * Lines 6-13 (pp. 6-7): $1,000 each for the filer and, on a joint return,
 --   the spouse; $1,000 each for the filer and, on a joint return only, the
 --   spouse 65 or older; $1,500 for each federal dependent (lines 10 and 11).
+-- * Lines 28a-28c (pp. 20-21, Worksheet D p. 22; the same text in 2024 and
+--   2025): a filer 62 or older on December 31 (the age-65 flag, else
+--   state_facts.NJ.filer_62_or_older / spouse_62_or_older) with line 27 at most
+--   $150,000 excludes pensions (line 28a, the lesser of line A and the chart's
+--   line B) and, when lines 15, 18, 21 and 22 total $3,000 or less, the unused
+--   rest of the maximum exclusion (line 28b, Worksheet D lines 1-9). On a joint
+--   return with one spouse 62 or older only that spouse's income can be
+--   excluded (state_facts.NJ.eligible_spouse_income), and a raw line 20a is
+--   refused there (line A is that spouse's pension, which no input carries).
+--   Line 27 above $100,000.00 is in the second band, above $125,000.00 the
+--   third. The Special Exclusion and the blind/disabled route to line 28a
+--   are not modeled.
 -- * Line 29 (p. 20) and N.J.S.A. 54A:2-4: no tax at gross income of $10,000
 --   or less (Single, MFS) or $20,000 or less (MFJ, HoH, QW).
 -- * Line 43 (p. 31): below $100,000 of line 42 taxable income, the Tax Table
@@ -84,6 +96,34 @@ propertyTaxDeductionDescription :: Text
 propertyTaxDeductionDescription =
   "Prepared NJ-1040 line 41: the property tax deduction from Worksheet H, when it gives the greater benefit than the $50 property tax credit (instructions, lines 40a-41). Zero when the credit is taken or nothing is claimed. At most $15,000; at most $7,500 for spouses filing separate returns who maintained the same main home (Worksheet H line 2), a limit this graph does not check. Amounts above $15,000 are refused."
 
+filer62Description :: Text
+filer62Description =
+  "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the answer can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, the filer is taken as under 62, which leaves tax unchanged; where lines 28a to 28c would differ, the result reports nj.nj_1040.line_29.retirement_facts_assumed, and a derivative or solve of a New Jersey figure other than tax requires the fact."
+
+spouse62Description :: Text
+spouse62Description =
+  "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required when spouse_65_or_older is not set and the answer can change tax, on the same test as filer_62_or_older. Absent where not required, the spouse is taken as under 62, reported and required for planning as for filer_62_or_older."
+
+eligibleSpouseIncomeDescription :: Text
+eligibleSpouseIncomeDescription =
+  "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27, nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so line 28b cannot exceed it. How income from jointly held property splits between spouses is not stated in the booklet. Required on such a return when the cap can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, it is taken as 0, reported and required for planning as for filer_62_or_older. Not read otherwise."
+
+filer62NeededDescription :: Text
+filer62NeededDescription =
+  "The filer is not flagged 65 or older, and whether the filer is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0)."
+
+spouse62NeededDescription :: Text
+spouse62NeededDescription =
+  "On a joint return the spouse is not flagged 65 or older, and whether the spouse is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0)."
+
+eligibleSpouseIncomeNeededDescription :: Text
+eligibleSpouseIncomeNeededDescription =
+  "On a joint return exactly one spouse is 62 or older, and only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b); the cap can change New Jersey tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0)."
+
+planningFactsDescription :: Text
+planningFactsDescription =
+  "A derivative or solve of a New Jersey figure other than tax (line 29 gross income, taxable income, the bracket) reads lines 28a to 28c, and whether a filer or spouse is 62 or older, or the eligible spouse's income on a joint return, changes them here, though not the tax (NJ-1040 lines 28a and 28b, Worksheet D)."
+
 data NewJerseyYear = NewJerseyYear
   { njYear :: Int,
     njSingleTable :: Table,
@@ -134,7 +174,6 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   _ <- interior "Schedule1IncomePositiveCents" "schedule_1_income_positive_cents" (roundE (federalOtherPositive .*. rate 100))
   _ <- interior "L26TaxableOtherCents" "taxable_other_income_cents" (roundE (taxableOther .*. rate 100))
   otherIncome <- interior "L26Total" "other_income_total" (preparedOther .+. minE taxableOther federalOtherPositive)
-  exclusions <- rawFact DollarsUnit "L28c" "retirement_exclusions" "Prepared NJ-1040 line 28c pension and other retirement income exclusions"
 
   -- "If the amount on line 4 is a loss, make no entry" (lines 18, 19, 23).
   l18 <- interior "L18" "business_profits" (max0 business)
@@ -143,16 +182,77 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   l27 <-
     interior "L27" "total_income" $
       sumOf [wages, interest, dividends, l18, l19, pensions, partnership, sCorporation, l23, gambling, alimony, otherIncome]
-  l29 <-
-    keyOutput "L29" "nj_gross_income" "New Jersey gross income" $
-      l27 `subtractNotBelowZero` exclusions
 
   filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Filer 65 or older on December 31 (line 7)"
   spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" [MarriedJoint, MarriedSeparate] [Python, Raw] "Spouse 65 or older on December 31 (line 7, joint returns only)"
+
+  -- Lines 28a-28c (pp. 20-21; Worksheet D, p. 22). The age test is 62 or
+  -- older on the last day of the tax year; the federal age-65 flag settles
+  -- it, else the 62 facts do.
+  filer62 <- stateFact BoolUnit "Filer62" "filer_62_or_older" filer62Description [(status, ZeroIfAbsent) | status <- allFilingStatuses] False (njSource year)
+  filer62Given <- rawFactWithPolicies BoolUnit "Filer62Given" "filer_62_or_older_given" [(status, ZeroIfAbsent) | status <- allFilingStatuses] "Set when state_facts.NJ.filer_62_or_older is supplied"
+  declare (FactPresence "filer_62_or_older" "Filer62Given")
+  spouse62 <- stateFact BoolUnit "Spouse62" "spouse_62_or_older" spouse62Description [(MarriedJoint, ZeroIfAbsent)] False (njSource year)
+  spouse62Given <- rawFactWithPolicies BoolUnit "Spouse62Given" "spouse_62_or_older_given" [(MarriedJoint, ZeroIfAbsent)] "Set when state_facts.NJ.spouse_62_or_older is supplied"
+  declare (FactPresence "spouse_62_or_older" "Spouse62Given")
+  eligibleSpouseIncome <- stateFact DollarsUnit "EligibleSpouseIncome" "eligible_spouse_income" eligibleSpouseIncomeDescription [(MarriedJoint, ZeroIfAbsent)] False (njSource year)
+  declare (NonnegativePublicAmount "eligible_spouse_income")
+  let flag condition = ifTrue condition (dollars 1) (dollars 0)
+      onJointReturn value = byStatusE (byStatus (dollars 0) value (dollars 0) (dollars 0) (dollars 0))
+      filingThreshold = byStatusE (fmap lit (byStatus 10000 20000 10000 20000 20000))
+      -- A percentage of an amount, entered to the cent, half a cent up.
+      percentOf pct amount = dollars 1 .*. (roundE (roundE (amount .*. rate 100) .*. rate pct) ./. dollars 100)
+      -- The chart, by filing status and line 27: the joint, single and
+      -- separate amounts up to $100,000, then two percentages of the base.
+      chart base =
+        ifGte (dollars 100000) l27 (byStatusE (byStatus (dollars 75000) (dollars 100000) (dollars 50000) (dollars 75000) (dollars 75000))) $
+          ifGte (dollars 125000) l27 (byStatusE (byStatus (percentOf (3 / 8) base) (percentOf (1 / 2) base) (percentOf (1 / 4) base) (percentOf (3 / 8) base) (percentOf (3 / 8) base))) $
+            ifGte (dollars 150000) l27 (byStatusE (byStatus (percentOf (3 / 16) base) (percentOf (1 / 4) base) (percentOf (1 / 8) base) (percentOf (3 / 16) base) (percentOf (3 / 16) base))) (dollars 0)
+  eligibleSpouseIncomeGiven <- rawFactWithPolicies BoolUnit "EligibleSpouseIncomeGiven" "eligible_spouse_income_given" [(MarriedJoint, ZeroIfAbsent)] "Set when state_facts.NJ.eligible_spouse_income is supplied"
+  declare (FactPresence "eligible_spouse_income" "EligibleSpouseIncomeGiven")
+  -- Eligibility as supplied (an absent 62 fact counts as under 62), and as it
+  -- could be (an absent 62 fact counts as 62 or older).
+  filerEligible <- interior "Filer62Eligible" "filer_62_or_older_eligible" (ifTrue filer65 (dollars 1) (flag filer62))
+  spouseEligible <- interior "Spouse62Eligible" "spouse_62_or_older_eligible" (onJointReturn (ifTrue spouse65 (dollars 1) (flag spouse62)))
+  filerPossiblyEligible <- interior "Filer62Possible" "filer_62_or_older_possible" (ifTrue filer65 (dollars 1) (ifTrue filer62Given (flag filer62) (dollars 1)))
+  spousePossiblyEligible <- interior "Spouse62Possible" "spouse_62_or_older_possible" (onJointReturn (ifTrue spouse65 (dollars 1) (ifTrue spouse62Given (flag spouse62) (dollars 1))))
+  anyEligible <- interior "RetirementExclusionEligible" "retirement_exclusion_eligible" (greaterOf filerEligible spouseEligible)
+  oneSpouseEligible <- interior "OneSpouseEligible" "one_spouse_eligible" (onJointReturn (anyEligible .-. minE filerEligible spouseEligible))
+  -- Worksheet D line 8: lines 15, 18, 21 and 22.
+  earnedIncome <- interior "WorksheetDL8" "worksheet_d_earned_income" (sumOf [wages, l18, partnership, sCorporation])
+  -- Line 28a is the lesser of line A and line B (the chart, whose phase-out
+  -- bands are percentages of line 20a). On a joint return with one spouse
+  -- eligible, line A is that spouse's pension, which no input carries, so a
+  -- raw line 20a there is refused below. Worksheet D: line 1 the maximum
+  -- exclusion (percentages of line 27), line 3 the unused part after line
+  -- 28a; no entry when line 27 is over $150,000 or line 8 over $3,000. With
+  -- one spouse eligible, only that spouse's income can be excluded: capped at
+  -- eligible_spouse_income, or, for the upper bound, uncapped while absent.
+  let pensionExclusion anyE = ifPos anyE (max0 (minE pensions (chart pensions))) (dollars 0)
+      otherExclusion anyE oneE capped pensionPart =
+        ifPos anyE (ifGte (dollars 3000) earnedIncome (ifPos oneE (capped (chart l27 `subtractNotBelowZero` pensionPart)) (chart l27 `subtractNotBelowZero` pensionPart)) (dollars 0)) (dollars 0)
+      capByIncome pensionPart amount = minE amount (eligibleSpouseIncome `subtractNotBelowZero` pensionPart)
+  l28a <- interior "L28a" "pension_exclusion" (pensionExclusion anyEligible)
+  _ <- interior "WorksheetDL1" "worksheet_d_maximum_exclusion" (chart l27)
+  l28b <- interior "L28b" "other_retirement_income_exclusion" (otherExclusion anyEligible oneSpouseEligible (capByIncome l28a) l28a)
+  l28c <- interior "L28c" "retirement_exclusions" (l28a .+. l28b)
+  -- The largest line 28c the missing facts could give: absent 62 facts as
+  -- 62 or older, an absent eligible_spouse_income as no cap.
+  anyPossiblyEligible <- interior "RetirementExclusionPossible" "retirement_exclusion_possible" (greaterOf filerPossiblyEligible spousePossiblyEligible)
+  let onePossiblyEligible = onJointReturn (anyPossiblyEligible .-. minE filerPossiblyEligible spousePossiblyEligible)
+      possiblePension = pensionExclusion anyPossiblyEligible
+      possibleCap amount = ifTrue eligibleSpouseIncomeGiven (capByIncome possiblePension amount) amount
+  possibleExclusions <-
+    interior "L28cPossible" "retirement_exclusions_possible" $
+      possiblePension .+. otherExclusion anyPossiblyEligible onePossiblyEligible possibleCap possiblePension
+  _ <- interior "JointPensionOwnerUnknown" "joint_pension_owner_unknown" (ifPos oneSpouseEligible (ifPos pensions (dollars 1) (dollars 0)) (dollars 0))
+  requireThat (Require "nj_joint_pension_owner" [MarriedJoint] [] [] [LessEqual (IntegerLine "JointPensionOwnerUnknown") (IntegerLiteral 0)] "Raw NJ-1040 line 20a on a joint return with exactly one spouse 62 or older is refused: line 28a's line A is that spouse's pension alone, and no input says which spouse's pension line 20a is.")
+  l29 <-
+    keyOutput "L29" "nj_gross_income" "New Jersey gross income" $
+      l27 `subtractNotBelowZero` l28c
   dependents <- factFor CountUnit "Dependents" "dependents" "dependent-count" allFilingStatuses [Python, Raw] "Federal dependents (lines 10 and 11)"
   explicitTotal <- factFor DollarsUnit "L30" "personal_exemptions" "dependent-exemption-amount" allFilingStatuses [Python, Raw] "Total exemption dollars (line 13), at least the lines 6, 7, 10 and 11 the inputs establish"
-  let onJointReturn value = byStatusE (byStatus (dollars 0) value (dollars 0) (dollars 0) (dollars 0))
-      perPerson amount flag = ifTrue flag (lit amount) (dollars 0)
+  let perPerson amount present = ifTrue present (lit amount) (dollars 0)
   mandatory <-
     interior "MandatoryExemptions" "regular_exemptions" $
       byStatusE (fmap lit (byStatus (njRegularExemption year) (2 * njRegularExemption year) (njRegularExemption year) (njRegularExemption year) (njRegularExemption year)))
@@ -179,11 +279,46 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
       l39 `subtractNotBelowZero` l41
 
   let scheduleFor single joint = byStatusE (byStatus single joint single joint joint)
-      taxOn rateTable = stateTaxTable [GridRows 100000 50 25] (tableId rateTable) (exactScheduleTax rateTable l42) l42
-      filingThreshold = byStatusE (fmap lit (byStatus 10000 20000 10000 20000 20000))
+      taxOnLine42 line42 rateTable = stateTaxTable [GridRows 100000 50 25] (tableId rateTable) (exactScheduleTax rateTable line42) line42
+      -- Line 43 from a line 29: lines 39 and 42 below it, the filing
+      -- threshold on it.
+      taxOnGross gross line42 = ifPos (gross .-. filingThreshold) (scheduleFor (taxOnLine42 line42 (njSingleTable year)) (taxOnLine42 line42 (njJointTable year))) (dollars 0)
   l43 <-
     keyOutput "L43" "nj_tax" "Tax on line 42 (Tax Table below $100,000, else Tax Rate Schedules)" $
-      ifPos (l29 .-. filingThreshold) (scheduleFor (taxOn (njSingleTable year)) (taxOn (njJointTable year))) (dollars 0)
+      taxOnGross l29 l42
+
+  -- The 62 facts and eligible_spouse_income are required exactly where they
+  -- can change line 43: the tax with the largest exclusion the missing facts
+  -- could give is below the tax as supplied (absent 62 facts as under 62, an
+  -- absent eligible_spouse_income as 0).
+  possibleGross <- interior "L29Possible" "nj_gross_income_possible" (l27 `subtractNotBelowZero` possibleExclusions)
+  possibleTax <-
+    interior "L43Possible" "nj_tax_possible" $
+      taxOnGross possibleGross ((possibleGross `subtractNotBelowZero` l38) `subtractNotBelowZero` l41)
+  retirementFactsMatter <- interior "RetirementFactsMatter" "retirement_facts_matter" (ifPos (l43 .-. possibleTax) (dollars 1) (dollars 0))
+  _ <- interior "Filer62Needed" "filer_62_or_older_needed" (ifTrue filer65 (dollars 0) retirementFactsMatter)
+  _ <- interior "Spouse62Needed" "spouse_62_or_older_needed" (onJointReturn (ifTrue spouse65 (dollars 0) retirementFactsMatter))
+  _ <- interior "EligibleSpouseIncomeNeeded" "eligible_spouse_income_needed" (minE oneSpouseEligible retirementFactsMatter)
+  declare (RequiredWhenLine "filer_62_or_older" "nj.retirement_exclusion.filer_age_62" allFilingStatuses "Filer62Needed" filer62NeededDescription)
+  declare (RequiredWhenLine "spouse_62_or_older" "nj.retirement_exclusion.spouse_age_62" [MarriedJoint] "Spouse62Needed" spouse62NeededDescription)
+  declare (RequiredWhenLine "eligible_spouse_income" "nj.retirement_exclusion.eligible_spouse_income" [MarriedJoint] "EligibleSpouseIncomeNeeded" eligibleSpouseIncomeNeededDescription)
+  -- Where the missing facts cannot change tax they are not required, but
+  -- lines 28a-29 and those after them still take absent 62 facts as under
+  -- 62 and an absent eligible_spouse_income as 0. Reported, and required
+  -- for derivatives and solves of any output but tax.
+  retirementFactsAssumed <- interior "RetirementFactsAssumed" "retirement_facts_assumed" (ifPos (possibleExclusions .-. l28c) (dollars 1) (dollars 0))
+  _ <- interior "Filer62NeededForIncome" "filer_62_or_older_needed_for_income" (ifTrue filer65 (dollars 0) retirementFactsAssumed)
+  _ <- interior "Spouse62NeededForIncome" "spouse_62_or_older_needed_for_income" (onJointReturn (ifTrue spouse65 (dollars 0) retirementFactsAssumed))
+  _ <- interior "EligibleSpouseIncomeNeededForIncome" "eligible_spouse_income_needed_for_income" (minE oneSpouseEligible retirementFactsAssumed)
+  let taxOnlyOutputs = ["L43", "L54", "L66", "L67", "L68"]
+  declare (PlanningRequiredWhenLine "filer_62_or_older" "nj.retirement_exclusion.filer_age_62.planning" allFilingStatuses "Filer62NeededForIncome" taxOnlyOutputs planningFactsDescription)
+  declare (PlanningRequiredWhenLine "spouse_62_or_older" "nj.retirement_exclusion.spouse_age_62.planning" [MarriedJoint] "Spouse62NeededForIncome" taxOnlyOutputs planningFactsDescription)
+  declare (PlanningRequiredWhenLine "eligible_spouse_income" "nj.retirement_exclusion.eligible_spouse_income.planning" [MarriedJoint] "EligibleSpouseIncomeNeededForIncome" taxOnlyOutputs planningFactsDescription)
+  reportedWhenLine "nj.nj_1040.line_29.retirement_facts_assumed" "state_facts.NJ.filer_62_or_older" "RetirementFactsAssumed" False "The retirement exclusions (NJ-1040 lines 28a to 28c) took the filer, and on a joint return the spouse, as under 62 where state_facts.NJ.filer_62_or_older or spouse_62_or_older was not given (and, with one spouse 62 or older, took state_facts.NJ.eligible_spouse_income as 0 where it was not given). New Jersey tax is the same either way here, so those facts were not required. But New Jersey gross income (line 29, state_adjusted_gross_income), taxable income (lines 39 and 42) and the bracket can be overstated by up to the exclusion they could give, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate. Give those facts to settle it."
+  _ <- interior "Filer62Conflict" "filer_62_or_older_conflict" (ifTrue filer65 (ifTrue filer62Given (ifTrue filer62 (dollars 0) (dollars 1)) (dollars 0)) (dollars 0))
+  _ <- interior "Spouse62Conflict" "spouse_62_or_older_conflict" (ifTrue spouse65 (ifTrue spouse62Given (ifTrue spouse62 (dollars 0) (dollars 1)) (dollars 0)) (dollars 0))
+  requireThat (Require "nj_filer_62_consistent" allFilingStatuses [] [] [LessEqual (IntegerLine "Filer62Conflict") (IntegerLiteral 0)] "state_facts.NJ.filer_62_or_older cannot be False when filer_65_or_older is set.")
+  requireThat (Require "nj_spouse_62_consistent" [MarriedJoint] [] [] [LessEqual (IntegerLine "Spouse62Conflict") (IntegerLiteral 0)] "state_facts.NJ.spouse_62_or_older cannot be False when spouse_65_or_older is set.")
 
   l44 <- rawFact DollarsUnit "L44" "other_jurisdiction_credit" "Prepared NJ-1040 line 44 credit for taxes paid to other jurisdictions"
   l45 <- interior "L45" "balance_of_tax" (l43 `subtractNotBelowZero` l44)
@@ -218,6 +353,13 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   declare (NonnegativePublicAmount "property_tax_deduction")
   declare (RequiredWhen "medical_expense_deduction" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: pass state_facts.NJ(medical_expense_deduction=...) with NJ-1040 line 31 (Worksheet F: medical expenses over 2% of NJ gross income) and state_facts.NJ(property_tax_deduction=...) with line 41 (Worksheet H), each 0 if not claimed. Needed under the federal Standard election too.")
   declare (RequiredWhen "property_tax_deduction" "state.itemized_deductions.federal_expenses" ["itemized-deductions", "federal-itemized", "state-and-local-taxes"] False "New Jersey has no itemized deduction, and the federal itemized inputs cannot identify its own deductions: state_and_local_taxes mixes income tax, which New Jersey does not allow, with property tax, whose deduction (line 41, Worksheet H) also depends on rent and the choice of the $50 credit. Pass state_facts.NJ(property_tax_deduction=...) with NJ-1040 line 41 and state_facts.NJ(medical_expense_deduction=...) with line 31, each 0 if not claimed. Needed under the federal Standard election too.")
+  -- No public input carries line 20a. Where an eligible filer's wages or
+  -- business income rule out line 28b, a pension folded into
+  -- taxable_other_income (line 26) could still earn the line 28a exclusion.
+  _ <-
+    interior "ReportPensionExclusionNotApplied" "report_pension_exclusion_not_applied" $
+      ifPos anyPossiblyEligible (ifPos (earnedIncome .-. dollars 3000) (ifGte (dollars 150000) l27 (ifPos pensions (dollars 0) (ifPos (minE taxableOther federalOtherPositive) (ifPos l43 (dollars 1) (dollars 0)) (dollars 0))) (dollars 0)) (dollars 0)) (dollars 0)
+  reportedWhenLine "nj.nj_1040.line_28a.pension_exclusion_not_applied" "" "ReportPensionExclusionNotApplied" False "NJ-1040 line 20a (taxable pensions, annuities and IRA withdrawals) and the line 28a pension exclusion are 0: no input carries pension income. Line 27 is at most $150,000, and lines 15, 18, 21 and 22 total more than $3,000, which rules out the Other Retirement Income Exclusion (line 28b) but not line 28a. If the filer or, on a joint return, the spouse was 62 or older on December 31 (or blind or disabled), and part of state_facts.NJ.taxable_other_income is their pension, annuity or IRA income, New Jersey lets that part be excluded on line 28a, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate (less above $100,000 of line 27), and New Jersey tax here is overstated by up to 10.75% of it. Not reported once state_facts.NJ says no one on the return is 62 or older."
   _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (max0 federalInterest .+. max0 dividends) (ifPos l43 (dollars 1) (dollars 0)) (dollars 0))
   reportedWhenLine "nj.nj_1040.line_16a.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False "Interest on direct federal obligations (U.S. Savings Bonds and Treasury bills, notes and bonds), and mutual fund distributions to the extent they are attributable to interest earned on federal obligations, are New Jersey exempt income (NJ-1040 instructions, Exempt Income). No input says how much of taxable_interest or ordinary_dividends came from them, so lines 16a and 17 take them whole: if any did, New Jersey tax is overstated by up to 10.75% of that amount (tenforty-s48h.91)."
   publicOutput "state_adjusted_gross_income" "L29"

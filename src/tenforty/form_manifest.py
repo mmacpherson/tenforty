@@ -29,7 +29,14 @@ _CONDITIONAL_FACT_CONCEPTS = {
     "state.schedule_1_income.federal_amount": {"other-schedule-1-income"},
     "state.tax_exempt_interest.federal_amount": {"tax-exempt-interest"},
 }
-_LINE_CONDITIONAL_FACTS = frozenset({"state.spouse_eligibility_income"})
+_LINE_CONDITIONAL_FACTS = frozenset(
+    {
+        "state.spouse_eligibility_income",
+        "nj.retirement_exclusion.filer_age_62",
+        "nj.retirement_exclusion.spouse_age_62",
+        "nj.retirement_exclusion.eligible_spouse_income",
+    }
+)
 
 
 def _validate_line_conventions(form: dict) -> None:

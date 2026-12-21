@@ -1063,6 +1063,21 @@ button.sensitivity-item:hover {
   text-transform: uppercase;
 }
 
+.result-notes {
+  padding: 0.48rem 0;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.result-notes ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.result-notes li + li {
+  margin-top: 0.3rem;
+}
+
 .result-row {
   display: flex;
   align-items: baseline;
