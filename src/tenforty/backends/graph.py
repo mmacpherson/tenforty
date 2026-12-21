@@ -598,7 +598,8 @@ def _require_planning_facts(
         if evaluator.eval(condition["line"]) >= 0.5:
             path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
             raise UnsupportedInputError(
-                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                f"{condition['description']} "
+                + _pass_fact(form["jurisdiction"], fact["field"]),
                 code="required_fact",
                 identifier=path,
                 details={
