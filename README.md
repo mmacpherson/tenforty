@@ -5,25 +5,29 @@
 [![Python Version](https://img.shields.io/pypi/pyversions/tenforty.svg)](https://pypi.org/project/tenforty/)
 [![License](https://img.shields.io/github/license/mmacpherson/tenforty.svg)](https://github.com/mmacpherson/tenforty/blob/main/LICENSE.txt)
 
-Before you open TurboTax or meet with your accountant, preview your
-return with `tenforty`, a Python library that estimates US federal and
-state income taxes.
+**Understand your taxes before you file.** Preview your US federal and
+state income taxes with `tenforty`. When TurboTax or your accountant
+prepares your return, compare the two and ask about the differences.
 
-## Understand your return
+`tenforty` does the arithmetic. An AI assistant can help you understand
+what drives the result. Start with “Why is my taxable income lower than
+my pay?” Then try “What if I sold another $50,000 of stock?”
 
-“What drives my tax bill? Why is my taxable income lower than my pay?”
-Ask an assistant to explain the figures that `tenforty` computes. Then
-try a change. “What if I sold another $50,000 of stock?”
+## Choose how to start
 
-[Have a desktop app run tenforty for you][desktop], or [run it yourself](#install)
-if you’re comfortable with a terminal. For a quick look without installing
-anything, try [the browser calculator][calculator].
+- **[Use a desktop assistant][desktop]** to set up tenforty and run your first comparison. You can stay in the app.
+- **[Run it yourself](#install)** with a terminal and Python. Keep the script to rerun when a new tax form arrives.
+- **[Try the browser calculator][calculator]** with a [sample return][sample]. No installation. For dependents or age-based benefits, check the Python library’s coverage.
 
-Choose [where your figures go][privacy] before using personal amounts.
-You can explore offline, use a host with zero data retention, or work
-with your usual AI assistant.
+**[Where do my figures go?][privacy]** The calculation can run on your
+computer. A hosted assistant can still receive prompts, files and results.
+Start with fictional amounts, then choose a setup that fits your needs.
 
-Prefer to write your own Python? Try Colab with sample data.
+- [Work offline][offline] with a model on your computer.
+- [Use a zero-retention host][zdr] that processes your prompts under its retention policy.
+- [Use your usual assistant][chat] after checking your account’s privacy settings.
+
+To try Python in a hosted notebook, open the sample in Colab.
 [![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
 
 `tenforty` is for information and education. It does not give tax advice, and
@@ -352,6 +356,10 @@ how tests use official sources.
 [itemized-deductions]: https://github.com/mmacpherson/tenforty/blob/main/docs/itemized-deductions.md
 [evidence-summary]: https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md
 [calculator]: https://mmacpherson.github.io/tenforty/#calculator
+[sample]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#try-a-sample-return
+[offline]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#work-offline
+[zdr]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-zero-retention-host
+[chat]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-claude-chatgpt-or-gemini
 [desktop]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-desktop-app
 [privacy]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#choose-where-your-figures-go
 [error-handling]: https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md
