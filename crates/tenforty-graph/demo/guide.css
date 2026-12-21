@@ -315,14 +315,6 @@ footer {
 .disclosure a {
   font-weight: 650;
 }
-pre {
-  padding: 1.3rem;
-  background: #edf1e8;
-  color: var(--ink);
-  border-radius: 8px;
-  overflow: auto;
-  font-size: clamp(0.74rem, 2vw, 0.95rem);
-}
 @media (max-width: 1260px) {
   .primary {
     margin-right: 30%;

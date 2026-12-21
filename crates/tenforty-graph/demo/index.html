@@ -45,9 +45,9 @@
           </p>
           <div class="actions">
             <a class="primary" href="#guide"
-              >Ask AI to run tenforty <span aria-hidden="true">↓</span></a
+              >Use a desktop app <span aria-hidden="true">↓</span></a
             >
-            <a href="#terminal">Use Python</a>
+            <a href="#terminal">Use a terminal agent</a>
             <a href="calculator.html">Open calculator</a>
           </div>
           <p class="disclosure">
@@ -120,33 +120,21 @@
         </ol>
       </section>
       <section id="terminal">
-        <p class="label">Terminal walkthrough</p>
-        <h2>Run it yourself.</h2>
+        <p class="label">Terminal agents</p>
+        <h2>Use Pi or OpenCode.</h2>
         <p>
-          In a Python environment, install <code>tenforty</code> with
-          <code>pip install tenforty</code>. Run this in Python to see how a
-          $12,000 long-term gain changes federal tax for a single filer earning
-          $75,000.
+          Start in an empty folder and paste the
+          <a href="#setup">sample request</a>. The agent runs tenforty locally.
+          The provider you choose determines where the agent sends the figures.
         </p>
-        <pre><code>from tenforty import evaluate_return
-
-for gain in (0, 12000):
-    result = evaluate_return(
-        year=2025,
-        w2_income=75000,
-        long_term_capital_gains=gain,
-    )
-    print(gain, result.federal_total_tax)</code></pre>
         <p>
+          Connect <a href="https://docs.pi.dev/latest/models">Pi</a> or
+          <a href="https://opencode.ai/docs/models/">OpenCode</a> to a local
+          model, a provider with zero data retention or your usual hosted model.
           <a
-            href="https://github.com/mmacpherson/tenforty/blob/main/docs/installation.md"
-            >Installation by platform</a
-          >
-          ·
-          <a href="https://github.com/mmacpherson/tenforty#your-first-return"
-            >Try a family return</a
-          >
-          · <a href="#compare">Compare with your draft</a>
+            href="https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-terminal-agent"
+            >Compare privacy options and setup instructions</a
+          >.
         </p>
       </section>
       <section id="browser">
