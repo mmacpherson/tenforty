@@ -50,7 +50,7 @@ default, federal 2024–2025 returns are checked against graph by parity
 | AMT, including ISO gains | Tax-Calculator differential; Form 6251 derivations for specific lines ([line 8z](validation/derivations/form-6251-line-8z-2024-2025.md)); blind derivations of the `federal_itemized` AMT amount ([2024–2025](validation/derivations/federal-itemized-amt-2024-2025.md), both backends) | The deprecated `itemized_deductions` scalar keeps each backend's shipped AMT convention as a bounded, reported transition exception (F12, `tenforty-nuc6`); no value evidence covers that convention, and for it graph can be less accurate than OTS. Use `federal_itemized` |
 
 Not modeled at all: separate spouses' federal earnings, refundable credits
-other than the EIC, and retirement and benefit income. See the [API Reference](../README.md#api-reference).
+other than the EIC, and retirement and benefit income. See the [API reference](api-reference.md).
 
 ## States in graph scope, 2024–2025
 

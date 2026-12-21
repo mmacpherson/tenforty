@@ -1,0 +1,229 @@
+# API reference
+
+The two functions `evaluate_return` and `evaluate_returns` are the main
+interface to `tenforty`. They take exactly the same arguments, except that any
+of the arguments to `evaluate_returns` may either be a single value, or a list
+of values. `evaluate_return` evaluates one single return, and
+`evaluate_returns` evaluates all combinations of inputs subtended by the
+provided values and collects the results into a dataframe.
+
+The inputs to either function are validated, and if for example a filing status
+is misspelled, you'll get an informative error message along with a list of the
+valid options. [Error Handling](error-handling.md) describes the
+`on_error` policies and exception types.
+
+## Arguments
+
+| Argument                     | Type                     | Default             | Notes                              |
+|------------------------------|--------------------------|---------------------|------------------------------------|
+| `year`                       | int                      | 2025                | 2018-2025 inclusive                |
+| `state`                      | str \| None               | None                | Two-letter state code, or None for a federal-only return. OTS computes AZ, CA, MA, MI, NC, NJ, NY, OH, OR, PA, VA and the no-income-tax states, for the years it has them (2025.14 refuses MI on OTS). The graph backend has every state and DC for 2024-2025, and computes those outside graph scope only with `allow_unvalidated=True`: [Which backend computes your return](backends.md#which-backend-computes-your-return) |
+| `filing_status`              | str                      | Single              | "Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)" |
+| `num_dependents`             | int                      | 0                   | Total dependents (qualifying children and qualifying relatives). Each gets the child tax credit or the $500 credit for other dependents; see `num_ctc_dependents`. Applied for 2023-2025 (OTS) and 2024-2025 (graph); OTS 2018-2022 applies neither. The refundable ACTC and dependent care are not modeled; the EITC is `federal_earned_income_credit` (see `num_eitc_children`). |
+| `num_ctc_dependents`         | int \| None              | None                | Keyword-only. How many of `num_dependents` are child tax credit qualifying children (under 17, valid SSN; Schedule 8812 line 4). Unset means all of them. Set it lower for dependents who only get the $500 other-dependent credit: children 17+, dependents without an SSN, qualifying relatives. The AZ graph takes this count as Form 140 box 10a, so a child under 17 without an SSN gets Arizona's $25 credit rather than $100. Must not exceed `num_dependents` |
+| `dependent_exemptions`       | float                    | 0.0                 | State exemption dollars (not a count). A nonzero value is refused on OTS. Auto accepts it for IN, ME, NJ and VA 2024–2025. Explicit graph with `allow_unvalidated=True` also accepts it for GA, HI, KS, LA 2024, MD 2024–2025, VT and WV. See its docstring in `TaxReturnInput` for the per-state rules |
+| `num_eitc_children`          | int \| None              | None                | Keyword-only. Earned income credit qualifying children (Schedule EIC; at most 3 count): under 19, a student under 24, or disabled, with a valid SSN, living with you over half the year, and not claimed for the EIC by anyone else. Never inferred from `num_dependents` or the child tax credit count (a noncustodial parent with a Form 8332 release gets the CTC, not the EIC). Graph only |
+| `eitc_eligible`              | bool \| None             | None                | Keyword-only. You meet the EIC conditions the inputs cannot show: valid SSNs, citizen or resident alien all year, no Form 2555, not another taxpayer's qualifying child, not barred after a disallowance; with no qualifying child also all of Pub 596 Rule 11 (one person, you or a joint spouse, at least 25 and under 65 at year end, by Rule 11's birth-date bounds), nobody's dependent or qualifying child, U.S. home over half the year. `filer_65_or_older`/`spouse_65_or_older` never affect the EIC. `False`: the credit is 0. `True` with `num_eitc_children`: computed. Otherwise `federal_earned_income_credit` is `None` (not determined). Graph Missouri returns, derivatives of an output that reads the EIC, and solves whose answer depends on it require these facts. Graph only |
+| `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](deduction-choice-contract.md)). Married/Sep whose spouse itemizes on the federal return: pass "Itemized", since the standard deduction is not allowed (IRC 63(c)(6)(A)); "Auto" cannot know and takes the larger |
+| `w2_income`                  | float                    | 0.0                 |                                    |
+| `taxable_interest`           | float                    | 0.0                 |                                    |
+| `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed federally; counts toward the EIC investment income limit. Graph only. MA requires `state_facts.MA(taxable_exempt_interest=...)` when nonzero ([Massachusetts](states/MA.md)), and IN `state_facts.IN(taxable_exempt_interest=...)` ([Indiana](states/IN.md)) |
+| `qualified_dividends`        | float                    | 0.0                 |                                    |
+| `ordinary_dividends`         | float                    | 0.0                 | Total ordinary dividends, including qualified |
+| `short_term_capital_gains`   | float                    | 0.0                 |                                    |
+| `long_term_capital_gains`    | float                    | 0.0                 |                                    |
+| `self_employment_income`     | float                    | 0.0                 | Schedule C profit used by Schedule SE and QBI |
+| `qbi_w2_wages`               | float                    | 0.0                 | W-2 wages paid by the QBI business or aggregation |
+| `qbi_ubia`                   | float                    | 0.0                 | UBIA of qualified property for that business or aggregation |
+| `qbi_is_sstb`                | bool                     | False               | Whether that business or aggregation is an SSTB |
+| `rental_income`              | float                    | 0.0                 |                                    |
+| `schedule_1_income`          | float                    | 0.0                 |                                    |
+| `itemized_deductions`        | float                    | 0.0                 | **Deprecated; use `federal_itemized`.** An aggregate whose AMT treatment it does not state, so each backend applies its shipped convention (reported in `assumptions`); see [Itemized deductions](itemized-deductions.md) |
+| `state_adjustment`           | float                    | 0.0                 | **Deprecated; avoid.** Meaning depends on state and backend; see [`state_adjustment`](#state_adjustment-deprecated) |
+| `incentive_stock_option_gains` | float                  | 0.0                 |                                    |
+| `state_and_local_taxes`      | float                    | 0.0                 | Schedule A line 5d (entered on 5a), capped on line 5e: $10,000 ($5,000 MFS) through 2024. For 2025, $40,000 less 30% of AGI over $500,000 ($250,000 MFS), not below $10,000; MFS then halves that result (equivalently $20,000 less 15% of AGI over $250,000, not below $5,000) |
+| `qualified_tips`             | float                    | 0.0                 | 2025 only. W-2 box 7 tips already in `w2_income`; Schedule 1-A Part II, Form 1040 line 13b |
+| `qualified_overtime`         | float                    | 0.0                 | 2025 only. FLSA overtime premium already in `w2_income`; Schedule 1-A Part III |
+| `vehicle_loan_interest`      | float                    | 0.0                 | 2025 only. Qualified passenger vehicle loan interest; Schedule 1-A Part IV |
+| `filer_65_or_older`          | bool                     | False               | Additional standard deduction; for 2025 also the Schedule 1-A senior deduction |
+| `spouse_65_or_older`         | bool                     | False               | As above for the spouse; Married/Joint or Married/Sep only (MFS: standard deduction box only) |
+| `federal_itemized`           | `FederalItemized` \| None | None                | Keyword-only. Itemized deductions other than taxes, net of federal limits, as allowed for the regular tax and for the AMT: `FederalItemized(regular_tax=..., amt=...)`; see [Itemized deductions](itemized-deductions.md) |
+| `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Indiana returns (`county_code`), Ohio, Virginia and Mississippi Married/Joint returns, North Carolina Married/Sep returns and Mississippi Widow(er) returns raise until the facts are given. See [State facts](state-facts.md) |
+| `on_error`                   | str                      | raise               | "raise", "warn" or "ignore". Under warn/ignore a failed return has NaN in every numeric output and `assumptions` of None, never $0; see [Failures and on_error](error-handling.md#failures-and-on_error) |
+| `backend`                    | str                      | install-dependent   | Omission uses "ots" when its extension is installed, "auto" otherwise. Explicit choices are "ots", "auto", or "graph". "auto" uses graph for 2024-2025 within graph scope and OTS otherwise; "graph" refuses a state outside graph scope unless `allow_unvalidated=True`; see [Which backend computes your return](backends.md#which-backend-computes-your-return) and [Choosing a backend](error-handling.md#choosing-a-backend) |
+| `allow_unvalidated`          | bool                     | False               | Keyword-only. Let `backend="graph"` (and `marginal_rate(s)`, `solve_for_income`) compute a state return outside graph scope, which the graph is not yet validated for. No effect on "ots" or "auto" |
+
+### `state_adjustment` (deprecated)
+
+`state_adjustment` is a legacy escape hatch with no single meaning, and a
+nonzero value emits a `DeprecationWarning`. We recommend against new use; named
+single-meaning inputs will replace it (tenforty-tj2.1, tenforty-tj2.2). AL stays
+out of `backend="auto"` graph scope while it means different things on the two
+backends (tenforty-yu51).
+
+| Backend and state | What `state_adjustment` does |
+|---|---|
+| OTS, CA | Schedule CA Part II addition to itemized deductions (`CA540_P2_Add_6`); no effect with the standard deduction |
+| Graph, CA | Refused when nonzero; pass California itemized deductions as `state_facts.CA(itemized_deductions=...)`, and the other Schedule CA (540) Part I income adjustments as `state_facts.CA(income_subtractions=..., income_additions=...)`, which leave out what tenforty enters from `taxable_exempt_interest`, `taxable_other_income` and `state_wages` ([California](states/CA.md)) |
+| Graph, AL | The Form 40 standard deduction amount (`al_40_L12_std`) |
+| Everywhere else | OTS ignores it; the graph refuses a nonzero value |
+
+## The `evaluate_returns` frame
+
+Every frame has the same columns, in the same order, with the same dtypes,
+whichever backend computed it and whether the batch is empty, succeeded,
+partly failed, or mixed engines under `backend="auto"`:
+
+- the inputs, in the order of the `evaluate_returns` signature (`year`
+  through `spouse_65_or_older`, then the keyword-only `num_ctc_dependents`,
+  `tax_exempt_interest`, `num_eitc_children`, `eitc_eligible`,
+  `federal_itemized_regular_tax`, `federal_itemized_amt` and `state_facts`),
+  then the return fields of `InterpretedTaxReturn`;
+- `year`, `num_dependents` and `num_ctc_dependents` are Int64; `num_eitc_children`
+  is a nullable Int64, `eitc_eligible` a nullable Boolean, and the two
+  `federal_itemized_*` echoes nullable Float64 (null when not supplied); `state`,
+  `filing_status`, `standard_or_itemized` and `state_facts` are String (`state`
+  is null for a federal-only return, `state_facts` the canonical JSON of the
+  model for the row's state, or null); boolean inputs are Boolean; float inputs
+  and every numeric output are Float64, even when you pass whole numbers;
+  `assumptions` is List(String), each element one record's JSON;
+- the four rate columns (`federal_tax_bracket`, `federal_effective_tax_rate`,
+  `state_tax_bracket`, `state_effective_tax_rate`) are null where the rate is
+  not defined. A failed row has NaN in every numeric output and a null
+  `assumptions`.
+
+The input columns echo **your request**, after broadcasting: they identify
+which return a row answers, not the values the engine used. For example, an
+`ordinary_dividends` below `qualified_dividends` is lifted before computing,
+but the frame shows the value you passed.
+
+In `mode="cross"` the rows are the Cartesian product of the inputs, taken in
+signature order (the first argument varies slowest). In `mode="zip"` row *i*
+answers the *i*-th element of each list.
+
+The three `qbi_` inputs describe one trade or business, or businesses the
+taxpayer has validly aggregated for section 199A. They are not totals across
+unrelated businesses, because Form 8995-A applies its wage and UBIA limitation
+per business or valid aggregation. Their defaults model a non-SSTB business
+with no business W-2 wages or qualified property. The OTS backend uses OTS's
+Form 8995 for the independent QBI base and taxable-income ceiling, then applies
+the missing Form 8995-A wage, property, and SSTB limitation in tenforty's
+orchestration layer before rerunning Form 1040.
+
+## Outputs
+
+| Output Field                    | Description                                           |
+|---------------------------------|-------------------------------------------------------|
+| total_tax                       | Combined federal and state tax liability              |
+| federal_adjusted_gross_income   | Federal Adjusted Gross Income (Form 1040 Line 11)     |
+| federal_effective_tax_rate      | Federal total tax as a percent of federal taxable income; None when taxable income is not positive |
+| federal_tax_bracket             | Rate-schedule bracket (percent) holding federal taxable income; a threshold amount stays in the lower bracket |
+| federal_taxable_income          | Income subject to federal tax after deductions        |
+| federal_qbi_deduction           | Qualified business income deduction (Form 8995/8995-A) |
+| federal_amt                     | Federal Alternative Minimum Tax                       |
+| federal_income_tax              | Federal income tax + AMT (excludes SE tax, NIIT, Additional Medicare Tax) |
+| federal_se_tax                  | Federal self-employment tax (Schedule SE)             |
+| federal_niit                    | Net Investment Income Tax (Form 8960)                 |
+| federal_additional_medicare_tax | Additional Medicare Tax (Form 8959)                   |
+| federal_child_tax_credit        | Nonrefundable child tax credit + credit for other dependents (Schedule 8812 line 14, Form 1040 line 19); already subtracted in federal_total_tax. Excludes the refundable ACTC |
+| federal_earned_income_credit    | Earned income credit (Form 1040 line 27; 2025 line 27a), read from the EIC Table. Refundable: a payment, not subtracted in federal_total_tax. Graph (2024-2025): 0 with `eitc_eligible=False`; computed with `eitc_eligible=True` and `num_eitc_children`; otherwise `None` (not determined). Always `None` on OTS. 0 is a determined zero |
+| federal_total_tax               | Total federal tax (income tax + SE + NIIT + Additional Medicare) |
+| state_adjusted_gross_income     | State-level Adjusted Gross Income                     |
+| state_taxable_income            | Income subject to state tax after deductions          |
+| state_total_tax                 | Total state tax liability                             |
+| state_tax_bracket               | Rate-schedule bracket (percent) holding state taxable income; None when not defined (no state, or not reported for that state) |
+| state_effective_tax_rate        | State tax as a percent of state taxable income; None when not defined |
+| assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; `federal.itemized_deductions.legacy_amt` is a federal record (`state` null) for the deprecated `itemized_deductions`. In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
+
+The bracket fields are the rate schedule's own bracket, not `marginal_rate()`,
+which is the graph's planning sensitivity (see
+[Marginal Rates for Every Input](#marginal-rates-for-every-input)). The graph reports state brackets for CA,
+NJ, NY, OH, OR and VA at full precision; OTS prints its bracket to 0.1%, so
+the two can differ in the last digit (NY 6.85% is 6.9 on OTS).
+
+
+## Marginal rates and solving for an input
+
+These functions exist only on the graph backend (2024–2025; see
+[Backends](backends.md)). They take the same return arguments as
+`evaluate_return`, including `allow_unvalidated` for a state outside graph
+scope, but no `backend`.
+
+- `marginal_rates(...)` gives the planning sensitivity of an output to every
+  continuous input at once; `marginal_rate(..., wrt=...)` does one input.
+  Marginal rates are float slopes: they are not computed on the exact engine.
+- `solve_for_income(target_tax, ..., for_input="w2_income")` finds a value of
+  one input whose output is within `tenforty.SOLVE_TOLERANCE` (one millionth
+  of a dollar, inclusive; at very large magnitudes the float views can differ
+  by slightly more while the exact values are within it) of the target, on
+  the exact engine, searching outward from the input's value. On a stepped
+  output (Tax Table rows, whole-dollar state rounding) any input on the
+  target's step can come back. When it cannot reach the target, it raises
+  `GraphSolverError` (see [Error Handling](error-handling.md)),
+  for example with the two adjacent inputs that straddle a target between two
+  Tax Table rows.
+  `on_step="closer"` returns the closer of the two with its miss instead ([details](exact-solver-runtime.md#when-the-output-steps-over-the-target)).
+  [Exact evaluation and the exact solver](exact-solver-runtime.md)
+  has the details.
+
+### Marginal rates for every input
+
+`marginal_rates` reports how a selected output responds to every continuous
+public input at once:
+
+``` python
+from tenforty import marginal_rates
+
+rates = marginal_rates(
+    year=2024,
+    filing_status="Single",
+    w2_income=100_000,
+)
+
+rates["w2_income"]
+```
+
+The returned dictionary uses the same natural input names as
+`evaluate_return`. It includes federal inputs and any continuous inputs mapped
+by the selected state; discrete choices such as filing status and number of
+dependents are omitted. The existing `marginal_rate(..., wrt="w2_income")`
+function remains available for one input at a time.
+
+Tax calculations are piecewise functions. At a bracket, phase-out, or other
+active boundary, both marginal-rate APIs report the composed function's
+right-hand derivative: the change implied by adding a small amount to that
+input. Smooth entries in `marginal_rates` share one reverse-mode traversal per
+resolved output.
+
+These are planning sensitivities, not always the literal derivative of the tax
+you file. Below $100,000 of taxable income the federal tax comes from the Tax
+Table, a staircase of $50 rows (and some states use similar tables): the
+literal slope is zero inside a row and a jump at its edge. There the graph
+reports the planning slope, the rate at the table row's midpoint: the bracket
+rate the rows step through, not the zero inside a row. Some comparisons of nearly equal amounts can
+also take the wrong side of a tie in floating point, which is tracked as
+`tenforty-msj2`.
+
+Values and slopes come from two engines. When the graph backend computes a
+return (`backend="graph"`, or `"auto"` when it routes there), it reads each
+amount as the shortest decimal that round-trips the float you passed (`0.1` is
+1/10) and computes every line exactly; OTS, the default where it is installed,
+does not. [What is exact](exact-solver-runtime.md#what-is-exact) lists the
+limits. The marginal-rate APIs still differentiate in floating point. Where an input puts a line exactly
+on a threshold or Tax Table row edge through cents that cancel (interest of
+$20,000.00 with a $0.01 gain, say), the exact value takes the row the form
+does, while a slope computed in floating point can describe the row beside it.
+
+**State and total-tax slopes include the state.** Whole-dollar rounding of a
+form line passes the underlying rate through, so on a 2025 Single IL return
+with $120,000 of wages the state slope is the 4.95% flat rate. A stepwise
+phase-out (a reduction per whole $1,000 or per interval, such as California's
+exemption credit) contributes no slope. `output="federal_total_tax"` still asks for the federal
+part alone.
+
+The reproducible
+[autodiff planning examples](autodiff-applications.md) show a full
+next-dollar table, the interaction between wages and long-term-gain stacking,
+and a bounded ordinary-income sizing exercise. They also measure where forward
+simulation remains competitive and explain why derivatives alone cannot find
+true tax cliffs.
