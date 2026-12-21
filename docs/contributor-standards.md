@@ -17,8 +17,8 @@ their state. They may never read the backend guide.
 
 **Must**
 
-- Add at most one line and a link to the README per PR. Put the details
-  in the relevant guide.
+- Add at most one new line and a link to the README per PR. Updates to
+  existing examples are fine. Put the details in the relevant guide.
 - Put a limitation where it changes a decision. Say who can use the
   estimate, which years it covers, what the result includes and which
   taxes the reader must handle separately. Name the public field.
@@ -138,9 +138,11 @@ and any matching policy entry together. Keep the regression test.
 
 Contributors and agents prepare drafts only. The maintainer reviews and
 files upstream reports. Never change vendored OTS tax logic.
-Follow the [repository rules](../AGENTS.md) for OTS defects,
-including the Tax-Calculator signature requirement, and the
-[patch registry](ots-patches.md) for portability and memory safety.
+For OTS defects, follow the [repository rules](../AGENTS.md) and record
+the known-defect signature in
+[`tests/taxcalc/taxcalc_policy.py`](../tests/taxcalc/taxcalc_policy.py).
+It specifies which cases are affected and how much each field can differ.
+See the [patch registry](ots-patches.md) for portability and memory safety.
 
 ## Review the change
 
@@ -152,4 +154,7 @@ in the same PR. Keep specialist detail in the source or validation notes.
 In the PR, explain the user impact, cite the evidence, identify
 what remains uncertain and list the checks run. Choose the
 [quality gates](../AGENTS.md#quality-gates) for the code you changed.
-See [development setup](develop.md) for the tools.
+After changing a form, run `make spec-graphs` and then `make forms-sync`.
+After Rust or form changes, rebuild with `make env-full` before testing.
+Use `uv run --no-sync pytest` to keep installed optional dependency groups
+intact. See [development setup](develop.md) for the tools.
