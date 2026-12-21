@@ -450,6 +450,44 @@ _CONVENTIONS: tuple[Convention, ...] = (
 )
 
 LEGACY_ITEMIZED_ID = "federal.itemized_deductions.legacy_amt"
+CTC_QUALIFYING_CHILDREN_ID = (
+    "federal.schedule_8812.line_4.all_dependents_qualifying_children"
+)
+_CTC_QUALIFYING_CHILDREN_YEARS: tuple[int, ...] = (2023, 2024, 2025)
+_CTC_QUALIFYING_CHILDREN_TEXT = (
+    "num_ctc_dependents was not supplied, so all num_dependents are treated "
+    "as qualifying children for the federal child tax credit (Schedule 8812 "
+    "line 4) and state child deductions or credits that follow it, rather than "
+    "other dependents (line 6). Pass num_ctc_dependents explicitly (including 0 "
+    "if none are qualifying children under 17)."
+)
+
+
+def ctc_qualifying_children_assumption(
+    row: FactRow,
+    inputs: Mapping[str, object],
+) -> Assumption | None:
+    """Report when omitted num_ctc_dependents defaults to all dependents."""
+    if row.year not in _CTC_QUALIFYING_CHILDREN_YEARS:
+        return None
+    num_dependents = inputs.get("num_dependents")
+    if (
+        not isinstance(num_dependents, int)
+        or isinstance(num_dependents, bool)
+        or num_dependents <= 0
+    ):
+        return None
+    if inputs.get("num_ctc_dependents") is not None:
+        return None
+    return Assumption(
+        id=CTC_QUALIFYING_CHILDREN_ID,
+        state=None,
+        input_path="num_ctc_dependents",
+        value="all_dependents",
+        text=_CTC_QUALIFYING_CHILDREN_TEXT,
+    )
+
+
 _LEGACY_ITEMIZED_TEXT: dict[Engine, tuple[str, str]] = {
     "ots": (
         "added_back",
@@ -2178,6 +2216,16 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "applied. Owner: tenforty-75 under tenforty-nuc6. Removed in the first "
         "release after the NC, MD and ME itemized slices and the OTS AZ/CA/NY "
         "Schedule A follow-ups land.",
+    ),
+    DefaultDecision(
+        CTC_QUALIFYING_CHILDREN_ID,
+        "transition",
+        "num_ctc_dependents",
+        "Approved by Mike, 2026-12-21 (tenforty-s48h.134): keep the shipped "
+        "numeric default that treats omitted num_ctc_dependents as all "
+        "num_dependents qualifying children for Schedule 8812 line 4 (2023-2025) "
+        "and state child deductions or credits that follow it, and report the "
+        "assumption whenever num_dependents > 0 and num_ctc_dependents is omitted.",
     ),
     DefaultDecision(
         PA_JOINT_CLASSES_ID,

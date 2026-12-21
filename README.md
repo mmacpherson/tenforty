@@ -40,6 +40,7 @@ result = evaluate_return(
     state="CA",
     filing_status="Married/Joint",
     num_dependents=2,
+    num_ctc_dependents=2,
     w2_income=100_000,
 )
 result.federal_total_tax, result.state_total_tax, result.total_tax
@@ -109,6 +110,7 @@ evaluate_returns(
     state="CA",
     filing_status="Married/Joint",
     num_dependents=2,
+    num_ctc_dependents=2,
 )[
     [
         "w2_income",

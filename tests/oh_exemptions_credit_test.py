@@ -116,6 +116,7 @@ def test_archived_split_earner_returns_through_required_fact(
         filing_status="Married/Joint",
         w2_income=agi,
         num_dependents=dependents,
+        num_ctc_dependents=dependents,
         state_facts=OH(spouses_both_have_qualifying_income=True),
         backend="graph",
         allow_unvalidated=True,

@@ -1663,6 +1663,9 @@ def recorded_assumptions(
             )
         if itemizes:
             records.append(_facts.legacy_itemized_assumption(engine))
+    ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
+    if ctc_children is not None:
+        records.append(ctc_children)
     return tuple(sorted(records, key=lambda record: record.id))
 
 
