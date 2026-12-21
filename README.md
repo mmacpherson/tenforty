@@ -17,7 +17,7 @@ and ask about any differences.
 ## Choose how to start
 
 - **[Ask an AI assistant to run tenforty][desktop]** in Claude Desktop, ChatGPT Desktop or Google Antigravity. Start with a sample request you can paste into the app.
-- **[Use a terminal agent][terminal]** such as Pi or OpenCode. You can use a local model, a provider with zero data retention, or your usual hosted model.
+- **[Use a terminal agent][terminal]** such as Pi, OpenCode, Claude Code, Codex or Google Antigravity CLI (`agy`). [Compare privacy options][privacy] before sharing your figures.
 - **[Open the browser calculator][calculator]** or [walk through an example][sample]. There’s nothing to install, and your figures stay on your device unless you share them. For dependents or age-based deductions, use one of the first two options.
 
 **[Where do my figures go?][privacy]** A hosted assistant can receive your

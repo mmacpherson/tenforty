@@ -4,7 +4,7 @@ Start with the return you expect to file. Ask which deductions and credits
 matter most, then change one thing and compare. Take the questions that
 remain to your accountant or check them against your filing software.
 
-Already use Pi or OpenCode? [Start in your terminal](#use-a-terminal-agent).
+Already use a terminal agent? [Start in your terminal](#use-a-terminal-agent).
 For a quick look without installing anything, [try the browser example](#try-a-sample-return).
 
 ## Use a desktop app
@@ -38,9 +38,13 @@ If it works, try the [household example](#run-a-python-script) next.
 
 ## Use a terminal agent
 
-Open Pi or OpenCode in an empty folder and give it the [same sample request](#use-a-desktop-app).
+Start Pi, OpenCode, [Claude Code](https://code.claude.com/docs/en/cli-reference),
+[Codex](https://developers.openai.com/codex/cli/) or
+[Google Antigravity CLI](https://antigravity.google/docs/cheatsheet/) (`agy`)
+in an empty folder and paste the [sample request](#use-a-desktop-app).
 The agent runs tenforty on your computer. Where your prompts and results go
-depends on the model and provider you select.
+depends on the agent, model, provider and account settings. Available
+options vary by agent.
 
 - **Local model.** Connect [Pi](https://docs.pi.dev/latest/models) or
   [OpenCode](https://opencode.ai/docs/models/) to Ollama or LM Studio.
