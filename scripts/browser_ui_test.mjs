@@ -216,6 +216,9 @@ const guideScript = readFileSync(
 for (const [hash, search, expected] of [
   ["", "", null],
   ["#guide", "", null],
+  ["#terminal", "", null],
+  ["#browser", "", null],
+  ["#compare", "", null],
   ["#privacy", "", null],
   ["", "?utm_source=demo", null],
   ["#calculator", "", "calculator.html"],

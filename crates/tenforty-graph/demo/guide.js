@@ -25,7 +25,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       await navigator.clipboard.writeText(
         question.textContent.trim().replace(/\s+/g, " "),
       );
-      statusMessage.textContent = "Question copied. Paste it in your chat.";
+      statusMessage.textContent = "Text copied. Paste it in your chat.";
     } catch {
       const range = document.createRange();
       range.selectNodeContents(question);
@@ -33,7 +33,7 @@ for (const button of document.querySelectorAll("[data-copy]")) {
       selection.removeAllRanges();
       selection.addRange(range);
       statusMessage.textContent =
-        "Question selected. Use your device’s Copy command.";
+        "Text selected. Use your device’s Copy command.";
     }
     clearTimeout(hideStatus);
     hideStatus = setTimeout(() => {

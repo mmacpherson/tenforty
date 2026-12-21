@@ -38,26 +38,128 @@
           <p class="label">US federal &amp; state income tax</p>
           <h1>Understand your taxes <em>before you file.</em></h1>
           <p class="lead">
-            Preview your return with tenforty and ask an AI assistant what
-            drives your tax bill. Then compare it with your draft from TurboTax
-            or your accountant and ask about any differences.
+            Preview your return and ask an AI assistant what drives your tax
+            bill. Explore a change, like selling stock. Then compare your
+            estimate with the draft from TurboTax or your accountant.
           </p>
           <div class="actions">
             <a class="primary" href="#guide"
-              >Try a sample return <span aria-hidden="true">↓</span></a
-            ><a href="calculator.html"
-              >Open calculator <span aria-hidden="true">↗</span></a
+              >Use a desktop assistant <span aria-hidden="true">↓</span></a
             >
+            <a href="#terminal">Run it yourself</a>
+            <a href="#browser">Try it in your browser</a>
           </div>
+          <p class="disclosure">
+            <a href="#privacy">Where do my figures go?</a>
+            Even when tenforty runs locally, a hosted assistant can receive your
+            files and results.
+          </p>
         </div>
         <img src="desk.svg" alt="" width="550" height="460" />
       </section>
       <section id="guide">
-        <p class="label">A quick walkthrough</p>
-        <h2>Start with two browser tabs.</h2>
+        <p class="label">Desktop walkthrough</p>
+        <h2>Let an assistant run tenforty.</h2>
         <p>
-          tenforty does the arithmetic. Your assistant helps explain it. Try
-          these fictional numbers first. No code or installation needed.
+          Start with fictional numbers. You’ll get two estimates and a script
+          you can use again, without typing commands yourself.
+        </p>
+        <ol>
+          <li>
+            <h3>Open an empty folder</h3>
+            <p>
+              Create a folder called <b>Tax Preview</b>. Leave personal
+              documents out. Open it in
+              <a href="https://code.claude.com/docs/en/desktop-quickstart"
+                >Claude Desktop’s Code tab</a
+              >,
+              <a href="https://learn.chatgpt.com/docs/app"
+                >Codex in ChatGPT Desktop</a
+              >
+              or
+              <a href="https://antigravity.google/docs/get-started/"
+                >Google Antigravity</a
+              >. Choose a local session. You may need a paid plan or permission
+              to install software.
+            </p>
+          </li>
+          <li>
+            <h3>Paste this request</h3>
+            <blockquote id="setup">
+              Work only in this folder. Check for Python, create an isolated
+              environment and install tenforty from PyPI. Ask before installing
+              system software. Save a script and run it for a single filer in
+              2025 with $75,000 in wages, federal only. Run it again adding
+              $12,000 in long-term capital gains. Show the installed version,
+              inputs and actual results of both runs. Compare the federal tax
+              amounts. If setup fails, stop and tell me what’s missing.
+            </blockquote>
+            <button data-copy="setup" type="button">Copy request</button>
+          </li>
+          <li>
+            <h3>Check the comparison</h3>
+            <p>
+              Look for the two runs. Did only the gain change? Ask which figures
+              explain the difference and what the assistant had to assume. If
+              setup stalls,
+              <a href="#browser">try the example in your browser</a>.
+            </p>
+            <p>
+              Before trying your own figures,
+              <a href="#privacy">review your privacy options</a>. The
+              <a
+                href="https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#run-a-python-script"
+                >household walkthrough</a
+              >
+              shows how to check the inputs for a more detailed return. Once you
+              have a draft, <a href="#compare">compare the two returns</a>.
+            </p>
+          </li>
+        </ol>
+      </section>
+      <section id="terminal">
+        <p class="label">Terminal walkthrough</p>
+        <h2>Run it yourself.</h2>
+        <p>
+          In a Python environment, install <code>tenforty</code> with
+          <code>pip install tenforty</code>. Run this in Python to see how a
+          $12,000 long-term gain changes federal tax for a single filer earning
+          $75,000.
+        </p>
+        <pre><code>from tenforty import evaluate_return
+
+for gain in (0, 12000):
+    result = evaluate_return(
+        year=2025,
+        w2_income=75000,
+        long_term_capital_gains=gain,
+    )
+    print(gain, result.federal_total_tax)</code></pre>
+        <p>
+          <a
+            href="https://github.com/mmacpherson/tenforty/blob/main/docs/installation.md"
+            >Installation by platform</a
+          >
+          ·
+          <a href="https://github.com/mmacpherson/tenforty#your-first-return"
+            >Try a family return</a
+          >
+          · <a href="#compare">Compare with your draft</a>
+        </p>
+      </section>
+      <section id="browser">
+        <p class="label">Browser walkthrough</p>
+        <h2>Try it in two browser tabs.</h2>
+        <p>
+          No installation needed. The
+          <a href="calculator.html">calculator</a> runs in this browser. It has
+          no inputs for dependents, age, blindness or credit eligibility. If
+          those affect your return, check the
+          <a
+            href="https://github.com/mmacpherson/tenforty/blob/main/docs/browser-calculator-contract.md"
+            >calculator’s coverage</a
+          >
+          and try the <a href="#guide">desktop walkthrough</a>.
         </p>
         <ol>
           <li>
@@ -95,40 +197,27 @@
               the estimates. Enter the gain on the sale, not the sale price.
             </p>
           </li>
-          <li>
-            <h3>Compare it with your prepared return</h3>
-            <p>
-              When you have a draft, check that both calculations cover the same
-              year, filing status and income. Compare adjusted gross income
-              first, then taxable income, then tax. A refund or balance due also
-              reflects payments and withholding.
-            </p>
-            <blockquote id="comparison">
-              Where do these two estimates first differ? List the inputs or
-              assumptions I should check, then suggest two questions I can ask
-              my preparer. Flag anything the figures alone can’t explain.
-            </blockquote>
-            <button data-copy="comparison" type="button">Copy question</button>
-            <p>
-              The browser calculator has no inputs for dependents, age,
-              blindness or credit eligibility. If those affect your return,
-              <a
-                href="https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md"
-                >use the Python guide</a
-              >
-              and check which facts tenforty supports. Review the
-              <a
-                href="https://github.com/mmacpherson/tenforty/blob/main/docs/browser-calculator-contract.md"
-                >calculator’s coverage</a
-              >
-              before interpreting a gap.
-            </p>
-          </li>
         </ol>
+      </section>
+      <section id="compare">
+        <p class="label">When your draft is ready</p>
+        <h2>Compare the two returns.</h2>
+        <p>
+          When you have a draft, check that both calculations cover the same
+          year, filing status and income. Compare adjusted gross income first,
+          then taxable income, then tax. A refund or balance due also reflects
+          payments and withholding.
+        </p>
+        <blockquote id="comparison">
+          Where do these two estimates first differ? List the inputs or
+          assumptions I should check, then suggest two questions I can ask my
+          preparer. Flag anything the figures alone can’t explain.
+        </blockquote>
+        <button data-copy="comparison" type="button">Copy question</button>
       </section>
       <section id="privacy">
         <p class="label">Privacy</p>
-        <h2>Choose what you share.</h2>
+        <h2>Where do my figures go?</h2>
         <p>
           The calculator runs in your browser. Pasting amounts into a hosted
           chat sends them to that provider. You can use made-up numbers instead.
@@ -138,10 +227,11 @@
         <details>
           <summary>Work offline</summary>
           <p>
-            Download a local model and open the calculator while connected.
-            Choose the year and wait for the estimate. Turn off cloud features
-            and disconnect before using real figures. Try the example offline
-            first.
+            Download a model in
+            <a href="https://lmstudio.ai/docs/app/offline">LM Studio</a> or
+            Ollama and open the calculator while connected. Choose the year and
+            wait for the estimate. Turn off cloud features and disconnect before
+            using real figures. Try the example offline first.
             <a href="https://docs.ollama.com/quickstart">Set up Ollama ↗</a>
           </p>
         </details>
@@ -149,7 +239,8 @@
           <summary>Use a zero-retention host</summary>
           <p>
             This option takes a terminal and an API key. The host still
-            processes your prompts. Check the model, storage settings and
+            processes your prompts. Together can cache intermediate computations
+            for up to 24 hours. Check the model, storage settings and
             <a
               href="https://docs.together.ai/docs/administration/zero-data-retention"
               >retention policy</a
@@ -164,9 +255,9 @@
           <summary>Use your usual chat app</summary>
           <p>
             Sign in to your assistant in a second tab. Start with the
-            <a href="#guide">sample questions</a>. Review your account’s privacy
-            settings before sharing any figures. A local calculation doesn’t
-            make a hosted chat private.
+            <a href="#browser">sample questions</a>. Review your account’s
+            privacy settings before sharing any figures. A local calculation
+            doesn’t make a hosted chat private.
           </p>
         </details>
       </section>
