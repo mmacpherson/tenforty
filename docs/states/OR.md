@@ -2,8 +2,8 @@
 
 Graph computes Oregon Form OR-40 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS also has an Oregon
-program for 2024 and 2025, used with `backend="ots"`, and when `backend` is
-omitted while the OTS extension is installed; it accepts no state facts. No
+program for 2024 and 2025, used with `backend="ots"`; it accepts no state
+facts. No
 backend computes Oregon before 2024. The state facts model is
 `state_facts.OR`.
 
@@ -95,7 +95,7 @@ subtracted.
   wages $60,000, `qualified_tips=5000`: before $4,044, now $3,603 (line 19
   $47,690, table row 47,600-47,700 column S $3,859, less $256).
 - **OTS now receives dependents and the age boxes** (tenforty-3nvf). On OTS
-  (`backend="ots"`, or `backend` omitted with OTS installed), 2025 single, wages $60,000, two dependents: before $4,377,
+  (`backend="ots"`), 2025 single, wages $60,000, two dependents: before $4,377,
   now $3,865, as graph (line 19 $56,490, chart $4,633, less 3 x $256).
 - **OTS refuses the 2025 Schedule 1-A amounts** (`qualified_tips`,
   `qualified_overtime`, `vehicle_loan_interest`); it

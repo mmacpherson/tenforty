@@ -287,3 +287,31 @@ def explain_ots_route(groups: Iterable[tuple[object, object]]) -> str:
             f"backend='graph' or backend='auto' computes {it} on the graph backend."
         )
     return " ".join(sentences)
+
+
+def explain_graph_route(groups: Iterable[tuple[object, object]]) -> str:
+    """Say what to do when returns routed to graph meet an install without it.
+
+    Used on the OTS-only package, where the "auto" default still routes 2024
+    and 2025 returns in graph scope to the graph backend.
+    """
+    wheres = []
+    all_on_ots = True
+    for year, state in groups:
+        tax_year = _year_value(year)
+        tax_state = _state_value(state)
+        wheres.append(_where(tax_year, tax_state))
+        all_on_ots = all_on_ots and ots_serves(tax_year, tax_state)
+    remedy = (
+        f"Pass backend='ots' to compute {_the_returns(wheres)} on OTS, or install"
+        if wheres and all_on_ots
+        else "Install"
+    )
+    return (
+        "This install has no graph backend (an OTS-only build), and "
+        f"{_the_returns(wheres)} {'is' if len(wheres) == 1 else 'are'} routed "
+        "to it; under the default, backend='auto', every 2024 or 2025 return in "
+        "graph scope is. "
+        f"{remedy} a build with the graph engine: the published wheels include "
+        "it, and a source build does unless TENFORTY_WITHOUT_GRAPH=1 is set."
+    )

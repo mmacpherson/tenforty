@@ -127,7 +127,8 @@ def test_federal_aggregates_require_the_maine_taxed_part(year, inputs, field):
     with pytest.raises(UnsupportedInputError) as refusal:
         _me(year, w2_income=50_000, **inputs)
     message = str(refusal.value)
-    assert f"state_facts.ME.{field}" in message
+    assert refusal.value.identifier == f"state_facts.ME.{field}"
+    assert f"state_facts=tenforty.state_facts.ME({field}=...)" in message
     assert "explicit zero" in message
 
 

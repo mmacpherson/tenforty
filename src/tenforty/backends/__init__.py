@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from .._ots_extension import ots_unavailable_reason
 from ..models import BackendUnavailableError
-from ..routing import BackendChoice, Engine, select_backend
+from ..routing import BackendChoice, Engine, explain_graph_route, select_backend
 from .ots import OTSBackend
 from .protocol import TaxBackend
 
@@ -92,6 +92,12 @@ def get_backend(
         BackendUnavailableError: If the selected backend is not installed.
 
     """
-    return require_available(
-        select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
-    )
+    engine = select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
+    try:
+        return require_available(engine)
+    except BackendUnavailableError as error:
+        if engine != "graph":
+            raise
+        raise BackendUnavailableError(
+            f"{error}. {explain_graph_route([(year, state)])}"
+        ) from None

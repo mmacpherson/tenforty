@@ -550,6 +550,33 @@ def test_unavailable_graph_raises_up_front(monkeypatch, backend, on_error):
         )
 
 
+@pytest.mark.parametrize("entry", ["scalar", "batch", "get_backend"])
+def test_unavailable_graph_names_the_remedy_for_a_bare_call(monkeypatch, entry):
+    """On an OTS-only install a bare graph-year call says how to proceed."""
+    monkeypatch.setattr(GraphBackend, "is_available", lambda self: False)
+    calls = {
+        "scalar": lambda: tenforty.evaluate_return(year=2025, w2_income=50_000),
+        "batch": lambda: tenforty.evaluate_returns(year=2025, w2_income=[50_000]),
+        "get_backend": lambda: get_backend(year=2025),
+    }
+    with pytest.raises(BackendUnavailableError) as refusal:
+        calls[entry]()
+    message = str(refusal.value)
+    assert message.startswith("Graph backend is not available")
+    assert "OTS-only build" in message
+    assert "backend='ots'" in message
+    assert "build with the graph engine" in message
+
+
+def test_unavailable_graph_offers_ots_only_where_ots_serves(monkeypatch):
+    """Illinois has no OTS program, so the remedy is the graph build alone."""
+    monkeypatch.setattr(GraphBackend, "is_available", lambda self: False)
+    with pytest.raises(BackendUnavailableError) as refusal:
+        tenforty.evaluate_return(year=2025, state="IL", w2_income=50_000)
+    assert "backend='ots'" not in str(refusal.value)
+    assert "build with the graph engine" in str(refusal.value)
+
+
 def test_backend_unavailable_error_is_an_import_error():
     """Availability failures are ImportErrors, still caught as RuntimeError."""
     assert issubclass(BackendUnavailableError, ImportError)

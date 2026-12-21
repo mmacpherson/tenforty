@@ -16,7 +16,8 @@
   credit, the Ohio Business Income Deduction, Massachusetts, Pennsylvania and
   Virginia low-income credits, New York dependent exemptions and household
   credit, the New Jersey tax table, no negative North Carolina tax); whole-dollar
-  state amounts and full-precision brackets; new `assumptions` records; and
+  state tax (and, outside New Jersey, state AGI and taxable income);
+  full-precision brackets; new `assumptions` records; and
   `UnsupportedInputError` asking for a state fact where OTS assumed one,
   notably every Ohio and Virginia Married/Joint return and every North
   Carolina Married/Sep return.
@@ -28,7 +29,13 @@
   `backend="auto"`.
 - The OTS-only package (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
   a 2024 or 2025 call that names no backend raises `BackendUnavailableError`
-  there; pass `backend="ots"`.
+  there; pass `backend="ots"`. The error now says so: it names the returns
+  routed to the graph backend and offers `backend="ots"` where OTS computes
+  them, or a build with the graph engine.
+- Graph required-fact errors spell the remedy as the caller writes it,
+  `state_facts=tenforty.state_facts.AZ(itemized_deductions=...)`, instead of
+  the dotted path `state_facts.AZ.itemized_deductions`. The error's
+  `identifier` is unchanged.
 - The `backend` parameter's default is the literal `"auto"` in every
   signature, replacing the install-dependent `<default backend>` marker.
   Installed-artifact smoke checks and the OTS-only CI check exercise the

@@ -63,6 +63,7 @@ from .ots_state_gaps import require_ots_state_inputs
 from .routing import (
     BackendChoice,
     Engine,
+    explain_graph_route,
     explain_ots_route,
     graph_covers,
     require_ots_serves,
@@ -1556,9 +1557,11 @@ def _require_available(engine: Engine, groups: Iterable[tuple[object, object]]) 
     try:
         require_available(engine)
     except BackendUnavailableError as error:
-        if engine != "ots":
-            raise
-        raise BackendUnavailableError(f"{error} {explain_ots_route(groups)}") from None
+        if engine == "ots":
+            message = f"{error} {explain_ots_route(groups)}"
+        else:
+            message = f"{error}. {explain_graph_route(groups)}"
+        raise BackendUnavailableError(message) from None
 
 
 def _warn_failed(engine: Engine, tax_input: TaxReturnInput, error: Exception) -> None:

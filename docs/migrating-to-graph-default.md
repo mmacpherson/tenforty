@@ -52,27 +52,32 @@ where OTS does not; the state pages have the detail.
 
 | Return | Figures that change | Which is right | Now raises where OTS computed | New or changed `assumptions` |
 |---|---|---|---|---|
-| Federal only (every state too) | 2024 Head of Household with taxable income above $191,150: up to $64 less federal tax. Self-employment returns: AGI and taxable income can differ by a cent | Graph: OTS starts the 2024 Head of Household 32% bracket at $191,150, not $191,950 ([upstream report 1](upstream-ots-reports.md#1-2024-head-of-household-32-bracket-floor-is-191150-should-be-191950)). The cent is OTS rounding Schedule SE amounts it passes between programs | Nothing | None |
-| [Arizona](states/AZ.md) | Up to 50 cents: graph rounds the tax to whole dollars | Graph (Form 140 instructions p. 4) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the Arizona fact | Married/Sep: `az.itemized_deductions.separate_spouse_consistent` replaces `az.ots.form_140.line_43.separate_spouse_not_known`; long-term gains report `az.long_term_gain.acquired_before_2012` |
-| [California](states/CA.md) | Filers 65 or older: $149 (2024) or $153 (2025) less tax per person | Graph: the senior exemption credit (Form 540 line 9), which OTS ignores | Nonzero `schedule_1_income` or `tax_exempt_interest` without the California fact; nonzero `incentive_stock_option_gains` without `CA(alternative_minimum_tax=...)` (OTS returned no California AMT) | Married/Sep: `ca.itemized_deductions.separate_spouse_consistent` replaces `ca.ots.form_540.line_18.separate_spouse_not_known` |
-| [Massachusetts](states/MA.md) | Low incomes: the Limited Income Credit, up to about $300 less tax (a $15,000 head of household pays $60, not $354). Around $30,000: $2 less, from the printed tax table | Graph: Form 1 line 29, which the OTS map does not fill, and the printed table row, which OTS prices at income plus $25 ([upstream report 23](upstream-ots-reports.md)) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the Massachusetts fact | None. `state_taxable_income` is Form 1 line 19 on graph and line 21 on OTS, so it leaves out interest and dividends; compare the tax |
+| Federal only (every state too) | 2024 Head of Household with taxable income above $191,150: up to $64 less federal tax. A few cents elsewhere (below) | Graph: OTS starts the 2024 Head of Household 32% bracket at $191,150, not $191,950 ([upstream report 1](upstream-ots-reports.md#1-2024-head-of-household-32-bracket-floor-is-191150-should-be-191950)) | Nothing | None |
+| [Arizona](states/AZ.md) | Up to 50 cents: graph rounds the tax to whole dollars | Graph (Form 140 instructions p. 4) | `state_and_local_taxes` or the deprecated `itemized_deductions` without `AZ(itemized_deductions=...)` (OTS already refused `federal_itemized` for Arizona); nonzero `schedule_1_income` or `tax_exempt_interest` without the Arizona fact | Married/Sep: `az.itemized_deductions.separate_spouse_consistent` replaces `az.ots.form_140.line_43.separate_spouse_not_known`; long-term gains report `az.long_term_gain.acquired_before_2012` |
+| [California](states/CA.md) | Filers 65 or older: $149 (2024) or $153 (2025) less tax per person | Graph: the senior exemption credit (Form 540 line 9), which OTS ignores | `state_and_local_taxes` or the deprecated `itemized_deductions` without `CA(itemized_deductions=...)` (OTS already refused `federal_itemized` for California); nonzero `schedule_1_income` or `tax_exempt_interest` without the California fact; nonzero `incentive_stock_option_gains` without `CA(alternative_minimum_tax=...)` (OTS returned no California AMT) | Married/Sep: `ca.itemized_deductions.separate_spouse_consistent` replaces `ca.ots.form_540.line_18.separate_spouse_not_known` |
+| [Massachusetts](states/MA.md) | Low incomes: the Limited Income Credit, up to about $300 less tax (a $15,000 head of household pays $60, not $354). Around $30,000: $2 less, from the printed tax table | Graph: Form 1 line 29, which the OTS map does not fill, and the printed table row, which OTS prices at income plus $25 ([upstream report 23](upstream-ots-reports.md)) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the Massachusetts fact. `Widow(er)` is refused on both, but now as `UnsupportedReturnError`, not `UnsupportedInputError` (below) | None. `state_taxable_income` is Form 1 line 19 on graph and line 21 on OTS, so it leaves out interest and dividends; compare the tax |
 | [Michigan](states/MI.md) | Computes; OTS refused every Michigan return | Graph: OTS applies no MI-1040 line 9a exemption | An age-65 flag without `MI(subtractions=...)` (OTS refused these too) | Not comparable: OTS refused |
-| [North Carolina](states/NC.md) | Low incomes: tax 0 where OTS reported a negative tax (as low as −$472.50); `state_taxable_income` 0, not negative. Elsewhere up to 50 cents of rounding | Graph: D-400 line 15 "If zero or less, enter a zero" ([upstream report 6](upstream-ots-reports.md#6-nc-d-400-line-15-can-go-negative-finding-nc-ots-negative-tax)) | Every Married/Sep return without `NC(spouse_claims_itemized_deductions=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the North Carolina fact | None |
+| [North Carolina](states/NC.md) | Low incomes: tax 0 where OTS reported a negative tax (as low as −$472.50); `state_taxable_income` 0, not negative. Elsewhere up to 50 cents of rounding | Graph: D-400 line 15 "If zero or less, enter a zero" ([upstream report 6](upstream-ots-reports.md#6-nc-d-400-line-15-can-go-negative-finding-nc-ots-negative-tax)) | Every Married/Sep return without `NC(spouse_claims_itemized_deductions=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the North Carolina fact. Federal itemized expenses (any of the three inputs) need `NC(itemized_deductions=...)`; OTS refused them too, unless `standard_or_itemized="Standard"` | None |
 | [New Jersey](states/NJ.md) | $1 to $4 more tax on many returns | Graph: the Tax Table row "at least / but less than", where OTS prices the row below ([upstream report 22](upstream-ots-reports.md)) | Federal itemized expenses without `NJ(medical_expense_deduction=..., property_tax_deduction=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the New Jersey fact | `nj.nj_1040.line_41.property_tax_deduction_not_claimed` on most returns; `nj.nj_1040.line_16a.us_obligation_interest_taxed` with interest |
-| [New York](states/NY.md) | Dependents: $1,000 less New York taxable income each (about $55 of tax). Household credit at federal AGI up to $32,000: $5 to $15 less tax per household member on joint, head of household and surviving-spouse returns. Married/Sep with low income: up to $22 more tax (below). Taxable income of $65,000 or more: about $2 either way | Graph: line 36 dependent exemptions and the published household credit tables, which our OTS map does not feed; the rate schedule above $65,000 ([upstream report 8](upstream-ots-reports.md#8-ny-it-201-line-39-keeps-the-tax-table-above-65000-of-taxable-income-finding-ny-ots-table-above-65k)) | Nonzero `schedule_1_income` or `tax_exempt_interest` without the New York fact | Married/Sep: `ny.household_credit.separate_spouse_not_supplied` (no household credit without the spouse's AGI and dependents; OTS gave a credit from the filer's own AGI) and `ny.itemized_deductions.separate_spouse_consistent` |
+| [New York](states/NY.md) | Dependents: $1,000 less New York taxable income each (about $55 of tax). Household credit at federal AGI up to $32,000: $5 to $15 less tax per household member on joint, head of household and surviving-spouse returns. Married/Sep with low income: up to $22 more tax (below). Taxable income of $65,000 or more: about $2 either way | Graph: line 36 dependent exemptions and the published household credit tables, which our OTS map does not feed; the rate schedule above $65,000 ([upstream report 8](upstream-ots-reports.md#8-ny-it-201-line-39-keeps-the-tax-table-above-65000-of-taxable-income-finding-ny-ots-table-above-65k)) | `state_and_local_taxes` or the deprecated `itemized_deductions` without `NY(itemized_deductions=...)` (OTS already refused `federal_itemized` for New York); nonzero `schedule_1_income` or `tax_exempt_interest` without the New York fact | Married/Sep: `ny.household_credit.separate_spouse_not_supplied` (no household credit without `NY(spouse_federal_agi=..., spouse_dependents=...)`; OTS gave a credit from the filer's own AGI) and `ny.itemized_deductions.separate_spouse_consistent` |
 | [Ohio](states/OH.md) | Self-employment: the Business Income Deduction, often hundreds of dollars less (a $60,000 Schedule C pays $0, not about $1,100). 65 or older: $50 less. Elsewhere under $1 of rounding | Graph: the Schedule of Business Income and the senior citizen credit, which OTS leaves out (and reported as `oh.ots.*.not_taken`) | **Every Married/Joint return** without `OH(spouses_both_have_qualifying_income=...)`; rental income without `OH(other_business_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Ohio fact | `oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined` on low incomes, until you pass `eitc_eligible` |
 | [Oregon](states/OR.md) | Up to about $1, occasionally up to $5.88, from tax table pricing | Graph: the published table row | Federal itemized expenses without `OR(itemized_deductions=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Oregon fact | `or.local_income_tax_not_included` at higher incomes; `or.itemized_deductions.separate_spouse_consistent` on Married/Sep |
 | [Pennsylvania](states/PA.md) | Low incomes: Schedule SP Tax Forgiveness (a $15,000 joint return pays $369, not $460.50). Incentive stock options: taxed (3.07% of the spread). Up to 50 cents of rounding | Graph: PA-40 line 21 and line 1a, which OTS leaves out | Low-income Married/Sep without `PA(spouse_eligibility_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Pennsylvania fact | `pa.pa_40.line_2.us_obligation_interest_taxed` with interest |
-| [Virginia](states/VA.md) | Low incomes: the Credit for Low-Income Individuals (a $15,000 single filer pays $0, not $148.50). Up to 50 cents of rounding | Graph: Form 760 line 23 credits, which OTS does not compute | **Every Married/Joint return** without `VA(spouse_virginia_adjusted_gross_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Virginia fact | `va.credit.federal_eic_not_determined` on low incomes, until you pass `eitc_eligible` |
+| [Virginia](states/VA.md) | Low incomes: the Credit for Low-Income Individuals (a $15,000 single filer pays $0, not $148.50). Up to 50 cents of rounding | Graph: Form 760 line 23 credits, which OTS does not compute | **Every Married/Joint return** without `VA(spouse_virginia_adjusted_gross_income=...)`; nonzero `schedule_1_income` or `tax_exempt_interest` without the Virginia fact. Federal itemized expenses (any of the three inputs) need `VA(itemized_deductions=...)`; OTS refused them too, unless `standard_or_itemized="Standard"` | `va.credit.federal_eic_not_determined` on low incomes, until you pass `eitc_eligible` |
 
 Two rows are worth a second look:
 
-- **New York married filing separately at low income.** Without the spouse's
-  federal AGI and dependents, the graph claims no household credit and says so
-  in `assumptions`; OTS claimed a credit from the filer's own AGI. The credit
-  needs the spouses' combined AGI to be $32,000 or less, so for most couples
-  the graph's 0 is right. If yours qualify, pass
-  `NY(spouse_federal_agi=..., spouse_dependents=...)`.
+- **New York married filing separately at low income.** The household credit
+  (IT-201 line 40, Table 3) depends on both spouses' federal AGI and on the
+  dependents on both returns. Without them the graph claims no credit and
+  says so in `assumptions`; OTS claimed a credit from the filer's own AGI,
+  which is not the Table 3 amount for any spouse income. The graph's figure is
+  right when the spouses' combined federal AGI is over $32,000, where no credit
+  is allowed. Otherwise, pass both facts:
+  `state_facts=tenforty.state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`.
+  For example, 2025, wages $15,000: 281 without the facts (OTS: 259); 243
+  with a spouse who has no income and no dependents (Table 3 counts both
+  spouses: credit $38); 281 with a spouse earning $40,000.
 - **Ohio and Virginia joint returns raise without their fact.** OTS computed
   them by assuming the answer: Ohio's joint filing credit was never taken, and
   Virginia's Spouse Tax Adjustment never applied, which overstates a
@@ -93,15 +98,26 @@ return meets:
 | `IN(county_code=...)` | Every Indiana return (OTS never computed Indiana) |
 | `<state>(taxable_other_income=...)` | A nonzero `schedule_1_income`, in AZ, CA, MA, NC, NJ, NY, OH, OR, PA and VA |
 | `<state>(taxable_exempt_interest=...)` | A nonzero `tax_exempt_interest`, in the same states |
-| The state's own itemized amount | Federal itemized expenses in AZ, CA, NC, NJ, NY, OR and VA ([prepared state itemized deductions](state-facts.md#prepared-state-itemized-deductions)) |
+| The state's own itemized amount | Federal itemized expenses in AZ, CA, NC, NJ, NY, OR and VA ([prepared state itemized deductions](state-facts.md#prepared-state-itemized-deductions)); OTS already refused them in NC and VA, and refused `federal_itemized` in AZ, CA and NY |
 | `OH(other_business_income=...)` | Ohio with `rental_income` |
 | `PA(spouse_eligibility_income=...)` | Pennsylvania Married/Sep at low income |
 | `CA(alternative_minimum_tax=...)` | California with `incentive_stock_option_gains` |
 
 ### Result fields
 
-- **Whole dollars.** AZ, CA, MA, NC, NJ, NY, OH, PA and VA report state AGI,
-  taxable income and tax in whole dollars, as the forms do; OTS kept cents.
+- **Whole dollars.** AZ, CA, MA, NC, NY, OH, OR, PA and VA report state AGI,
+  taxable income and tax in whole dollars, as the forms do. New Jersey
+  reports its tax in whole dollars but keeps cents in state AGI and taxable
+  income (wages of $60,000.49 give $60,000.49 and $59,000.49). OTS kept cents.
+- **Federal cents.** Federal-only figures can differ by a few cents in two
+  ways. With self-employment income, OTS passes the Schedule SE and Form 8995
+  amounts between its programs rounded to cents, while the graph carries them
+  exactly, so AGI, the QBI deduction, taxable income, SE tax and the tax can
+  move by a cent or so. Where the Tax Computation Worksheet applies (taxable
+  income of $100,000 or more), the graph's tax is the worksheet's exact
+  figure and OTS's own arithmetic can differ by cents: 2024 Married/Joint,
+  wages $1,500,000, taxable income $1,470,800 gives $470,321.50, which is
+  37% of it less $73,874.50, where OTS gives $470,321.48.
 - **Brackets at full precision.** `state_tax_bracket` reads 1.75, 5.525 or
   6.85 where OTS printed 1.8, 5.5 or 6.9.
 - **`None` where a rate is undefined.** A state effective rate is `None` when
@@ -113,6 +129,16 @@ return meets:
 - **The earned income credit** (`federal_earned_income_credit`) is computed
   once you pass `eitc_eligible` and `num_eitc_children`; OTS always reports
   `None`.
+
+### Exception classes
+
+A few returns that both engines refuse change exception class. Both classes
+are `ValueError` subclasses, so `except ValueError` catches either:
+
+| Return | `backend="ots"` | Default |
+|---|---|---|
+| Massachusetts `Widow(er)` (Form 1 has no such status) | `UnsupportedInputError` | `UnsupportedReturnError` |
+| Michigan with an age-65 flag, `schedule_1_income` or `tax_exempt_interest` and without the fact | `UnsupportedReturnError` (OTS refuses every Michigan return) | `UnsupportedInputError` naming the fact |
 
 ### Still the same
 
@@ -185,9 +211,15 @@ Named single-meaning inputs will replace it.
 
 ## Earlier releases
 
-The sections below describe releases 2025.13 and 2025.14, when the default
-was, in turn, `"auto"` and then `"ots"`. Their statements about the default
-describe those releases.
+The sections below record what releases 2025.13 and 2025.14 changed, when the
+default was, in turn, `"auto"` and then `"ots"`. They describe those releases,
+not the current one, and some of their statements have since changed: Windows
+now has graph-only wheels ([Installation](installation.md#windows)), 2018
+`self_employment_income` and `rental_income` now compute on OTS, and
+Mississippi now takes `schedule_1_income`, tax-exempt interest and itemized
+amounts with its state facts ([Mississippi](states/MS.md)). For the current
+contract, read the sections above, [Backends](backends.md) and
+[State facts](state-facts.md).
 
 ### 2025.14: the OTS default is back
 
