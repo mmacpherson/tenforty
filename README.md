@@ -5,19 +5,21 @@
 [![Python Version](https://img.shields.io/pypi/pyversions/tenforty.svg)](https://pypi.org/project/tenforty/)
 [![License](https://img.shields.io/github/license/mmacpherson/tenforty.svg)](https://github.com/mmacpherson/tenforty/blob/main/LICENSE.txt)
 
-Before you open TurboTax or meet with your accountant, get a detailed
-preview of your return. `tenforty` is a Python library that estimates
-US federal and state income taxes.
+Before you open TurboTax or meet with your accountant, preview your
+return with `tenforty`, a Python library that estimates US federal and
+state income taxes.
 
 ## Understand your return with a coding agent
 
-“Where does most of my tax bill come from? Which deductions and credits
-make the biggest difference?” Ask in plain English. A coding agent can
-write the script and explain the results. `tenforty` does the arithmetic.
+A coding agent is an AI assistant that can write and run code. Ask it
+in plain English, “What drives my tax bill? How much do my credits save
+me?” The agent explains the results. `tenforty` does the arithmetic.
 
-Then ask “What if I sold another $50,000 of stock?” Compare the estimates side by side.
+Then ask, “What if I sold another $50,000 of stock?” Compare the two
+estimates side by side.
 
-[Choose how to try it][coding-agent] — offline, with a zero-retention host, or with a hosted assistant’s standard settings.
+[Try a sample return][coding-agent] offline, with a zero-retention host,
+or with a hosted assistant on its standard settings.
 
 Prefer to write your own Python? Try Colab with sample data.
 [![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)

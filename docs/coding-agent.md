@@ -5,6 +5,10 @@ income to taxable income to tax, and show which deductions and credits
 made the biggest difference. You can take the resulting questions to
 your accountant or check the figures against your filing software.
 
+The result gives you totals and selected fields. For each explanation,
+ask to see a field or a comparison that supports it. A full line-by-line
+return can include details the library doesn’t model.
+
 A coding agent can write and run a small Python script for you. Keep the
 script so you can see exactly what went into `tenforty` and run it again
 when a new form arrives.
@@ -16,9 +20,9 @@ The agent may still send your conversation, file contents and command
 output to a model provider. Choose a setup before entering real figures.
 
 1. **Entirely offline.** Install the tools and download a local model
-   first. Connect your agent to a local model using a tool such as
-   [Ollama in local-only mode](https://docs.ollama.com/faq). Work in a
-   folder outside cloud sync. Disconnect from the network before opening
+   first. Connect your agent to a model on your computer. Turn off
+   cloud features (see [Ollama’s local-only setting](https://docs.ollama.com/faq)).
+   Work in a folder outside cloud sync. Disconnect before opening
    your figures and keep the session and its logs local.
 2. **A host with zero data retention.** A configurable agent such as
    [pi](https://github.com/badlogic/pi-mono) or
@@ -31,11 +35,14 @@ output to a model provider. Choose a setup before entering real figures.
    [Claude Code](https://claude.com/claude-code) or
    [Codex](https://github.com/openai/codex), check your plan’s settings
    for chat history, retention and training before deciding what to share.
+   Check for local transcripts and command logs too. They can contain
+   your figures.
 
 You can also use either hosted option **without sharing your figures**.
 Ask for a script using the fictional example below. Review it for network
 calls, close the agent, and run the script offline with your own numbers
-in a separate folder the agent cannot read. Keep the output private too.
+in a folder you keep out of the agent’s workspace. Restrict the agent’s
+file access so it can’t read that folder later. Keep the output private too.
 
 ## Make a first estimate
 
@@ -63,8 +70,9 @@ Leave those out. Here is a prompt you can try with invented figures.
 >
 > Then show federal and state figures separately. Explain how we got
 > from income to tax, which deductions and credits mattered most, and
-> what the calculation assumed. Give me the script and a short list of
-> things to check before filing.
+> what the calculation assumed. Back up each explanation with a printed
+> result or a second run changing one input. Label any inference. Give
+> me the script and a short list of things to check before filing.
 
 Check the mapping against the [API reference](api-reference.md) and
 [your state’s guidance](../README.md#what-is-covered). For instance, the
@@ -94,7 +102,8 @@ That adds $12,000 to the $12,000 of gains already in the example.
 > Run the same return with `long_term_capital_gains` increased from
 > $12,000 to $24,000. Hold everything else fixed. Show me the original
 > tax, revised tax and difference for federal and California separately.
-> Which lines explain the change?
+> Which fields changed? Show the figures behind your explanation and
+> say what you can’t tell from the results.
 
 You can check the comparison by running the saved script twice. Bring
 any unexplained difference to your preparer along with the assumptions
