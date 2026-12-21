@@ -608,3 +608,219 @@ def test_age_62_required_exactly_when_it_changes_tax(
         assert error.identifier == "state_facts.NJ.filer_62_or_older"
         asked = True
     assert asked == changes
+
+
+FACTS_ASSUMED = "nj.nj_1040.line_29.retirement_facts_assumed"
+COVERED = dict(year=2025, state="NJ", backend="graph", taxable_interest=15_000)
+
+
+def _covered_facts(**facts):
+    return state_facts.NJ(medical_expense_deduction=20_000, **facts)
+
+
+@pytest.mark.parametrize(
+    ("facts", "gross_income", "reported"),
+    [
+        ({}, 15_000, True),
+        ({"filer_62_or_older": True}, 0, False),
+        ({"filer_62_or_older": False}, 15_000, False),
+    ],
+    ids=["unset", "62-or-older", "under-62"],
+)
+def test_unrequired_age_is_reported_where_it_moves_gross_income(
+    facts, gross_income, reported
+):
+    """Deductions cover the income, so tax is 0 at any age, but line 29 is not."""
+    result = evaluate_return(**COVERED, state_facts=_covered_facts(**facts))
+    assert result.state_total_tax == 0
+    assert result.state_adjusted_gross_income == gross_income
+    assert (FACTS_ASSUMED in {record.id for record in result.assumptions}) == reported
+
+
+def test_unrequired_cap_is_reported_on_a_joint_return():
+    """One spouse 65, the other under 62, no eligible_spouse_income: reported."""
+    result = evaluate_return(
+        year=2025,
+        state="NJ",
+        filing_status="Married/Joint",
+        backend="graph",
+        filer_65_or_older=True,
+        taxable_interest=30_000,
+        state_facts=state_facts.NJ(
+            medical_expense_deduction=40_000, spouse_62_or_older=False
+        ),
+    )
+    assert result.state_total_tax == 0
+    assert FACTS_ASSUMED in {record.id for record in result.assumptions}
+
+
+def test_wage_earner_reports_no_retirement_assumption():
+    """Wages over $3,000 and no pension: lines 28a-28c are 0 at any age."""
+    result = evaluate_return(
+        year=2025, state="NJ", filing_status="Single", backend="graph", w2_income=60_000
+    )
+    ids = {record.id for record in result.assumptions}
+    assert FACTS_ASSUMED not in ids
+    assert PENSION_NOT_APPLIED not in ids
+
+
+def test_batches_report_rather_than_refuse():
+    """evaluate_returns gets the assumption on each row, not a refusal."""
+    from tenforty import evaluate_returns
+
+    frame = evaluate_returns(
+        year=2025,
+        state="NJ",
+        backend="graph",
+        taxable_interest=[15_000, 20_000],
+        state_facts=_covered_facts(),
+    )
+    assert frame["state_total_tax"].to_list() == [0, 0]
+    assert all(
+        any(FACTS_ASSUMED in record for record in row)
+        for row in frame["assumptions"].to_list()
+    )
+
+
+# Targets every age can reach: with the filer 62 or older, line 27 above
+# $100,000 jumps from line 29 of $25,000 to $62,500, so a taxable income of
+# $15,000 has no input there.
+@pytest.mark.parametrize(
+    ("output", "target"),
+    [("state_adjusted_gross_income", 15_000), ("state_taxable_income", 2_000)],
+)
+def test_planning_on_gross_income_requires_the_age(output, target):
+    """A solve or marginal rate of a figure the exclusion moves needs the age."""
+    from tenforty import marginal_rate, solve_for_income
+
+    for call in (
+        lambda facts: solve_for_income(
+            target,
+            **{k: v for k, v in COVERED.items() if k != "backend"},
+            for_input="taxable_interest",
+            output=output,
+            state_facts=facts,
+        ),
+        lambda facts: marginal_rate(
+            **{k: v for k, v in COVERED.items() if k != "backend"},
+            wrt="taxable_interest",
+            output=output,
+            state_facts=facts,
+        ),
+    ):
+        with pytest.raises(UnsupportedInputError) as raised:
+            call(_covered_facts())
+        assert raised.value.code == "required_fact"
+        assert raised.value.identifier == "state_facts.NJ.filer_62_or_older"
+        call(_covered_facts(filer_62_or_older=True))
+        call(_covered_facts(filer_62_or_older=False))
+
+
+def test_planning_figures_with_the_age_given():
+    """With the filer 62 or older, gross income is 0 up to 75,000 of interest."""
+    from tenforty import marginal_rate, solve_for_income
+
+    common = {k: v for k, v in COVERED.items() if k != "backend"}
+    facts = _covered_facts(filer_62_or_older=True)
+    assert (
+        marginal_rate(
+            **common,
+            wrt="taxable_interest",
+            output="state_adjusted_gross_income",
+            state_facts=facts,
+        )
+        == 0
+    )
+    solved = solve_for_income(
+        15_000,
+        **common,
+        for_input="taxable_interest",
+        output="state_adjusted_gross_income",
+        state_facts=facts,
+    )
+    assert (
+        evaluate_return(
+            **common | {"taxable_interest": solved}, backend="graph", state_facts=facts
+        ).state_adjusted_gross_income
+        == 15_000
+    )
+
+
+def test_planning_on_tax_keeps_the_tax_rule():
+    """Tax is 0 at any age here, so a tax marginal rate needs no age."""
+    from tenforty import marginal_rate
+
+    common = {k: v for k, v in COVERED.items() if k != "backend"}
+    for output in ("state_total_tax", "total_tax"):
+        marginal_rate(
+            **common,
+            wrt="taxable_interest",
+            output=output,
+            state_facts=_covered_facts(),
+        )
+
+
+@given(
+    year=st.sampled_from(YEARS),
+    filer_65=st.booleans(),
+    spouse_65=st.booleans(),
+    filer_62=st.sampled_from([None, True, False]),
+    spouse_62=st.sampled_from([None, True, False]),
+    cap=st.sampled_from([None, 0, 20_000, 1_000_000]),
+    interest=st.sampled_from(
+        [15_000, 60_000, 100_000, 100_001, 125_000, 125_001, 150_000]
+    ),
+    medical=st.sampled_from([0, 200_000]),
+)
+def test_joint_requiredness_matches_completions(
+    year, filer_65, spouse_65, filer_62, spouse_62, cap, interest, medical
+):
+    """Joint: a request is refused iff some completion of its missing facts changes tax."""
+    if (filer_65 and filer_62 is False) or (spouse_65 and spouse_62 is False):
+        return
+    given_facts = {
+        name: value
+        for name, value in (
+            ("filer_62_or_older", filer_62),
+            ("spouse_62_or_older", spouse_62),
+            ("eligible_spouse_income", cap),
+        )
+        if value is not None
+    }
+    common = dict(
+        year=year,
+        state="NJ",
+        filing_status="Married/Joint",
+        backend="graph",
+        filer_65_or_older=filer_65,
+        spouse_65_or_older=spouse_65,
+        taxable_interest=interest,
+    )
+
+    def tax(**facts):
+        return evaluate_return(
+            **common,
+            state_facts=state_facts.NJ(medical_expense_deduction=medical, **facts),
+        ).state_total_tax
+
+    choices = {
+        "filer_62_or_older": [True] if filer_65 else [True, False],
+        "spouse_62_or_older": [True] if spouse_65 else [True, False],
+        "eligible_spouse_income": [0, 1_000_000],
+    }
+    completions = [{}]
+    for name, values in choices.items():
+        options = [given_facts[name]] if name in given_facts else values
+        completions = [
+            completion | {name: value}
+            for completion in completions
+            for value in options
+        ]
+    taxes = {tax(**completion) for completion in completions}
+    try:
+        tax(**given_facts)
+        refused = False
+    except UnsupportedInputError as error:
+        assert error.code == "required_fact"
+        refused = True
+    assert refused == (len(taxes) > 1)

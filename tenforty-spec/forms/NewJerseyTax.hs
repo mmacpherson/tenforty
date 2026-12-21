@@ -98,15 +98,15 @@ propertyTaxDeductionDescription =
 
 filer62Description :: Text
 filer62Description =
-  "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the answer can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, the filer is taken as under 62, which leaves tax unchanged but can overstate line 29."
+  "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the answer can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, the filer is taken as under 62, which leaves tax unchanged; where lines 28a to 28c would differ, the result reports nj.nj_1040.line_29.retirement_facts_assumed, and a derivative or solve of a New Jersey figure other than tax requires the fact."
 
 spouse62Description :: Text
 spouse62Description =
-  "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required when spouse_65_or_older is not set and the answer can change tax, on the same test as filer_62_or_older. Absent where not required, the spouse is taken as under 62."
+  "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required when spouse_65_or_older is not set and the answer can change tax, on the same test as filer_62_or_older. Absent where not required, the spouse is taken as under 62, reported and required for planning as for filer_62_or_older."
 
 eligibleSpouseIncomeDescription :: Text
 eligibleSpouseIncomeDescription =
-  "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27, nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so line 28b cannot exceed it. How income from jointly held property splits between spouses is not stated in the booklet. Required on such a return when the cap can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Not read otherwise."
+  "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27, nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so line 28b cannot exceed it. How income from jointly held property splits between spouses is not stated in the booklet. Required on such a return when the cap can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, it is taken as 0, reported and required for planning as for filer_62_or_older. Not read otherwise."
 
 filer62NeededDescription :: Text
 filer62NeededDescription =
@@ -119,6 +119,10 @@ spouse62NeededDescription =
 eligibleSpouseIncomeNeededDescription :: Text
 eligibleSpouseIncomeNeededDescription =
   "On a joint return exactly one spouse is 62 or older, and only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b); the cap can change New Jersey tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0)."
+
+planningFactsDescription :: Text
+planningFactsDescription =
+  "A derivative or solve of a New Jersey figure other than tax (line 29 gross income, taxable income, the bracket) reads lines 28a to 28c, and whether a filer or spouse is 62 or older, or the eligible spouse's income on a joint return, changes them here, though not the tax (NJ-1040 lines 28a and 28b, Worksheet D)."
 
 data NewJerseyYear = NewJerseyYear
   { njYear :: Int,
@@ -298,6 +302,19 @@ newJersey1040 year = form "nj_1040" (njYear year) $ do
   declare (RequiredWhenLine "filer_62_or_older" "nj.retirement_exclusion.filer_age_62" allFilingStatuses "Filer62Needed" filer62NeededDescription)
   declare (RequiredWhenLine "spouse_62_or_older" "nj.retirement_exclusion.spouse_age_62" [MarriedJoint] "Spouse62Needed" spouse62NeededDescription)
   declare (RequiredWhenLine "eligible_spouse_income" "nj.retirement_exclusion.eligible_spouse_income" [MarriedJoint] "EligibleSpouseIncomeNeeded" eligibleSpouseIncomeNeededDescription)
+  -- Where the missing facts cannot change tax they are not required, but
+  -- lines 28a-29 and those after them still take absent 62 facts as under
+  -- 62 and an absent eligible_spouse_income as 0. Reported, and required
+  -- for derivatives and solves of any output but tax.
+  retirementFactsAssumed <- interior "RetirementFactsAssumed" "retirement_facts_assumed" (ifPos (possibleExclusions .-. l28c) (dollars 1) (dollars 0))
+  _ <- interior "Filer62NeededForIncome" "filer_62_or_older_needed_for_income" (ifTrue filer65 (dollars 0) retirementFactsAssumed)
+  _ <- interior "Spouse62NeededForIncome" "spouse_62_or_older_needed_for_income" (onJointReturn (ifTrue spouse65 (dollars 0) retirementFactsAssumed))
+  _ <- interior "EligibleSpouseIncomeNeededForIncome" "eligible_spouse_income_needed_for_income" (minE oneSpouseEligible retirementFactsAssumed)
+  let taxOnlyOutputs = ["L43", "L54", "L66", "L67", "L68"]
+  declare (PlanningRequiredWhenLine "filer_62_or_older" "nj.retirement_exclusion.filer_age_62.planning" allFilingStatuses "Filer62NeededForIncome" taxOnlyOutputs planningFactsDescription)
+  declare (PlanningRequiredWhenLine "spouse_62_or_older" "nj.retirement_exclusion.spouse_age_62.planning" [MarriedJoint] "Spouse62NeededForIncome" taxOnlyOutputs planningFactsDescription)
+  declare (PlanningRequiredWhenLine "eligible_spouse_income" "nj.retirement_exclusion.eligible_spouse_income.planning" [MarriedJoint] "EligibleSpouseIncomeNeededForIncome" taxOnlyOutputs planningFactsDescription)
+  reportedWhenLine "nj.nj_1040.line_29.retirement_facts_assumed" "state_facts.NJ.filer_62_or_older" "RetirementFactsAssumed" False "The retirement exclusions (NJ-1040 lines 28a to 28c) took the filer, and on a joint return the spouse, as under 62 where state_facts.NJ.filer_62_or_older or spouse_62_or_older was not given (and, with one spouse 62 or older, took state_facts.NJ.eligible_spouse_income as 0 where it was not given). New Jersey tax is the same either way here, so those facts were not required. But New Jersey gross income (line 29, state_adjusted_gross_income), taxable income (lines 39 and 42) and the bracket can be overstated by up to the exclusion they could give, up to $100,000 joint, $75,000 single, head of household or widow(er), $50,000 separate. Give those facts to settle it."
   _ <- interior "Filer62Conflict" "filer_62_or_older_conflict" (ifTrue filer65 (ifTrue filer62Given (ifTrue filer62 (dollars 0) (dollars 1)) (dollars 0)) (dollars 0))
   _ <- interior "Spouse62Conflict" "spouse_62_or_older_conflict" (ifTrue spouse65 (ifTrue spouse62Given (ifTrue spouse62 (dollars 0) (dollars 1)) (dollars 0)) (dollars 0))
   requireThat (Require "nj_filer_62_consistent" allFilingStatuses [] [] [LessEqual (IntegerLine "Filer62Conflict") (IntegerLiteral 0)] "state_facts.NJ.filer_62_or_older cannot be False when filer_65_or_older is set.")

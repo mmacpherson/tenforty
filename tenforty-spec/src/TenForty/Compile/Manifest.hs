@@ -94,6 +94,14 @@ formEntry form =
                                 ],
                      not (null conditions)
                    ]
+                ++ [ "planning_required_when" .= conditions
+                   | let conditions =
+                           [ object ["id" .= ident, "statuses" .= map statusLabel statuses, "line" .= node lid, "exempt_outputs" .= map node exempt, "description" .= message]
+                           | PlanningRequiredWhenLine target ident statuses lid exempt message <- obligations,
+                             target == field
+                           ],
+                     not (null conditions)
+                   ]
             RawFact -> ["kind" .= ("raw" :: Text)]
     stubEntry (Stub lid bead reason) =
       object

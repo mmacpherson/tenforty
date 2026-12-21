@@ -103,6 +103,12 @@ data Obligation
   | -- | Field, criterion id, statuses, a 0/1 line and the reason: the state
     -- fact is required on those statuses when it is absent and the line is 1.
     RequiredWhenLine Text Text [FilingStatus] LineId Text
+  | -- | Field, criterion id, statuses, a 0/1 line, the outputs exempt from it
+    -- and the reason: for a derivative or solve whose output reads this
+    -- form's lines other than the exempt ones, the state fact is required on
+    -- those statuses when it is absent and the line is 1 (at the point, and
+    -- at a solve's answer). Plain evaluation does not read it.
+    PlanningRequiredWhenLine Text Text [FilingStatus] LineId [LineId] Text
   | -- | A state fact and a raw Bool line set to 1 when the fact is supplied,
     -- so the graph can tell an absent fact from a supplied zero.
     FactPresence Text LineId

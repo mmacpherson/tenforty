@@ -546,6 +546,49 @@ def _require_line_conditional_facts(tax_input: TaxReturnInput, form: dict) -> No
             )
 
 
+def _require_planning_facts(tax_input: TaxReturnInput, output_nodes: list[str]) -> None:
+    """Refuse a derivative or solve whose output depends on an absent fact here.
+
+    A fact's ``planning_required_when`` applies when the output reads one of
+    the form's nodes other than its exempt (tax-only) outputs: such a figure
+    can move with the fact even where tax does not, so plain evaluation
+    reports the default it took, and planning asks for the fact. Checked at
+    the point of a derivative and at a solve's answer.
+    """
+    form = _form_for(tax_input.state, tax_input.year.value)
+    if form is None:
+        return
+    prefix = f"{form['form']}_"
+    status = tax_input.filing_status.value
+    pending = [
+        (fact, condition)
+        for fact in form["facts"]
+        for condition in fact.get("planning_required_when", ())
+        if status in condition["statuses"]
+        and tax_input._state_facts.get(fact["field"]) is None
+        and any(
+            node.startswith(prefix) and node not in condition["exempt_outputs"]
+            for node in output_nodes
+        )
+    ]
+    if not pending:
+        return
+    evaluator, _ = _input_runtime(tax_input)
+    for fact, condition in pending:
+        if evaluator.eval(condition["line"]) >= 0.5:
+            path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
+            raise UnsupportedInputError(
+                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                code="required_fact",
+                identifier=path,
+                details={
+                    "criterion": condition["id"],
+                    "status": status,
+                    "outputs": output_nodes,
+                },
+            )
+
+
 def _require_declared_invariants(tax_input: TaxReturnInput) -> None:
     form = _form_for(tax_input.state, tax_input.year.value)
     if form is None:
@@ -1575,6 +1618,7 @@ class GraphBackend:
         _require_prepared_amounts_fixed(tax_input, input_nodes)
         _require_declared_axes(tax_input.year.value, input_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
+        _require_planning_facts(tax_input, output_nodes)
 
         return evaluator.gradient_multi_output(output_nodes, input_nodes)
 
@@ -1596,6 +1640,7 @@ class GraphBackend:
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, None)
+        _require_planning_facts(tax_input, output_nodes)
         state_mapping = state_natural_to_node(tax_input.state, tax_input.year.value)
         year = tax_input.year.value
         natural_names = [
@@ -1665,6 +1710,7 @@ class GraphBackend:
         input_nodes = self._solve_input_nodes(tax_input, var, output_nodes[0])
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
 
+        _require_planning_facts(tax_input, output_nodes)
         if _float_solve_exception(tax_input, var):
             return self._float_solve(
                 tax_input, output_nodes, float(target) / scale, var, input_nodes
@@ -1680,7 +1726,7 @@ class GraphBackend:
             rebuild = _validated_copy(tax_input, var)
         if original_ordinary is None:
             original_ordinary = tax_input.ordinary_dividends
-        return self._exact_solve(
+        solution = self._exact_solve(
             tax_input,
             output_nodes,
             (float(target), scale, field),
@@ -1689,6 +1735,10 @@ class GraphBackend:
             original_ordinary,
             input_nodes,
         )
+        # Where the absent facts cannot move the output at the answer, the
+        # answer holds under every value they could take.
+        _require_planning_facts(rebuild(solution), output_nodes)
+        return solution
 
     def _solve_input_nodes(
         self, tax_input: TaxReturnInput, var: str, output_node: str

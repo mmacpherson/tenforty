@@ -89,9 +89,24 @@ partnership and S corporation income) total $3,000 or less (Worksheet D line
 The test compares line 43 tax, after exemptions, deductions and the filing
 threshold, so a return whose tax is the same at any age, such as one below the
 threshold or one whose deductions cover its income, is not asked. Absent
-there, the filer is taken as under 62: tax is right, but
-`state_adjusted_gross_income` (line 29) can be above what a filer 62 or older
-would enter, by up to the whole exclusion.
+there, the filer is taken as under 62 (and an absent `eligible_spouse_income`
+as 0): tax is right, but `state_adjusted_gross_income` (line 29),
+`state_taxable_income` and `state_tax_bracket` can be overstated by up to the
+exclusion. Where they would differ, the result reports
+`nj.nj_1040.line_29.retirement_facts_assumed`; a wage earner, whose lines 28a
+to 28c are 0 at any age, sees nothing.
+
+Derivatives and solves (`marginal_rate`, `marginal_rates`, `solve_for_income`)
+follow the output:
+
+| Output | The facts are required when |
+|---|---|
+| Tax: `state_total_tax`, `total_tax` (lines 43, 54, 66 to 68) | Tax can change, as for `evaluate_return` |
+| Any other New Jersey figure: `state_adjusted_gross_income`, `state_taxable_income`, `state_tax_bracket` and raw New Jersey lines | Lines 28a to 28c can change: at the point, and for a solve also at its answer |
+| Federal outputs | Never: they do not read the New Jersey return |
+
+`evaluate_returns` batches never refuse for this; each row reports the
+assumption instead.
 
 Optional facts:
 
