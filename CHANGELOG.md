@@ -1,5 +1,14 @@
 ## [Unreleased]
 
+### Documentation (a shorter README)
+
+- The README is now a short introduction: install, a first return, the common
+  next steps and what is covered. The detail it carried moved to new pages
+  under docs/: [API reference](docs/api-reference.md),
+  [Backends](docs/backends.md), [Installation](docs/installation.md),
+  [Examples](docs/examples.md), [Previewing your own return with a coding
+  agent](docs/coding-agent.md) and [Related projects](docs/related-projects.md).
+
 ### Changed (graph evaluation is faster; results unchanged)
 
 - The graph backend computes the same results, bit for bit, in less time
@@ -1361,7 +1370,7 @@
 - **`evaluate_returns` frames now have one declared schema.** Columns are the
   inputs in signature order, then the `InterpretedTaxReturn` fields, with
   declared dtypes, for both backends, both modes, and empty, failed and
-  mixed-engine batches. See [the frame](README.md#the-evaluate_returns-frame).
+  mixed-engine batches. See [the frame](docs/api-reference.md#the-evaluate_returns-frame).
   - **Float inputs passed as whole numbers are now Float64, not Int64.** For
     example `w2_income=[50000, 60000]` used to give an Int64 `w2_income`
     column on OTS. Values are unchanged; code that relied on an integer dtype

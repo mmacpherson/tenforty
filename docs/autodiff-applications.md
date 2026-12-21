@@ -15,7 +15,7 @@ The examples use 2024 law and the graph backend, on federal-only returns. They
 are analysis examples, not tax advice or a general optimizer.
 
 The examples use federal-only returns. The
-[backend scope table](../README.md#which-backend-computes-your-return) lists
+[backend scope table](backends.md#which-backend-computes-your-return) lists
 state/year coverage. On supported state returns `marginal_rates` includes
 the state slope where available. Prepared state itemized amounts are held
 fixed during planning. Whole-dollar rounding passes the underlying slope

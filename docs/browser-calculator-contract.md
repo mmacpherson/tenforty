@@ -63,6 +63,15 @@ output, while active thresholds retain the graph runtime's right-hand convention
 The calculator derives combined effects by adding the federal and selected-state
 vectors entry by entry, while state slopes are available (see above).
 
+A state's assumptions that the graph reports by a line (its manifest
+`line_conventions`) are in the contract as `reported_assumptions`, per year:
+each has the Python assumption id, its condition node and its text.
+`BrowserTaxRuntime.evaluate()` returns `assumptions`, the ones whose condition
+is 1 for the return, and the page lists them beside the state figures. The
+browser supplies no state facts and never determines the earned income
+credit, so each applies as written. Assumptions Python adds in its own code,
+rather than by a graph line, are not in the contract.
+
 ## Failure and accuracy contract
 
 Unknown years, jurisdictions, filing statuses, public inputs, missing graph nodes,
@@ -79,6 +88,8 @@ The executable contract has two halves:
    the same pinned values and gradient vectors. The gradient pins cover an
    ordinary bracket, capital-gain stacking, AMT, Additional Medicare Tax and
    NIIT, and a state-side income node. A deliberately stale node must raise.
+   A pinned case may also list `expected_assumptions`, which the page must
+   report and Python's `evaluate_return` must include.
 
 This makes the checked-in scenario values a bridge between Python and the browser
 rather than deriving either side's expected result from the other at test time.
