@@ -1,0 +1,151 @@
+# Backends: which engine computes your return
+
+tenforty has two calculation engines, called backends:
+
+- **OTS**, [Open Tax Solver](https://opentaxsolver.sourceforge.net/), a
+  long-running open-source tax program. tenforty wraps its C++ code. It covers
+  federal returns for 2018–2025 and a set of states.
+- **Graph**, tenforty's own engine. Tax forms are written in a Haskell DSL
+  ([`tenforty-spec/`](../tenforty-spec/)), compiled to JSON graphs, and
+  evaluated by a Rust runtime exposed to Python. It covers 2024 and 2025.
+  Because the whole return is one differentiable graph, it can report
+  planning sensitivities (`marginal_rate`, `marginal_rates`) and solve for an
+  input (`solve_for_income`), which OTS can't. It is included in the
+  published wheels.
+
+The `backend` argument picks one: `"ots"`, `"graph"`, or `"auto"`, which picks
+per return.
+
+## Which backend computes your return
+
+**With OTS installed, the default is OTS** (`backend="ots"`): every return is computed on OTS,
+federal returns for 2018–2025, and for 2024–2025 the states AZ, CA, MA, MI, NC,
+NJ, NY, OH, OR, PA and VA, plus the states without an income tax (earlier years
+have fewer states; see the Colab demo's table). Any other state raises
+`UnsupportedReturnError` before computing, naming the graph alternative where
+there is one. In 2025.14 OTS also refuses what it would compute wrongly:
+every Michigan return, and the
+[state inputs its maps do not yet deliver](migrating-to-graph-default.md#ots-refuses-state-inputs-its-maps-do-not-deliver).
+
+**On full installs the graph backend is opt-in** (`backend="graph"` or
+`backend="auto"`); [graph-only installs](installation.md#graph-only-installations)
+use the `"auto"` column below by default. It is validated for the returns in
+the table. Graph requests outside scope need `allow_unvalidated=True`.
+
+| Return | `backend="auto"` | `backend="graph"` |
+|---|---|---|
+| Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
+| 2024–2025, federal only (`state=None`) | Graph | Graph |
+| 2024–2025 in AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ, NY, OH, OR, PA or VA, or a state without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) | Graph | Graph |
+| 2024 in MD | Raises: the local income tax is not a public input | Raises, naming the reason, unless `allow_unvalidated=True` |
+| 2025 in MD | Raises: Form 502CG is pending and the local income tax is not a public input | Raises, naming the reasons, unless `allow_unvalidated=True` |
+| 2024–2025 in AL, AR, CO, CT, DC, DE, GA, HI, IA, ID, KS, KY, LA, MN, MO, MT, ND, NE, NH, NM, OK, RI, SC, UT, VT, WI or WV | Raises, naming the reasons | Raises, naming the reasons, unless `allow_unvalidated=True` |
+
+- <a id="graph-coverage"></a>**Graph coverage.** Graph has forms for every
+  state and DC, but a 2024–2025 state is validated, and in graph scope, only
+  when its known graph-side defects are closed and official values support it.
+  The other states stay out for a named reason: an open defect, missing
+  evidence, or a decision.
+  [Graph state scope](error-handling.md#graph-state-scope-under-auto) has the
+  reasons. CA, MD, ME, NC and NY use
+  [prepared state itemized amounts](state-facts.md#prepared-state-itemized-deductions).
+  Some graph returns need a [state fact](state-facts.md) that has no default
+  before they compute, even with only wages: every Indiana return needs
+  `state_facts.IN(county_code=...)`; Married/Joint returns in Ohio
+  (`state_facts.OH(spouses_both_have_qualifying_income=...)`), Virginia
+  (`state_facts.VA(spouse_virginia_adjusted_gross_income=...)`) and Mississippi
+  (`state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`)
+  need theirs; a North Carolina Married/Sep return needs
+  `state_facts.NC(spouse_claims_itemized_deductions=...)`; and a Mississippi
+  Widow(er) return needs `state_facts.MS(head_of_family_eligible=...)`.
+  Mississippi, which OTS doesn't cover, requires its facts instead of being
+  unavailable.
+- **State pages.** A state page says which form line each result is, which
+  facts are required and when, which assumptions are reported, and how graph
+  differs from OTS: [Arizona](states/AZ.md), [California](states/CA.md),
+  [Illinois](states/IL.md), [Indiana](states/IN.md), [Maine](states/ME.md),
+  [Massachusetts](states/MA.md), [Michigan](states/MI.md),
+  [Mississippi](states/MS.md), [New Jersey](states/NJ.md),
+  [New York](states/NY.md), [North Carolina](states/NC.md),
+  [Ohio](states/OH.md), [Oregon](states/OR.md),
+  [Pennsylvania](states/PA.md) and [Virginia](states/VA.md).
+- **Outside graph scope, graph refuses unless asked.** `backend="graph"` on a
+  state outside graph scope raises `UnsupportedReturnError` before computing,
+  naming the reasons, because the graph is not yet validated there and its
+  figure may be wrong. Pass `allow_unvalidated=True` to compute it on the
+  graph backend anyway. The same rule applies to `evaluate_returns` (one such
+  row refuses the whole batch), `marginal_rate`, `marginal_rates` and
+  `solve_for_income`. It never affects `"ots"` or `"auto"`.
+- **Mississippi needs facts.** MS is in graph scope, conditional on
+  [state facts](state-facts.md) with no default. A Married/Joint return
+  needs both spouses' actual Mississippi AGIs,
+  `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)`;
+  a Widow(er) return needs `MS(head_of_family_eligible=...)` (Head_of_House
+  defaults to the documented resident-dependent baseline). Without them the
+  call raises `UnsupportedInputError` before computing. MS Married/Joint
+  state and total-tax derivatives and solves over household income are
+  unsupported, and a nonzero `schedule_1_income`, `state_adjustment`,
+  `dependent_exemptions`, `itemized_deductions`, `state_and_local_taxes` or
+  `federal_itemized` regular-tax amount is refused for MS: itemizing on MS is
+  not supported through either itemized input. [Mississippi](states/MS.md)
+  has the details.
+- **The earned income credit needs facts.** `eitc_eligible=False` gives a
+  determined 0, with no child count needed. `eitc_eligible=True` with
+  `num_eitc_children` computes the credit. Otherwise it is `None` (not
+  determined), and graph Missouri returns raise; `eitc_eligible=False` is
+  accepted there. OTS always reports `None`.
+- **Under `"auto"`, OTS is chosen by coverage, not as a retry.** A state goes
+  to OTS because it is outside graph scope and OTS computes it. A return that
+  fails on the graph backend is not rerun on OTS.
+- **An explicit backend is never reinterpreted.** `backend="ots"` computes on
+  OTS and `backend="graph"` on graph, or the call raises before computing.
+  The OTS default gives the results of releases before 2025.13, but not every
+  earlier contract: the deduction election, the frame schema and the error
+  behavior changed for both backends. See
+  [Migrating between backends](migrating-to-graph-default.md).
+- **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
+  a return routed to graph raises `BackendUnavailableError` there.
+
+## Choosing a backend explicitly
+
+To force one backend, pass it explicitly. `backend="graph"` computes a
+federal-only return or a state in graph scope, and a state outside it only with
+`allow_unvalidated=True`, since the graph is not yet validated there;
+[Migrating between backends](migrating-to-graph-default.md) lists every
+difference to expect between `"ots"` and `"auto"`:
+
+``` python
+from tenforty import evaluate_return
+
+evaluate_return(year=2025, state="IL", w2_income=100_000, backend="graph")
+evaluate_return(
+    year=2025, state="CO", w2_income=100_000, backend="graph", allow_unvalidated=True
+)
+```
+
+and, on an install with OTS:
+
+``` python
+evaluate_return(year=2025, w2_income=100_000, backend="ots")
+```
+
+Compared with the OTS backend, the graph backend:
+
+- covers the 2024 and 2025 tax years only;
+- has forms for many more states: in addition to the OTS states, AL, AR,
+  CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MN, MO, MS, MT,
+  ND, NE, NH, NM, OK, RI, SC, UT, VT, WI, and WV. It is validated for 2024
+  and 2025 federal-only returns, for AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ,
+  NY, OH, OR, PA and VA, and for the eight states without an income tax (AK,
+  FL, NV, SD, TN, TX, WA, WY); the other states compute only with
+  `allow_unvalidated=True` until they are validated;
+- does not map every input for every state. It raises on an input it can't
+  represent rather than dropping it;
+- takes `dependent_exemptions`, state exemption dollars (not a count), for
+  the states that use them. OTS has no such input and refuses a nonzero value.
+
+Two function families exist only on this backend and take the same return
+arguments as `evaluate_return`, including `allow_unvalidated` for a state
+outside graph scope: `marginal_rate`/`marginal_rates` and `solve_for_income`.
+The [API reference](api-reference.md#marginal-rates-and-solving-for-an-input)
+describes both.

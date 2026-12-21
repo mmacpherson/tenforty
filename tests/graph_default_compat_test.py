@@ -498,7 +498,7 @@ def _assert_identities(result: dict, label: str, state: str | None) -> None:
     """Check the fields the contract defines from other fields.
 
     federal_income_tax is income tax plus AMT: the federal total less SE tax,
-    NIIT and Additional Medicare Tax (README Outputs). A state effective rate is
+    NIIT and Additional Medicare Tax (docs/api-reference.md Outputs). A state effective rate is
     defined exactly when there is a state and a positive state taxable income.
     """
     assert result["total_tax"] == pytest.approx(
