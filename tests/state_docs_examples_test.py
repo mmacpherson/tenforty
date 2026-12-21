@@ -7,12 +7,19 @@ import pytest
 
 DOCS_STATES = Path(__file__).resolve().parent.parent / "docs" / "states"
 STATE_PAGES = ("OH", "VA", "NC", "NY", "NJ", "MA", "PA", "CA", "AZ", "OR", "MI")
-_PYTHON_BLOCK = re.compile(r"```python\n(.*?)```", re.DOTALL)
+_QUICK_START_SECTION = re.compile(
+    r"^## Quick start\s*\n(.*?)(?=^## |\Z)",
+    re.MULTILINE | re.DOTALL,
+)
+_PYTHON_BLOCK = re.compile(r"``` ?python\n(.*?)```", re.DOTALL)
 
 
 def _quick_start_blocks(state: str) -> list[str]:
     text = (DOCS_STATES / f"{state}.md").read_text(encoding="utf-8")
-    return _PYTHON_BLOCK.findall(text)
+    section = _QUICK_START_SECTION.search(text)
+    if section is None:
+        return []
+    return _PYTHON_BLOCK.findall(section.group(1))
 
 
 @pytest.mark.parametrize("state", STATE_PAGES)

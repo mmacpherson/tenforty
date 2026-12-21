@@ -187,11 +187,11 @@ dividends). Tax-exempt interest on OTS is reported as
   top rate of the amount. A pension of this kind inside `schedule_1_income`
   is handled by leaving it out of `taxable_other_income` (tenforty-s48h.104).
 - **Dependent filers.** A filer who can be claimed as someone else's
-  dependent gets the full exemption here; Ohio allows them none when their
-  exemption is claimed elsewhere. That can push taxable income across the
-  $26,050 zero-tax bracket and remove the $20 exemption credit — for example, a
-  single dependent with $28,450 of bank interest owes $408 under Ohio's rules,
-  while tenforty returns $0 (tenforty-s48h.105).
+  dependent gets the full line 4 personal exemption and Schedule of Credits
+  line 9 exemption credit here; Ohio allows neither when the filer is claimed
+  on another return (IT 1040 instructions, line 4). That omission can push
+  taxable income across the $26,050 zero-tax threshold and understate tax by
+  several hundred dollars.
 - **Ohio earned income credit for a qualifying child who is not a
   dependent** on a non-head-of-household return: computed when
   `eitc_eligible` is given, but an undetermined credit is not reported for

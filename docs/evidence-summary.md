@@ -2,10 +2,12 @@
 
 This page lists, for each kind of return and the engine that computes it, what
 the tests check against independent published values and what they only check
-structurally. The default, `backend="auto"`, computes 2024–2025 federal
-returns and the states in graph scope on graph, and everything else on OTS;
-`backend="graph"` refuses a state outside graph scope unless
-`allow_unvalidated=True`, and `backend="ots"` computes every return on OTS. The suite's headline test count does not certify a typical
+structurally. The default, `backend="auto"`, computes 2024–2025 federal returns and states in
+graph scope on graph, computes OTS-covered returns (such as 2018–2023 federal
+and OTS-supported state returns) on OTS, and refuses unsupported state-year
+combinations with `UnsupportedReturnError`. `backend="graph"` refuses a state
+outside graph scope unless `allow_unvalidated=True`, and `backend="ots"`
+computes returns covered by OTS and refuses the rest. The suite's headline test count does not certify a typical
 return. Many tests repeat one regime at many points, and many check agreement
 or shape rather than dollar values.
 

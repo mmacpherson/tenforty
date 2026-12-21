@@ -5,12 +5,9 @@ and the default, `backend="auto"`, sends these returns to graph. OTS computes ea
 
 ## Quick start
 
-Use this for a full-year New York State resident living outside New York City
-and Yonkers who cannot be claimed as someone else's dependent (a claimable
-single filer gets a $3,100 standard deduction under Item C instead of $8,000,
-which tenforty does not yet expose; see [Known gaps](#known-gaps)).
-`state_total_tax` is Form IT-201 line 46 (New York State tax only; NYC and
-Yonkers local taxes are not included).
+For full-year New York State residents outside NYC and Yonkers who are not
+claimed as dependents (see [Known gaps](#known-gaps)). `state_total_tax` is
+IT-201 line 46 (state tax only; no NYC or Yonkers local tax).
 
 ```python
 from tenforty import evaluate_return
@@ -28,7 +25,7 @@ for assumption in result.assumptions:
 
 For low-income Married Filing Separately returns (combined spousal federal AGI
 of $32,000 or less), pass `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`
-for the household credit; see [Optional facts](#optional-facts).
+for the household credit; see [Facts](#facts).
 
 ## What each result means
 
