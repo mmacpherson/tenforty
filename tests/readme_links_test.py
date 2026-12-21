@@ -89,6 +89,24 @@ def test_an_image_source_is_not_a_link_target():
     assert link_targets(markdown) == ([FACTS], [])
 
 
+def test_link_syntax_in_image_alt_text_is_not_a_link():
+    """Alt text renders as plain text: the image is not linked."""
+    markdown = f"![[Facts]({FACTS})](https://example.org/badge.svg)\n"
+    assert link_targets(markdown) == ([], [])
+
+
+def test_a_badge_link_counts_once():
+    """A link around an image is one ``<a>``, counted once."""
+    markdown = f"[![badge](https://example.org/badge.svg)]({FACTS}) and more\n"
+    assert link_targets(markdown) == ([FACTS], [])
+
+
+def test_leftover_reference_text_in_code_is_not_undefined():
+    """Literal ``[text][label]`` inside code is code, not a broken link."""
+    markdown = "`[x][y]`\n\n```\n[a][b]\n```\n"
+    assert link_targets(markdown) == ([], [])
+
+
 @pytest.mark.parametrize(
     ("target", "path"),
     [

@@ -1,57 +1,63 @@
-"""The link targets README.md uses, read by a CommonMark parser.
+"""The link targets README.md uses, as rendered by a CommonMark parser.
 
-Links come from markdown-it-py's CommonMark parse: each ``link_open`` token's
-href, with reference links already resolved by the parser (a duplicate
-definition resolves to the first, as CommonMark specifies). Text the parser
-does not make a link (code, HTML comments, escaped or unbalanced brackets) is
-not a link here either. Image sources are not link targets.
+The document is rendered to HTML with markdown-it-py in CommonMark mode, and
+the targets are the ``href`` of every ``<a>`` element in that HTML, so what
+this reports is exactly what renders. The parser resolves reference links
+(a duplicate definition resolves to the first, as CommonMark specifies), and
+text it does not make a link (code, HTML comments, escaped or unbalanced
+brackets, link syntax inside image alt text) yields no ``<a>``. Image sources
+are not link targets; a badge link around an image counts once, by its
+``<a>``.
 """
 
 import re
+from html.parser import HTMLParser
 
 from markdown_it import MarkdownIt
 
 REPOSITORY = "https://github.com/mmacpherson/tenforty/blob/main/"
 
 LEFTOVER_REFERENCE = re.compile(r"\[([^\]]+)\]\[([^\]]*)\]")
+CODE_ELEMENTS = frozenset({"code", "pre"})
 
 
-def _walk(tokens):
-    for token in tokens:
-        yield token
-        if token.children:
-            yield from _walk(token.children)
+class _Links(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.targets: list[str] = []
+        self.text: list[str] = []
+        self._code_depth = 0
 
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href")
+            if href is not None:
+                self.targets.append(href)
+        if tag in CODE_ELEMENTS:
+            self._code_depth += 1
+        self.text.append("\0")
 
-def _rendered_text(inline) -> str:
-    parts = []
-    for child in inline.children or ():
-        if child.type == "text":
-            parts.append(child.content)
-        elif child.type in ("softbreak", "hardbreak"):
-            parts.append(" ")
-        else:
-            parts.append("\0")
-    return "".join(parts)
+    def handle_endtag(self, tag):
+        if tag in CODE_ELEMENTS:
+            self._code_depth -= 1
+        self.text.append("\0")
+
+    def handle_data(self, data):
+        self.text.append("\0" if self._code_depth else data)
 
 
 def link_targets(markdown: str) -> tuple[list[str], list[str]]:
-    """Return every link target used, once per use, and undefined labels.
+    """Return every rendered link target, once per ``<a>``, and undefined labels.
 
     An undefined reference link renders as its literal ``[text][label]``
-    text; such leftovers are returned as undefined labels.
+    text; such leftovers outside code are returned as undefined labels.
     """
-    tokens = MarkdownIt("commonmark").parse(markdown, {})
-    targets = [
-        token.attrGet("href") for token in _walk(tokens) if token.type == "link_open"
-    ]
-    undefined = [
-        label or text
-        for token in tokens
-        if token.type == "inline"
-        for text, label in LEFTOVER_REFERENCE.findall(_rendered_text(token))
-    ]
-    return targets, undefined
+    links = _Links()
+    links.feed(MarkdownIt("commonmark").render(markdown))
+    links.close()
+    text = "".join(links.text)
+    undefined = [label or name for name, label in LEFTOVER_REFERENCE.findall(text)]
+    return links.targets, undefined
 
 
 def repository_path(target: str) -> str | None:
