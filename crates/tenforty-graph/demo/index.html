@@ -26,7 +26,7 @@
         >tenforty</a
       >
       <nav aria-label="Main">
-        <a href="#guide">How it works</a><a href="#privacy">Privacy</a
+        <a href="#browser">Browser example</a><a href="#privacy">Privacy</a
         ><a class="calc" href="calculator.html"
           >Calculator <span aria-hidden="true">↗</span></a
         >
@@ -38,31 +38,32 @@
           <p class="label">US federal &amp; state income tax</p>
           <h1>Understand your taxes <em>before you file.</em></h1>
           <p class="lead">
-            Preview your return and ask an AI assistant what drives your tax
-            bill. Explore a change, like selling stock. Then compare your
-            estimate with the draft from TurboTax or your accountant.
+            tenforty is a free, open-source tax calculator. Estimate your income
+            tax and ask an AI assistant what would change if you sold stock or
+            got a raise. Then compare your estimate with the return TurboTax or
+            your accountant prepares.
           </p>
           <div class="actions">
             <a class="primary" href="#guide"
-              >Use a desktop assistant <span aria-hidden="true">↓</span></a
+              >Ask AI to run tenforty <span aria-hidden="true">↓</span></a
             >
-            <a href="#terminal">Run it yourself</a>
-            <a href="#browser">Try it in your browser</a>
+            <a href="#terminal">Use Python</a>
+            <a href="calculator.html">Open calculator</a>
           </div>
           <p class="disclosure">
-            <a href="#privacy">Where do my figures go?</a>
-            Even when tenforty runs locally, a hosted assistant can receive your
-            files and results.
+            The browser calculator needs no installation. Your figures stay on
+            your device unless you share them.
+            <a href="#privacy">What can an AI assistant see?</a>
           </p>
         </div>
         <img src="desk.svg" alt="" width="550" height="460" />
       </section>
       <section id="guide">
         <p class="label">Desktop walkthrough</p>
-        <h2>Let an assistant run tenforty.</h2>
+        <h2>Try it with Claude, ChatGPT or Gemini.</h2>
         <p>
-          Start with fictional numbers. You’ll get two estimates and a script
-          you can use again, without typing commands yourself.
+          Ask the app to install tenforty’s Python library and run two examples
+          with fictional income. You can do this without opening a terminal.
         </p>
         <ol>
           <li>
@@ -79,8 +80,9 @@
               or
               <a href="https://antigravity.google/docs/get-started/"
                 >Google Antigravity</a
-              >. Choose a local session. You may need a paid plan or permission
-              to install software.
+              >. Choose to work on your computer if the app asks where to run
+              the code. You may need a paid plan or permission to install
+              software.
             </p>
           </li>
           <li>
@@ -151,7 +153,7 @@ for gain in (0, 12000):
         <p class="label">Browser walkthrough</p>
         <h2>Try it in two browser tabs.</h2>
         <p>
-          No installation needed. The
+          There’s nothing to install. The
           <a href="calculator.html">calculator</a> runs in this browser. It has
           no inputs for dependents, age, blindness or credit eligibility. If
           those affect your return, check the
@@ -219,10 +221,10 @@ for gain in (0, 12000):
         <p class="label">Privacy</p>
         <h2>Where do my figures go?</h2>
         <p>
-          The calculator runs in your browser. Pasting amounts into a hosted
-          chat sends them to that provider. You can use made-up numbers instead.
-          Keep tax documents, identifiers and calculator share links out of
-          chat.
+          The calculator runs in your browser. A hosted assistant can send
+          prompts, files and results to its provider even if the calculation
+          runs on your computer. You can use made-up numbers instead. Keep tax
+          documents, identifiers and calculator share links out of chat.
         </p>
         <details>
           <summary>Work offline</summary>
