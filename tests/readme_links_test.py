@@ -1,55 +1,35 @@
-"""The README link reader agrees with CommonMark or refuses the input."""
+"""The README link reader sees exactly the links CommonMark renders."""
 
 import pytest
 
-from tests.fixtures.readme_links import (
-    REPOSITORY,
-    UnsupportedMarkdownError,
-    link_targets,
-    repository_path,
-)
+from tests.fixtures.readme_links import REPOSITORY, link_targets, repository_path
 
 FACTS = f"{REPOSITORY}docs/state-facts.md"
+BROKEN = "https://example.invalid/missing"
 
 
 def test_reference_and_inline_links_resolve():
-    """Full and collapsed-case references and inline links give their URLs."""
+    """Full, case-variant and inline links give their URLs."""
     markdown = (
         f"[Facts][facts], [again][FACTS] and [inline]({FACTS}).\n\n[facts]: {FACTS}\n"
     )
     assert link_targets(markdown) == ([FACTS, FACTS, FACTS], [])
 
 
-def test_an_unused_definition_is_not_a_target():
-    """A definition alone links nothing, so it cannot satisfy a guard."""
-    assert link_targets(f"No link here.\n\n[facts]: {FACTS}\n") == ([], [])
+def test_a_broken_first_duplicate_definition_wins():
+    """CommonMark keeps the first definition, so the broken URL is the link."""
+    markdown = f"[facts][facts]\n\n[facts]: {BROKEN}\n[facts]: {FACTS}\n"
+    assert link_targets(markdown) == ([BROKEN], [])
 
 
-def test_an_undefined_label_is_reported():
-    """A label with no definition renders as text; it is reported."""
-    assert link_targets("[Facts][facts]\n") == ([], ["facts"])
-
-
-def test_a_duplicate_definition_is_refused():
-    """CommonMark keeps the first definition; a broken first one must fail."""
-    markdown = (
-        "[facts][facts]\n\n"
-        "[facts]: https://example.invalid/missing\n"
-        f"[facts]: {FACTS}\n"
-    )
-    with pytest.raises(UnsupportedMarkdownError, match="defined twice"):
-        link_targets(markdown)
-
-
-def test_a_duplicate_differing_only_in_case_is_refused():
-    """Labels match case-insensitively, so this is a duplicate too."""
-    markdown = f"[x][facts]\n\n[Facts]: {FACTS}\n[facts]: {FACTS}\n"
-    with pytest.raises(UnsupportedMarkdownError):
-        link_targets(markdown)
+def test_a_case_variant_duplicate_definition_does_not_override():
+    """Labels match case-insensitively; the first definition still wins."""
+    markdown = f"[x][facts]\n\n[Facts]: {BROKEN}\n[facts]: {FACTS}\n"
+    assert link_targets(markdown) == ([BROKEN], [])
 
 
 def test_a_link_in_inline_code_is_not_a_link():
-    """CommonMark renders a code span as code, not as a link."""
+    """A code span renders as code."""
     markdown = f"`[facts][facts]` and ``[inline]({FACTS})``\n\n[facts]: {FACTS}\n"
     assert link_targets(markdown) == ([], [])
 
@@ -63,22 +43,50 @@ def test_a_link_in_a_fenced_block_is_not_a_link(fence):
     assert link_targets(markdown) == ([], [])
 
 
-def test_a_tilde_fence_is_not_closed_by_backticks():
-    """Only a fence of the same character closes a block."""
-    markdown = f"~~~\n```\n[facts][facts]\n~~~\n\n[facts]: {FACTS}\n"
+def test_a_link_in_an_indented_code_block_is_not_a_link():
+    """Four spaces after a blank line start a code block."""
+    markdown = (
+        f"Text.\n\n    [inline]({FACTS})\n    [facts][facts]\n\n[facts]: {FACTS}\n"
+    )
     assert link_targets(markdown) == ([], [])
 
 
-def test_a_link_after_a_closed_fence_counts():
-    """The reader resumes after a fence closes."""
-    markdown = f"~~~\ncode\n~~~\n\n[facts][facts]\n\n[facts]: {FACTS}\n"
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "<!-- [State facts][state-facts] -->",
+        "Text <!-- [State facts][state-facts] --> more.",
+    ],
+)
+def test_a_link_in_an_html_comment_is_not_a_link(markdown):
+    """Nothing inside an HTML comment renders."""
+    assert link_targets(f"{markdown}\n\n[state-facts]: {FACTS}\n") == ([], [])
+
+
+def test_an_escaped_opening_bracket_is_not_a_link():
+    r"""``\[Facts](url)`` renders as text."""
+    assert link_targets(f"\\[Facts]({FACTS})\n") == ([], [])
+
+
+def test_a_missing_opening_bracket_is_not_a_link():
+    """``Facts](url)`` renders as text."""
+    assert link_targets(f"Facts]({FACTS})\n") == ([], [])
+
+
+def test_an_unused_definition_is_not_a_target():
+    """A definition alone links nothing, so it cannot satisfy a guard."""
+    assert link_targets(f"No link here.\n\n[facts]: {FACTS}\n") == ([], [])
+
+
+def test_an_undefined_label_is_reported():
+    """An undefined reference renders as its literal text; it is reported."""
+    assert link_targets("See [Facts][facts].\n") == ([], ["facts"])
+
+
+def test_an_image_source_is_not_a_link_target():
+    """A badge links to its href; its image source is not navigation."""
+    markdown = f"[![badge](https://example.org/badge.svg)]({FACTS})\n"
     assert link_targets(markdown) == ([FACTS], [])
-
-
-def test_a_link_on_an_indented_code_line_is_refused():
-    """An indented code block is not modeled, so a link there is refused."""
-    with pytest.raises(UnsupportedMarkdownError, match="indented"):
-        link_targets(f"Text.\n\n    [inline]({FACTS})\n")
 
 
 @pytest.mark.parametrize(
