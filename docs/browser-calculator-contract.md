@@ -13,9 +13,9 @@ all 50 states, and the District of Columbia. “Covered” means the resolved gr
 contains the declared nodes and can calculate the listed public concepts. It does
 not imply that every line of every return is modeled.
 
-The graph is so far validated for federal-only returns, for IL, IN, MA, ME, MS, NC and OR,
-and for the eight states
-without an income tax (AK, FL, NV, SD, TN, TX, WA, WY);
+The graph is validated for federal-only returns, for AZ, CA, IL, IN, MA, ME,
+MI, MS, NC, NJ, NY, OH, OR, PA and VA (both 2024 and 2025), and for the eight
+states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY);
 each jurisdiction's `validated` flag and `exclusion_reasons`, per year, come from
 `tenforty.graph_scope`. Two rules use them:
 
@@ -25,8 +25,8 @@ each jurisdiction's `validated` flag and `exclusion_reasons`, per year, come fro
   Python's `allow_unvalidated=True` (tenforty-s48h).
 - The calculator menu offers a jurisdiction only when every supported year is
   validated, so a return keeps its state as the year changes. A shared link to
-  any other jurisdiction, including one validated only in the link's year (MS
-  2024 while MS 2025 was out of scope), is refused with a notice naming the years it is validated for.
+  any other jurisdiction, including one validated only in the link's year, is
+  refused with a notice naming the years it is validated for.
 
 State and combined next-dollar slopes are shown on state returns
 (`state_slopes.available` is true), and follow Python's state planning switch.

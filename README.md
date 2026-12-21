@@ -84,7 +84,7 @@ explains both.
 ## What is covered
 
 - **Tax years:** federal returns for 2018–2025.
-- **States, 2024–2025:** [Arizona][az], [California][ca], [Illinois][il],
+- **States, 2024–2025 (full-year residents):** [Arizona][az], [California][ca], [Illinois][il],
   [Indiana][in], [Maine][me], [Massachusetts][ma], [Michigan][mi],
   [Mississippi][ms], [New Jersey][nj], [New York][ny], [North Carolina][nc],
   [Ohio][oh], [Oregon][or], [Pennsylvania][pa] and [Virginia][va]. Each state's
@@ -219,8 +219,8 @@ differ.
 ## Facts only some states need
 
 A few state rules turn on a fact the general inputs can't show. Ohio's joint
-filing credit, for example, depends on whether each spouse has income of their
-own. You pass such facts with `state_facts`:
+filing credit, for example, depends on whether each spouse has at least $500 of
+qualifying income of their own. You pass such facts with `state_facts`:
 
 ``` python
 from tenforty import evaluate_return

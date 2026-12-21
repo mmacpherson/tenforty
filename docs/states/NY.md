@@ -3,6 +3,30 @@
 Graph computes New York Form IT-201 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
+## Quick start
+
+For full-year New York State residents outside NYC and Yonkers who are not
+claimed as dependents (see [Known gaps](#known-gaps)). `state_total_tax` is
+IT-201 line 46 (state tax only; no NYC or Yonkers local tax).
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="NY",
+    filing_status="Single",
+    w2_income=50_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+For low-income Married Filing Separately returns (combined spousal federal AGI
+of $32,000 or less), pass `state_facts.NY(spouse_federal_agi=..., spouse_dependents=...)`
+for the household credit; see [Facts](#facts).
+
 ## What each result means
 
 | Result field | IT-201 line | After which credits |

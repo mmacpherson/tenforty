@@ -7,6 +7,34 @@ facts. No
 backend computes Oregon before 2024. The state facts model is
 `state_facts.OR`.
 
+## Quick start
+
+Use this for a full-year Oregon resident. `state_total_tax` is Form OR-40 line
+31 (after the exemption credit, before refundable credits); Portland-area local
+income and transit taxes are not included.
+
+Oregon lets you itemize on Schedule OR-A even when you take the federal
+standard deduction — pass `state_facts.OR(itemized_deductions=...)` whenever
+your Oregon itemized deductions beat the Oregon standard deduction:
+
+```python
+from tenforty import evaluate_return, state_facts
+
+result = evaluate_return(
+    year=2025,
+    state="OR",
+    filing_status="Single",
+    w2_income=60_000,
+    state_facts=state_facts.OR(itemized_deductions=5_000),
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+See [Required facts](#required-facts) for federal itemized expenses, Schedule 1
+income, and tax-exempt interest.
+
 ## What each result means
 
 | Result field | OR-40 line | After which credits |
@@ -36,10 +64,10 @@ income-tax-only Schedule 2 lines 8, 16 and 17, less the American Opportunity
 credit (and, for 2025, the refundable adoption credit) and the premium tax
 credit; the earned income credit is not subtracted (federal tax liability
 subtraction worksheet). It is capped at $8,250 (2024) or $8,500 (2025),
-half for married filing separately, and the cap falls by a fifth for each
-$5,000 ($10,000 joint, head of household, qualifying surviving spouse) of
-federal AGI above $125,000 ($250,000), reaching 0 at $145,000 ($290,000)
-(Table 4). Graph reads line 22 and the American Opportunity credit from its
+half for married filing separately; the first step down takes effect at
+$125,000 ($250,000 joint, head of household, qualifying surviving spouse) of
+federal AGI, with each lower endpoint included, falling by a fifth per $5,000
+($10,000) step and reaching 0 at $145,000 ($290,000) (Table 4). Graph reads line 22 and the American Opportunity credit from its
 federal return; the inputs carry no premium tax credit or Schedule 2 line 8,
 16 or 17 tax. Self-employment tax, Additional Medicare Tax and net investment
 income tax are not federal income tax for this line and are not subtracted.

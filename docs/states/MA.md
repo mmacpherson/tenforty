@@ -3,6 +3,34 @@
 Graph computes Massachusetts Form 1 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 
+## Quick start
+
+Use this for a full-year Massachusetts resident. `state_total_tax` is Form 1
+line 28 less the Limited Income Credit (line 29), before refundable credits;
+`state_taxable_income` is Form 1 line 19 (5.0% income, excluding Schedule B
+interest/dividends and capital gains).
+
+Massachusetts allows a charitable deduction (Schedule Y line 9c) even when you
+take the federal standard deduction — pass it via `state_facts.MA`:
+
+```python
+from tenforty import evaluate_return, state_facts
+
+result = evaluate_return(
+    year=2025,
+    state="MA",
+    filing_status="Single",
+    w2_income=50_000,
+    state_facts=state_facts.MA(charitable_deduction=2_000),
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+Also see [Required facts](#required-facts) for rent (`rent_paid`), W-2 box 16
+(`state_wages`), and Schedule 1 or tax-exempt interest.
+
 ## What each result means
 
 | Result field | Form 1 line | After which credits |
