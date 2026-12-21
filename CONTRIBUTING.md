@@ -2,6 +2,9 @@
 
 Thanks for your interest in contributing to `tenforty`!
 
+Start with the [contributor standards](docs/contributor-standards.md) for examples,
+tax evidence, assumptions and disagreements between calculators.
+
 ## Development Setup
 
 See [docs/develop.md](./docs/develop.md) for detailed instructions on setting up
