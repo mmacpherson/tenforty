@@ -161,7 +161,8 @@ Line 31 is not reported: absent `medical_expense_deduction`, it is a silent 0.
 
 The tests: `tests/ots_nj_gains_business_test.py` and
 `tests/ots_nj_exemptions_rental_test.py` (report 22),
-`tests/parity/backend_parity_test.py` (report 10).
+`tests/parity/backend_parity_test.py` (report 10), and
+`tests/parity/nj_retirement_exclusion_parity_test.py` (retirement exclusions).
 
 ## Known gaps
 
