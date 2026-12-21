@@ -388,3 +388,103 @@ For scenario R tenforty takes the reading the deriver chose: lines 28a and
 `state_facts.NJ(eligible_spouse_income=50_000)`. The literal worksheet would
 give tax 0 (ambiguity 1 above). For scenario I it takes no tax at or below
 the filing threshold, as N.J.S.A. 54A:2-4 provides (ambiguity 3).
+
+## Band edges in cents (T1-T6), derived 2026-12-21
+
+Independent derivation under a stated convention, by the same blind deriver, from the same official files only. The convention was supplied: line 27 above $100,000.00 is in the second band and above $125,000.00 in the third; a percentage of line 27 is entered to the cent, half up; entries keep cents. The derivation follows as written.
+
+### NJ-1040 band-edge follow-up (T1–T6), tax years 2024 and 2025
+
+- Evidence kind: **independent derivation under a stated convention.** It uses the same official documents as `derivation.md` in this folder; their sha256 values are listed there.
+- No tax software was run. `python3` was used only as a Decimal calculator and to read rows from the Tax Table PDF.
+- Derivation date: 2026-12-20.
+
+#### Stated convention (given by the requester; not printed in the booklet)
+- (a) Worksheet D bands:
+  - more than $100,000.00 falls in "$100,001–$125,000";
+  - more than $125,000.00 falls in "$125,001–$150,000";
+  - exactly $100,000.00 or $125,000.00 stays in the lower band.
+- (b) A percentage of line 27 is entered to the cent, rounded half up.
+- (c) Every other entry keeps its cents. The Tax Table row is chosen using line 42 with cents.
+
+#### Rules from the booklet (identical in 2024 and 2025)
+- Worksheet D (booklet p.21): line 1 is the maximum exclusion.
+  - Single: $75,000, then 37.5% of line 27, then 18.75% of line 27.
+  - Joint: $100,000, then 50% of line 27, then 25% of line 27.
+- Worksheet D line 2 = line 28a = 0.
+- Worksheet D line 3 = line 1 − line 2.
+- Worksheet D lines 4–7 = NJ-1040 lines 15, 18, 21 and 22. Each is 0 here.
+- Worksheet D line 8 = 0, so the $3,000 test passes. Line 9 = line 3.
+- Lines 28b and 28c = line 9 (p.20). Line 29 = line 27 − line 28c (p.20).
+- Exemptions (p.6): $1,000 Regular plus $1,000 Senior 65+ per person aged 66. Line 13 is 2,000 for a single filer and 4,000 for a joint couple.
+- Line 42 = line 29 − line 13 (lines 30, 38, 39, 41, 42; pp.23, 25, 31).
+- Line 43 uses the Tax Table, because line 42 is below $100,000 (p.31).
+  - The column is "1 or 3" for single, or "2, 4, or 5" for joint.
+  - The Tax Table rows are numerically identical in 2024 and 2025.
+- Line 54 = line 43: there are no credits, use tax, interest or shared-responsibility payment (p.41).
+
+#### Derivations (each applies to both years)
+
+**T1. Single, 66. Line 27 = 100,000.00** (the "$0–$100,000" band, by convention (a))
+- Worksheet D: line 1 = 75,000.00; line 2 = 0; line 3 = 75,000.00; lines 4–8 = 0; line 9 = 75,000.00.
+- Line 28b = 75,000.00. Line 29 = 25,000.00. Line 13 = 2,000. Line 42 = 23,000.00.
+- Line 43 = **333**: Tax Table p.56, row at least 23,000 / but less than 23,050, column "1 or 3".
+- Line 54 = 333.
+
+**T2. Single, 66. Line 27 = 100,000.01** (the middle band, by convention (a))
+- Line 1 = 0.375 × 100,000.01 = 37,500.00375, which rounds half up to 37,500.00.
+- Line 3 = 37,500.00; line 8 = 0; line 9 = 37,500.00.
+- Line 28b = 37,500.00. Line 29 = 62,500.01. Line 13 = 2,000. Line 42 = 60,500.01.
+- Line 43 = **1,852**: Tax Table p.59, row 60,500 / 60,550, column "1 or 3".
+- Line 54 = 1,852.
+
+**T3. Single, 66. Line 27 = 125,000.00** (the middle band, by convention (a))
+- Line 1 = 0.375 × 125,000.00 = 46,875.00.
+- Line 3 = 46,875.00; line 9 = 46,875.00.
+- Line 28b = 46,875.00. Line 29 = 78,125.00. Line 13 = 2,000. Line 42 = 76,125.00.
+- Line 43 = **2,723**: Tax Table p.61, row 76,100 / 76,150, column "1 or 3".
+- Line 54 = 2,723.
+
+**T4. Single, 66. Line 27 = 125,000.01** (the top band; also not more than $150,000, so eligible)
+- Line 1 = 0.1875 × 125,000.01 = 23,437.501875, which rounds to 23,437.50.
+- Line 3 = 23,437.50; line 9 = 23,437.50.
+- Line 28b = 23,437.50. Line 29 = 101,562.51. Line 13 = 2,000. Line 42 = 99,562.51.
+- Line 42 is below 100,000, so the Tax Table applies.
+- Line 43 = **4,217**: Tax Table p.62, row 99,550 / 99,600, column "1 or 3".
+- Line 54 = 4,217.
+
+**T5. Joint, both 66. Line 27 = 100,000.01** (the middle band)
+- Line 1 = 0.50 × 100,000.01 = 50,000.005, which rounds half up to 50,000.01.
+- Line 3 = 50,000.01; line 9 = 50,000.01.
+- Line 28b = 50,000.01. Line 29 = 50,000.00. Line 13 = 4,000. Line 42 = 46,000.00.
+- Line 43 = **735**: Tax Table p.58, row 46,000 / 46,050, column "2, 4, or 5".
+- Line 54 = 735.
+
+**T6. Joint, both 66. Line 27 = 125,000.01** (the top band)
+- Line 1 = 0.25 × 125,000.01 = 31,250.0025, which rounds to 31,250.00.
+- Line 3 = 31,250.00; line 9 = 31,250.00.
+- Line 28b = 31,250.00. Line 29 = 93,750.01. Line 13 = 4,000. Line 42 = 89,750.01.
+- Line 43 = **2,185**: Tax Table p.62, row 89,750 / 89,800, column "2, 4, or 5".
+- Line 54 = 2,185.
+
+#### Summary (identical for 2024 and 2025)
+
+| Scenario | Line 27 | Worksheet D lines 1 = 3 = 9 = 28b | Line 29 | Line 13 | Line 42 | Line 43 = line 54 | Table row / column / page |
+|---|---|---|---|---|---|---|---|
+| T1 | 100,000.00 | 75,000.00 | 25,000.00 | 2,000 | 23,000.00 | 333 | 23,000–23,050 / 1 or 3 / p.56 |
+| T2 | 100,000.01 | 37,500.00 | 62,500.01 | 2,000 | 60,500.01 | 1,852 | 60,500–60,550 / 1 or 3 / p.59 |
+| T3 | 125,000.00 | 46,875.00 | 78,125.00 | 2,000 | 76,125.00 | 2,723 | 76,100–76,150 / 1 or 3 / p.61 |
+| T4 | 125,000.01 | 23,437.50 | 101,562.51 | 2,000 | 99,562.51 | 4,217 | 99,550–99,600 / 1 or 3 / p.62 |
+| T5 | 100,000.01 | 50,000.01 | 50,000.00 | 4,000 | 46,000.00 | 735 | 46,000–46,050 / 2, 4, or 5 / p.58 |
+| T6 | 125,000.01 | 31,250.00 | 93,750.01 | 4,000 | 89,750.01 | 2,185 | 89,750–89,800 / 2, 4, or 5 / p.62 |
+
+In every scenario Worksheet D line 2 = 0, lines 4–8 = 0, and line 28a = 0.
+
+#### Ambiguities
+1. The booklet's bands are printed in whole dollars. It does not say where a line 27 with cents, such as 100,000.01 or 125,000.01, belongs. Every result above rests on convention (a).
+2. The booklet does not say how to round a percentage of line 27. Convention (b) matters only in T5: 50,000.005 becomes 50,000.01. Truncating instead gives 50,000.00, so line 29 would be 50,000.01 and line 42 46,000.01. That is still the same Tax Table row, so the tax is still 735.
+3. Cents never move a line 42 across a $50 Tax Table row edge here, so convention (c) does not change any tax.
+4. Booklet p.4 lets a filer round every line to whole dollars instead. Under that option, line 27 = 100,000.01 becomes 100,000. Whole-dollar rounding is therefore an alternative to the convention, not part of it.
+   - T2 and T5 would then fall in the $0–$100,000 band. T2 would match T1, and T5 would give 28b = 100,000, line 29 = 0 and tax 0.
+   - T4 and T6 would round to 125,000, the middle band.
+   - I did not apply this option, because the convention says to keep cents.

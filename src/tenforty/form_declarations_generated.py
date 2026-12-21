@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "1f056d5ec32add8ded253149ef092e3023267aa084f00e73029b2d199b39f8f6",
+    "manifest_sha256": "f9e8f04f6a222790106b6dbbf79ba5df15daa1c4a5ef1e4dc0726de973c59682",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -2167,7 +2167,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the Other Retirement Income Exclusion could apply: lines 15, 18, 21 and 22 total $3,000 or less (or line 20a pensions are entered) and line 27 total income is above the filing threshold and at most $150,000. Absent where not required, the filer is taken as under 62.",
+            "description": "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the answer can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, the filer is taken as under 62, which leaves tax unchanged but can overstate line 29.",
             "field": "filer_62_or_older",
             "kind": "state",
             "node": "nj_1040_Filer62",
@@ -2197,7 +2197,7 @@ DECLARATIONS_BY_YEAR = {
             "required_when": [
               {
                 "concepts": [],
-                "description": "The filer is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the filer is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+                "description": "The filer is not flagged 65 or older, and whether the filer is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
                 "id": "nj.retirement_exclusion.filer_age_62",
                 "line": "nj_1040_Filer62Needed",
                 "statuses": [
@@ -2219,7 +2219,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required on the same conditions as filer_62_or_older when spouse_65_or_older is not set. Absent where not required, the spouse is taken as under 62.",
+            "description": "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required when spouse_65_or_older is not set and the answer can change tax, on the same test as filer_62_or_older. Absent where not required, the spouse is taken as under 62.",
             "field": "spouse_62_or_older",
             "kind": "state",
             "node": "nj_1040_Spouse62",
@@ -2233,7 +2233,7 @@ DECLARATIONS_BY_YEAR = {
             "required_when": [
               {
                 "concepts": [],
-                "description": "On a joint return the spouse is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the spouse is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+                "description": "On a joint return the spouse is not flagged 65 or older, and whether the spouse is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
                 "id": "nj.retirement_exclusion.spouse_age_62",
                 "line": "nj_1040_Spouse62Needed",
                 "statuses": [
@@ -2251,7 +2251,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27 (half of income from jointly held property, unless you know otherwise), nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so lines 28a and 28b together cannot exceed it. Required on such a return when line 27 is above the filing threshold and at most $150,000 and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a pensions are entered). Not read otherwise.",
+            "description": "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27, nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so line 28b cannot exceed it. How income from jointly held property splits between spouses is not stated in the booklet. Required on such a return when the cap can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Not read otherwise.",
             "field": "eligible_spouse_income",
             "kind": "state",
             "node": "nj_1040_EligibleSpouseIncome",
@@ -2262,10 +2262,11 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Married/Joint"
               }
             ],
+            "presence_node": "nj_1040_EligibleSpouseIncomeGiven",
             "required_when": [
               {
                 "concepts": [],
-                "description": "On a joint return exactly one spouse is 62 or older and the retirement exclusions can apply (line 27 above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 at most $3,000 or line 20a entered): only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b).",
+                "description": "On a joint return exactly one spouse is 62 or older, and only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b); the cap can change New Jersey tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
                 "id": "nj.retirement_exclusion.eligible_spouse_income",
                 "line": "nj_1040_EligibleSpouseIncomeNeeded",
                 "statuses": [
@@ -3446,7 +3447,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "2edd33a5b4ac40002dcdccf75544c2f22ac7ed311cac6a81303a30a6420a798a",
+    "manifest_sha256": "6acf59b3fc54551028581797bc858b1dc4e07cb19d3585245d5ff10dce1c2586",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -5605,7 +5606,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the Other Retirement Income Exclusion could apply: lines 15, 18, 21 and 22 total $3,000 or less (or line 20a pensions are entered) and line 27 total income is above the filing threshold and at most $150,000. Absent where not required, the filer is taken as under 62.",
+            "description": "True when the filer was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b; Worksheet D, Age Requirement: 62 or older). filer_65_or_older already establishes it; False contradicting that flag is refused. Required when filer_65_or_older is not set and the answer can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Absent where not required, the filer is taken as under 62, which leaves tax unchanged but can overstate line 29.",
             "field": "filer_62_or_older",
             "kind": "state",
             "node": "nj_1040_Filer62",
@@ -5635,7 +5636,7 @@ DECLARATIONS_BY_YEAR = {
             "required_when": [
               {
                 "concepts": [],
-                "description": "The filer is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the filer is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+                "description": "The filer is not flagged 65 or older, and whether the filer is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
                 "id": "nj.retirement_exclusion.filer_age_62",
                 "line": "nj_1040_Filer62Needed",
                 "statuses": [
@@ -5657,7 +5658,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required on the same conditions as filer_62_or_older when spouse_65_or_older is not set. Absent where not required, the spouse is taken as under 62.",
+            "description": "Married/Joint: True when the spouse was 62 or older on the last day of the tax year (NJ-1040 instructions, Lines 28a and 28b). spouse_65_or_older already establishes it; False contradicting that flag is refused. Required when spouse_65_or_older is not set and the answer can change tax, on the same test as filer_62_or_older. Absent where not required, the spouse is taken as under 62.",
             "field": "spouse_62_or_older",
             "kind": "state",
             "node": "nj_1040_Spouse62",
@@ -5671,7 +5672,7 @@ DECLARATIONS_BY_YEAR = {
             "required_when": [
               {
                 "concepts": [],
-                "description": "On a joint return the spouse is not flagged 65 or older, line 27 is above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a is entered): whether the spouse is 62 or older decides the Other Retirement Income Exclusion (NJ-1040 line 28b, Worksheet D).",
+                "description": "On a joint return the spouse is not flagged 65 or older, and whether the spouse is 62 or older can change New Jersey tax through the retirement exclusions (NJ-1040 lines 28a and 28b, Worksheet D): the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
                 "id": "nj.retirement_exclusion.spouse_age_62",
                 "line": "nj_1040_Spouse62Needed",
                 "statuses": [
@@ -5689,7 +5690,7 @@ DECLARATIONS_BY_YEAR = {
             "whole_dollars": false
           },
           {
-            "description": "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27 (half of income from jointly held property, unless you know otherwise), nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so lines 28a and 28b together cannot exceed it. Required on such a return when line 27 is above the filing threshold and at most $150,000 and lines 15, 18, 21 and 22 total $3,000 or less (or line 20a pensions are entered). Not read otherwise.",
+            "description": "Married/Joint with exactly one spouse 62 or older: that spouse's own income included in NJ-1040 line 27, nonnegative. \"If you are filing jointly and only one spouse is 62 or older, only the income of that spouse can be excluded\" (instructions, Lines 28a and 28b; Worksheet D line 9), so line 28b cannot exceed it. How income from jointly held property splits between spouses is not stated in the booklet. Required on such a return when the cap can change tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0). Not read otherwise.",
             "field": "eligible_spouse_income",
             "kind": "state",
             "node": "nj_1040_EligibleSpouseIncome",
@@ -5700,10 +5701,11 @@ DECLARATIONS_BY_YEAR = {
                 "status": "Married/Joint"
               }
             ],
+            "presence_node": "nj_1040_EligibleSpouseIncomeGiven",
             "required_when": [
               {
                 "concepts": [],
-                "description": "On a joint return exactly one spouse is 62 or older and the retirement exclusions can apply (line 27 above the filing threshold and at most $150,000, and lines 15, 18, 21 and 22 at most $3,000 or line 20a entered): only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b).",
+                "description": "On a joint return exactly one spouse is 62 or older, and only that spouse's income can be excluded (NJ-1040 instructions, Lines 28a and 28b); the cap can change New Jersey tax: the New Jersey tax (line 43) with the largest exclusion the missing facts could give (an absent 62 fact as 62 or older, an absent eligible_spouse_income as no cap) is below the tax as supplied (an absent 62 fact as under 62, an absent eligible_spouse_income as 0).",
                 "id": "nj.retirement_exclusion.eligible_spouse_income",
                 "line": "nj_1040_EligibleSpouseIncomeNeeded",
                 "statuses": [

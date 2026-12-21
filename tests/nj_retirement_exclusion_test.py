@@ -11,6 +11,8 @@ numbers. Rate-schedule tax keeps cents, half a cent up (instructions p. 4).
 from dataclasses import dataclass, field
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from tenforty import evaluate_return, state_facts
 from tenforty.models import UnsupportedInputError
@@ -426,3 +428,183 @@ def test_ots_does_not_report_on_a_wage_return(year):
         year=year, state="NJ", filing_status="Single", backend="ots", w2_income=60_000
     )
     assert OTS_NOT_COMPUTED not in {record.id for record in result.assumptions}
+
+
+@dataclass(frozen=True)
+class BandEdgeCase:
+    """A line 27 at or just above a chart band edge, in cents."""
+
+    name: str
+    filing_status: str
+    interest: float
+    gross_income: float
+    taxable_income: float
+    tax: float
+
+
+# Independent derivation under a stated convention: line 27 above $100,000.00
+# is in the "$100,001-$125,000" band and above $125,000.00 in the
+# "$125,001-$150,000" band; a percentage of line 27 is entered to the cent,
+# half up; entries keep cents. docs/validation/derivations/
+# nj-retirement-exclusion-2024-2025.md, band-edge section (T1-T6). Filers 66.
+BAND_EDGE_CASES = [
+    # 75,000; Tax Table p. 56, 23,000-23,050, col. 1.
+    BandEdgeCase("T1-100000.00", "Single", 100_000.00, 25_000.00, 23_000.00, 333),
+    # 37.5% x 100,000.01 = 37,500.00375 -> 37,500.00; p. 59, 60,500-60,550.
+    BandEdgeCase("T2-100000.01", "Single", 100_000.01, 62_500.01, 60_500.01, 1_852),
+    # 37.5% x 125,000 = 46,875; p. 61, 76,100-76,150.
+    BandEdgeCase("T3-125000.00", "Single", 125_000.00, 78_125.00, 76_125.00, 2_723),
+    # 18.75% x 125,000.01 = 23,437.501875 -> 23,437.50; p. 62, 99,550-99,600.
+    BandEdgeCase("T4-125000.01", "Single", 125_000.01, 101_562.51, 99_562.51, 4_217),
+    # 50% x 100,000.01 = 50,000.005 -> 50,000.01; p. 58, 46,000-46,050, col. 2.
+    BandEdgeCase(
+        "T5-joint-100000.01", "Married/Joint", 100_000.01, 50_000.00, 46_000.00, 735
+    ),
+    # 25% x 125,000.01 = 31,250.0025 -> 31,250.00; p. 62, 89,750-89,800, col. 2.
+    BandEdgeCase(
+        "T6-joint-125000.01", "Married/Joint", 125_000.01, 93_750.01, 89_750.01, 2_185
+    ),
+]
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("case", BAND_EDGE_CASES, ids=lambda case: case.name)
+def test_band_edges_in_cents(year, case):
+    """Line 27 above $100,000.00 or $125,000.00 enters the next band."""
+    joint = case.filing_status == "Married/Joint"
+    result = evaluate_return(
+        year=year,
+        state="NJ",
+        filing_status=case.filing_status,
+        backend="graph",
+        filer_65_or_older=True,
+        spouse_65_or_older=joint,
+        taxable_interest=case.interest,
+    )
+    assert result.state_adjusted_gross_income == pytest.approx(
+        case.gross_income, abs=0.005
+    )
+    assert result.state_taxable_income == pytest.approx(case.taxable_income, abs=0.005)
+    assert result.state_total_tax == pytest.approx(case.tax, abs=0.005)
+
+
+@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("over_62", [True, False])
+def test_age_62_not_required_when_deductions_cover_the_income(year, over_62):
+    """Interest 15,000, medical deduction 20,000: tax 0 whatever the age, so no fact."""
+    base = dict(
+        year=year,
+        state="NJ",
+        filing_status="Single",
+        backend="graph",
+        taxable_interest=15_000,
+    )
+    unasked = evaluate_return(
+        **base, state_facts=state_facts.NJ(medical_expense_deduction=20_000)
+    )
+    told = evaluate_return(
+        **base,
+        state_facts=state_facts.NJ(
+            medical_expense_deduction=20_000, filer_62_or_older=over_62
+        ),
+    )
+    assert unasked.state_total_tax == told.state_total_tax == 0
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_pension_gap_reported_when_age_is_unknown(year):
+    """Wages over $3,000 mean the age is never asked; a 62-or-older pension could still be excluded."""
+    common = dict(
+        year=year,
+        state="NJ",
+        filing_status="Single",
+        backend="graph",
+        w2_income=5_000,
+        schedule_1_income=20_000,
+    )
+    unknown = evaluate_return(
+        **common, state_facts=state_facts.NJ(taxable_other_income=20_000)
+    )
+    under_62 = evaluate_return(
+        **common,
+        state_facts=state_facts.NJ(
+            taxable_other_income=20_000, filer_62_or_older=False
+        ),
+    )
+    assert PENSION_NOT_APPLIED in {record.id for record in unknown.assumptions}
+    assert PENSION_NOT_APPLIED not in {record.id for record in under_62.assumptions}
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_raw_joint_pension_with_one_spouse_eligible_is_refused(year):
+    """Raw line 20a, older spouse's 10,000 wages, younger spouse's 100,000 pension.
+
+    Line A is the eligible spouse's pension, here 0, which no input carries;
+    the invariant refuses the return rather than cap the pension by income.
+    """
+    from tenforty.graphlib import FilingStatus, ResolvedRuntime
+
+    runtime = ResolvedRuntime(year, FilingStatus.married_joint())
+    for node, value in {
+        "nj_1040_L15_wages": 10_000,
+        "nj_1040_L20a_taxable_pensions": 100_000,
+        "nj_1040_Filer65": True,
+        "nj_1040_Spouse62": False,
+        "nj_1040_Spouse62Given": True,
+        "nj_1040_EligibleSpouseIncome": 10_000,
+    }.items():
+        runtime.set(node, value)
+    with pytest.raises(ValueError) as refused:
+        runtime.check_invariants(["nj_joint_pension_owner"])
+    assert refused.value.code == "invariant_failed"
+    runtime.set("nj_1040_Spouse62", True)
+    runtime.check_invariants(["nj_joint_pension_owner"])
+
+
+@pytest.mark.parametrize("year", YEARS)
+def test_removed_raw_line_28c_is_refused(year):
+    """Line 28c is computed now; the old raw input name is not writable."""
+    from tenforty import GraphInputError
+    from tenforty.graphlib import FilingStatus, ResolvedRuntime
+
+    runtime = ResolvedRuntime(year, FilingStatus.single())
+    with pytest.raises(GraphInputError, match="nj_1040_L28c_retirement_exclusions"):
+        runtime.set("nj_1040_L28c_retirement_exclusions", 5_000)
+
+
+@given(
+    year=st.sampled_from(YEARS),
+    status=st.sampled_from(["Single", "Married/Sep", "Head_of_House"]),
+    interest=st.integers(0, 200_000),
+    wages=st.integers(0, 6_000),
+    medical=st.integers(0, 60_000),
+)
+def test_age_62_required_exactly_when_it_changes_tax(
+    year, status, interest, wages, medical
+):
+    """One person on the return: the fact is asked iff True and False give different tax."""
+    common = dict(
+        year=year,
+        state="NJ",
+        filing_status=status,
+        backend="graph",
+        taxable_interest=interest,
+        w2_income=wages,
+    )
+
+    def tax(**facts):
+        return evaluate_return(
+            **common,
+            state_facts=state_facts.NJ(
+                state_wages=wages, medical_expense_deduction=medical, **facts
+            ),
+        ).state_total_tax
+
+    changes = tax(filer_62_or_older=True) != tax(filer_62_or_older=False)
+    try:
+        tax()
+        asked = False
+    except UnsupportedInputError as error:
+        assert error.identifier == "state_facts.NJ.filer_62_or_older"
+        asked = True
+    assert asked == changes
