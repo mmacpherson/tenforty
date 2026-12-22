@@ -199,7 +199,8 @@ seconds once the strategy aims there.
 Both targets report the 20 slowest test phases and Hypothesis statistics.
 Check successful and invalid examples per property when comparing runs.
 A single slow property can keep one worker busy after the others finish.
-Editable installs build the Rust extension in release mode by default.
+Editable installs and wheels build the Rust extension in release mode with
+integer overflow checks enabled.
 
 For the deep sweep to reach a property, that property must **inherit** the
 profile's example count:
