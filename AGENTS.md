@@ -4,7 +4,7 @@ Guidance for anyone working in this repo, human or AI coding agent. This is the
 canonical guide; `CLAUDE.md` is a symlink to this file so tool-specific loaders
 pick up the same content. It follows the [AGENTS.md](https://agents.md) convention.
 
-For tax changes, tests and user docs, follow the [contributor standards](docs/contributor-standards.md).
+For public API design, tax changes, tests and user docs, follow the [contributor standards](docs/contributor-standards.md).
 
 ## Working in this repo
 

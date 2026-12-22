@@ -40,6 +40,53 @@ to the relevant section. Run the page's code blocks in a test, as
 **Nice to have** Ask a fresh reader to try the example with their own
 filing status and explain what the total means.
 
+## Design an API people can explore
+
+Imagine a caller who has just installed tenforty. They have a Python
+prompt, a filing status and a few income figures. Can they make a first
+call and explain the result without opening the source?
+
+**Must**
+
+- Give each public number a precise meaning. State the units. For a rate,
+  name the numerator and denominator, distinguish a percentage from a
+  fraction and define what happens when the denominator is zero or
+  negative. For a total, say which taxes and credits it includes, what it
+  leaves out and whether payments and withholding have been applied.
+- Keep a field's meaning stable across single returns, batches, backends
+  and the browser. Check for existing differences before reusing a name.
+  For example, dividing tax by adjusted gross income and dividing it by
+  taxable income answer different questions. Give a new measure a distinct
+  name. Document any change to an existing meaning and provide a migration
+  path.
+- Distinguish a computed zero from an unavailable or inapplicable result.
+
+**Should**
+
+- Keep an ordinary return short to write. Preserve the keyword call when
+  adding structured inputs for complex cases. Make accepted values such
+  as filing statuses discoverable through public types or the function's
+  docstring. Link to machine-readable coverage when support varies by
+  year, state or feature.
+- Make explanations checkable. Can the caller identify the income counted,
+  deductions taken, credits applied, taxes included and assumptions made?
+  Prefer named, typed fields for amounts people need to compare. When a
+  breakdown is unavailable, say what the result can establish.
+- Report decisions alongside amounts where possible. For example, show
+  whether the filer took the standard deduction or itemized and how much
+  was deducted. Subtracting taxable income from adjusted gross income can
+  fold several deductions together.
+- Review a change from the public entry point. Start with
+  `inspect.signature(tenforty.evaluate_return)` and
+  `help(tenforty.evaluate_return)`.
+  Try one return, inspect the result, then change one input and compare.
+  Check that the reported fields support the explanation. This checks
+  usability. Establish the expected tax independently as described below.
+
+**Nice to have** Ask someone unfamiliar with the package, or an agent
+with no repository context, to try the same task. Record where they had
+to guess, read implementation code or reconstruct a missing figure.
+
 ## No surprises for callers
 
 **Must** Trace what happens when an input is omitted, explicitly zero or
