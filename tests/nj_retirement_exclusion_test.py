@@ -712,6 +712,9 @@ def test_planning_on_gross_income_requires_the_age(output, target):
             call(_covered_facts())
         assert raised.value.code == "required_fact"
         assert raised.value.identifier == "state_facts.NJ.filer_62_or_older"
+        assert "Pass state_facts=tenforty.state_facts.NJ(filer_62_or_older=...)" in str(
+            raised.value
+        )
         call(_covered_facts(filer_62_or_older=True))
         call(_covered_facts(filer_62_or_older=False))
 

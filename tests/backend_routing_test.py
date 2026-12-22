@@ -134,17 +134,26 @@ def test_unsupported_return_error_is_a_value_error():
     assert issubclass(UnsupportedReturnError, ValueError)
 
 
-def test_public_default_backend_matches_install():
-    """Omission uses OTS on full installs and auto on graph-only installs."""
-    choice = "ots" if _ots_extension.ots_extension_installed() else "auto"
+def test_public_default_backend_is_auto():
+    """Every public entry point that takes a backend defaults to "auto"."""
+    for function in (tenforty.evaluate_return, tenforty.evaluate_returns, get_backend):
+        assert inspect.signature(function).parameters["backend"].default == "auto"
+
+
+@pytest.mark.parametrize("ots_installed", [True, False], ids=["with-ots", "graph-only"])
+def test_public_default_backend_is_auto_on_every_install(monkeypatch, ots_installed):
+    """Whether or not the OTS extension is installed, omission is "auto"."""
+    monkeypatch.setattr(
+        _ots_extension, "ots_extension_installed", lambda: ots_installed
+    )
     args = dict(year=2025, w2_income=75_000)
     assert tenforty.evaluate_return(**args) == tenforty.evaluate_return(
-        **args, backend=choice
+        **args, backend="auto"
     )
     assert tenforty.evaluate_returns(**args).equals(
-        tenforty.evaluate_returns(**args, backend=choice)
+        tenforty.evaluate_returns(**args, backend="auto")
     )
-    assert get_backend(year=2025) is get_backend(choice, year=2025)
+    assert get_backend(year=2025) is get_backend("auto", year=2025)
 
 
 def test_every_entry_point_defaults_to_refusing_unvalidated_graph_returns():
@@ -197,41 +206,70 @@ def test_explicit_auto_routes_by_year_and_scope(engine_calls, year, state, engin
 
 
 DEFAULT_ROUTING_CASES = [
-    pytest.param(year, state, id=f"{year}-{state or 'federal'}")
+    pytest.param(
+        year,
+        state,
+        engine,
+        id=f"{year}-{state or 'federal'}",
+        marks=pytest.mark.requires_ots if engine == "ots" else (),
+    )
     for year in ALL_YEARS
     for state in (None, "CA")
+    for engine in ("ots" if year in OTS_ONLY_YEARS else "graph",)
 ] + [
-    pytest.param(2024, "NY", id="2024-NY"),
-    pytest.param(2025, "TX", id="2025-TX-no-income-tax"),
+    pytest.param(2024, "NY", "graph", id="2024-NY"),
+    pytest.param(2025, "TX", "graph", id="2025-TX-no-income-tax"),
+    pytest.param(2024, "MS", "graph", id="2024-MS-ots-lacks"),
+    pytest.param(2025, "IL", "graph", id="2025-IL-ots-lacks"),
+    pytest.param(
+        2024,
+        OUT_OF_SCOPE_2024,
+        "ots",
+        id="2024-out-of-scope",
+        marks=pytest.mark.requires_ots,
+    ),
+    pytest.param(
+        2025,
+        OUT_OF_SCOPE_2025,
+        "ots",
+        id="2025-out-of-scope",
+        marks=pytest.mark.requires_ots,
+    ),
 ]
 
 
-@pytest.mark.parametrize(("year", "state"), DEFAULT_ROUTING_CASES)
-@pytest.mark.requires_ots
-def test_omitted_backend_routes_to_ots(engine_calls, year, state):
-    """A call without backend reaches OTS in every year, graph years included."""
+@pytest.mark.parametrize(("year", "state", "engine"), DEFAULT_ROUTING_CASES)
+def test_omitted_backend_routes_as_auto(engine_calls, year, state, engine):
+    """A call without backend reaches the engine "auto" selects, everywhere.
+
+    Graph for 2024-2025 federal-only and in-scope states, OTS before 2024 and
+    for a state held out of graph scope.
+    """
+    assert routing.select_backend("auto", year, state) == engine
     tenforty.evaluate_return(year=year, state=state, w2_income=80_000)
     tenforty.evaluate_returns(year=year, state=state, w2_income=[40_000, 80_000])
-    assert _engines(engine_calls) == {year: {"ots"}}
-    assert isinstance(get_backend(year=year, state=state), OTSBackend)
+    assert _engines(engine_calls) == {year: {engine}}
+    instance = get_backend(year=year, state=state)
+    assert isinstance(instance, OTSBackend if engine == "ots" else GraphBackend)
 
 
-@pytest.mark.requires_ots
-def test_omitted_backend_equals_explicit_ots():
-    """The default is "ots" itself, not a look-alike."""
-    for year, state in ((2025, None), (2024, "CA"), (2025, "CA"), (2022, None)):
+def test_omitted_backend_equals_explicit_auto():
+    """The default is "auto" itself, not a look-alike."""
+    cases = [(2025, None), (2024, "CA"), (2025, "CA"), (2025, "MI")]
+    if _ots_extension.ots_extension_installed():
+        cases.append((2022, None))
+    for year, state in cases:
         call = {"year": year, "state": state, "w2_income": 90_000}
         assert tenforty.evaluate_return(**call) == tenforty.evaluate_return(
-            **call, backend="ots"
+            **call, backend="auto"
         )
 
 
-@pytest.mark.requires_ots
-def test_default_ca_joint_return_with_dependents_is_the_ots_return():
+def test_default_ca_joint_return_with_dependents_is_the_graph_return():
     """The 2025.13 regression: graph CA ignored dependent exemption credits.
 
-    Under the "ots" default the call is OTS's return. Graph CA now claims the
-    line 10 credits too, and its state tax is the official figure for this
+    Under the "auto" default the call is the graph return. Graph CA claims the
+    line 10 credits, and its state tax is the official figure for this
     return (CA-2025-s5, docs/validation/derivations/ca-2024-2025.md: 1,130).
     """
     call = {
@@ -241,10 +279,9 @@ def test_default_ca_joint_return_with_dependents_is_the_ots_return():
         "w2_income": 100_000,
         "num_dependents": 2,
     }
-    assert tenforty.evaluate_return(**call) == tenforty.evaluate_return(
-        **call, backend="ots"
-    )
-    assert tenforty.evaluate_return(**call, backend="graph").state_total_tax == 1_130
+    default = tenforty.evaluate_return(**call)
+    assert default == tenforty.evaluate_return(**call, backend="graph")
+    assert default.state_total_tax == 1_130
 
 
 @pytest.mark.parametrize("year", AUTO_GRAPH_YEARS)
@@ -261,11 +298,12 @@ def test_omitted_backend_refuses_what_ots_refuses(engine_calls, year):
 
 
 @pytest.mark.parametrize("year", AUTO_GRAPH_YEARS)
-@pytest.mark.requires_ots
-def test_omitted_backend_for_an_in_scope_state_ots_lacks_names_graph(year):
-    """With OTS installed, the default refuses IL and offers explicit graph."""
+def test_omitted_backend_computes_an_in_scope_state_ots_lacks(engine_calls, year):
+    """The default computes IL on graph; explicit OTS refuses it, naming graph."""
+    tenforty.evaluate_return(year=year, state="IL", w2_income=80_000)
+    assert _engines(engine_calls) == {year: {"graph"}}
     with pytest.raises(UnsupportedReturnError, match="Use backend='graph'"):
-        tenforty.evaluate_return(year=year, state="IL", w2_income=80_000)
+        tenforty.evaluate_return(year=year, state="IL", w2_income=80_000, backend="ots")
 
 
 @pytest.mark.parametrize("year", AUTO_GRAPH_YEARS)
@@ -510,6 +548,33 @@ def test_unavailable_graph_raises_up_front(monkeypatch, backend, on_error):
         tenforty.evaluate_returns(
             year=[2024, 2025], w2_income=50_000, backend=backend, on_error=on_error
         )
+
+
+@pytest.mark.parametrize("entry", ["scalar", "batch", "get_backend"])
+def test_unavailable_graph_names_the_remedy_for_a_bare_call(monkeypatch, entry):
+    """On an OTS-only install a bare graph-year call says how to proceed."""
+    monkeypatch.setattr(GraphBackend, "is_available", lambda self: False)
+    calls = {
+        "scalar": lambda: tenforty.evaluate_return(year=2025, w2_income=50_000),
+        "batch": lambda: tenforty.evaluate_returns(year=2025, w2_income=[50_000]),
+        "get_backend": lambda: get_backend(year=2025),
+    }
+    with pytest.raises(BackendUnavailableError) as refusal:
+        calls[entry]()
+    message = str(refusal.value)
+    assert message.startswith("Graph backend is not available")
+    assert "OTS-only build" in message
+    assert "backend='ots'" in message
+    assert "build with the graph engine" in message
+
+
+def test_unavailable_graph_offers_ots_only_where_ots_serves(monkeypatch):
+    """Illinois has no OTS program, so the remedy is the graph build alone."""
+    monkeypatch.setattr(GraphBackend, "is_available", lambda self: False)
+    with pytest.raises(BackendUnavailableError) as refusal:
+        tenforty.evaluate_return(year=2025, state="IL", w2_income=50_000)
+    assert "backend='ots'" not in str(refusal.value)
+    assert "build with the graph engine" in str(refusal.value)
 
 
 def test_backend_unavailable_error_is_an_import_error():
@@ -864,35 +929,47 @@ def test_graph_evaluate_batch_accepts_an_enum_year():
     assert len(results["total_tax"]) == 1
 
 
-@pytest.mark.requires_ots
 def test_default_backend_applies_the_state_facts_contract(engine_calls):
-    """Under the "ots" default, facts follow routing and are never a reroute.
+    """Under the "auto" default, facts follow routing and are never a reroute.
 
-    A default OH MFJ call goes to OTS: without facts it computes; with the OH
-    fact OTS refuses it, naming graph, which computes False. The graph entry
+    A default OH MFJ call goes to graph, which requires the joint-credit fact:
+    without it the call refuses before evaluating, naming the fact; with it,
+    it computes on graph. OTS needs no fact and cannot honour one, so
+    backend="ots" with the fact refuses, naming graph. The graph-only entry
     points honour the fact.
     """
     from tenforty.state_facts import OH
 
-    no_fact = tenforty.evaluate_return(
-        year=2024, state="OH", filing_status="Married/Joint", w2_income=90_000
+    oh_joint = {
+        "year": 2024,
+        "state": "OH",
+        "filing_status": "Married/Joint",
+        "w2_income": 90_000,
+    }
+    with pytest.raises(UnsupportedInputError) as missing:
+        tenforty.evaluate_return(**oh_joint)
+    assert (
+        missing.value.identifier == "state_facts.OH.spouses_both_have_qualifying_income"
     )
-    assert [record.id for record in no_fact.assumptions] == [
-        "oh.ots.joint_filing_credit.not_taken"
-    ]
-    assert _engines(engine_calls) == {2024: {"ots"}}
-    engine_calls.clear()
+    assert engine_calls == []
 
     fact = OH(spouses_both_have_qualifying_income=False)
+    with_fact = tenforty.evaluate_return(**oh_joint, state_facts=fact)
+    assert _engines(engine_calls) == {2024: {"graph"}}
+    assert with_fact == tenforty.evaluate_return(
+        **oh_joint, state_facts=fact, backend="graph"
+    )
+    engine_calls.clear()
+
+    if _ots_extension.ots_extension_installed():
+        no_fact = tenforty.evaluate_return(**oh_joint, backend="ots")
+        assert [record.id for record in no_fact.assumptions] == [
+            "oh.ots.joint_filing_credit.not_taken"
+        ]
+        engine_calls.clear()
     opt_in_remedy = "backend='graph' does"
     with pytest.raises(UnsupportedInputError, match=opt_in_remedy):
-        tenforty.evaluate_return(
-            year=2024,
-            state="OH",
-            filing_status="Married/Joint",
-            w2_income=90_000,
-            state_facts=fact,
-        )
+        tenforty.evaluate_return(**oh_joint, state_facts=fact, backend="ots")
     with pytest.raises(UnsupportedInputError, match=opt_in_remedy):
         tenforty.evaluate_returns(
             year=2024,
@@ -901,6 +978,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
             w2_income=[50_000.0, 90_000.0],
             mode="zip",
             state_facts=fact,
+            backend="ots",
         )
     assert engine_calls == []
 

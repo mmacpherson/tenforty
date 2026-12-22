@@ -14,18 +14,28 @@ tenforty has two calculation engines, called backends:
   published wheels.
 
 The `backend` argument picks one: `"ots"`, `"graph"`, or `"auto"`, which picks
-per return.
+per return and is the default.
 
 ## Which backend computes your return
 
-**With OTS installed, the default is OTS** (`backend="ots"`): every return is computed on OTS,
-federal returns for 2018–2025, and for 2024–2025 the states AZ, CA, MA, MI, NC,
-NJ, NY, OH, OR, PA and VA, plus the states without an income tax (earlier years
-have fewer states; see [States before 2024](#states-before-2024)). Any other state raises
-`UnsupportedReturnError` before computing, naming the graph alternative where
-there is one. In 2025.14 OTS also refuses what it would compute wrongly:
-every Michigan return, and the
+**The default is `backend="auto"`.** A 2024 or 2025 return is computed on the
+graph backend when it is federal-only or its state is in graph scope, and on
+OTS otherwise; returns before 2024 are computed on OTS. Every state OTS covers
+for 2024 and 2025 is in graph scope, so a 2024 or 2025 return reaches OTS only
+when you ask for it. The default is the same on every install; where OTS is not
+installed (Windows, graph-only builds), a return routed to OTS raises
+`BackendUnavailableError`.
+
+**`backend="ots"` computes on OTS**, as release 2025.14 and earlier did by
+default: federal returns for 2018–2025, and for 2024–2025 the states AZ, CA,
+MA, MI, NC, NJ, NY, OH, OR, PA and VA, plus the states without an income tax
+(earlier years have fewer states; see [States before 2024](#states-before-2024)).
+Any other state raises `UnsupportedReturnError` before computing, naming the
+graph alternative where there is one. OTS also refuses what it would compute
+wrongly: every Michigan return, and the
 [state inputs its maps do not yet deliver](migrating-to-graph-default.md#ots-refuses-state-inputs-its-maps-do-not-deliver).
+[Migrating to the graph default](migrating-to-graph-default.md) lists what
+changes between the two.
 
 ### States before 2024
 
@@ -39,14 +49,12 @@ Returns before 2024 are computed only on OTS, which has these states:
 plus, in every year, the states without an income tax. Any other state raises
 `UnsupportedReturnError`.
 
-### The graph backend and `backend="auto"`
+### Graph scope
 
-**On full installs the graph backend is opt-in** (`backend="graph"` or
-`backend="auto"`); [graph-only installs](installation.md#graph-only-installations)
-use the `"auto"` column below by default. It is validated for the returns in
-the table. Graph requests outside scope need `allow_unvalidated=True`.
+The graph backend is validated for the returns in the table. Graph requests
+outside scope need `allow_unvalidated=True`.
 
-| Return | `backend="auto"` | `backend="graph"` |
+| Return | Default (`backend="auto"`) | `backend="graph"` |
 |---|---|---|
 | Tax years 2018–2023 | OTS, for the states OTS has that year; any other state raises | Raises `UnsupportedReturnError` |
 | 2024–2025, federal only (`state=None`) | Graph | Graph |
@@ -117,10 +125,10 @@ the table. Graph requests outside scope need `allow_unvalidated=True`.
   fails on the graph backend is not rerun on OTS.
 - **An explicit backend is never reinterpreted.** `backend="ots"` computes on
   OTS and `backend="graph"` on graph, or the call raises before computing.
-  The OTS default gives the results of releases before 2025.13, but not every
+  `backend="ots"` gives the figures OTS gave as the default, but not every
   earlier contract: the deduction election, the frame schema and the error
   behavior changed for both backends. See
-  [Migrating between backends](migrating-to-graph-default.md).
+  [Migrating to the graph default](migrating-to-graph-default.md).
 - **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
   a return routed to graph raises `BackendUnavailableError` there.
 
@@ -129,8 +137,8 @@ the table. Graph requests outside scope need `allow_unvalidated=True`.
 To force one backend, pass it explicitly. `backend="graph"` computes a
 federal-only return or a state in graph scope, and a state outside it only with
 `allow_unvalidated=True`, since the graph is not yet validated there;
-[Migrating between backends](migrating-to-graph-default.md) lists every
-difference to expect between `"ots"` and `"auto"`:
+[Migrating to the graph default](migrating-to-graph-default.md) lists every
+difference to expect between `"ots"` and the default:
 
 ``` python
 from tenforty import evaluate_return

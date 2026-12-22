@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from .._ots_extension import ots_unavailable_reason
 from ..models import BackendUnavailableError
-from ..routing import BackendChoice, Engine, _DefaultBackend, select_backend
+from ..routing import BackendChoice, Engine, explain_graph_route, select_backend
 from .ots import OTSBackend
 from .protocol import TaxBackend
 
@@ -65,7 +65,7 @@ def require_available(engine: Engine) -> TaxBackend:
 
 
 def get_backend(
-    backend: BackendChoice | _DefaultBackend = _DefaultBackend.OMITTED,
+    backend: BackendChoice = "auto",
     year: int = 2024,
     state: str | None = None,
     *,
@@ -74,9 +74,8 @@ def get_backend(
     """Get the backend instance that computes this year's return.
 
     Args:
-        backend: "ots", "auto" (graph for 2024-2025 within graph scope, OTS
-            otherwise), or "graph". Omission selects "ots" when its extension
-            is installed, "auto" otherwise.
+        backend: "auto" (the default: graph for 2024-2025 within graph scope,
+            OTS otherwise), "ots", or "graph".
         year: Tax year.
         state: State code (e.g., "CA") or None for federal only.
         allow_unvalidated: Let "graph" serve a state return outside graph
@@ -93,6 +92,12 @@ def get_backend(
         BackendUnavailableError: If the selected backend is not installed.
 
     """
-    return require_available(
-        select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
-    )
+    engine = select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
+    try:
+        return require_available(engine)
+    except BackendUnavailableError as error:
+        if engine != "graph":
+            raise
+        raise BackendUnavailableError(
+            f"{error}. {explain_graph_route([(year, state)])}"
+        ) from None

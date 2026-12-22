@@ -247,6 +247,7 @@ def test_earned_income_credit_is_30_percent_of_the_federal_credit(year):
     base = {
         "w2_income": 45_000,
         "num_dependents": 1,
+        "num_ctc_dependents": 1,
         "num_eitc_children": 1,
     }
     without = _oh(year, "Head_of_House", eitc_eligible=False, **base)

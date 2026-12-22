@@ -308,12 +308,15 @@ def test_late_row_missing_required_fact_refuses_the_whole_batch(engine_calls):
     assert engine_calls == []
 
 
+@requires_graph
 @pytest.mark.requires_ots
 def test_ots_routed_oh_mfj_needs_no_fact():
-    """The OTS path has no graph requirement, and the default takes it."""
+    """The OTS path has no graph requirement; the default goes to graph and has it."""
     args = _oh()
     del args["backend"], args["allow_unvalidated"]
-    assert evaluate_return(**args) == evaluate_return(**(args | {"backend": "ots"}))
+    assert evaluate_return(**(args | {"backend": "ots"})).state_total_tax >= 0
+    with pytest.raises(UnsupportedInputError, match=OH_FIELD):
+        evaluate_return(**args)
 
 
 @pytest.mark.parametrize("value", [True, False])
@@ -874,3 +877,24 @@ def test_internal_names_stay_importable_despite_dir():
     from tenforty.state_facts import CA_AMT_ID, MODELS, BaseModel, FactRow, Fraction
 
     assert CA_AMT_ID and MODELS and BaseModel and Fraction and FactRow
+
+
+@requires_graph
+@pytest.mark.parametrize(
+    ("state", "inputs", "field"),
+    [
+        ("AZ", {"state_and_local_taxes": 10_000.0}, "itemized_deductions"),
+        ("AZ", {"schedule_1_income": 1_000.0}, "taxable_other_income"),
+        ("NC", {"tax_exempt_interest": 1_000.0}, "taxable_exempt_interest"),
+        ("OR", {"state_and_local_taxes": 10_000.0}, "itemized_deductions"),
+        ("VA", {"state_and_local_taxes": 10_000.0}, "itemized_deductions"),
+    ],
+)
+def test_required_fact_message_shows_how_to_write_the_fact(state, inputs, field):
+    """The remedy is spelled as the caller writes it, not as a dotted path."""
+    with pytest.raises(UnsupportedInputError) as refusal:
+        evaluate_return(year=2025, state=state, w2_income=200_000, **inputs)
+    assert refusal.value.identifier == f"state_facts.{state}.{field}"
+    assert f"state_facts=tenforty.state_facts.{state}({field}=...)" in str(
+        refusal.value
+    )

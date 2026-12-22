@@ -1,8 +1,36 @@
 # California (Form 540, 2024 and 2025)
 
 Graph computes California Form 540 for full-year residents in 2024 and 2025,
-and `backend="auto"` sends these returns to graph. OTS computes earlier years.
+and the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
 Part-year residents and nonresidents (Form 540NR) are not covered.
+
+## Quick start
+
+Use this for a full-year California resident who cannot be claimed as someone
+else's dependent (a claimable dependent uses a reduced Form 540 line 18
+standard deduction worksheet and gets no personal exemption credit, which
+tenforty does not yet model; see [Known gaps](#known-gaps)). `state_total_tax`
+is Form 540 line 64 (after exemption credits and including the 1% Mental Health
+Services Tax over $1,000,000, before other credits).
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="CA",
+    filing_status="Single",
+    w2_income=60_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+If you have HSA contributions or other W-2 box 16 differences, pass
+`state_facts=state_facts.CA(state_wages=...)`; see [Required facts](#required-facts)
+for itemized deductions, California AMT on ISOs, and Schedule 1 or tax-exempt
+interest.
 
 ## What each result means
 

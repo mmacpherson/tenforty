@@ -37,9 +37,9 @@ for Windows, so Windows wheels leave it out; the
 [Windows build research](windows-build-research.md) has the details. The Colab
 notebook, or WSL, runs both backends.
 
-A call that names no backend follows `backend="auto"` on Windows: supported
-2024–2025 federal-only returns and in-scope state returns compute on graph
-without a backend argument.
+A call that names no backend uses `backend="auto"`, as on every install:
+supported 2024–2025 federal-only returns and in-scope state returns compute on
+graph.
 
 - **What computes:** the returns that `backend="auto"` routes to graph on
   other platforms (see
@@ -65,19 +65,11 @@ without a backend argument.
 ## Graph-only installations
 
 When the compiled OTS extension is absent (a `TENFORTY_GRAPH_ONLY=1` build,
-including Windows builds), omitting `backend` uses `"auto"`. A bare call such as
-`tenforty.evaluate_return(year=2025, w2_income=75_000)` computes on graph without
-an extra backend argument. This applies to `evaluate_return`, `evaluate_returns`
-and `tenforty.backends.get_backend`.
-
-The same graph scope, input restrictions and required state facts apply as for
-an explicit `backend="auto"`. A valid route needing unavailable OTS raises
-`BackendUnavailableError`; routing/input refusals can occur first. Explicit
-backends keep their meaning, including an explicit `backend="ots"`. Installs
-with OTS retain the OTS default. The same bare call, where both installs
-support it, computes on OTS on a full install and graph on a graph-only install,
-so results can differ between platforms wherever the engines differ; see
-[Migrating between backends](migrating-to-graph-default.md).
+including Windows builds), a call that names no backend uses `"auto"`, as it
+does on a full install, so the same bare call gives the same result on both
+wherever it computes. A return `"auto"` routes to OTS raises
+`BackendUnavailableError` instead; routing and input refusals can occur first.
+Explicit backends keep their meaning, including an explicit `backend="ots"`.
 
 ## Developing tenforty
 

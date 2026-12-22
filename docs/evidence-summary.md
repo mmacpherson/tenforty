@@ -2,10 +2,12 @@
 
 This page lists, for each kind of return and the engine that computes it, what
 the tests check against independent published values and what they only check
-structurally. The default, `backend="ots"`, computes every return on OTS. The
-graph sections apply to the opt-in backends: `backend="auto"` (graph for
-2024–2025 federal returns and the states in graph scope) and `backend="graph"`
-(which refuses a state outside graph scope unless `allow_unvalidated=True`). The suite's headline test count does not certify a typical
+structurally. The default, `backend="auto"`, computes 2024–2025 federal returns and states in
+graph scope on graph, computes OTS-covered returns (such as 2018–2023 federal
+and OTS-supported state returns) on OTS, and refuses unsupported state-year
+combinations with `UnsupportedReturnError`. `backend="graph"` refuses a state
+outside graph scope unless `allow_unvalidated=True`, and `backend="ots"`
+computes returns covered by OTS and refuses the rest. The suite's headline test count does not certify a typical
 return. Many tests repeat one regime at many points, and many check agreement
 or shape rather than dollar values.
 
@@ -34,8 +36,9 @@ both directions.
 
 ## Federal, 2024–2025 (graph)
 
-The value evidence below is established on the graph engine. Under the OTS
-default, federal 2024–2025 returns are checked against graph by parity
+The value evidence below is established on the graph engine, which computes
+these returns by default. On `backend="ots"`, federal 2024–2025 returns are
+checked against graph by parity
 (`tests/parity/`), and some value suites also run on OTS (for example
 `tests/deduction_choice_values_test.py` and `tests/obbba_2025_test.py`).
 
@@ -58,19 +61,19 @@ other than the EIC, and retirement and benefit income. See the [API reference](a
 |---|---|---|
 | OR | All 1,004 published tax-table rows, both columns and statuses; subtraction and exemption-credit boundaries; independent derivations with a fresh review ([OR record](validation/state-fixtures/OR-2024-2025.md)) | The state records stipulate federal liability; they do not prove it. Unmodeled Oregon facts are not covered |
 | IL | 28 pinned outcomes from blind-derived returns (14 per year); exemption limits and dependent counts; an age-binding source check ([IL record](validation/state-fixtures/IL-2024-2025.md), `tests/il_exemption_allowance_test.py`) | The source cases are under 65, not blind, and not claimable; claimable/blind variants and state modifications are not covered |
-| MS | A blind source archive ([MS record](validation/state-fixtures/MS-2024-2025.md)); fresh independent source derivations of exemptions, line-entry rounding, the two-column joint computation and its least-tax allocation proof ([exemptions and rounding](validation/derivations/ms-2024-2025-exemptions-rounding.md), [review](validation/derivations/ms-pr447-review-independent.md), [release check](validation/derivations/ms-release-independent-source-astra.md); `tests/ms_exemptions_rounding_test.py`, `tests/ms_explicit_facts_test.py`, `tests/ms_income_entries_test.py`) | Conditional on required facts: Married/Joint needs both spouses' actual line-13 AGIs and QSS needs `head_of_family_eligible` ([State facts](state-facts.md)); missing facts raise. MFJ state/total-tax income derivatives and solves are unsupported. Nonzero `schedule_1_income`, `state_adjustment`, `dependent_exemptions`, `itemized_deductions`, `state_and_local_taxes` and `federal_itemized` regular-tax amounts are refused; MS itemizing is not supported. Ordinary state-taxable income is assumed |
-| MD 2024 and ME 2024–2025 | Independent state-exemption, deduction and ordinary mixed wage/gain cases in all filing statuses; see the [state fixture index](validation/state-fixtures/README.md) and [mixed-gain derivation](validation/derivations/md-me-all-status-mixed-gain-2024-2025.md) | Prepared state amounts are required when applicable. Maryland local income tax and specialized gain regimes are outside this evidence. MD 2025 remains outside auto scope pending Form 502CG (tenforty-jusn). |
-| NJ 2024–2025 | Every published Tax Table row, both columns, parsed by script (`tests/nj_1040_tax_table_test.py`); blind derivations of wage-only returns, income categories, losses, NJ-DOP netting, dependent and senior exemptions and rents ([NJ/VA record](validation/state-fixtures/NJ-VA-2024-2025.md), [gains and business](validation/derivations/nj-gains-business-2023-2025.md), [exemptions and rents](validation/derivations/nj-exemptions-rental-2024-2025.md); `tests/nj_1040_graph_test.py`) | Federal amounts are taken as the NJ category amounts (box 16 wages, NJ-BUS-1 and NJ-DOP adjustments are not modeled). The line 41 property tax deduction and line 31 medical deduction are prepared facts, required when federal itemized expenses are present; without line 41 an assumption is reported. `schedule_1_income`, `tax_exempt_interest` and `state_adjustment` are refused |
+| MS | A blind source archive ([MS record](validation/state-fixtures/MS-2024-2025.md)); fresh independent source derivations of exemptions, line-entry rounding, the two-column joint computation and its least-tax allocation proof ([exemptions and rounding](validation/derivations/ms-2024-2025-exemptions-rounding.md), [review](validation/derivations/ms-pr447-review-independent.md), [release check](validation/derivations/ms-release-independent-source-astra.md); `tests/ms_exemptions_rounding_test.py`, `tests/ms_explicit_facts_test.py`, `tests/ms_income_entries_test.py`) | Conditional on required facts: Married/Joint needs both spouses' actual line-13 AGIs and QSS needs `head_of_family_eligible`; nonzero `schedule_1_income`, `tax_exempt_interest` and federal itemized expenses require their Mississippi facts ([State facts](state-facts.md)). MFJ state/total-tax income derivatives and solves are unsupported; `state_adjustment` and `dependent_exemptions` are refused. Historical validation fixtures cover ordinary state-taxable income |
+| ME 2024–2025 | Independent state-exemption, deduction and ordinary mixed wage/gain cases in all filing statuses; see the [state fixture index](validation/state-fixtures/README.md) and [mixed-gain derivation](validation/derivations/md-me-all-status-mixed-gain-2024-2025.md) | Prepared state amounts are required when applicable. Specialized gain regimes are outside this evidence. (Maryland remains outside graph scope; local income tax is not a public input) |
+| NJ 2024–2025 | Every published Tax Table row, both columns, parsed by script (`tests/nj_1040_tax_table_test.py`); blind derivations of wage-only returns, income categories, losses, NJ-DOP netting, dependent and senior exemptions, rents and lines 28a–28c retirement exclusions ([NJ/VA record](validation/state-fixtures/NJ-VA-2024-2025.md), [gains and business](validation/derivations/nj-gains-business-2023-2025.md), [exemptions and rents](validation/derivations/nj-exemptions-rental-2024-2025.md), [retirement exclusions](validation/derivations/nj-retirement-exclusion-2024-2025.md); `tests/nj_1040_graph_test.py`, `tests/nj_retirement_exclusion_test.py`) | Federal amounts are taken as the NJ category amounts unless `state_wages` is given (NJ-BUS-1 and NJ-DOP adjustments are not modeled). Line 41 property tax and line 31 medical deductions, `taxable_other_income`, `taxable_exempt_interest`, and the age-62 / `eligible_spouse_income` retirement facts are required when applicable; `state_adjustment` is refused |
 | AZ 2024–2025 | Official-value cases ([AZ record](validation/state-fixtures/AZ-2024-2025.md)); blind derivations of the 2025 senior deduction and post-2011 gains ([record](validation/derivations/az-2025-senior-gains.md)) and of the line 15 and line 30 facts ([record](validation/derivations/az-facts-2024-2025.md)); the printed dependent and family income tax credit tables (`tests/az_140_test.py`) | Prepared itemized amount, other-state bond interest and the taxable part of `schedule_1_income` are required facts. Blind, other and qualifying-parent exemptions, the charitable increase, U.S. obligation interest and Form 301 credits are not computed; see [Arizona](states/AZ.md) |
-| NC 2024–2025 | [Independent state returns and child deduction](validation/state-fixtures/NC-2024-2025.md), [ordinary mixed wage/gain across admitted filing statuses](validation/derivations/nc-mixed-gain-status-2024-2025.md), and [state itemization under either federal election](validation/derivations/nc-me-itemized-2024-2025.md) | Graph MFS refuses because the spouse election and eligibility are unavailable (tenforty-nbkr). |
+| NC 2024–2025 | [Independent state returns and child deduction](validation/state-fixtures/NC-2024-2025.md), [ordinary mixed wage/gain across admitted filing statuses](validation/derivations/nc-mixed-gain-status-2024-2025.md), and [state itemization under either federal election](validation/derivations/nc-me-itemized-2024-2025.md) | Married/Sep requires `NC(spouse_claims_itemized_deductions=...)`; nonzero `schedule_1_income`, `tax_exempt_interest` and federal itemized expenses require their North Carolina facts ([North Carolina](states/NC.md)) |
 | AK, FL, NV, SD, TN, TX, WA, WY | None needed for state tax: structural checks that state tax is $0 across statuses, years and incomes | The federal return is the federal engine above; these rows add no separate federal evidence |
 
 ## Returns on OTS
 
-The default sends every return to OTS. `backend="auto"` sends 2018–2023, and
-2024–2025 in CA, MA, NY and VA, to OTS (Michigan goes to graph;
-OTS Michigan applies no personal exemption and is refused). Its evidence is
-older and mostly federal:
+The default sends 2018–2023 returns to OTS; every state OTS covers for
+2024–2025 is in graph scope, so those returns reach OTS only under
+`backend="ots"` (which refuses Michigan: OTS Michigan applies no personal
+exemption). Its evidence is older and mostly federal:
 
 - IRS Direct File scenarios for 2022–2023 ([IRS Validation](irs-validation.md),
   a historical record) and formula-derived bracket checks.
@@ -81,7 +84,7 @@ older and mostly federal:
 - OTS defects found against the official forms are reported upstream and
   recorded as strict xfails ([upstream reports](upstream-ots-reports.md)). OTS
   also has known mapping bugs in our layer, such as OH status and exemptions, NY
-  exemptions and the NC child deduction. Being the default is not a
+  exemptions and the NC child deduction. Having been the default is not a
   certification.
 
 ## Not evidence of correct values

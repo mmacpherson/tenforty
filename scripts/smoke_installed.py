@@ -116,8 +116,8 @@ def _check_default_route(backends: frozenset[str]) -> str:
     from tenforty import evaluate_return, evaluate_returns
     from tenforty.backends import get_backend
 
-    choice = "ots" if "ots" in backends else "auto"
-    engine = "ots" if "ots" in backends else "graph"
+    choice = "auto"
+    engine = "graph"
     for state in (None, SMOKE_STATES[engine]):
         args = dict(year=2025, state=state, **SMOKE_RETURN)
         result = evaluate_return(**args)

@@ -1,5 +1,6 @@
 """Choose the backend that computes a return, from the request's year and state.
 
+The default is ``backend="auto"``, on every install and in every entry point.
 ``backend="ots"`` and ``backend="graph"`` are never reinterpreted: each is
 validated against what that backend covers and either honoured or refused.
 ``backend="graph"`` also refuses a state return outside graph scope
@@ -11,10 +12,8 @@ validated against what that backend covers and either honoured or refused.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from enum import Enum
 from typing import Literal
 
-from . import _ots_extension
 from .graph_scope import exclusion_reasons, graph_state_in_scope
 from .mappings import STATE_FORM_NAMES
 from .models import (
@@ -23,17 +22,6 @@ from .models import (
     OTSState,
     UnsupportedReturnError,
 )
-
-
-class _DefaultBackend(Enum):
-    """Distinguish an omitted backend from every explicit argument."""
-
-    OMITTED = "omitted"
-
-    def __repr__(self) -> str:
-        """Show the installation-dependent default in public signatures."""
-        return "<default backend>"
-
 
 BackendChoice = Literal["auto", "ots", "graph"]
 Engine = Literal["ots", "graph"]
@@ -196,7 +184,7 @@ def _refuse(backend: str, year: int, state: OTSState | None) -> UnsupportedRetur
 
 
 def select_backend(
-    backend: str | _DefaultBackend,
+    backend: str,
     year: object,
     state: object,
     *,
@@ -220,8 +208,6 @@ def select_backend(
             "it is an explicit acknowledgment that the graph is not yet "
             "validated for the return."
         )
-    if backend is _DefaultBackend.OMITTED:
-        backend = "ots" if _ots_extension.ots_extension_installed() else "auto"
     if backend not in BACKEND_CHOICES:
         choices = ", ".join(repr(choice) for choice in BACKEND_CHOICES)
         raise ValueError(f"Unknown backend: {backend!r}; expected one of {choices}")
@@ -301,3 +287,31 @@ def explain_ots_route(groups: Iterable[tuple[object, object]]) -> str:
             f"backend='graph' or backend='auto' computes {it} on the graph backend."
         )
     return " ".join(sentences)
+
+
+def explain_graph_route(groups: Iterable[tuple[object, object]]) -> str:
+    """Say what to do when returns routed to graph meet an install without it.
+
+    Used on the OTS-only package, where the "auto" default still routes 2024
+    and 2025 returns in graph scope to the graph backend.
+    """
+    wheres = []
+    all_on_ots = True
+    for year, state in groups:
+        tax_year = _year_value(year)
+        tax_state = _state_value(state)
+        wheres.append(_where(tax_year, tax_state))
+        all_on_ots = all_on_ots and ots_serves(tax_year, tax_state)
+    remedy = (
+        f"Pass backend='ots' to compute {_the_returns(wheres)} on OTS, or install"
+        if wheres and all_on_ots
+        else "Install"
+    )
+    return (
+        "This install has no graph backend (an OTS-only build), and "
+        f"{_the_returns(wheres)} {'is' if len(wheres) == 1 else 'are'} routed "
+        "to it; under the default, backend='auto', every 2024 or 2025 return in "
+        "graph scope is. "
+        f"{remedy} a build with the graph engine: the published wheels include "
+        "it, and a source build does unless TENFORTY_WITHOUT_GRAPH=1 is set."
+    )

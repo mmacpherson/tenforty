@@ -474,7 +474,8 @@ def _require_declared_state_contract(
                     value = value.regular_tax or value.amt
                 if value:
                     raise UnsupportedInputError(
-                        f"{row}{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                        f"{row}{condition['description']} "
+                        + _pass_fact(form["jurisdiction"], fact["field"]),
                         code="required_fact",
                         identifier=path,
                         details={
@@ -483,6 +484,14 @@ def _require_declared_state_contract(
                             "row_index": row_index,
                         },
                     )
+
+
+def _pass_fact(jurisdiction: str, field: str) -> str:
+    """Say how to pass a required fact, in the form a caller writes it."""
+    return (
+        f"Pass state_facts=tenforty.state_facts.{jurisdiction}({field}=...), "
+        "including an explicit zero if applicable."
+    )
 
 
 def _require_supported_inputs_before_invariants(
@@ -541,7 +550,8 @@ def _require_line_conditional_facts(tax_input: TaxReturnInput, form: dict) -> No
         if evaluator.eval(condition["line"]) >= 0.5:
             path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
             raise UnsupportedInputError(
-                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                f"{condition['description']} "
+                + _pass_fact(form["jurisdiction"], fact["field"]),
                 code="required_fact",
                 identifier=path,
                 details={"criterion": condition["id"], "status": status},
@@ -588,7 +598,8 @@ def _require_planning_facts(
         if evaluator.eval(condition["line"]) >= 0.5:
             path = f"state_facts.{form['jurisdiction']}.{fact['field']}"
             raise UnsupportedInputError(
-                f"{condition['description']} Pass {path}, including an explicit zero if applicable.",
+                f"{condition['description']} "
+                + _pass_fact(form["jurisdiction"], fact["field"]),
                 code="required_fact",
                 identifier=path,
                 details={

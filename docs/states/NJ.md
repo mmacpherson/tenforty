@@ -1,7 +1,37 @@
 # New Jersey (NJ-1040, 2024 and 2025)
 
 Graph computes the New Jersey NJ-1040 for full-year residents in 2024 and
-2025, and `backend="auto"` sends these returns to graph. OTS computes 2023.
+2025, and the default, `backend="auto"`, sends these returns to graph. OTS computes 2023.
+
+## Quick start
+
+Use this for a full-year New Jersey resident. `state_total_tax` is NJ-1040 line
+43 before credits and payments — including the New Jersey Child Tax Credit
+(line 65, up to $1,000 per qualifying child age 5 or younger at line 42 up to
+$30,000), property tax credit, and EITC, which are not subtracted.
+
+A wage-only return needs no extra facts; an investment-only return where the
+retirement exclusion (lines 28a–28c) could change tax asks for
+`filer_62_or_older` (`True` or `False`, age as of December 31):
+
+```python
+from tenforty import evaluate_return, state_facts
+
+wages = evaluate_return(
+    year=2025, state="NJ", filing_status="Single", w2_income=50_000
+)
+dividends = evaluate_return(
+    year=2025,
+    state="NJ",
+    filing_status="Single",
+    ordinary_dividends=25_000,
+    state_facts=state_facts.NJ(filer_62_or_older=False),
+)
+print(wages.state_total_tax, dividends.state_total_tax)
+```
+
+See [Required facts](#required-facts) for joint age-62 returns, property tax
+and medical deductions, and Schedule 1 or tax-exempt interest facts.
 
 ## What each result means
 

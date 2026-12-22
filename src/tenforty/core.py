@@ -63,7 +63,7 @@ from .ots_state_gaps import require_ots_state_inputs
 from .routing import (
     BackendChoice,
     Engine,
-    _DefaultBackend,
+    explain_graph_route,
     explain_ots_route,
     graph_covers,
     require_ots_serves,
@@ -1557,9 +1557,11 @@ def _require_available(engine: Engine, groups: Iterable[tuple[object, object]]) 
     try:
         require_available(engine)
     except BackendUnavailableError as error:
-        if engine != "ots":
-            raise
-        raise BackendUnavailableError(f"{error} {explain_ots_route(groups)}") from None
+        if engine == "ots":
+            message = f"{error} {explain_ots_route(groups)}"
+        else:
+            message = f"{error}. {explain_graph_route(groups)}"
+        raise BackendUnavailableError(message) from None
 
 
 def _warn_failed(engine: Engine, tax_input: TaxReturnInput, error: Exception) -> None:
@@ -1661,6 +1663,9 @@ def recorded_assumptions(
             )
         if itemizes:
             records.append(_facts.legacy_itemized_assumption(engine))
+    ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
+    if ctc_children is not None:
+        records.append(ctc_children)
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -1784,7 +1789,7 @@ def evaluate_return(
     state_adjustment: float = 0.0,
     incentive_stock_option_gains: float = 0.0,
     on_error: str = "raise",
-    backend: BackendChoice | _DefaultBackend = _DefaultBackend.OMITTED,
+    backend: BackendChoice = "auto",
     *,
     state_and_local_taxes: float = 0.0,
     qualified_tips: float = 0.0,
@@ -1802,10 +1807,10 @@ def evaluate_return(
 ) -> InterpretedTaxReturn:
     """Calculate an estimated tax return based on the provided parameters.
 
-    An omitted ``backend`` selects "ots" when its extension is installed and
-    "auto" otherwise. Explicit choices are "ots", "auto", or "graph". "auto" computes a
+    ``backend`` is "auto" (the default), "ots", or "graph". "auto" computes a
     2024-2025 return on graph when it is federal-only or its state is in graph
-    scope (``tenforty.graph_scope``), and on OTS otherwise. "graph" computes a
+    scope (``tenforty.graph_scope``), and on OTS otherwise; "ots" computes on
+    OTS, as releases before the default changed did. "graph" computes a
     2024-2025 return on graph; a state return outside graph scope, which graph
     is not yet validated for, raises ``UnsupportedReturnError`` naming the
     reasons, unless ``allow_unvalidated=True``. An explicit backend is never
@@ -1910,7 +1915,7 @@ def evaluate_returns(
     state_adjustment: list[float] | float = 0.0,
     incentive_stock_option_gains: list[float] | float = 0.0,
     on_error: str = "raise",
-    backend: BackendChoice | _DefaultBackend = _DefaultBackend.OMITTED,
+    backend: BackendChoice = "auto",
     mode: Literal["cross", "zip"] = "cross",
     *,
     state_and_local_taxes: list[float] | float = 0.0,
@@ -1931,9 +1936,8 @@ def evaluate_returns(
 
     Pass ``mode="cross"`` (default) for Cartesian product or ``mode="zip"``
     for element-wise evaluation with scalar broadcasting. ``backend`` is chosen
-    as in ``evaluate_return``: omission uses "ots" when installed, "auto" otherwise;
-    an explicit "ots" or "graph" forces one engine;
-    "auto" splits the batch by year and picks the engine per year and state.
+    as in ``evaluate_return``: "ots" or "graph" forces one engine, and
+    "auto" (the default) splits the batch by year and picks the engine per year and state.
     ``allow_unvalidated`` is as in ``evaluate_return``. Every row is routed
     before any is evaluated, so one refused row refuses the whole batch.
 
@@ -2231,10 +2235,11 @@ def evaluate_returns(
             offset += size
     else:
         row_indices = zip_groups
-    _preflight(group_params, engines, models, row_indices)
+    validated_groups = _preflight(group_params, engines, models, row_indices)
 
     def evaluate_group(group: tuple) -> list[dict]:
         rows = group_params[group]
+        validated_rows = validated_groups[group]
         engine = engines[group]
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
@@ -2252,18 +2257,23 @@ def evaluate_returns(
                         "assumptions": [
                             record.to_json()
                             for record in recorded_assumptions(
-                                params["itemized_deductions"],
+                                validated_input.itemized_deductions,
                                 engine,
                                 row,
                                 output[FEDERAL_ITEMIZES],
-                                params,
+                                validated_input.model_dump(),
                                 facts,
                                 output.get(REPORTED_LINES, ()),
                             )
                         ]
                     }
-                    for params, output, row, facts in zip(
-                        rows, outputs, row_facts, active_facts, strict=True
+                    for params, validated_input, output, row, facts in zip(
+                        rows,
+                        validated_rows,
+                        outputs,
+                        row_facts,
+                        active_facts,
+                        strict=True,
                     )
                 ]
         if evaluated is None:
@@ -2290,7 +2300,7 @@ def _preflight(
     engines: dict[tuple, Engine],
     models: dict[str, StateFacts],
     row_indices: dict,
-) -> None:
+) -> dict[tuple, list[TaxReturnInput]]:
     """Refuse the whole batch before any return is computed.
 
     Every row is validated first, then each graph group's inputs are checked
@@ -2330,6 +2340,7 @@ def _preflight(
                 tax_input.state,
                 tax_input.model_dump(exclude={"year", "state"}),
             )
+    return validated
 
 
 _BATCH_AXIS_FIELDS = frozenset(

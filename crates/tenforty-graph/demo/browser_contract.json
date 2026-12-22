@@ -3108,13 +3108,13 @@
         "2024": {
           "married_separate": {
             "message": "Pennsylvania returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts.PA.spouse_eligibility_income, including an explicit zero if applicable."
+            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts=tenforty.state_facts.PA(spouse_eligibility_income=...), including an explicit zero if applicable."
           }
         },
         "2025": {
           "married_separate": {
             "message": "Pennsylvania returns with this filing status need information this calculator doesn't collect yet; the Python library supports them.",
-            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts.PA.spouse_eligibility_income, including an explicit zero if applicable."
+            "detail": "On a Married/Sep return that is not separated, the filer's own Schedule SP eligibility income does not exceed the Table 2 limit for any forgiveness ($15,250 plus $9,500 per dependent child), so the spouse's eligibility income decides the Tax Forgiveness Credit. Pass state_facts=tenforty.state_facts.PA(spouse_eligibility_income=...), including an explicit zero if applicable."
           }
         }
       },

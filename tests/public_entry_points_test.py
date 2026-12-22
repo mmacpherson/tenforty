@@ -163,7 +163,6 @@ def test_graph_entry_point_requires_a_real_bool(name, value):
 
 OTS_ENTRY_POINTS = {
     "evaluate_return": lambda **kw: tenforty.evaluate_return(backend="ots", **kw),
-    "evaluate_return(default)": lambda **kw: tenforty.evaluate_return(**kw),
     "evaluate_returns": lambda **kw: tenforty.evaluate_returns(backend="ots", **kw),
     "OTSBackend().evaluate": lambda **kw: OTSBackend().evaluate(TaxReturnInput(**kw)),
     "get_backend('ots').evaluate": lambda **kw: get_backend("ots").evaluate(
@@ -194,6 +193,24 @@ def test_ots_entry_point_refuses_an_undelivered_state_input(name):
     """
     with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
         OTS_ENTRY_POINTS[name](
+            year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
+        )
+
+
+@pytest.mark.requires_graph
+def test_the_default_is_not_an_ots_entry_point_for_graph_years():
+    """An omitted backend is "auto": Michigan, which OTS refuses, computes on graph."""
+    call = {"year": 2025, "state": "MI", "w2_income": 85_000.0}
+    assert tenforty.evaluate_return(**call) == tenforty.evaluate_return(
+        **call, backend="graph"
+    )
+
+
+@pytest.mark.requires_ots
+def test_the_default_reaches_the_ots_refusals_where_it_routes_to_ots():
+    """Before 2024 the default routes to OTS and meets its input refusals."""
+    with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
+        tenforty.evaluate_return(
             year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
         )
 

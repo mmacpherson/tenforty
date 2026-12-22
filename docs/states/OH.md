@@ -2,7 +2,36 @@
 
 Graph computes the Ohio IT 1040, with the Schedule of Business Income and part
 of the Schedule of Credits, for full-year residents in 2024 and 2025, and
-`backend="auto"` sends these returns to graph. OTS computes earlier years.
+the default, `backend="auto"`, sends these returns to graph. OTS computes earlier years.
+
+## Quick start
+
+Use this for a full-year Ohio resident who is not claimed as someone else's
+dependent (see [Known gaps](#known-gaps) for dependent filers). `state_total_tax`
+covers Ohio state income tax only; city and school district income taxes are
+separate returns and are not included.
+
+On a joint return, pass the couple's combined wages and say whether both spouses
+have at least $500 of qualifying income for Ohio's joint filing credit:
+
+```python
+from tenforty import evaluate_return, state_facts
+
+result = evaluate_return(
+    year=2025,
+    state="OH",
+    filing_status="Married/Joint",
+    w2_income=100_000,
+    state_facts=state_facts.OH(spouses_both_have_qualifying_income=True),
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+Set `spouses_both_have_qualifying_income=False` if only one spouse meets the
+$500 test; see [Required facts](#required-facts) for what counts as qualifying
+income.
 
 ## What each result means
 
@@ -158,9 +187,11 @@ dividends). Tax-exempt interest on OTS is reported as
   top rate of the amount. A pension of this kind inside `schedule_1_income`
   is handled by leaving it out of `taxable_other_income` (tenforty-s48h.104).
 - **Dependent filers.** A filer who can be claimed as someone else's
-  dependent gets the full exemption here; Ohio allows them none when their
-  exemption is claimed elsewhere, so tax can be understated by up to $66
-  (tenforty-s48h.105).
+  dependent gets the full line 4 personal exemption and Schedule of Credits
+  line 9 exemption credit here; Ohio allows neither when the filer is claimed
+  on another return (IT 1040 instructions, line 4). That omission can push
+  taxable income across the $26,050 zero-tax threshold and understate tax by
+  several hundred dollars.
 - **Ohio earned income credit for a qualifying child who is not a
   dependent** on a non-head-of-household return: computed when
   `eitc_eligible` is given, but an undetermined credit is not reported for

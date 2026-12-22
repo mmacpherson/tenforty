@@ -66,11 +66,12 @@ class TestBackendSelection:
         backend = get_backend("ots")
         assert backend.name == "ots"
 
+    @pytest.mark.requires_graph
     @pytest.mark.requires_ots
-    def test_get_backend_default_is_ots(self):
-        """The default backend is "ots", in graph years too."""
-        assert get_backend().name == "ots"
-        assert get_backend(year=2025).name == "ots"
+    def test_get_backend_default_is_auto(self):
+        """The default backend is "auto": graph in graph years, OTS before."""
+        assert get_backend().name == "graph"
+        assert get_backend(year=2025).name == "graph"
         assert get_backend(year=2023).name == "ots"
 
     @pytest.mark.requires_graph
