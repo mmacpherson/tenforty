@@ -54,7 +54,8 @@ call and explain the result without opening the source?
   negative. For a total, say which taxes and credits it includes, what it
   leaves out and whether payments and withholding have been applied.
 - Keep a field's meaning stable across single returns, batches, backends
-  and the browser. Check for existing differences before reusing a name.
+  and the browser. Before reusing a name, check the
+  [known result field differences](migrating-to-graph-default.md#result-fields).
   For example, dividing tax by adjusted gross income and dividing it by
   taxable income answer different questions. Give a new measure a distinct
   name. Document any change to an existing meaning and provide a migration
@@ -67,15 +68,17 @@ call and explain the result without opening the source?
   adding structured inputs for complex cases. Make accepted values such
   as filing statuses discoverable through public types or the function's
   docstring. Link to machine-readable coverage when support varies by
-  year, state or feature.
+  year, state or feature. See `tenforty.graph_scope` for graph coverage
+  and [`tenforty.state_facts.available(state, year)`](state-facts.md)
+  for state-specific inputs.
 - Make explanations checkable. Can the caller identify the income counted,
   deductions taken, credits applied, taxes included and assumptions made?
   Prefer named, typed fields for amounts people need to compare. When a
   breakdown is unavailable, say what the result can establish.
 - Report decisions alongside amounts where possible. For example, show
-  whether the filer took the standard deduction or itemized and how much
-  was deducted. Subtracting taxable income from adjusted gross income can
-  fold several deductions together.
+  both the deduction choice and the amount when designing a new result
+  for standard or itemized deductions. Subtracting taxable income from
+  adjusted gross income can fold several deductions together.
 - Review a change from the public entry point. Start with
   `inspect.signature(tenforty.evaluate_return)` and
   `help(tenforty.evaluate_return)`.
