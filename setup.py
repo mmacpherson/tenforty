@@ -145,6 +145,7 @@ if not skip_graph:
             path="crates/tenforty-graph/Cargo.toml",
             binding=Binding.PyO3,
             features=["python"],
+            debug=False,
             optional=False,
         ),
     ]
