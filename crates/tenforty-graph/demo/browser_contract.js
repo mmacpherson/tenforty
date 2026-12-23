@@ -614,9 +614,11 @@ export class BrowserTaxRuntime {
       // A ratio over a non-positive denominator reads 0 on the page.
       values[specification.name] = derived[index] ?? 0;
     });
-    // Show the state assumptions whose graph line or input activates them.
-    const conventions =
-      this.jurisdictionSpec.reported_assumptions?.[this.yearKey] ?? [];
+    // Show the federal and state assumptions whose graph line or input activates them.
+    const conventions = [
+      ...(this.contract.reported_assumptions?.[this.yearKey] ?? []),
+      ...(this.jurisdictionSpec.reported_assumptions?.[this.yearKey] ?? []),
+    ];
     values.assumptions = conventions
       .filter((convention) =>
         convention.positive_input
@@ -627,7 +629,8 @@ export class BrowserTaxRuntime {
               `${this.jurisdiction} ${convention.id}`,
             ) >= 0.5,
       )
-      .map((convention) => ({ id: convention.id, text: convention.text }));
+      .map((convention) => ({ id: convention.id, text: convention.text }))
+      .sort((a, b) => a.id.localeCompare(b.id));
     return values;
   }
 }

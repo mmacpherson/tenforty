@@ -31,7 +31,7 @@ class TaxBackend(Protocol):
 
     def gradients(
         self, tax_input: TaxReturnInput, output: str
-    ) -> dict[str, float] | None:
+    ) -> dict[str, float | None] | None:
         """Compute gradients for every continuous public input.
 
         Returns None if the backend does not support autodiff.

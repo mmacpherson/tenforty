@@ -64,9 +64,23 @@ def _assert_round_trip(output: str, wages: float | None, target: float, **kw) ->
     )
 
 
-def _finite(value) -> bool:
+_COMMON = {"tax_exempt_interest", "schedule_1_income"}
+_ITEMIZING = {"itemized_deductions", "state_and_local_taxes"}
+_MISSING = {
+    "IL": _COMMON,
+    "MS": _COMMON | _ITEMIZING,
+    "OR": _COMMON | _ITEMIZING,
+    "CA": _COMMON | _ITEMIZING | {"incentive_stock_option_gains"},
+    "MD": _ITEMIZING,
+}
+
+
+def _finite(value, state=None) -> bool:
     if isinstance(value, dict):
-        return bool(value) and all(math.isfinite(v) for v in value.values())
+        assert {k for k, v in value.items() if v is None} == _MISSING.get(state, set())
+        return "w2_income" in value and all(
+            math.isfinite(v) for v in value.values() if v is not None
+        )
     return math.isfinite(value)
 
 
@@ -80,19 +94,20 @@ def test_the_state_planning_switch_is_open():
 @pytest.mark.parametrize("output", ["total_tax", "state_total_tax"])
 def test_in_scope_states_compute_state_dependent_derivatives(function, state, output):
     """IL, MS and OR at $85k answer state and total-tax derivatives, in scope."""
-    assert _finite(function(**WITNESS, state=state, output=output))
+    assert _finite(function(**WITNESS, state=state, output=output), state)
 
 
 @pytest.mark.parametrize("function", DERIVATIVES)
-def test_an_opted_in_state_computes_state_dependent_derivatives(function):
-    """With allow_unvalidated, an out-of-scope state's total-tax derivative computes."""
-    assert _finite(function(**WITNESS, state="CA", allow_unvalidated=True))
+@pytest.mark.parametrize("state", ["CA", "MD"])
+def test_an_opted_in_state_computes_state_dependent_derivatives(function, state):
+    """The opt-in keeps missing facts visible inside and outside graph scope."""
+    assert _finite(function(**WITNESS, state=state, allow_unvalidated=True), state)
 
 
 @pytest.mark.parametrize("function", DERIVATIVES)
 def test_a_raw_state_node_derivative_computes(function):
     """A raw node name of the state return is a planning output too."""
-    assert _finite(function(**WITNESS, state="IL", output=RAW_STATE_NODE))
+    assert _finite(function(**WITNESS, state="IL", output=RAW_STATE_NODE), "IL")
 
 
 @pytest.mark.parametrize("function", DERIVATIVES)
@@ -176,7 +191,8 @@ def test_backend_solve_round_trips_state_dependent_outputs(year, output):
 )
 def test_backend_derivatives_compute(call, output):
     """The GraphBackend derivative methods compute state and federal outputs."""
-    assert _finite(call(TaxReturnInput(**WITNESS, state="IL"), output))
+    state = None if output == "federal_total_tax" else "IL"
+    assert _finite(call(TaxReturnInput(**WITNESS, state="IL"), output), state)
 
 
 def test_backend_solve_keeps_federal_outputs():

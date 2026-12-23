@@ -294,7 +294,8 @@ def test_batch_reports_the_legacy_convention_per_row(backend, mode):
             mode=mode,
         )
     ids = [[json.loads(r)["id"] for r in records] for records in frame["assumptions"]]
-    assert ids == [[], [LEGACY_ID]]
+    medicare_id = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    assert ids == [[medicare_id], [medicare_id, LEGACY_ID]]
 
 
 # Legacy calls change no number: each backend's legacy treatment is one of the

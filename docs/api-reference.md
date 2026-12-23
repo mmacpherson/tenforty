@@ -25,7 +25,7 @@ valid options. [Error Handling](error-handling.md) describes the
 | `num_eitc_children`          | int \| None              | None                | Keyword-only. Earned income credit qualifying children (Schedule EIC; at most 3 count): under 19, a student under 24, or disabled, with a valid SSN, living with you over half the year, and not claimed for the EIC by anyone else. Never inferred from `num_dependents` or the child tax credit count (a noncustodial parent with a Form 8332 release gets the CTC, not the EIC). Graph only |
 | `eitc_eligible`              | bool \| None             | None                | Keyword-only. You meet the EIC conditions the inputs cannot show: valid SSNs, citizen or resident alien all year, no Form 2555, not another taxpayer's qualifying child, not barred after a disallowance; with no qualifying child also all of Pub 596 Rule 11 (one person, you or a joint spouse, at least 25 and under 65 at year end, by Rule 11's birth-date bounds), nobody's dependent or qualifying child, U.S. home over half the year. `filer_65_or_older`/`spouse_65_or_older` never affect the EIC. `False`: the credit is 0. `True` with `num_eitc_children`: computed. Otherwise `federal_earned_income_credit` is `None` (not determined). Graph Missouri returns, derivatives of an output that reads the EIC, and solves whose answer depends on it require these facts. Graph only |
 | `standard_or_itemized`       | str                      | Auto                | Federal deduction election: "Auto" takes the larger; "Standard" or "Itemized" forces that choice ([contract](deduction-choice-contract.md)). Married/Sep whose spouse itemizes on the federal return: pass "Itemized", since the standard deduction is not allowed (IRC 63(c)(6)(A)); "Auto" cannot know and takes the larger |
-| `w2_income`                  | float                    | 0.0                 |                                    |
+| `w2_income`                  | float                    | 0.0                 | W-2 box 1 wages (Form 1040 line 1a). For 2024–2025 positive-wage returns, tenforty assumes W-2 box 5 Medicare wages equal box 1 for Form 8959 Additional Medicare Tax and reports `federal.form_8959.line_1.w2_box_1_used_as_box_5` in `result.assumptions`. Pre-tax elective deferrals (such as traditional 401(k), 403(b) or 457(b) contributions) reduce box 1 without reducing box 5—unlike additional income—so when box 5 exceeds box 1 near or above the Form 8959 threshold ($200,000 Single/Head of Household, $250,000 Married/Joint, $125,000 Married/Sep), Additional Medicare Tax can be understated. Keep `w2_income` at box 1. |
 | `taxable_interest`           | float                    | 0.0                 |                                    |
 | `tax_exempt_interest`        | float                    | 0.0                 | Keyword-only. Form 1040 line 2a. Not taxed federally; counts toward the EIC investment income limit. Graph only. MA requires `state_facts.MA(taxable_exempt_interest=...)` when nonzero ([Massachusetts](states/MA.md)), and IN `state_facts.IN(taxable_exempt_interest=...)` ([Indiana](states/IN.md)) |
 | `qualified_dividends`        | float                    | 0.0                 |                                    |
@@ -194,6 +194,19 @@ The returned dictionary uses the same natural input names as
 by the selected state; discrete choices such as filing status and number of
 dependents are omitted. The existing `marginal_rate(..., wrt="w2_income")`
 function remains available for one input at a time.
+
+When an input is zero, increasing it can make another fact required.
+For state or combined outputs, `marginal_rate` raises `UnsupportedInputError`
+with code `required_fact` when that change directly requires a missing state
+fact. `marginal_rates` returns `None` for each affected input and keeps the other
+rates. Ask for one of those inputs with `marginal_rate` to see which fact to
+supply. Federal-only rates remain available.
+
+For instance, before increasing `schedule_1_income` in California,
+supply the amount California taxes in
+`state_facts=tenforty.state_facts.CA(taxable_other_income=...)`.
+Use zero only if you know none of the amount is taxable there. For a
+comparison, evaluate both scenarios with the facts that apply to each.
 
 Tax calculations are piecewise functions. At a bracket, phase-out, or other
 active boundary, both marginal-rate APIs report the composed function's

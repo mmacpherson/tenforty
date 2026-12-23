@@ -172,7 +172,10 @@ def test_ots_returns_report_city_tax_and_414h(year):
         w2_income=90_000,
         backend="ots",
     )
-    assert {a.id for a in result.assumptions} == {CITY_TAX, NO_414H}
+    expected_ids = {CITY_TAX, NO_414H}
+    if year == 2024:
+        expected_ids.add("federal.form_8959.line_1.w2_box_1_used_as_box_5")
+    assert {a.id for a in result.assumptions} == expected_ids
     (record,) = [a for a in result.assumptions if a.id == NO_414H]
     assert record.input_path is None
 
