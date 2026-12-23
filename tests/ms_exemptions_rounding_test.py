@@ -6,6 +6,7 @@ Astra's release derivation is archived verbatim alongside the supplement.
 No expected amount here comes from a tax engine.
 """
 
+import json
 import math
 
 import pytest
@@ -428,7 +429,9 @@ def test_independent_ms_returns(case, year, backend):
         result.state_taxable_income,
         result.state_total_tax,
     ) == (rounded_agi, taxable, tax24 if year == 2024 else tax25)
-    assert result.assumptions == ()
+    assert [a.id for a in result.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize("year,tax", [(2024, 1274), (2025, 1192)])
@@ -534,7 +537,13 @@ def test_fact_projects_to_joint_rows_in_batches(mode, year, taxes):
     )
     assert frame["state_taxable_income"].to_list() == [41_700, 33_400]
     assert frame["state_total_tax"].to_list() == taxes
-    assert frame["assumptions"].to_list() == [[], []]
+    assert [
+        [json.loads(item)["id"] for item in row]
+        for row in frame["assumptions"].to_list()
+    ] == [
+        ["federal.form_8959.line_1.w2_box_1_used_as_box_5"],
+        ["federal.form_8959.line_1.w2_box_1_used_as_box_5"],
+    ]
 
 
 def _component_runtime(year, status, agi, spouse=0):

@@ -31,6 +31,8 @@ from tenforty.mappings import (
 )
 from tenforty.models import DEDUCTION_CHOICE_ENCODING, STATE_TO_FORM, OTSFilingStatus
 from tenforty.state_facts import (
+    FEDERAL_MEDICARE_WAGES_ASSUMPTION,
+    FEDERAL_MEDICARE_WAGES_YEARS,
     WA_CAPITAL_GAINS_EXCISE_ASSUMPTION,
     WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR,
 )
@@ -913,6 +915,17 @@ def build_contract() -> dict[str, object]:
             "state_output": "jurisdiction.output_nodes[year].state_total_tax",
             "total_output": "federal_output plus state_output",
             "input_nodes": "inputs[name].federal_nodes plus jurisdiction.input_nodes[year][name] plus active derived-input nodes",
+        },
+        "reported_assumptions": {
+            str(year): [
+                {
+                    "id": FEDERAL_MEDICARE_WAGES_ASSUMPTION.id,
+                    "positive_input": "w2_income",
+                    "text": FEDERAL_MEDICARE_WAGES_ASSUMPTION.text,
+                }
+            ]
+            for year in years
+            if year in FEDERAL_MEDICARE_WAGES_YEARS
         },
         "jurisdictions": _jurisdictions(years),
         "scope": {

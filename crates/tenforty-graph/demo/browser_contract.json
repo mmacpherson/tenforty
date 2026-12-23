@@ -300,6 +300,22 @@
     "total_output": "federal_output plus state_output",
     "input_nodes": "inputs[name].federal_nodes plus jurisdiction.input_nodes[year][name] plus active derived-input nodes"
   },
+  "reported_assumptions": {
+    "2024": [
+      {
+        "id": "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "positive_input": "w2_income",
+        "text": "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 equals box 1. If they differ, this estimate may be off. Keep w2_income at box 1."
+      }
+    ],
+    "2025": [
+      {
+        "id": "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "positive_input": "w2_income",
+        "text": "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 equals box 1. If they differ, this estimate may be off. Keep w2_income at box 1."
+      }
+    ]
+  },
   "jurisdictions": {
     "US": {
       "name": "Federal only",

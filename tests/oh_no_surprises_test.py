@@ -256,7 +256,9 @@ def test_earned_income_credit_is_30_percent_of_the_federal_credit(year):
     assert federal > 0
     expected = math.floor(federal * 0.30 + 0.5)
     assert without.state_total_tax - with_credit.state_total_tax == expected
-    assert with_credit.assumptions == ()
+    assert [a.id for a in with_credit.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
