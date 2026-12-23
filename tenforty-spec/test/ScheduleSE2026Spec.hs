@@ -44,7 +44,14 @@ spec = describe "2026 Schedule SE regular method" $ do
     check (-100) 0 (-100) 0 0 0 0 0
     check 0 0 0 0 0 0 0 0
     check 433 0 399.8755 0 0 0 0 0
-    -- Synthetic exact boundary, since no whole-cent profit gives $400.
+    -- Independent derivation by boundary_evidence (2026-12-23), same
+    -- Schedule SE source. Lines 4a and 4c use the full product here.
+    -- \$433.13 x .9235 = $399.995555, which stops before line 6.
+    -- \$433.14 x .9235 = $400.004790. Multiple employers put wages
+    -- over the base, leaving only .029 x $400.004790 and half of that.
+    check 433.13 0 399.995555 0 0 0 0 0
+    check 433.14 190000 400.00479 400.00479 0 11.60013891 11.60013891 5.800069455
+    -- Binary64 evaluator boundary only. No whole-cent profit gives $400.
     check (400 / 0.9235) 0 400 400 49.6 11.6 61.2 30.6
     check 434 0 400.799 400.799 49.699076 11.623171 61.322247 30.6611235
 
