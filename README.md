@@ -89,7 +89,9 @@ explains both.
   [Mississippi][ms], [New Jersey][nj], [New York][ny], [North Carolina][nc],
   [Ohio][oh], [Oregon][or], [Pennsylvania][pa] and [Virginia][va]. Each state's
   page says what its results mean and what it needs from you.
-- **No state income tax:** AK, FL, NV, SD, TN, TX, WA and WY, in every year.
+- **No state income tax in the years covered:** AK, FL, NV, SD, TN, TX, WA and
+  WY. Washington's separate capital gains excise tax is outside the estimate.
+  See [Backends][washington-tax].
 - **States before 2024:** fewer, varying by year;
   [Backends][states-before-2024] lists them.
 - **Other states:** still in progress, so not computed unless you ask; see
@@ -339,6 +341,7 @@ how tests use official sources.
 [pa]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/PA.md
 [va]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/VA.md
 [states-before-2024]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#states-before-2024
+[washington-tax]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#washington-capital-gains-excise-tax
 [backends]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md
 [polars]: https://pola.rs
 [examples]: https://github.com/mmacpherson/tenforty/blob/main/docs/examples.md

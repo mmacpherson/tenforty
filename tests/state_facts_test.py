@@ -898,3 +898,54 @@ def test_required_fact_message_shows_how_to_write_the_fact(state, inputs, field)
     assert f"state_facts=tenforty.state_facts.{state}({field}=...)" in str(
         refusal.value
     )
+
+
+@pytest.mark.parametrize(
+    ("year", "backend"),
+    [
+        pytest.param(2021, "ots", marks=pytest.mark.requires_ots),
+        pytest.param(2022, "ots", marks=pytest.mark.requires_ots),
+        pytest.param(2024, "graph", marks=pytest.mark.requires_graph),
+        pytest.param(2025, "ots", marks=pytest.mark.requires_ots),
+        pytest.param(2025, "auto", marks=pytest.mark.requires_graph),
+    ],
+)
+def test_washington_capital_gains_excise_disclosure(year, backend):
+    """Expose the excise-tax omission on scalar and batch results."""
+    jurisdiction_and_gain = [
+        ("WA", 1_500_000),
+        ("WA", 1),
+        ("WA", 0),
+        ("WA", -1),
+        ("FL", 1_500_000),
+    ]
+    assumption_id = "wa.capital_gains_excise_tax_not_included"
+    for state, gain in jurisdiction_and_gain:
+        result = evaluate_return(
+            year=year,
+            backend=backend,
+            state=state,
+            w2_income=60_000,
+            long_term_capital_gains=gain,
+        )
+        assert result.state_total_tax == 0
+        assert result.total_tax == result.federal_total_tax
+        notices = [
+            record for record in result.assumptions if record.id == assumption_id
+        ]
+        assert len(notices) == (year >= 2022 and state == "WA" and gain > 0)
+
+    batch = evaluate_returns(
+        year=year,
+        backend=backend,
+        mode="zip",
+        w2_income=60_000,
+        state=[state for state, _ in jurisdiction_and_gain],
+        long_term_capital_gains=[gain for _, gain in jurisdiction_and_gain],
+    )
+    assert batch["state_total_tax"].to_list() == [0] * len(jurisdiction_and_gain)
+    for (state, gain), records in zip(
+        jurisdiction_and_gain, batch["assumptions"], strict=True
+    ):
+        ids = {json.loads(record)["id"] for record in records}
+        assert (assumption_id in ids) == (year >= 2022 and state == "WA" and gain > 0)

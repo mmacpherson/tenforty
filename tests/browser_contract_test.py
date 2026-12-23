@@ -176,7 +176,7 @@ def test_browser_parity_cases_match_python_graph_backend(case):
         }
 
 
-def test_browser_contract_carries_the_line_conditional_assumptions():
+def test_browser_contract_carries_the_reported_assumptions():
     """The page can show every assumption the graph reports by a line."""
     from tenforty.form_manifest import jurisdiction_form
 
@@ -187,6 +187,8 @@ def test_browser_contract_carries_the_line_conditional_assumptions():
                 convention["id"]
                 for convention in (declared or {}).get("line_conventions", ())
             )
+            if code == "WA":
+                expected.append("wa.capital_gains_excise_tax_not_included")
             carried = sorted(
                 note["id"]
                 for note in specification.get("reported_assumptions", {}).get(

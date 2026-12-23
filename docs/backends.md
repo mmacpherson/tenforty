@@ -49,6 +49,17 @@ Returns before 2024 are computed only on OTS, which has these states:
 plus, in every year, the states without an income tax. Any other state raises
 `UnsupportedReturnError`.
 
+### Washington capital gains excise tax
+
+Washington has a separate excise tax on certain long-term capital gains
+starting in 2022. Both backends and the browser calculator exclude it from
+`state_total_tax` and `total_tax`. A Washington return with positive
+`long_term_capital_gains` from 2022 onward reports
+`wa.capital_gains_excise_tax_not_included`. The federal gain alone does not
+establish Washington liability, which depends on state allocation,
+exemptions and deductions.
+[Washington Department of Revenue](https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax)
+
 ### Graph scope
 
 The graph backend is validated for the returns in the table. Graph requests
