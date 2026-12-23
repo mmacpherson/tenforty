@@ -425,6 +425,7 @@ export class BrowserTaxRuntime {
     const values = normalizeInputs(this.contract, suppliedInputs);
     const requiredFacts =
       this.jurisdictionSpec.required_facts?.[this.yearKey] ?? [];
+    const blockedAxes = new Set();
     for (const requirement of requiredFacts) {
       if (
         requirement.unless_standard &&
@@ -437,6 +438,7 @@ export class BrowserTaxRuntime {
           `${requirement.description} The browser cannot supply ${requirement.field}.`,
         );
       }
+      for (const name of requirement.inputs) blockedAxes.add(name);
     }
     const unsupported = this.jurisdictionSpec.unsupported_inputs[this.yearKey];
     for (const name of unsupported) {
@@ -447,6 +449,7 @@ export class BrowserTaxRuntime {
       }
     }
 
+    this.blockedAxes = blockedAxes;
     this.values = values;
     for (const [name, specification] of Object.entries(this.contract.inputs)) {
       const graphValue = specification.encoding
@@ -540,24 +543,29 @@ export class BrowserTaxRuntime {
         ]),
       );
     }
+    const available = inputNames.filter((name) => !this.blockedAxes.has(name));
     const stateValues = stateOutput
       ? evaluateGradientVector(
           this.runtime,
           [stateOutput],
-          inputGroups,
+          inputGroups.filter(
+            (_, index) => !this.blockedAxes.has(inputNames[index]),
+          ),
           `${this.jurisdiction} total tax`,
         )
-      : federalValues.map(() => 0);
-
+      : available.map(() => 0);
+    const stateRates = new Map(
+      available.map((name, index) => [name, stateValues[index]]),
+    );
     return Object.fromEntries(
-      inputNames.map((name, index) => [
-        name,
-        {
-          federal: federalValues[index],
-          state: stateValues[index],
-          total: federalValues[index] + stateValues[index],
-        },
-      ]),
+      inputNames.map((name, index) => {
+        const federal = federalValues[index];
+        const state = stateRates.get(name) ?? null;
+        return [
+          name,
+          { federal, state, total: state === null ? null : federal + state },
+        ];
+      }),
     );
   }
 

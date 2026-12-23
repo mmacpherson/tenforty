@@ -38,6 +38,11 @@ each jurisdiction's `validated` flag and `exclusion_reasons`, per year, come fro
 
 State and combined next-dollar slopes are shown on state returns
 (`state_slopes.available` is true), and follow Python's state planning switch.
+If raising an input from zero directly requires a state fact the browser
+cannot collect, that input keeps its federal rate and returns `null` for
+state and combined rates. For example, California needs the taxable portion
+of other Schedule 1 income. Other inputs, such as wages, keep their rates.
+
 Until tenforty-s48h.76 they were withheld, because whole-dollar rounding read a
 zero state slope for IL, MS and OR. If the contract ever withholds them again,
 `BrowserTaxRuntime` returns `null` for the state and total parts and no option

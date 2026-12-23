@@ -502,7 +502,9 @@ function renderAnalysis(analysis, curvePoints, inputName) {
             ? "Slope unavailable: the right-hand limit could not be determined."
             : "Slope unavailable for this return."
     : withheld
-      ? contract.state_slopes.summary
+      ? contract.state_slopes.available
+        ? "Only the federal rate is available. Increasing this amount requires state information the calculator cannot collect."
+        : contract.state_slopes.summary
       : metadata.reclassification
         ? "This reclassifies an existing ordinary-dividend dollar; it is not the cost of earning another dollar."
         : "This is the composed right-hand effect at the current return—not your effective rate.";
