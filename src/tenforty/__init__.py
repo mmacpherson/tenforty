@@ -21,7 +21,6 @@ from .models import (  # noqa: F401
     BackendUnavailableError,
     FederalItemized,
     LegacyItemizedDeductionsWarning,
-    MarginalFactWarning,
     OTSError,
     OTSErrorPolicy,
     OTSInputError,

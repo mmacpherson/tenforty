@@ -41,6 +41,15 @@
   Installed-artifact smoke checks and the OTS-only CI check exercise the
   default.
 
+### Changed — state and combined marginal rates can be unavailable
+
+When raising an input from zero directly requires a missing state fact,
+`marginal_rate` raises `UnsupportedInputError` with code `required_fact`.
+`marginal_rates` returns `None` for that input and keeps the other rates.
+For example, to get a combined rate on Schedule 1 income in California,
+supply `state_facts.CA(taxable_other_income=...)`. Federal-only rates
+remain available. See the [API reference](docs/api-reference.md).
+
 ### Documentation (a shorter README)
 
 - The README is now a short introduction: install, a first return, the common

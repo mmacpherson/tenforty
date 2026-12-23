@@ -255,10 +255,6 @@ class FederalItemized(BaseModel):
         return data
 
 
-class MarginalFactWarning(UserWarning):
-    """A reported planning slope needs more state facts to evaluate a positive move."""
-
-
 class LegacyItemizedDeductionsWarning(DeprecationWarning):
     """``itemized_deductions`` is deprecated in favour of ``federal_itemized``."""
 
