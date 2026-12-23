@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+import tenforty
 from tenforty import UnsupportedInputError, evaluate_return, state_facts
 from tenforty.graph_scope import GRAPH_SCOPE_YEARS, IN_SCOPE, NO_INCOME_TAX_STATES
 from tenforty.models import OTSState
@@ -66,6 +67,11 @@ REQUIRED_ARTIFACT_FILES: tuple[str, ...] = (
 
 class ComparatorError(AssertionError):
     """Raised when structural comparison invariants fail (dropped/dup rows, artifact drift)."""
+
+
+def installed_python_forms_dir() -> Path:
+    """Return the forms directory from the installed ``tenforty`` package."""
+    return Path(tenforty.__file__).resolve().parent / "forms"
 
 
 def sha256_file(path: Path) -> str:
@@ -238,6 +244,10 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
         jurisdiction: str,
         js_status: str,
         inputs: dict[str, Any],
+        *,
+        expected_outcome: str = "ok",
+        expected_refusal_kind: str | None = None,
+        expected_refusal_evidence: dict[str, list[str]] | None = None,
     ) -> None:
         if case_id in seen_ids:
             raise ComparatorError(f"Duplicate generated case_id: {case_id}")
@@ -251,6 +261,9 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
                 "js_status": js_status,
                 "py_status": STATUS_CROSSWALK[js_status],
                 "inputs": inputs,
+                "expected_outcome": expected_outcome,
+                "expected_refusal_kind": expected_refusal_kind,
+                "expected_refusal_evidence": expected_refusal_evidence,
             }
         )
 
@@ -323,6 +336,12 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
             "CA",
             "single",
             {"w2_income": 60_000, "schedule_1_income": 500},
+            expected_outcome="error",
+            expected_refusal_kind="required_fact",
+            expected_refusal_evidence={
+                "python_tokens": ["taxable_other_income"],
+                "node_tokens": ["state_facts.CA.taxable_other_income"],
+            },
         )
         add_case(
             f"ca_iso_pos_{year}",
@@ -331,6 +350,12 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
             "CA",
             "single",
             {"w2_income": 150_000, "incentive_stock_option_gains": 100_000},
+            expected_outcome="error",
+            expected_refusal_kind="required_fact",
+            expected_refusal_evidence={
+                "python_tokens": ["alternative_minimum_tax"],
+                "node_tokens": ["state_facts.CA.alternative_minimum_tax"],
+            },
         )
         add_case(
             f"va_itemized_auto_{year}",
@@ -342,6 +367,12 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
                 "w2_income": 80_000,
                 "itemized_deductions": 20_000,
                 "standard_or_itemized": "Auto",
+            },
+            expected_outcome="error",
+            expected_refusal_kind="required_fact",
+            expected_refusal_evidence={
+                "python_tokens": ["itemized_deductions"],
+                "node_tokens": ["state_facts.VA.itemized_deductions"],
             },
         )
         add_case(
@@ -359,12 +390,45 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
 
     # 5. Status-required-fact refusals (OH/VA/MS MFJ, NC MFS, IN county)
     for year in (2024, 2025):
-        for state, js_status, label in (
-            ("OH", "married_joint", "oh_mfj_missing_fact"),
-            ("VA", "married_joint", "va_mfj_missing_fact"),
-            ("MS", "married_joint", "ms_mfj_missing_fact"),
-            ("NC", "married_separate", "nc_mfs_missing_fact"),
-            ("IN", "single", "in_single_missing_county"),
+        for state, js_status, label, py_tokens, node_tokens in (
+            (
+                "OH",
+                "married_joint",
+                "oh_mfj_missing_fact",
+                ["spouses_both_have_qualifying_income"],
+                ["Ohio", "need information this calculator doesn't collect yet"],
+            ),
+            (
+                "VA",
+                "married_joint",
+                "va_mfj_missing_fact",
+                ["spouse"],
+                ["Virginia", "need information this calculator doesn't collect yet"],
+            ),
+            (
+                "MS",
+                "married_joint",
+                "ms_mfj_missing_fact",
+                ["spouse"],
+                ["Mississippi", "need information this calculator doesn't collect yet"],
+            ),
+            (
+                "NC",
+                "married_separate",
+                "nc_mfs_missing_fact",
+                ["spouse"],
+                [
+                    "North Carolina",
+                    "need information this calculator doesn't collect yet",
+                ],
+            ),
+            (
+                "IN",
+                "single",
+                "in_single_missing_county",
+                ["county_code"],
+                ["Indiana", "need information this calculator doesn't collect yet"],
+            ),
         ):
             add_case(
                 f"refuse_{label}_{year}",
@@ -373,6 +437,12 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
                 state,
                 js_status,
                 {"w2_income": 100_000},
+                expected_outcome="error",
+                expected_refusal_kind="required_fact",
+                expected_refusal_evidence={
+                    "python_tokens": py_tokens,
+                    "node_tokens": node_tokens,
+                },
             )
 
     # 6. Excluded / unvalidated jurisdiction refusals
@@ -385,6 +455,12 @@ def build_case_matrix(node_coverage: dict[int, dict[str, Any]]) -> list[dict[str
                 state,
                 "single",
                 {"w2_income": 60_000},
+                expected_outcome="error",
+                expected_refusal_kind="excluded_jurisdiction",
+                expected_refusal_evidence={
+                    "python_tokens": [state, str(year)],
+                    "node_tokens": [state, str(year)],
+                },
             )
 
     return cases
@@ -396,32 +472,93 @@ def _py_agi_rate(tax: float | None, agi: float | None) -> float | None:
     return tax / agi * 100.0
 
 
+def _is_valid_finite_number(value: Any) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(float(value))
+    )
+
+
 def run_python_cases(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Run all synthetic cases through installed Python ``evaluate_return``."""
+    """Run all synthetic cases through installed Python ``evaluate_return`` (graph)."""
     results: list[dict[str, Any]] = []
     for case in cases:
         kwargs: dict[str, Any] = {
             "year": case["year"],
             "state": None if case["jurisdiction"] == "US" else case["jurisdiction"],
             "filing_status": case["py_status"],
-            "backend": "auto",
+            "backend": "graph",
             **case["inputs"],
         }
         try:
             res = evaluate_return(**kwargs)
             dumped = res.model_dump()
-            agi = dumped["federal_adjusted_gross_income"]
-            rates = {
-                js_key: _py_agi_rate(dumped[tax_field], agi)
-                for tax_field, js_key in AGI_RATE_FIELDS
-            }
+            missing_fields: list[str] = []
+            malformed_fields: list[dict[str, Any]] = []
+            monetary: dict[str, float | None] = {}
+            for k in COMMON_MONETARY_FIELDS:
+                if k not in dumped:
+                    missing_fields.append(k)
+                    continue
+                val = dumped[k]
+                if val is not None and not _is_valid_finite_number(val):
+                    malformed_fields.append(
+                        {"field": k, "value": repr(val), "type": type(val).__name__}
+                    )
+                else:
+                    monetary[k] = val
+
+            agi = monetary.get("federal_adjusted_gross_income")
+            rates: dict[str, float | None] = {}
+            for tax_field, js_key in AGI_RATE_FIELDS:
+                rate = _py_agi_rate(monetary.get(tax_field), agi)
+                if rate is not None and not _is_valid_finite_number(rate):
+                    malformed_fields.append(
+                        {
+                            "field": js_key,
+                            "value": repr(rate),
+                            "type": type(rate).__name__,
+                        }
+                    )
+                else:
+                    rates[js_key] = rate
+
+            assumptions: list[str] = []
+            if not hasattr(res, "assumptions") or res.assumptions is None:
+                missing_fields.append("assumptions")
+            elif not isinstance(res.assumptions, (list, tuple)):
+                malformed_fields.append(
+                    {
+                        "field": "assumptions",
+                        "value": repr(res.assumptions),
+                        "type": type(res.assumptions).__name__,
+                    }
+                )
+            else:
+                for item in res.assumptions:
+                    aid = getattr(item, "id", None)
+                    if not isinstance(aid, str) or not aid:
+                        malformed_fields.append(
+                            {
+                                "field": "assumptions",
+                                "value": repr(item),
+                                "type": type(item).__name__,
+                            }
+                        )
+                    else:
+                        assumptions.append(aid)
+                assumptions.sort()
+
             results.append(
                 {
                     "case_id": case["case_id"],
                     "outcome": "ok",
-                    "monetary": {k: dumped[k] for k in COMMON_MONETARY_FIELDS},
+                    "monetary": monetary,
                     "agi_rates": rates,
-                    "assumptions": sorted(a.id for a in res.assumptions),
+                    "assumptions": assumptions,
+                    "missing_fields": missing_fields,
+                    "malformed_fields": malformed_fields,
                 }
             )
         except Exception as exc:
@@ -469,6 +606,25 @@ const AGI_RATES = [
   "total_tax_percent_of_federal_agi",
 ];
 
+function extractNumericMap(res, keys, missing, malformed) {
+  const out = {};
+  for (const k of keys) {
+    if (!Object.prototype.hasOwnProperty.call(res, k) || res[k] === undefined) {
+      missing.push(k);
+      continue;
+    }
+    const v = res[k];
+    if (v === null) {
+      out[k] = null;
+    } else if (typeof v !== "number" || !Number.isFinite(v)) {
+      malformed.push({ field: k, value: String(v), type: typeof v });
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 const cases = JSON.parse(readFileSync("_baseline_cases.json", "utf8"));
 const results = [];
 for (const c of cases) {
@@ -480,16 +636,43 @@ for (const c of cases) {
   };
   try {
     const res = await evaluateReturn(req);
-    const monetary = {};
-    for (const k of MONETARY) monetary[k] = res[k] ?? null;
-    const agi_rates = {};
-    for (const k of AGI_RATES) agi_rates[k] = res[k] ?? null;
+    const missing_fields = [];
+    const malformed_fields = [];
+    const monetary = extractNumericMap(res, MONETARY, missing_fields, malformed_fields);
+    const agi_rates = extractNumericMap(res, AGI_RATES, missing_fields, malformed_fields);
+
+    let assumptions = [];
+    if (!Object.prototype.hasOwnProperty.call(res, "assumptions") || res.assumptions === undefined) {
+      missing_fields.push("assumptions");
+    } else if (!Array.isArray(res.assumptions)) {
+      malformed_fields.push({
+        field: "assumptions",
+        value: String(res.assumptions),
+        type: typeof res.assumptions,
+      });
+    } else {
+      for (const a of res.assumptions) {
+        if (!a || typeof a.id !== "string" || a.id.length === 0) {
+          malformed_fields.push({
+            field: "assumptions",
+            value: String(a),
+            type: typeof a,
+          });
+        } else {
+          assumptions.push(a.id);
+        }
+      }
+      assumptions.sort();
+    }
+
     results.push({
       case_id: c.case_id,
       outcome: "ok",
       monetary,
       agi_rates,
-      assumptions: (res.assumptions ?? []).map((a) => a.id).sort(),
+      assumptions,
+      missing_fields,
+      malformed_fields,
     });
   } catch (err) {
     results.push({
@@ -523,6 +706,84 @@ def _index_unique(side: str, rows: list[dict[str, Any]]) -> dict[str, dict[str, 
             raise ComparatorError(f"Duplicate {side} case_id: {cid}")
         indexed[cid] = row
     return indexed
+
+
+def _normalize_refusal_kind(side: str, row: dict[str, Any]) -> str:
+    """Map client-specific error payloads onto normalized refusal kinds."""
+    err_type = row.get("error_type")
+    err_code = row.get("error_code")
+    if side == "python":
+        if err_type == "UnsupportedInputError" and err_code == "required_fact":
+            return "required_fact"
+        if err_type == "UnsupportedReturnError":
+            return "excluded_jurisdiction"
+        return "unexpected_error"
+    if err_type == "BrowserContractError":
+        return "required_fact"
+    if err_type == "UnvalidatedJurisdictionError":
+        return "excluded_jurisdiction"
+    return "unexpected_error"
+
+
+def _has_refusal_evidence(
+    row: dict[str, Any],
+    tokens: list[str] | None,
+) -> bool:
+    if not tokens:
+        return True
+    message = row.get("error_message")
+    if not isinstance(message, str):
+        return False
+    return all(tok in message for tok in tokens)
+
+
+def _validate_ok_row_schema(side: str, cid: str, row: dict[str, Any]) -> None:
+    """Fail closed if an ok row has absent required keys or non-finite/malformed values."""
+    missing = row.get("missing_fields")
+    if missing:
+        raise ComparatorError(f"{side} row {cid} missing required key(s): {missing!r}")
+    malformed = row.get("malformed_fields")
+    if malformed:
+        raise ComparatorError(
+            f"{side} row {cid} has malformed/non-finite value(s): {malformed!r}"
+        )
+    monetary = row.get("monetary")
+    if not isinstance(monetary, dict):
+        raise ComparatorError(f"{side} row {cid} missing required key 'monetary'")
+    for field in COMMON_MONETARY_FIELDS:
+        if field not in monetary:
+            raise ComparatorError(
+                f"{side} row {cid} missing required monetary key {field!r}"
+            )
+        val = monetary[field]
+        if val is not None and not _is_valid_finite_number(val):
+            raise ComparatorError(
+                f"{side} row {cid} malformed/non-finite monetary {field!r}: {val!r}"
+            )
+
+    agi_rates = row.get("agi_rates")
+    if not isinstance(agi_rates, dict):
+        raise ComparatorError(f"{side} row {cid} missing required key 'agi_rates'")
+    for _, rate_key in AGI_RATE_FIELDS:
+        if rate_key not in agi_rates:
+            raise ComparatorError(
+                f"{side} row {cid} missing required rate key {rate_key!r}"
+            )
+        val = agi_rates[rate_key]
+        if val is not None and not _is_valid_finite_number(val):
+            raise ComparatorError(
+                f"{side} row {cid} malformed/non-finite rate {rate_key!r}: {val!r}"
+            )
+
+    if "assumptions" not in row:
+        raise ComparatorError(f"{side} row {cid} missing required key 'assumptions'")
+    assumptions = row["assumptions"]
+    if not isinstance(assumptions, list) or any(
+        not isinstance(aid, str) or not aid for aid in assumptions
+    ):
+        raise ComparatorError(
+            f"{side} row {cid} malformed assumptions list: {assumptions!r}"
+        )
 
 
 def compare_runs(
@@ -567,6 +828,12 @@ def compare_runs(
         cid = case["case_id"]
         py = py_by_id[cid]
         js = js_by_id[cid]
+        expected_outcome = case.get(
+            "expected_outcome",
+            "error" if case["category"].startswith("refusal") else "ok",
+        )
+        expected_refusal_kind = case.get("expected_refusal_kind")
+        evidence = case.get("expected_refusal_evidence") or {}
 
         if py["outcome"] != js["outcome"]:
             outcome_mismatches.append(
@@ -576,6 +843,29 @@ def compare_runs(
                     "year": case["year"],
                     "jurisdiction": case["jurisdiction"],
                     "status": case["js_status"],
+                    "reason": "client_outcome_mismatch",
+                    "expected_outcome": expected_outcome,
+                    "python": py,
+                    "node": js,
+                }
+            )
+            continue
+
+        if py["outcome"] != expected_outcome:
+            reason = (
+                "both_ok_on_expected_refusal"
+                if expected_outcome == "error"
+                else "both_error_on_expected_ok"
+            )
+            outcome_mismatches.append(
+                {
+                    "case_id": cid,
+                    "category": case["category"],
+                    "year": case["year"],
+                    "jurisdiction": case["jurisdiction"],
+                    "status": case["js_status"],
+                    "reason": reason,
+                    "expected_outcome": expected_outcome,
                     "python": py,
                     "node": js,
                 }
@@ -583,9 +873,44 @@ def compare_runs(
             continue
 
         if py["outcome"] == "error":
+            py_kind = _normalize_refusal_kind("python", py)
+            js_kind = _normalize_refusal_kind("node", js)
+            py_ev_ok = _has_refusal_evidence(py, evidence.get("python_tokens"))
+            js_ev_ok = _has_refusal_evidence(js, evidence.get("node_tokens"))
+            if (
+                py_kind == "unexpected_error"
+                or js_kind == "unexpected_error"
+                or py_kind != js_kind
+                or (
+                    expected_refusal_kind is not None
+                    and py_kind != expected_refusal_kind
+                )
+                or not py_ev_ok
+                or not js_ev_ok
+            ):
+                outcome_mismatches.append(
+                    {
+                        "case_id": cid,
+                        "category": case["category"],
+                        "year": case["year"],
+                        "jurisdiction": case["jurisdiction"],
+                        "status": case["js_status"],
+                        "reason": "refusal_kind_or_evidence_mismatch",
+                        "expected_refusal_kind": expected_refusal_kind,
+                        "python_refusal_kind": py_kind,
+                        "node_refusal_kind": js_kind,
+                        "python_evidence_matched": py_ev_ok,
+                        "node_evidence_matched": js_ev_ok,
+                        "python": py,
+                        "node": js,
+                    }
+                )
+                continue
             both_error += 1
             continue
 
+        _validate_ok_row_schema("python", cid, py)
+        _validate_ok_row_schema("node", cid, js)
         both_ok += 1
 
         # Monetary fields: separate numeric diffs from zero-vs-null representation diffs
@@ -828,6 +1153,147 @@ def test_comparator_detects_single_lost_disclosure() -> None:
     assert mismatch["node_only"] == []
 
 
+def test_comparator_rejects_unexpected_errors_and_ok_on_refusal() -> None:
+    """Unexpected exception pairs, ok-on-refusal, and weak browser errors fail."""
+    cases, py_rows, js_rows, py_h, js_h = _synthetic_pair()
+
+    # 1. Both sides raising unexpected exceptions (KeyError / TypeError) on an ok case
+    bad_py = deepcopy(py_rows)
+    bad_js = deepcopy(js_rows)
+    bad_py[0] = {
+        "case_id": "ny_2025_single_90k",
+        "outcome": "error",
+        "error_type": "KeyError",
+        "error_code": None,
+        "error_message": "'missing'",
+    }
+    bad_js[0] = {
+        "case_id": "ny_2025_single_90k",
+        "outcome": "error",
+        "error_type": "TypeError",
+        "error_code": None,
+        "error_message": "Cannot read properties of undefined",
+    }
+    res_err_on_ok = compare_runs(cases, bad_py, bad_js, py_h, js_h)
+    assert res_err_on_ok["counts"]["outcome_mismatches"] == 1
+    assert (
+        res_err_on_ok["outcome_mismatches"][0]["reason"] == "both_error_on_expected_ok"
+    )
+
+    # 2. Refusal case: KeyError + TypeError must NOT count as agreement
+    refusal_cases = deepcopy(cases)
+    refusal_cases[0].update(
+        {
+            "category": "refusal_required_fact",
+            "expected_outcome": "error",
+            "expected_refusal_kind": "required_fact",
+            "expected_refusal_evidence": {
+                "python_tokens": ["taxable_other_income"],
+                "node_tokens": ["state_facts.CA.taxable_other_income"],
+            },
+        }
+    )
+    res_unexpected_refusal = compare_runs(refusal_cases, bad_py, bad_js, py_h, js_h)
+    assert res_unexpected_refusal["counts"]["outcome_mismatches"] == 1
+    assert (
+        res_unexpected_refusal["outcome_mismatches"][0]["reason"]
+        == "refusal_kind_or_evidence_mismatch"
+    )
+
+    # 3. Refusal case: both sides returning ok must fail
+    res_ok_on_refusal = compare_runs(refusal_cases, py_rows, js_rows, py_h, js_h)
+    assert res_ok_on_refusal["counts"]["outcome_mismatches"] == 1
+    assert (
+        res_ok_on_refusal["outcome_mismatches"][0]["reason"]
+        == "both_ok_on_expected_refusal"
+    )
+
+    # 4. Generic BrowserContractError without intended fact evidence must fail
+    weak_py = deepcopy(py_rows)
+    weak_js = deepcopy(js_rows)
+    weak_py[0] = {
+        "case_id": "ny_2025_single_90k",
+        "outcome": "error",
+        "error_type": "UnsupportedInputError",
+        "error_code": "required_fact",
+        "error_message": "Pass state_facts.CA(taxable_other_income=...)",
+    }
+    weak_js[0] = {
+        "case_id": "ny_2025_single_90k",
+        "outcome": "error",
+        "error_type": "BrowserContractError",
+        "error_code": None,
+        "error_message": "Unrelated browser contract violation",
+    }
+    res_weak_browser = compare_runs(refusal_cases, weak_py, weak_js, py_h, js_h)
+    assert res_weak_browser["counts"]["outcome_mismatches"] == 1
+    assert res_weak_browser["outcome_mismatches"][0]["node_evidence_matched"] is False
+
+
+def test_comparator_rejects_missing_keys_and_malformed_values() -> None:
+    """Absent keys and non-finite/malformed values fail closed, distinct from null vs 0."""
+    cases, py_rows, js_rows, py_h, js_h = _synthetic_pair()
+
+    # Absent monetary key fails closed (must not be coerced to null)
+    absent_js = deepcopy(js_rows)
+    del absent_js[0]["monetary"]["state_total_tax"]
+    with pytest.raises(ComparatorError, match="missing required monetary key"):
+        compare_runs(cases, py_rows, absent_js, py_h, js_h)
+
+    # Absent assumptions key fails closed (must not be coerced to [])
+    absent_assumptions = deepcopy(js_rows)
+    del absent_assumptions[0]["assumptions"]
+    with pytest.raises(ComparatorError, match="missing required key 'assumptions'"):
+        compare_runs(cases, py_rows, absent_assumptions, py_h, js_h)
+
+    # Runner-reported missing_fields / malformed_fields fail closed
+    flagged_missing = deepcopy(js_rows)
+    flagged_missing[0]["missing_fields"] = ["state_total_tax"]
+    with pytest.raises(ComparatorError, match="missing required key"):
+        compare_runs(cases, py_rows, flagged_missing, py_h, js_h)
+
+    flagged_malformed = deepcopy(js_rows)
+    flagged_malformed[0]["malformed_fields"] = [
+        {"field": "total_tax", "value": "NaN", "type": "number"}
+    ]
+    with pytest.raises(ComparatorError, match="malformed/non-finite"):
+        compare_runs(cases, py_rows, flagged_malformed, py_h, js_h)
+
+    # Non-finite float or boolean value fails closed
+    nan_js = deepcopy(js_rows)
+    nan_js[0]["monetary"]["total_tax"] = float("nan")
+    with pytest.raises(ComparatorError, match="malformed/non-finite monetary"):
+        compare_runs(cases, py_rows, nan_js, py_h, js_h)
+
+    bool_js = deepcopy(js_rows)
+    bool_js[0]["monetary"]["federal_amt"] = False
+    with pytest.raises(ComparatorError, match="malformed/non-finite monetary"):
+        compare_runs(cases, py_rows, bool_js, py_h, js_h)
+
+    # Present key with None vs 0.0 is allowed by schema and classified as zero_vs_null
+    null_vs_zero_js = deepcopy(js_rows)
+    null_vs_zero_js[0]["monetary"]["federal_amt"] = None
+    res = compare_runs(cases, py_rows, null_vs_zero_js, py_h, js_h)
+    assert res["counts"]["zero_vs_null_diffs"] == 1
+    assert res["zero_vs_null_diffs"][0]["field"] == "federal_amt"
+
+
+def test_comparator_detects_unexpected_disclosure_and_zero_vs_null() -> None:
+    """New Node-only disclosures and unexpected zero-vs-null diffs are surfaced."""
+    cases, py_rows, js_rows, py_h, js_h = _synthetic_pair()
+    js_rows[0]["assumptions"].append("synthetic.unexpected_node_disclosure")
+    js_rows[0]["monetary"]["federal_niit"] = None
+
+    mutated = compare_runs(cases, py_rows, js_rows, py_h, js_h)
+    assert mutated["counts"]["assumption_mismatches"] == 1
+    assert mutated["assumption_mismatches"][0]["node_only"] == [
+        "synthetic.unexpected_node_disclosure"
+    ]
+    assert mutated["counts"]["zero_vs_null_diffs"] == 1
+    assert mutated["zero_vs_null_diffs"][0]["jurisdiction"] == "NY"
+    assert mutated["zero_vs_null_diffs"][0]["field"] == "federal_niit"
+
+
 @pytest.mark.requires_graph
 def test_explicit_zero_vs_omission_probes() -> None:
     """Explicit zero/false is distinguished from omission for CTC, wages, and OH joint."""
@@ -836,6 +1302,7 @@ def test_explicit_zero_vs_omission_probes() -> None:
         filing_status="Married/Joint",
         num_dependents=2,
         w2_income=100_000,
+        backend="graph",
     )
     explicit_zero_ctc = evaluate_return(
         year=2025,
@@ -843,6 +1310,7 @@ def test_explicit_zero_vs_omission_probes() -> None:
         num_dependents=2,
         num_ctc_dependents=0,
         w2_income=100_000,
+        backend="graph",
     )
     assert CTC_QUALIFYING_CHILDREN_ID in [a.id for a in omitted_ctc.assumptions]
     assert CTC_QUALIFYING_CHILDREN_ID not in [
@@ -850,8 +1318,12 @@ def test_explicit_zero_vs_omission_probes() -> None:
     ]
     assert omitted_ctc.federal_total_tax != explicit_zero_ctc.federal_total_tax
 
-    zero_w2 = evaluate_return(year=2025, w2_income=0, taxable_interest=20_000)
-    pos_w2 = evaluate_return(year=2025, w2_income=1, taxable_interest=20_000)
+    zero_w2 = evaluate_return(
+        year=2025, w2_income=0, taxable_interest=20_000, backend="graph"
+    )
+    pos_w2 = evaluate_return(
+        year=2025, w2_income=1, taxable_interest=20_000, backend="graph"
+    )
     assert FEDERAL_MEDICARE_WAGES_ID not in [a.id for a in zero_w2.assumptions]
     assert FEDERAL_MEDICARE_WAGES_ID in [a.id for a in pos_w2.assumptions]
 
@@ -861,6 +1333,7 @@ def test_explicit_zero_vs_omission_probes() -> None:
             state="OH",
             filing_status="Married/Joint",
             w2_income=100_000,
+            backend="graph",
         )
     assert exc.value.code == "required_fact"
     explicit_false_oh = evaluate_return(
@@ -869,6 +1342,7 @@ def test_explicit_zero_vs_omission_probes() -> None:
         filing_status="Married/Joint",
         w2_income=100_000,
         state_facts=state_facts.OH(spouses_both_have_qualifying_income=False),
+        backend="graph",
     )
     assert explicit_false_oh.state_total_tax > 0
 
@@ -881,7 +1355,7 @@ def test_live_python_vs_packed_node_baseline(tmp_path: Path) -> None:
 
     consumer_dir = tmp_path / "consumer"
     installed_pkg, _pack_meta = pack_and_install_node_consumer(ROOT, consumer_dir)
-    py_hashes = collect_artifact_hashes(ROOT / "src" / "tenforty" / "forms")
+    py_hashes = collect_artifact_hashes(installed_python_forms_dir())
     js_hashes = collect_artifact_hashes(installed_pkg / "dist" / "forms")
 
     node_coverage = query_node_coverage(consumer_dir)
@@ -898,13 +1372,53 @@ def test_live_python_vs_packed_node_baseline(tmp_path: Path) -> None:
     assert report["counts"]["outcome_mismatches"] == 0, report["outcome_mismatches"][:5]
     assert report["counts"]["numeric_mismatches"] == 0, report["numeric_mismatches"][:5]
     assert report["counts"]["rate_mismatches"] == 0, report["rate_mismatches"][:5]
-    # Prove the live comparator detects a deliberately lost disclosure on a real NY case.
+
+    # Known baseline gaps remain visible (never masked) and bounded to expected scope.
+    assert report["counts"]["assumption_mismatches"] > 0
+    assert report["counts"]["zero_vs_null_diffs"] > 0
+    zero_null_jurisdictions = {d["jurisdiction"] for d in report["zero_vs_null_diffs"]}
+    assert zero_null_jurisdictions <= ({"US"} | {s.value for s in NO_INCOME_TAX_STATES})
+
+    # Non-vacuous live disclosure-loss mutation on cov_2025_NY_single_90k:
+    # FEDERAL_MEDICARE_WAGES_ID is shared before mutation; removing only it must
+    # surface it in python_only while preserving all pre-mutation NY differences.
+    pre_ny = next(
+        m
+        for m in report["assumption_mismatches"]
+        if m["case_id"] == "cov_2025_NY_single_90k"
+    )
+    assert FEDERAL_MEDICARE_WAGES_ID not in pre_ny["python_only"]
+    assert FEDERAL_MEDICARE_WAGES_ID not in pre_ny["node_only"]
+    assert "ny.it201.city_resident_tax_not_included" in pre_ny["python_only"]
+
     mutated_js = deepcopy(js_rows)
     ny_row = next(r for r in mutated_js if r["case_id"] == "cov_2025_NY_single_90k")
-    ny_row["assumptions"] = []
+    assert FEDERAL_MEDICARE_WAGES_ID in ny_row["assumptions"]
+    ny_row["assumptions"].remove(FEDERAL_MEDICARE_WAGES_ID)
     mutated = compare_runs(cases, py_rows, mutated_js, py_hashes, js_hashes)
-    assert any(
-        m["case_id"] == "cov_2025_NY_single_90k"
-        and "ny.it201.city_resident_tax_not_included" in m["python_only"]
+    post_ny = next(
+        m
         for m in mutated["assumption_mismatches"]
+        if m["case_id"] == "cov_2025_NY_single_90k"
+    )
+    assert FEDERAL_MEDICARE_WAGES_ID in post_ny["python_only"]
+    assert set(pre_ny["python_only"]) < set(post_ny["python_only"])
+
+    # Live unexpected disclosure and unexpected zero-vs-null mutation on NY.
+    unexpected_js = deepcopy(js_rows)
+    ny_row2 = next(r for r in unexpected_js if r["case_id"] == "cov_2025_NY_single_90k")
+    ny_row2["assumptions"].append("synthetic.unexpected_disclosure")
+    ny_row2["monetary"]["federal_amt"] = None
+    unexpected_report = compare_runs(
+        cases, py_rows, unexpected_js, py_hashes, js_hashes
+    )
+    post_ny2 = next(
+        m
+        for m in unexpected_report["assumption_mismatches"]
+        if m["case_id"] == "cov_2025_NY_single_90k"
+    )
+    assert post_ny2["node_only"] == ["synthetic.unexpected_disclosure"]
+    assert any(
+        d["case_id"] == "cov_2025_NY_single_90k" and d["field"] == "federal_amt"
+        for d in unexpected_report["zero_vs_null_diffs"]
     )
