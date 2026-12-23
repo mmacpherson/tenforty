@@ -18,6 +18,7 @@ on:
     - .github/workflows/pages.yml
   pull_request:
     paths:
+    - bindings/wasm/js/**
     - Cargo.lock
     - Cargo.toml
     - crates/tenforty-graph/src/**
@@ -61,6 +62,14 @@ jobs:
 
     - name: Check public WASM API contract
       run: python3 scripts/check_runtime_wasm.py --skip-build
+
+    - name: Check packed JavaScript library in Node and Chrome
+      if: github.event_name == 'pull_request'
+      working-directory: bindings/wasm/js
+      run: |
+        npm ci --ignore-scripts
+        npm run stage
+        CHROME_BIN="$(command -v google-chrome)" npm test
 
     - name: Stage self-contained Pages artifact
       run: |

@@ -1,0 +1,40 @@
+{
+  "name": "@mmacpherson/tenforty",
+  "version": "2025.15.0-alpha.0",
+  "description": "Estimate US federal and state income tax in Node.js and browsers with Rust and WebAssembly",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mmacpherson/tenforty.git",
+    "directory": "bindings/wasm/js"
+  },
+  "homepage": "https://mmacpherson.github.io/tenforty/",
+  "type": "module",
+  "main": "./dist/node.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/browser.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.6"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "make -C ../../.. wasm && npm run stage",
+    "stage": "node build.mjs",
+    "test": "node tests/packed.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "playwright-core": "1.59.1",
+    "typescript": "5.9.3"
+  }
+}
