@@ -2,7 +2,7 @@
 #
 #   git tag v2026.1 && git push origin v2026.1
 #
-# Runs the full CI on the tagged commit (which also builds the wheels), then
+# Reuses the exact commit's macOS validation, runs CI and builds all wheels, then
 # publishes that build to PyPI via trusted publishing and creates the GitHub
 # Release. PyPI's trusted publisher for this project must name this workflow
 # (release.yml) and the `pypi` environment.

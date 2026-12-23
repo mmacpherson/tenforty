@@ -29,3 +29,5 @@ def test_tag_check_requires_a_passing_dispatch_run_at_the_tagged_commit():
     assert "head_sha=$GITHUB_SHA" in query
     assert "status=success" in query
     assert workflow["jobs"]["ci"]["needs"] == "check-tag"
+    assert workflow["jobs"]["ci"]["uses"] == "./.github/workflows/ci.yml"
+    assert workflow["jobs"]["publish"]["needs"] == "ci"
