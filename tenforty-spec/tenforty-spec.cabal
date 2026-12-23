@@ -319,6 +319,7 @@ executable tenforty-compile
     USScheduleEIC_2025
     USScheduleSE_2024
     USScheduleSE_2025
+    USScheduleSE_2026
     UTTC40_2024
     UTTC40_2025
     VAForm760_2024
@@ -494,6 +495,7 @@ test-suite tenforty-spec-test
     SCForm1040_2024
     SCForm1040_2025
     ScheduleEICCommon
+    ScheduleSE2026Spec
     SDNoTax_2024
     SDNoTax_2025
     SeparateSpouseDeduction
@@ -640,6 +642,7 @@ test-suite tenforty-spec-test
     USScheduleEIC_2025
     USScheduleSE_2024
     USScheduleSE_2025
+    USScheduleSE_2026
     UTTC40_2024
     UTTC40_2025
     VAForm760_2024
