@@ -240,14 +240,72 @@ for (const year of ["2024", "2025"]) {
     context.notes = result.assumptions;
     context.jurisdictionSpec = jurisdictionSpec;
     vm.runInContext("renderAssumptions(notes, jurisdictionSpec)", context);
-    const shouldDisclose = state === "WA" && gain > 0;
-    assert.equal(element("state-notes").hidden, !shouldDisclose);
-    const [notice] = element("state-notes-list").children;
-    if (shouldDisclose) {
-      assert.equal(notice["data-assumption"], "wa.capital_gains_excise_tax_not_included");
-      assert.match(notice.textContent, /separate excise tax/);
+    const shouldDiscloseWa = state === "WA" && gain > 0;
+    assert.equal(element("state-notes").hidden, false);
+    const notices = element("state-notes-list").children;
+    const byIdMap = new Map(notices.map((n) => [n["data-assumption"], n]));
+    assert.equal(
+      byIdMap.has("federal.form_8959.line_1.w2_box_1_used_as_box_5"),
+      true,
+    );
+    assert.match(
+      byIdMap.get("federal.form_8959.line_1.w2_box_1_used_as_box_5").textContent,
+      /W-2 box 5 equals box 1/,
+    );
+    if (shouldDiscloseWa) {
+      assert.equal(notices.length, 2);
+      assert.equal(
+        byIdMap.has("wa.capital_gains_excise_tax_not_included"),
+        true,
+      );
+      assert.match(
+        byIdMap.get("wa.capital_gains_excise_tax_not_included").textContent,
+        /separate excise tax/,
+      );
     } else {
-      assert.equal(notice, undefined);
+      assert.equal(notices.length, 1);
+      assert.equal(
+        byIdMap.has("wa.capital_gains_excise_tax_not_included"),
+        false,
+      );
+    }
+  }
+}
+
+// Exercise the Form 8959 W-2 box 5 assumption on federal-only ("US") returns:
+// present for any positive wages, absent when w2_income is 0.
+for (const year of ["2024", "2025"]) {
+  const usSpec = browserContract.jurisdictions.US;
+  for (const [wages, shouldDisclose] of [[0, false], [1, true], [199_000, true]]) {
+    const runtime = Object.assign(Object.create(BrowserTaxRuntime.prototype), {
+      contract: browserContract,
+      yearKey: year,
+      jurisdiction: "US",
+      jurisdictionSpec: usSpec,
+      filingStatus: "single",
+      runtime: {
+        set() {},
+        eval() { return 0; },
+        evalDerived() { return []; },
+      },
+    });
+    runtime.setInputs({ w2_income: wages, taxable_interest: 1_000 });
+    const result = runtime.evaluate();
+    context.notes = result.assumptions;
+    context.jurisdictionSpec = usSpec;
+    vm.runInContext("renderAssumptions(notes, jurisdictionSpec)", context);
+    assert.equal(element("state-notes").hidden, !shouldDisclose);
+    assert.equal(element("state-notes-label").textContent, "Federal assumptions");
+    const notices = element("state-notes-list").children;
+    if (shouldDisclose) {
+      assert.equal(notices.length, 1);
+      assert.equal(
+        notices[0]["data-assumption"],
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+      );
+      assert.match(notices[0].textContent, /Form 8959/);
+    } else {
+      assert.equal(notices.length, 0);
     }
   }
 }

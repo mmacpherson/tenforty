@@ -35,13 +35,15 @@ from tenforty.models import (
 )
 from tenforty.routing import ots_covers
 from tenforty.state_facts import CTC_QUALIFYING_CHILDREN_ID as CTC_ID
-from tenforty.state_facts import LEGACY_ITEMIZED_ID as LEGACY_ID
 from tenforty.state_facts import (
+    FEDERAL_MEDICARE_WAGES_ASSUMPTION,
+    FEDERAL_MEDICARE_WAGES_YEARS,
     OR,
     WA_CAPITAL_GAINS_EXCISE_ASSUMPTION,
     WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR,
     legacy_itemized_assumption,
 )
+from tenforty.state_facts import LEGACY_ITEMIZED_ID as LEGACY_ID
 from tests.parity.state_parity_policy import (
     OR_RATE_CHART_TOLERANCE,
     OR_TAX_TABLE_CEILING,
@@ -619,6 +621,16 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     )
     assumptions = tuple(
         record for record in assumptions if record["id"] != wa_notice["id"]
+    )
+    medicare_notice = FEDERAL_MEDICARE_WAGES_ASSUMPTION.model_dump()
+    expected_medicare = (
+        args["year"] in FEDERAL_MEDICARE_WAGES_YEARS and args.get("w2_income", 0) > 0
+    )
+    assert [
+        record for record in assumptions if record["id"] == medicare_notice["id"]
+    ] == ([medicare_notice] if expected_medicare else [])
+    assumptions = tuple(
+        record for record in assumptions if record["id"] != medicare_notice["id"]
     )
     ctc = [record for record in assumptions if record["id"] == CTC_ID]
     expect_ctc = (

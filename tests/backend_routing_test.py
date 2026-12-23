@@ -1,5 +1,6 @@
 # ruff: noqa: D100
 import inspect
+import json
 
 import polars as pl
 import pytest
@@ -426,7 +427,10 @@ def _assert_outputs_match(frame: pl.DataFrame, expected: list[dict]) -> None:
     assert frame.height == len(expected)
     for got, want in zip(frame.iter_rows(named=True), expected, strict=True):
         for field, value in want.items():
-            assert got[field] == pytest.approx(value), field
+            if field == "assumptions":
+                assert [json.loads(item) for item in got[field]] == list(value), field
+            else:
+                assert got[field] == pytest.approx(value), field
 
 
 @pytest.mark.requires_ots
@@ -964,7 +968,8 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
     if _ots_extension.ots_extension_installed():
         no_fact = tenforty.evaluate_return(**oh_joint, backend="ots")
         assert [record.id for record in no_fact.assumptions] == [
-            "oh.ots.joint_filing_credit.not_taken"
+            "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+            "oh.ots.joint_filing_credit.not_taken",
         ]
         engine_calls.clear()
     opt_in_remedy = "backend='graph' does"
@@ -1000,6 +1005,7 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
         year=2024, state="MA", filing_status="Married/Joint", w2_income=90_000
     )
     assert [record.id for record in joint_ma.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
         "ma.form_1.line_11.one_earner",
         "ma.form_1.line_14.rental_deduction_not_claimed",
         "ma.form_1.line_3.federal_wages",
