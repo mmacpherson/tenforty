@@ -103,6 +103,14 @@ def test_indiana_counties_match_published_county_table(year):
     assert {name.casefold(): code for name, code in checklist.county_codes} == table
     assert checklist.county_code(" Tippecanoe County ") == 79
     assert checklist.county_code("ST. JOSEPH") == 71
+    for alias, code in (
+        ("Saint Joseph", 71),
+        ("St Joseph County", 71),
+        ("La Porte", 46),
+        ("De Kalb", 17),
+        ("La Grange", 44),
+    ):
+        assert checklist.county_code(alias) == code
     with pytest.raises(ValueError, match="Unknown county"):
         checklist.county_code("Tippeca")
     with pytest.raises(ValueError, match="no county codes"):

@@ -23,4 +23,6 @@ description: Estimate US federal and state income tax or compare household scena
 5. Show federal, state and combined totals, the differences and both sets of
    `result.assumptions`. Tie explanations to fields or controlled reruns.
    Label inferences and exclusions. Distinguish estimated tax from a balance
-   due or refund. Share the calls so the household can check the calculation.
+   due or refund. Explain that the estimate is for planning and does not
+   constitute a filing or tax advice. Share the calls so the household can
+   check the calculation.

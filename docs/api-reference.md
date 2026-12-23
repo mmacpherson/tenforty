@@ -60,10 +60,10 @@ Start with `help(tenforty)` in Python. The package also ships a short
 checking two estimates. It points to the installed guides for tax details.
 Installing the package leaves your assistant settings alone.
 
-For clients that need a separate discovery step, [Library Skills](https://library-skills.io/)
-can find the bundled file. In a project with tenforty installed in `.venv`,
-run `uvx library-skills scan` to inspect the available skills. Running `uvx`
-can download the tool. The Python guides work offline without it.
+Look for `.agents/skills/tenforty/SKILL.md` inside the installed `tenforty`
+package. If your client needs a separate discovery step, the optional
+[Library Skills tool](https://library-skills.io/) can find that file and link
+it into your project. The Python guides work offline without any extra tools.
 
 ## Arguments
 

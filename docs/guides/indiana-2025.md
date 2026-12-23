@@ -4,7 +4,7 @@ For full-year residents. Start with `tf.guide(year=2025)` for federal inputs. Pa
 
 ## What to ask
 
-Ask only for facts the estimate needs. Leave out names and identifying numbers. Check missing facts before using a default.
+Ask a few relevant questions at a time. Leave out names and identifying numbers. Check missing facts before using a default.
 
 - Were you a full-year Indiana resident? On a joint return, confirm this for both spouses. Which county did each of you live in on January 1, 2025? Stop for part-year residents or different counties. Look up the code offline with `tf.guide(year=2025, state="IN").county_code("Hamilton")`. (`county_code`)
 - With dependents, how many children qualify for the additional exemption? How many for the first time? Give both counts, including zero. (`additional_exemption_children`, `first_time_additional_exemption_children`)

@@ -4,7 +4,7 @@ Start here for a federal estimate. Add a state guide for local questions.
 
 ## What to ask
 
-Ask only for facts the estimate needs. Leave out names and identifying numbers. Check missing facts before using a default.
+Ask a few relevant questions at a time. Leave out names and identifying numbers. Check missing facts before using a default.
 
 - How are you filing? Choose from `Single`, `Married/Joint`, `Head_of_House`, `Married/Sep`, `Widow(er)`. (`filing_status`)
 - Who qualifies as 65 or older? (`filer_65_or_older`, `spouse_65_or_older`)
@@ -21,7 +21,7 @@ Ask only for facts the estimate needs. Leave out names and identifying numbers. 
 ## Defaults to check
 
 - Filing status defaults to Single. Omitted income amounts generally count as zero.
-- The default `standard_or_itemized="Auto"` takes the larger deduction. If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.
+- The default `standard_or_itemized="Auto"` takes the larger deduction. Use `"Standard"` or `"Itemized"` to choose explicitly. If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.
 - Omitting the child tax credit count treats every dependent as qualifying.
 - With eligibility unknown, the earned income credit can be undetermined. Check for `None`.
 

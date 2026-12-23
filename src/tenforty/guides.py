@@ -144,6 +144,14 @@ class TaxGuide:
         if not self.county_codes:
             raise ValueError("This guide has no county codes.")
         key = name.strip().casefold().removesuffix(" county").strip()
+        aliases = {
+            "st joseph": "st. joseph",
+            "saint joseph": "st. joseph",
+            "la porte": "laporte",
+            "de kalb": "dekalb",
+            "la grange": "lagrange",
+        }
+        key = aliases.get(key, key)
         for county, code in self.county_codes:
             if county.casefold() == key:
                 return code
@@ -160,7 +168,7 @@ class TaxGuide:
             "## What to ask",
             "",
             (
-                "Ask only for facts the estimate needs. Leave out names and identifying numbers. "
+                "Ask a few relevant questions at a time. Leave out names and identifying numbers. "
                 "Check missing facts before using a default."
             ),
             "",
@@ -265,7 +273,7 @@ def _federal(year: int) -> TaxGuide:
         assumptions=(
             "Filing status defaults to Single. Omitted income amounts generally count as zero.",
             (
-                'The default `standard_or_itemized="Auto"` takes the larger deduction. '
+                'The default `standard_or_itemized="Auto"` takes the larger deduction. Use `"Standard"` or `"Itemized"` to choose explicitly. '
                 'If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.'
             ),
             "Omitting the child tax credit count treats every dependent as qualifying.",
