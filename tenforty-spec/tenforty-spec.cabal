@@ -179,6 +179,7 @@ executable tenforty-compile
     StateTaxTable
     Tables2024
     Tables2025
+    Tables2026
     TablesAK2024
     TablesAK2025
     TablesAL2024
@@ -285,6 +286,7 @@ executable tenforty-compile
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
     USForm6251_2024
@@ -295,6 +297,7 @@ executable tenforty-compile
     USForm8863_2025
     USForm8959_2024
     USForm8959_2025
+    USForm8959_2026
     USForm8960_2024
     USForm8960_2025
     USForm8995_2024
@@ -317,6 +320,7 @@ executable tenforty-compile
     USScheduleEIC_2026
     USScheduleSE_2024
     USScheduleSE_2025
+    USScheduleSE_2026
     UTTC40_2024
     UTTC40_2025
     VAForm760_2024
@@ -407,8 +411,10 @@ test-suite tenforty-spec-test
     EicTableSpec
     ExprProperties
     FederalTaxTable
+    FederalTaxTable2026Spec
     FLNoTax_2024
     FLNoTax_2025
+    Form8959Spec2026
     FormRefs
     GAForm500_2024
     GAForm500_2025
@@ -491,12 +497,14 @@ test-suite tenforty-spec-test
     SCForm1040_2024
     SCForm1040_2025
     ScheduleEICCommon
+    ScheduleSE2026Spec
     SDNoTax_2024
     SDNoTax_2025
     SeparateSpouseDeduction
     StateTaxTable
     Tables2024
     Tables2025
+    Tables2026
     TablesAK2024
     TablesAK2025
     TablesAL2024
@@ -603,6 +611,7 @@ test-suite tenforty-spec-test
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
     USForm6251_2024
@@ -613,6 +622,7 @@ test-suite tenforty-spec-test
     USForm8863_2025
     USForm8959_2024
     USForm8959_2025
+    USForm8959_2026
     USForm8960_2024
     USForm8960_2025
     USForm8995_2024
@@ -635,6 +645,7 @@ test-suite tenforty-spec-test
     USScheduleEIC_2026
     USScheduleSE_2024
     USScheduleSE_2025
+    USScheduleSE_2026
     UTTC40_2024
     UTTC40_2025
     VAForm760_2024

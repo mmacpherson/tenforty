@@ -6,6 +6,7 @@ module ReferenceEvaluator
   ( evalGraph,
     evalGraphDetailed,
     evalGraphNode,
+    evalGraphWithInputs,
     findNodeByName,
   )
 where
@@ -28,8 +29,27 @@ evalGraphNode graph status wages targetLine =
       nodeMap = cgNodes graph
    in fromMaybe 0 $ findNodeByName nodeMap targetLine >>= flip Map.lookup evaluated
 
+evalGraphWithInputs ::
+  ComputationGraph ->
+  FilingStatus ->
+  Map.Map T.Text Double ->
+  String ->
+  Double
+evalGraphWithInputs graph status inputValues targetLine =
+  let evaluated = evaluateGraphInputs graph status inputValues
+      nodeMap = cgNodes graph
+   in fromMaybe 0 $ findNodeByName nodeMap targetLine >>= flip Map.lookup evaluated
+
 evaluateGraph :: ComputationGraph -> FilingStatus -> Double -> Map.Map Int Double
 evaluateGraph graph status wages =
+  evaluateGraphInputs graph status (Map.singleton "L1a" wages)
+
+evaluateGraphInputs ::
+  ComputationGraph ->
+  FilingStatus ->
+  Map.Map T.Text Double ->
+  Map.Map Int Double
+evaluateGraphInputs graph status inputValues =
   let nodeMap = cgNodes graph
       tables = cgTables graph
 
@@ -43,13 +63,18 @@ evaluateGraph graph status wages =
         let !v = evalOp acc nid (nodeOp n)
          in Map.insert nid v acc
 
+      lookupInput :: T.Text -> Double
+      lookupInput nm =
+        case Map.lookup nm inputValues of
+          Just v -> v
+          Nothing ->
+            case [v | (k, v) <- Map.toList inputValues, (k <> "_") `T.isPrefixOf` nm] of
+              (v : _) -> v
+              [] -> 0
+
       evalOp :: Map.Map Int Double -> Int -> Op -> Double
       evalOp acc nid = \case
-        OpInput ->
-          case nodeName (nodeMap Map.! nid) of
-            Just nm
-              | nm == "L1a" || "L1a_" `T.isPrefixOf` nm -> wages
-            _ -> 0
+        OpInput -> maybe 0 lookupInput (nodeName (nodeMap Map.! nid))
         OpFact {} -> error "Reference evaluator expects a legacy federal graph"
         OpPresent {} -> error "Reference evaluator expects a legacy federal graph"
         OpUnimplemented {} -> 0
