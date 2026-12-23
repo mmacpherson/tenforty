@@ -297,6 +297,7 @@ executable tenforty-compile
     USForm8863_2025
     USForm8959_2024
     USForm8959_2025
+    USForm8959_2026
     USForm8960_2024
     USForm8960_2025
     USForm8995_2024
@@ -410,6 +411,7 @@ test-suite tenforty-spec-test
     FederalTaxTable2026Spec
     FLNoTax_2024
     FLNoTax_2025
+    Form8959Spec2026
     FormRefs
     GAForm500_2024
     GAForm500_2025
@@ -616,6 +618,7 @@ test-suite tenforty-spec-test
     USForm8863_2025
     USForm8959_2024
     USForm8959_2025
+    USForm8959_2026
     USForm8960_2024
     USForm8960_2025
     USForm8995_2024
