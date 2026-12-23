@@ -8,10 +8,13 @@ Illinois program in any year, so there is no OTS result to compare, and
 
 ## Quick start
 
-For full-year Illinois residents who are not claimed as someone else's dependent
-(a claimable filer with base income above the exemption amount gets $0 on Step 4
-line 10a, which tenforty does not model; see [Known gaps](#known-gaps)).
-`state_total_tax` is IL-1040 line 19; Illinois has no local income tax.
+For full-year Illinois residents who cannot be claimed as a dependent on
+another person's return (even if not actually claimed: IL-1040 Step 1, Line C
+and the
+[2025 Line 10a Exemption Allowance Chart](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-exemption-allowance-chart.pdf#page=1)
+set Step 4, Line 10a to $0 when base income exceeds the exemption amount, which
+tenforty does not model; see [Known gaps](#known-gaps)). `state_total_tax` is
+IL-1040 line 19; Illinois has no local income tax.
 
 ```python
 from tenforty import evaluate_return

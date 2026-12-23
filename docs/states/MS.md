@@ -29,12 +29,15 @@ for assumption in result.assumptions:
     print(assumption.text)
 ```
 
-For `filing_status="Head_of_House"`, Mississippi Head of Family requires the
-qualifying dependent to live in your home **all year** (stricter than federal
-Head of Household); pass `state_facts.MS(head_of_family_eligible=False)` if
-your dependent lived with you part of the year (such as split custody) or
-elsewhere—otherwise Head of Family is assumed silently. See
-[Required facts](#required-facts).
+For `filing_status="Head_of_House"`, Mississippi Head of Family requires
+"a dependent of yours living in the home with you for the entire year"
+([2024 Form 80-100 booklet, p. 6, line 4](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100241.pdf#page=6);
+[2025 Form 80-100 booklet, p. 6, line 4](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf#page=6)),
+which is stricter than federal Head of Household. Pass
+`state_facts.MS(head_of_family_eligible=False)` when no qualifying dependent
+lived in your home all year—for example, your only dependent lived with you for
+part of the year under split custody, or lives elsewhere—otherwise Head of
+Family is assumed silently. See [Required facts](#required-facts).
 
 ## What each result means
 
@@ -97,7 +100,7 @@ Mississippi facts: `taxpayer_adjusted_gross_income`,
 | Fact | When | Why |
 |---|---|---|
 | `state_facts.MS(taxpayer_adjusted_gross_income=..., spouse_adjusted_gross_income=...)` | Every Married/Joint return | The two line 13 columns set each spouse's $10,000 zero band (see above). Whole dollars; 0 is valid |
-| `state_facts.MS(head_of_family_eligible=...)` | Widow(er) (required); Head_of_House (optional, silent baseline True) | Mississippi Head of Family requires a qualifying dependent living in the home **all year** (Form 80-100 instructions, line 4). Federal Head of Household can apply with over half a year (for example, eight-month split custody) or a non-resident parent; pass `False` in those cases to compute Single amounts (note: for a filer who is still married, `False` computes Single amounts without establishing lawful Single status) |
+| `state_facts.MS(head_of_family_eligible=...)` | Widow(er) (required); Head_of_House (optional, silent baseline True) | Mississippi Head of Family requires "a dependent of yours living in the home with you for the entire year" ([2024 Form 80-100, p. 6, line 4](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100241.pdf#page=6); [2025 Form 80-100, p. 6, line 4](https://www.dor.ms.gov/sites/default/files/tax-forms/individual/80100251%202.pdf#page=6)). Federal Head of Household can apply when no dependent lives in the home all year (for example, your only dependent lived with you eight months under split custody, or is a non-resident parent); pass `False` in those cases to compute Single amounts (note: for a filer who is still married, `False` computes Single amounts without establishing lawful Single status) |
 | `state_facts.MS(taxable_other_income=...)` | `schedule_1_income` is nonzero | Mississippi exempts in total Social Security, railroad retirement benefits, and retirement income from federal, state and private retirement systems: pensions, annuities and IRA or 401(k) distributions received on retirement (instructions, Line 46). Mississippi casino winnings reported on Form W-2G are not Mississippi income (instructions, question 7). Give the part Form 80-105 lines 45 to 48 tax: alimony received under an agreement made before 2019, early or excess distributions taxable under Form 5329, unemployment compensation, and Schedule N other income such as non-Mississippi gambling winnings, prizes and awards. Whole dollars; 0 is valid; at most a positive `schedule_1_income` |
 | `state_facts.MS(taxable_exempt_interest=...)` | `tax_exempt_interest` is nonzero | Interest on obligations of other states, their cities and subdivisions, and other countries is taxable; Mississippi and U.S. obligations stay exempt (instructions, Line 43). Give the taxable part; 0 is valid; at most `tax_exempt_interest` |
 | `state_facts.MS(itemized_deductions=...)` | `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` is nonzero | Mississippi itemized deductions (Form 80-108 Schedule A line 8) leave out state income taxes, taxes in lieu of them and Mississippi gaming losses. Line 14 takes the larger of this and the standard deduction; 0 is valid and means the standard deduction |
@@ -164,11 +167,13 @@ Each appears in `result.assumptions` only where it can change the result.
 - A Head_of_House or Widow(er) return taken as Mississippi Head of Family
   (`head_of_family_eligible` absent on Head_of_House, or True) with
   `num_dependents` 0 is refused: Head of Family needs a qualifying dependent
-  in the home all year. The message says to pass `num_dependents` (at least 1),
-  or `state_facts=tenforty.state_facts.MS(head_of_family_eligible=False)` for a
-  federal head of household whose dependent did not live in the home all year
-  (such as split custody under 12 months or a parent living elsewhere), which
-  computes Single amounts.
+  living in the home for the entire year. The message says to pass
+  `num_dependents` (at least 1), or
+  `state_facts=tenforty.state_facts.MS(head_of_family_eligible=False)` for a
+  federal head of household when no qualifying dependent lived in the home all
+  year (for example, your only dependent lived with you under split custody for
+  less than 12 months, or is a parent living elsewhere), which computes Single
+  amounts.
 - Not read: the federal QBI inputs, `incentive_stock_option_gains`, and for
   2025 `qualified_tips`, `qualified_overtime` and `vehicle_loan_interest`:
   each is a federal deduction below AGI or an AMT item with no Mississippi
