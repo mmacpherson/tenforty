@@ -23,8 +23,12 @@ PY=$(python -c 'import sys; print(sys.executable)')
 
 Replace `local-model` with the model ID served by the endpoint. The runner
 starts an adapter in an empty directory for each turn. The adapter reads one
-prompt on stdin and returns JSON with `answer` and `usage`. Use a trusted
-adapter. Only data passes from a model to the calculator. It cannot supply
+prompt on stdin and returns JSON with `answer`, `usage`, `model_turns`
+and `tool_activity`. Only trusted, tool-free adapters with a single model turn
+per prompt qualify. The runner rejects missing attestations, reported tool
+activity and extra turns. This check depends on honest adapter telemetry.
+Claude reports turn counts, denied requests and server tool usage. The local
+adapter requests one completion and checks the response for tool calls. Only data passes from a model to the calculator. It cannot supply
 executable Python. Local inference stays private only if the server does too.
 
 ## What a trial measures

@@ -21,8 +21,13 @@ def local(url, model, prompt):
     )
     with urllib.request.urlopen(request, timeout=270) as response:
         data = json.load(response)
+    message = data["choices"][0]["message"]
     return {
-        "answer": data["choices"][0]["message"]["content"],
+        "model_turns": len(data["choices"]),
+        "tool_activity": bool(
+            message.get("tool_calls") or message.get("function_call")
+        ),
+        "answer": message["content"],
         "usage": {
             "model": data["model"],
             "route": "local",
@@ -61,6 +66,11 @@ def hosted(model, prompt):
     if data["is_error"]:
         raise RuntimeError("Claude returned an error")
     return {
+        "model_turns": data["num_turns"],
+        "tool_activity": bool(
+            data.get("permission_denials")
+            or any(data["usage"]["server_tool_use"].values())
+        ),
         "answer": data["result"],
         "usage": {
             "route": "hosted",

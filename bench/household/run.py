@@ -86,6 +86,18 @@ def run(ask, report):
     )
 
 
+def checked_answer(data, record):
+    """Keep the audit evidence even when an adapter violates the protocol."""
+    record["usage"] = data["usage"]
+    record["model_turns"] = data.get("model_turns")
+    record["tool_activity"] = data.get("tool_activity")
+    if record["model_turns"] != 1 or record["tool_activity"] is not False:
+        raise ValueError("Each adapter call must attest to one tool-free turn")
+    if not isinstance(data.get("answer"), str) or not data["answer"].strip():
+        raise ValueError("The adapter did not return a text answer")
+    return data["answer"]
+
+
 def main():
     """Call a stateless text adapter once per turn and retain failures."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -112,9 +124,7 @@ def main():
                 cwd=folder,
                 timeout=300,
             )
-        data = json.loads(reply.stdout)
-        record["usage"] = data["usage"]
-        return data["answer"]
+        return checked_answer(json.loads(reply.stdout), record)
 
     with options.output.open("x", encoding="utf-8") as stream:
         try:

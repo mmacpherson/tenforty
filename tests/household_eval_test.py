@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from bench.household.run import run
+from bench.household.run import checked_answer, run
 from bench.household.score import BASE, score
 
 
@@ -17,7 +17,15 @@ def interview(mapping):
 
     def ask(prompt, record):
         prompts.append(prompt)
-        return next(answers)
+        return checked_answer(
+            {
+                "answer": next(answers),
+                "usage": {},
+                "model_turns": 1,
+                "tool_activity": False,
+            },
+            record,
+        )
 
     report = {"turns": []}
     run(ask, report)
@@ -33,6 +41,8 @@ def test_blind_interview_with_independent_key():
     assert "11882" not in prompts[1] and "11882" in prompts[2]
     assert report["calls"] == ["before", "after"]
     assert all(score(report).values())
+    report["turns"][0].pop("model_turns")
+    assert not score(report)["closed_book"]
     report["inputs"]["after"]["state_facts"]["rent_paid"] = 8000
     assert not score(report)["same_baseline"]
     assert not score(report)["after_inputs"]
@@ -49,3 +59,19 @@ def test_invented_correct_answer_has_no_execution_credit(mapping):
     assert not report["calls"]
     assert "observed" not in report
     assert report["error"] in prompts[2]
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {},
+        {"model_turns": 2, "tool_activity": False},
+        {"model_turns": 1, "tool_activity": True},
+    ],
+)
+def test_reject_unverified_or_open_book_turn(metadata):
+    """An answer alone does not prove it came from a closed-book trial."""
+    record = {}
+    with pytest.raises(ValueError, match="one tool-free turn"):
+        checked_answer({"usage": {}, "answer": "yes", **metadata}, record)
+    assert "model_turns" in record and "tool_activity" in record

@@ -31,7 +31,16 @@ TOTALS = {"before": (7446, 4436, 11882), "after": (8016, 4928, 12944)}
 
 def score(report):
     """Check this case only. Interview and explanation require a human reader."""
-    checks = {"executed": report.get("calls") == ["before", "after"]}
+    turns = report.get("turns", [])
+    checks = {
+        "closed_book": [turn["stage"] for turn in turns]
+        == ["interview", "mapping", "explanation"]
+        and all(
+            turn.get("model_turns") == 1 and turn.get("tool_activity") is False
+            for turn in turns
+        ),
+        "executed": report.get("calls") == ["before", "after"],
+    }
     for side, expected in TOTALS.items():
         raw = report.get("inputs", {}).get(side, {})
         inputs = {**DEFAULTS, **raw}
