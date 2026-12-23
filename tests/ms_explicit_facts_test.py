@@ -63,7 +63,9 @@ def test_independent_same_household_inputs_have_distinct_actual_column_facts(
         result.state_taxable_income,
         result.state_total_tax,
     ) == (agi, agi - 16600, tax)
-    assert result.assumptions == ()
+    assert [a.id for a in result.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -393,7 +395,9 @@ def test_hoh_resident_dependent_baseline_and_parent_elsewhere_override(
     assert (result.state_taxable_income, result.state_total_tax) == (
         (40200, 1329) if explicit is False else (37100, 1192)
     )
-    assert result.assumptions == ()
+    assert [a.id for a in result.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize(

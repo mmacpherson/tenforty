@@ -1,37 +1,33 @@
 ## [Unreleased]
 
-### Changed — BREAKING: the default backend is `"auto"`, graph where supported
+## [2025.15] - 2026-12-23
 
-- **A call that names no backend now uses `backend="auto"` on every
-  install**, in `evaluate_return`, `evaluate_returns` and
-  `tenforty.backends.get_backend`. A 2024 or 2025 return that is federal-only
-  or in a state in graph scope (AZ, CA, IL, IN, MA, ME, MI, MS, NC, NJ, NY,
-  OH, OR, PA, VA and the states without an income tax) computes on the graph
-  backend; everything else, including every 2018–2023 return, computes on OTS
-  as before. Until now a full install computed every such call on OTS, and
-  only graph-only installs used `"auto"`; the same bare call now gives the
-  same result on every install.
-- **What you will notice** on 2024 and 2025 returns: figures that follow the
-  form where OTS does not (for example the California senior exemption
-  credit, the Ohio Business Income Deduction, Massachusetts, Pennsylvania and
-  Virginia low-income credits, New York dependent exemptions and household
-  credit, the New Jersey tax table, no negative North Carolina tax); whole-dollar
-  state tax (and, outside New Jersey, state AGI and taxable income);
-  full-precision brackets; new `assumptions` records; and
-  `UnsupportedInputError` asking for a state fact where OTS assumed one,
-  notably every Ohio and Virginia Married/Joint return and every North
-  Carolina Married/Sep return.
-  [Migrating to the graph default](docs/migrating-to-graph-default.md) has
-  the table, state by state, with which engine is right and why.
-- **To keep the old figures, pass `backend="ots"`.** It is never
-  reinterpreted and computes exactly what the old default did.
-- Illinois, Indiana, Maine, Michigan and Mississippi no longer need
-  `backend="auto"`.
-- The OTS-only package (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
-  a 2024 or 2025 call that names no backend raises `BackendUnavailableError`
-  there; pass `backend="ots"`. The error now says so: it names the returns
-  routed to the graph backend and offers `backend="ots"` where OTS computes
-  them, or a build with the graph engine.
+### Breaking change — the default backend is now `"auto"`
+
+**If you omit `backend`, your 2024 and 2025 results may change.**
+`evaluate_return`, `evaluate_returns` and `tenforty.backends.get_backend`
+now use the same routing rules on every installation.
+
+- For 2024 and 2025, tenforty uses the graph engine for federal-only returns
+  and for AK, AZ, CA, FL, IL, IN, MA, ME, MI, MS, NC, NJ, NV, NY, OH, OR,
+  PA, SD, TN, TX, VA, WA and WY. Other states and DC raise
+  `UnsupportedReturnError`.
+- For 2018–2023, supported returns still use Open Tax Solver (OTS).
+- **To continue using OTS**, pass `backend="ots"` where supported. This
+  selects the previous default on a full install. Fixes to the OTS
+  integration can also change results compared with 2025.14.
+- **Check the [migration guide](docs/migrating-to-graph-default.md) for your
+  state.** The graph engine can give different figures for deductions,
+  credits, brackets and rounding. It may also ask for a fact that OTS
+  assumed. For example, joint filers in Ohio and Virginia and separate
+  filers in North Carolina must supply additional state facts.
+- **Check `result.assumptions`.** New notices cover the qualifying-child
+  count when you omit `num_ctc_dependents` with dependents, Washington's
+  separate capital gains excise tax on certain gains, and the use of W-2
+  box 1 as Medicare wages for positive-wage 2024–2025 returns.
+- On an OTS-only install (`TENFORTY_WITHOUT_GRAPH=1`), calls routed to
+  graph raise `BackendUnavailableError`. The error names the affected
+  returns and suggests `backend="ots"` when OTS can compute them.
 - Graph required-fact errors spell the remedy as the caller writes it,
   `state_facts=tenforty.state_facts.AZ(itemized_deductions=...)`, instead of
   the dotted path `state_facts.AZ.itemized_deductions`. The error's
@@ -40,6 +36,15 @@
   signature, replacing the install-dependent `<default backend>` marker.
   Installed-artifact smoke checks and the OTS-only CI check exercise the
   default.
+
+### Changed — state and combined marginal rates can be unavailable
+
+When raising an input from zero directly requires a missing state fact,
+`marginal_rate` raises `UnsupportedInputError` with code `required_fact`.
+`marginal_rates` returns `None` for that input and keeps the other rates.
+For example, to get a combined rate on Schedule 1 income in California,
+supply `state_facts.CA(taxable_other_income=...)`. Federal-only rates
+remain available. See the [API reference](docs/api-reference.md).
 
 ### Documentation (a shorter README)
 
@@ -274,8 +279,7 @@
 - When a graph return is missing more than one required state fact, the
   error now names all of them, and its code snippet passes all of them. Only
   a Mississippi Married/Joint return has two (`taxpayer_adjusted_gross_income`
-  and `spouse_adjusted_gross_income`). The text for a single missing fact is
-  unchanged in every state.
+  and `spouse_adjusted_gross_income`).
 
 ### Changed (OTS backend: California tax over $1,000,000 is higher)
 
@@ -354,7 +358,7 @@
   readings. See [docs/states/OR.md](docs/states/OR.md).
 ### Changed (Mississippi no-surprises pass)
 
-- Mississippi Form 80-105 (2024, and 2025 on explicit graph) now computes
+- Mississippi Form 80-105 (2024 and 2025) now computes
   returns with `schedule_1_income` and with federal itemized amounts, which it
   used to refuse outright. Nonzero `schedule_1_income` requires
   `state_facts.MS(taxable_other_income=...)`, the whole-dollar part lines 45
@@ -894,26 +898,6 @@
   signature remains on it.
 - Every income-tax state the graph covers now has official fixtures for 2024
   and 2025 except NH and LA 2025.
-### Changed (graph scope)
-- **Mississippi 2025 leaves graph scope** (tenforty-s48h.77). Form 80-105
-  line 17 is 4.4% of the taxed balance, entered in whole dollars with 50 cents
-  and over rounding up. The graph multiplies in binary floating point first, so
-  at some exact half-dollar ties it enters $1 low: 259 of the 4,000 ties under
-  $1,000,000, for example a taxed balance of $2,875 (Single wages of $21,175)
-  gives 126 instead of 127. `backend="auto"` now refuses an MS 2025 return,
-  since OTS has no Mississippi program, and `backend="graph"` computes one only
-  with `allow_unvalidated=True`. The fix is exact arithmetic at rounding points
-  (tenforty-yxun); MS 2025 returns to scope when the strict-xfail tie
-  enumeration in `tests/ms_2025_rounding_ties_test.py` passes.
-- MS 2024 stays in scope: at 4.7%, every exact tie falls on a whole-dollar
-  balance of 500 (mod 1000), and binary64(0.047) exceeds 4.7%, so the product
-  cannot undershoot; joint returns round one combined balance. All 1,000 ties up
-  to $1,000,000 check
-  (`docs/validation/derivations/ms-2024-line17-tie-exactness.md`).
-- The browser calculator no longer offers Mississippi, because it offers only
-  states validated in both 2024 and 2025. A share link to MS 2024 is refused
-  with a notice naming the years MS is validated for, instead of opening with
-  an empty jurisdiction menu.
 
 ### Fixed
 - **DC 2025 standard deduction keeps the DC amounts** (tenforty-b72.63): 15,000 / 30,000 / 22,500 per the 2025 D-40 booklet (pp. 4 and 13), not the federal OBBBA amounts 15,750 / 31,500 / 23,625, which DC does not adopt.
@@ -1047,12 +1031,10 @@
   - With no backend argument, Windows calls follow `backend="auto"`:
     supported 2024–2025 federal-only returns and in-scope state returns compute
     on graph. Graph scope, input restrictions and required facts still apply.
-  - Valid routes needing OTS (2018–2023, CA returns that `auto` keeps on OTS,
-    explicit `backend="ots"` for supported OTS returns, `evaluate_form`)
-    raise `BackendUnavailableError` before computing, under every `on_error`.
-    Routing refusals precede availability: Michigan returns under `auto` and explicit
-    `backend="ots"` for Illinois raise `UnsupportedReturnError`. Required-fact
-    and unsupported-input checks can also raise `UnsupportedInputError`.
+  - Supported calls that need OTS, including 2018–2023 returns, explicit
+    `backend="ots"` and `evaluate_form`, raise `BackendUnavailableError`
+    before computing. Routing refusals come first. For example, asking
+    OTS for Illinois raises `UnsupportedReturnError`.
   - The README's Installation section says which of its examples need OTS.
   - CI runs the graph-only suite on Windows (Python 3.10 and 3.15), tests an
     installed wheel and a wheel built from the sdist, and smoke-checks every
