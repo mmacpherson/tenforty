@@ -25,6 +25,7 @@ version = "0.2"
 [dev-dependencies]
 approx = "0.5"
 proptest = "1.0"
+sha2 = "0.10"
 
 [features]
 default = ["parallel"]
