@@ -6,6 +6,30 @@ The default, `backend="auto"`, sends these returns to graph. OTS has no
 Illinois program in any year, so there is no OTS result to compare, and
 `backend="ots"` refuses Illinois.
 
+## Quick start
+
+For full-year Illinois residents who are not claimed as someone else's dependent
+(a claimable filer with base income above the exemption amount gets $0 on Step 4
+line 10a, which tenforty does not model; see [Known gaps](#known-gaps)).
+`state_total_tax` is IL-1040 line 19; Illinois has no local income tax.
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="IL",
+    filing_status="Single",
+    w2_income=60_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+If you have federally tax-exempt interest (including Illinois municipal bonds),
+pass `state_facts.IL(taxable_exempt_interest=...)`; see [Required facts](#required-facts).
+
 ## What each result means
 
 | Result field | IL-1040 line | After which credits |

@@ -5,13 +5,36 @@ and the default, `backend="auto"`, sends these returns to graph. OTS has no Main
 in any year, so every `backend="ots"` Maine return is refused and there is no
 OTS result to compare.
 
+## Quick start
+
+For full-year Maine residents who are not claimed as someone else's dependent
+(a claimable filer enters 0 exemptions on line 13, which tenforty does not
+model; see [Inputs refused or not read](#inputs-refused-or-not-read)).
+`state_total_tax` is Form 1040ME line 24 (income tax before unmodeled
+nonrefundable and refundable credits, including line 25c's student loan
+repayment credit).
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="ME",
+    filing_status="Single",
+    w2_income=50_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
 ## What each result means
 
 | Result field | Form 1040ME line | After which credits |
 |---|---|---|
 | `state_adjusted_gross_income` | Line 16, Maine AGI: federal AGI (line 14) plus Schedule 1A additions (line 15a) less Schedule 1S subtractions (line 15b) | not a tax |
 | `state_taxable_income` | Line 19: line 16 less the deduction (line 17) and the exemption (line 18), not below 0 | not a tax |
-| `state_total_tax` | Line 24, net tax: line 20 income tax less the Schedule A nonrefundable credits (line 23) | The inputs determine no nonrefundable credit for a full-year resident, so this is line 20. It is before the credit for income tax paid to other jurisdictions (Schedule A line 13), which is not an input. Refundable credits (Schedule A section 1 on line 25c: the dependent exemption tax credit, the child care credit up to $500, the earned income tax credit; the property tax fairness credit, line 25d; the sales tax fairness credit, line 25e) are paid like payments and are not subtracted. Use tax (line 30) is not included |
+| `state_total_tax` | Line 24, net tax: line 20 income tax less the Schedule A nonrefundable credits (line 23) | The inputs determine no nonrefundable credit for a full-year resident, so this is line 20. It is before the credit for income tax paid to other jurisdictions (Schedule A line 14 in 2025; line 13 in 2024), which is not an input. Refundable credits (Schedule A section 1 on line 25c: the dependent exemption tax credit, the child care credit up to $500, the earned income tax credit, the student loan repayment tax credit; the property tax fairness credit, line 25d; the sales tax fairness credit, line 25e) are paid like payments and are not subtracted. Use tax (line 30) is not included |
 
 Every entry is whole dollars, 50 cents and over rounded up (2024 booklet
 printed p. 3; 2025 p. 3). Line 20 comes from the Maine Income Tax Table below
@@ -20,9 +43,9 @@ $100,000 of line 19 and from the printed rate schedule at $100,000 and over
 rows). The line 17 and line 18 phase-out worksheets enter line 5 to four
 places and line 7 in whole dollars.
 
-**Maine has no local income tax.** No city, county or school district
-income tax is filed with Form 1040ME, so `state_total_tax` is the whole
-income tax a resident owes Maine.
+**Maine has no local income tax.** No city, county or school district income
+tax is filed with Form 1040ME, though `state_total_tax` still omits the
+unmodeled state credits and other taxes listed above.
 
 Maine starts from federal adjusted gross income. Wages are therefore federal
 W-2 box 1, and a federal capital loss, carryover included, is already in AGI;
@@ -174,9 +197,9 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
-- **Credit for income tax paid to other jurisdictions** (Schedule A line 13;
-  tenforty-s48h.93). Not computed; worth up to the Maine tax on the income
-  taxed elsewhere.
+- **Credit for income tax paid to other jurisdictions** (Schedule A line 14 in
+  2025; line 13 in 2024; tenforty-s48h.93). Not computed; worth up to the Maine
+  tax on the income taxed elsewhere.
 - **Pension income deduction** (Schedule 1S line 4; tenforty-s48h.124). No
   input carries pension or IRA income (Form 1040 lines 4b and 5b), so none is
   deducted. Up to $45,864 (2024) or $48,216 (2025) per person, less Social
