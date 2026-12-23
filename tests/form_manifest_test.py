@@ -206,14 +206,21 @@ def test_reported_baseline_applies_only_when_the_fact_is_absent(monkeypatch):
     )
     # W-2 box 16 equals box 1, so the line 38 reading is not reported.
     applied = evaluate_return(**args, state_facts=state_facts.MS(state_wages=50_000))
-    (record,) = applied.assumptions
+    ms_records = [r for r in applied.assumptions if r.state == "MS"]
+    (record,) = ms_records
     assert record.input_path == "state_facts.MS.head_of_family_eligible"
     assert record.value is True
+    assert [r.id for r in applied.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        record.id,
+    ]
     overridden = evaluate_return(
         **args,
         state_facts=state_facts.MS(head_of_family_eligible=False, state_wages=50_000),
     )
-    assert overridden.assumptions == ()
+    assert [r.id for r in overridden.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.requires_graph

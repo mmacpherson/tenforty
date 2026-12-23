@@ -449,7 +449,7 @@ def test_county_code_zero_means_no_county_tax_and_nothing_to_report(year):
         state_facts=IN(county_code=0, rent_paid=0),
     )
     assert result.state_total_tax == {2024: 1_495, 2025: 1_470}[year]
-    assert _ids(result) == []
+    assert _ids(result) == ["federal.form_8959.line_1.w2_box_1_used_as_box_5"]
 
 
 @pytest.mark.parametrize("year", YEARS)

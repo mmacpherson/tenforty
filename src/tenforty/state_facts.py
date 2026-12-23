@@ -464,6 +464,19 @@ _CONVENTIONS: tuple[Convention, ...] = (
 )
 
 LEGACY_ITEMIZED_ID = "federal.itemized_deductions.legacy_amt"
+FEDERAL_MEDICARE_WAGES_ID = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+FEDERAL_MEDICARE_WAGES_YEARS: tuple[int, ...] = (2024, 2025)
+FEDERAL_MEDICARE_WAGES_ASSUMPTION = Assumption(
+    id=FEDERAL_MEDICARE_WAGES_ID,
+    state=None,
+    input_path=None,
+    value="w2_box_1",
+    text=(
+        "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 "
+        "equals box 1. If they differ, this estimate may be off. Keep "
+        "w2_income at box 1."
+    ),
+)
 CTC_QUALIFYING_CHILDREN_ID = (
     "federal.schedule_8812.line_4.all_dependents_qualifying_children"
 )
@@ -475,6 +488,23 @@ _CTC_QUALIFYING_CHILDREN_TEXT = (
     "other dependents (line 6). Pass num_ctc_dependents explicitly (including 0 "
     "if none are qualifying children under 17)."
 )
+
+
+def federal_medicare_wages_assumption(
+    row: FactRow,
+    inputs: Mapping[str, object],
+) -> Assumption | None:
+    """Report when W-2 box 1 wages are taken as box 5 Medicare wages for Form 8959."""
+    if row.year not in FEDERAL_MEDICARE_WAGES_YEARS:
+        return None
+    w2_income = inputs.get("w2_income")
+    if (
+        not isinstance(w2_income, (int, float))
+        or isinstance(w2_income, bool)
+        or w2_income <= 0
+    ):
+        return None
+    return FEDERAL_MEDICARE_WAGES_ASSUMPTION
 
 
 def ctc_qualifying_children_assumption(
@@ -2230,6 +2260,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "applied. Owner: tenforty-75 under tenforty-nuc6. Removed in the first "
         "release after the NC, MD and ME itemized slices and the OTS AZ/CA/NY "
         "Schedule A follow-ups land.",
+    ),
+    DefaultDecision(
+        FEDERAL_MEDICARE_WAGES_ID,
+        "transition",
+        None,
+        "Take W-2 box 5 Medicare wages equal to box 1 (w2_income) for Form "
+        "8959 Additional Medicare Tax on 2024-2025 returns, and report the "
+        "assumption whenever w2_income > 0 until a separate Medicare wages "
+        "input is exposed.",
     ),
     DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,
