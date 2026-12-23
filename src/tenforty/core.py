@@ -1663,6 +1663,9 @@ def recorded_assumptions(
             )
         if itemizes:
             records.append(_facts.legacy_itemized_assumption(engine))
+    medicare_wages = _facts.federal_medicare_wages_assumption(row, inputs)
+    if medicare_wages is not None:
+        records.append(medicare_wages)
     ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
     if ctc_children is not None:
         records.append(ctc_children)

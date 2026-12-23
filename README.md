@@ -72,13 +72,14 @@ in `result.assumptions`:
 
 <!-- readme-output: value -->
 ``` python
-['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages']
+['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages', 'federal.form_8959.line_1.w2_box_1_used_as_box_5']
 ```
 
-Each assumption's `text` explains the choice in plain words and says which
-input replaces it. Here, California's renter's credit was not claimed, and
-California wages were taken to equal federal wages. The [California page][ca]
-explains both.
+Each assumption's `text` explains the choice. Where `tenforty` accepts a
+different value, it tells you how to supply it. Here, California's renter's
+credit was not claimed, California wages were taken to equal federal wages,
+and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
+[California page][ca] explains the state assumptions.
 
 
 ## What is covered
