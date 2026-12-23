@@ -65,7 +65,7 @@ jobs:
     - name: Stage self-contained Pages artifact
       run: |
         mkdir -p target/pages/forms
-        cp crates/tenforty-graph/demo/index.html target/pages/
+        cp crates/tenforty-graph/demo/index.html crates/tenforty-graph/demo/calculator.html crates/tenforty-graph/demo/guide.css crates/tenforty-graph/demo/guide.js crates/tenforty-graph/demo/desk.svg target/pages/
         cp crates/tenforty-graph/demo/app.js target/pages/
         cp crates/tenforty-graph/demo/browser_contract.js target/pages/
         cp crates/tenforty-graph/demo/browser_contract.json target/pages/
@@ -118,7 +118,7 @@ jobs:
           curl --fail --location --retry 12 --retry-all-errors --retry-delay 5 \
             "${PAGE_URL%/}/$1" --output "$smoke_dir/$1"
         }
-        for asset in index.html app.js browser_contract.js browser_contract.json calculator.js style.css pkg/graphlib.js pkg/graphlib_bg.wasm forms/us_tax_graph_2024.json forms/us_tax_graph_2025.json forms/us_tax_graph_2024.manifest.json forms/us_tax_graph_2025.manifest.json; do
+        for asset in index.html guide.css guide.js desk.svg calculator.html app.js browser_contract.js browser_contract.json calculator.js style.css pkg/graphlib.js pkg/graphlib_bg.wasm forms/us_tax_graph_2024.json forms/us_tax_graph_2025.json forms/us_tax_graph_2024.manifest.json forms/us_tax_graph_2025.manifest.json; do
           fetch "$asset"
         done
         # wasm-bindgen inline JS lives in snippets/ files that graphlib.js

@@ -3878,7 +3878,7 @@
     }
   },
   "scope": {
-    "summary": "The graph is so far validated for 2024 and 2025 federal-only returns, for IL, IN, ME, NC, OR and PA, for MS in 2024, and for the eight states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY); the calculator offers a state validated in both years. Other jurisdictions are not yet validated: the calculator does not offer them, a shared link to one is refused, and BrowserTaxRuntime computes one only with allowUnvalidated: true.",
+    "summary": "The calculator offers federal returns and states validated for both 2024 and 2025. The State menu lists the available jurisdictions.",
     "tracking": "tenforty-s48h"
   },
   "state_slopes": {
@@ -3889,7 +3889,7 @@
   "limitations": [
     {
       "id": "validated-jurisdictions",
-      "summary": "Only federal-only returns and the states validated in both years (IL, IN, ME, NC, OR, PA and the eight states without an income tax) are offered; the graph is not yet validated for the others.",
+      "summary": "Choose Federal only or a state in the menu. The calculator covers states validated for both years. A zero state income tax estimate excludes separate taxes such as Washington's capital gains excise tax.",
       "tracking": "tenforty-s48h"
     },
     {
