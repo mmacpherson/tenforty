@@ -16,10 +16,12 @@
 --   shortened row.
 --
 -- Neither rule is stated in the IRS documents; both are what every row of the
--- 2024 and 2025 tables shows. tests/eic_table_test.py checks every row.
+-- 2024–2026 tables shows. See tests/eic_table_test.py for 2024–2025 and
+-- EicTableSpec for the isolated 2026 lookup.
 module ScheduleEICCommon
   ( EicYear (..),
     EicColumn (..),
+    tableEntry,
     scheduleEIC,
   )
 where

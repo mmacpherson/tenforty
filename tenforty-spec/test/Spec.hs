@@ -28,6 +28,7 @@ import Data.Ratio (denominator, (%))
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Vector qualified as V
+import EicTableSpec qualified
 import ExprProperties qualified
 import OperationCorpusSpec qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
@@ -122,6 +123,7 @@ main = do
 
 spec :: Int -> Spec
 spec n = do
+  EicTableSpec.spec
   ExprProperties.spec
   OperationCorpusSpec.spec
 
