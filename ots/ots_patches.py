@@ -252,7 +252,7 @@ OTS_PATCHES: tuple[OtsPatch, ...] = (
             "Head-of-Household amount, which AZ DOR instructions prescribe."
         ),
         status="reported-upstream",
-        upstream="docs/upstream-ots-reports.md report 2; draft, not sent.",
+        upstream="docs/upstream-ots-reports.md report 2, sent June 8, 2026. Acknowledged June 29. Fixed for 2025 in v23.07.",
         witnesses=("tests/ots_patch_registry_test.py::test_source_witness[OTS-P5]",),
         history=(
             "Applied by hand in PR #268; made a patch function so regeneration keeps it.",
