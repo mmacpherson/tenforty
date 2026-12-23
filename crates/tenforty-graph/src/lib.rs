@@ -55,6 +55,12 @@ mod python_exact;
 #[cfg(feature = "wasm")]
 mod wasm;
 
+#[cfg(any(test, feature = "python"))]
+mod shipped;
+
+#[cfg(test)]
+mod fact_manifest;
+
 #[cfg(test)]
 mod exact_value_tests;
 
