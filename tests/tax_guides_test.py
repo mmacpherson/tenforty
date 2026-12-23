@@ -87,3 +87,34 @@ def test_invalid_selector(year, state):
     """Avoid treating a fractional year or empty state as a valid selection."""
     with pytest.raises(ValueError, match="integer year"):
         tf.guide(year=year, state=state)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_indiana_counties_match_published_county_table(year):
+    """Match the Indiana page and check CT-40 codes outside the sample return."""
+    checklist = tf.guide(year=year, state="IN")
+    rows = (PAGES.parent / "states" / "IN.md").read_text(encoding="utf-8").splitlines()
+    table = {}
+    for row in rows:
+        if row.startswith("| ") and row.split("|")[1].strip().isdigit():
+            _, code, name, *_ = row.split("|")
+            table[name.strip().casefold()] = int(code)
+    assert len(checklist.county_codes) == len(table) == 92
+    assert {name.casefold(): code for name, code in checklist.county_codes} == table
+    assert checklist.county_code(" Tippecanoe County ") == 79
+    assert checklist.county_code("ST. JOSEPH") == 71
+    with pytest.raises(ValueError, match="Unknown county"):
+        checklist.county_code("Tippeca")
+    with pytest.raises(ValueError, match="no county codes"):
+        tf.guide(year=year).county_code("Tippecanoe")
+
+
+def test_interview_checks_scope_before_mapping_a_sale():
+    """Keep account type and joint residency in the questions an assistant sees."""
+    federal = tf.guide(year=2025)
+    sale = next(q for q in federal.questions if "long_term_capital_gains" in q.inputs)
+    assert "retirement account" in sale.prompt and "adjusted basis" in sale.prompt
+    indiana = tf.guide(year=2025, state="IN")
+    county = next(q for q in indiana.questions if "county_code" in q.inputs)
+    assert "full-year" in county.prompt and "both spouses" in county.prompt
+    assert "different counties" in county.prompt

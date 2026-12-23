@@ -60,6 +60,25 @@ def _check_installed_location(allow_source_tree: bool) -> None:
     )
 
 
+def _check_guides() -> None:
+    import pydoc
+    from importlib.resources import files
+
+    import tenforty
+
+    help_text = pydoc.plain(pydoc.render_doc(tenforty))
+    _require(
+        "tf.guide(year=2025)" in help_text, "Package help omitted the offline guide"
+    )
+    skill = files(tenforty).joinpath(".agents/skills/tenforty/SKILL.md")
+    _require(skill.is_file(), "Missing bundled tenforty skill")
+    for year in (2024, 2025):
+        guide = tenforty.guide(year=year, state="IN")
+        _require(
+            guide.county_code("Tippecanoe") == 79, f"Missing CT-40 lookup for {year}"
+        )
+
+
 def _check_return(result, *, backend: str, year: int, state: str | None) -> None:
     label = f"{backend} {year} {state or 'federal'}"
     for field, value in result.model_dump(exclude={"assumptions"}).items():
@@ -222,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     from tenforty.backends import available_backends
 
     _check_installed_location(args.allow_source_tree)
+    _check_guides()
     available = set(available_backends())
     _require(
         available == expected,

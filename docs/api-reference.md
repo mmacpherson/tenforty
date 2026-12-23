@@ -24,6 +24,7 @@ import tenforty as tf
 print(tf.guide(year=2025))
 indiana = tf.guide(year=2025, state="IN")
 print(indiana.required_inputs)  # ('county_code',)
+print(indiana.county_code("Tippecanoe County"))  # 79
 ```
 
 | Tax year | Federal checklist | Additional state facts |
@@ -46,6 +47,23 @@ highlights common defaults. Read `result.assumptions` for choices made on your
 return. Each entry in `sources` pairs a title with its official URL.
 `dataclasses.asdict(indiana)` gives an assistant the same information without
 parsing Markdown.
+
+For Indiana, `county_codes` lists the 92 name and code pairs from CT-40.
+`county_code(name)` accepts either case and an optional “County” suffix.
+An unknown name raises `ValueError`. Confirm the January 1 county for each
+spouse and check the full-year residency limit before estimating.
+
+### Using an assistant
+
+Start with `help(tenforty)` in Python. The package also ships a short
+[Agent Skill](https://agentskills.io/) for interviewing a household and
+checking two estimates. It points to the installed guides for tax details.
+Installing the package leaves your assistant settings alone.
+
+For clients that need a separate discovery step, [Library Skills](https://library-skills.io/)
+can find the bundled file. In a project with tenforty installed in `.venv`,
+run `uvx library-skills scan` to inspect the available skills. Running `uvx`
+can download the tool. The Python guides work offline without it.
 
 ## Arguments
 
