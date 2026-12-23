@@ -2,37 +2,35 @@
 
 ## What changed
 
-**The default backend is now `"auto"`, on every install.** A call to
-`evaluate_return`, `evaluate_returns` or `tenforty.backends.get_backend` that
-names no backend computes a 2024 or 2025 return on tenforty's graph engine when
-the return is federal-only or its state is in graph scope, and on Open Tax
-Solver (OTS) otherwise. Until now, a full install computed every such call on
-OTS; graph-only installs (Windows, `TENFORTY_GRAPH_ONLY=1`) already used
-`"auto"` and see no change.
+**The default backend is now `"auto"` on every install.** This affects
+`evaluate_return`, `evaluate_returns` and `tenforty.backends.get_backend`.
+In 2025.14 a full install used Open Tax Solver (OTS) by default.
+Graph-only installs already used `"auto"`.
 
-- **2024 and 2025:** federal-only returns, AZ, CA, IL, IN, MA, ME, MI, MS, NC,
-  NJ, NY, OH, OR, PA, VA and the states without an income tax compute on graph.
+- **2024 and 2025:** graph handles federal-only returns and these 23 states
+  (AK, AZ, CA, FL, IL, IN, MA, ME, MI, MS, NC, NJ, NV, NY, OH, OR, PA,
+  SD, TN, TX, VA, WA and WY).
   That includes every state OTS covers, so a 2024 or 2025 return reaches OTS
-  only when you pass `backend="ots"`. Other states raise
-  `UnsupportedReturnError` as before; see
+  only when you pass `backend="ots"`. Other states and DC raise
+  `UnsupportedReturnError`. See
   [Graph scope](backends.md#graph-scope).
-- **2018–2023:** unchanged. OTS computes them.
-- **`backend="ots"`** is never reinterpreted: it computes on OTS exactly as the
-  old default did, with the same figures.
-- **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so
-  a 2024 or 2025 call that names no backend now raises
-  `BackendUnavailableError`. Pass `backend="ots"` there.
+- **2018–2023:** supported returns still use OTS.
+- **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) raises
+  `BackendUnavailableError` for a call routed to graph. Pass
+  `backend="ots"` if OTS supports the return.
 - **Illinois, Indiana, Maine, Michigan and Mississippi** no longer need
   `backend="auto"`. OTS has no program for Illinois, Indiana, Maine and
   Mississippi, and refuses Michigan; the default computes all five.
 
 ## What to do
 
-1. **To keep the figures you had, pass `backend="ots"`.** Nothing about OTS
-   changed.
-2. **To move to the default, run your workload with no backend and compare it
-   with `backend="ots"`.** The table below lists what differs and which engine
-   is right; anything else is a bug we want to hear about.
+1. **To keep using OTS, pass `backend="ots"`.** This release includes
+   [corrections to the OTS integration](../CHANGELOG.md), so even explicit
+   OTS results can differ from 2025.14. To reproduce a saved calculation,
+   use the original tenforty version, backend and inputs.
+2. **Try the new default by omitting `backend`.** Where both engines support
+   the return, compare it with `backend="ots"`. The table below explains
+   known differences. Please report discrepancies it does not cover.
 3. **If a call now raises `UnsupportedInputError` naming a state fact, pass
    that fact** (see [Returns that now ask for a fact](#returns-that-now-ask-for-a-fact)).
    Each such error names the fact and how to pass it. OTS computed these
