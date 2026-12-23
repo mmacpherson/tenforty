@@ -11,7 +11,7 @@ def _():
     import marimo as mo
 
     warnings.filterwarnings("ignore", category=FutureWarning)
-    images = mo.notebook_dir().parent / "images"
+    images = mo.notebook_dir().parent / "docs" / "images"
     return (images,)
 
 

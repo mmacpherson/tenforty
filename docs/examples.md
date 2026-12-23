@@ -24,7 +24,7 @@ df = evaluate_returns(w2_income=list(range(0, 250_001, 1_000)))
 )
 ```
 
-![Image: Federal Tax as a Function of W2 Income](../images/example1.svg)
+![Image: Federal Tax as a Function of W2 Income](images/example1.svg)
 
 
 ## Federal tax over time
@@ -56,7 +56,7 @@ df = evaluate_returns(
 )
 ```
 
-![Image: Federal Tax Over Time](../images/example2.svg)
+![Image: Federal Tax Over Time](images/example2.svg)
 
 *This one's a little melodramatic because we don't make the y-axis go to zero;
 it's only about a 3% drop over the years.*
@@ -101,7 +101,7 @@ df = (
 )
 ```
 
-![Image: Impact of Long-Term Capital Gains](../images/example3.svg)
+![Image: Impact of Long-Term Capital Gains](images/example3.svg)
 
 
 ## Will I owe alternative minimum tax (AMT)?
@@ -147,4 +147,4 @@ df = (
 )
 ```
 
-![Image: Am I in AMT?](../images/example4.svg)
+![Image: Am I in AMT?](images/example4.svg)

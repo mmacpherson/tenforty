@@ -95,7 +95,7 @@ Python that diffs cleanly:
   the two drift apart. Its `# !pip install` line stays a comment in marimo, so the
   notebook runs against a local checkout, and the export makes it the live
   install cell that Colab runs.
-- `readme_plots.py`: regenerates `images/example*.svg` with `make readme-plots`.
+- `readme_plots.py`: regenerates `docs/images/example*.svg` with `make readme-plots`.
 
 The make targets supply each notebook's dependencies, so none of them need a package extra.
 
