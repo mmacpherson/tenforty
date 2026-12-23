@@ -415,10 +415,12 @@ export class BrowserTaxRuntime {
     this.jurisdiction = jurisdiction;
     this.jurisdictionSpec = jurisdictionSpec;
     this.filingStatus = filingStatus;
-    this.runtime = new graphlib.Runtime(
-      graph,
-      graphlib.FilingStatus.fromString(filingStatus),
-    );
+    const status = graphlib.FilingStatus.fromString(filingStatus);
+    try {
+      this.runtime = new graphlib.Runtime(graph, status);
+    } finally {
+      status.free();
+    }
   }
 
   setInputs(suppliedInputs) {
