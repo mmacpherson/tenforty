@@ -1,4 +1,36 @@
-# EIC Table transcriptions: tax years 2024 and 2025
+# EIC Table transcriptions: tax years 2024–2026
+
+## 2026
+
+**Published table rows** in `eic_table_2026.csv` come from
+[IRS Publication 1040, pp. 16–27](https://www.irs.gov/pub/irs-pdf/p1040.pdf#page=16),
+catalog 46895T, retrieved 2026-12-23. The PDF SHA-256 is
+`c2d2ddd8a3f7a6b4cf7d77b468ff69931e3ef134d855335580e61095b78fe0e9`.
+
+Both `pdftotext -raw` and `pdftotext -layout` gave the same 1,405 rows after
+splitting side-by-side blocks into groups of ten cells and ordering by the
+first column. The eight starred cells below were independently checked against
+the printed pages. Splitting each at the stated cutoff gives 1,413 intervals.
+Only the marked cell changes to zero at the cutoff. See the CSV format below.
+
+| Page | Column | Row start | Cutoff (excluded) | Credit below cutoff |
+|---|---|---:|---:|---:|
+| 19 | single_0 | 19500 | 19540 | 2 |
+| 20 | mfj_0 | 26800 | 26820 | 1 |
+| 24 | single_1 | 51550 | 51593 | 3 |
+| 25 | single_2 | 58600 | 58629 | 3 |
+| 25 | mfj_1 | 58850 | 58863 | 1 |
+| 26 | single_3 | 62950 | 62974 | 2 |
+| 26 | mfj_2 | 65850 | 65899 | 5 |
+| 27 | mfj_3 | 70200 | 70244 | 5 |
+
+The spec uses [Rev. Proc. 2025-32 §4.06(1), p. 15](https://www.irs.gov/pub/irs-drop/rp-25-32.pdf#page=15)
+for indexed amounts and the three-or-more child grouping, and
+[26 USC §32(b)(1)](https://www.law.cornell.edu/uscode/text/26/32#b_1) for rates.
+The test supplies the lookup amount directly. Married filing separately uses
+the nonjoint column **only if eligible**. Eligibility is a separate decision.
+
+## 2024 and 2025
 
 Files: `eic_table_2024.csv`, `eic_table_2025.csv` (same directory as this README).
 
