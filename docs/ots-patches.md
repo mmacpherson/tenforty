@@ -169,7 +169,7 @@ changing the registry; the section below is generated.
 - **Required matches:** 2023-2025: AZ_140 2 (edits: the resized declaration and the added row)
 - **Effect on computed figures:** None on any well-defined input. Every other filing status reads the same row as before. Widow(er) read one element past the end of the array, which is undefined (0.0 on Linux, 1.58e85 on macOS), so it had no conforming figure to change; the added row carries the Head-of-Household amount, which AZ DOR instructions prescribe.
 - **Status:** reported-upstream
-- **Upstream:** docs/upstream-ots-reports.md report 2, sent June 8, 2026. Acknowledged June 29. Fixed for 2025 in v23.07.
+- **Upstream:** docs/upstream-ots-reports.md report 2, sent 2026-06-08. Acknowledged 2026-06-29. Fixed for 2025 in v23.07.
 - **Source witnesses:** `tests/ots_patch_registry_test.py::test_source_witness[OTS-P5]`
 - **History:** Applied by hand in PR #268; made a patch function so regeneration keeps it.
 

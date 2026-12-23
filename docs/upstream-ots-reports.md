@@ -5,8 +5,8 @@ we report it upstream rather than patching our copy — see `AGENTS.md`. This
 file is the staging area for those reports: what we found, how we verified it,
 and the text to send.
 
-**Sending status.** Mike sent report 2 on June 8, 2026. The maintainer
-acknowledged it on June 29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver.sourceforge.net/download2025.html)
+**Sending status.** Mike sent report 2 on 2026-06-08. The maintainer
+acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver.sourceforge.net/download2025.html)
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
@@ -562,7 +562,9 @@ Not patched locally: it changes a computed figure. Recorded as strict-xfails
 **Fixed upstream in 2025 v23.07.** The source increments the line 28 count
 when the quotient has a fractional part and uses $200 on line 29. This
 matches [Schedule 1-A, Part IV, lines 28–29](https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf#page=2).
-The separate filing-status issue in report 13 remains.
+The separate filing-status issue in report 13 remains. Keep the strict
+xfail and known-defect signature for report 12 until the vendored version
+contains the correction.
 
 **Release:** OpenTaxSolver2025_23.06
 **File:** `src/taxsolve_US_1040_2025.c:1890-1894`
@@ -1090,11 +1092,6 @@ correction, which prompts retiring the patch.
 ---
 
 ## 22. NJ-1040 tax table: income on a row's lower edge is priced as the row below (finding NJ-OTS-TABLE-ROW-EDGE)
-
-**Reported and acknowledged.** In v23.07, `taxsolve_AZ_140_2025.c` has six
-rows and uses the Head of Household amount ($23,625) for status 5. The 2023
-and 2024 releases require separate checks. Keep OTS-P5 for the versions
-vendored here.
 
 **Releases:** OpenTaxSolver2023_21.06, OpenTaxSolver2024_22.06, OpenTaxSolver2025_23.06
 **Files:** `src/taxsolve_NJ_1040_2023.c:112`, `src/taxsolve_NJ_1040_2024.c:112`,
