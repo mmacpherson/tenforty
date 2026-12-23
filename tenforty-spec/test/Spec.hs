@@ -29,6 +29,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Vector qualified as V
 import ExprProperties qualified
+import FederalTaxTable2026Spec qualified
 import OperationCorpusSpec qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
 import System.Environment (lookupEnv)
@@ -123,6 +124,7 @@ main = do
 spec :: Int -> Spec
 spec n = do
   ExprProperties.spec
+  FederalTaxTable2026Spec.spec
   OperationCorpusSpec.spec
 
   describe "Form obligations" $ do

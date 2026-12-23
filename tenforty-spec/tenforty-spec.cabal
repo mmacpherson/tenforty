@@ -179,6 +179,7 @@ executable tenforty-compile
     StateTaxTable
     Tables2024
     Tables2025
+    Tables2026
     TablesAK2024
     TablesAK2025
     TablesAL2024
@@ -285,6 +286,7 @@ executable tenforty-compile
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
     USForm6251_2024
@@ -405,6 +407,7 @@ test-suite tenforty-spec-test
     DEFormPITRES_2025
     ExprProperties
     FederalTaxTable
+    FederalTaxTable2026Spec
     FLNoTax_2024
     FLNoTax_2025
     FormRefs
@@ -495,6 +498,7 @@ test-suite tenforty-spec-test
     StateTaxTable
     Tables2024
     Tables2025
+    Tables2026
     TablesAK2024
     TablesAK2025
     TablesAL2024
@@ -601,6 +605,7 @@ test-suite tenforty-spec-test
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
     USForm6251_2024
