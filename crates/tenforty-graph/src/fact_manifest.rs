@@ -57,6 +57,26 @@ pub(crate) enum ManifestError {
     PresenceError(String),
     #[error("invalid condition: {0}")]
     ConditionError(String),
+    #[error("incomplete form declaration: {0}")]
+    IncompleteDeclaration(String),
+    #[error("public semantic binding mismatch: {0}")]
+    BindingMismatch(String),
+}
+
+// ---------------------------------------------------------------------------
+// SHA-256 helper backed by the standard `sha2` crate
+// ---------------------------------------------------------------------------
+
+fn sha256_hex(data: &[u8]) -> String {
+    use sha2::{Digest as _, Sha256};
+    use std::fmt::Write as _;
+
+    let digest = Sha256::digest(data);
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -75,17 +95,48 @@ struct RawManifest {
     inventory: Vec<RawInventory>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub(crate) enum ConceptUnit {
+    Boolean,
+    Money,
+    NumberOfPeople,
+}
+
+impl ConceptUnit {
+    fn compatible_with(self, fact_unit: FactUnit) -> bool {
+        matches!(
+            (self, fact_unit),
+            (Self::Boolean, FactUnit::Bool)
+                | (Self::Money, FactUnit::Dollars)
+                | (Self::NumberOfPeople, FactUnit::Count)
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub(crate) enum ConceptOwnership {
+    Household,
+    Person,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub(crate) enum ConceptMeaning {
+    Amount,
+    Derived,
+    Gross,
+    Indicator,
+    Net,
+    Population,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawConcept {
     id: String,
     field: String,
-    #[allow(dead_code)]
-    unit: String,
-    #[allow(dead_code)]
-    ownership: String,
-    #[allow(dead_code)]
-    meaning: String,
+    unit: ConceptUnit,
+    ownership: ConceptOwnership,
+    meaning: ConceptMeaning,
     #[allow(dead_code)]
     aliases: Vec<String>,
 }
@@ -195,6 +246,12 @@ struct RawPlanningRequiredWhen {
 #[derive(Deserialize)]
 struct RawInventory {
     form: String,
+    #[serde(default)]
+    bound: usize,
+    #[serde(default)]
+    state: usize,
+    #[serde(default)]
+    raw: usize,
     #[serde(default)]
     no_individual_income_tax: Vec<RawNoTaxDecl>,
 }
@@ -321,16 +378,66 @@ pub(crate) struct ValidatedNoTax {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) struct ValidatedConcept {
+    pub(crate) field: String,
+    pub(crate) unit: ConceptUnit,
+    pub(crate) ownership: ConceptOwnership,
+    pub(crate) meaning: ConceptMeaning,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) struct ValidatedManifest {
     pub(crate) year: u16,
     pub(crate) schema_version: u32,
     pub(crate) graph_sha256: String,
-    pub(crate) concepts: BTreeMap<String, String>,
+    pub(crate) concepts: BTreeMap<String, ValidatedConcept>,
     pub(crate) forms: BTreeMap<String, ValidatedForm>,
     pub(crate) no_tax: BTreeMap<String, ValidatedNoTax>,
 }
 
+/// Canonical public semantic bindings that cannot be inferred from graph `Op::Fact`
+/// structure alone (e.g. two same-unit, same-policy fields on the same form).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PublicBindingProjection {
+    pub(crate) state_facts: BTreeMap<(String, String), String>,
+    pub(crate) presence_nodes: BTreeMap<(String, String), Option<String>>,
+    pub(crate) bound_facts: BTreeMap<(String, String), String>,
+    pub(crate) outputs: BTreeMap<(String, String), String>,
+}
+
 impl ValidatedManifest {
+    pub(crate) fn public_bindings(&self) -> PublicBindingProjection {
+        let mut state_facts = BTreeMap::new();
+        let mut presence_nodes = BTreeMap::new();
+        let mut bound_facts = BTreeMap::new();
+        let mut outputs = BTreeMap::new();
+        for form in self.forms.values() {
+            for sf in &form.state_facts {
+                let key = (form.jurisdiction.clone(), sf.field.clone());
+                state_facts.insert(key.clone(), sf.node_name.clone());
+                presence_nodes.insert(key, sf.presence.as_ref().map(|p| p.node_name.clone()));
+            }
+            for bf in &form.bound_facts {
+                bound_facts.insert(
+                    (form.form.clone(), bf.concept.clone()),
+                    bf.node_name.clone(),
+                );
+            }
+            for (field, (node_name, _)) in &form.outputs {
+                outputs.insert(
+                    (form.jurisdiction.clone(), field.clone()),
+                    node_name.clone(),
+                );
+            }
+        }
+        PublicBindingProjection {
+            state_facts,
+            presence_nodes,
+            bound_facts,
+            outputs,
+        }
+    }
+
     pub(crate) fn is_admitted(&self, jurisdiction: &str) -> bool {
         self.forms.get(jurisdiction).is_some_and(|f| f.admitted)
             || self.no_tax.get(jurisdiction).is_some_and(|n| n.admitted)
@@ -562,9 +669,44 @@ fn parse_status_subset(
 // Public-in-crate entry points
 // ---------------------------------------------------------------------------
 
+/// Verify that `candidate`'s public semantic bindings match the canonical
+/// authenticated projection `canonical`. Separated from structural validation
+/// so structural mutation tests remain non-vacuous while silent same-type
+/// field/node swaps are still rejected before public use.
+pub(crate) fn verify_public_bindings(
+    candidate: &ValidatedManifest,
+    canonical: &ValidatedManifest,
+) -> Result<(), ManifestError> {
+    let cand = candidate.public_bindings();
+    let canon = canonical.public_bindings();
+    if cand.state_facts != canon.state_facts {
+        return Err(ManifestError::BindingMismatch(
+            "state fact (jurisdiction, field) -> node mapping differs from canonical projection"
+                .into(),
+        ));
+    }
+    if cand.presence_nodes != canon.presence_nodes {
+        return Err(ManifestError::BindingMismatch(
+            "presence_node mapping differs from canonical projection".into(),
+        ));
+    }
+    if cand.bound_facts != canon.bound_facts {
+        return Err(ManifestError::BindingMismatch(
+            "bound fact (form, concept) -> node mapping differs from canonical projection".into(),
+        ));
+    }
+    if cand.outputs != canon.outputs {
+        return Err(ManifestError::BindingMismatch(
+            "public output (jurisdiction, field) -> node mapping differs from canonical projection"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Authenticate `(year, graph_json, manifest_json)` against bundled shipped
 /// artifacts, load the exact graph under `ExactLimits::default()`, and validate
-/// the typed manifest against the loaded graph.
+/// the typed manifest against the loaded graph and actual SHA-256 digest.
 pub(crate) fn load_authenticated(
     year: u16,
     graph_json: &str,
@@ -584,14 +726,17 @@ pub(crate) fn load_authenticated(
             len: manifest_json.len(),
         });
     }
+    let actual_sha256 = sha256_hex(graph_json.as_bytes());
     let exact = ExactGraph::load(graph_json, ExactLimits::default())
         .map_err(|e| ManifestError::GraphLoad(format!("{e:?}")))?;
-    validate_manifest_against_graph(&exact.data, manifest_json)
+    validate_manifest_against_graph(&exact.data, &actual_sha256, manifest_json)
 }
 
-/// Parse and validate `manifest_json` against `graph`.
+/// Parse and structurally validate `manifest_json` against `graph` and its
+/// actual SHA-256 digest `actual_graph_sha256`.
 pub(crate) fn validate_manifest_against_graph<S, T>(
     graph: &Graph<S, T>,
+    actual_graph_sha256: &str,
     manifest_json: &str,
 ) -> Result<ValidatedManifest, ManifestError> {
     if manifest_json.len() > MAX_MANIFEST_BYTES {
@@ -629,12 +774,14 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
             raw.predicate_value_domain
         )));
     }
-    if !is_valid_sha256_hex(&raw.graph_sha256) {
+    if !is_valid_sha256_hex(&raw.graph_sha256) || raw.graph_sha256 != actual_graph_sha256 {
         return Err(ManifestError::MetadataMismatch(format!(
-            "invalid graph_sha256 digest {:?}",
-            raw.graph_sha256
+            "graph_sha256 {:?} does not match actual graph SHA-256 {:?}",
+            raw.graph_sha256, actual_graph_sha256
         )));
     }
+
+    let graph_output_ids: HashSet<NodeId> = graph.outputs.iter().copied().collect();
 
     let mut concepts = BTreeMap::new();
     let mut seen_concept_fields = HashSet::new();
@@ -645,7 +792,15 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
             ));
         }
         if concepts
-            .insert(concept.id.clone(), concept.field.clone())
+            .insert(
+                concept.id.clone(),
+                ValidatedConcept {
+                    field: concept.field.clone(),
+                    unit: concept.unit,
+                    ownership: concept.ownership,
+                    meaning: concept.meaning,
+                },
+            )
             .is_some()
         {
             return Err(ManifestError::Duplicate(format!(
@@ -678,6 +833,18 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
                 raw_form.jurisdiction
             )));
         }
+        let expected_juris = raw_form
+            .form
+            .split('_')
+            .next()
+            .map(str::to_ascii_uppercase)
+            .unwrap_or_default();
+        if expected_juris != raw_form.jurisdiction {
+            return Err(ManifestError::MetadataMismatch(format!(
+                "form {:?} prefix implies jurisdiction {:?}, not {:?}",
+                raw_form.form, expected_juris, raw_form.jurisdiction
+            )));
+        }
         if !seen_form_ids.insert(raw_form.form.clone()) {
             return Err(ManifestError::Duplicate(format!(
                 "duplicate form id {:?}",
@@ -694,6 +861,7 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
         // First pass: register every fact node in this form so presence_node checks
         // can verify that a presence node is a declared `raw` fact (never `state`/`bound`)
         // and no two facts anywhere in the manifest bind to the same graph node.
+        let mut form_declared_nodes: HashSet<String> = HashSet::new();
         let mut form_raw_fact_nodes: HashSet<String> = HashSet::new();
         for rf in &raw_form.facts {
             if let Some(prev_kind) = global_fact_nodes.insert(rf.node.clone(), rf.kind) {
@@ -702,8 +870,24 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
                     rf.node, prev_kind, rf.kind
                 )));
             }
+            form_declared_nodes.insert(rf.node.clone());
             if rf.kind == RawFactKind::Raw {
                 form_raw_fact_nodes.insert(rf.node.clone());
+            }
+        }
+
+        // Completeness: every `Op::Fact` node in the graph owned by this form must be declared.
+        let form_prefix = format!("{}_", raw_form.form);
+        for node in graph.nodes.values() {
+            if matches!(node.op, Op::Fact { .. }) {
+                if let Some(name) = node.name.as_deref() {
+                    if name.starts_with(&form_prefix) && !form_declared_nodes.contains(name) {
+                        return Err(ManifestError::IncompleteDeclaration(format!(
+                            "graph Op::Fact {name:?} owned by form {:?} is omitted from manifest",
+                            raw_form.form
+                        )));
+                    }
+                }
             }
         }
 
@@ -914,6 +1098,12 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
                                 )));
                             }
                             let ex_id = resolve_graph_node(graph, &raw_form.form, &ex)?;
+                            if !graph_output_ids.contains(&ex_id) {
+                                return Err(ManifestError::InvalidReference(format!(
+                                    "exempt_output {ex:?} in {:?} is not a declared graph output",
+                                    prw.id
+                                )));
+                            }
                             exempt_outputs.push((ex, ex_id));
                         }
                         planning_required_when.push(ValidatedPlanningRequiredWhen {
@@ -948,10 +1138,16 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
                             rf.node
                         ))
                     })?;
-                    if !concepts.contains_key(&concept) {
-                        return Err(ManifestError::InvalidReference(format!(
+                    let concept_meta = concepts.get(&concept).ok_or_else(|| {
+                        ManifestError::InvalidReference(format!(
                             "bound fact {:?} references unknown concept {concept:?}",
                             rf.node
+                        ))
+                    })?;
+                    if !concept_meta.unit.compatible_with(rf.unit) {
+                        return Err(ManifestError::UnitMismatch(format!(
+                            "bound fact {:?} unit {:?} is incompatible with concept {concept:?} unit {:?}",
+                            rf.node, rf.unit, concept_meta.unit
                         )));
                     }
                     if !form_bound_concepts.insert(concept.clone()) {
@@ -1013,6 +1209,12 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
                 )));
             }
             let out_id = resolve_graph_node(graph, &raw_form.form, &out.node)?;
+            if !graph_output_ids.contains(&out_id) {
+                return Err(ManifestError::InvalidReference(format!(
+                    "output {:?} -> {:?} in form {:?} is not a declared graph output",
+                    out.field, out.node, raw_form.form
+                )));
+            }
             if outputs
                 .insert(out.field.clone(), (out.node, out_id))
                 .is_some()
@@ -1040,7 +1242,9 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
     }
 
     let mut no_tax = BTreeMap::new();
+    let mut inv_by_form: HashMap<String, (usize, usize, usize)> = HashMap::new();
     for inv in raw.inventory {
+        inv_by_form.insert(inv.form.clone(), (inv.bound, inv.state, inv.raw));
         if inv.no_individual_income_tax.is_empty() {
             continue;
         }
@@ -1084,6 +1288,30 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
             return Err(ManifestError::Duplicate(
                 "duplicate no_individual_income_tax jurisdiction".into(),
             ));
+        }
+    }
+
+    for form in forms.values() {
+        let Some(&(inv_bound, inv_state, inv_raw)) = inv_by_form.get(&form.form) else {
+            return Err(ManifestError::IncompleteDeclaration(format!(
+                "declared form {:?} missing from inventory",
+                form.form
+            )));
+        };
+        if (inv_bound, inv_state, inv_raw)
+            != (
+                form.bound_facts.len(),
+                form.state_facts.len(),
+                form.raw_facts.len(),
+            )
+        {
+            return Err(ManifestError::IncompleteDeclaration(format!(
+                "inventory counts for {:?} ({inv_bound}, {inv_state}, {inv_raw}) != declared ({}, {}, {})",
+                form.form,
+                form.bound_facts.len(),
+                form.state_facts.len(),
+                form.raw_facts.len()
+            )));
         }
     }
 
@@ -1140,8 +1368,25 @@ mod tests {
 
             assert_eq!(validated.year, year);
             assert_eq!(validated.schema_version, 3);
-            assert_eq!(validated.graph_sha256.len(), 64);
+            assert_eq!(validated.graph_sha256, sha256_hex(graph_str.as_bytes()));
             assert_eq!(validated.concepts.len(), 29);
+            assert!(validated.concepts.values().all(|c| {
+                !c.field.is_empty()
+                    && matches!(
+                        c.ownership,
+                        ConceptOwnership::Household | ConceptOwnership::Person
+                    )
+                    && matches!(
+                        c.meaning,
+                        ConceptMeaning::Amount
+                            | ConceptMeaning::Derived
+                            | ConceptMeaning::Gross
+                            | ConceptMeaning::Indicator
+                            | ConceptMeaning::Net
+                            | ConceptMeaning::Population
+                    )
+            }));
+            verify_public_bindings(&validated, &validated).expect("canonical matches itself");
 
             // Admitted scope: 15 declared forms + 8 no-tax states; MD preserved as excluded.
             let admitted_forms: Vec<_> = validated.admitted_forms().collect();
@@ -1316,8 +1561,73 @@ mod tests {
     }
 
     #[test]
+    fn sha256_matches_nist_vectors_and_shipped_graphs() {
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        for year in [2024u16, 2025u16] {
+            let (_, graph_str, manifest_str) = shipped(year).unwrap();
+            let manifest: Value = serde_json::from_str(manifest_str).unwrap();
+            assert_eq!(
+                sha256_hex(graph_str.as_bytes()),
+                manifest["graph_sha256"].as_str().unwrap(),
+                "shipped graph_sha256 mismatch for {year}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_same_type_semantic_swaps_via_canonical_binding_projection() {
+        let (graph_str, manifest_str, graph, base) = load_shipped_pair(2025);
+        let actual_sha = sha256_hex(graph_str.as_bytes());
+        let canonical = load_authenticated(2025, graph_str, manifest_str).expect("canonical 2025");
+
+        for swap_prop in ["node", "field"] {
+            let mut mutated = base.clone();
+            let nj_facts = mutated["forms"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|f| f["jurisdiction"] == "NJ")
+                .unwrap()["facts"]
+                .as_array_mut()
+                .unwrap();
+            let i = nj_facts
+                .iter()
+                .position(|x| x["field"] == "medical_expense_deduction")
+                .unwrap();
+            let j = nj_facts
+                .iter()
+                .position(|x| x["field"] == "property_tax_deduction")
+                .unwrap();
+            let tmp = nj_facts[i][swap_prop].clone();
+            nj_facts[i][swap_prop] = nj_facts[j][swap_prop].clone();
+            nj_facts[j][swap_prop] = tmp;
+
+            // Structural validation still accepts the swap (proving it is not vacuous),
+            // while canonical public-binding verification rejects it cleanly.
+            let candidate =
+                validate_manifest_against_graph(&graph, &actual_sha, &mutated.to_string())
+                    .expect("same-type swap is structurally valid");
+            assert!(
+                matches!(
+                    verify_public_bindings(&candidate, &canonical),
+                    Err(ManifestError::BindingMismatch(_))
+                ),
+                "expected BindingMismatch for {swap_prop} swap"
+            );
+        }
+    }
+
+    #[test]
     fn rejects_malformed_pairs_duplicates_bindings_and_conditions() {
-        let (_, _, graph, base) = load_shipped_pair(2025);
+        let (graph_str, _, graph, base) = load_shipped_pair(2025);
+        let actual_sha = sha256_hex(graph_str.as_bytes());
 
         type Mutation = (&'static str, fn(&mut Value));
         let cases: &[Mutation] = &[
@@ -1540,13 +1850,68 @@ mod tests {
                     ]
                 }));
             }),
+            ("concept_unrecognized_unit", |v| {
+                v["concepts"][0]["unit"] = json!("unrecognized");
+            }),
+            ("concept_unit_incompatible_with_bound_fact", |v| {
+                let wages = v["concepts"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|c| c["id"] == "wages")
+                    .unwrap();
+                wages["unit"] = json!("Boolean");
+            }),
+            ("all_zero_graph_sha256", |v| {
+                v["graph_sha256"] = json!("0".repeat(64));
+            }),
+            ("relabel_nj_jurisdiction_to_ct", |v| {
+                let nj = v["forms"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|f| f["jurisdiction"] == "NJ")
+                    .unwrap();
+                nj["jurisdiction"] = json!("CT");
+            }),
+            ("redirect_output_to_input_fact", |v| {
+                let nj = v["forms"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|f| f["jurisdiction"] == "NJ")
+                    .unwrap();
+                let wages_node = nj["facts"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|x| x["field"] == "state_wages")
+                    .unwrap()["node"]
+                    .clone();
+                nj["outputs"][0]["node"] = wages_node;
+            }),
+            ("omit_nj_medical_expense_deduction", |v| {
+                let nj_facts = v["forms"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|f| f["jurisdiction"] == "NJ")
+                    .unwrap()["facts"]
+                    .as_array_mut()
+                    .unwrap();
+                let idx = nj_facts
+                    .iter()
+                    .position(|x| x["field"] == "medical_expense_deduction")
+                    .unwrap();
+                nj_facts.remove(idx);
+            }),
         ];
 
         for &(label, mutate) in cases {
             let mut mutated = base.clone();
             mutate(&mut mutated);
             let serialized = serde_json::to_string(&mutated).unwrap();
-            let err = validate_manifest_against_graph(&graph, &serialized)
+            let err = validate_manifest_against_graph(&graph, &actual_sha, &serialized)
                 .expect_err(&format!("expected rejection for mutation {label}"));
             assert!(
                 !err.to_string().is_empty(),
