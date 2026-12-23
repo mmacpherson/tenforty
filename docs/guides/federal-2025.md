@@ -21,6 +21,7 @@ Ask only for facts the estimate needs. Leave out names and identifying numbers. 
 ## Defaults to check
 
 - Filing status defaults to Single. Omitted income amounts generally count as zero.
+- The default `standard_or_itemized="Auto"` takes the larger deduction. If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.
 - Omitting the child tax credit count treats every dependent as qualifying.
 - With eligibility unknown, the earned income credit can be undetermined. Check for `None`.
 

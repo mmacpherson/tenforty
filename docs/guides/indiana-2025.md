@@ -6,7 +6,7 @@ For full-year residents. Start with `tf.guide(year=2025)` for federal inputs. Pa
 
 Ask only for facts the estimate needs. Leave out names and identifying numbers. Check missing facts before using a default.
 
-- Where did the primary filer live on January 1, 2025? Every return needs the county code from CT-40 (1 to 92, or 0 if outside Indiana that day). (`county_code`)
+- Where did the primary filer live on January 1, 2025? Use that county's CT-40 code (1 to 92). Every return needs it. (`county_code`)
 - With dependents, how many children qualify for the additional exemption? How many for the first time? Give both counts, including zero. (`additional_exemption_children`, `first_time_additional_exemption_children`)
 - If `tax_exempt_interest` is nonzero, how much does Indiana tax? Check Schedule 1 line 3. (`taxable_exempt_interest`)
 - If `schedule_1_income` is nonzero, how much does Indiana tax after Schedule 2 deductions? (`taxable_other_income`)

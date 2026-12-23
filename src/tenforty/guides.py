@@ -6,6 +6,8 @@ from . import state_facts
 from .models import OTSFilingStatus
 from .routing import select_backend
 
+_GUIDE_TITLES = {None: "Federal", "IN": "Indiana"}
+
 
 @dataclass(frozen=True)
 class Question:
@@ -39,7 +41,7 @@ class TaxGuide:
 
     def __str__(self) -> str:
         """Render this checklist as Markdown."""
-        place = "Indiana" if self.state else "Federal"
+        place = _GUIDE_TITLES[self.state]
         lines = [
             f"# {place} income tax for {self.year}",
             "",
@@ -152,6 +154,10 @@ def _federal(year: int) -> TaxGuide:
         tuple(name for q in questions for name in q.inputs),
         assumptions=(
             "Filing status defaults to Single. Omitted income amounts generally count as zero.",
+            (
+                'The default `standard_or_itemized="Auto"` takes the larger deduction. '
+                'If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.'
+            ),
             "Omitting the child tax credit count treats every dependent as qualifying.",
             "With eligibility unknown, the earned income credit can be undetermined. Check for `None`.",
         ),
@@ -190,7 +196,7 @@ def _indiana(year: int) -> TaxGuide:
         questions=(
             Question(
                 ("county_code",),
-                f"Where did the primary filer live on January 1, {year}? Every return needs the county code from CT-40 (1 to 92, or 0 if outside Indiana that day).",
+                f"Where did the primary filer live on January 1, {year}? Use that county's CT-40 code (1 to 92). Every return needs it.",
             ),
             Question(
                 (
@@ -246,7 +252,7 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
     ):
         raise ValueError("Pass an integer year and a state code or None.")
     select_backend("auto", year, state)
-    if year not in (2024, 2025) or state not in (None, "IN"):
+    if year not in (2024, 2025) or state not in _GUIDE_TITLES:
         raise ValueError(
             "Guides cover federal (state=None) and Indiana (state='IN') for 2024 and 2025."
         )
