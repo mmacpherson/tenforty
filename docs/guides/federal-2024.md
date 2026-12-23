@@ -4,7 +4,7 @@ Start here for a federal estimate. Add a state guide for local questions.
 
 ## What to ask
 
-Ask only for facts the estimate needs. Leave out names and identifying numbers. Check missing facts before using a default.
+Ask a few relevant questions at a time. Leave out names and identifying numbers. Check missing facts before using a default.
 
 - How are you filing? Choose from `Single`, `Married/Joint`, `Head_of_House`, `Married/Sep`, `Widow(er)`. (`filing_status`)
 - Who qualifies as 65 or older? (`filer_65_or_older`, `spouse_65_or_older`)
@@ -13,19 +13,20 @@ Ask only for facts the estimate needs. Leave out names and identifying numbers. 
 - What wages appear in W-2 box 1? (`w2_income`)
 - How much interest was taxable or tax-exempt? (`taxable_interest`, `tax_exempt_interest`)
 - What are the totals in 1099-DIV boxes 1a and 1b? Box 1a already includes 1b. (`ordinary_dividends`, `qualified_dividends`)
-- What were your net gains or losses by holding period? Use gains after basis and costs, never sale proceeds. (`short_term_capital_gains`, `long_term_capital_gains`)
+- Was the sale in a taxable account or a retirement account? For taxable sales, ask for net proceeds after fees, adjusted basis, holding period and other gains or losses. Enter net gains or losses by holding period. Never enter the sale price as the gain. (`short_term_capital_gains`, `long_term_capital_gains`)
 - Any net business, rental or other Schedule 1 income? Count each amount once. (`self_employment_income`, `rental_income`, `schedule_1_income`)
 - Itemizing? Prepare allowable non-tax deductions for regular tax and AMT with `tf.FederalItemized(regular_tax=..., amt=...)`. Enter state and local taxes separately. (`standard_or_itemized`, `federal_itemized`, `state_and_local_taxes`)
 
 ## Defaults to check
 
 - Filing status defaults to Single. Omitted income amounts generally count as zero.
-- The default `standard_or_itemized="Auto"` takes the larger deduction. If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.
+- The default `standard_or_itemized="Auto"` takes the larger deduction. Use `"Standard"` or `"Itemized"` to choose explicitly. If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.
 - Omitting the child tax credit count treats every dependent as qualifying.
 - With eligibility unknown, the earned income credit can be undetermined. Check for `None`.
 
 ## What the estimate covers
 
+- This checklist covers taxable sales. Keep trades inside retirement accounts out of taxable stock gains.
 - `federal_total_tax` estimates Form 1040 line 24, including modeled self-employment, net investment income and Additional Medicare taxes. Ordinary employee payroll taxes are excluded.
 - Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.
 

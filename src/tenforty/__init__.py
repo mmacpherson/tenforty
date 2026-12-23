@@ -1,4 +1,15 @@
-"""Functions exposed to the `tenforty` package namespace."""
+"""Estimate US federal and state income tax and compare scenarios.
+
+Start with the installed checklist. No connection is needed.
+
+    import tenforty as tf
+    print(tf.guide(year=2025))
+    print(tf.guide(year=2025, state="IN"))
+
+The guides cover federal and Indiana inputs for 2024 and 2025. See
+help(tf.evaluate_return) for a single estimate and help(tf.evaluate_returns)
+for comparisons. Review the assumptions returned with each estimate.
+"""
 
 from . import state_facts  # noqa: F401
 from .core import (  # noqa: F401

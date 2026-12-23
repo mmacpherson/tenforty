@@ -9,6 +9,104 @@ from .routing import select_backend
 _GUIDE_TITLES = {None: "Federal", "IN": "Indiana"}
 
 
+# CT-40 county charts, page 2 of https://forms.in.gov/Download.aspx?id=16337
+# (2024) and https://forms.in.gov/Download.aspx?id=16902 (2025).
+_IN_COUNTY_CODES = (
+    ("Adams", 1),
+    ("Allen", 2),
+    ("Bartholomew", 3),
+    ("Benton", 4),
+    ("Blackford", 5),
+    ("Boone", 6),
+    ("Brown", 7),
+    ("Carroll", 8),
+    ("Cass", 9),
+    ("Clark", 10),
+    ("Clay", 11),
+    ("Clinton", 12),
+    ("Crawford", 13),
+    ("Daviess", 14),
+    ("Dearborn", 15),
+    ("Decatur", 16),
+    ("DeKalb", 17),
+    ("Delaware", 18),
+    ("Dubois", 19),
+    ("Elkhart", 20),
+    ("Fayette", 21),
+    ("Floyd", 22),
+    ("Fountain", 23),
+    ("Franklin", 24),
+    ("Fulton", 25),
+    ("Gibson", 26),
+    ("Grant", 27),
+    ("Greene", 28),
+    ("Hamilton", 29),
+    ("Hancock", 30),
+    ("Harrison", 31),
+    ("Hendricks", 32),
+    ("Henry", 33),
+    ("Howard", 34),
+    ("Huntington", 35),
+    ("Jackson", 36),
+    ("Jasper", 37),
+    ("Jay", 38),
+    ("Jefferson", 39),
+    ("Jennings", 40),
+    ("Johnson", 41),
+    ("Knox", 42),
+    ("Kosciusko", 43),
+    ("LaGrange", 44),
+    ("Lake", 45),
+    ("LaPorte", 46),
+    ("Lawrence", 47),
+    ("Madison", 48),
+    ("Marion", 49),
+    ("Marshall", 50),
+    ("Martin", 51),
+    ("Miami", 52),
+    ("Monroe", 53),
+    ("Montgomery", 54),
+    ("Morgan", 55),
+    ("Newton", 56),
+    ("Noble", 57),
+    ("Ohio", 58),
+    ("Orange", 59),
+    ("Owen", 60),
+    ("Parke", 61),
+    ("Perry", 62),
+    ("Pike", 63),
+    ("Porter", 64),
+    ("Posey", 65),
+    ("Pulaski", 66),
+    ("Putnam", 67),
+    ("Randolph", 68),
+    ("Ripley", 69),
+    ("Rush", 70),
+    ("St. Joseph", 71),
+    ("Scott", 72),
+    ("Shelby", 73),
+    ("Spencer", 74),
+    ("Starke", 75),
+    ("Steuben", 76),
+    ("Sullivan", 77),
+    ("Switzerland", 78),
+    ("Tippecanoe", 79),
+    ("Tipton", 80),
+    ("Union", 81),
+    ("Vanderburgh", 82),
+    ("Vermillion", 83),
+    ("Vigo", 84),
+    ("Wabash", 85),
+    ("Warren", 86),
+    ("Warrick", 87),
+    ("Washington", 88),
+    ("Wayne", 89),
+    ("Wells", 90),
+    ("White", 91),
+    ("Whitley", 92),
+)
+
+
 @dataclass(frozen=True)
 class Question:
     """A question to ask and the inputs its answers inform."""
@@ -39,6 +137,26 @@ class TaxGuide:
     example: str
     sources: tuple[tuple[str, str], ...]
 
+    county_codes: tuple[tuple[str, int], ...] = ()
+
+    def county_code(self, name: str) -> int:
+        """Look up a county by name, with or without the County suffix."""
+        if not self.county_codes:
+            raise ValueError("This guide has no county codes.")
+        key = name.strip().casefold().removesuffix(" county").strip()
+        aliases = {
+            "st joseph": "st. joseph",
+            "saint joseph": "st. joseph",
+            "la porte": "laporte",
+            "de kalb": "dekalb",
+            "la grange": "lagrange",
+        }
+        key = aliases.get(key, key)
+        for county, code in self.county_codes:
+            if county.casefold() == key:
+                return code
+        raise ValueError(f"Unknown county {name!r} for {self.state} in {self.year}.")
+
     def __str__(self) -> str:
         """Render this checklist as Markdown."""
         place = _GUIDE_TITLES[self.state]
@@ -50,7 +168,7 @@ class TaxGuide:
             "## What to ask",
             "",
             (
-                "Ask only for facts the estimate needs. Leave out names and identifying numbers. "
+                "Ask a few relevant questions at a time. Leave out names and identifying numbers. "
                 "Check missing facts before using a default."
             ),
             "",
@@ -126,7 +244,7 @@ def _federal(year: int) -> TaxGuide:
         ),
         Question(
             ("short_term_capital_gains", "long_term_capital_gains"),
-            "What were your net gains or losses by holding period? Use gains after basis and costs, never sale proceeds.",
+            "Was the sale in a taxable account or a retirement account? For taxable sales, ask for net proceeds after fees, adjusted basis, holding period and other gains or losses. Enter net gains or losses by holding period. Never enter the sale price as the gain.",
         ),
         Question(
             ("self_employment_income", "rental_income", "schedule_1_income"),
@@ -155,13 +273,14 @@ def _federal(year: int) -> TaxGuide:
         assumptions=(
             "Filing status defaults to Single. Omitted income amounts generally count as zero.",
             (
-                'The default `standard_or_itemized="Auto"` takes the larger deduction. '
+                'The default `standard_or_itemized="Auto"` takes the larger deduction. Use `"Standard"` or `"Itemized"` to choose explicitly. '
                 'If you file separately and your spouse itemizes federally, pass `standard_or_itemized="Itemized"`.'
             ),
             "Omitting the child tax credit count treats every dependent as qualifying.",
             "With eligibility unknown, the earned income credit can be undetermined. Check for `None`.",
         ),
         limitations=(
+            "This checklist covers taxable sales. Keep trades inside retirement accounts out of taxable stock gains.",
             "`federal_total_tax` estimates Form 1040 line 24, including modeled self-employment, net investment income and Additional Medicare taxes. Ordinary employee payroll taxes are excluded.",
             "Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.",
         ),
@@ -196,7 +315,10 @@ def _indiana(year: int) -> TaxGuide:
         questions=(
             Question(
                 ("county_code",),
-                f"Where did the primary filer live on January 1, {year}? Use that county's CT-40 code (1 to 92). Every return needs it.",
+                "Were you a full-year Indiana resident? On a joint return, confirm this for both spouses. "
+                f"Which county did each of you live in on January 1, {year}? "
+                "Stop for part-year residents or different counties. "
+                f'Look up the code offline with `tf.guide(year={year}, state="IN").county_code("Hamilton")`.',
             ),
             Question(
                 (
@@ -229,6 +351,7 @@ def _indiana(year: int) -> TaxGuide:
             "`state_total_tax` adds state and county tax on IT-40 lines 8 and 9 before credits.",
             "The estimate uses one county. It cannot handle spouses living in different counties on January 1.",
         ),
+        county_codes=_IN_COUNTY_CODES,
         example=_example(year, "IN"),
         sources=(
             ("IT-40", f"https://forms.in.gov/Download.aspx?id={form}"),
