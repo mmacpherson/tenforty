@@ -242,9 +242,9 @@ releasing on GitHub is as follows:
    release wheel builds for Linux and Windows.
 3. Before a release, `make release-check` runs the full matrix on `main`,
    macOS included, and waits for it (see below).
-4. Pushing a tag reruns the full matrix through `release.yml`, which
-   publishes to PyPI only if every job passes and Mike approves the `pypi`
-   environment.
+4. Pushing a tag runs `release.yml`. It checks that the tagged commit
+   passed the full preflight, builds the release artifacts and waits for
+   CI and Mike's approval on the `pypi` environment before publishing.
 
 To date we're using a kind of `CalVer` variant for versioning:
 `{tax_year}.{version_increment}`
@@ -274,8 +274,9 @@ git tag -a v20XY.Z -m "made less wrong" <sha>
 git push origin v20XY.Z
 ```
 
-`release.yml` reruns the full matrix on the tag, then waits for Mike's
-approval on the `pypi` environment before publishing to PyPI.
+The tag run relies on the successful preflight for macOS validation across
+Python versions. It still builds wheels and runs installation tests on both
+Intel and Apple Silicon Macs. Linux and Windows run their full checks again.
 
 Never move or delete a pushed tag. If the release run fails after tagging,
 fix it through steps 2 and 3 and release the next version: an unpublished

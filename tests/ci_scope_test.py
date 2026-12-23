@@ -63,7 +63,7 @@ def rust():
     ],
 )
 def test_build_inputs_escalate(builds, path):
-    """Changes to how a wheel is built get macOS, Windows and packaging."""
+    """Changes to how a wheel is built get Windows and packaging checks."""
     assert builds.search(path)
 
 
@@ -150,16 +150,17 @@ def _choose_coverage(tmp_path, event, ref):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the scope job runs on Linux")
 @pytest.mark.parametrize(
-    ("event", "ref", "macos"),
+    ("event", "ref", "macos", "validate_macos"),
     [
-        ("push", "refs/heads/main", False),
-        ("push", "refs/tags/v2026.1", True),
-        ("schedule", "refs/heads/main", True),
-        ("workflow_dispatch", "refs/heads/main", True),
+        ("push", "refs/heads/main", False, False),
+        ("push", "refs/tags/v2026.1", True, False),
+        ("schedule", "refs/heads/main", True, True),
+        ("workflow_dispatch", "refs/heads/main", True, True),
+        ("workflow_dispatch", "refs/tags/v2026.1", True, True),
     ],
 )
-def test_full_tier_builds_every_wheel_platform(tmp_path, event, ref, macos):
-    """Every full run gets a wheel matrix; only a push to main omits macOS."""
+def test_full_tier_coverage(tmp_path, event, ref, macos, validate_macos):
+    """Release tags keep both Mac wheel jobs and reuse preflight validation."""
     outputs = _choose_coverage(tmp_path, event, ref)
     assert outputs["tier"] == "full"
     wheels = json.loads(outputs["build-wheels"])
@@ -170,8 +171,18 @@ def test_full_tier_builds_every_wheel_platform(tmp_path, event, ref, macos):
         builds = " ".join(row["build"] for row in wheels if row["os"] == runner)
         assert builds.split() == [f"cp3{minor}-*" for minor in range(10, 16)]
     assert all("macos_target" in row for row in wheels if row["os"] in mac_runners)
-    validated = {row["os"] for row in json.loads(outputs["validate"])}
-    assert ("macos-latest" in validated) is macos
+    assert {row["os"] for row in json.loads(outputs["wheel-install"])} == expected
+    versions = [f"3.{minor}" for minor in range(10, 16)]
+    expected_versions = {"ubuntu-latest": versions, "windows-latest": ["3.10", "3.15"]}
+    if validate_macos:
+        expected_versions["macos-latest"] = versions
+    assert sorted(
+        (row["os"], row["python-version"]) for row in json.loads(outputs["validate"])
+    ) == sorted(
+        (runner, version)
+        for runner, pythons in expected_versions.items()
+        for version in pythons
+    )
 
 
 def test_no_matrix_excludes_without_a_vector():
