@@ -32,6 +32,7 @@ import ExprProperties qualified
 import FederalTaxTable2026Spec qualified
 import OperationCorpusSpec qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
+import ScheduleSE2026Spec qualified
 import System.Environment (lookupEnv)
 import Tables2024
 import Tables2025
@@ -1540,6 +1541,8 @@ spec n = do
 
     it "2025 Head of Household is $11,412" $
       forStatus caStandardDeduction2025 HeadOfHousehold `shouldBe` 11412
+
+  ScheduleSE2026Spec.spec
 
   describe "E2E Compiled Form Properties" $ do
     forM_ taxYears $ \ty -> do
