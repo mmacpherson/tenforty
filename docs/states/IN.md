@@ -4,6 +4,8 @@ Graph computes Indiana Form IT-40 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS has no Indiana return
 in any year. The facts model is `tenforty.state_facts.IN`.
 
+See the [2025 checklist](../guides/indiana-2025.md) or [2024 checklist](../guides/indiana-2024.md) before gathering figures.
+
 ## Quick start
 
 For full-year Indiana residents. Every Indiana return requires `county_code`

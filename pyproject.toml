@@ -140,6 +140,7 @@ package-dir = { "" = "src" }
 packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms", "tenforty.graphlib"]
 
 [tool.setuptools.package-data]
+"tenforty" = [".agents/skills/tenforty/SKILL.md"]
 "tenforty.forms" = ["*.json", "*.md"]
 "tenforty.otslib" = ["*.pyx", "*.pxd", "*.cpp"]
 
@@ -151,6 +152,7 @@ cache-keys = [
   { file = "pyproject.toml" },
   { file = "setup.py" },
   { file = "setup.cfg" },
+  { file = "src/tenforty/.agents/skills/tenforty/SKILL.md" },
   { env = "TENFORTY_GRAPH_ONLY" },
   { env = "TENFORTY_WITHOUT_GRAPH" }
 ]

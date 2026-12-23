@@ -12,6 +12,59 @@ is misspelled, you'll get an informative error message along with a list of the
 valid options. [Error Handling](error-handling.md) describes the
 `on_error` policies and exception types.
 
+## Preparation guides
+
+Before you enter figures, ask what you need for that year. The installed
+package can show the checklist offline. Opening an official source link
+requires a connection.
+
+```python
+import tenforty as tf
+
+print(tf.guide(year=2025))
+indiana = tf.guide(year=2025, state="IN")
+print(indiana.required_inputs)  # ('county_code',)
+print(indiana.county_code("Tippecanoe County"))  # 79
+```
+
+| Tax year | Federal checklist | Additional state facts |
+| --- | --- | --- |
+| 2025 | [Federal](guides/federal-2025.md) | [Indiana](guides/indiana-2025.md) |
+| 2024 | [Federal](guides/federal-2024.md) | [Indiana](guides/indiana-2024.md) |
+
+Calculation [coverage](backends.md) is broader. An unsupported return raises
+`UnsupportedReturnError`. A supported return without a guide raises `ValueError`.
+
+`guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
+`inputs`. Federal names go to `evaluate_return`. Indiana names go inside
+`state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
+`optional_inputs` classify the checklist fields for the default backend.
+An optional field can still change the estimate. For precise conditions see
+`tf.state_facts.available("IN", year)`.
+
+Check `assumptions` and `limitations` before trying the `example`. The guide
+highlights common defaults. Read `result.assumptions` for choices made on your
+return. Each entry in `sources` pairs a title with its official URL.
+`dataclasses.asdict(indiana)` gives an assistant the same information without
+parsing Markdown.
+
+For Indiana, `county_codes` lists the 92 name and code pairs from CT-40.
+`county_code(name)` accepts either case and an optional “County” suffix.
+An unknown name raises `ValueError`. Confirm the January 1 county for each
+spouse and check the full-year residency limit before estimating.
+
+### Using an assistant
+
+Start with `help(tenforty)` in Python. The package also ships a short
+[Agent Skill](https://agentskills.io/) for interviewing a household and
+checking two estimates. It points to the installed guides for tax details.
+Installing the package leaves your assistant settings alone.
+
+Look for `.agents/skills/tenforty/SKILL.md` inside the installed `tenforty`
+package. If your client needs a separate discovery step, the optional
+[Library Skills tool](https://library-skills.io/) can find that file and link
+it into your project. The Python guides work offline without any extra tools.
+
 ## Arguments
 
 | Argument                     | Type                     | Default             | Notes                              |

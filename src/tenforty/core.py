@@ -1810,6 +1810,9 @@ def evaluate_return(
 ) -> InterpretedTaxReturn:
     """Calculate an estimated tax return based on the provided parameters.
 
+    See ``tenforty.guide(year=2025)`` for a federal checklist and example.
+    Add ``state="IN"`` to the guide for Indiana facts.
+
     ``backend`` is "auto" (the default), "ots", or "graph". "auto" computes a
     2024-2025 return on graph when it is federal-only or its state is in graph
     scope (``tenforty.graph_scope``), and on OTS otherwise; "ots" computes on
