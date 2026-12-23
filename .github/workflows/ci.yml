@@ -38,11 +38,9 @@ env:
 
 jobs:
   # What a pull request runs follows from the files it changes, in four tiers.
-  # Neither a pull request nor a push to main runs macOS: its runners can
-  # queue for an hour and then be cancelled. The full matrix, macOS included,
-  # runs on dispatches (make release-check, before tagging), the weekly
-  # schedule and release.yml, whose full run gates publishing, so nothing
-  # ships untested on macOS.
+  # Dispatches (including make release-check) and the weekly schedule run
+  # every macOS job. A release tag requires a passing dispatch on the same
+  # commit and runs the Mac wheel builds and installation tests again.
   # - packaging, dependencies, the OTS C++ sources or CI (the crates' Cargo
   #   files and build scripts, ots/, the compiled OTS sources in
   #   src/tenforty/otslib/, setup.py, pyproject.toml, uv.lock,
@@ -58,8 +56,8 @@ jobs:
   #   graph-only install, the taxcalc adapter and the notebook check.
   # main, release tags, the weekly schedule and dispatches run the full tier:
   # every Python on Linux, Windows at the oldest and newest, every wheel
-  # platform, every sdist mode, and the release wheels. macOS joins all of it
-  # except on a push to main.
+  # platform, every sdist mode, and the release wheels. Pull requests and
+  # pushes to main skip macOS entirely.
   # (A small inline decision rather than a make recipe: it is CI plumbing,
   # with nothing to run locally.)
   scope:
@@ -107,8 +105,7 @@ jobs:
             echo "routine: no build-related or Rust source changes"
           fi
         fi
-        # macOS runs only in the full matrix off main: dispatches, the weekly
-        # schedule and release.yml (a tag push, event push with a tag ref).
+        # Include macOS wheel jobs on dispatches, schedules and releases.
         macos=true
         if [ "$EVENT" = pull_request ] || { [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; }; then
           macos=false
@@ -117,10 +114,13 @@ jobs:
         # docs/windows-build-research.md), so it runs with --graph-only.
         case "$tier" in
           full)
-            # Every Python on Linux; macOS too, except on a push to main.
             all='3.10 3.11 3.12 3.13 3.14 3.15'
             macos_pythons=$all
-            if [ "$macos" = false ]; then macos_pythons=''; fi
+            # release.yml checks the exact SHA before calling this workflow.
+            # A manual dispatch on a tag must still validate every Python.
+            if [[ "$macos" == false || ( "$EVENT" == push && "$REF" == refs/tags/v* ) ]]; then
+              macos_pythons=''
+            fi
             validate='[]'
             for py in $all; do
               validate=$(jq -c --arg py "$py" '. + [{os: "ubuntu-latest", "python-version": $py}]' <<<"$validate")
