@@ -53,7 +53,7 @@ notebooks: check-uv ## Regenerate the Colab .ipynb from its marimo source
 notebooks-check: check-uv ## Fail if the Colab .ipynb is stale
 	uv run --no-project --with $(MARIMO) --with nbformat python scripts/export_colab_notebooks.py --check
 
-readme-plots: check-uv ## Regenerate images/example*.svg
+readme-plots: check-uv ## Regenerate docs/images/example*.svg
 	uv run --with $(MARIMO) --with seaborn --with pyarrow python notebooks/readme_plots.py
 
 test: check-uv ## Run tests
@@ -176,7 +176,7 @@ forms-sync: ## Sync tenforty-spec/*.json into src/tenforty/forms/
 
 ## Claude runner targets
 runner-image: ## Build claude-runner-tenforty Docker image
-	docker build -f Dockerfile.tenforty -t claude-runner-tenforty .
+	docker build -f scripts/runner/Dockerfile -t claude-runner-tenforty .
 
 BENCH_CORES := 1,2,4,$$(nproc)
 BENCH_N_OTS := 1000
@@ -190,8 +190,8 @@ bench-zip-mode: ## Benchmark evaluate_returns(mode="zip") across backends and co
 	cargo build -p tenforty-graph --release --features "python parallel"
 	cp target/release/libgraphlib.so src/tenforty/graphlib/graphlib$(PYTHON_EXT_SUFFIX)
 	python scripts/bench_zip_mode.py --backend graph --label graph --n $(BENCH_N_GRAPH) --cores $(BENCH_CORES) --output /tmp/bench_interp.json
-	python scripts/bench_zip_mode.py --combine /tmp/bench_ots.json /tmp/bench_interp.json --html bench_results.html
-	@echo "Results: bench_results.html"
+	python scripts/bench_zip_mode.py --combine /tmp/bench_ots.json /tmp/bench_interp.json --html bench/bench_results.html
+	@echo "Results: bench/bench_results.html"
 
 REF ?= main
 release-check: ## Run the full CI matrix (macOS included) on REF (default main) and wait; tag only the commit it passes

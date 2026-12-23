@@ -22,7 +22,7 @@ done
 [ ${#STATES[@]} -ge 1 ] || usage
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 MAX_ITERATIONS=$(( ${#STATES[@]} + 1 ))
 STATES_STR="${STATES[*]}"
