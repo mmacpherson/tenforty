@@ -12,6 +12,41 @@ is misspelled, you'll get an informative error message along with a list of the
 valid options. [Error Handling](error-handling.md) describes the
 `on_error` policies and exception types.
 
+## Preparation guides
+
+Before you enter figures, ask what you need for that year. The installed
+package can show the checklist offline. Opening an official source link
+requires a connection.
+
+```python
+import tenforty as tf
+
+print(tf.guide(year=2025))
+indiana = tf.guide(year=2025, state="IN")
+print(indiana.required_inputs)  # ('county_code',)
+```
+
+| Tax year | Federal checklist | Additional state facts |
+| --- | --- | --- |
+| 2025 | [Federal](guides/federal-2025.md) | [Indiana](guides/indiana-2025.md) |
+| 2024 | [Federal](guides/federal-2024.md) | [Indiana](guides/indiana-2024.md) |
+
+Calculation [coverage](backends.md) is broader. An unsupported return raises
+`UnsupportedReturnError`. A supported return without a guide raises `ValueError`.
+
+`guide` returns a `TaxGuide`. Use `questions` to pair each `prompt` with its
+`inputs`. Federal names go to `evaluate_return`. Indiana names go inside
+`state_facts.IN(...)`. The lists `required_inputs`, `conditional_inputs` and
+`optional_inputs` classify the checklist fields for the default backend.
+An optional field can still change the estimate. For precise conditions see
+`tf.state_facts.available("IN", year)`.
+
+Check `assumptions` and `limitations` before trying the `example`. The guide
+highlights common defaults. Read `result.assumptions` for choices made on your
+return. Each entry in `sources` pairs a title with its official URL.
+`dataclasses.asdict(indiana)` gives an assistant the same information without
+parsing Markdown.
+
 ## Arguments
 
 | Argument                     | Type                     | Default             | Notes                              |

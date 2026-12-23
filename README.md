@@ -29,6 +29,8 @@ covers Windows, which computes 2024 and 2025 only, and building from source.
 
 ## Your first return
 
+See the [offline checklists][guides] for federal and Indiana inputs.
+
 `evaluate_return` computes one return. Here is a married couple in California
 with two qualifying children and $100,000 of wages, for the 2025 tax year:
 
@@ -359,3 +361,4 @@ how tests use official sources.
 [develop]: https://github.com/mmacpherson/tenforty/blob/main/docs/develop.md
 [irs-validation]: https://github.com/mmacpherson/tenforty/blob/main/docs/irs-validation.md
 [solver-steps]: https://github.com/mmacpherson/tenforty/blob/main/docs/exact-solver-runtime.md#when-the-output-steps-over-the-target
+[guides]: https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md#preparation-guides

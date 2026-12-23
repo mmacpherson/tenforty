@@ -16,6 +16,7 @@ from .errors import (  # noqa: F401
     GraphRuntimeError,
     GraphSolverError,
 )
+from .guides import TaxGuide, guide  # noqa: F401
 from .models import (  # noqa: F401
     Assumption,
     BackendUnavailableError,
