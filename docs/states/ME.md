@@ -7,17 +7,9 @@ OTS result to compare.
 
 ## Quick start
 
-For full-year Maine residents who cannot be claimed as a dependent on another
-person's return (even if not actually claimed: a claimable filer enters 0
-exemptions on line 13 per
-[2024 Form 1040ME instructions, p. 4](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_1040me_book_gen_instr.pdf#page=4)
-and
-[2025 Form 1040ME instructions, p. 5](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf#page=5),
-which tenforty does not model; see
-[Inputs refused or not read](#inputs-refused-or-not-read)). `state_total_tax`
-is Form 1040ME line 24 (income tax before unmodeled nonrefundable and
-refundable credits, including the Schedule A line 5 student loan repayment tax
-credit carried to line 25c).
+This example estimates Maine income tax (1040ME line 24) for a full-year
+resident. If someone can claim you as a dependent, tenforty may understate
+your tax, even if they never claim you.
 
 ```python
 from tenforty import evaluate_return
@@ -32,6 +24,13 @@ print(result.state_total_tax)
 for assumption in result.assumptions:
     print(assumption.text)
 ```
+
+A filer who can be claimed as a dependent enters zero exemptions on line 13.
+See the [2024 Form 1040ME instructions, p. 4](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_1040me_book_gen_instr.pdf#page=4)
+and [2025 Form 1040ME instructions, p. 5](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf#page=5).
+Tenforty also leaves out some credits, including the student loan repayment
+credit on Schedule A line 5 that carries to line 25c. See
+[Inputs refused or not read](#inputs-refused-or-not-read).
 
 ## What each result means
 

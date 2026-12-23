@@ -8,13 +8,9 @@ Illinois program in any year, so there is no OTS result to compare, and
 
 ## Quick start
 
-For full-year Illinois residents who cannot be claimed as a dependent on
-another person's return (even if not actually claimed: IL-1040 Step 1, Line C
-and the
-[2025 Line 10a Exemption Allowance Chart](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-exemption-allowance-chart.pdf#page=1)
-set Step 4, Line 10a to $0 when base income exceeds the exemption amount, which
-tenforty does not model; see [Known gaps](#known-gaps)). `state_total_tax` is
-IL-1040 line 19; Illinois has no local income tax.
+This example estimates Illinois income tax (IL-1040 line 19) for a full-year
+resident. If someone can claim you as a dependent, tenforty may give you
+too large an exemption, even if they never claim you.
 
 ```python
 from tenforty import evaluate_return
@@ -29,6 +25,12 @@ print(result.state_total_tax)
 for assumption in result.assumptions:
     print(assumption.text)
 ```
+
+Illinois has no local income tax. For a filer who can be claimed as a
+dependent, IL-1040 Step 1, line C and the
+[2025 Line 10a Exemption Allowance Chart](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-exemption-allowance-chart.pdf#page=1)
+give a zero personal exemption when base income exceeds the exemption
+amount. See [Known gaps](#known-gaps).
 
 If you have federally tax-exempt interest (including Illinois municipal bonds),
 pass `state_facts.IL(taxable_exempt_interest=...)`; see [Required facts](#required-facts).
