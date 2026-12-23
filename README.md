@@ -293,10 +293,10 @@ treat them.
 ## Limitations
 
 We check calculations against published tax tables, worked examples and
-independent calculations from official instructions. The
-[evidence summary][evidence-summary] shows what we’ve checked for each
-state and kind of return. Use these estimates to explore decisions and
-check a prepared return. They don’t constitute a filing or tax advice.
+independent calculations from official instructions. Coverage varies by
+state and type of income. The [evidence summary][evidence-summary] shows
+what we’ve checked. Use these estimates to explore decisions and check
+a prepared return. They don’t constitute a filing or tax advice.
 
 - The Net Investment Income Tax and Additional Medicare Tax are computed for
   2024 and 2025 only. Earlier years report them as zero, which understates the
