@@ -195,6 +195,19 @@ by the selected state; discrete choices such as filing status and number of
 dependents are omitted. The existing `marginal_rate(..., wrt="w2_income")`
 function remains available for one input at a time.
 
+When an input is zero, increasing it can make another fact required.
+For state or combined outputs, `marginal_rate` raises `UnsupportedInputError`
+with code `required_fact` when that change directly requires a missing state
+fact. `marginal_rates` returns `None` for each affected input and keeps the other
+rates. Ask for one of those inputs with `marginal_rate` to see which fact to
+supply. Federal-only rates remain available.
+
+For instance, before increasing `schedule_1_income` in California,
+supply the amount California taxes in
+`state_facts=tenforty.state_facts.CA(taxable_other_income=...)`.
+Use zero only if you know none of the amount is taxable there. For a
+comparison, evaluate both scenarios with the facts that apply to each.
+
 Tax calculations are piecewise functions. At a bracket, phase-out, or other
 active boundary, both marginal-rate APIs report the composed function's
 right-hand derivative: the change implied by adding a small amount to that

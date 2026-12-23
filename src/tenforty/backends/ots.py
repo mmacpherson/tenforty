@@ -39,7 +39,7 @@ class OTSBackend:
 
     def gradients(
         self, tax_input: TaxReturnInput, output: str
-    ) -> dict[str, float] | None:
+    ) -> dict[str, float | None] | None:
         """OTS does not support autodiff - returns None."""
         return None
 
