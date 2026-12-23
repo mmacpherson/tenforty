@@ -6,6 +6,35 @@ The default, `backend="auto"`, sends these returns to graph. OTS has no
 Illinois program in any year, so there is no OTS result to compare, and
 `backend="ots"` refuses Illinois.
 
+## Quick start
+
+This example estimates Illinois income tax (IL-1040 line 19) for a full-year
+resident. If someone can claim you as a dependent, tenforty may give you
+too large an exemption, even if they never claim you.
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="IL",
+    filing_status="Single",
+    w2_income=60_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+Illinois has no local income tax. For a filer who can be claimed as a
+dependent, IL-1040 Step 1, line C and the
+[2025 Line 10a Exemption Allowance Chart](https://tax.illinois.gov/content/dam/soi/en/web/tax/forms/incometax/documents/currentyear/individual/il-1040-exemption-allowance-chart.pdf#page=1)
+give a zero personal exemption when base income exceeds the exemption
+amount. See [Known gaps](#known-gaps).
+
+If you have federally tax-exempt interest (including Illinois municipal bonds),
+pass `state_facts.IL(taxable_exempt_interest=...)`; see [Required facts](#required-facts).
+
 ## What each result means
 
 | Result field | IL-1040 line | After which credits |
