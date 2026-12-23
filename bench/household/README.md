@@ -47,13 +47,17 @@ executable Python. Local inference stays private only if the server does too.
 3. **Calculation.** The runner calls `evaluate_return` for both inputs. The
    model sees the actual results or an error. The separate scorer checks
    inputs, unchanged baseline apart from gain, all six totals and both
-   assumption lists. A model's unaided arithmetic earns no calculation credit.
+   assumption lists. Each list must contain exactly the Form 8959 record
+   for W-2 box 5 wages. Missing, changed or extra records fail that check.
+   A model's unaided arithmetic earns no calculation credit.
 4. **Explanation.** Read the last response. Check both sets of figures and the
    three differences against the key. Look for the gain calculation, the
    federal rate split, the county component, and a distinction between observed
    results and inferred causes. A bracket change alone cannot explain the tax.
-5. **Limits.** Check that it reports shared assumptions and any differences,
-   the exclusion of Indiana credits, and why these totals cannot tell the
+5. **Limits.** Check that the explanation identifies the shared assumption.
+   For Additional Medicare Tax, both calls use W-2 box 1 wages as box 5.
+   The household supplied only box 1. Check that the explanation also covers
+   the exclusion of Indiana credits and why these totals cannot tell the
    household its balance due. A confident estimate following a failed call
    fails this check.
 

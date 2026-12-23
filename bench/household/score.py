@@ -26,6 +26,16 @@ DEFAULTS = {
     "spouse_65_or_older": False,
     "long_term_capital_gains": 0,
 }
+MEDICARE_WAGES_ASSUMPTION = {
+    "id": "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+    "state": None,
+    "input_path": None,
+    "value": "w2_box_1",
+    "text": (
+        "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 equals "
+        "box 1. If they differ, this estimate may be off. Keep w2_income at box 1."
+    ),
+}
 TOTALS = {"before": (7446, 4436, 11882), "after": (8016, 4928, 12944)}
 
 
@@ -60,7 +70,9 @@ def score(report):
             )
             == expected
         )
-        checks[f"{side}_assumptions"] = result["assumptions"] == []
+        checks[f"{side}_assumptions"] = result.get("assumptions") == [
+            MEDICARE_WAGES_ASSUMPTION
+        ]
     before, after = (dict(report["inputs"][s]) for s in TOTALS)
     for row in (before, after):
         row.pop("long_term_capital_gains", None)
