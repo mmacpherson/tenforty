@@ -102,19 +102,6 @@ a {
   text-decoration: none;
 }
 
-.brand-mark {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--green);
-  color: white;
-  font-size: 0.7rem;
-  font-weight: 850;
-  letter-spacing: -0.03em;
-}
-
 .header-actions {
   display: flex;
   align-items: center;
@@ -148,7 +135,7 @@ main {
   gap: 1.3rem;
   max-width: 1280px;
   margin: 0 auto;
-  padding: 4.5rem 2rem 6rem;
+  padding: 2.5rem 2rem 6rem;
 }
 
 .intro {
@@ -160,8 +147,8 @@ main {
     "eyebrow copy"
     "title copy";
   align-items: end;
-  gap: 4rem;
-  margin-bottom: 3.6rem;
+  gap: 0.5rem 2rem;
+  margin-bottom: 1.2rem;
 }
 
 .intro .eyebrow {
@@ -182,7 +169,7 @@ main {
   grid-area: title;
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(3rem, 6.7vw, 6.1rem);
+  font-size: clamp(2.5rem, 4.5vw, 4.3rem);
   font-weight: 500;
   letter-spacing: -0.06em;
   line-height: 0.93;
@@ -326,10 +313,8 @@ main > .error-banner {
   display: grid;
   grid-template-columns: minmax(18rem, 0.68fr) minmax(26rem, 1.32fr);
   gap: 0;
-  position: sticky;
-  top: 1rem;
-  grid-column: 2;
-  grid-row: 4 / span 4;
+  grid-column: 1 / -1;
+  grid-row: 8;
   align-self: start;
   margin-top: 0;
   overflow: hidden;
@@ -908,9 +893,10 @@ button.sensitivity-item:hover {
 .results-column {
   position: static;
   display: grid;
-  grid-column: 1 / -1;
-  grid-row: 8;
-  grid-template-columns: minmax(20rem, 0.62fr) minmax(0, 1.38fr);
+  grid-column: 2;
+  grid-row: 4 / span 4;
+  align-self: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -1318,7 +1304,7 @@ button.sensitivity-item:hover {
   .analysis-lab {
     position: static;
     grid-column: 1;
-    grid-row: 8;
+    grid-row: 9;
     grid-template-columns: 1fr;
   }
 
@@ -1330,7 +1316,7 @@ button.sensitivity-item:hover {
   .results-column {
     position: static;
     grid-column: 1;
-    grid-row: 9;
+    grid-row: 8;
     grid-template-columns: 1fr;
   }
 }
@@ -1357,7 +1343,7 @@ button.sensitivity-item:hover {
   }
 
   .intro h1 {
-    font-size: clamp(3rem, 15vw, 4.5rem);
+    font-size: clamp(2.25rem, 10vw, 3.3rem);
   }
 
   .scenario-bar,
