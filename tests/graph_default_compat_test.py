@@ -36,7 +36,12 @@ from tenforty.models import (
 from tenforty.routing import ots_covers
 from tenforty.state_facts import CTC_QUALIFYING_CHILDREN_ID as CTC_ID
 from tenforty.state_facts import LEGACY_ITEMIZED_ID as LEGACY_ID
-from tenforty.state_facts import OR, legacy_itemized_assumption
+from tenforty.state_facts import (
+    OR,
+    WA_CAPITAL_GAINS_EXCISE_ASSUMPTION,
+    WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR,
+    legacy_itemized_assumption,
+)
 from tests.parity.state_parity_policy import (
     OR_RATE_CHART_TOLERANCE,
     OR_TAX_TABLE_CEILING,
@@ -593,8 +598,7 @@ def _oregon_records(args: dict, engine: str, result: dict) -> set[str]:
 def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) -> None:
     """Check assumptions structurally, never through the numeric ledger.
 
-    Outside Oregon the only record these profiles can produce is the
-    deprecated itemized_deductions convention, whose value names the engine's
+    The deprecated itemized_deductions convention names the engine's
     shipped AMT treatment. It is reported exactly when the 1040 itemized, which
     a forced Itemized election guarantees and a forced Standard election rules
     out. Oregon returns also carry the records _oregon_records names, exactly.
@@ -603,6 +607,18 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     assert oregon == _oregon_records(args, engine, result), assumptions
     assumptions = tuple(
         record for record in assumptions if not record["id"].startswith("or.")
+    )
+    wa_notice = WA_CAPITAL_GAINS_EXCISE_ASSUMPTION.model_dump()
+    expected_wa = (
+        args["state"] == "WA"
+        and args["year"] >= WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR
+        and args.get("long_term_capital_gains", 0) > 0
+    )
+    assert [record for record in assumptions if record["id"] == wa_notice["id"]] == (
+        [wa_notice] if expected_wa else []
+    )
+    assumptions = tuple(
+        record for record in assumptions if record["id"] != wa_notice["id"]
     )
     ctc = [record for record in assumptions if record["id"] == CTC_ID]
     expect_ctc = (

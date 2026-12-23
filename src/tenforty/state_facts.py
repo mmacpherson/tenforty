@@ -377,6 +377,20 @@ NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
 MI_CITY_TAX_ID = "mi.city_income_tax_not_included"
 MI_CITY_TAX_BEAD = "tenforty-s48h.98"
 
+WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR = 2022
+WA_CAPITAL_GAINS_EXCISE_ASSUMPTION = Assumption(
+    id="wa.capital_gains_excise_tax_not_included",
+    state="WA",
+    input_path=None,
+    value="not_included",
+    text=(
+        "Washington's separate excise tax on certain long-term capital gains "
+        "is outside this estimate. State and combined tax totals exclude it. "
+        "Federal long-term capital gains alone do not establish Washington "
+        "liability, which depends on state allocation, exemptions and deductions."
+    ),
+)
+
 _CONVENTIONS: tuple[Convention, ...] = (
     Convention(
         id="ma.form_1.line_11.one_earner",
@@ -2878,6 +2892,14 @@ def recorded_assumptions(
         and row.year in convention.years
         and row.engine in convention.engines
     ]
+    long_term_gains = (inputs or {}).get("long_term_capital_gains")
+    if (
+        row.state == "WA"
+        and row.year >= WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR
+        and isinstance(long_term_gains, (int, float))
+        and long_term_gains > 0
+    ):
+        records.append(WA_CAPITAL_GAINS_EXCISE_ASSUMPTION)
     if (
         row.engine == "ots"
         and reported_lines

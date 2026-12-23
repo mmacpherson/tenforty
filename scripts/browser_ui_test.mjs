@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { BrowserTaxRuntime } from "../crates/tenforty-graph/demo/browser_contract.js";
 
 const source = readFileSync(
   new URL("../crates/tenforty-graph/demo/app.js", import.meta.url),
@@ -25,6 +26,7 @@ function element(id) {
       classList: { add() {}, remove() {}, toggle() {} },
       setAttribute() {},
       closest() { return this; },
+      replaceChildren(...children) { this.children = children; },
     });
   }
   return elements.get(id);
@@ -207,3 +209,45 @@ console.log("Browser UI handler regressions passed (DOM stubs).");
 
 // Keep the partial-result contract in the existing browser UI/CI invocation.
 await import("./browser_partial_results_test.mjs");
+
+// Exercise the shipped browser assumption and its rendering using the generated contract.
+const browserContract = JSON.parse(readFileSync(
+  new URL("../crates/tenforty-graph/demo/browser_contract.json", import.meta.url), "utf8",
+));
+context.document.createElement = () => ({
+  textContent: "",
+  setAttribute(name, value) { this[name] = value; },
+});
+vm.runInContext(functionSource("renderAssumptions"), context);
+for (const year of ["2024", "2025"]) {
+  for (const [state, gain] of [["WA", 1_500_000], ["WA", 1], ["WA", 0], ["WA", -1], ["FL", 1_500_000]]) {
+    const jurisdictionSpec = browserContract.jurisdictions[state];
+    const runtime = Object.assign(Object.create(BrowserTaxRuntime.prototype), {
+      contract: browserContract,
+      yearKey: year,
+      jurisdiction: state,
+      jurisdictionSpec,
+      filingStatus: "single",
+      runtime: {
+        set() {},
+        eval() { return 0; },
+        evalDerived() { return []; },
+      },
+    });
+    runtime.setInputs({ w2_income: 60_000, long_term_capital_gains: gain });
+    const result = runtime.evaluate();
+    assert.equal(result.state_total_tax, 0);
+    context.notes = result.assumptions;
+    context.jurisdictionSpec = jurisdictionSpec;
+    vm.runInContext("renderAssumptions(notes, jurisdictionSpec)", context);
+    const shouldDisclose = state === "WA" && gain > 0;
+    assert.equal(element("state-notes").hidden, !shouldDisclose);
+    const [notice] = element("state-notes-list").children;
+    if (shouldDisclose) {
+      assert.equal(notice["data-assumption"], "wa.capital_gains_excise_tax_not_included");
+      assert.match(notice.textContent, /separate excise tax/);
+    } else {
+      assert.equal(notice, undefined);
+    }
+  }
+}

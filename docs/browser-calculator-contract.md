@@ -43,6 +43,11 @@ dimensions. Missing inputs default to zero; qualified dividends are included in
 ordinary dividends; and the Social Security wage-base interaction is derived for
 non-joint self-employed filers exactly as it is in `TaxReturnInput`.
 
+For Washington returns with positive long-term capital gains, the calculator
+shows the same disclosure as Python. The separate Washington capital gains
+excise tax is outside the state and combined totals.
+[Washington Department of Revenue](https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax)
+
 The direct outputs are federal AGI, taxable income, QBI deduction, AMT,
 self-employment tax, NIIT, Additional Medicare Tax, federal total tax, and each
 state graph's available AGI, taxable-income, and total-tax quantities. Derived

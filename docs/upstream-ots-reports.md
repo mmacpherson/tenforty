@@ -5,9 +5,12 @@ we report it upstream rather than patching our copy — see `AGENTS.md`. This
 file is the staging area for those reports: what we found, how we verified it,
 and the text to send.
 
-**Status: drafted, not sent.** Sending is Mike's, in his own time.
+**Sending status.** Mike sent report 2 on 2026-06-08. The maintainer
+acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver.sourceforge.net/download2025.html)
+includes the Arizona fix for 2025 and corrects report 12. Leave both out of
+the next email. Mike sends the remaining reports after review.
 
-**Bundle for one email (2026-11-04):** reports 1, 2, 4–18; reports 22 and 23 (2026-11-07 and later) and 24-26 (2026-12-18) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later) and 24-26 (2026-12-18) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -70,6 +73,11 @@ own copy of the 2024 rate table with the same bad row.
 ---
 
 ## 2. `getAZStdDedAmt()` reads out of bounds for Widow(er) filers
+
+**Reported and acknowledged.** In v23.07, `taxsolve_AZ_140_2025.c` has six
+rows and uses the Head of Household amount ($23,625) for status 5. The 2023
+and 2024 releases require separate checks. Keep OTS-P5 for the versions
+vendored here.
 
 **Releases:** OpenTaxSolver2023_21.06, OpenTaxSolver2024_22.06, OpenTaxSolver2025_23.06
 **Files:**
@@ -550,6 +558,13 @@ Not patched locally: it changes a computed figure. Recorded as strict-xfails
 ---
 
 ## 12. 2025 Schedule 1-A line 28 truncates instead of rounding up; line 29 uses $300
+
+**Fixed upstream in 2025 v23.07.** The source increments the line 28 count
+when the quotient has a fractional part and uses $200 on line 29. This
+matches [Schedule 1-A, Part IV, lines 28–29](https://www.irs.gov/pub/irs-prior/f1040s1a--2025.pdf#page=2).
+The separate filing-status issue in report 13 remains. Keep the strict
+xfail and known-defect signature for report 12 until the vendored version
+contains the correction.
 
 **Release:** OpenTaxSolver2025_23.06
 **File:** `src/taxsolve_US_1040_2025.c:1890-1894`
