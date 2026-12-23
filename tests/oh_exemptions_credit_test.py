@@ -116,12 +116,15 @@ def test_archived_split_earner_returns_through_required_fact(
         filing_status="Married/Joint",
         w2_income=agi,
         num_dependents=dependents,
+        num_ctc_dependents=dependents,
         state_facts=OH(spouses_both_have_qualifying_income=True),
         backend="graph",
         allow_unvalidated=True,
     )
     assert (result.state_taxable_income, result.state_total_tax) == (taxable, tax)
-    assert result.assumptions == ()
+    assert [a.id for a in result.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -175,7 +178,13 @@ def test_real_fact_lowering_in_mixed_status_batches(
         single,
         two_earner if value else one_earner,
     ]
-    assert frame["assumptions"].to_list() == [[], []]
+    assert [
+        [json.loads(item)["id"] for item in row]
+        for row in frame["assumptions"].to_list()
+    ] == [
+        ["federal.form_8959.line_1.w2_box_1_used_as_box_5"],
+        ["federal.form_8959.line_1.w2_box_1_used_as_box_5"],
+    ]
 
 
 @pytest.mark.parametrize("year,one,two", [(2024, 1176, 1058), (2025, 1157, 1041)])

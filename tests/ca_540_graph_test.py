@@ -271,7 +271,11 @@ def test_ots_reports_the_same_california_readings(year):
     graph = _renters(year, "Married/Joint", 90_000)
     ots = _renters(year, "Married/Joint", 90_000, backend="ots")
     assert ots.assumptions == graph.assumptions
-    assert _ids(ots) == {WAGES_ASSUMPTION, RENTERS_ASSUMPTION}
+    assert _ids(ots) == {
+        WAGES_ASSUMPTION,
+        RENTERS_ASSUMPTION,
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+    }
 
 
 # docs/validation/derivations/ca-2024-2025-schedule-ca-columns.md: Form 540

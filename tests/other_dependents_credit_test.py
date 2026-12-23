@@ -225,7 +225,16 @@ def test_default_equals_explicit_all_ctc(backend, year):
     )
     default = evaluate_return(**common)
     explicit = evaluate_return(**common, num_ctc_dependents=2)
-    assert default == explicit
+    assert default.model_dump(exclude={"assumptions"}) == explicit.model_dump(
+        exclude={"assumptions"}
+    )
+    assert [a.id for a in default.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "federal.schedule_8812.line_4.all_dependents_qualifying_children",
+    ]
+    assert [a.id for a in explicit.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize("backend", BACKENDS)

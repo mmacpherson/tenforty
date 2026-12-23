@@ -1663,6 +1663,12 @@ def recorded_assumptions(
             )
         if itemizes:
             records.append(_facts.legacy_itemized_assumption(engine))
+    medicare_wages = _facts.federal_medicare_wages_assumption(row, inputs)
+    if medicare_wages is not None:
+        records.append(medicare_wages)
+    ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
+    if ctc_children is not None:
+        records.append(ctc_children)
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -2232,10 +2238,11 @@ def evaluate_returns(
             offset += size
     else:
         row_indices = zip_groups
-    _preflight(group_params, engines, models, row_indices)
+    validated_groups = _preflight(group_params, engines, models, row_indices)
 
     def evaluate_group(group: tuple) -> list[dict]:
         rows = group_params[group]
+        validated_rows = validated_groups[group]
         engine = engines[group]
         row_facts = [_row_fact_rows(params, engine) for params in rows]
         evaluated = None
@@ -2253,18 +2260,23 @@ def evaluate_returns(
                         "assumptions": [
                             record.to_json()
                             for record in recorded_assumptions(
-                                params["itemized_deductions"],
+                                validated_input.itemized_deductions,
                                 engine,
                                 row,
                                 output[FEDERAL_ITEMIZES],
-                                params,
+                                validated_input.model_dump(),
                                 facts,
                                 output.get(REPORTED_LINES, ()),
                             )
                         ]
                     }
-                    for params, output, row, facts in zip(
-                        rows, outputs, row_facts, active_facts, strict=True
+                    for params, validated_input, output, row, facts in zip(
+                        rows,
+                        validated_rows,
+                        outputs,
+                        row_facts,
+                        active_facts,
+                        strict=True,
                     )
                 ]
         if evaluated is None:
@@ -2291,7 +2303,7 @@ def _preflight(
     engines: dict[tuple, Engine],
     models: dict[str, StateFacts],
     row_indices: dict,
-) -> None:
+) -> dict[tuple, list[TaxReturnInput]]:
     """Refuse the whole batch before any return is computed.
 
     Every row is validated first, then each graph group's inputs are checked
@@ -2331,6 +2343,7 @@ def _preflight(
                 tax_input.state,
                 tax_input.model_dump(exclude={"year", "state"}),
             )
+    return validated
 
 
 _BATCH_AXIS_FIELDS = frozenset(
@@ -2655,6 +2668,10 @@ def marginal_rate(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    If increasing the input from zero directly requires a missing state
+    fact, a state or combined rate raises UnsupportedInputError with code
+    required_fact. Federal-only rates remain available.
     """
     if wrt in _DISCRETE_INPUTS:
         raise ValueError(f"{wrt} is discrete and cannot be differentiated")
@@ -2744,7 +2761,7 @@ def marginal_rates(
     state_facts: StateFactsArgument = None,
     allow_unvalidated: bool = False,
     output: str = "total_tax",
-) -> dict[str, float]:
+) -> dict[str, float | None]:
     """Compute marginal rates for every continuous public input.
 
     Smooth inputs are differentiated together in one reverse pass per resolved
@@ -2755,6 +2772,10 @@ def marginal_rates(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    For state or combined outputs, an entry is None if increasing that
+    input from zero directly requires a missing state fact. Request that
+    input with marginal_rate to see which fact to supply.
     """
     warn_legacy_itemized([itemized_deductions])
     tax_input = TaxReturnInput(

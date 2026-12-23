@@ -493,6 +493,38 @@ function toyGraph(op) {
   assert.equal(failure.stage, "output");
 }
 
+for (const year of [2024, 2025]) {
+  for (const [jurisdiction, axis] of [
+    ["CA", "schedule_1_income"],
+    ["CA", "incentive_stock_option_gains"],
+    ["OH", "rental_income"],
+    ["NJ", "itemized_deductions"],
+    ["VA", "itemized_deductions"],
+  ]) {
+    const household = {
+      year, jurisdiction, filingStatus: "single",
+      inputs: { w2_income: 60000, [axis]: 0 },
+    };
+    const analyze = (inputs) =>
+      analyzeScenario(graphlib, graphs.get(year), contract, { ...household, inputs });
+    const { gradients } = analyze(household.inputs);
+    assert.ok(Number.isFinite(gradients[axis].federal));
+    assert.equal(gradients[axis].state, null, jurisdiction + "/" + axis);
+    assert.equal(gradients[axis].total, null);
+    assert.throws(
+      () => analyze({ ...household.inputs, [axis]: 0.01 }),
+      /browser cannot supply/,
+    );
+    if (contract.state_slopes.available) {
+      assert.ok(Number.isFinite(gradients.w2_income.total));
+      if (jurisdiction === "VA") {
+        const standard = analyze({ ...household.inputs, standard_or_itemized: "Standard" });
+        assert.ok(Number.isFinite(standard.gradients[axis].total));
+      }
+    }
+  }
+}
+
 console.log(
   `WASM browser contract passed: ${contract.parity_cases.length} value cases, ${contract.gradient_cases.length} gradient regions, ${contract.supported_years.length} tax years, and ${offered.length} of ${Object.keys(contract.jurisdictions).length} jurisdictions offered`,
 );

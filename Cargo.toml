@@ -1,3 +1,7 @@
+[profile.release]
+# Keep integer overflow checks in optimized builds, including Python wheels.
+overflow-checks = true
+
 [workspace]
 members = ["crates/tenforty-graph"]
 resolver = "2"

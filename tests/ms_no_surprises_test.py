@@ -245,19 +245,23 @@ def test_us_obligation_interest_is_reported_only_where_tax_remains(year):
     assert untaxed.state_total_tax == 0
     assert US_INTEREST not in _ids(untaxed)
     plain = _ms(year, w2_income=50_000, state_facts=MS(state_wages=50_000))
-    assert plain.assumptions == ()
+    assert _ids(plain) == ["federal.form_8959.line_1.w2_box_1_used_as_box_5"]
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_line_38_reading_is_reported_until_state_wages_is_given(year):
     """Line 38 takes W-2 box 16; without it, w2_income is used and reported."""
     reported = _ms(year, w2_income=50_000)
-    (record,) = reported.assumptions
+    (record,) = [r for r in reported.assumptions if r.state == "MS"]
     assert record.id == FEDERAL_WAGES
     assert record.input_path == "state_facts.MS.state_wages"
+    assert _ids(reported) == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        FEDERAL_WAGES,
+    ]
     assert _ms(year, w2_income=0).assumptions == ()
     stated = _ms(year, w2_income=50_000, state_facts=MS(state_wages=50_000))
-    assert stated.assumptions == ()
+    assert _ids(stated) == ["federal.form_8959.line_1.w2_box_1_used_as_box_5"]
     assert stated.state_total_tax == reported.state_total_tax
     assert (
         stated.federal_total_tax

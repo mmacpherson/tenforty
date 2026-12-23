@@ -209,7 +209,7 @@ def test_graph_mfj_with_the_fact_is_accepted(fake_lowering, value):
     """Explicit True or False satisfies the requirement and reaches the lowering."""
     result = evaluate_return(**_tx(), state_facts=FakeTX(example_fact=value))
     assert fake_lowering == [("Married/Joint", value)]
-    assert result.assumptions == ()
+    assert [a.id for a in result.assumptions] == [state_facts.FEDERAL_MEDICARE_WAGES_ID]
 
 
 @requires_graph
@@ -253,7 +253,9 @@ def test_oh_lowering_computes_both_supplied_values(engine_calls, year, one, two)
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
         assert result.state_total_tax == expected
-        assert result.assumptions == ()
+        assert [a.id for a in result.assumptions] == [
+            state_facts.FEDERAL_MEDICARE_WAGES_ID
+        ]
     assert engine_calls == ["graph", "graph"]
 
 
@@ -289,7 +291,10 @@ def test_graph_batch_fact_applies_to_mfj_rows_only(fake_lowering, mode):
     )
     assert sorted(fake_lowering) == [("Married/Joint", False)]
     assert frame["state_facts"].to_list() == ['{"example_fact":false,"state":"TX"}'] * 2
-    assert frame["assumptions"].to_list() == [[], []]
+    assert [
+        [json.loads(item)["id"] for item in row]
+        for row in frame["assumptions"].to_list()
+    ] == [[state_facts.FEDERAL_MEDICARE_WAGES_ID]] * 2
 
 
 @requires_graph
@@ -565,7 +570,10 @@ MA_LINE_IDS = (
 def test_ma_non_joint_returns_report_only_wages_and_rent(backend, status):
     """No one-earner record off a joint return; wages and rent are reported."""
     records = evaluate_return(**_ma_args(backend, status)).assumptions
-    assert tuple(record.id for record in records) == MA_LINE_IDS
+    assert tuple(record.id for record in records) == (
+        state_facts.FEDERAL_MEDICARE_WAGES_ID,
+        *MA_LINE_IDS,
+    )
 
 
 @pytest.mark.parametrize(
@@ -586,7 +594,10 @@ def test_ma_batch_rows_carry_the_full_record_as_json(backend):
         allow_unvalidated=True,
     )
     single, joint = frame["assumptions"].to_list()
-    assert [Assumption.from_json(encoded).id for encoded in single] == list(MA_LINE_IDS)
+    assert [Assumption.from_json(encoded).id for encoded in single] == [
+        state_facts.FEDERAL_MEDICARE_WAGES_ID,
+        *MA_LINE_IDS,
+    ]
     scalar = evaluate_return(**_ma_args(backend)).assumptions
     assert [Assumption.from_json(encoded) for encoded in joint] == list(scalar)
     assert [json.loads(encoded) for encoded in joint] == [
@@ -604,7 +615,7 @@ def test_ma_graph_reports_nothing_once_the_facts_are_given():
             state_wages=90_000, rent_paid=0, charitable_deduction=0
         ),
     )
-    assert result.assumptions == ()
+    assert [a.id for a in result.assumptions] == [state_facts.FEDERAL_MEDICARE_WAGES_ID]
 
 
 @pytest.mark.parametrize(
@@ -668,7 +679,9 @@ def test_federal_and_other_states_report_nothing():
             w2_income=90_000,
             backend="ots",
         )
-        assert result.assumptions == ()
+        assert [a.id for a in result.assumptions] == [
+            state_facts.FEDERAL_MEDICARE_WAGES_ID
+        ]
 
 
 def test_records_are_sorted_and_unique():
@@ -898,3 +911,54 @@ def test_required_fact_message_shows_how_to_write_the_fact(state, inputs, field)
     assert f"state_facts=tenforty.state_facts.{state}({field}=...)" in str(
         refusal.value
     )
+
+
+@pytest.mark.parametrize(
+    ("year", "backend"),
+    [
+        pytest.param(2021, "ots", marks=pytest.mark.requires_ots),
+        pytest.param(2022, "ots", marks=pytest.mark.requires_ots),
+        pytest.param(2024, "graph", marks=pytest.mark.requires_graph),
+        pytest.param(2025, "ots", marks=pytest.mark.requires_ots),
+        pytest.param(2025, "auto", marks=pytest.mark.requires_graph),
+    ],
+)
+def test_washington_capital_gains_excise_disclosure(year, backend):
+    """Expose the excise-tax omission on scalar and batch results."""
+    jurisdiction_and_gain = [
+        ("WA", 1_500_000),
+        ("WA", 1),
+        ("WA", 0),
+        ("WA", -1),
+        ("FL", 1_500_000),
+    ]
+    assumption_id = "wa.capital_gains_excise_tax_not_included"
+    for state, gain in jurisdiction_and_gain:
+        result = evaluate_return(
+            year=year,
+            backend=backend,
+            state=state,
+            w2_income=60_000,
+            long_term_capital_gains=gain,
+        )
+        assert result.state_total_tax == 0
+        assert result.total_tax == result.federal_total_tax
+        notices = [
+            record for record in result.assumptions if record.id == assumption_id
+        ]
+        assert len(notices) == (year >= 2022 and state == "WA" and gain > 0)
+
+    batch = evaluate_returns(
+        year=year,
+        backend=backend,
+        mode="zip",
+        w2_income=60_000,
+        state=[state for state, _ in jurisdiction_and_gain],
+        long_term_capital_gains=[gain for _, gain in jurisdiction_and_gain],
+    )
+    assert batch["state_total_tax"].to_list() == [0] * len(jurisdiction_and_gain)
+    for (state, gain), records in zip(
+        jurisdiction_and_gain, batch["assumptions"], strict=True
+    ):
+        ids = {json.loads(record)["id"] for record in records}
+        assert (assumption_id in ids) == (year >= 2022 and state == "WA" and gain > 0)

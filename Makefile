@@ -91,13 +91,15 @@ test-all: test-full graph-test spec-test ## Run all tests (Python + Rust + Haske
 # race. Both profiles set deadline=None, so worker contention cannot manufacture
 # a DeadlineExceeded — that is why this is not simply added to the `ci` profile,
 # which leaves the 200ms default in place.
+SWEEP_FLAGS := -n auto --dist worksteal --durations=20 --hypothesis-show-statistics
+
 test-deep: check-uv ## Deep hypothesis sweep (10,000 examples, parallel)
 	$(MAKE) env-full
-	uv run pytest --hypothesis-profile=deep -n auto --dist worksteal
+	uv run pytest --hypothesis-profile=deep $(SWEEP_FLAGS)
 
 test-soak: check-uv ## Soak hypothesis sweep (100,000 examples, parallel)
 	$(MAKE) env-full
-	uv run pytest --hypothesis-profile=soak -n auto --dist worksteal
+	uv run pytest --hypothesis-profile=soak $(SWEEP_FLAGS)
 
 hooks: check-uv ## Install pre-commit hooks
 	uv sync

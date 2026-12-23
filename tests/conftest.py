@@ -266,8 +266,7 @@ settings.register_profile(
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow],
 )
-# Ad-hoc soak: `uv run pytest --hypothesis-profile=soak`, roughly two hours for the
-# suite against deep's eleven minutes. The rung exists because deep is a COIN FLIP on
+# Ad-hoc soak: `uv run pytest --hypothesis-profile=soak`. Deep is a coin flip on
 # the rarest defects rather than a net: the float-boundary drop in
 # `derived_chain_factor` had a per-example hit rate near 2e-5, which deep clears about
 # one run in five — it was found by luck, not by budget. A hundred thousand examples

@@ -174,10 +174,12 @@ Each appears in `result.assumptions` only where it applies.
 - `incentive_stock_option_gains` without `alternative_minimum_tax`,
   `tax_exempt_interest` without `taxable_exempt_interest` and
   `schedule_1_income` without `taxable_other_income` are refused, as above.
-- `marginal_rate`, `marginal_rates` and `solve_for_income` take no state
-  facts, so they refuse a California return that requires one: with option
-  gains, federal itemized expenses, tax-exempt interest or Schedule 1 other
-  income.
+- `marginal_rate`, `marginal_rates` and `solve_for_income` accept
+  `state_facts=state_facts.CA(...)` (for example,
+  `state_facts=state_facts.CA(taxable_other_income=0)` when
+  `schedule_1_income` is nonzero) and refuse a California return that requires
+  a fact when it is omitted. Any supplied fact is held fixed as the planning
+  call evaluates sensitivities or varies its target input.
 - Not read for California (they change only the federal return):
   `qualified_dividends` (already in AGI), the QBI inputs (the deduction is
   taken below federal AGI), and the 2025 federal tips, overtime and
