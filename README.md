@@ -5,30 +5,22 @@
 [![Python Version](https://img.shields.io/pypi/pyversions/tenforty.svg)](https://pypi.org/project/tenforty/)
 [![License](https://img.shields.io/github/license/mmacpherson/tenforty.svg)](https://github.com/mmacpherson/tenforty/blob/main/LICENSE.txt)
 
-`tenforty` is a free, open-source calculator for US federal and state
-income taxes. You can use it in your browser or as a Python library.
+**tenforty** is a Python library for estimating US federal and state income
+taxes. You can use it with an AI assistant to understand your return before
+you file and explore decisions while you still have time to make them.
 
-Before you file, estimate your tax and ask an AI assistant to explain
-what drives it. Try a question like “How much more tax would I pay if I
-sold $50,000 of stock I bought for $38,000 last year?” When you get
-your draft return from TurboTax or your accountant, compare the figures
-and ask about any differences.
+Ask, “What’s driving my tax bill?” or “How much more tax would I pay if I sold
+$10,000 of stock I bought for $7,000 last year?” Your assistant can run
+tenforty both ways, show you the inputs and explain the difference.
 
-## Choose how to start
+**[Start with the walkthrough][walkthrough]** to try a fictional return,
+choose where your information goes, or open the browser calculator. There’s
+nothing to install for the calculator, and your figures stay on your device
+unless you share them.
 
-- **[Ask an AI assistant to run tenforty][desktop]** in Claude Desktop, ChatGPT Desktop or Google Antigravity. Start with a sample request you can paste into the app.
-- **[Use a terminal agent][terminal]** such as Pi, OpenCode, Claude Code, Codex or Google Antigravity CLI (`agy`). [Compare privacy options][privacy] before sharing your figures.
-- **[Open the browser calculator][calculator]** or [walk through an example][sample]. There’s nothing to install, and your figures stay on your device unless you share them. For dependents or age-based deductions, use one of the first two options.
-
-**[Where do my figures go?][privacy]** A hosted assistant can receive your
-files and results even when the calculation runs on your computer.
-Calculator share links include the amounts you enter.
-
-To try Python in a hosted notebook, open the sample in Colab.
-[![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
-
-`tenforty` is for information and education. It does not give tax advice, and
-its results are estimates, not a filing.
+**Using Python?** Give `tenforty` a filing status and some income, and it
+estimates your federal and state tax. Give it lists of values, and it returns
+a table of what-if scenarios.
 
 
 ## Install
@@ -73,6 +65,9 @@ defaults to 2025. Other income goes in its own input, such as
 income, tax brackets and effective rates for both returns, plus the federal
 credits; `result.model_dump()` shows them all. The [API reference][api] lists
 every input and result field.
+
+To try the examples in a hosted notebook, open the sample in Colab.
+[![Try In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mmacpherson/tenforty/blob/main/notebooks/tenforty_Package_Demo.ipynb)
 
 ### What tenforty assumed
 
@@ -297,16 +292,21 @@ treat them.
 
 ## Limitations
 
+We check calculations against published tax tables, worked examples and
+independent calculations from official instructions. The
+[evidence summary][evidence-summary] shows what we’ve checked for each
+state and kind of return. Use these estimates to explore decisions and
+check a prepared return. They don’t constitute a filing or tax advice.
+
 - The Net Investment Income Tax and Additional Medicare Tax are computed for
   2024 and 2025 only. Earlier years report them as zero, which understates the
   total tax if they apply to you.
-- How thoroughly results are checked varies by state and income type. The
-  [evidence summary][evidence-summary] says what is checked against independent
-  published values for each kind of return.
 
 
 ## More documentation
 
+- [Using an AI assistant][coding-agent] with a desktop app, a terminal or a browser.
+- [Privacy options][privacy] for local and hosted assistants.
 - [API reference][api]: every input, result field and batch column.
 - [Backends][backends]: which engine computes which return.
 - [Error handling][error-handling]: exceptions and the `on_error` policies.
@@ -357,10 +357,8 @@ how tests use official sources.
 [state-facts]: https://github.com/mmacpherson/tenforty/blob/main/docs/state-facts.md
 [itemized-deductions]: https://github.com/mmacpherson/tenforty/blob/main/docs/itemized-deductions.md
 [evidence-summary]: https://github.com/mmacpherson/tenforty/blob/main/docs/evidence-summary.md
-[calculator]: https://mmacpherson.github.io/tenforty/#calculator
-[sample]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#try-a-sample-return
-[terminal]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-terminal-agent
-[desktop]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#use-a-desktop-app
+[walkthrough]: https://mmacpherson.github.io/tenforty/
+[coding-agent]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md
 [privacy]: https://github.com/mmacpherson/tenforty/blob/main/docs/coding-agent.md#choose-where-your-figures-go
 [error-handling]: https://github.com/mmacpherson/tenforty/blob/main/docs/error-handling.md
 [migrating]: https://github.com/mmacpherson/tenforty/blob/main/docs/migrating-to-graph-default.md
