@@ -46,8 +46,23 @@ Returns before 2024 are computed only on OTS, which has these states:
 | 2018–2022 | CA, MA, NY |
 | 2023 | CA, MA, NC, NJ, NY, OH, PA, VA |
 
-plus, in every year, the states without an income tax. Any other state raises
-`UnsupportedReturnError`.
+OTS also reports zero state income tax for AK, FL, NV, SD, TN, TX, WA and WY.
+Any other state raises `UnsupportedReturnError`.
+
+### State tax exclusions
+
+For 2018–2020, the Tennessee estimate excludes the
+[Hall income tax](https://www.tn.gov/revenue/tax-resources/legal-resources/archived-resources/improve-act.html)
+on certain interest and dividends. Tennessee repealed it starting in 2021.
+
+Washington has a separate excise tax on certain long-term capital gains
+starting in 2022. Both backends and the browser calculator exclude it from
+`state_total_tax` and `total_tax`. A Washington return with positive
+`long_term_capital_gains` from 2022 onward reports
+`wa.capital_gains_excise_tax_not_included`. The federal gain alone does not
+establish Washington liability, which depends on state allocation,
+exemptions and deductions.
+[Washington Department of Revenue](https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax)
 
 ### Graph scope
 
