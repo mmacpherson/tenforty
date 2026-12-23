@@ -1,4 +1,5 @@
 # ruff: noqa: D100
+import json
 import logging
 import math
 import warnings
@@ -283,7 +284,11 @@ def _assert_one_failed_row(frame: pl.DataFrame, expected_w2: list[float]) -> Non
             assert row["assumptions"] is None
         else:
             assert _none_nan(row)
-            assert row["assumptions"] == []
+            assert [json.loads(item)["id"] for item in row["assumptions"]] == (
+                ["federal.form_8959.line_1.w2_box_1_used_as_box_5"]
+                if row["year"] in (2024, 2025) and row["w2_income"] > 0
+                else []
+            )
             assert row["total_tax"] > 0
 
 

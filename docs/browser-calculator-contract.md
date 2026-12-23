@@ -28,8 +28,21 @@ each jurisdiction's `validated` flag and `exclusion_reasons`, per year, come fro
   any other jurisdiction, including one validated only in the link's year, is
   refused with a notice naming the years it is validated for.
 
+- `BrowserTaxRuntime` surfaces both federal and state `reported_assumptions`
+  in `evaluate().assumptions` (including `federal.form_8959.line_1.w2_box_1_used_as_box_5`
+  on every positive-wage 2024–2025 return, federal-only and state alike, because
+  W-2 box 5 Medicare wages are taken equal to box 1 for Form 8959; pre-tax
+  elective deferrals such as traditional 401(k) contributions reduce box 1
+  without reducing box 5, which can understate Additional Medicare Tax near or
+  above the $200,000 / $250,000 / $125,000 thresholds). Keep `w2_income` at box 1.
+
 State and combined next-dollar slopes are shown on state returns
 (`state_slopes.available` is true), and follow Python's state planning switch.
+If raising an input from zero directly requires a state fact the browser
+cannot collect, that input keeps its federal rate and returns `null` for
+state and combined rates. For example, California needs the taxable portion
+of other Schedule 1 income. Other inputs, such as wages, keep their rates.
+
 Until tenforty-s48h.76 they were withheld, because whole-dollar rounding read a
 zero state slope for IL, MS and OR. If the contract ever withholds them again,
 `BrowserTaxRuntime` returns `null` for the state and total parts and no option
@@ -42,6 +55,11 @@ qualified-business-income limitation. Filing status and jurisdiction are explici
 dimensions. Missing inputs default to zero; qualified dividends are included in
 ordinary dividends; and the Social Security wage-base interaction is derived for
 non-joint self-employed filers exactly as it is in `TaxReturnInput`.
+
+For Washington returns with positive long-term capital gains, the calculator
+shows the same disclosure as Python. The separate Washington capital gains
+excise tax is outside the state and combined totals.
+[Washington Department of Revenue](https://dor.wa.gov/taxes-rates/other-taxes/capital-gains-tax)
 
 The direct outputs are federal AGI, taxable income, QBI deduction, AMT,
 self-employment tax, NIIT, Additional Medicare Tax, federal total tax, and each

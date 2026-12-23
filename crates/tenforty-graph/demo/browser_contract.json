@@ -300,6 +300,22 @@
     "total_output": "federal_output plus state_output",
     "input_nodes": "inputs[name].federal_nodes plus jurisdiction.input_nodes[year][name] plus active derived-input nodes"
   },
+  "reported_assumptions": {
+    "2024": [
+      {
+        "id": "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "positive_input": "w2_income",
+        "text": "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 equals box 1. If they differ, this estimate may be off. Keep w2_income at box 1."
+      }
+    ],
+    "2025": [
+      {
+        "id": "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "positive_input": "w2_income",
+        "text": "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 equals box 1. If they differ, this estimate may be off. Keep w2_income at box 1."
+      }
+    ]
+  },
   "jurisdictions": {
     "US": {
       "name": "Federal only",
@@ -3721,7 +3737,22 @@
         "2025": {}
       },
       "required_facts": {},
-      "reported_assumptions": {},
+      "reported_assumptions": {
+        "2024": [
+          {
+            "id": "wa.capital_gains_excise_tax_not_included",
+            "positive_input": "long_term_capital_gains",
+            "text": "Washington's separate excise tax on certain long-term capital gains is outside this estimate. State and combined tax totals exclude it. Federal long-term capital gains alone do not establish Washington liability, which depends on state allocation, exemptions and deductions."
+          }
+        ],
+        "2025": [
+          {
+            "id": "wa.capital_gains_excise_tax_not_included",
+            "positive_input": "long_term_capital_gains",
+            "text": "Washington's separate excise tax on certain long-term capital gains is outside this estimate. State and combined tax totals exclude it. Federal long-term capital gains alone do not establish Washington liability, which depends on state allocation, exemptions and deductions."
+          }
+        ]
+      },
       "validated": {
         "2024": true,
         "2025": true

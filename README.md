@@ -72,13 +72,14 @@ in `result.assumptions`:
 
 <!-- readme-output: value -->
 ``` python
-['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages']
+['ca.form_540.line_46.renters_credit_not_claimed', 'ca.schedule_ca.line_1.federal_wages', 'federal.form_8959.line_1.w2_box_1_used_as_box_5']
 ```
 
-Each assumption's `text` explains the choice in plain words and says which
-input replaces it. Here, California's renter's credit was not claimed, and
-California wages were taken to equal federal wages. The [California page][ca]
-explains both.
+Each assumption's `text` explains the choice. Where `tenforty` accepts a
+different value, it tells you how to supply it. Here, California's renter's
+credit was not claimed, California wages were taken to equal federal wages,
+and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
+[California page][ca] explains the state assumptions.
 
 
 ## What is covered
@@ -89,7 +90,8 @@ explains both.
   [Mississippi][ms], [New Jersey][nj], [New York][ny], [North Carolina][nc],
   [Ohio][oh], [Oregon][or], [Pennsylvania][pa] and [Virginia][va]. Each state's
   page says what its results mean and what it needs from you.
-- **No state income tax:** AK, FL, NV, SD, TN, TX, WA and WY, in every year.
+- **Zero state tax reported:** AK, FL, NV, SD, TN, TX, WA and WY. This excludes
+  [Washington's capital gains excise tax and Tennessee's former Hall tax][state-exclusions].
 - **States before 2024:** fewer, varying by year;
   [Backends][states-before-2024] lists them.
 - **Other states:** still in progress, so not computed unless you ask; see
@@ -339,6 +341,7 @@ how tests use official sources.
 [pa]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/PA.md
 [va]: https://github.com/mmacpherson/tenforty/blob/main/docs/states/VA.md
 [states-before-2024]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#states-before-2024
+[state-exclusions]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#state-tax-exclusions
 [backends]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md
 [polars]: https://pola.rs
 [examples]: https://github.com/mmacpherson/tenforty/blob/main/docs/examples.md

@@ -460,30 +460,68 @@ def _require_declared_state_contract(
                     details={"row_index": row_index},
                 )
             continue
-        for condition in conditions:
-            if (
-                condition["unless_standard"]
-                and tax_input.standard_or_itemized == OTSDeductionType.STANDARD
-            ):
-                continue
-            fields = concept_fields(year)
-            for concept in condition["concepts"]:
-                field = fields[concept][0]
-                value = getattr(tax_input, field)
-                if isinstance(value, FederalItemized):
-                    value = value.regular_tax or value.amt
-                if value:
-                    raise UnsupportedInputError(
-                        f"{row}{condition['description']} "
-                        + _pass_fact(form["jurisdiction"], fact["field"]),
-                        code="required_fact",
-                        identifier=path,
-                        details={
-                            "criterion": condition["id"],
-                            "input": field,
-                            "row_index": row_index,
-                        },
-                    )
+        for condition, field in _required_input_fields(tax_input, conditions):
+            value = getattr(tax_input, field)
+            if isinstance(value, FederalItemized):
+                value = value.regular_tax or value.amt
+            if value:
+                raise _required_fact_error(
+                    form["jurisdiction"], fact["field"], condition, field, row_index
+                )
+
+
+def _required_fact_error(
+    state: str, fact: str, condition: dict, field: str, row_index: int | None
+) -> UnsupportedInputError:
+    row = "" if row_index is None else f"Row {row_index}: "
+    return UnsupportedInputError(
+        f"{row}{condition['description']} " + _pass_fact(state, fact),
+        code="required_fact",
+        identifier=f"state_facts.{state}.{fact}",
+        details={"criterion": condition["id"], "input": field, "row_index": row_index},
+    )
+
+
+def _required_input_fields(
+    tax_input: TaxReturnInput, conditions: Iterable[dict]
+) -> Iterable[tuple[dict, str]]:
+    """Yield direct nonzero-input triggers, respecting the deduction election."""
+    for condition in conditions:
+        if (
+            condition["unless_standard"]
+            and tax_input.standard_or_itemized == OTSDeductionType.STANDARD
+        ):
+            continue
+        for concept in condition["concepts"]:
+            yield condition, concept_fields(tax_input.year.value)[concept][0]
+
+
+def _missing_marginal_facts(
+    tax_input: TaxReturnInput, output_nodes: list[str]
+) -> Iterable[tuple[list[str], str, dict, str]]:
+    """Yield axes whose positive side requires an unanswered state question."""
+    year = tax_input.year.value
+    form = _form_for(tax_input.state, year)
+    if not form or not any(
+        node.startswith(f"{form['form']}_") for node in output_nodes
+    ):
+        return
+    for fact in form["facts"]:
+        if not fact.get("required_when"):
+            continue
+        name = fact["field"]
+        if tax_input._state_facts.get(name) is not None:
+            continue
+        for condition, field in _required_input_fields(
+            tax_input, fact.get("required_when", ())
+        ):
+            if getattr(tax_input, field) == 0:
+                yield (
+                    _lowered_input_nodes(field, tax_input.state, year),
+                    name,
+                    condition,
+                    field,
+                )
 
 
 def _pass_fact(jurisdiction: str, field: str) -> str:
@@ -1825,11 +1863,18 @@ class GraphBackend:
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
         _require_planning_facts(tax_input, output_nodes)
 
+        for nodes, fact, condition, field in _missing_marginal_facts(
+            tax_input, output_nodes
+        ):
+            if not set(nodes).isdisjoint(input_nodes):
+                raise _required_fact_error(
+                    tax_input.state.value, fact, condition, field, None
+                )
         return evaluator.gradient_multi_output(output_nodes, input_nodes)
 
     def gradients(
         self, tax_input: TaxReturnInput, output: str, *, allow_unvalidated: bool = False
-    ) -> dict[str, float] | None:
+    ) -> dict[str, float | None] | None:
         """Compute gradients for every continuous public input.
 
         Smooth inputs share one reverse traversal per resolved output. At an
@@ -1861,9 +1906,21 @@ class GraphBackend:
             self._input_nodes(tax_input, name, output_nodes[0])
             for name in natural_names
         ]
-        values = evaluator.gradients_multi_output(output_nodes, input_groups)
-
-        return dict(zip(natural_names, values, strict=True))
+        blocked = {
+            node
+            for nodes, *_ in _missing_marginal_facts(tax_input, output_nodes)
+            for node in nodes
+        }
+        available = {
+            name: nodes
+            for name, nodes in zip(natural_names, input_groups, strict=True)
+            if blocked.isdisjoint(nodes)
+        }
+        values = evaluator.gradients_multi_output(
+            output_nodes, list(available.values())
+        )
+        rates = dict(zip(available, values, strict=True))
+        return {name: rates.get(name) for name in natural_names}
 
     def solve(
         self,

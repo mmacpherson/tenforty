@@ -1663,6 +1663,9 @@ def recorded_assumptions(
             )
         if itemizes:
             records.append(_facts.legacy_itemized_assumption(engine))
+    medicare_wages = _facts.federal_medicare_wages_assumption(row, inputs)
+    if medicare_wages is not None:
+        records.append(medicare_wages)
     ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
     if ctc_children is not None:
         records.append(ctc_children)
@@ -2665,6 +2668,10 @@ def marginal_rate(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    If increasing the input from zero directly requires a missing state
+    fact, a state or combined rate raises UnsupportedInputError with code
+    required_fact. Federal-only rates remain available.
     """
     if wrt in _DISCRETE_INPUTS:
         raise ValueError(f"{wrt} is discrete and cannot be differentiated")
@@ -2754,7 +2761,7 @@ def marginal_rates(
     state_facts: StateFactsArgument = None,
     allow_unvalidated: bool = False,
     output: str = "total_tax",
-) -> dict[str, float]:
+) -> dict[str, float | None]:
     """Compute marginal rates for every continuous public input.
 
     Smooth inputs are differentiated together in one reverse pass per resolved
@@ -2765,6 +2772,10 @@ def marginal_rates(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    For state or combined outputs, an entry is None if increasing that
+    input from zero directly requires a missing state fact. Request that
+    input with marginal_rate to see which fact to supply.
     """
     warn_legacy_itemized([itemized_deductions])
     tax_input = TaxReturnInput(

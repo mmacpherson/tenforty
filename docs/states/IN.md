@@ -4,6 +4,33 @@ Graph computes Indiana Form IT-40 for full-year residents in 2024 and 2025,
 and the default, `backend="auto"`, sends these returns to graph. OTS has no Indiana return
 in any year. The facts model is `tenforty.state_facts.IN`.
 
+## Quick start
+
+For full-year Indiana residents. Every Indiana return requires `county_code`
+(1–92 for your January 1 county of residence, or `0` if outside Indiana that
+day); `state_total_tax` is IT-40 line 8 (state) plus line 9 (county, Schedule
+CT-40).
+
+```python
+from tenforty import evaluate_return, state_facts
+
+result = evaluate_return(
+    year=2025,
+    state="IN",
+    filing_status="Single",
+    w2_income=60_000,
+    state_facts=state_facts.IN(county_code=49),  # Marion County
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+If you rented and owned an Indiana principal residence in the same year, pass
+both `rent_paid` and `property_tax_paid`—supplying either one clears the
+housing-deduction assumption. With `num_dependents > 0`, also pass the
+additional-exemption child counts; see [Required facts](#required-facts).
+
 ## What each result means
 
 | Result field | Form IT-40 line | After which credits |
@@ -53,7 +80,8 @@ needed, and that 0 is valid.
 
 Absent both `rent_paid` and `property_tax_paid`, neither deduction is taken,
 reported as `in.schedule_2.lines_1_2.housing_deductions_not_claimed`. Either
-one, 0 included, ends that record.
+one, 0 included, ends that record—so a filer who both rented and owned in the
+same year must pass both facts to avoid silently omitting the other deduction.
 
 ## Assumptions reported
 

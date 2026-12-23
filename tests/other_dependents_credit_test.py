@@ -229,9 +229,12 @@ def test_default_equals_explicit_all_ctc(backend, year):
         exclude={"assumptions"}
     )
     assert [a.id for a in default.assumptions] == [
-        "federal.schedule_8812.line_4.all_dependents_qualifying_children"
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5",
+        "federal.schedule_8812.line_4.all_dependents_qualifying_children",
     ]
-    assert explicit.assumptions == ()
+    assert [a.id for a in explicit.assumptions] == [
+        "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ]
 
 
 @pytest.mark.parametrize("backend", BACKENDS)

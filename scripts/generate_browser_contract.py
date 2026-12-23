@@ -30,6 +30,12 @@ from tenforty.mappings import (
     state_output_lines,
 )
 from tenforty.models import DEDUCTION_CHOICE_ENCODING, STATE_TO_FORM, OTSFilingStatus
+from tenforty.state_facts import (
+    FEDERAL_MEDICARE_WAGES_ASSUMPTION,
+    FEDERAL_MEDICARE_WAGES_YEARS,
+    WA_CAPITAL_GAINS_EXCISE_ASSUMPTION,
+    WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -697,6 +703,17 @@ def _jurisdictions(years: tuple[int, ...]) -> dict[str, object]:
                     }
                     for convention in declared.get("line_conventions", ())
                 ]
+            if (
+                state_code == WA_CAPITAL_GAINS_EXCISE_ASSUMPTION.state
+                and year >= WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR
+            ):
+                jurisdiction["reported_assumptions"].setdefault(str(year), []).append(
+                    {
+                        "id": WA_CAPITAL_GAINS_EXCISE_ASSUMPTION.id,
+                        "positive_input": "long_term_capital_gains",
+                        "text": WA_CAPITAL_GAINS_EXCISE_ASSUMPTION.text,
+                    }
+                )
             allowed_nodes = (
                 None
                 if declared is None
@@ -898,6 +915,17 @@ def build_contract() -> dict[str, object]:
             "state_output": "jurisdiction.output_nodes[year].state_total_tax",
             "total_output": "federal_output plus state_output",
             "input_nodes": "inputs[name].federal_nodes plus jurisdiction.input_nodes[year][name] plus active derived-input nodes",
+        },
+        "reported_assumptions": {
+            str(year): [
+                {
+                    "id": FEDERAL_MEDICARE_WAGES_ASSUMPTION.id,
+                    "positive_input": "w2_income",
+                    "text": FEDERAL_MEDICARE_WAGES_ASSUMPTION.text,
+                }
+            ]
+            for year in years
+            if year in FEDERAL_MEDICARE_WAGES_YEARS
         },
         "jurisdictions": _jurisdictions(years),
         "scope": {

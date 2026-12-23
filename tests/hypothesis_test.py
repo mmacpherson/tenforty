@@ -189,7 +189,11 @@ def test_federal_tax_monotonicity(
 
 
 # Some basic fed + state tire kicking.
-# :Make sure that the outputs have the expected keys.
+# Show each known legacy warning once per location across generated cases.
+@pytest.mark.filterwarnings(
+    "default:itemized_deductions is deprecated:tenforty.models.LegacyItemizedDeductionsWarning"
+)
+@pytest.mark.filterwarnings("default:state_adjustment is deprecated:DeprecationWarning")
 @example(
     year=2024,
     state="CA",
@@ -656,6 +660,9 @@ def test_federal_tax_monotone_in_each_income(
 # Deduction monotonicity: more itemized deductions never raise total tax. AMT can
 # floor the benefit — total tax is max(regular, tentative minimum) — but the max
 # of a non-increasing regular tax and the AMT line is still non-increasing.
+@pytest.mark.filterwarnings(
+    "default:itemized_deductions is deprecated:tenforty.models.LegacyItemizedDeductionsWarning"
+)
 @pytest.mark.parametrize("backend", BACKENDS)
 @example(
     year=2024,

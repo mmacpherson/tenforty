@@ -502,7 +502,9 @@ function renderAnalysis(analysis, curvePoints, inputName) {
             ? "Slope unavailable: the right-hand limit could not be determined."
             : "Slope unavailable for this return."
     : withheld
-      ? contract.state_slopes.summary
+      ? contract.state_slopes.available
+        ? "Only the federal rate is available. Increasing this amount requires state information the calculator cannot collect."
+        : contract.state_slopes.summary
       : metadata.reclassification
         ? "This reclassifies an existing ordinary-dividend dollar; it is not the cost of earning another dollar."
         : "This is the composed right-hand effect at the current return—not your effective rate.";
@@ -659,11 +661,16 @@ function selectedJurisdiction() {
   return contract.jurisdictions[scenario.jurisdiction];
 }
 
-// The state's reported assumptions beside its figures: each one the return
+// Reported assumptions beside the return's figures: each one the return
 // triggered, as the Python result lists it. Hidden when there are none.
 function renderAssumptions(notes, jurisdiction) {
   byId("state-notes").hidden = notes.length === 0;
-  setText("state-notes-label", `${jurisdiction.name} assumptions`);
+  setText(
+    "state-notes-label",
+    jurisdiction.kind === "federal"
+      ? "Federal assumptions"
+      : `${jurisdiction.name} assumptions`,
+  );
   byId("state-notes-list").replaceChildren(
     ...notes.map((note) => {
       const item = document.createElement("li");
@@ -732,10 +739,7 @@ function renderResults(results, elapsedMilliseconds) {
     );
   }
 
-  renderAssumptions(
-    federalOnly ? [] : (results.assumptions ?? []),
-    jurisdiction,
-  );
+  renderAssumptions(results.assumptions ?? [], jurisdiction);
 
   setText("federal-income-tax", formatCurrency(results.federal_income_tax));
   setOptionalMoney("se-tax-row", "federal-se-tax", results.federal_se_tax);

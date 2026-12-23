@@ -5,13 +5,40 @@ and the default, `backend="auto"`, sends these returns to graph. OTS has no Main
 in any year, so every `backend="ots"` Maine return is refused and there is no
 OTS result to compare.
 
+## Quick start
+
+This example estimates Maine income tax (1040ME line 24) for a full-year
+resident. If someone can claim you as a dependent, tenforty may understate
+your tax, even if they never claim you.
+
+```python
+from tenforty import evaluate_return
+
+result = evaluate_return(
+    year=2025,
+    state="ME",
+    filing_status="Single",
+    w2_income=50_000,
+)
+print(result.state_total_tax)
+for assumption in result.assumptions:
+    print(assumption.text)
+```
+
+A filer who can be claimed as a dependent enters zero exemptions on line 13.
+See the [2024 Form 1040ME instructions, p. 4](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_1040me_book_gen_instr.pdf#page=4)
+and [2025 Form 1040ME instructions, p. 5](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf#page=5).
+Tenforty also leaves out some credits, including the student loan repayment
+credit on Schedule A line 5 that carries to line 25c. See
+[Inputs refused or not read](#inputs-refused-or-not-read).
+
 ## What each result means
 
 | Result field | Form 1040ME line | After which credits |
 |---|---|---|
 | `state_adjusted_gross_income` | Line 16, Maine AGI: federal AGI (line 14) plus Schedule 1A additions (line 15a) less Schedule 1S subtractions (line 15b) | not a tax |
 | `state_taxable_income` | Line 19: line 16 less the deduction (line 17) and the exemption (line 18), not below 0 | not a tax |
-| `state_total_tax` | Line 24, net tax: line 20 income tax less the Schedule A nonrefundable credits (line 23) | The inputs determine no nonrefundable credit for a full-year resident, so this is line 20. It is before the credit for income tax paid to other jurisdictions (Schedule A line 13), which is not an input. Refundable credits (Schedule A section 1 on line 25c: the dependent exemption tax credit, the child care credit up to $500, the earned income tax credit; the property tax fairness credit, line 25d; the sales tax fairness credit, line 25e) are paid like payments and are not subtracted. Use tax (line 30) is not included |
+| `state_total_tax` | Line 24, net tax: line 20 income tax less the Schedule A nonrefundable credits (line 23) | The inputs determine no nonrefundable credit for a full-year resident, so this is line 20. It is before the credit for income tax paid to other jurisdictions (Schedule A line 14 in 2025, [2025 Form 1040ME instructions, p. 9](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf#page=10); Schedule A line 13 in 2024, [2024 Form 1040ME instructions](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_1040me_book_gen_instr.pdf)), which is not an input. Refundable credits (Schedule A section 1 on line 25c: the dependent exemption tax credit, the child care credit up to $500, the earned income tax credit, the Schedule A line 5 student loan repayment tax credit; the property tax fairness credit, line 25d; the sales tax fairness credit, line 25e) are paid like payments and are not subtracted. Use tax (line 30) is not included |
 
 Every entry is whole dollars, 50 cents and over rounded up (2024 booklet
 printed p. 3; 2025 p. 3). Line 20 comes from the Maine Income Tax Table below
@@ -20,9 +47,9 @@ $100,000 of line 19 and from the printed rate schedule at $100,000 and over
 rows). The line 17 and line 18 phase-out worksheets enter line 5 to four
 places and line 7 in whole dollars.
 
-**Maine has no local income tax.** No city, county or school district
-income tax is filed with Form 1040ME, so `state_total_tax` is the whole
-income tax a resident owes Maine.
+**Maine has no local income tax.** No city, county or school district income
+tax is filed with Form 1040ME, though `state_total_tax` still omits the
+unmodeled state credits and other taxes listed above.
 
 Maine starts from federal adjusted gross income. Wages are therefore federal
 W-2 box 1, and a federal capital loss, carryover included, is already in AGI;
@@ -174,7 +201,11 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
-- **Credit for income tax paid to other jurisdictions** (Schedule A line 13;
+- **Credit for income tax paid to other jurisdictions** (Schedule A line 14 in
+  2025,
+  [2025 Form 1040ME instructions, p. 9](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf#page=10);
+  Schedule A line 13 in 2024,
+  [2024 Form 1040ME instructions](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/24_1040me_book_gen_instr.pdf);
   tenforty-s48h.93). Not computed; worth up to the Maine tax on the income
   taxed elsewhere.
 - **Pension income deduction** (Schedule 1S line 4; tenforty-s48h.124). No
