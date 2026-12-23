@@ -21,7 +21,7 @@ checkLines graph status amounts expected =
     let actual = evalGraphWithInputs graph status (Map.fromList amounts) label
     -- One Double spacing at $250,000 is 2^-35. Multiplication by
     -- 0.009 scales that below 3e-13. Allow 1e-12 including arithmetic
-    -- roundoff on taxes below $200. All other checked lines are integral.
+    -- roundoff on taxes below $200. The checked non-tax lines are integral.
     if abs (actual - amount) <= 1e-12
       then pure ()
       else expectationFailure $ show (status, amounts, label, amount, actual)
@@ -74,6 +74,23 @@ spec = describe "2026 Form 8959" $
           Single
           (("SE6", -6000) : earnings)
           [("L12", 126), ("L13", 0), ("L18", 0)]
+
+      -- Independent derivation by boundary_evidence (2026-12-23), same
+      -- Form 8959 source, lines 1-7 and 12-18. Isolate each extra wage
+      -- input. $1,000 excess x .009 = $9. A loss contributes zero.
+      it "counts either extra wage source and keeps losses out of the remaining threshold" $ do
+        forM_ ["L2", "L3"] $ \line ->
+          checkLines
+            graph
+            Single
+            [("L1", 199000), (line, 2000), ("SE6", -6000)]
+            [("L4", 201000), ("L7", 9), ("L12", 9), ("L13", 0), ("L16", 0), ("L18", 0)]
+        -- Without extra wages the entire $1,000 of unused threshold remains.
+        checkLines
+          graph
+          Single
+          [("L1", 199000), ("SE6", -6000)]
+          [("L4", 199000), ("L7", 0), ("L12", 0), ("L13", 0), ("L16", 1000), ("L18", 0)]
 
       -- RRTA adds $20,000 × 0.009 = $180 to line 12. Only Medicare
       -- wages reduce line 16 to $10,000. $10 excess adds $0.09 on line 18.
