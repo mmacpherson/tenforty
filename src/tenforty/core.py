@@ -2665,6 +2665,10 @@ def marginal_rate(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    A MarginalFactWarning names inputs at zero where a positive change
+    requires additional state facts. Supply those facts before relying
+    on the affected rates for a comparison.
     """
     if wrt in _DISCRETE_INPUTS:
         raise ValueError(f"{wrt} is discrete and cannot be differentiated")
@@ -2765,6 +2769,10 @@ def marginal_rates(
     Whole-dollar rounding on a line carries an identity planning slope, so
     state and total-tax slopes include the state's rate; a step phase-out
     (a floor of whole thousands or intervals) contributes zero.
+
+    A MarginalFactWarning names inputs at zero where a positive change
+    requires additional state facts. Supply those facts before relying
+    on the affected rates for a comparison.
     """
     warn_legacy_itemized([itemized_deductions])
     tax_input = TaxReturnInput(
