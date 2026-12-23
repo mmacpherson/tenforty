@@ -28,6 +28,7 @@ import Data.Ratio (denominator, (%))
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Vector qualified as V
+import EicTableSpec qualified
 import ExprProperties qualified
 import FederalTaxTable2026Spec qualified
 import Form8959Spec2026 qualified
@@ -125,6 +126,7 @@ main = do
 
 spec :: Int -> Spec
 spec n = do
+  EicTableSpec.spec
   ExprProperties.spec
   FederalTaxTable2026Spec.spec
   Form8959Spec2026.spec

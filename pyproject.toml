@@ -78,6 +78,10 @@ dev = [
 [tool.cython]
 language_level = "3"
 
+[tool.pytest.ini_options]
+addopts = "-v --tb=short"
+testpaths = ["tests"]
+
 [tool.ruff]
 # Exclude a variety of commonly ignored directories.
 exclude = [

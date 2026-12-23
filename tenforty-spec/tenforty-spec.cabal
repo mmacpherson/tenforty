@@ -317,6 +317,7 @@ executable tenforty-compile
     USScheduleD_2025
     USScheduleEIC_2024
     USScheduleEIC_2025
+    USScheduleEIC_2026
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
@@ -407,6 +408,7 @@ test-suite tenforty-spec-test
     DCFormD40_2025
     DEFormPITRES_2024
     DEFormPITRES_2025
+    EicTableSpec
     ExprProperties
     FederalTaxTable
     FederalTaxTable2026Spec
@@ -640,6 +642,7 @@ test-suite tenforty-spec-test
     USScheduleD_2025
     USScheduleEIC_2024
     USScheduleEIC_2025
+    USScheduleEIC_2026
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
