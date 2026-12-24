@@ -24,7 +24,7 @@ repos:
     args: [--fix=lf]
   - id: name-tests-test
     args: [--pytest]
-    exclude: ^tests/(fixtures/|taxcalc/(taxcalc_policy|__init__)\.py|parity/state_parity_policy\.py|shared_preparation_integration\.py)
+    exclude: ^tests/(fixtures/|taxcalc/(taxcalc_policy|__init__)\.py|parity/state_parity_policy\.py|shared_preparation_integration\.py|development_runner\.py)
   - id: trailing-whitespace
 - repo: https://github.com/astral-sh/ruff-pre-commit
   rev: v0.17.8
