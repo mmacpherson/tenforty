@@ -89,6 +89,7 @@ valid spouse-only declarations.
 | Pennsylvania state wages | Bind the presence node from whether the caller supplied the amount, even when the amount is zero. |
 | New Jersey retirement facts | Evaluate line-conditional tax requirements separately from planning requirements and their output exemptions. |
 | Mississippi Head of Family | Preserve the declared baseline and its reporting policy. Changing that policy is a separate product decision. |
+| Bound facts, such as New York dependents | Leave a public field the caller omitted to the fact's absence policy, and write a 0 or false the caller passed. A derived count, such as Arizona's under-17 children, is never the caller's own value. |
 
 A presence node may be a dedicated writable boolean fact. Check its declared
 link, owning form, type and statuses. A boolean in the same form with matching
