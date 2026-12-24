@@ -16,7 +16,7 @@ For public API design, tax changes, tests and user docs, follow the [contributor
 ## Vendored OpenTaxSolver is not ours to edit
 
 We **vendor** OpenTaxSolver, we do not fork it. Never change what OTS computes —
-not the release tarballs, not the generated `ots_amalgamation.cpp`, and not
+not the release tarballs, not the generated amalgamations, and not
 through a patch function in `ots/amalgamate.py`. This holds even when the defect
 is proven and the fix is one character.
 
@@ -63,8 +63,12 @@ orchestration) is our code and gets fixed here.
 
 Two traps worth knowing:
 
-- `ots_amalgamation.cpp` is the only `.cpp` the generator emits and the only one
-  compiled — every `.pxd` points at it. The 114 per-year `ots_YYYY_*.cpp` files
+- The generator emits two amalgamations, split by tax year at `SPLIT_YEAR` in
+  `ots/amalgamate.py`: `otslib/ots_amalgamation.cpp` (2018-2023, module
+  `tenforty.otslib`) and `otslib_from2024/ots_amalgamation_from2024.cpp`
+  (2024 on, module `tenforty.otslib_from2024`). They are the only `.cpp` files
+  it emits and the only ones compiled; each `.pxd` points at its own
+  directory's amalgamation. The 114 per-year `ots_YYYY_*.cpp` files in `otslib/`
   are stale and carry unpatched sources; don't read them as live.
 - Editing a generated file without a matching patch function means the next
   regeneration silently reverts you. Change `ots/amalgamate.py`, then regenerate.
@@ -136,7 +140,8 @@ tighten the `pyproject.toml` bound.
 - `pytest --hypothesis-profile=ci` — Run with CI profile (500 examples)
 - `make test-deep` — Deep property sweep (10,000 examples, all cores)
 - `make test-soak` — Soak (100,000 examples, all cores)
-- `python ots/amalgamate.py ots/ots-releases/*.tgz` — Regenerate OTS bindings
+- `uv run make -C ots clean generated install` — Regenerate OTS bindings (both
+  outputs), then run the pre-commit hooks
 - `make graph-build` — Build graph library (interpreter only)
 - `make spec-graphs` — Generate JSON graphs from Haskell specs
 - `make forms-sync` — Sync generated JSON graphs into `src/tenforty/forms/`
@@ -237,11 +242,13 @@ profile's example count:
 - `src/tenforty/` — Main package
   - `core.py` — evaluate_return(), evaluate_returns() API
   - `backends/graph.py` — Graph backend (Rust runtime via PyO3)
-  - `otslib/` — Cython bindings to OTS C++ code
+  - `otslib/`, `otslib_from2024/` — Cython bindings to OTS C++ code, one
+    extension module per group of tax years
+  - `_ots_extension.py` — finds the OTS modules and dispatches each call by year
 - `tenforty-spec/` — Haskell DSL defining tax form computations as graphs
 - `crates/tenforty-graph/` — Rust graph runtime (eval, autodiff, solver, WASM, Python bindings)
 - `ots/` — OTS build tooling (see `ots/README.md` for amalgamation rationale)
-  - `amalgamate.py` — Generates per-year .cpp files from OTS tarballs
+  - `amalgamate.py` — Generates each output's amalgamation and bindings from OTS tarballs
   - `ots.template.pyx` — Cython template
 - `tests/` — pytest + hypothesis tests
   - `tests/parity/` — Cross-backend (OTS vs graph) parity tests

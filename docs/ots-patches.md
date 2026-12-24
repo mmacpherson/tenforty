@@ -1,7 +1,10 @@
 # Patches to vendored OpenTaxSolver
 
 We vendor OpenTaxSolver (OTS); we do not fork it. `ots/amalgamate.py` turns
-the tracked release tarballs into `src/tenforty/otslib/ots_amalgamation.cpp`.
+the tracked release tarballs into two amalgamations, split by tax year:
+`src/tenforty/otslib/ots_amalgamation.cpp` (2018-2023) and
+`src/tenforty/otslib_from2024/ots_amalgamation_from2024.cpp` (2024 on). Patches
+apply per program and year, the same whichever amalgamation holds the year.
 The only edits it may make to OTS source are:
 
 - **portability**, which covers exactly two things and nothing else:
@@ -85,11 +88,13 @@ Cython binding. The defect is still upstream, so its witness asserts the
 reverse: the defect stays present in every tracked year, and fails once a
 release fixes it, which is the signal to remove the replacement.
 
-**Regenerating.** Run `uv run make -C ots generated install` (it runs
+**Regenerating.** Run `uv run make -C ots clean generated install` (it runs
 `amalgamate.py` over every tarball in `ots/ots-releases/`), then the
 pre-commit hooks.
-`test_committed_amalgamation_is_what_the_registry_generates` checks that the
-committed amalgamation is exactly what the registry produces.
+`test_committed_amalgamation_is_what_the_registry_generates` checks that each
+committed amalgamation is exactly what the registry produces, and
+`test_each_year_namespace_is_byte_identical_to_a_single_amalgamation` that the
+split by year changes no byte inside any year's namespace.
 
 **Re-rendering this page.** Run `uv run python ots/ots_patches.py` after
 changing the registry; the section below is generated.

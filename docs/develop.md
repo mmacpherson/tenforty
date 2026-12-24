@@ -15,8 +15,11 @@ calculating US taxes.
    OTS consists of several binary executables, one for processing US 1040,
    another for processing California state taxes (CA 540), and so on. `tenforty`
    includes some code that amalgamates the code for each of those individual
-   form binaries, for each supported tax year, into a single C++/Cython library,
-   and exposes an interface at `tenforty.otslib._evaluate_form`:
+   form binaries, for each supported tax year, into C++/Cython extension
+   modules, one per group of tax years: `tenforty.otslib` (2018-2023) and
+   `tenforty.otslib_from2024` (2024 on). Each module exposes
+   `_evaluate_form` for its own years, and `tenforty.core.otslib._evaluate_form`
+   passes each call to the module that holds its year:
 
        _evaluate_form(year: int, form: str, form_text: str) -> str
 
@@ -117,12 +120,15 @@ pytest
 | `core.py`               | Business logic for layers 2 and 3 above.                          |
 | `models.py`             | Pydantic models and natural-language mappings.                    |
 | `_ots_form_models.py`   | Programmatically-generated representations of required fields for all OTS forms. |
-| `otslib/`               | Cython module source code. See [`ots/README.txt`](ots/README.txt). |
+| `otslib/`, `otslib_from2024/` | Cython module source code, one module per group of tax years. See [`ots/README.md`](../ots/README.md). |
+| `_ots_modules.py`       | Programmatically-generated map from each OTS module to the tax years it holds. |
+| `_ots_extension.py`     | Finds the OTS modules and dispatches each call to the one holding its year. |
 
 
-The Cython interface to OTS under `otslib/` is generated programmatically from
-the OTS source code distribution tarballs. The code to do this is under the
-folder `ots/`, and is documented at [`ots/README.txt`](ots/README.txt).
+The Cython interface to OTS under `otslib/` and `otslib_from2024/` is generated
+programmatically from the OTS source code distribution tarballs. The code to do
+this is under the folder `ots/`, and is documented at
+[`ots/README.md`](../ots/README.md).
 
 ### Linting
 
@@ -273,7 +279,7 @@ There are two test modules:
 The property-based tests generate random input data for the main
 `tenforty.evaluate_return` interface, varying year, filing status, state, income
 values, etc, so it exercises a large subset of the available functions in the
-underlying `otslib` cython library.
+underlying OTS Cython modules.
 
 This implicitly tests if the functions run at all, and that output may be
 retrieved, a basic level of testing. There are also several property checks in
