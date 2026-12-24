@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
 
 import Data.Text (Text)
 import TenForty
@@ -70,8 +70,15 @@ box5Ceiling Head = 200000
 box5Ceiling OneOwner = 200000
 box5Ceiling TwoOwners = 250000
 
+seCeiling, seMinimum :: Integer
+seCeiling = 201750
+seMinimum = 400
+
+seKeys :: [Text]
+seKeys = ["us_schedule_1_L3", "se_scope_Supplied"]
+
 zeroChecks :: [(FormId, LineId)]
-zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits")]
+zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits"), ("se_scope", "LowSE"), ("se_scope", "Ceiling"), ("se_scope", "Minimum"), ("se_scope", "Mismatch")]
 
 -- The saver path replaces NoCredits with NoOtherCredits. The form can
 -- allow one eligible spouse to claim alone. This narrower policy requires

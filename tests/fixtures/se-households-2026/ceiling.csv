@@ -1,0 +1,4 @@
+id,TI_before_QBI,QBI,admit,QBI_20pct_of_QBI,QBI_20pct_of_TI,QBI_deduction,QBI_deduction_basis
+C-lo,201749.99,150000,yes,30000,40349.998,30000,stipulated
+C-at,201750,150000,yes,30000,40350,30000,stipulated
+C-hi,201750.01,150000,no,,,,

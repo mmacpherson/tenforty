@@ -297,6 +297,10 @@ def _resolve_household_policy(
     required_boxes = _require_str_list(
         household.get("required_boxes"), stage="admit", field="required_boxes"
     )
+    if not required_boxes:
+        raise DevelopmentRefusalError(
+            "Base policy requires wage boxes", stage="admit", field="required_boxes"
+        )
     inactive_boxes_zero = _require_str_list(
         household.get("inactive_boxes_zero"), stage="admit", field="inactive_boxes_zero"
     )
@@ -374,6 +378,15 @@ def _resolve_household_policy(
             field="variant",
         )
 
+    if "no_w2" in variant_spec:
+        if variant_spec["no_w2"] is not True:
+            raise DevelopmentRefusalError(
+                "no_w2 must be true when present",
+                stage="admit",
+                field=f"{variant}.no_w2",
+            )
+        inactive_boxes_zero += required_boxes
+        required_boxes = ()
     if "exclude_true" in variant_spec:
         exclude_true = _require_str_list(
             variant_spec["exclude_true"],
@@ -957,12 +970,13 @@ def _admit_and_prepare_wage_households(
                 )
             logical_assignments[logical_name] = as_float
 
-    _check_total_bounds(
-        box1_amounts, policy.box1, field="box1", whole_cents=policy.whole_cents
-    )
-    _check_total_bounds(
-        box5_amounts, policy.box5, field="box5", whole_cents=policy.whole_cents
-    )
+    if policy.required_boxes:
+        _check_total_bounds(
+            box1_amounts, policy.box1, field="box1", whole_cents=policy.whole_cents
+        )
+        _check_total_bounds(
+            box5_amounts, policy.box5, field="box5", whole_cents=policy.whole_cents
+        )
 
     # Optional variant amounts (e.g. Form 8880 saver_credit required_amounts).
     if not isinstance(request.variant_amounts, Mapping):

@@ -1,4 +1,4 @@
--- | One W-2 per owner, ordinary route only. Line 24a estimates total tax,
+-- | One W-2 per owner or Single with Schedule C profit only, ordinary route only. Line 24a estimates total tax,
 -- not a refund or balance due. These are supplied facts, not eligibility tests.
 -- Form 1040 (2026), pp. 1–2, lines 1a, 1z, 9 and 12e
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
@@ -17,7 +17,8 @@ import USForm8812_2026 (wageCredits)
 import USForm8880_2026 (wageForm8880)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
-import WagePolicy2026 (Household (..), box1Floor)
+import USScheduleSE_2026 (usScheduleSE_2026)
+import WagePolicy2026 (Household (..), box1Floor, seCeiling, seMinimum)
 
 -- Replace an input only in the local copy of the form. All actual
 -- calculations still come from the same modules as the isolated tests.
@@ -33,8 +34,8 @@ connectInputs frm links = do
 wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
-    ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare")]),
-    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
+    ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare"), ("SE6", lineRef "us_schedule_se" "L6")]),
+    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L13b", lineRef "se_scope" "Supplied"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
     ("us_schedule_2_2026.json", schedule),
     ("us_form_2441_2026.json", wageCare >>= wire [("L4", lineRef "wages" "EarnedA"), ("Spouse", lineRef "wages" "EarnedB"), ("L7", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
@@ -42,7 +43,9 @@ wageForms =
     ("us_form_8880_2026.json", wageForm8880 >>= wire [("S2", lineRef "us_schedule_3" "L2"), ("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_schedule_3_2026.json", credits),
     ("us_form_8889_2026.json", wageHSA),
-    ("us_schedule_1_2026.json", adjustments)
+    ("us_schedule_1_2026.json", adjustments),
+    ("us_schedule_se_2026.json", usScheduleSE_2026 >>= wire [("L2", lineRef "us_schedule_1" "L3")]),
+    ("se_scope_2026.json", seScope)
   ]
   where
     wire links frm = case connectInputs frm links of
@@ -52,6 +55,7 @@ wageForms =
     -- move AGI across a Tax Table boundary. Recover the integer cents
     -- before subtracting. Single wages can have finer precision, so
     -- preserve raw subtraction when the wage fails a cent round trip.
+    -- Schedule SE line 13 can have sub-cent precision. Keep it intact.
     adjustedIncome wages deduction =
       let toCents amount = roundE (amount .*. rate 100)
           fromCents amount = dollars 1 .*. (amount ./. dollars 100)
@@ -59,7 +63,7 @@ wageForms =
           exact = fromCents (toCents wages .-. toCents deduction)
           delta = wages .-. fromCents (toCents wages)
           single = ifPos delta raw (ifPos (dollars 0 .-. delta) raw exact)
-       in ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
+       in ifPos (importForm (lineRef "us_schedule_1" "L15")) raw $ ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
     core =
       ordinary1040With adjustedIncome $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
@@ -69,29 +73,37 @@ wageForms =
       l4 <- interior "L4" "saver_credit" (importForm (lineRef "us_form_8880" "L12") .+. dollars 0)
       _ <- keyOutput "L8" "credits" "Nonrefundable credits" (l2 .+. l4)
       outputs ["L2", "L8"]
-    -- https://www.irs.gov/pub/irs-pdf/f1040s1.pdf lines 13 and 26.
+    -- https://www.irs.gov/pub/irs-pdf/f1040s1.pdf lines 3, 10, 13, 15 and 26.
     -- Require both wages and AGI outside the no-child EIC range until
     -- the final instructions establish how to combine the two.
     adjustments = form "us_schedule_1" 2026 $ do
+      profit <- keyInput "L3" "business" "Schedule C line 31 net profit"
+      _ <- keyOutput "L10" "other_income" "Additional income" (profit .+. dollars 0)
       l13 <- interior "L13" "hsa" (importForm (lineRef "us_form_8889" "Deduction") .+. dollars 0)
-      _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. dollars 0)
+      l15 <- interior "L15" "half_se" (importForm (lineRef "us_schedule_se" "L13"))
+      _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. l15)
       let threshold h = dollars (fromIntegral (box1Floor h))
           single = threshold OneOwner
           cutoff = byStatusE (byStatus single (threshold TwoOwners) single single single)
       _ <- keyOutput "LowAGI" "eic" "AGI below verified EIC floor" (cutoff `subtractNotBelowZero` importForm (lineRef "us_1040" "L11a"))
-      outputs ["L26", "LowAGI"]
+      outputs ["L3", "L10", "L15", "L26", "LowAGI"]
     schedule = form "us_schedule_2" 2026 $ do
-      -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 2, 3, 17b, 21.
+      -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 2–4, 11, 15, 17b, 17d, 20–21.
       -- Line 1z and other Part II taxes are excluded. Withholding on one
       -- spouse's W-2 goes to 1040 line 25c, outside this endpoint.
       l2 <- interior "L2" "amt" (importForm (lineRef "us_form_6251" "A11"))
       _ <- keyOutput "L3" "additional_tax" "Additional income tax" (l2 .+. dollars 0)
+      l4 <- interior "L4" "se_tax" (importForm (lineRef "us_schedule_se" "L12"))
+      l11 <- interior "L11" "medicare_se" (importForm (lineRef "us_form_8959" "L18"))
+      l15 <- interior "L15" "subtotal" (l4 .+. l11)
       l17b <- interior "L17b" "medicare" (importForm (lineRef "us_form_8959" "L12"))
-      _ <- keyOutput "L21" "other_taxes" "Other taxes" (l17b .+. dollars 0)
+      l17d <- interior "L17d" "medicare_total" (l17b .+. dollars 0)
+      l20 <- interior "L20" "subtotal_two" (l17d .+. dollars 0)
+      _ <- keyOutput "L21" "other_taxes" "Other taxes" (l15 .+. l20)
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L13b", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_schedule_se_L8a"] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -143,7 +155,36 @@ wageLines = form "wages" 2026 $ do
   _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (b .+. dollars 0)
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
-  _ <- keyOutput "L9" "income" "Total income" total
+  l8 <- interior "L8" "other_income" (importForm (lineRef "us_schedule_1" "L10"))
+  _ <- keyOutput "L9" "income" "Total income" (total .+. l8)
   _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
   outputs ["EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare"]
+
+-- | Development admission only. Form 1040 line 13b is supplied, never
+-- inferred. See tests/fixtures/se-households-2026/evidence.md for the
+-- provisional stipulation and the limits on this single-business case.
+seScope :: Either FormError Form
+seScope = form "se_scope" 2026 $ do
+  supplied <- keyInput "Supplied" "provisional_qbi" "Provisional Form 1040 line 13b"
+  let profit = importForm (lineRef "us_schedule_1" "L3")
+      halfTax = importForm (lineRef "us_schedule_1" "L15")
+      earnings = importForm (lineRef "us_schedule_se" "L6")
+      standard = importForm (lineRef "us_1040" "L12e")
+      active x = ifPos profit x (dollars 0)
+  before <- interior "Before" "pre_qbi" (importForm (lineRef "us_1040" "L11a") .-. standard)
+  -- Rev. Proc. 2025-32 §§4.06, 4.26, 2.12. The SE earnings floor
+  -- supplements the AGI guard. It is a scope restriction, not an EIC test.
+  _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (active (dollars (fromIntegral (box1Floor OneOwner)) `subtractNotBelowZero` earnings))
+  _ <- keyOutput "Ceiling" "threshold" "Above Single threshold" (active (before `subtractNotBelowZero` dollars (fromIntegral seCeiling)))
+  -- Profit in cents times .9235, then three-place rates and division
+  -- by two give at most ten decimals. Recover those integer units
+  -- before taking 20% so the guard compares exact decimal inputs.
+  let units x = roundE (x .*. rate 1e10)
+      basis = units profit .-. units halfTax
+      cap = basis .-. units standard
+      stipulated = dollars 1 .*. (smallerOf basis cap ./. dollars 5e10)
+      difference = (supplied `subtractNotBelowZero` stipulated) .+. (stipulated `subtractNotBelowZero` supplied)
+  _ <- keyOutput "Minimum" "minimum" "Minimum deduction could apply" (active (dollars (fromIntegral seMinimum) `subtractNotBelowZero` stipulated))
+  _ <- keyOutput "Mismatch" "mismatch" "Supplied line 13b disagrees" (ifPos profit difference supplied)
+  outputs ["Supplied", "LowSE", "Ceiling", "Minimum", "Mismatch"]

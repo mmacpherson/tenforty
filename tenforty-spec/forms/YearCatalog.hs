@@ -83,7 +83,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (boxInputs ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -132,6 +132,7 @@ describeHousehold :: Household -> Value
 describeHousehold h =
   object $
     (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
+      ++ ["self_employment" .= describeSE | h == OneOwner]
       ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
@@ -139,6 +140,7 @@ describeHousehold h =
            "exclude_true" .= map show (if h == Head then dependentExclusions else requiredExclusions),
            "spouse_confirm_true" .= map show (spouseFacts h),
            "required_boxes" .= requiredBoxes h,
+           "inactive_se_zero" .= seKeys,
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
            "inactive_dependents_zero" .= dependentKeys,
@@ -248,3 +250,20 @@ describeDependents h path =
       | key == "us_form_8812_L13" = []
       | key == "us_form_8812_L4" = []
       | otherwise = ["require_zero" .= True]
+
+describeSE :: Value
+describeSE =
+  object
+    [ "confirm_true"
+        .= ( map show [Under65, NotBlind, NotClaimable, NoDependents, StandardDeduction, NoCredits, NoForm1062]
+               ++ ["NoW2", "ScheduleCLine31Only", "OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
+           ),
+      "no_w2" .= True,
+      "inactive_se_zero" .= ([] :: [T.Text]),
+      "required_amounts"
+        .= object
+          [ "us_schedule_1_L3" .= object ["owner" .= ("primary" :: T.Text), "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True],
+            "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "whole_cents" .= False]
+          ],
+      "scope" .= object ["min_se_earnings_and_agi" .= box1Floor OneOwner, "max_pre_qbi_taxable" .= seCeiling, "minimum_deduction_excluded" .= seMinimum, "source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf sections 4.06, 4.26, 2.12" :: T.Text)]
+    ]
