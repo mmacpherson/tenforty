@@ -1,0 +1,706 @@
+"""Tests for the test-only development-year Python runner (tenforty-zymk.6).
+
+Rebuilds raw household requests from the independent expected-value CSV files
+(never from replay JSON), verifies admission/preparation/evaluation guards and
+artifact authentication, and confirms public entry points still refuse 2026.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import json
+import math
+from copy import deepcopy
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+import tenforty
+from tests.development_runner import (
+    DEVELOPMENT_DIR,
+    DevelopmentRefusalError,
+    DevelopmentReturnRequest,
+    LoadedDevelopmentYear,
+    admit_and_prepare,
+    evaluate_development_return,
+    load_development_year,
+)
+
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
+
+
+def _household_policy(
+    loaded: LoadedDevelopmentYear, filing_status: str
+) -> dict[str, Any]:
+    (policy,) = [
+        h for h in loaded.coverage["households"] if h["filing_status"] == filing_status
+    ]
+    return policy
+
+
+def _base_request(
+    loaded: LoadedDevelopmentYear,
+    filing_status: str,
+    w2_boxes: dict[str, dict[int, Any]],
+    *,
+    route: str | None = None,
+    confirmations: dict[str, Any] | None = None,
+    exclusions: dict[str, Any] | None = None,
+    spouse_confirmations: dict[str, Any] | None = None,
+    variant: str | None = None,
+    variant_amounts: dict[str, dict[str, Any]] | None = None,
+) -> DevelopmentReturnRequest:
+    policy = _household_policy(loaded, filing_status)
+    return DevelopmentReturnRequest(
+        filing_status=filing_status,
+        route=policy["required_route"] if route is None else route,
+        confirmations=(
+            {name: True for name in policy["confirm_true"]}
+            if confirmations is None
+            else confirmations
+        ),
+        exclusions=(
+            {name: True for name in policy["exclude_true"]}
+            if exclusions is None
+            else exclusions
+        ),
+        spouse_confirmations=(
+            {name: True for name in policy["spouse_confirm_true"]}
+            if spouse_confirmations is None
+            else spouse_confirmations
+        ),
+        w2_boxes=w2_boxes,
+        variant=variant,
+        variant_amounts={} if variant_amounts is None else variant_amounts,
+    )
+
+
+def _read_csv(relative: str) -> list[dict[str, str]]:
+    with (FIXTURES_DIR / relative).open(encoding="utf-8") as stream:
+        return list(csv.DictReader(stream))
+
+
+@pytest.mark.requires_graph
+def test_development_2026_independent_fixtures_and_controls():
+    """Rebuild all 79 raw requests from independent CSVs + controls (54 admitted, 25 refused)."""
+    loaded = load_development_year(2026)
+
+    wages_rows = _read_csv("wages-2026/cases.csv")
+    amt_rows = _read_csv("form6251-2026/cases.csv")
+    joint_rows = _read_csv("joint-wages-2026/cases.csv")
+    assert len(wages_rows) == 21
+    assert len(amt_rows) == 23
+    assert len(joint_rows) == 27
+
+    single_policy = _household_policy(loaded, "Single")
+    joint_policy = _household_policy(loaded, "Married/Joint")
+    single_box1_min = Decimal(str(single_policy["box1"]["total_min_inclusive"]))
+    single_box1_max = Decimal(str(single_policy["box1"]["total_max_inclusive"]))
+    single_box5_max = Decimal(str(single_policy["box5"]["total_max_inclusive"]))
+    joint_box1_min = Decimal(str(joint_policy["box1"]["total_min_inclusive"]))
+    joint_box1_max = Decimal(str(joint_policy["box1"]["total_max_inclusive"]))
+    joint_box5_max = Decimal(str(joint_policy["box5"]["total_max_inclusive"]))
+
+    admitted = 0
+    refused = 0
+
+    # 1. Single wages-2026/cases.csv (21 cases) + form6251-2026/cases.csv (23 cases)
+    for source_name, rows in (("wages-2026", wages_rows), ("form6251-2026", amt_rows)):
+        for row in rows:
+            wages = Decimal(row["wages"])
+            medicare = min(wages, single_box5_max)
+            req = _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: wages, 5: medicare}},
+            )
+            in_range = single_box1_min <= wages <= single_box1_max
+            if in_range:
+                result = evaluate_development_return(loaded, req)
+                assert result == pytest.approx(float(row["L24a"]), abs=1e-8, rel=0), (
+                    source_name,
+                    row["id"],
+                )
+                admitted += 1
+            else:
+                with pytest.raises(DevelopmentRefusalError) as exc_info:
+                    evaluate_development_return(loaded, req)
+                assert exc_info.value.stage == "admit", (source_name, row["id"])
+                assert exc_info.value.field == "box1", (source_name, row["id"])
+                refused += 1
+
+    # 2. Explicit Single controls (8 cases built around W12 = $50,000)
+    w12 = next(row for row in wages_rows if row["id"] == "W12")
+    w12_wages = Decimal(w12["wages"])
+    w12_l24a = float(w12["L24a"])
+
+    controls: list[tuple[str, DevelopmentReturnRequest, float | None, str | None]] = [
+        (
+            "missing-box5",
+            _base_request(loaded, "Single", {"primary": {1: w12_wages}}),
+            None,
+            "w2_boxes.primary.5",
+        ),
+        (
+            "missing-amt",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: w12_wages}},
+                exclusions={
+                    name: True
+                    for name in single_policy["exclude_true"]
+                    if name != "NoOtherAMTItems"
+                },
+            ),
+            None,
+            "exclusions.NoOtherAMTItems",
+        ),
+        (
+            "missing-method",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: w12_wages}},
+                route="ScheduleD",
+            ),
+            None,
+            "route",
+        ),
+        (
+            "missing-household",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: w12_wages}},
+                confirmations={
+                    name: True
+                    for name in single_policy["confirm_true"]
+                    if name != "Under65"
+                },
+            ),
+            None,
+            "confirmations.Under65",
+        ),
+        (
+            "high-box5",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: Decimal("200000.01")}},
+            ),
+            None,
+            "box5",
+        ),
+        (
+            "negative-box5",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: Decimal("-0.01")}},
+            ),
+            None,
+            "w2_boxes.primary.5",
+        ),
+        (
+            "box5-limit",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: Decimal("200000")}},
+            ),
+            w12_l24a,
+            None,
+        ),
+        (
+            "box5-zero",
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: w12_wages, 5: Decimal("0")}},
+            ),
+            w12_l24a,
+            None,
+        ),
+    ]
+    assert len(controls) == 8
+
+    for control_id, req, expected_tax, expected_field in controls:
+        if expected_tax is not None:
+            result = evaluate_development_return(loaded, req)
+            assert result == pytest.approx(expected_tax, abs=1e-8, rel=0), control_id
+            admitted += 1
+        else:
+            with pytest.raises(DevelopmentRefusalError) as exc_info:
+                evaluate_development_return(loaded, req)
+            assert exc_info.value.stage == "admit", control_id
+            assert exc_info.value.field == expected_field, control_id
+            refused += 1
+
+    # 3. Joint wages (joint-wages-2026/cases.csv, 27 cases)
+    for row in joint_rows:
+        box1a = Decimal(row["box1a"])
+        box1b = Decimal(row["box1b"])
+        box5a = Decimal(row["box5a"])
+        box5b = Decimal(row["box5b"])
+        req = _base_request(
+            loaded,
+            "Married/Joint",
+            {
+                "primary": {1: box1a, 5: box5a},
+                "spouse": {1: box1b, 5: box5b},
+            },
+        )
+        box1_ok = joint_box1_min <= (box1a + box1b) <= joint_box1_max
+        box5_ok = Decimal(0) <= (box5a + box5b) <= joint_box5_max
+        if box1_ok and box5_ok:
+            result = evaluate_development_return(loaded, req)
+            assert result == pytest.approx(float(row["L24a"]), abs=1e-8, rel=0), row[
+                "id"
+            ]
+            admitted += 1
+        else:
+            with pytest.raises(DevelopmentRefusalError) as exc_info:
+                evaluate_development_return(loaded, req)
+            assert exc_info.value.stage == "admit", row["id"]
+            assert exc_info.value.field == ("box1" if not box1_ok else "box5"), row[
+                "id"
+            ]
+            refused += 1
+
+    assert admitted == 54
+    assert refused == 25
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("filing_status", ["Single", "Married/Joint"])
+def test_every_omitted_false_or_non_bool_fact_refuses(filing_status):
+    """Every declared confirmation, exclusion, and spouse confirmation must be literal True."""
+    loaded = load_development_year(2026)
+    policy = _household_policy(loaded, filing_status)
+    w2_boxes = (
+        {"primary": {1: 50_000, 5: 50_000}}
+        if filing_status == "Single"
+        else {
+            "primary": {1: 30_000, 5: 30_000},
+            "spouse": {1: 20_000, 5: 20_000},
+        }
+    )
+
+    for bucket, names in (
+        ("confirmations", policy["confirm_true"]),
+        ("exclusions", policy["exclude_true"]),
+        ("spouse_confirmations", policy["spouse_confirm_true"]),
+    ):
+        for name in names:
+            # Omitted
+            omitted = {k: True for k in names if k != name}
+            req_omitted = _base_request(
+                loaded, filing_status, w2_boxes, **{bucket: omitted}
+            )
+            with pytest.raises(DevelopmentRefusalError) as exc_info:
+                evaluate_development_return(loaded, req_omitted)
+            assert exc_info.value.stage == "admit"
+            assert exc_info.value.field == f"{bucket}.{name}"
+
+            # Explicit False and non-boolean truthy value (1)
+            for bad_value in (False, 1, "true", None):
+                mutated = {k: True for k in names}
+                mutated[name] = bad_value
+                req_bad = _base_request(
+                    loaded, filing_status, w2_boxes, **{bucket: mutated}
+                )
+                with pytest.raises(DevelopmentRefusalError) as exc_info:
+                    evaluate_development_return(loaded, req_bad)
+                assert exc_info.value.stage == "admit"
+                assert exc_info.value.field == f"{bucket}.{name}"
+
+
+@pytest.mark.requires_graph
+def test_admission_rejects_extra_contradictory_nonfinite_boolean_and_precision_inputs():
+    """Admission enforces strict keys, types, finiteness, sign, and whole_cents rules."""
+    loaded = load_development_year(2026)
+    single_boxes = {"primary": {1: 50_000, 5: 50_000}}
+    joint_boxes = {
+        "primary": {1: 30_000, 5: 30_000},
+        "spouse": {1: 20_000, 5: 20_000},
+    }
+
+    # Unknown filing status
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            loaded,
+            DevelopmentReturnRequest(
+                filing_status="Head_of_House",
+                route="Ordinary",
+                confirmations={},
+                exclusions={},
+                w2_boxes=single_boxes,
+            ),
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "filing_status"
+
+    # Extra confirmation / exclusion / spouse confirmation on Single
+    single_policy = _household_policy(loaded, "Single")
+    for kwargs, expected_field in [
+        (
+            {
+                "confirmations": {
+                    **{k: True for k in single_policy["confirm_true"]},
+                    "ExtraFlag": True,
+                }
+            },
+            "confirmations.ExtraFlag",
+        ),
+        (
+            {
+                "exclusions": {
+                    **{k: True for k in single_policy["exclude_true"]},
+                    "ExtraExcl": True,
+                }
+            },
+            "exclusions.ExtraExcl",
+        ),
+        (
+            {"spouse_confirmations": {"Under65": True}},
+            "spouse_confirmations.Under65",
+        ),
+    ]:
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            evaluate_development_return(
+                loaded, _base_request(loaded, "Single", single_boxes, **kwargs)
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == expected_field
+
+    # Contradictory / extra W-2 owner on Single (spouse supplied when inactive)
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            loaded,
+            _base_request(
+                loaded,
+                "Single",
+                {"primary": {1: 50_000, 5: 50_000}, "spouse": {1: 0, 5: 0}},
+            ),
+        )
+    assert exc_info.value.field == "w2_boxes.spouse"
+
+    # Extra W-2 box number
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            loaded,
+            _base_request(loaded, "Single", {"primary": {1: 50_000, 5: 50_000, 2: 0}}),
+        )
+    assert exc_info.value.field == "w2_boxes.primary.2"
+
+    # Boolean-as-number and non-finite amounts
+    for bad_val in (True, False, math.nan, math.inf, -math.inf, "50000", None):
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            evaluate_development_return(
+                loaded,
+                _base_request(loaded, "Single", {"primary": {1: bad_val, 5: 50_000}}),
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == "w2_boxes.primary.1"
+
+    # Per-owner positive box 1 check on Joint (spouse box 1 == 0 refused even if total in range)
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            loaded,
+            _base_request(
+                loaded,
+                "Married/Joint",
+                {"primary": {1: 50_000, 5: 50_000}, "spouse": {1: 0, 5: 0}},
+            ),
+        )
+    assert exc_info.value.field == "w2_boxes.spouse.1"
+
+    # Whole-cents enforced on Married/Joint (whole_cents=True)
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            loaded,
+            _base_request(
+                loaded,
+                "Married/Joint",
+                {
+                    "primary": {1: Decimal("30000.005"), 5: 30_000},
+                    "spouse": {1: 20_000, 5: 20_000},
+                },
+            ),
+        )
+    assert exc_info.value.field == "w2_boxes.primary.1"
+
+    # Single has whole_cents=False, so sub-cent finite amount within bounds is admitted
+    prepared_single = admit_and_prepare(
+        loaded,
+        _base_request(loaded, "Single", {"primary": {1: 50_000.005, 5: 50_000.005}}),
+    )
+    assert prepared_single.node_inputs["wages_First"] == 50_000.005
+
+    # Variant amounts without explicit variant are refused (never auto-selected)
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            loaded,
+            _base_request(
+                loaded,
+                "Married/Joint",
+                joint_boxes,
+                variant_amounts={"primary": {"contributions": 1000}},
+            ),
+        )
+    assert exc_info.value.field == "variant_amounts"
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("fault", "expected_field"),
+    [
+        ("wrong_stage", "stage"),
+        ("missing_stage", "stage"),
+        ("wrong_manifest_year", "year"),
+        ("wrong_meta_year", "meta.year"),
+        ("wrong_manifest_schema", "schema_version"),
+        ("wrong_meta_schema", "schema_version"),
+        ("bad_digest", "graph_sha256"),
+        ("tampered_graph_bytes", "graph_sha256"),
+        ("missing_graph", "graph"),
+        ("missing_manifest", "manifest"),
+    ],
+)
+def test_loader_refuses_corrupted_development_artifacts(
+    tmp_path, fault, expected_field
+):
+    """Any stage, year, schema_version, or digest mismatch refuses before graph use."""
+    src_graph = DEVELOPMENT_DIR / "us_tax_graph_2026.json"
+    src_manifest = DEVELOPMENT_DIR / "us_tax_graph_2026.manifest.json"
+    dst_graph = tmp_path / src_graph.name
+    dst_manifest = tmp_path / src_manifest.name
+
+    graph_bytes = src_graph.read_bytes()
+    manifest = json.loads(src_manifest.read_bytes())
+
+    if fault == "wrong_stage":
+        manifest["stage"] = "released"
+    elif fault == "missing_stage":
+        manifest.pop("stage", None)
+    elif fault == "wrong_manifest_year":
+        manifest["year"] = 2025
+    elif fault == "wrong_meta_year":
+        graph_obj = json.loads(graph_bytes)
+        graph_obj["meta"]["year"] = 2025
+        graph_bytes = json.dumps(graph_obj).encode("utf-8")
+        manifest["graph_sha256"] = hashlib.sha256(graph_bytes).hexdigest()
+    elif fault == "wrong_manifest_schema":
+        manifest["schema_version"] = 2
+    elif fault == "wrong_meta_schema":
+        graph_obj = json.loads(graph_bytes)
+        graph_obj["meta"]["schema_version"] = 2
+        graph_bytes = json.dumps(graph_obj).encode("utf-8")
+        manifest["graph_sha256"] = hashlib.sha256(graph_bytes).hexdigest()
+    elif fault == "bad_digest":
+        manifest["graph_sha256"] = "0" * 64
+    elif fault == "tampered_graph_bytes":
+        graph_bytes = graph_bytes + b" "
+
+    if fault != "missing_graph":
+        dst_graph.write_bytes(graph_bytes)
+    if fault != "missing_manifest":
+        dst_manifest.write_bytes(json.dumps(manifest).encode("utf-8"))
+
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        load_development_year(2026, development_dir=tmp_path)
+    assert exc_info.value.stage == "load"
+    assert exc_info.value.field == expected_field
+
+
+@pytest.mark.requires_graph
+def test_evaluator_refuses_nonzero_require_zero_guard():
+    """S01 stipulates line 16 so AMT (us_form_6251_A11) > 0; runner must refuse."""
+    from tenforty.graphlib import Graph
+
+    loaded = load_development_year(2026)
+    (control,) = _read_csv("form6251-2026/synthetic.csv")
+    assert control["id"] == "S01"
+
+    raw = json.loads((DEVELOPMENT_DIR / "us_tax_graph_2026.json").read_bytes())
+    (regular,) = [
+        n for n in raw["nodes"].values() if n.get("name") == "us_1040_L16_ordinary_tax"
+    ]
+    regular["op"] = {"type": "literal", "value": {"n": control["L16"], "d": "1"}}
+    mutated = LoadedDevelopmentYear(
+        year=loaded.year,
+        graph=Graph.from_json(json.dumps(raw)),
+        manifest=loaded.manifest,
+        coverage=loaded.coverage,
+        graph_sha256=loaded.graph_sha256,
+    )
+    wages = Decimal(control["wages"])
+    req = _base_request(mutated, "Single", {"primary": {1: wages, 5: wages}})
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(mutated, req)
+    assert exc_info.value.stage == "evaluate"
+    assert exc_info.value.field == "us_form_6251_A11"
+
+
+@pytest.mark.requires_graph
+def test_selectable_household_variant_support_without_auto_selection():
+    """A household entry may carry optional selectable variants (e.g. Form 8880 saver_credit)."""
+    loaded = load_development_year(2026)
+    coverage = deepcopy(loaded.coverage)
+
+    # Simulate a household carrying an optional `saver_credit` variant that
+    # repurposes one excluded input (`us_1040_L20`) when explicitly selected,
+    # while zeroing it via `inactive_saver_zero` on the ordinary path.
+    coverage["excluded_inputs_zero"].remove("us_1040_L20")
+    single = next(h for h in coverage["households"] if h["filing_status"] == "Single")
+    single["inactive_saver_zero"] = ["us_1040_L20"]
+    single["saver_credit"] = {
+        "confirm_true": [
+            *[c for c in single["confirm_true"] if c != "NoCredits"],
+            "SaverCreditOnly",
+        ],
+        "spouse_confirm_true": [],
+        "required_amounts": {
+            "us_1040_L20": {"owner": "primary", "field": "retirement_contributions"}
+        },
+    }
+    synthetic = LoadedDevelopmentYear(
+        year=loaded.year,
+        graph=loaded.graph,
+        manifest=loaded.manifest,
+        coverage=coverage,
+        graph_sha256=loaded.graph_sha256,
+    )
+
+    # 1. Ordinary path (variant=None) zeroes inactive_saver_zero.
+    ordinary_req = _base_request(
+        synthetic, "Single", {"primary": {1: 50_000, 5: 50_000}}
+    )
+    prepared_ordinary = admit_and_prepare(synthetic, ordinary_req)
+    assert prepared_ordinary.node_inputs["us_1040_L20_other_credits"] == 0.0
+
+    # 2. Supplying variant_amounts without variant="saver_credit" refuses (never auto-selected).
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            synthetic,
+            _base_request(
+                synthetic,
+                "Single",
+                {"primary": {1: 50_000, 5: 50_000}},
+                variant_amounts={"primary": {"retirement_contributions": 0}},
+            ),
+        )
+    assert exc_info.value.field == "variant_amounts"
+
+    # 3. Explicitly selecting variant="saver_credit" uses variant confirm_true & required_amounts.
+    saver_confirms = {name: True for name in single["saver_credit"]["confirm_true"]}
+    saver_req = _base_request(
+        synthetic,
+        "Single",
+        {"primary": {1: 50_000, 5: 50_000}},
+        confirmations=saver_confirms,
+        variant="saver_credit",
+        variant_amounts={"primary": {"retirement_contributions": Decimal("0")}},
+    )
+    prepared_saver = admit_and_prepare(synthetic, saver_req)
+    assert prepared_saver.node_inputs["us_1040_L20_other_credits"] == 0.0
+
+    # 4. Variant rejects missing, negative, and sub-cent amounts.
+    for bad_amounts in (
+        {},
+        {"primary": {"retirement_contributions": -1}},
+        {"primary": {"retirement_contributions": Decimal("100.005")}},
+    ):
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            admit_and_prepare(
+                synthetic,
+                _base_request(
+                    synthetic,
+                    "Single",
+                    {"primary": {1: 50_000, 5: 50_000}},
+                    confirmations=saver_confirms,
+                    variant="saver_credit",
+                    variant_amounts=bad_amounts,
+                ),
+            )
+        assert exc_info.value.stage == "admit"
+
+
+@pytest.mark.requires_graph
+def test_preparation_and_dispatch_refuse_malformed_coverage():
+    """Unsupported kind, incomplete input_nodes, and missing require_zero node refuse."""
+    loaded = load_development_year(2026)
+    req = _base_request(loaded, "Single", {"primary": {1: 50_000, 5: 50_000}})
+
+    bad_kind = deepcopy(loaded.coverage)
+    bad_kind["kind"] = "unknown_kind"
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            LoadedDevelopmentYear(
+                year=loaded.year,
+                graph=loaded.graph,
+                manifest=loaded.manifest,
+                coverage=bad_kind,
+                graph_sha256=loaded.graph_sha256,
+            ),
+            req,
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "coverage.kind"
+
+    incomplete_inputs = deepcopy(loaded.coverage)
+    incomplete_inputs["excluded_inputs_zero"].pop()
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            LoadedDevelopmentYear(
+                year=loaded.year,
+                graph=loaded.graph,
+                manifest=loaded.manifest,
+                coverage=incomplete_inputs,
+                graph_sha256=loaded.graph_sha256,
+            ),
+            req,
+        )
+    assert exc_info.value.stage == "prepare"
+    assert exc_info.value.field == "graph.inputs"
+
+    missing_guard = deepcopy(loaded.coverage)
+    missing_guard["require_zero"] = ["nonexistent_guard_node"]
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        evaluate_development_return(
+            LoadedDevelopmentYear(
+                year=loaded.year,
+                graph=loaded.graph,
+                manifest=loaded.manifest,
+                coverage=missing_guard,
+                graph_sha256=loaded.graph_sha256,
+            ),
+            req,
+        )
+    assert exc_info.value.stage == "evaluate"
+    assert exc_info.value.field == "nonexistent_guard_node"
+
+
+@pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
+def test_public_entry_points_still_refuse_2026(backend):
+    """Scalar and batch public entry points must still refuse 2026 on all backends."""
+    with pytest.raises(ValidationError):
+        tenforty.evaluate_return(
+            year=2026,
+            w2_income=50_000,
+            filing_status="Single",
+            backend=backend,
+        )
+
+    with pytest.raises(tenforty.UnsupportedReturnError):
+        tenforty.evaluate_returns(
+            year=2026,
+            w2_income=[50_000],
+            filing_status="Single",
+            backend=backend,
+        )
