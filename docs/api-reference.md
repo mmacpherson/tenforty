@@ -12,6 +12,10 @@ is misspelled, you'll get an informative error message along with a list of the
 valid options. [Error Handling](error-handling.md) describes the
 `on_error` policies and exception types.
 
+An item with no input below is left out of the result, not refused.
+[What tenforty computes and what it leaves out](coverage.md) lists those
+items and their effect on the estimate.
+
 ## Preparation guides
 
 Before you enter figures, ask what you need for that year. The installed

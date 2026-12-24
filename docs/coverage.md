@@ -1,0 +1,202 @@
+# What tenforty computes and what it leaves out
+
+tenforty estimates income tax for individuals filing Form 1040 as full-year
+US residents. It is a calculator: you give it amounts you have already
+totalled, such as wages, net business profit or net capital gains, and it
+works out the return from there. It is not a return preparer: it does not
+read source documents or ask about your situation. It accepts a federal
+return that has an item tenforty has no input for, leaves that item out of
+the result and records nothing in `result.assumptions`. The federal result
+is total tax (`federal_total_tax`, Form 1040 line 24) plus the other fields
+in the [API reference](api-reference.md#outputs). It is not your refund or
+balance due.
+
+**Before relying on a result, check the [list of items it does not
+compute](#what-it-does-not-compute).** If one of them applies to you, the
+estimate is off by roughly that item's effect, in the direction shown.
+
+## What it computes
+
+For 2024 and 2025, tenforty's own engine computes these federal forms from
+the [inputs](api-reference.md#arguments):
+
+- **Form 1040** through line 24 (total tax), with the standard deduction for
+  your filing status and the additional amount for age 65 or older.
+- **Schedule 1**: the business, rental and other income you supply, and the
+  deductible half of self-employment tax.
+- **Schedule 1-A** (2025): tips, overtime, car loan interest and the senior
+  deduction.
+- **Schedule A**: the state and local tax cap. Your other itemized deductions
+  are a total you supply.
+- **Schedule D**: netting of your short- and long-term totals, the $3,000
+  ($1,500 married filing separately) loss limit, and the qualified dividends
+  and capital gain tax worksheet.
+- **Schedule SE**: self-employment tax for one person.
+- **Form 8995 or 8995-A**: the qualified business income deduction for one
+  business, or one aggregation of businesses.
+- **Schedule 8812**: the child tax credit and the credit for other
+  dependents, as far as they reduce tax (the nonrefundable part).
+- **Form 6251**: the alternative minimum tax.
+- **Forms 8959 and 8960**: Additional Medicare Tax and the net investment
+  income tax.
+- **Earned income credit**: reported separately as
+  `federal_earned_income_credit` when you supply the eligibility facts. It is
+  a payment, so it is not subtracted from total tax.
+
+Returns for 2018–2023 are computed by [Open Tax Solver](backends.md) (OTS),
+which covers less; see [Earlier years](#earlier-years-20182023). States are
+listed in the [README](../README.md#what-is-covered) and
+[Backends](backends.md).
+
+## What you total yourself
+
+These inputs are totals. tenforty uses each as given and does not check how
+you arrived at it.
+
+- **Business income** (`self_employment_income`): Schedule C net profit or
+  loss, after expenses and depreciation. It is the only income treated as
+  qualified business income.
+- **Rental income** (`rental_income`): net rental and royalty income or loss
+  as it goes on Schedule 1 line 5, after passive loss limits and
+  depreciation. It counts as net investment
+  income. It is never treated as qualified business income, so a rental that
+  qualifies under section 199A gets no deduction for it.
+- **Capital gains** (`short_term_capital_gains`, `long_term_capital_gains`):
+  net totals by holding period. There is no separate input for a capital
+  loss carryover; net it into the matching total. Federally that gives the
+  same Schedule D result. New Jersey and Pennsylvania allow no carryover and
+  take the federal totals as given, so a netted carryover understates their
+  tax; their pages report this.
+- **Other income** (`schedule_1_income`): Schedule 1 line 8z. In the
+  2024–2025 federal return it adds to adjusted gross income and nothing
+  else: it is not earned income, investment income or business income.
+- **Itemized deductions** (`federal_itemized`): deductions other than taxes,
+  after their federal limits, such as the medical expense floor and the
+  charitable contribution limits. See
+  [Itemized deductions](itemized-deductions.md).
+
+## What it does not compute
+
+tenforty has no input for these items. A return that has one is computed
+without it.
+
+### Retirement income and unemployment compensation
+
+Social Security benefits, IRA distributions, pensions and annuities, the
+10% additional tax on early distributions, and unemployment compensation.
+
+- **Effect:** adjusted gross income and tax are understated when any of the
+  income is taxable. The 2025 senior deduction is phased out on adjusted
+  gross income, so it can be overstated too. The 10% additional tax is never
+  added.
+- **Workaround, federal only, 2024 and 2025:** add the *taxable* amount you
+  have worked out to `schedule_1_income`. For taxable IRA distributions
+  (Form 1040 line 4b), taxable pensions and annuities from employer plans
+  (line 5b), taxable Social Security benefits from the IRS worksheet
+  (line 6b) and unemployment compensation (Schedule 1 line 7), the federal
+  result is the same as if the amount were on its own line. You must work
+  out the taxable amount yourself, including the Social Security worksheet.
+  This does not add the 10% additional tax. It is not exact for an annuity
+  from a nonqualified plan, which counts toward the net investment income
+  tax.
+- **States treat these items differently.** On 2024–2025 state returns
+  computed by tenforty's own engine, a nonzero `schedule_1_income` needs the
+  state's `taxable_other_income` fact: the part the state taxes. Most of
+  these states exempt Social Security, and many exclude some pension income;
+  each state page lists what it subtracts and its known gaps, such as New
+  York's pension exclusion. Open Tax Solver (2018–2023, or `backend="ots"`)
+  does not take that fact: for example, Arizona, California, New York and
+  Virginia tax `schedule_1_income` in full there, and Massachusetts ignores
+  it. [State facts](state-facts.md) has the table.
+
+### Adjustments to income
+
+Every adjustment except the deductible half of self-employment tax: IRA
+contributions, student loan interest, health savings account contributions,
+self-employed health insurance, self-employed retirement plans (SEP, SIMPLE),
+educator expenses, alimony paid and the rest of Schedule 1 Part II.
+
+- **Effect:** adjusted gross income and tax are overstated. Credits and
+  deductions that phase out with income can be understated.
+- **Workaround:** none exact.
+
+### Credits
+
+The child and dependent care credit, education credits, the saver's credit,
+the foreign tax credit, energy and clean vehicle credits, and the other
+credits on Schedule 3. The premium tax credit, and the repayment of excess
+advance payments of it. The refundable part of the child tax credit.
+
+- **Effect:** total tax is overstated by any of the Schedule 3 credits you
+  could claim. A repayment of excess advance premium tax credit is part of
+  line 24, so leaving it out understates total tax. The refundable credits
+  (including the net premium tax credit and the additional child tax credit)
+  are payments, outside total tax.
+- **Workaround:** none exact.
+
+### Other taxes on Schedule 2
+
+The 10% additional tax on retirement accounts (Form 5329), household
+employment taxes (Schedule H), Social Security and Medicare tax on
+unreported tips or wages (Forms 4137 and 8919), and the other additional
+taxes on Schedule 2.
+
+- **Effect:** total tax is understated by the amount of the tax.
+
+### Situations
+
+- **Blind filer or spouse.** There is no input for the blind boxes, so the
+  additional standard deduction for blindness is missing. Tax is overstated.
+- **Someone can claim you as a dependent.** There is no input for it. The
+  full standard deduction is given instead of the limited one, and the tax on
+  a child's unearned income (Form 8615) is not computed. Tax is understated.
+- **Nonresident or dual-status alien.** The return is computed as a full-year
+  resident's Form 1040. Out of scope.
+- **Married filing jointly with self-employment income.** `w2_income` and
+  `self_employment_income` are household totals, and Schedule SE is computed
+  once, for one person, with none of the household's wages counted toward
+  the Social Security wage base. Self-employment tax can be overstated when
+  the self-employed spouse's own wages and self-employment earnings together
+  exceed the wage base, and understated when both spouses were self-employed
+  and their combined earnings exceed one wage base.
+- **28%-rate gain and unrecaptured section 1250 gain.** There is no input for
+  either. All net long-term gain is taxed at the 0%, 15% and 20% rates, so
+  tax can be understated.
+- **Other qualified business income.** Section 199A REIT dividends,
+  publicly traded partnership income, a second unaggregated business and a
+  prior-year qualified business loss carryforward have no input.
+- **Alternative minimum tax adjustments** other than incentive stock options
+  and itemized deductions, such as private activity bond interest or
+  depreciation, have no input. The AMT can be understated.
+- **Foreign earned income exclusion** (Form 2555). No input. Out of scope.
+
+### Payments and balance due
+
+Withholding, estimated tax payments, refundable credits other than the
+earned income credit, the estimated tax penalty, and the refund or amount
+owed. None of these changes total tax. Subtract your own payments and credits
+to estimate a balance due.
+
+## Earlier years (2018–2023)
+
+Every year before 2024 is computed by Open Tax Solver. Everything listed in
+[What it does not compute](#what-it-does-not-compute) is also missing there,
+and in addition:
+
+- **Self-employment income is refused.** A nonzero `self_employment_income`
+  raises `UnsupportedInputError`, because self-employment tax and the
+  qualified business income deduction would be left out.
+- **2018–2022: dependents get no credit.** `num_dependents` is accepted, but
+  neither the child tax credit nor the credit for other dependents is
+  applied, and nothing is recorded in `result.assumptions`. 2023 applies
+  them.
+- **2018–2019: `standard_or_itemized="Itemized"` has no effect.** The larger
+  of the standard and itemized deductions is taken. `"Standard"` still forces
+  the standard deduction.
+- **No net investment income tax or Additional Medicare Tax.** Both are
+  reported as zero.
+- **No earned income credit.** `federal_earned_income_credit` is always
+  `None`.
+- **Rental income is not qualified business income.** Reported in
+  `result.assumptions` as `federal.qbi.rental_not_qualified_ots_pre_2024`.
+- **Fewer states.** See [States before 2024](backends.md#states-before-2024).

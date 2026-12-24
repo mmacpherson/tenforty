@@ -198,7 +198,8 @@ Ask to see `result.assumptions` and correct any that don't fit.
 
 The estimate is for income tax. To work out a balance due or refund,
 you also need to account for withholding, estimated payments and any
-other items outside the calculation. Check the [limitations](../README.md#limitations)
+other items outside the calculation. Check the [limitations](../README.md#limitations),
+[what tenforty leaves out](coverage.md)
 and [evidence for your return](evidence-summary.md) before relying on a
 figure. This is a preview for discussion, not a filing or tax advice.
 
