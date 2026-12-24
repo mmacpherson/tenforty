@@ -358,6 +358,55 @@ def _ny24_ots_table_above_ceiling(case: dict) -> DeltaModel:
     return {"state_total_tax": DeltaRange(-half_width, half_width)}
 
 
+# IT-201-I p.12, New York State household credit table 1 (Single): "If your
+# federal adjusted gross income ... is over: but not over", each row's credit.
+# The same rows are printed in every IT-201-I from 2018 through 2025.
+NY_HOUSEHOLD_CREDIT_TABLE_1 = (
+    (5_000.0, 75.0),
+    (6_000.0, 60.0),
+    (7_000.0, 50.0),
+    (20_000.0, 45.0),
+    (25_000.0, 40.0),
+    (28_000.0, 20.0),
+)
+
+
+def ny_single_household_credit(federal_agi: float, ceiling_inclusive: bool) -> float:
+    """Table 1 credit; the published rows include their ceiling ("but not over")."""
+    for ceiling, credit in NY_HOUSEHOLD_CREDIT_TABLE_1:
+        if federal_agi < ceiling or (ceiling_inclusive and federal_agi == ceiling):
+            return credit
+    return 0.0
+
+
+def _ny_ots_household_credit_boundary(case: dict) -> DeltaModel:
+    """OTS gives federal AGI on a household-credit row ceiling the next row's credit.
+
+    Table 1 rows read "over ... but not over", so federal AGI of exactly
+    $20,000 takes the $45 row. OTS tests ``L[19] < 20000.0`` and so gives the
+    $40 of the next row (the NY_IT201 ``/* Household credit. */`` block, in
+    every release 2018-2025, and the same ``<`` in tables 2 and 3). OTS
+    departs from the form; upstream report 28.
+
+    Bound: graph-OTS tax is exactly OTS's credit less the published credit,
+    which is negative since the published credit is the larger. Where
+    taxable income is positive at a Single ceiling ($20,000, $25,000 and
+    $28,000 of wages), line 39 is at least $501, above any table 1 credit, so
+    line 44 never floors either credit; below that taxable income is 0 and
+    both returns owe nothing. Married/Joint boundaries sit below $32,000.5,
+    which the property leaves out for MAP-NY-EXEMPTIONS (tenforty-r91.5).
+    """
+    if not _ny_case(case) or case["status"] != "Single":
+        return {}
+    if _ny_taxable_income(case) <= 0.0:
+        return {}
+    published = ny_single_household_credit(case["w2"], ceiling_inclusive=True)
+    ots = ny_single_household_credit(case["w2"], ceiling_inclusive=False)
+    if published == ots:
+        return {}
+    return {"state_total_tax": DeltaRange.exact(ots - published)}
+
+
 # --- New Jersey Form NJ-1040 (2024, 2025) ------------------------------------
 # NJ-1040 instructions 2024
 # (https://www.nj.gov/treasury/taxation/pdf/other_forms/tgi-ee/2024/1040i.pdf)
@@ -979,6 +1028,15 @@ SIGNATURES = [
         _ny24_ots_table_above_ceiling,
         # Taxable income $81,000 prices at its $81,025 row midpoint at 6%.
         {"state": "NY", "year": 2024, "status": "Single", "w2": 89_000},
+    ),
+    KnownParityDefect(
+        "NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY",
+        "ots",
+        "upstream report 28",
+        _ny_ots_household_credit_boundary,
+        # Federal AGI $25,000 is the ceiling of the $40 table 1 row; OTS gives
+        # $20, a $20 step well clear of the tax table tolerance.
+        {"state": "NY", "year": 2024, "status": "Single", "w2": 25_000},
     ),
     KnownParityDefect(
         "NJ-OTS-THRESHOLD-BOUNDARY",

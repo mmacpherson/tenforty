@@ -11,6 +11,7 @@ from tenforty import routing
 from tests.fixtures.ots_reference import evaluate_return
 from tests.fixtures.required_facts import credit_neutral_facts
 from tests.parity.state_parity_policy import (
+    NY_HOUSEHOLD_CREDIT_TABLE_1,
     SIGNATURES,
     unexcused_parity_violations,
 )
@@ -1064,8 +1065,20 @@ def test_ny_state_agi_parity(w2_income, filing_status):
 )
 @settings(max_examples=200)
 @pytest.mark.requires_graph
+@example(w2_income=5_000, filing_status="Single")
+@example(w2_income=6_000, filing_status="Single")
+@example(w2_income=7_000, filing_status="Single")
+@example(w2_income=20_000, filing_status="Single")
+@example(w2_income=25_000, filing_status="Single")
+@example(w2_income=28_000, filing_status="Single")
+@example(w2_income=32_001, filing_status="Married/Joint")
 def test_ny_state_tax_parity(w2_income, filing_status):
-    """NY 2024 tax agrees within the existing table/recapture policy."""
+    """NY 2024 tax agrees within the existing table/recapture policy.
+
+    The examples land on every Single household credit row ceiling, where
+    NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY applies, and on the first Married/Joint
+    wage the property admits.
+    """
     # tenforty-r91.5: OTS does not receive the joint household exemption count.
     # Independent graph cases cover the excluded rounded-AGI credit domain.
     assume(filing_status != "Married/Joint" or w2_income >= 32_000.5)
@@ -2181,6 +2194,110 @@ def test_ots_ny_uses_the_rate_schedule_from_65000():
         year=2024, state="NY", filing_status="Single", w2_income=89_000, backend="ots"
     )
     assert result.state_total_tax == pytest.approx(4_292.0, abs=0.5)
+
+
+# NY household credit, IT-201-I p.12 tables 1 and 2: rows read "If your federal
+# adjusted gross income ... is over: but not over", so federal AGI equal to a
+# row's ceiling takes that row. The rows are the same in every IT-201-I from
+# 2018 to 2025. Independent derivation, the arithmetic in
+# docs/validation/derivations/ny-household-credit-boundaries.md.
+NY_HOUSEHOLD_CREDIT_OTS_YEARS = range(2018, 2026)
+NY_HOUSEHOLD_CREDIT_BOUNDARY = pytest.mark.xfail(
+    reason="NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY (upstream report 28): OTS tests federal "
+    "AGI with < against each household credit row ceiling, so AGI on the ceiling "
+    "gets the next row's credit",
+    strict=True,
+    raises=AssertionError,
+)
+NY_TABLE_1_CEILINGS = tuple(
+    (int(ceiling), credit) for ceiling, credit in NY_HOUSEHOLD_CREDIT_TABLE_1
+)
+# Table 2, column 2 (you and your spouse, no dependents), at each row ceiling.
+NY_TABLE_2_TWO_PERSON_CEILINGS = (
+    (5_000, 105),
+    (6_000, 90),
+    (7_000, 80),
+    (20_000, 75),
+    (22_000, 70),
+    (25_000, 60),
+    (28_000, 45),
+    (32_000, 25),
+)
+
+
+def _ots_ny_line_40(year, status, wages, household_size):
+    """OTS IT-201 line 40 for a W-2-only return of the given household size.
+
+    Goes through ``evaluate_form`` so OTS's ``Exemptions`` (its household
+    count) can be set: the typed map does not pass it (tenforty-r91.5).
+    """
+    from tenforty.core import evaluate_form
+
+    wage_line = "L1" if year < 2022 else "L1a"
+    state = evaluate_form(
+        year,
+        "US_1040",
+        "NY_IT201",
+        {"Status": status, wage_line: wages},
+        {"Exemptions": household_size},
+    )["state"]
+    assert state["L19"] == wages
+    return state.get("L40", 0.0)
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", NY_HOUSEHOLD_CREDIT_OTS_YEARS)
+@pytest.mark.parametrize(
+    ("status", "household_size", "wages", "credit"),
+    [("Single", 1, *row) for row in NY_TABLE_1_CEILINGS]
+    + [("Married/Joint", 2, *row) for row in NY_TABLE_2_TWO_PERSON_CEILINGS],
+)
+def test_ots_ny_household_credit_a_dollar_under_each_ceiling(
+    year, status, household_size, wages, credit
+):
+    """A dollar under a row's ceiling OTS gives the row's credit.
+
+    The control for the strict xfails below: it shows the line 40 probe
+    works, so they fail on the ceiling alone.
+    """
+    assert _ots_ny_line_40(year, status, wages - 1, household_size) == credit
+
+
+@NY_HOUSEHOLD_CREDIT_BOUNDARY
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", NY_HOUSEHOLD_CREDIT_OTS_YEARS)
+@pytest.mark.parametrize(("wages", "credit"), NY_TABLE_1_CEILINGS)
+def test_ots_ny_single_household_credit_includes_the_row_ceiling(year, wages, credit):
+    """Table 1, Single: federal AGI on a row's ceiling takes that row's credit."""
+    assert _ots_ny_line_40(year, "Single", wages, 1) == credit
+
+
+@NY_HOUSEHOLD_CREDIT_BOUNDARY
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", NY_HOUSEHOLD_CREDIT_OTS_YEARS)
+@pytest.mark.parametrize(("wages", "credit"), NY_TABLE_2_TWO_PERSON_CEILINGS)
+def test_ots_ny_joint_household_credit_includes_the_row_ceiling(year, wages, credit):
+    """Table 2, Married/Joint, household of two: the row ceiling takes that row."""
+    assert _ots_ny_line_40(year, "Married/Joint", wages, 2) == credit
+
+
+@NY_HOUSEHOLD_CREDIT_BOUNDARY
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("wages", "total_tax"), [(20_000, 456), (25_000, 732), (28_000, 917)]
+)
+def test_ots_ny_single_line_46_at_household_credit_ceilings(year, wages, total_tax):
+    """NY Single, wages on a table 1 ceiling: line 46 is the table row less the row's credit.
+
+    Line 38 is wages less the $8,000 standard deduction (IT-201-I p.11). NYS
+    tax table rows (Single): 12,000-12,050 $501; 17,000-17,050 $772;
+    20,000-20,050 $937. Credits $45, $40, $20 (table 1): $456, $732, $917.
+    """
+    result = evaluate_return(
+        year=year, state="NY", filing_status="Single", w2_income=wages, backend="ots"
+    )
+    assert result.state_total_tax == pytest.approx(total_tax, abs=0.5)
 
 
 # OTS mapping defects (ours). Each asserts the form's figure on the OTS backend,

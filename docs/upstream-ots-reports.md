@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later) and 24-26 (2026-12-18) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1342,6 +1342,67 @@ locally. No strict xfail is possible, because no OTS input states the
 condition; tenforty reports it on every OTS NC married-filing-separately
 return as `nc.d400.line_11.ots_separate_standard_deduction`, and the graph
 backend computes both cases (tenforty-nbkr).
+
+---
+
+## 28. NY IT-201 household credit: federal AGI on a row's ceiling gets the next row's credit (finding NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (NY_IT201)
+**Files:** the line 40 block after `/* Household credit. */`,
+`src/taxsolve_NY_IT201_2025.c:1539-1567` (`:1540-1568` in 2024; the same
+comparisons in every release from 2018)
+
+```c
+ if (status==SINGLE)
+  {
+   if (L[19] <  5000.0) L[40] = 75.0; else
+   if (L[19] <  6000.0) L[40] = 60.0; else
+   if (L[19] <  7000.0) L[40] = 50.0; else
+   if (L[19] < 20000.0) L[40] = 45.0; else
+   if (L[19] < 25000.0) L[40] = 40.0; else
+   if (L[19] < 28000.0) L[40] = 20.0; else  L[40] = 0.0;
+  }
+```
+
+The household credit tables in the IT-201 instructions (2025 IT-201-I, p. 12,
+New York State household credit tables 1, 2 and 3; the 2018-2024 booklets
+print the same rows) are headed "If your federal adjusted gross income (see
+Note 1) is over: but not over", with rows such as "7,000 ... 20,000 ... 45" and
+"20,000 ... 25,000 ... 40" in table 1. As we read them, federal AGI of exactly
+$20,000 is "not over" $20,000, so it stays in the $45 row. The `<` tests move
+it to the next row. The table 2 and table 3 branches just below use the same
+`<` against the same ceilings ($5,000, $6,000, $7,000, $20,000, $22,000,
+$25,000, $28,000 and $32,000).
+
+We checked line 40 a dollar under, on, and a dollar over every ceiling of
+tables 1, 2 and 3, in every release from 2018 to 2025: on the ceiling it
+always matched the dollar-over value. The effect is confined to those exact
+whole-dollar AGIs. There the credit is the next row's, so the difference is
+that row step, which depends on the table and the household size: $5 for a
+single filer at $20,000 ($45 against $40), $30 for a joint household of three
+at $32,000 ($30 against nothing), and, from the printed table 3, $3 for a
+separate household of two at $20,000 ($38 against $35). The tax difference is at most the credit
+step and is zero when both credits cover the remaining tax.
+
+**Minimal reproducer:** 2025 Single, wages $20,000, no other entries. Line 38
+is $12,000, line 39 $501 (tax table row 12,000-12,050). OTS reports line 40
+= $40 and line 46 = $461; table 1 gives $45 and $456. At $25,000 OTS gives $20
+against $40 (line 46 $752 against $732), and at $28,000 nothing against $20
+($937 against $917). Joint, wages $32,000, `Exemptions 2`: OTS line 40 = $0,
+table 2 column 2 gives $25 (line 46 $639 against $614). 2024 gives the same
+figures.
+
+**Possible fix:** `<=` in each of the comparisons in the three branches, for
+example `if (L[19] <= 20000.0) L[40] = 45.0; else`. The New York City block
+(line 48) appears to use `<` against its own "but not over" ceilings in the
+same way; we have not verified it, since we do not run or compute city tax.
+
+Offered tentatively: we may be missing a reason for the strict test. Not
+patched locally: it changes a computed figure. Recorded as strict xfails in
+`tests/parity/backend_parity_test.py` and as parity signature
+NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY.
 
 ---
 

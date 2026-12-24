@@ -343,3 +343,103 @@ def test_household_credit_uses_federal_not_new_york_agi(
         adjustment if "ny_it201_TaxableExemptInterest" in nodes else 0
     )
     assert runtime.eval("ny_it201_L40_household_credit") == expected
+
+
+# Whole W-2-only returns on every household credit row ceiling. Independent
+# derivation: docs/validation/derivations/ny-household-credit-boundaries.md,
+# from IT-201-I p.11 (standard deduction), p.12 (tables 1-3, "is over: but not
+# over") and the published NYS tax table rows. Each tuple: status, dependents,
+# wages, line 38, tax table row's tax (line 39), line 40, line 46.
+CEILING_RETURNS = [
+    ("Single", 0, 20_000, 12_000, 501, 45, 456),
+    ("Single", 0, 25_000, 17_000, 772, 40, 732),
+    ("Single", 0, 28_000, 20_000, 937, 20, 917),
+    ("Married/Joint", 0, 20_000, 3_950, 159, 75, 84),
+    ("Married/Joint", 0, 22_000, 5_950, 239, 70, 169),
+    ("Married/Joint", 0, 25_000, 8_950, 359, 60, 299),
+    ("Married/Joint", 0, 28_000, 11_950, 479, 45, 434),
+    ("Married/Joint", 0, 32_000, 15_950, 639, 25, 614),
+    ("Head_of_House", 1, 20_000, 7_800, 313, 75, 238),
+    ("Head_of_House", 1, 22_000, 9_800, 393, 70, 323),
+    ("Head_of_House", 1, 25_000, 12_800, 513, 60, 453),
+    ("Head_of_House", 1, 28_000, 15_800, 648, 45, 603),
+    ("Head_of_House", 1, 32_000, 19_800, 844, 25, 819),
+    ("Widow(er)", 1, 20_000, 2_950, 119, 75, 44),
+    ("Widow(er)", 1, 22_000, 4_950, 199, 70, 129),
+    ("Widow(er)", 1, 25_000, 7_950, 319, 60, 259),
+    ("Widow(er)", 1, 28_000, 10_950, 439, 45, 394),
+    ("Widow(er)", 1, 32_000, 14_950, 599, 25, 574),
+    ("Married/Sep", 0, 20_000, 12_000, 501, 38, 463),
+    ("Married/Sep", 0, 22_000, 14_000, 607, 35, 572),
+    ("Married/Sep", 0, 25_000, 17_000, 772, 30, 742),
+    ("Married/Sep", 0, 28_000, 20_000, 937, 23, 914),
+    ("Married/Sep", 0, 32_000, 24_000, 1_157, 13, 1_144),
+]
+
+# The $5,000, $6,000 and $7,000 ceilings leave no taxable income on a
+# W-2-only return, so a New York public employee's 414(h) contributions (line
+# 21) raise New York AGI while federal AGI, which picks the row, stays at the
+# ceiling. Each tuple: status, wages, 414(h), line 38, line 39, line 40, line 46.
+LOW_CEILING_RETURNS = [
+    ("Single", 5_000, 10_000, 7_000, 281, 75, 206),
+    ("Single", 6_000, 10_000, 8_000, 321, 60, 261),
+    ("Single", 7_000, 10_000, 9_000, 364, 50, 314),
+    ("Married/Joint", 5_000, 20_000, 8_950, 359, 105, 254),
+    ("Married/Joint", 6_000, 20_000, 9_950, 399, 90, 309),
+    ("Married/Joint", 7_000, 20_000, 10_950, 439, 80, 359),
+    ("Married/Sep", 5_000, 10_000, 7_000, 281, 53, 228),
+    ("Married/Sep", 6_000, 10_000, 8_000, 321, 45, 276),
+    ("Married/Sep", 7_000, 10_000, 9_000, 364, 40, 324),
+]
+
+
+def _graph_return(year, status, wages, dependents=0, contributions=None):
+    from tenforty import evaluate_return, state_facts
+
+    facts = {}
+    if status == "Married/Sep":
+        facts.update(spouse_federal_agi=0, spouse_dependents=0)
+    if contributions is not None:
+        facts["public_employee_414h_contributions"] = contributions
+    return evaluate_return(
+        year=year,
+        state="NY",
+        filing_status=status,
+        w2_income=wages,
+        num_dependents=dependents,
+        backend="graph",
+        state_facts=state_facts.NY(**facts) if facts else None,
+    )
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "status,dependents,wages,line_38,line_39,line_40,line_46", CEILING_RETURNS
+)
+def test_whole_return_on_each_row_ceiling(
+    year, status, dependents, wages, line_38, line_39, line_40, line_46
+):
+    """Federal AGI on a row's ceiling takes that row: line 46 = line 39 - line 40.
+
+    Married/Sep has a spouse with $0 federal AGI and no dependents, so the
+    table 3 income is the filer's and the household is two.
+    """
+    assert line_39 - line_40 == line_46
+    result = _graph_return(year, status, wages, dependents)
+    assert result.state_taxable_income == line_38
+    assert result.state_total_tax == line_46
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "status,wages,contributions,line_38,line_39,line_40,line_46",
+    LOW_CEILING_RETURNS,
+)
+def test_whole_return_on_each_low_row_ceiling(
+    year, status, wages, contributions, line_38, line_39, line_40, line_46
+):
+    """Federal AGI of $5,000, $6,000 or $7,000 takes the row ending there."""
+    assert line_39 - line_40 == line_46
+    result = _graph_return(year, status, wages, contributions=contributions)
+    assert result.state_taxable_income == line_38
+    assert result.state_total_tax == line_46
