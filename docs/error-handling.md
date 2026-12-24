@@ -383,10 +383,10 @@ At the form level, invalid year/form combinations raise `ValueError` before OTS
 is invoked:
 
 ```python
-from tenforty import otslib
+from tenforty import core
 
 # Raises ValueError: Unknown year/form combination: 1999/US_1040
-otslib._evaluate_form(1999, "US_1040", "Title: Test")
+core.otslib._evaluate_form(1999, "US_1040", "Title: Test")
 ```
 
 Input validation errors (invalid state, filing status, etc.) are handled by

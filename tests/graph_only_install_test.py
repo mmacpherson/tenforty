@@ -194,7 +194,7 @@ def test_import_tenforty_needs_no_otslib():
 
         class BlockOtslib(importlib.abc.MetaPathFinder):
             def find_spec(self, name, path=None, target=None):
-                if name == "tenforty.otslib":
+                if name.startswith("tenforty.otslib"):
                     raise ModuleNotFoundError(name)
                 return None
 
@@ -202,7 +202,7 @@ def test_import_tenforty_needs_no_otslib():
         import tenforty
         from tenforty import BackendUnavailableError
 
-        assert "tenforty.otslib" not in sys.modules
+        assert not [name for name in sys.modules if name.startswith("tenforty.otslib")]
         tenforty.evaluate_return(year=2025, w2_income=75_000, backend="graph")
         try:
             tenforty.evaluate_return(year=2023, w2_income=75_000)

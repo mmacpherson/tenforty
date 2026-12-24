@@ -12,7 +12,7 @@ The vendored source is not patched. The Cython binding
 (``_restore_fresh_process_state`` in ``ots/ots.template.pyx``) clears each
 year's flag before every native call, which covers federal, state,
 subordinate and raw-form calls alike, since all go through
-``otslib._evaluate_form``.
+``core.otslib._evaluate_form``.
 
 Each test runs an interleaved sequence in one child process, with the temp
 directory under a mixed-case path, and compares every step with the same step
@@ -38,7 +38,8 @@ MIXED_CASE_NAMES = {"Your1stName:": "Mixedcase", "YourLastName:": "Lower-name"}
 _CHILD = """\
 import json, sys, tempfile
 tempfile.tempdir = sys.argv[1]
-from tenforty import evaluate_return, otslib
+from tenforty import evaluate_return
+from tenforty.core import otslib
 from tenforty.core import evaluate_form
 from tenforty.core import OTS_FORM_CONFIG, generate_ots_return
 

@@ -1,13 +1,15 @@
 """Build configuration for tenforty's native extensions (OTS and the graph backend).
 
 Build modes:
-- Default: build the OTS Cython extension and the Rust graph extension. The
+- Default: build the OTS Cython extensions (one per group of tax years, listed in
+  ``build_commands.OTS_PACKAGES``) and the Rust graph extension. The
   graph extension is required: a build without setuptools-rust or a Rust
   toolchain fails with an explanation instead of installing without it.
 - TENFORTY_WITHOUT_GRAPH=1: legacy OTS-only build. No graph backend; routing a
   return to the graph backend raises.
 - TENFORTY_GRAPH_ONLY=1: skip OTS, graph backend only. A graph-only wheel also
-  leaves out the OTS sources, so the installed package has no ``otslib`` at all.
+  leaves out the OTS sources, so the installed package has no OTS package
+  (``otslib``, ``otslib_from2024``) at all.
 - Windows always builds graph-only: OpenTaxSolver does not run reliably there
   (docs/windows-build-research.md), so no Windows build compiles it.
 
@@ -25,7 +27,7 @@ from Cython.Build import cythonize
 from setuptools import Extension, setup
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_commands import graph_only_commands
+from build_commands import OTS_PACKAGES, graph_only_commands
 
 WITHOUT_GRAPH_ENV = "TENFORTY_WITHOUT_GRAPH"
 GRAPH_ONLY_ENV = "TENFORTY_GRAPH_ONLY"
@@ -106,12 +108,13 @@ else:
 
     cython_extensions = [
         Extension(
-            "tenforty.otslib",
-            sources=["src/tenforty/otslib/ots.pyx"],
-            include_dirs=["src/tenforty/otslib"],
+            f"tenforty.{package}",
+            sources=[f"src/tenforty/{package}/ots.pyx"],
+            include_dirs=[f"src/tenforty/{package}"],
             language="c++",
             extra_compile_args=extra_compile_args,
-        ),
+        )
+        for package in OTS_PACKAGES
     ]
 
 

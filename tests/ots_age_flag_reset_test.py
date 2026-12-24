@@ -3,7 +3,8 @@
 OTS 2025 keeps `over65you` / `over65spouse` at file scope and only ever sets them to
 1 (docs/upstream-ots-reports.md item 15). tenforty runs OTS in-process, so without a
 reset a return answering N would inherit an earlier Y. The vendored source is not
-patched; the Cython binding (ots/ots.template.pyx, `_restore_fresh_process_state`)
+patched; the Cython binding of the module holding 2025 (`AGE_FLAG_EXTERNS` and
+`AGE_FLAG_RESETS` in ots/amalgamate.py, run from `_restore_fresh_process_state`)
 zeroes both flags before every 2025 US 1040 call. The sequence tests run in one
 process and compare the young return with the same return computed in a fresh
 interpreter, so they do not depend on the order the rest of the suite runs in.
@@ -105,7 +106,7 @@ def test_spouse_flag_does_not_leak_into_a_young_joint_return():
 _OTS_RELEASES = Path(__file__).parents[1] / "ots" / "ots-releases"
 _REMOVAL_SIGNAL = (
     "Upstream OTS 2025 does not yet reset over65you/over65spouse; when this "
-    "passes, remove _restore_fresh_process_state from ots/ots.template.pyx"
+    "passes, remove the AGE_FLAG blocks from ots/amalgamate.py"
 )
 _MAIN_OPENING = re.compile(r"\bint\s+main\s*\([^)]*\)[^{;]*\{")
 

@@ -11,7 +11,9 @@ and to the upstream source:
   no longer has it, the witness fails and says to retire the entry, the way a
   strict xfail flips. A retired entry's witness asserts the defect stays
   absent, so a regression in a new tarball says to restore the patch;
-- regenerating from the tarballs reproduces the committed amalgamation, and a
+- regenerating from the tarballs reproduces every committed output (each
+  amalgamation, ``.pxd`` file and ``ots.pyx``), each year's namespace is
+  byte-identical to the one a single amalgamation of every year holds, and a
   patch matching other than its entry expects stops generation;
 - ``docs/ots-patches.md`` shows the registry as it is.
 """
@@ -31,7 +33,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 OTS_DIR = REPO / "ots"
 TARBALLS = sorted((OTS_DIR / "ots-releases").glob("OpenTaxSolver*.tgz"))
-AMALGAMATION = REPO / "src" / "tenforty" / "otslib" / "ots_amalgamation.cpp"
+PACKAGE_DIR = REPO / "src" / "tenforty"
+TEMPLATE = OTS_DIR / "ots.template.pyx"
 REGISTRY_DOC = REPO / "docs" / "ots-patches.md"
 UPSTREAM_REPORTS = REPO / "docs" / "upstream-ots-reports.md"
 
@@ -41,6 +44,13 @@ import ots_patches  # noqa: E402
 from ots_patches import OTS_PATCHES  # noqa: E402
 
 ENTRIES = {entry.id: entry for entry in OTS_PATCHES}
+OUTPUTS = amalgamate.OTS_OUTPUTS
+
+
+def _committed_amalgamation(output: amalgamate.OtsOutput) -> str:
+    return (PACKAGE_DIR / output.package / output.amalgamation).read_text(
+        encoding="utf-8"
+    )
 
 
 @cache
@@ -338,18 +348,29 @@ def _source_groups() -> dict:
     return source_groups
 
 
-def test_the_binding_clears_the_caps_flag_of_every_year_that_declares_it():
-    """OTS-P4's replacement: every year with the shared flag is reset before each call."""
+@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+def test_the_binding_clears_the_caps_flag_of_every_year_that_declares_it(output):
+    """OTS-P4's replacement: every year with the shared flag is reset before each call.
+
+    Each module's binding resets the flag of every year that module holds.
+    """
     years = amalgamate.caps_flag_years(_source_groups())
     assert years == _tracked_years()
-    binding = (OTS_DIR.parent / "src" / "tenforty" / "otslib" / "ots.pyx").read_text(
-        encoding="utf-8"
-    )
+    held = [year for year in years if output.holds(year)]
+    assert held
+    binding = (PACKAGE_DIR / output.package / "ots.pyx").read_text(encoding="utf-8")
     reset_body = binding.partition("cdef void _restore_fresh_process_state(")[2]
     reset_body = reset_body.partition("\ndef ")[0]
-    for year in years:
+    for year in held:
         assert f'int do_all_caps_{year} "OpenTaxSolver{year}::do_all_caps"' in binding
         assert f"    do_all_caps_{year} = 0\n" in reset_body, year
+    assert f'cdef extern from "{output.amalgamation}":' in binding
+
+
+def test_every_caps_year_is_held_by_exactly_one_output():
+    """The per-module resets together cover every year that declares the flag."""
+    for year in amalgamate.caps_flag_years(_source_groups()):
+        assert sum(output.holds(year) for output in OUTPUTS) == 1, year
 
 
 _MAIN_WITH_HELPER = """\
@@ -397,7 +418,11 @@ def test_exit_rewrite_refuses_an_exit_it_cannot_rewrite():
 
 def test_exit_calls_outside_main_are_left_as_disclosed():
     """OTS-P3 discloses the helper-function exits it leaves; the count is pinned."""
-    remaining = re.findall(r"\bexit\s*\(", AMALGAMATION.read_text(encoding="utf-8"))
+    remaining = [
+        call
+        for output in OUTPUTS
+        for call in re.findall(r"\bexit\s*\(", _committed_amalgamation(output))
+    ]
     assert len(remaining) == 302
     assert "302 `exit()` calls" in (ENTRIES["OTS-P3"].note or "")
 
@@ -458,13 +483,21 @@ def test_witness_dependencies_name_applied_entries():
             assert dependency in applied, (entry.id, dependency)
 
 
-def _regenerate_amalgamation() -> str:
+def _patched_source_groups() -> dict:
     source_groups = copy.deepcopy(_source_groups())
-    source_groups = dict(
+    return dict(
         amalgamate.postprocess_source_groups(key, group)
         for key, group in source_groups.items()
     )
-    return amalgamate.build_amalgamation(source_groups)
+
+
+def _regenerate_outputs() -> dict[str, str]:
+    """Every file the generator writes for the OTS outputs, keyed by package path."""
+    split = amalgamate.split_source_groups(_patched_source_groups())
+    files = {"_ots_modules.py": amalgamate.build_module_map(split)}
+    for output, groups in split.items():
+        files |= amalgamate.build_output_files(output, groups, str(TEMPLATE))
+    return files
 
 
 def _normalized(text: str) -> list[str]:
@@ -472,11 +505,88 @@ def _normalized(text: str) -> list[str]:
     return [line.rstrip() for line in text.rstrip("\n").split("\n")]
 
 
-def test_committed_amalgamation_is_what_the_registry_generates():
+@cache
+def _regenerated_outputs() -> dict[str, str]:
+    return _regenerate_outputs()
+
+
+@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+def test_committed_amalgamation_is_what_the_registry_generates(output):
     """Regenerating applies every registered patch and reproduces the committed file."""
-    assert _normalized(_regenerate_amalgamation()) == _normalized(
-        AMALGAMATION.read_text(encoding="utf-8")
-    )
+    regenerated = _regenerated_outputs()[f"{output.package}/{output.amalgamation}"]
+    assert _normalized(regenerated) == _normalized(_committed_amalgamation(output))
+
+
+@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+def test_committed_bindings_are_what_the_generator_writes(output):
+    """Each output's ``ots.pyx`` and ``.pxd`` set is exactly what regeneration writes.
+
+    The package directories also hold files the generator does not write, so
+    only the files it writes are compared.
+    """
+    regenerated = {
+        path.removeprefix(f"{output.package}/"): text
+        for path, text in _regenerated_outputs().items()
+        if path.startswith(f"{output.package}/") and not path.endswith(".cpp")
+    }
+    assert "ots.pyx" in regenerated
+    for name, text in regenerated.items():
+        committed = (PACKAGE_DIR / output.package / name).read_text(encoding="utf-8")
+        assert _normalized(text) == _normalized(committed), name
+
+
+def test_committed_module_map_is_what_the_generator_writes():
+    """``_ots_modules.OTS_MODULE_YEARS`` names each output's module and its years."""
+    generated: dict = {}
+    exec(_regenerated_outputs()["_ots_modules.py"], generated)
+    committed: dict = {}
+    exec((PACKAGE_DIR / "_ots_modules.py").read_text(encoding="utf-8"), committed)
+    assert committed["OTS_MODULE_YEARS"] == generated["OTS_MODULE_YEARS"]
+    assert list(generated["OTS_MODULE_YEARS"]) == [o.module for o in OUTPUTS]
+
+
+def _year_namespaces(amalgamation: str) -> dict[int, str]:
+    """Split an amalgamation into its ``namespace OpenTaxSolverYYYY { ... }`` blocks."""
+    opening = re.compile(r"^namespace OpenTaxSolver(\d{4}) \{$", re.MULTILINE)
+    starts = list(opening.finditer(amalgamation))
+    tail = amalgamation.rindex("\n}\n") + len("\n}")
+    ends = [match.start() - 1 for match in starts[1:]] + [tail]
+    return {
+        int(match.group(1)): amalgamation[match.start() : end]
+        for match, end in zip(starts, ends, strict=True)
+    }
+
+
+def test_each_year_namespace_is_byte_identical_to_a_single_amalgamation():
+    """Splitting by year moves each year's namespace whole and changes no byte of it.
+
+    The reference is one amalgamation of every tracked year, as the generator
+    builds it from the same patched sources.
+    """
+    single = _year_namespaces(amalgamate.build_amalgamation(_patched_source_groups()))
+    split: dict[int, str] = {}
+    for output in OUTPUTS:
+        blocks = _year_namespaces(
+            _regenerated_outputs()[f"{output.package}/{output.amalgamation}"]
+        )
+        assert all(output.holds(year) for year in blocks), output.package
+        assert not set(blocks) & set(split)
+        split |= blocks
+    assert sorted(split) == sorted(single) == _tracked_years()
+    for year, block in single.items():
+        assert split[year].encode() == block.encode(), year
+
+
+def test_each_committed_year_namespace_is_one_regeneration_writes():
+    """The committed split files hold, year by year, the namespaces generated."""
+    for output in OUTPUTS:
+        committed = _year_namespaces(_committed_amalgamation(output))
+        regenerated = _year_namespaces(
+            _regenerated_outputs()[f"{output.package}/{output.amalgamation}"]
+        )
+        assert sorted(committed) == sorted(regenerated), output.package
+        for year, block in regenerated.items():
+            assert _normalized(committed[year]) == _normalized(block), year
 
 
 def test_a_patch_matching_outside_its_scope_stops_generation(monkeypatch):
@@ -491,7 +601,7 @@ def test_a_patch_matching_outside_its_scope_stops_generation(monkeypatch):
         ),
     )
     with pytest.raises(amalgamate.PatchMatchError, match=r"OTS-P5 .* AZ_140 2023"):
-        _regenerate_amalgamation()
+        _regenerate_outputs()
 
 
 def test_a_patch_matching_fewer_times_than_registered_stops_generation(monkeypatch):
@@ -508,7 +618,7 @@ def test_a_patch_matching_fewer_times_than_registered_stops_generation(monkeypat
     with pytest.raises(
         amalgamate.PatchMatchError, match=r"OTS-P7 .* matched 5 .* expects 6"
     ):
-        _regenerate_amalgamation()
+        _regenerate_outputs()
 
 
 def test_registry_doc_shows_the_registry():
