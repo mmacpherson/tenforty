@@ -16,12 +16,13 @@ spec :: Spec
 spec = describe "2026 Schedule C profit" $ do
   it "combines Medicare wages and earned income but uses the one business owner’s Social Security wages" $ do
     (graph, base) <- either fail pure (assembleWages TwoOwners NoCredit [175000, 60000, 185000, 70000])
-    let run ownerBox = evalGraphWithInputs graph MarriedJoint (Map.fromList [("us_schedule_1_L3", 10000), ("us_schedule_se_L8a", ownerBox)] <> base)
+    let run ownerBox = evalGraphWithInputs graph MarriedJoint (Map.fromList [("us_schedule_1_FirstBusiness", 10000), ("us_schedule_se_L8a", ownerBox)] <> base)
     forM_ ["us_form_8959_L4", "wages_L1a"] $ \target -> do
       run 184500 target `shouldSatisfy` (> 0)
       run 184500 target `shouldBe` run 70000 target
     run 184500 "us_schedule_se_L12" `shouldSatisfy` (< run 70000 "us_schedule_se_L12")
-  it "checks the joint business evidence on the resolved graph" checkJoint
+  it "checks the joint business evidence on the resolved graph" $ checkJoint False
+  it "checks two separate businesses on a joint return" $ checkJoint True
   it "checks SE alone through total tax" $ checkCases False "se-households-2026" 25
   it "checks one W-2 with SE including both Medicare carries" $ checkCases True "se-w2-households-2026" 31
 
@@ -46,7 +47,7 @@ checkCases mixed directory count = do
           box :: String -> Double
           box k = if mixed then read (field k) else 0
           values = Map.fromList [(name, value name) | name <- names]
-          value "us_schedule_1_L3_business" = read (field "profit")
+          value "us_schedule_1_FirstBusiness" = read (field "profit")
           value "se_scope_Supplied" = supplied
           value "wages_First" = box "box1"
           value "wages_FirstMed" = box "box5"
@@ -84,23 +85,32 @@ checkCases mixed directory count = do
             else result `shouldSatisfy` (`elem` map (Left . ("Nonzero " ++)) ["us_schedule_1_LowAGI", "se_scope_LowSE", "se_scope_Ceiling"])
     _ -> fail ("Unexpected row count in " ++ directory)
 
-checkJoint :: IO ()
-checkJoint = do
-  contents <- readFile "../tests/fixtures/joint-one-business-2026/cases.csv"
+checkJoint :: Bool -> IO ()
+checkJoint dual = do
+  let (directory, count) = if dual then ("joint-two-business-2026", 51) else ("joint-one-business-2026", 48)
+  contents <- readFile ("../tests/fixtures/" ++ directory ++ "/cases.csv")
   case map (T.splitOn "," . T.pack) (lines contents) of
-    header : rows | length rows == 48 -> forM_ rows $ \row -> do
+    header : rows | length rows == count -> forM_ rows $ \row -> do
       unless (length row == length header) (fail "Malformed joint SE case")
       let fields = Map.fromList (zip header row)
           field k = fields Map.! k
           amount k = read (T.unpack (field k)) :: Double
           box owner number = case field ("w2_" <> owner) of
             "no" -> 0
+            "no (confirmed absent)" -> 0
             "yes" -> amount ("box" <> number <> "_" <> owner)
             other -> error ("Missing W-2 presence " ++ show other)
           wages = box "A" "1" + box "B" "1"
           medicare = box "A" "5" + box "B" "5"
       (graph, base) <- either fail pure (assembleWages TwoOwners NoCredit [box "A" "1", box "B" "1", box "A" "5", box "B" "5"])
-      let inputs = Map.fromList [("us_schedule_1_L3", amount "profit"), ("us_schedule_se_L8a", box (field "owner") "3"), ("se_scope_Supplied", if T.null (field "QBI_stipulated_value") then 1 else amount "QBI_stipulated_value")] <> base
+      let businessInputs
+            | dual = [("us_schedule_1_FirstBusiness", amount "profit_A"), ("us_schedule_se_L8a", box "A" "3"), ("us_schedule_1_SecondBusiness", amount "profit_B"), ("us_schedule_se_b_L8a", box "B" "3")]
+            | otherwise = [("us_schedule_1_FirstBusiness", amount "profit"), ("us_schedule_se_L8a", box (field "owner") "3")]
+          taxes
+            | dual = [("us_schedule_se_L12", "SE_L12_A"), ("us_schedule_se_b_L12", "SE_L12_B")]
+            | otherwise = [("us_schedule_se_L12", "SE_L12")]
+          supplied = if T.null (field "QBI_stipulated_value") then 1 else amount "QBI_stipulated_value"
+          inputs = Map.fromList (("se_scope_Supplied", supplied) : businessInputs) <> base
           result
             | wages < fromIntegral (box1Floor TwoOwners) || wages > 300000 = Left "box1"
             | any (\who -> box who "3" /= min (box who "5") (fromIntegral wageBase)) ["A", "B"] = Left "box3"
@@ -109,7 +119,7 @@ checkJoint = do
       if field "admit" == "yes"
         then do
           result `shouldBe` Right ()
-          forM_ [("us_schedule_se_L12", "SE_L12"), ("us_form_8959_L12", "F8959_L12"), ("us_form_8959_L18", "F8959_L18"), ("us_form_6251_A6", "F6251_L6"), ("us_1040_L16", "F1040_L16"), ("us_1040_L24a", "F1040_L24a")] $ \(name, column) -> do
+          forM_ (taxes ++ [("us_form_8959_L12", "F8959_L12"), ("us_form_8959_L18", "F8959_L18"), ("us_form_6251_A6", "F6251_L6"), ("us_1040_L16", "F1040_L16"), ("us_1040_L24a", "F1040_L24a")]) $ \(name, column) -> do
             findNodeByName (cgNodes graph) name `shouldNotBe` Nothing
             let actual = evalGraphWithInputs graph MarriedJoint inputs name
                 expected = amount column
@@ -118,6 +128,13 @@ checkJoint = do
           result
             `shouldBe` Left
               ( case field "id" of
+                  "G2-4n5" -> "box5"
+                  "G2-4n1" -> "box1"
+                  "G4-1lo" -> "box1"
+                  k | k `elem` ["G5-1", "G5-1s"] -> "Nonzero se_scope_LowSE"
+                  k | k `elem` ["G5-4", "G5-P4lo", "G5-P5lo", "G5-P5hi"] -> "Nonzero se_scope_Minimum"
+                  "G6-P2hi" -> "Nonzero se_scope_Ceiling"
+                  "G6-P3hi" -> "Nonzero us_form_6251_OverBand"
                   "G5-1lo" -> "box1"
                   "G6-1" -> "Nonzero se_scope_LowSE"
                   "G7-P2hi" -> "Nonzero se_scope_Ceiling"

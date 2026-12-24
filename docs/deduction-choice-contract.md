@@ -12,14 +12,15 @@ by `tenforty-q3r`. It replaces the 2026-08-01 legacy contract
 | --- | --- |
 | `"Auto"` (default) | Take the larger of the federal standard deduction and Schedule A. |
 | `"Standard"` | Take the standard deduction, even when Schedule A is larger. |
-| `"Itemized"` | Take Schedule A, even when it is smaller or zero. |
+| `"Itemized"` | Take Schedule A, even when it is smaller or zero. For 2018 and 2019 it has no effect: the larger is taken. |
 
 **Married filing separately.** A filer whose spouse itemizes on the federal
 return may not take the standard deduction (IRC 63(c)(6)(A); [IRS Topic
 501](https://www.irs.gov/taxtopics/tc501)), and no input carries the spouse's
 choice. Pass `"Itemized"` for such a return: `"Auto"` takes the larger and
 can give a standard deduction the filer is not allowed. Nothing in the result
-reports this today.
+reports this today. For 2018 and 2019 `"Itemized"` does not force Schedule A,
+so such a return can still get the standard deduction.
 
 `federal_itemized` (or the deprecated `itemized_deductions`) and
 `state_and_local_taxes` supply Schedule A. They

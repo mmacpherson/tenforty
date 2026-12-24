@@ -107,6 +107,8 @@ and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
   [Backends][states-before-2024] lists them.
 - **Other states:** still in progress, so not computed unless you ask; see
   [Backends][backends].
+- **Not computed:** retirement income, most adjustments and credits, and some
+  situations; see [what tenforty leaves out][coverage].
 
 
 ## Compare many scenarios at once
@@ -353,6 +355,7 @@ how tests use official sources.
 [state-exclusions]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#state-tax-exclusions
 [backends]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md
 [ots-deprecation]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#explicit-ots-for-2024-and-later-is-deprecated
+[coverage]: https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md
 [polars]: https://pola.rs
 [examples]: https://github.com/mmacpherson/tenforty/blob/main/docs/examples.md
 [api-marginal-rates]: https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md#marginal-rates-for-every-input

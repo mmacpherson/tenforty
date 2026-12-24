@@ -49,9 +49,9 @@ checkHousehold credit route facts = do
     Saver {} -> do
       unless (Map.notMember NoCredits facts) (Left "Unexpected NoCredits with Form 8880")
       pure saverConfirmations
-  when (withDependents credit) $ unless (Map.size facts == length required) (Left "Unexpected dependent household confirmation")
   forM_ required $ \confirmation ->
     unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
+  when (withDependents credit) $ unless (Map.size facts == length required) (Left "Unexpected dependent household confirmation")
 
 wageGraph :: Either String ComputationGraph
 wageGraph = do
@@ -65,7 +65,7 @@ assembleWages h credit amounts = do
   unless (length amounts == length keys) (Left "Missing or unexpected W-2 box")
   variant <- prepareVariant h credit
   let inactive = filter (`notElem` keys) boxInputs
-      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ [socialSecurityBox] ++ investmentKeys ++ seKeys ++ excludedInputs])
+      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ [socialSecurityBox, secondBox] ++ investmentKeys ++ seKeys ++ excludedInputs])
   unless (Map.size values == length (cgInputs g)) (Left "Unexpected wage graph inputs")
   pure (g, values)
 

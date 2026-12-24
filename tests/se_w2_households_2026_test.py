@@ -62,7 +62,7 @@ def test_mixed_contract():
         if h["filing_status"] == "Married/Joint":
             exceptions = {
                 f"se_{owner}_{jobs}_w2"
-                for owner in ("primary", "spouse")
+                for owner in ("primary", "spouse", "both")
                 for jobs in ("primary", "spouse", "both")
             }
         assert {
@@ -93,16 +93,21 @@ def test_mixed_contract():
     assert mixed["box5"]["total_max_inclusive"] == 225000
     assert mixed["box5"]["at_least_box1"] is True
     assert mixed["box3"]["box5_cap"] == 184500
-    assert mixed["box3"]["input"] == "us_schedule_se_L8a"
-    assert mixed["inactive_social_security_zero"] == []
-    assert single["inactive_social_security_zero"] == ["us_schedule_se_L8a"]
+    assert mixed["box3"]["owner_from"] == {
+        "us_schedule_se_L8a": "us_schedule_1_FirstBusiness"
+    }
+    assert mixed["inactive_social_security_zero"] == ["us_schedule_se_b_L8a"]
+    assert single["inactive_social_security_zero"] == [
+        "us_schedule_se_L8a",
+        "us_schedule_se_b_L8a",
+    ]
     prepared = admit_and_prepare(loaded, _probe(loaded))
     assert prepared.allow_nonzero == (WAGE_TAX,)
     assert {k: v for k, v in prepared.node_inputs.items() if v} == {
         "wages_First": 180000,
         "wages_FirstMed": 205000,
         "us_schedule_se_L8a_w2_ss_wages": 184500,
-        "us_schedule_1_L3_business": 10000,
+        "us_schedule_1_FirstBusiness": 10000,
         "se_scope_Supplied": 1,
     }
 

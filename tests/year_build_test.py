@@ -77,11 +77,12 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 46
+    assert len(inputs) == len(graph["inputs"]) == 48
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
     assert coverage["box_descriptors"] == {
+        "us_schedule_se_b_L8a": {"owner": "business_owner", "box": 3},
         "us_schedule_se_L8a": {"owner": "business_owner", "box": 3},
         "wages_First": {"owner": "primary", "box": 1},
         "wages_Second": {"owner": "spouse", "box": 1},
@@ -111,7 +112,7 @@ def test_development_2026_wage_contract():
         assert (
             policy["confirm_true"]
             == (
-                "Under65 NotBlind NotClaimable NoDependents OneW2 WagesOnly "
+                "Under65 NotBlind NotClaimable ResidentAllYear NoDependents OneW2 WagesOnly "
                 "StandardDeduction NoAdjustments NoAdditionalDeductions NoCredits "
                 "NoOtherTaxes NoForm1062"
             ).split()
@@ -125,7 +126,9 @@ def test_development_2026_wage_contract():
             ).split()
         )
         assert policy["spouse_confirm_true"] == (
-            ["Under65", "NotBlind", "NotClaimable", "OneW2"] if policy is joint else []
+            ["Under65", "NotBlind", "NotClaimable", "ResidentAllYear", "OneW2"]
+            if policy is joint
+            else []
         )
         assert sorted(policy["required_boxes"]) == sorted(boxes)
         assert set(policy["inactive_boxes_zero"]) == set(both) - set(boxes)
