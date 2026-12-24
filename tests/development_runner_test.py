@@ -562,6 +562,59 @@ def test_evaluator_refuses_nonzero_require_zero_guard():
 
 
 @pytest.mark.requires_graph
+def test_development_2026_hsa_households_independent_csv():
+    """Rebuild G01-G27 from the independent HSA CSV and check total tax or the exact guard."""
+    loaded = load_development_year(2026)
+    rows = _read_csv("hsa-households-2026/cases.csv")
+    assert [row["id"] for row in rows] == [f"G{i:02}" for i in range(1, 28)]
+    excess = {"G04", "G05", "G07", "G11", "G20", "G21", "G25"}
+    for row in rows:
+        key = row["id"]
+        status = {"single": "Single", "mfj": "Married/Joint"}[row["status"]]
+        policy = _household_policy(loaded, status)["hsa"]
+        boxes = {}
+        amounts = {}
+        for owner, col in (("primary", "A"), ("spouse", "B")):
+            if owner == "spouse" and status == "Single":
+                continue
+            wages = Decimal(row["wages" + col])
+            boxes[owner] = {1: wages, 5: wages}
+            coverage = row[col + "_cov"]
+            amounts[owner] = {
+                "family_coverage": int(coverage == "family"),
+                "age_55_or_older": int(row[col + "_age55"] == "yes"),
+                "direct": Decimal(row[col + "_L2"]) if coverage else 0,
+                "w2_box12_code_w": Decimal(row[col + "_L9"]) if coverage else 0,
+            }
+        if status == "Married/Joint":
+            both = bool(row["B_cov"])
+            split = both and "family" in (row["A_cov"], row["B_cov"])
+            # The agreed primary allocation is an input only for a shared family limit.
+            amounts["both"] = {
+                "two_hsas": int(both),
+                "primary_family_allocation": Decimal(row["A_L6"]) if split else 0,
+            }
+        request = _base_request(
+            loaded,
+            status,
+            boxes,
+            confirmations=dict.fromkeys(policy["confirm_true"], True),
+            variant="hsa",
+            variant_amounts=amounts,
+        )
+        if key in excess or key == "G16":
+            guard = (
+                "us_form_8889_Excess" if key in excess else "us_schedule_1_LowAGI_eic"
+            )
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                evaluate_development_return(loaded, request)
+            assert (exc.value.stage, exc.value.field) == ("evaluate", guard), key
+        else:
+            result = evaluate_development_return(loaded, request)
+            assert result == pytest.approx(float(row["L24a"]), abs=1e-8, rel=0), key
+
+
+@pytest.mark.requires_graph
 def test_development_2026_saver_households_independent_csv():
     """Rebuild all 26 H01-H26 saver-credit requests directly from independent CSV."""
     loaded = load_development_year(2026)
@@ -768,11 +821,11 @@ def test_saver_credit_variant_refusals_and_no_auto_selection():
 
     # 6. Selecting one variant replaces only its own inactive_*_zero key and preserves others.
     multi_cov = deepcopy(loaded.coverage)
-    multi_cov["excluded_inputs_zero"].remove("us_1040_L10")
     multi_single = next(
         h for h in multi_cov["households"] if h["filing_status"] == "Single"
     )
-    multi_single["inactive_hsa_zero"] = ["us_1040_L10"]
+    # Exercise inheritance even if the saver variant stops restating the HSA list.
+    del multi_single["saver_credit"]["inactive_hsa_zero"]
     multi_loaded = LoadedDevelopmentYear(
         year=loaded.year,
         graph=loaded.graph,
@@ -791,7 +844,9 @@ def test_saver_credit_variant_refusals_and_no_auto_selection():
             variant_amounts=valid_saver_amounts,
         ),
     )
-    assert prepared_multi.node_inputs["us_1040_L10_adjustments"] == 0.0
+    assert multi_single["inactive_hsa_zero"]
+    for key in multi_single["inactive_hsa_zero"]:
+        assert prepared_multi.node_inputs[multi_cov["input_nodes"][key]] == 0.0
 
 
 @pytest.mark.requires_graph
