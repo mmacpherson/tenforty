@@ -35,48 +35,75 @@ LINES = {
 }
 
 
+AMT_LINES = {
+    "L15": LINES["L15"],
+    "L16": LINES["L16"],
+    "L24a": LINES["L24a"],
+    "A1a": "us_1040_A1a",
+    "A1b": "us_1040_A1b",
+    "A2a": LINES["L12e"],
+    "A4": "us_1040_A4",
+    "A5": "us_1040_A5",
+    "A6": "us_1040_A6",
+    "A7": "us_1040_A7",
+    "A9": "us_1040_A9",
+    "A10": "us_1040_A10",
+    "A11": "us_1040_A11",
+}
+
+
 def _accepted():
     with (FIXTURES / "cases.csv").open(encoding="utf-8") as stream:
         cases = {row["id"]: row for row in csv.DictReader(stream)}
+    with (FIXTURES.parent / "form6251-2026" / "cases.csv").open(
+        encoding="utf-8"
+    ) as stream:
+        amt = {row["id"]: row for row in csv.DictReader(stream)}
     requests = json.loads((FIXTURES / "requests.json").read_text(encoding="utf-8"))
     assert len(cases) == 21
-    assert len(requests) == 29
-    assert {r["id"] for r in requests} == cases.keys() | CONTROLS.keys()
+    assert len(amt) == 23
+    assert len(requests) == 52
+    assert {r["id"] for r in requests} == cases.keys() | amt.keys() | CONTROLS.keys()
     accepted = []
     for request in requests:
         key = request["id"]
-        case = cases["W12"] if key in CONTROLS else cases[key]
+        if key in amt:
+            case = amt[key]
+        else:
+            case = cases["W12"] if key in CONTROLS else cases[key]
         wages = float(case["wages"])
         assert request["box1"] == wages
         if key in CONTROLS:
             medicare, reason = CONTROLS[key]
         else:
-            medicare, reason = wages, None
+            medicare, reason = min(wages, 200_000), None
             if wages < 19_540:
                 reason = "Outside the verified zero-EIC range"
-            elif wages > 90_100:
-                reason = "Outside the verified AMT range"
+            elif wages > 200_000:
+                reason = "Outside the verified box 1 range"
         assert request["box5"] == medicare
         if reason is not None:
             assert request["refusal"] == reason, key
             assert "inputs" not in request
         else:
             assert "refusal" not in request
-            accepted.append((key, request["inputs"], case))
-    assert len(accepted) == 11
+            accepted.append(
+                (key, request["inputs"], case, AMT_LINES if key in amt else LINES)
+            )
+    assert len(accepted) == 30
     return accepted
 
 
 @pytest.mark.requires_graph
 def test_wage_replay_2026():
-    """Check 18 refusals and eight independent fields for each accepted request."""
+    """Check 22 refusals and the wage and AMT fields on admitted requests."""
     from tenforty.graphlib import FilingStatus, Graph, Runtime
 
     graph = Graph.from_json((FIXTURES / "graph.json").read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     names = graph.input_names()
-    assert len(names) == 10
-    for key, inputs, case in _accepted():
+    assert len(names) == 9
+    for key, inputs, case, lines in _accepted():
         runtime = Runtime(graph, FilingStatus.single())
         assert len(inputs) == len(names)
         assigned = set()
@@ -86,7 +113,9 @@ def test_wage_replay_2026():
             assigned.add(name)
             runtime.set(name, amount)
         assert assigned == set(names)
-        for line, node in LINES.items():
+        assert runtime.eval(AMT_LINES["A11"]) == 0
+        assert runtime.eval("us_1040_L17_additional_income_tax") == 0
+        for line, node in lines.items():
             assert runtime.eval(node) == pytest.approx(
                 float(case[line]), abs=1e-8, rel=0
             ), (key, line)

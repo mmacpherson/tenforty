@@ -2,7 +2,7 @@
 -- The caller establishes the tax method and supplies every schedule amount,
 -- including explicit zeros. Eligibility and worksheet selection are separate.
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf pp. 1–2
-module US1040Core_2026 (TaxRoute (..), prepare1040, ordinary1040) where
+module US1040Core_2026 (TaxRoute (..), prepare1040, ordinary1040, ordinary1040With) where
 
 import Control.Monad (unless)
 import Data.Map.Strict qualified as Map
@@ -25,7 +25,10 @@ prepare1040 route amounts = do
   pure (compileForm frm, amounts)
 
 ordinary1040 :: Either FormError Form
-ordinary1040 = form "us_1040" 2026 $ do
+ordinary1040 = ordinary1040With (\_ _ _ _ -> keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
+
+ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)) -> Either FormError Form
+ordinary1040With additionalTax = form "us_1040" 2026 $ do
   defineTable federalBracketsTable2026
   income <- keyInput "L9" "income" "Total income"
   adjustments <- keyInput "L10" "adjustments" "Adjustments to income"
@@ -38,7 +41,7 @@ ordinary1040 = form "us_1040" 2026 $ do
   -- Line 11b carries line 11a unchanged.
   taxable <- interior "L15" "taxable_income" (agi `subtractNotBelowZero` l14)
   tax <- interior "L16" "ordinary_tax" (form1040TaxOnAmount "federal_brackets_2026" taxable)
-  l17 <- keyInput "L17" "additional_income_tax" "Schedule 2 line 3"
+  l17 <- additionalTax agi deduction l14 tax
   l18 <- interior "L18" "tax_before_credits" (tax .+. l17)
   children <- keyInput "L19" "dependent_credits" "Schedule 8812 credits"
   credits <- keyInput "L20" "other_credits" "Schedule 3 line 8"

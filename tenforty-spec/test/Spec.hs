@@ -33,6 +33,7 @@ import ExprProperties qualified
 import FederalChainsSpec2026 qualified
 import FederalTaxTable2026Spec qualified
 import Form2441Spec2026 qualified
+import Form6251Spec2026 qualified
 import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
 import HsaSpec2026 qualified
@@ -139,6 +140,7 @@ spec n = do
   FederalChainsSpec2026.spec
   FederalTaxTable2026Spec.spec
   Form2441Spec2026.spec
+  Form6251Spec2026.spec
   Form8880Spec2026.spec
   Form8959Spec2026.spec
   HsaSpec2026.spec
