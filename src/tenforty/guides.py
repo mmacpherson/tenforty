@@ -292,7 +292,7 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "The same holds for these situations: a blind filer or spouse, someone who can be claimed as a dependent, "
-                "a nonresident or dual-status alien, both spouses self-employed on a joint return, "
+                "a nonresident or dual-status alien, a joint return with self-employment income, "
                 "and 28%-rate gain such as collectibles or unrecaptured section 1250 gain."
             ),
             (

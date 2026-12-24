@@ -142,7 +142,7 @@ def test_federal_guide_says_what_is_left_out(year):
         "a blind filer or spouse",
         "someone who can be claimed as a dependent",
         "a nonresident or dual-status alien",
-        "both spouses self-employed on a joint return",
+        "a joint return with self-employment income",
         "collectibles or unrecaptured section 1250 gain",
         "docs/coverage.md",
         "federal-only workaround",
