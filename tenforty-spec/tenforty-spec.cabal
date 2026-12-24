@@ -413,6 +413,8 @@ test-suite tenforty-spec-test
     DEFormPITRES_2025
     EicTableSpec
     ExprProperties
+    FederalChains2026
+    FederalChainsSpec2026
     FederalTaxTable
     FederalTaxTable2026Spec
     FLNoTax_2024
