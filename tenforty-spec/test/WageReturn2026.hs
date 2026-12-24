@@ -4,7 +4,7 @@
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
 -- Rev. Proc. 2025-32 §4.14, basic standard deduction
 -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
-module WageReturn2026 (Confirmation (..), prepareWages) where
+module WageReturn2026 (Confirmation (..), prepareWages, checkHousehold, assembleWages) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -34,24 +34,35 @@ data Confirmation
 prepareWages :: Maybe FilingStatus -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Maybe Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepareWages status route facts box1 = do
   unless (status == Just Single) (Left "Require Single filing status")
-  unless (route == Just Ordinary) (Left "Require ordinary tax route")
-  forM_ [minBound .. maxBound] $ \confirmation ->
-    unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
+  checkHousehold route facts
   wages <- maybe (Left "Missing W-2 box 1") Right box1
   unless (wages > 0 && not (isInfinite wages)) (Left "Require finite positive W-2 box 1")
   checkBand wages
   source <- either (Left . show) Right wageLines
+  assembleWages source Nothing [("wages_L1a", wages)]
+
+checkHousehold :: Maybe TaxRoute -> Map.Map Confirmation Bool -> Either String ()
+checkHousehold route facts = do
+  unless (route == Just Ordinary) (Left "Require ordinary tax route")
+  forM_ [minBound .. maxBound] $ \confirmation ->
+    unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
+
+-- With a connected 8959, line 12 is the only possible Schedule 2
+-- Part II amount. The railroad and self-employment inputs are zero.
+assembleWages :: Form -> Maybe Form -> [(Text, Double)] -> Either String (ComputationGraph, Map.Map Text Double)
+assembleWages source medicare inputs = do
   core <- either (Left . show) Right $ ordinary1040With $ \agi deduction deductions regular -> do
     amt <- amtLines agi deduction deductions regular
     -- Schedule 2 line 2 is the only possible tax on line 3 in this slice.
     interior "L17" "additional_income_tax" (amt .+. dollars 0)
   let fromWages = lineRef "wages"
-  wired <- connect core [("L9", fromWages "L9"), ("L12e", fromWages "L12e")]
-  chain <- assemble [source, wired {formOutputIds = Set.singleton "L24a"}]
-  -- Each zero is conditional on the confirmations above. Enumerate the
-  -- lines so an added input cannot acquire an implicit zero.
-  let excluded = ["L10", "L12f", "L13a", "L13b", "L19", "L20", "L23", "L24b"]
-  values <- prepare chain (Map.fromList (("wages_L1a", wages) : [("us_1040_" <> key, 0) | key <- excluded]))
+      (forms, links, offsets) = case medicare of
+        Nothing -> ([], [], [("us_1040_L23", 0)])
+        Just m -> ([m], [("L23", lineRef "us_form_8959" "L12")], [])
+  wired <- connect core ([("L9", fromWages "L9"), ("L12e", fromWages "L12e")] ++ links)
+  chain <- assemble ([source] ++ forms ++ [wired {formOutputIds = Set.singleton "L24a"}])
+  let excluded = ["L10", "L12f", "L13a", "L13b", "L19", "L20", "L24b"]
+  values <- prepare chain (Map.fromList (inputs ++ offsets ++ [("us_1040_" <> key, 0) | key <- excluded]))
   let compiled = graph chain
       isTotal k = maybe False ("us_1040_L24a_" `T.isPrefixOf`) (Map.lookup k (cgNodes compiled) >>= nodeName)
   case filter isTotal (cgOutputs compiled) of
