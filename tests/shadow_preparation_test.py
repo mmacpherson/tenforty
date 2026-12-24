@@ -790,25 +790,15 @@ def test_live_shadow_preparation_sample() -> None:
         assert interest_fed["us_form_8960_L1_taxable_interest"] == "5000"
 
     # 2. Structured error comparison (no message-text inference):
-    # - 10 of 12 paired state refusals match on all 3 structured fields
-    #   (kind, stage, field): all 8 required_fact refusals + both IN invariant
-    #   refusals (`in_county_code_on_chart`).
-    # - `oh_joint_inapplicable_{2024,2025}` differs because Python's
-    #   UnsupportedInputError leaves code=None and identifier=None on
-    #   inapplicable-status refusals.
+    # - All 12 paired state refusals match on all 3 structured fields
+    #   (kind, stage, field): the 8 required_fact refusals, both IN invariant
+    #   refusals (`in_county_code_on_chart`) and both
+    #   `oh_joint_inapplicable_{2024,2025}` refusals.
     # - `fed_ctc_refusal_{2024,2025}`: both refuse num_ctc_dependents above
     #   num_dependents. Python's model ValidationError has no structured field;
     #   the manifest lowering refuses the negative derived count with the
     #   derivation id.
     expected_error_diffs = {
-        f"oh_joint_inapplicable_{y}": (
-            None,
-            None,
-            "unsupported_input",
-            "state_facts.OH.spouses_both_have_qualifying_income",
-        )
-        for y in (2024, 2025)
-    } | {
         f"fed_ctc_refusal_{y}": (
             "validation_error",
             None,

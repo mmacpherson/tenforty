@@ -10,7 +10,7 @@ LINES = {
     "SE_L13": "us_schedule_se_L13_se_tax_deduction",
     "S1_L3": "us_schedule_1_L3_business",
     "S1_L10": "us_schedule_1_L10_other_income",
-    "S1_L15": "us_schedule_se_L13_se_tax_deduction",
+    "S1_L15": "us_schedule_1_L15_half_se",
     "S1_L26": "us_schedule_1_L26_adjustments",
     "F8959_L4": "us_form_8959_L4_total_medicare_wages",
     "F8959_L12": "us_form_8959_L12_additional_medicare_wages_rrta",
@@ -51,7 +51,7 @@ MIXED_LINES = {
     "F8959_L6": "us_form_8959_L6_excess_wages",
     "F8959_L7": "us_form_8959_L7_additional_medicare_wages",
     "F8959_L15": "us_form_8959_L4_total_medicare_wages",
-    "S2_L4": LINES["SE_L12"],
+    "S2_L4": "us_schedule_2_L4_se_tax",
     "S2_L11": LINES["F8959_L18"],
     "S2_L17b": LINES["F8959_L12"],
 }

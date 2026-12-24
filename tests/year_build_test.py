@@ -77,11 +77,12 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 46
+    assert len(inputs) == len(graph["inputs"]) == 48
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
     assert coverage["box_descriptors"] == {
+        "us_schedule_se_b_L8a": {"owner": "business_owner", "box": 3},
         "us_schedule_se_L8a": {"owner": "business_owner", "box": 3},
         "wages_First": {"owner": "primary", "box": 1},
         "wages_Second": {"owner": "spouse", "box": 1},
