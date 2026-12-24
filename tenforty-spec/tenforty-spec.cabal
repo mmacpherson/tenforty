@@ -666,6 +666,8 @@ test-suite tenforty-spec-test
     VirginiaForm760
     VTIN111_2024
     VTIN111_2025
+    WageAdmission2026
+    WageAdmissionSpec2026
     WageReturn2026
     WageReturnSpec2026
     WANoTax_2024
