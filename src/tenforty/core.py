@@ -68,6 +68,7 @@ from .routing import (
     graph_covers,
     require_ots_serves,
     select_backend,
+    warn_explicit_ots,
 )
 from .state_facts import StateFacts
 
@@ -1691,13 +1692,32 @@ Route = Callable[[object, object], Engine]
 """Select the engine for a (year, state) group, or raise before evaluation."""
 
 
-def _choice_route(backend: str, allow_unvalidated: bool) -> Route:
+@dataclass(frozen=True)
+class _ChoiceRoute:
     """Route by the public ``backend`` and ``allow_unvalidated`` arguments."""
 
-    def route(year: object, state: object) -> Engine:
-        return select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
+    backend: str
+    allow_unvalidated: bool
 
-    return route
+    def __call__(self, year: object, state: object) -> Engine:
+        return select_backend(
+            self.backend, year, state, allow_unvalidated=self.allow_unvalidated
+        )
+
+
+def _choice_route(backend: str, allow_unvalidated: bool) -> Route:
+    """Route by the public ``backend`` and ``allow_unvalidated`` arguments."""
+    return _ChoiceRoute(backend, allow_unvalidated)
+
+
+def _warn_routed(route: Route, engines: Mapping[tuple[object, object], Engine]) -> None:
+    """Warn at the public caller's line if it asked for OTS on a deprecated year.
+
+    Called once per public call, after every group is routed and its engine
+    found installed, from ``_evaluate_return`` or ``_evaluate_returns``.
+    """
+    if isinstance(route, _ChoiceRoute):
+        warn_explicit_ots(route.backend, engines, stacklevel=5)
 
 
 def _evaluate_with_engine(
@@ -1833,7 +1853,9 @@ def evaluate_return(
     2024-2025 return on graph; a state return outside graph scope, which graph
     is not yet validated for, raises ``UnsupportedReturnError`` naming the
     reasons, unless ``allow_unvalidated=True``. An explicit backend is never
-    reinterpreted. A request no backend can serve raises
+    reinterpreted. "ots" for 2024 or later is deprecated: it emits
+    ``OTSBackendDeprecationWarning`` and stops working in the first release
+    that supports tax year 2026. A request no backend can serve raises
     ``UnsupportedReturnError`` before evaluation, whatever ``on_error`` says. A
     computation that fails raises under ``on_error="raise"``; under "warn" or
     "ignore" it returns ``InterpretedTaxReturn.failed()``, whose every field is
@@ -1940,6 +1962,7 @@ def _evaluate_return(
     row = replace(row, engine=engine)
     _check_routed_facts(models, [row])
     _require_available(engine, [(input_data.year, input_data.state)])
+    _warn_routed(route, {(input_data.year, input_data.state): engine})
     if engine == "ots":
         require_ots_supports(
             input_data.year.value,
@@ -1996,6 +2019,7 @@ def evaluate_returns(
     for element-wise evaluation with scalar broadcasting. ``backend`` is chosen
     as in ``evaluate_return``: "ots" or "graph" forces one engine, and
     "auto" (the default) splits the batch by year and picks the engine per year and state.
+    "ots" for 2024 or later warns once per call, as in ``evaluate_return``.
     ``allow_unvalidated`` is as in ``evaluate_return``. Every row is routed
     before any is evaluated, so one refused row refuses the whole batch.
 
@@ -2310,6 +2334,7 @@ def _evaluate_returns(
         _require_available(
             engine, [group for group, routed in engines.items() if routed == engine]
         )
+    _warn_routed(route, engines)
 
     if mode == "cross":
         group_params = {

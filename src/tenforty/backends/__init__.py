@@ -6,7 +6,13 @@ from functools import lru_cache
 
 from .._ots_extension import ots_unavailable_reason
 from ..models import BackendUnavailableError
-from ..routing import BackendChoice, Engine, explain_graph_route, select_backend
+from ..routing import (
+    BackendChoice,
+    Engine,
+    explain_graph_route,
+    select_backend,
+    warn_explicit_ots,
+)
 from .ots import OTSBackend
 from .protocol import TaxBackend
 
@@ -91,13 +97,19 @@ def get_backend(
             ``allow_unvalidated=True``.
         BackendUnavailableError: If the selected backend is not installed.
 
+    Warns:
+        OTSBackendDeprecationWarning: ``backend="ots"`` for 2024 or later,
+            which stops working in the first release that supports tax year 2026.
+
     """
     engine = select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
     try:
-        return require_available(engine)
+        selected = require_available(engine)
     except BackendUnavailableError as error:
         if engine != "graph":
             raise
         raise BackendUnavailableError(
             f"{error}. {explain_graph_route([(year, state)])}"
         ) from None
+    warn_explicit_ots(backend, {(year, state): engine}, stacklevel=3)
+    return selected

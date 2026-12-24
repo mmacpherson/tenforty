@@ -34,6 +34,7 @@ from tenforty.routing import OTS_REFUSED_RETURNS, ots_covers
 from tests.fixtures import ots_reference
 
 from .fixtures.helpers import out_of_scope_ots_state
+from .fixtures.ots_deprecation import explicit_ots_warning
 
 ON_ERROR_POLICIES = ("raise", "warn", "ignore")
 OUT_OF_SCOPE_2024 = OTSState(out_of_scope_ots_state(2024)[0])
@@ -136,7 +137,8 @@ def test_auto_routed_to_ots_refuses_exactly_as_explicit_ots(case):
         "dependent_exemptions": 4_000,
     }
     with pytest.raises(UnsupportedInputError) as explicit:
-        tenforty.evaluate_return(**kwargs, backend="ots")
+        with explicit_ots_warning("ots", year):
+            tenforty.evaluate_return(**kwargs, backend="ots")
     with pytest.raises(UnsupportedInputError) as auto:
         tenforty.evaluate_return(**kwargs, backend="auto")
     assert str(auto.value) == str(explicit.value)

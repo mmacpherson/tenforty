@@ -18,6 +18,7 @@ from tenforty.backends import GraphBackend, OTSBackend, get_backend
 from tenforty.models import OTSState
 
 from .fixtures.helpers import out_of_scope_ots_state
+from .fixtures.ots_deprecation import explicit_ots_warning
 from .fixtures.required_facts import credit_neutral_facts
 
 OTS_ONLY_YEARS = (2018, 2019, 2020, 2021, 2022, 2023)
@@ -323,7 +324,8 @@ def test_explicit_auto_refuses_what_it_cannot_route(engine_calls, year):
 @pytest.mark.requires_ots
 def test_explicit_backends_are_unchanged_by_the_default(engine_calls, year):
     """backend="ots" stays OTS and backend="graph" stays graph in graph years."""
-    tenforty.evaluate_return(year=year, w2_income=80_000, backend="ots")
+    with explicit_ots_warning("ots", year):
+        tenforty.evaluate_return(year=year, w2_income=80_000, backend="ots")
     assert _engines(engine_calls) == {year: {"ots"}}
     engine_calls.clear()
     tenforty.evaluate_return(year=year, state="IL", w2_income=80_000, backend="graph")
@@ -347,7 +349,8 @@ def test_get_backend_uses_the_shared_selector(year, backend):
         with pytest.raises(UnsupportedReturnError):
             get_backend(backend, year)
         return
-    instance = get_backend(backend, year)
+    with explicit_ots_warning(backend, year):
+        instance = get_backend(backend, year)
     assert isinstance(instance, OTSBackend if expected == "ots" else GraphBackend)
 
 
@@ -360,7 +363,8 @@ def test_evaluate_return_routes_by_year(engine_calls, year, backend):
             tenforty.evaluate_return(year=year, w2_income=50_000, backend=backend)
         assert engine_calls == []
         return
-    result = tenforty.evaluate_return(year=year, w2_income=50_000, backend=backend)
+    with explicit_ots_warning(backend, year):
+        result = tenforty.evaluate_return(year=year, w2_income=50_000, backend=backend)
     assert result.federal_total_tax > 0
     assert _engines(engine_calls) == {year: {expected}}
 
@@ -394,7 +398,8 @@ def test_evaluate_returns_routes_by_year(engine_calls, year, backend, mode):
             tenforty.evaluate_returns(**call)
         assert engine_calls == []
         return
-    frame = tenforty.evaluate_returns(**call)
+    with explicit_ots_warning(backend, year):
+        frame = tenforty.evaluate_returns(**call)
     assert frame.height == 2
     assert _engines(engine_calls) == {year: {expected}}
 
@@ -904,8 +909,10 @@ def test_enum_year_matches_integer_year_in_batches(backend, mode):
     from tenforty.models import OTSYear
 
     call = {"w2_income": [50_000.0, 60_000.0], "backend": backend, "mode": mode}
-    by_enum = tenforty.evaluate_returns(year=OTSYear.YEAR_2025, **call)
-    by_int = tenforty.evaluate_returns(year=2025, **call)
+    with explicit_ots_warning(backend, 2025):
+        by_enum = tenforty.evaluate_returns(year=OTSYear.YEAR_2025, **call)
+    with explicit_ots_warning(backend, 2025):
+        by_int = tenforty.evaluate_returns(year=2025, **call)
     assert by_enum.equals(by_int)
 
 
@@ -966,7 +973,8 @@ def test_default_backend_applies_the_state_facts_contract(engine_calls):
     engine_calls.clear()
 
     if _ots_extension.ots_extension_installed():
-        no_fact = tenforty.evaluate_return(**oh_joint, backend="ots")
+        with explicit_ots_warning():
+            no_fact = tenforty.evaluate_return(**oh_joint, backend="ots")
         assert [record.id for record in no_fact.assumptions] == [
             "federal.form_8959.line_1.w2_box_1_used_as_box_5",
             "oh.ots.joint_filing_credit.not_taken",

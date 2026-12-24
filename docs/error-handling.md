@@ -61,7 +61,7 @@ The default is `"auto"`, on every install. The choices mean:
 
 | `backend` | 2018-2023 | 2024-2025 |
 |-----------|-----------|-----------|
-| `"ots"` | OTS | OTS |
+| `"ots"` | OTS | OTS, deprecated: emits `OTSBackendDeprecationWarning` ([details](backends.md#explicit-ots-for-2024-and-later-is-deprecated)) |
 | `"graph"` | raises `UnsupportedReturnError` | graph for federal-only returns and states in graph scope; another state raises `UnsupportedReturnError` unless `allow_unvalidated=True` |
 | `"auto"` (default) | OTS | graph for federal-only returns and states in graph scope; otherwise OTS, or `UnsupportedReturnError` |
 
