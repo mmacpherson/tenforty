@@ -35,6 +35,7 @@ import Form2441Spec2026 qualified
 import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
 import OperationCorpusSpec qualified
+import Ordinary1040Spec2026 qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
 import ScheduleSE2026Spec qualified
 import System.Environment (lookupEnv)
@@ -135,6 +136,7 @@ spec n = do
   Form8880Spec2026.spec
   Form8959Spec2026.spec
   OperationCorpusSpec.spec
+  Ordinary1040Spec2026.spec
 
   describe "Form obligations" $ do
     it "emits each declaration and reports only outputs reached by a stub" $ do
