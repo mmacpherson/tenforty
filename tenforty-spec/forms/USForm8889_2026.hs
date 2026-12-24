@@ -5,7 +5,7 @@
 -- portion of line 16 covered by the exception, not a checkbox value.
 -- https://www.irs.gov/pub/irs-pdf/f8889.pdf (p. 1)
 -- https://www.irs.gov/pub/irs-pdf/i8889.pdf (lines 9, 13 and 14–17)
-module USForm8889_2026 (usForm8889_2026) where
+module USForm8889_2026 (usForm8889_2026, wageHSA) where
 
 import TenForty
 
@@ -32,3 +32,51 @@ usForm8889_2026 = form "us_form_8889" 2026 $ do
   excepted <- keyInput "Excepted" "excepted_distributions" "Portion of line 16 exempt from the additional tax"
   _ <- keyOutput "L17b" "additional_tax" "Additional tax for Schedule 2 line 13c" ((l16 `subtractNotBelowZero` excepted) .*. rate 0.20)
   outputs ["L13", "L16", "L17b"]
+
+-- | Two copies of Part I, using the full-year chart in the 2026
+-- instructions pp. 4–8. A joint return can have just a primary HSA.
+-- Age is measured at year end. Box 12 code W already excludes cafeteria
+-- amounts from wages. No distributions, Archer MSA or qualified funding.
+-- https://www.irs.gov/pub/irs-pdf/i8889.pdf
+wageHSA :: Either FormError Form
+wageHSA = form "us_form_8889" 2026 $ do
+  familyA <- keyInput "FamilyA" "family_a" "Primary family coverage flag"
+  familyB <- keyInput "FamilyB" "family_b" "Spouse family coverage flag"
+  both <- keyInput "Both" "two_hsas" "Both spouses have HSAs"
+  share <- keyInput "Share" "primary_allocation" "Primary share if dividing the family limit, otherwise zero"
+  let z = dollars 0
+      one = dollars 1
+      joint x = byStatusE (byStatus z x z z z)
+      family = ifPos (familyA .+. familyB) one z
+      split = ifPos both family z
+      familyLimit = dollars 8750
+      cents x = roundE (x .*. rate 100) .*. rate 0.01
+      invalidFlag x = ifPos x (ifPos (x .-. one) one (one .-. x)) z
+      owner suffix active allocation = do
+        let lid n = LineId ("L" <> n <> suffix)
+            ownerLine n name x = interior (lid n) (name <> suffix) (ifPos active x z)
+        older <- keyInput (LineId ("Older" <> suffix)) ("age55" <> suffix) "Age 55 or older"
+        personal <- keyInput (lid "2") ("direct" <> suffix) "Direct contributions"
+        employer <- keyInput (lid "9") ("employer" <> suffix) "Box 12 code W"
+        let extra = ifPos older (dollars 1000) z
+            catchUp = joint (ifPos family extra z)
+        l3 <- ownerLine "3" "limit" (ifPos family familyLimit (dollars 4400) .+. extra .-. catchUp)
+        l5 <- ownerLine "5" "after_msa" l3
+        l6 <- ownerLine "6" "allocation" (ifPos split allocation l5)
+        l7 <- ownerLine "7" "catch_up" catchUp
+        l8 <- ownerLine "8" "available" (l6 .+. l7)
+        l11 <- ownerLine "11" "funding" employer
+        l12 <- ownerLine "12" "remaining" (cents (l8 `subtractNotBelowZero` l11))
+        l13 <- ownerLine "13" "deduction" (smallerOf personal l12)
+        let excess = sumOf [cents (employer `subtractNotBelowZero` l8), cents (personal `subtractNotBelowZero` l12)]
+        pure (l13, excess, invalidFlag older, older)
+  (a, ea, fa, _) <- owner "A" one share
+  (b, eb, fb, olderB) <- owner "B" both (cents (familyLimit .-. share))
+  -- Whole-cent amounts only. Remove binary noise before testing excess
+  -- and before subtracting the combined deduction from gross income.
+  _ <- keyOutput "Deduction" "combined" "Combined line 13" (cents (a .+. b))
+  _ <-
+    keyOutput "Invalid" "facts" "Invalid flag or allocation" $
+      sumOf [fa, fb, invalidFlag both, invalidFlag familyA, invalidFlag familyB, ifPos both z (familyB .+. olderB), ifPos split (share `subtractNotBelowZero` familyLimit) share]
+  _ <- keyOutput "Excess" "unmodeled" "Excess requiring employer reconciliation or Form 5329" (ea .+. eb)
+  outputs ["Deduction", "Invalid", "Excess"]

@@ -13,8 +13,9 @@ import TenForty
 import US1040Core_2026 (ordinary1040With)
 import USForm6251_2026 (wageAMT)
 import USForm8880_2026 (wageForm8880)
+import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
-import WagePolicy2026 (Household (..))
+import WagePolicy2026 (Household (..), box1Floor)
 
 -- Replace an input only in the local copy of the form. All actual
 -- calculations still come from the same modules as the isolated tests.
@@ -31,18 +32,32 @@ wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
     ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare")]),
-    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L12e", lineRef "wages" "L12e"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
+    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
     ("us_schedule_2_2026.json", schedule),
     ("us_form_8880_2026.json", wageForm8880 >>= wire [("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
-    ("us_schedule_3_2026.json", credits)
+    ("us_schedule_3_2026.json", credits),
+    ("us_form_8889_2026.json", wageHSA),
+    ("us_schedule_1_2026.json", adjustments)
   ]
   where
     wire links frm = case connectInputs frm links of
       Left lid -> Left (UndefinedLine lid lid)
       Right wired -> Right wired
+    -- Equal whole-cent changes to wages and the HSA deduction must not
+    -- move AGI across a Tax Table boundary. Recover the integer cents
+    -- before subtracting. Single wages can have finer precision, so
+    -- preserve raw subtraction when the wage fails a cent round trip.
+    adjustedIncome wages deduction =
+      let toCents amount = roundE (amount .*. rate 100)
+          fromCents amount = dollars 1 .*. (amount ./. dollars 100)
+          raw = wages .-. deduction
+          exact = fromCents (toCents wages .-. toCents deduction)
+          delta = wages .-. fromCents (toCents wages)
+          single = ifPos delta raw (ifPos (dollars 0 .-. delta) raw exact)
+       in ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
     core =
-      ordinary1040With $
+      ordinary1040With adjustedIncome $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
     -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 4 and 8.
     -- The only admitted credit is Form 8880. At either stop its
@@ -51,6 +66,17 @@ wageForms =
       l4 <- interior "L4" "saver_credit" (importForm (lineRef "us_form_8880" "L12") .+. dollars 0)
       _ <- keyOutput "L8" "credits" "Nonrefundable credits" (l4 .+. dollars 0)
       outputs ["L8"]
+    -- https://www.irs.gov/pub/irs-pdf/f1040s1.pdf lines 13 and 26.
+    -- Require both wages and AGI outside the no-child EIC range until
+    -- the final instructions establish how to combine the two.
+    adjustments = form "us_schedule_1" 2026 $ do
+      l13 <- interior "L13" "hsa" (importForm (lineRef "us_form_8889" "Deduction") .+. dollars 0)
+      _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. dollars 0)
+      let threshold h = dollars (fromIntegral (box1Floor h))
+          single = threshold OneOwner
+          cutoff = byStatusE (byStatus single (threshold TwoOwners) single single single)
+      _ <- keyOutput "LowAGI" "eic" "AGI below verified EIC floor" (cutoff `subtractNotBelowZero` importForm (lineRef "us_1040" "L11a"))
+      outputs ["L26", "LowAGI"]
     schedule = form "us_schedule_2" 2026 $ do
       -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 2, 3, 17b, 21.
       -- Line 1z and other Part II taxes are excluded. Withholding on one
@@ -62,7 +88,7 @@ wageForms =
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L10", "L12f", "L13a", "L13b", "L19", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S2", "S3", "S6d", "S6l"]]
+excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L13b", "L19", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S2", "S3", "S6d", "S6l"]]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)

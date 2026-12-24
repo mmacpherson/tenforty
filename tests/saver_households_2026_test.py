@@ -111,6 +111,9 @@ def test_saver_households():
         inputs = request["inputs"]
         assert inputs.keys() == bindings.keys()
         expected = {k: 0 for k in coverage["excluded_inputs_zero"]}
+        expected.update(
+            dict.fromkeys(coverage["households"][0]["inactive_hsa_zero"], 0)
+        )
         for k, field in BOXES.items():
             expected[k] = 0 if single and field.endswith("B") else float(row[field])
         for k, (owner, _, field) in SAVER.items():

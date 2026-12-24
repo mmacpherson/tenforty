@@ -16,7 +16,7 @@ import WageForms2026 (boxInputs, excludedInputs, requiredBoxes)
 import WagePolicy2026
 import YearCatalog
 
-data Credit = NoCredit | Saver (Map.Map SaverFact Bool) (Map.Map SaverFact Bool) (Map.Map Text Double)
+data Credit = Hsa (Map.Map HsaFact Bool) (Map.Map Text Double) | NoCredit | Saver (Map.Map SaverFact Bool) (Map.Map SaverFact Bool) (Map.Map Text Double)
 
 prepareWages :: Maybe FilingStatus -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Maybe Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepareWages status route facts box1 = do
@@ -34,6 +34,9 @@ checkHousehold credit route facts = do
   unless (route == Just requiredRoute) (Left "Require ordinary tax route")
   required <- case credit of
     NoCredit -> pure confirmations
+    Hsa {} -> do
+      unless (Map.notMember NoAdjustments facts) (Left "Unexpected NoAdjustments with Form 8889")
+      pure hsaConfirmations
     Saver {} -> do
       unless (Map.notMember NoCredits facts) (Left "Unexpected NoCredits with Form 8880")
       pure saverConfirmations
@@ -50,22 +53,30 @@ assembleWages h credit amounts = do
   g <- wageGraph
   let keys = requiredBoxes h
   unless (length amounts == length keys) (Left "Missing or unexpected W-2 box")
-  saver <- prepareSaver h credit
+  variant <- prepareVariant h credit
   let inactive = filter (`notElem` keys) boxInputs
-      values = saver <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ excludedInputs])
+      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ excludedInputs])
   unless (Map.size values == length (cgInputs g)) (Left "Unexpected wage graph inputs")
   pure (g, values)
 
-prepareSaver :: Household -> Credit -> Either String (Map.Map Text Double)
-prepareSaver _ NoCredit = Right (Map.fromList [(key, 0) | key <- saverKeys TwoOwners])
-prepareSaver h (Saver primary spouse amounts) = do
-  let confirm required supplied = do
-        forM_ required $ \key -> unless (Map.lookup key supplied == Just True) (Left ("Require confirmation: " ++ show key))
-        unless (length required == Map.size supplied) (Left "Unexpected saver confirmation")
-      valid x = x >= 0 && not (isInfinite (x * 100)) && fromInteger (round (x * 100)) / 100 == x
-  confirm saverFacts primary
-  confirm (saverSpouseFacts h) spouse
-  let required = saverKeys h
-  unless (Map.size amounts == length required && all (`Map.member` amounts) required) (Left "Missing or unexpected saver amount")
-  unless (all valid amounts) (Left "Expected finite nonnegative saver amounts in whole cents")
-  pure (amounts <> Map.fromList [(key, 0) | key <- saverKeys TwoOwners, key `notElem` required])
+prepareVariant :: Household -> Credit -> Either String (Map.Map Text Double)
+prepareVariant h credit = do
+  active <- case credit of
+    NoCredit -> pure Map.empty
+    Hsa facts amounts -> do
+      confirm hsaFacts facts
+      validate (hsaKeys h) amounts
+    Saver primary spouse amounts -> do
+      confirm saverFacts primary
+      confirm (saverSpouseFacts h) spouse
+      validate (saverKeys h) amounts
+  pure (active <> Map.fromList [(key, 0) | key <- saverKeys TwoOwners ++ hsaKeys TwoOwners, Map.notMember key active])
+  where
+    confirm required supplied = do
+      forM_ required $ \key -> unless (Map.lookup key supplied == Just True) (Left ("Require confirmation: " ++ show key))
+      unless (length required == Map.size supplied) (Left "Unexpected variant confirmation")
+    valid x = x >= 0 && not (isInfinite (x * 100)) && fromInteger (round (x * 100)) / 100 == x
+    validate required amounts = do
+      unless (Map.size amounts == length required && all (`Map.member` amounts) required) (Left "Missing or unexpected variant amount")
+      unless (all valid amounts) (Left "Expected finite nonnegative amounts in whole cents")
+      pure amounts

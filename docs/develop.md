@@ -172,12 +172,16 @@ describes Single and joint returns with one W-2 per filer. The only output
 is Form 1040 line 24a, total tax. Public callers still cannot select 2026.
 
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
-[joint](../tests/fixtures/joint-wages-2026/evidence.md) and
-[Form 8880](../tests/fixtures/saver-households-2026/evidence.md) replays to exercise
+[joint](../tests/fixtures/joint-wages-2026/evidence.md),
+[Form 8880](../tests/fixtures/saver-households-2026/evidence.md) and
+[Form 8889](../tests/fixtures/hsa-households-2026/evidence.md) replays to exercise
 the graph. The raw graph computes arithmetic for prepared inputs. Admission
 separately requires the ordinary tax route, all confirmations and exclusions,
 each owner's boxes 1 and 5, totals within the declared bounds and zero tax
-on Form 6251 line 11 and Form 8959 line 12. The compiler checks the input
+on Form 6251 line 11 and Form 8959 line 12. The development graph accepts
+the saver credit and HSA deductions in separate scenarios. The HSA path
+also checks owner flags, family allocation, contribution limits and the AGI
+floor for excluding the earned income credit. The compiler checks the input
 and output bindings. A successful raw evaluation alone proves no eligibility.
 
 Spec CI regenerates both sets and checks freshness. Distribution jobs check

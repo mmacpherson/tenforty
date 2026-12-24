@@ -83,7 +83,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -138,6 +138,8 @@ describeHousehold h =
       "spouse_confirm_true" .= map show (spouseFacts h),
       "required_boxes" .= requiredBoxes h,
       "inactive_saver_zero" .= saverKeys TwoOwners,
+      "inactive_hsa_zero" .= hsaKeys TwoOwners,
+      "hsa" .= describeHsa h,
       "saver_credit" .= describeSaver h,
       "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
       "whole_cents" .= (h == TwoOwners),
@@ -166,8 +168,23 @@ describeSaver h =
     [ "confirm_true" .= (map show saverConfirmations ++ map show saverFacts),
       "spouse_confirm_true" .= (map show (spouseFacts h) ++ map show (saverSpouseFacts h)),
       "required_amounts" .= Map.fromList [(key, object ["owner" .= owner, "field" .= field]) | (key, owner, field) <- saverAmounts h],
+      "inactive_hsa_zero" .= hsaKeys TwoOwners,
       "inactive_saver_zero" .= (saverKeys TwoOwners \\ saverKeys h),
       "amounts_nonnegative" .= True,
       "amounts_whole_cents" .= True,
       "source" .= ("https://www.irs.gov/pub/irs-pdf/f8880.pdf pp. 1–2" :: T.Text)
+    ]
+
+describeHsa :: Household -> Value
+describeHsa h =
+  object
+    [ "confirm_true" .= (map show hsaConfirmations ++ map show hsaFacts),
+      "spouse_confirm_true" .= map show (spouseFacts h),
+      "required_amounts" .= Map.fromList [(key, object ["owner" .= owner, "field" .= field]) | (key, owner, field) <- hsaAmounts h],
+      "inactive_saver_zero" .= saverKeys TwoOwners,
+      "inactive_hsa_zero" .= (hsaKeys TwoOwners \\ hsaKeys h),
+      "amounts_nonnegative" .= True,
+      "amounts_whole_cents" .= True,
+      "encoding" .= ("Use 0/1 for family_coverage, age_55_or_older and two_hsas. Supply zeros for an absent spouse HSA. Supply the primary allocation only for two HSAs with any family coverage, zero otherwise." :: T.Text),
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/i8889.pdf pp. 4–8" :: T.Text)
     ]
