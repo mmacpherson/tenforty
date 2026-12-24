@@ -1,5 +1,5 @@
 -- | Test-only connections between the isolated 2026 forms.
-module FederalChains2026 (creditChain, earningsChain, assemble, prepare, Chain, graph) where
+module FederalChains2026 (creditChain, earningsChain, assemble, connect, prepare, Chain, graph) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map

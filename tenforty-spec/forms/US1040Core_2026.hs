@@ -2,7 +2,7 @@
 -- The caller establishes the tax method and supplies every schedule amount,
 -- including explicit zeros. Eligibility and worksheet selection are separate.
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf pp. 1–2
-module US1040Core_2026 (TaxRoute (..), prepare1040) where
+module US1040Core_2026 (TaxRoute (..), prepare1040, ordinary1040) where
 
 import Control.Monad (unless)
 import Data.Map.Strict qualified as Map
