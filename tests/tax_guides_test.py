@@ -3,6 +3,7 @@
 import inspect
 import json
 from dataclasses import asdict
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -126,3 +127,36 @@ def test_interview_checks_scope_before_mapping_a_sale():
     county = next(q for q in indiana.questions if "county_code" in q.inputs)
     assert "full-year" in county.prompt and "both spouses" in county.prompt
     assert "different counties" in county.prompt
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_federal_guide_says_what_is_left_out(year):
+    """Name the items with no input and point to the coverage page."""
+    checklist = tf.guide(year=year)
+    left_out = " ".join(checklist.limitations)
+    for phrase in (
+        "left out of the result, without a warning or a record in `result.assumptions`",
+        "Social Security, pensions, IRA distributions and unemployment compensation",
+        "other than the deductible half of self-employment tax",
+        "education, child and dependent care and saver's credits",
+        "a blind filer or spouse",
+        "someone who can be claimed as a dependent",
+        "a nonresident or dual-status alien",
+        "both spouses self-employed on a joint return",
+        "collectibles or unrecaptured section 1250 gain",
+        "docs/coverage.md",
+        "federal-only workaround",
+    ):
+        assert phrase in left_out
+        assert phrase in str(checklist)
+    assert (PAGES.parent / "coverage.md").is_file()
+
+
+def test_skill_asks_about_left_out_items():
+    """The shipped skill asks about omitted items and reports their direction."""
+    skill = files(tf).joinpath(".agents/skills/tenforty/SKILL.md").read_text("utf-8")
+    text = " ".join(skill.split())
+    assert "Ask whether any item the guide says is left out applies" in text
+    assert "A federal return with one is not refused" in text
+    assert "left out of the estimate and in which direction" in text
+    assert "docs/coverage.md" in text

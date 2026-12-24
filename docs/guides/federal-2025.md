@@ -30,6 +30,9 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 - This checklist covers taxable sales. Keep trades inside retirement accounts out of taxable stock gains.
 - `federal_total_tax` estimates Form 1040 line 24, including modeled self-employment, net investment income and Additional Medicare taxes. Ordinary employee payroll taxes are excluded.
 - Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.
+- Items with no input are left out of the result, without a warning or a record in `result.assumptions`. They include Social Security, pensions, IRA distributions and unemployment compensation; adjustments to income other than the deductible half of self-employment tax; and Schedule 3 credits such as the education, child and dependent care and saver's credits.
+- The same holds for these situations: a blind filer or spouse, someone who can be claimed as a dependent, a nonresident or dual-status alien, both spouses self-employed on a joint return, and 28%-rate gain such as collectibles or unrecaptured section 1250 gain.
+- See docs/coverage.md for each item's effect on the estimate, and for the federal-only workaround for some retirement income and unemployment, with its state caveat.
 
 ## Try a sample return
 
