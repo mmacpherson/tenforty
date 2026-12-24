@@ -297,6 +297,7 @@ executable tenforty-compile
     USForm8863_2024
     USForm8863_2025
     USForm8880_2026
+    USForm8889_2026
     USForm8959_2024
     USForm8959_2025
     USForm8959_2026
@@ -424,6 +425,7 @@ test-suite tenforty-spec-test
     GAForm500_2025
     HIHIN11_2024
     HIHIN11_2025
+    HsaSpec2026
     IAIA1040_2024
     IAIA1040_2025
     IDFORM40_2024
@@ -626,6 +628,7 @@ test-suite tenforty-spec-test
     USForm8863_2024
     USForm8863_2025
     USForm8880_2026
+    USForm8889_2026
     USForm8959_2024
     USForm8959_2025
     USForm8959_2026
