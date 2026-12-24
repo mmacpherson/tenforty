@@ -191,7 +191,7 @@ wageLines = form "wages" 2026 $ do
   let cents x = roundE (x .*. rate 100)
       investment = interest .+. dividends
       combined = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends) ./. dollars 100)
-      limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head OneOwner))
+      limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head Survivor))
   income <- keyOutput "L9" "income" "Total income" (ifPos investment combined total .+. l8)
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))

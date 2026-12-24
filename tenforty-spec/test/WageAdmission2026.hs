@@ -26,7 +26,10 @@ admitWages = admitWagesWith NoCredit
 
 admitWagesWith :: Credit -> WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
 admitWagesWith credit request = do
-  let h = if withDependents credit && filingStatus request == Just (statusFor Head) then Head else OneOwner
+  let h = case credit of
+        Dependents {} | filingStatus request == Just (statusFor Survivor) -> Survivor
+        _ | withDependents credit && filingStatus request == Just (statusFor Head) -> Head
+        _ -> OneOwner
       minimumWage = if withDependents credit then dependentFloor h else box1Floor h
   unless (filingStatus request == Just (statusFor h)) (Left "Require Single filing status")
   checkExclusions credit (exclusions request)

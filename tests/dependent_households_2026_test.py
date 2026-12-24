@@ -2,6 +2,7 @@
 
 import csv
 import json
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from tests.development_runner import (
 
 
 def test_dependent_policy():
-    """Pin all three declarations, especially the narrower Head of Household scope."""
+    """Pin dependent declarations, especially the narrower Head of Household scope."""
     manifest = DEVELOPMENT_DIR / "us_tax_graph_2026.manifest.json"
     households = json.loads(manifest.read_bytes())["coverage"]["households"]
     base = households[0]
@@ -33,7 +34,20 @@ def test_dependent_policy():
         assert (household.get("required_variant") == ["dependents", "care"]) == (
             status == "Head_of_House"
         )
-        assert set(policy["confirm_true"]) == facts | {
+        survivor = status == "Widow(er)"
+        extra = (
+            {
+                "SpouseDiedIn2024Or2025",
+                "JointEligibleInDeathYear",
+                "NotRemarriedByYearEnd",
+                "PaidOverHalfHomeCosts",
+                "ClaimedChildOrStepchild",
+                "SameChildHomeAllYear",
+            }
+            if survivor
+            else set()
+        )
+        assert set(policy["confirm_true"]) == facts | extra | {
             "FilingStatusConfirmed",
             "EligibleDependentsOnly",
             "RequiredIDsValid",
@@ -65,6 +79,7 @@ def test_dependent_policy():
             "us_form_8812_" + k: {
                 "owner": "return",
                 "field": field,
+                **({"require_zero": True} if survivor and k == "L6" else {}),
                 **({"provisional_item": "ChildCreditLimit"} if k == "L13" else {}),
             }
             for k, field in [
@@ -78,6 +93,98 @@ def test_dependent_policy():
             set(household["inactive_dependents_zero"])
             == policy["required_amounts"].keys()
         )
+
+
+def _dependent_amounts(row):
+    return {
+        field: Decimal(row[k])
+        for field, k in [
+            ("qualifying_children", "n_qualifying_children"),
+            ("other_dependents", "n_other_dependents"),
+            ("supplied_limit", "S8812_L13"),
+        ]
+        if row[k]
+    }
+
+
+@pytest.mark.requires_graph
+def test_survivor_households():
+    """Joint ordinary tax, personal Medicare wages and nonjoint Schedule 8812."""
+    from tenforty.graphlib import FilingStatus, Runtime
+
+    loaded = load_development_year(2026)
+    path = Path(__file__).parent / "fixtures/qss-wages-2026/cases.csv"
+    with path.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len({row["id"] for row in rows}) == 29
+    assert {r["id"] for r in rows if r["admit"] == "no"} == {
+        "G1-62974-lo",
+        "G1-200000-hi",
+        "G3-b5-200000.01",
+    }
+    with path.with_name("controls.csv").open(encoding="utf-8") as stream:
+        controls = list(csv.DictReader(stream))
+    assert len(controls) == 6
+    for row in controls:
+        assert row["admit"] == "no"
+        box1, box5 = Decimal(row["box1"]), Decimal(row["box5"])
+        request = replace(
+            _request(loaded, "Widow(er)", {"primary": box1}, _dependent_amounts(row)),
+            w2_boxes={"primary": {1: box1, 5: box5}},
+        )
+        if row["taxable_interest"]:
+            request = replace(
+                request,
+                variant="interest_dividends",
+                variant_amounts={
+                    "return": {
+                        "taxable_interest": Decimal(row["taxable_interest"]),
+                        "ordinary_dividends": 0,
+                        "qualified_dividends": 0,
+                    }
+                },
+            )
+        with pytest.raises(DevelopmentRefusalError) as err:
+            evaluate_development_return(loaded, request)
+        field = {"C1": "box1", "C2": "variant"}[row["group"]]
+        assert (err.value.stage, err.value.field) == ("admit", field), row["id"]
+    lines = {
+        "F1040_L12e": "wages_L12e_deduction",
+        "F1040_L15": "us_1040_L15_taxable_income",
+        "F1040_L16": "us_1040_L16_ordinary_tax",
+        "F1040_L19": "us_form_8812_L14_credit",
+        "F1040_L22": "us_1040_L22_tax_after_credits",
+        "S8812_L9": "us_form_8812_L9_threshold",
+        "F6251_L5": "us_form_6251_A5",
+        "F6251_L11": "us_form_6251_A11",
+        "F8959_L4": "us_form_8959_L4_total_medicare_wages",
+        "F8959_L5": "us_form_8959_L5_threshold",
+        "F8959_L12": "us_form_8959_L12_additional_medicare_wages_rrta",
+    }
+    for row in rows:
+        box1, box5 = Decimal(row["box1"]), Decimal(row["box5"])
+        amounts = _dependent_amounts(row)
+        request = replace(
+            _request(loaded, "Widow(er)", {"primary": box1}, amounts),
+            w2_boxes={"primary": {1: box1, 5: box5}},
+        )
+        if row["admit"] == "no":
+            with pytest.raises(DevelopmentRefusalError) as err:
+                evaluate_development_return(loaded, request)
+            field = "box5" if box5 > 200000 else "box1"
+            assert (err.value.stage, err.value.field) == ("admit", field), row["id"]
+            continue
+        assert row["admit"] == "yes"
+        assert evaluate_development_return(loaded, request) == pytest.approx(
+            float(row["F1040_L24a"]), abs=1e-8, rel=0
+        ), row["id"]
+        runtime = Runtime(loaded.graph, FilingStatus.qualifying_widow())
+        for node, value in admit_and_prepare(loaded, request).node_inputs.items():
+            runtime.set(node, value)
+        for column, node in lines.items():
+            assert runtime.eval(node) == pytest.approx(
+                float(row[column]), abs=1e-8, rel=0
+            ), (row["id"], column)
 
 
 def _request(loaded, status, wages, amounts):
@@ -98,10 +205,53 @@ def _request(loaded, status, wages, amounts):
 
 
 @pytest.mark.requires_graph
+def test_survivor_refusals():
+    """Require the same qualifying child for the home and dependent tests."""
+    loaded = load_development_year(2026)
+    amounts = {"qualifying_children": 1, "other_dependents": 0, "supplied_limit": 0}
+    request = _request(loaded, "Widow(er)", {"primary": 75000}, amounts)
+    assert not request.spouse_confirmations
+    admit_and_prepare(loaded, request)
+    for name in request.confirmations:
+        remaining = dict(request.confirmations)
+        del remaining[name]
+        for override in ({}, {name: False}, {name: None}):
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                admit_and_prepare(
+                    loaded, replace(request, confirmations=remaining | override)
+                )
+            assert exc.value.field == f"confirmations.{name}"
+    for children, others in [(0, 0), (0, 1), (1, 1), (4, 0), (1.5, 0)]:
+        invalid = amounts | {
+            "qualifying_children": children,
+            "other_dependents": others,
+        }
+        with pytest.raises(DevelopmentRefusalError):
+            admit_and_prepare(
+                loaded, replace(request, variant_amounts={"return": invalid})
+            )
+    for variant in (
+        None,
+        "care",
+        "saver_credit",
+        "hsa",
+        "self_employment",
+        "interest_dividends",
+    ):
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            admit_and_prepare(loaded, replace(request, variant=variant))
+        assert exc.value.field == "variant"
+    with pytest.raises(DevelopmentRefusalError) as exc:
+        admit_and_prepare(
+            loaded,
+            replace(request, w2_boxes={**request.w2_boxes, "spouse": {1: 0, 5: 0}}),
+        )
+    assert exc.value.field == "w2_boxes.spouse"
+
+
+@pytest.mark.requires_graph
 def test_dependent_refusals():
     """A missing count, overlapping eligibility or an unverified limit cannot silently pass."""
-    from dataclasses import replace
-
     loaded = load_development_year(2026)
     amounts = {"qualifying_children": 1, "other_dependents": 0, "supplied_limit": 0}
     request = _request(loaded, "Head_of_House", {"primary": 75000}, amounts)
@@ -164,15 +314,7 @@ def test_dependent_households():
         wages = {"primary": Decimal(row["W2_box1_primary"])}
         if status == "Married/Joint":
             wages["spouse"] = Decimal(row["W2_box1_spouse"])
-        amounts = {
-            field: Decimal(row[k])
-            for field, k in [
-                ("qualifying_children", "n_qualifying_children"),
-                ("other_dependents", "n_other_dependents"),
-                ("supplied_limit", "S8812_L13"),
-            ]
-            if row[k]
-        }
+        amounts = _dependent_amounts(row)
         request = _request(loaded, status, wages, amounts)
         for owner, boxes in request.w2_boxes.items():
             assert boxes[5] == Decimal(row[f"W2_box5_{owner}"])
