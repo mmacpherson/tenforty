@@ -1,7 +1,7 @@
 -- | Form 6251 (2026), page 1, Single or joint with only W-2 income and the
 -- basic standard deduction. No other preferences, adjustments or credits.
 -- https://www.irs.gov/pub/irs-pdf/f6251.pdf
-module USForm6251_2026 (prepare6251, amtLines, checkBand) where
+module USForm6251_2026 (prepare6251, wageAMT, checkBand) where
 
 import Control.Monad (unless)
 import Data.Map.Strict qualified as Map
@@ -30,6 +30,14 @@ amtLines agi deduction deductions regular = do
   a9 <- interior "A9" "tentative_minimum_tax" (a7 .-. zero) -- No line 8 credit
   a10 <- interior "A10" "regular_tax" (max0 regular)
   interior "A11" "amt" (a9 `subtractNotBelowZero` a10)
+
+-- The 1040 exports only upstream lines to 6251. Its line 17 consumes
+-- the result through Schedule 2, downstream of regular tax on line 16.
+wageAMT :: Either FormError Form
+wageAMT = form "us_form_6251" 2026 $ do
+  let fromReturn lid = importForm (lineRef "us_1040" lid)
+  _ <- amtLines (fromReturn "L11a") (fromReturn "L12e") (fromReturn "L14") (fromReturn "L16")
+  outputs ["A11"]
 
 prepare6251 :: Double -> Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepare6251 wages regular = do

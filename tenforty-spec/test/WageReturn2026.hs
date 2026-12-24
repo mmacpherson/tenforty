@@ -8,71 +8,42 @@ module WageReturn2026 (Confirmation (..), prepareWages, checkHousehold, assemble
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
-import Data.Set qualified as Set
 import Data.Text (Text)
-import Data.Text qualified as T
-import FederalChains2026 (assemble, connect, graph, prepare)
 import TenForty
-import US1040Core_2026 (TaxRoute (..), ordinary1040With)
-import USForm6251_2026 (amtLines, checkBand)
-
-data Confirmation
-  = Under65
-  | NotBlind
-  | NotClaimable
-  | NoDependents
-  | OneW2
-  | WagesOnly
-  | StandardDeduction
-  | NoAdjustments
-  | NoAdditionalDeductions
-  | NoCredits
-  | NoOtherTaxes
-  | NoForm1062
-  deriving (Bounded, Enum, Eq, Ord, Show)
+import US1040Core_2026 (TaxRoute)
+import USForm6251_2026 (checkBand)
+import WageForms2026 (boxInputs, excludedInputs, requiredBoxes)
+import WagePolicy2026
+import YearCatalog
 
 prepareWages :: Maybe FilingStatus -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Maybe Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepareWages status route facts box1 = do
-  unless (status == Just Single) (Left "Require Single filing status")
+  unless (status == Just (statusFor OneOwner)) (Left "Require Single filing status")
   checkHousehold route facts
   wages <- maybe (Left "Missing W-2 box 1") Right box1
   unless (wages > 0 && not (isInfinite wages)) (Left "Require finite positive W-2 box 1")
   checkBand wages
-  source <- either (Left . show) Right wageLines
-  assembleWages source Nothing [("wages_L1a", wages)]
+  -- Arithmetic-only examples supply box 1 alone. Admission below the
+  -- Medicare limit is tested separately with explicit Medicare wages.
+  assembleWages OneOwner [wages, 0]
 
 checkHousehold :: Maybe TaxRoute -> Map.Map Confirmation Bool -> Either String ()
 checkHousehold route facts = do
-  unless (route == Just Ordinary) (Left "Require ordinary tax route")
-  forM_ [minBound .. maxBound] $ \confirmation ->
+  unless (route == Just requiredRoute) (Left "Require ordinary tax route")
+  forM_ confirmations $ \confirmation ->
     unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
 
--- With a connected 8959, line 12 is the only possible Schedule 2
--- Part II amount. The railroad and self-employment inputs are zero.
-assembleWages :: Form -> Maybe Form -> [(Text, Double)] -> Either String (ComputationGraph, Map.Map Text Double)
-assembleWages source medicare inputs = do
-  core <- either (Left . show) Right $ ordinary1040With $ \agi deduction deductions regular -> do
-    amt <- amtLines agi deduction deductions regular
-    -- Schedule 2 line 2 is the only possible tax on line 3 in this slice.
-    interior "L17" "additional_income_tax" (amt .+. dollars 0)
-  let fromWages = lineRef "wages"
-      (forms, links, offsets) = case medicare of
-        Nothing -> ([], [], [("us_1040_L23", 0)])
-        Just m -> ([m], [("L23", lineRef "us_form_8959" "L12")], [])
-  wired <- connect core ([("L9", fromWages "L9"), ("L12e", fromWages "L12e")] ++ links)
-  chain <- assemble ([source] ++ forms ++ [wired {formOutputIds = Set.singleton "L24a"}])
-  let excluded = ["L10", "L12f", "L13a", "L13b", "L19", "L20", "L24b"]
-  values <- prepare chain (Map.fromList (inputs ++ offsets ++ [("us_1040_" <> key, 0) | key <- excluded]))
-  let compiled = graph chain
-      isTotal k = maybe False ("us_1040_L24a_" `T.isPrefixOf`) (Map.lookup k (cgNodes compiled) >>= nodeName)
-  case filter isTotal (cgOutputs compiled) of
-    [total] -> pure (compiled {cgOutputs = [total]}, values)
-    _ -> Left "Expected one Form 1040 line 24a output"
+wageGraph :: Either String ComputationGraph
+wageGraph = do
+  BuiltYear _ _ _ g <- selectYear "2026" >>= validateYear
+  pure g
 
-wageLines :: Either FormError Form
-wageLines = form "wages" 2026 $ do
-  box1 <- keyInput "L1a" "wages" "W-2 box 1"
-  total <- interior "L1z" "earned" box1
-  _ <- keyOutput "L9" "income" "Total income" total
-  _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (dollars 16100)
-  outputs ["L1z", "L9", "L12e"]
+assembleWages :: Household -> [Double] -> Either String (ComputationGraph, Map.Map Text Double)
+assembleWages h amounts = do
+  g <- wageGraph
+  let keys = requiredBoxes h
+  unless (length amounts == length keys) (Left "Missing or unexpected W-2 box")
+  let inactive = filter (`notElem` keys) boxInputs
+      values = Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ excludedInputs])
+  unless (Map.size values == length (cgInputs g)) (Left "Unexpected wage graph inputs")
+  pure (g, values)

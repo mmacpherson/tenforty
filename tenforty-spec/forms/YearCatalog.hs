@@ -1,0 +1,157 @@
+-- | The release boundary belongs to the year, not to individual forms.
+module YearCatalog (Stage (..), Coverage (..), BuiltYear (..), YearSet (..), catalog, selectYear, validateYear, releasedSets) where
+
+import AllForms (allForms)
+import Control.Monad (unless, when)
+import Data.Aeson (Value, object, (.=))
+import Data.Bifunctor (first)
+import Data.List (isSuffixOf, nub, sort, (\\))
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
+import TenForty
+import TenForty.Compile.JSON (verboseLineId)
+import TenForty.Compile.Manifest (statusLabel)
+import WageForms2026
+import WagePolicy2026
+
+data Stage a = Released | Development a deriving (Eq, Show)
+
+-- Coverage is attached only after the declared form and line bindings validate.
+data Coverage = OrdinaryTaxLookup FormId LineId LineId | WageHouseholds deriving (Eq, Show)
+
+data BuiltYear = BuiltYear Int (Stage Value) [Form] ComputationGraph deriving (Show)
+
+data YearSet = YearSet
+  { taxYear :: Int,
+    stage :: Stage Coverage,
+    entries :: [(FilePath, Either FormError Form)]
+  }
+
+-- Preserve registry order: resolveForms assigns node IDs in this order.
+catalog :: [YearSet]
+catalog =
+  [ released 2024,
+    released 2025,
+    YearSet 2026 (Development WageHouseholds) wageForms
+  ]
+  where
+    released y = YearSet y Released (filter (isSuffixOf ("_" ++ show y ++ ".json") . fst) allForms)
+
+selectYear :: String -> Either String YearSet
+selectYear y = case filter ((== y) . show . taxYear) catalog of
+  [entry] -> Right entry
+  _ -> Left ("Unknown or ambiguous tax year: " ++ y)
+
+releasedSets :: Either String [YearSet]
+releasedSets = do
+  let sets = filter ((== Released) . stage) catalog
+      names = concatMap (map fst . entries) sets
+  unless (length names == length allForms && all ((`elem` names) . fst) allForms) $
+    Left "Released year catalog does not cover allForms exactly"
+  pure sets
+
+validateYear :: YearSet -> Either String BuiltYear
+validateYear entry = do
+  let y = taxYear entry
+      check (name, result) = do
+        f <- first (\err -> name ++ ": " ++ show err) result
+        let expected = T.unpack (unFormId (formId f)) ++ "_" ++ show y ++ ".json"
+        unless (formYear f == y && name == expected) (Left ("Wrong year or form name: " ++ name))
+        pure f
+  forms <- traverse check (entries entry)
+  when (null forms) (Left ("No forms for " ++ show y))
+  let ids = map formId forms
+  unless (nub ids == ids) (Left ("Duplicate form ID for " ++ show y))
+  let errors = concatMap validateForm forms
+      links = validateFormSet forms
+      missing = unresolvedImports (map compileForm forms)
+  unless (null errors) (Left (show errors))
+  unless (null links) (Left (show links))
+  unless (null missing) (Left ("Unresolved imports: " ++ show missing))
+  let resolved = resolveForms (map compileForm forms)
+  case stage entry of
+    Released -> pure (BuiltYear y Released forms resolved)
+    Development scope -> do
+      (declaration, projection) <- compileCoverage forms resolved scope
+      pure (BuiltYear y (Development declaration) forms projection)
+
+compileCoverage :: [Form] -> ComputationGraph -> Coverage -> Either String (Value, ComputationGraph)
+compileCoverage forms resolved WageHouseholds = do
+  unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
+  let raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
+      names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
+      exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
+        [name] | name `elem` names (cgOutputs resolved) -> Right name
+        _ -> Left ("Missing wage output: " ++ show (owner, lid))
+  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  descriptors <- case filter ((== "wages") . formId) forms of
+    [wages] -> boxDescriptors wages
+    _ -> Left "Expected one wages form"
+  let describeBox (owner, number) = object ["owner" .= owner, "box" .= number]
+  guards <- traverse (uncurry exported) zeroChecks
+  total <- exported "us_1040" "L24a"
+  case [k | k <- cgOutputs resolved, names [k] == [total]] of
+    [key] ->
+      pure
+        ( object
+            [ "kind" .= ("wage_households" :: T.Text),
+              "households" .= map describeHousehold [OneOwner, TwoOwners],
+              "input_nodes" .= Map.fromList raw,
+              "box_descriptors" .= Map.map describeBox descriptors,
+              "excluded_inputs_zero" .= excludedInputs,
+              "require_zero" .= guards,
+              "output" .= object ["form" .= ("us_1040" :: T.Text), "line" .= ("L24a" :: T.Text), "node" .= total]
+            ],
+          resolved {cgOutputs = [key]}
+        )
+    _ -> Left "Expected one wage total"
+compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
+  f <- case filter ((== owner) . formId) forms of
+    [found] -> Right found
+    _ -> Left ("Unknown lookup form: " ++ show owner)
+  source <- case formInputs f of
+    [ln] | lineId ln == supplied -> Right ln
+    _ -> Left ("Expected sole lookup input: " ++ show supplied)
+  target <- case formOutputs f of
+    [ln] | lineId ln == result -> Right ln
+    _ -> Left ("Expected sole lookup output: " ++ show result)
+  unless (reachesLine f supplied result) (Left "Lookup result does not depend on supplied income")
+  let node ln = object ["line" .= unLineId (lineId ln), "node" .= (unFormId owner <> "_" <> verboseLineId ln)]
+  pure
+    ( object
+        [ "kind" .= ("ordinary_tax_lookup" :: T.Text),
+          "form" .= unFormId owner,
+          "filing_statuses" .= map statusLabel allFilingStatuses,
+          "required_input" .= node source,
+          "output" .= node target
+        ],
+      resolved
+    )
+
+describeHousehold :: Household -> Value
+describeHousehold h =
+  object
+    [ "filing_status" .= statusLabel (statusFor h),
+      "required_route" .= show requiredRoute,
+      "confirm_true" .= map show confirmations,
+      "exclude_true" .= map show requiredExclusions,
+      "spouse_confirm_true" .= map show (spouseFacts h),
+      "required_boxes" .= requiredBoxes h,
+      "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
+      "whole_cents" .= (h == TwoOwners),
+      "box1"
+        .= object
+          [ "positive_per_owner" .= True,
+            "total_min_inclusive" .= box1Floor h,
+            "total_max_inclusive" .= box1Ceiling h,
+            "min_source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1), no qualifying children" :: T.Text),
+            "max_source" .= ("Development scope ceiling. https://www.irs.gov/pub/irs-pdf/f6251.pdf lines 1–11, first band only" :: T.Text)
+          ],
+      "box5"
+        .= object
+          [ "nonnegative_per_owner" .= True,
+            "total_min_inclusive" .= box5Floor h,
+            "total_max_inclusive" .= box5Ceiling h,
+            "source" .= ("https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7, nonnegative wages through the filing status threshold" :: T.Text)
+          ]
+    ]

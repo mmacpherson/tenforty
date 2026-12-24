@@ -1,4 +1,4 @@
-module TenForty.Compile.Manifest (compileManifest) where
+module TenForty.Compile.Manifest (compileManifest, statusLabel) where
 
 import Data.Aeson (Value, object, (.=))
 import Data.Aeson.Types (Pair)

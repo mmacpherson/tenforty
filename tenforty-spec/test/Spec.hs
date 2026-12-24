@@ -13,14 +13,15 @@ import CAFTB3514_2025
 import CAScheduleCA_2024
 import CAScheduleCA_2025
 import Control.Exception (evaluate)
-import Control.Monad (void)
+import Control.Monad (void, when)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (isLeft, lefts)
+import Data.Either (isLeft, isRight, lefts)
 import Data.Foldable (forM_, for_)
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
@@ -91,6 +92,7 @@ import USScheduleSE_2025
 import WageAdmissionSpec2026 qualified
 import WageReplay2026 qualified
 import WageReturnSpec2026 qualified
+import YearCatalog qualified as Years
 
 data TaxYear = TaxYear
   { tyYear :: Int,
@@ -136,6 +138,54 @@ main = do
 
 spec :: Int -> Spec
 spec n = do
+  describe "Year catalog" $ do
+    it "rejects unknown, empty, broken, duplicate and misdated form sets" $ do
+      isLeft (Years.selectYear "2099") `shouldBe` True
+      let validate = Years.validateYear . Years.YearSet 2026 Years.Released
+          filename = "us_test_2026.json"
+          valid = (filename, form "us_test" 2026 $ void $ keyOutput "X" "test" "Test" (dollars 1))
+          broken = (filename, form "us_test" 2026 $ outputs ["Missing"])
+          missing = (filename, form "us_test" 2026 $ void $ keyOutput "X" "test" "Test" (importForm (lineRef "us_other" "X" :: LineRef Dollars)))
+      validate [valid] `shouldSatisfy` isRight
+      mapM_ (\entries -> validate entries `shouldSatisfy` isLeft) [[], [broken], [valid, valid], [missing], [("other.json", snd valid)], [(filename, form "us_test" 2025 (pure ()))]]
+    it "checks development lookup names, line roles and the link between them" $ do
+      let lookupForm connected extra = form "us_probe" 2026 $ do
+            income <- keyInput "In" "income" "Income"
+            when extra $ void $ keyInput "Other" "other" "Other"
+            void $ keyOutput "Out" "result" "Result" (if connected then income .+. dollars 1 else dollars 1)
+            outputs ["Out"]
+          check frm owner source result =
+            Years.validateYear (Years.YearSet 2026 (Years.Development (Years.OrdinaryTaxLookup owner source result)) [("us_probe_2026.json", frm)])
+          probe = check (lookupForm True False)
+      probe "us_probe" "In" "Out" `shouldSatisfy` isRight
+      mapM_
+        (`shouldSatisfy` isLeft)
+        [ probe "other" "In" "Out",
+          probe "us_probe" "Bad" "Out",
+          probe "us_probe" "In" "Bad",
+          probe "us_probe" "Out" "In",
+          check (lookupForm True True) "us_probe" "In" "Out",
+          check (lookupForm False False) "us_probe" "In" "Out"
+        ]
+    it "rejects undeclared wage inputs and a missing line 24a" $ do
+      entry <- either fail pure (Years.selectYear "2026")
+      let extra = ("extra_2026.json", form "extra" 2026 $ void $ keyInput "X" "extra" "Extra")
+          omitTotal frm = frm {formOutputIds = Set.delete "L24a" (formOutputIds frm)}
+          check entries = Years.validateYear entry {Years.entries = entries}
+      check (extra : Years.entries entry) `shouldSatisfy` isLeft
+      check [(file, fmap omitTotal frm) | (file, frm) <- Years.entries entry] `shouldSatisfy` isLeft
+    it "rejects a wrong W-2 owner or box even when input IDs still match" $ do
+      entry <- either fail pure (Years.selectYear "2026")
+      let change lid edit frm
+            | formId frm == "wages" = frm {formLineMap = Map.adjust edit lid (formLineMap frm)}
+            | otherwise = frm
+          check edit = Years.validateYear entry {Years.entries = [(file, fmap edit frm) | (file, frm) <- Years.entries entry]}
+      check (change "First" (\ln -> ln {lineName = "spouse"})) `shouldSatisfy` isLeft
+      check (change "Medicare" (\ln -> ln {lineType = LineComputed (dollars 0)})) `shouldSatisfy` isLeft
+    it "validates each year and keeps allForms released-only" $ do
+      sets <- either fail pure Years.releasedSets
+      mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog
+      sort (map fst (concatMap Years.entries sets)) `shouldBe` sort (map fst allForms)
   EicTableSpec.spec
   ExprProperties.spec
   FederalChainsSpec2026.spec

@@ -22,6 +22,7 @@ from ..form_manifest import (
     jurisdiction_form,
     limitation_reasons,
     manifest_for,
+    manifest_years,
     require_writable_node,
     verify_graph_artifact,
 )
@@ -51,7 +52,7 @@ from ..models import (
     UnsupportedInputError,
     UnsupportedReturnError,
 )
-from ..routing import GRAPH_YEARS, select_backend
+from ..routing import select_backend
 
 _STATE_PREFIXES = tuple(f"{name}_" for name in STATE_FORM_NAMES.values())
 _ALL_KNOWN_PREFIXES = ("us_", *_STATE_PREFIXES)
@@ -1381,7 +1382,7 @@ class GraphBackend:
     """
 
     name = "graph"
-    supported_years = GRAPH_YEARS
+    supported_years = manifest_years()
 
     def __init__(self) -> None:
         """Initialize the graph backend."""

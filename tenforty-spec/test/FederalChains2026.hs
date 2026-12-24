@@ -2,6 +2,7 @@
 module FederalChains2026 (creditChain, earningsChain, assemble, connect, prepare, Chain, graph) where
 
 import Control.Monad (forM_, unless)
+import Data.Bifunctor (first)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import TenForty
@@ -9,22 +10,14 @@ import USForm2441_2026
 import USForm8880_2026
 import USForm8959_2026
 import USScheduleSE_2026
+import WageForms2026 (connectInputs)
 
 data Chain = Chain {graph :: ComputationGraph, required :: [Text]} deriving (Show)
 
--- Replace an input only in the local copy of the form. All actual
--- calculations still come from the same modules as the isolated tests.
 connect :: Form -> [(LineId, LineRef Dollars)] -> Either String Form
-connect frm links = do
-  forM_ links $ \(lid, _) ->
-    unless (lid `elem` map lineId (formInputs frm)) (Left ("Not an input: " ++ show lid))
-  let redirect ln = case lookup (lineId ln) links of
-        Nothing -> ln
-        Just src -> ln {lineType = LineComputed (importForm src), lineImportance = Interior}
-  pure frm {formLineMap = Map.map redirect (formLineMap frm)}
+connect frm = first (("Not an input: " ++) . show) . connectInputs frm
 
--- Producers precede consumers because the reference evaluator runs in
--- node order. Validate dependencies before resolveForms removes imports.
+-- Validate dependencies before resolveForms removes imports.
 assemble :: [Form] -> Either String Chain
 assemble forms = do
   unless (all ((== 2026) . formYear) forms) (Left "Wrong form year")

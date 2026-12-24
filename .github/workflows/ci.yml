@@ -328,6 +328,7 @@ jobs:
     - name: Build and install wheel
       run: |
         uv build --wheel --python ${{ matrix.venv-python }}
+        python scripts/check_form_archives.py dist/*.whl
         uv pip install --no-deps dist/*.whl
 
     - name: Require the platform's native backends from the installed wheel
@@ -390,7 +391,9 @@ jobs:
       uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec  # stable
 
     - name: Build the sdist
-      run: uv build --sdist --out-dir sdist
+      run: |
+        uv build --sdist --out-dir sdist
+        python scripts/check_form_archives.py sdist/*.tar.gz
 
     - name: Hide the runner's Rust toolchain
       if: matrix.mode == 'without-rust' || matrix.mode == 'without-graph'

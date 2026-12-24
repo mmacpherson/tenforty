@@ -12,6 +12,7 @@ import TenForty
 import Test.Hspec
 import US1040Core_2026 (TaxRoute (..))
 import WageAdmission2026
+import WagePolicy2026 (Household (TwoOwners))
 import WageReturn2026 (Confirmation (..))
 
 directory :: FilePath
@@ -55,7 +56,10 @@ replay = do
               Left reason -> "refusal" .= reason
           ]
   case graphs of
-    g : gs | length graphs == 24 && all (== g) gs -> pure (object ["graph" .= g, "requests" .= map record results])
+    g : gs | length graphs == 24 && all (== g) gs -> do
+      actual <- eitherDecodeFileStrict "development/us_tax_graph_2026.json"
+      actual `shouldBe` Right g
+      pure (object ["requests" .= map record results])
     _ -> fail "Expected 24 admitted cases with one joint graph"
 
 writeJoint :: IO ()
@@ -72,7 +76,11 @@ spec = describe "Joint W-2 wages in 2026" $ do
   forM_ [(Single, 90100), (MarriedJoint, 140200), (MarriedSeparate, 70100), (HeadOfHousehold, 90100), (QualifyingWidow, 140200)] $ \(status, exemption) ->
     it ("uses the printed Form 6251 line 5 exemption for " ++ show status) $ do
       (g, values) <- either fail pure (admitJoint a b)
-      evalGraphWithInputs g status values "us_1040_A5" `shouldBe` exemption
+      evalGraphWithInputs g status values "us_form_6251_A5" `shouldBe` exemption
+  it "refuses positive Form 8959 tax after graph evaluation" $ do
+    (g, values) <- either fail pure (admitJoint a b)
+    let outside = Map.insert "wages_SecondMed" 180000.01 values
+    checkResults TwoOwners (g, outside) `shouldBe` Left "Nonzero us_form_8959_L12"
   it "requires both owners and all household facts" $ do
     admitJoint a b `shouldSatisfy` isRight
     forM_ [Nothing, Just Single, Just MarriedSeparate, Just HeadOfHousehold, Just QualifyingWidow] $ \s -> reject a {filingStatus = s} b
@@ -97,6 +105,7 @@ spec = describe "Joint W-2 wages in 2026" $ do
             "L1a" -> "wages_L1a"
             "L12e" -> "wages_L12e"
             "A2a" -> "wages_L12e"
+            'A' : _ -> "us_form_6251_" ++ k
             'M' : xs -> "us_form_8959_L" ++ xs
             _ -> "us_1040_" ++ k
       case runCase r of

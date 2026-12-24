@@ -21,7 +21,7 @@ export UV_INSTALL_MSG
 
 DEFAULT_GOAL: help
 .PHONY: help clean env env-full env-graph-only notebooks notebooks-check readme-plots test test-full test-all test-deep test-soak hooks update-hooks run-hooks run-hooks-all-files graph-build graph-test wasm wasm-dev wasm-serve wasm-contract
-.PHONY: spec-graphs spec-test forms-sync
+.PHONY: spec-graphs spec-development spec-test forms-sync
 .PHONY: spec-fmt spec-fmt-check spec-lint spec-lint-strict
 .PHONY: runner-image bench-zip-mode
 
@@ -153,10 +153,11 @@ wasm-serve: wasm-dev ## Serve the current Pages artifact locally
 spec-test: ## Run tenforty-spec tests
 	$(MAKE) -C tenforty-spec test
 
-spec-graphs: ## Generate JSON graphs from tenforty-spec into tenforty-spec/*.json
-	cd tenforty-spec && cabal run tenforty-compile -- all -p
-	cd tenforty-spec && cabal run -v0 tenforty-compile -- resolve_2024
-	cd tenforty-spec && cabal run -v0 tenforty-compile -- resolve_2025
+spec-graphs: ## Generate released graphs and their file index
+	cd tenforty-spec && cabal run tenforty-compile -- released -p
+
+spec-development: ## Build development graphs outside the package
+	cd tenforty-spec && cabal run tenforty-compile -- development
 
 spec-fmt: ## Format tenforty-spec (ormolu, cabal-gild)
 	$(MAKE) -C tenforty-spec fmt
@@ -170,7 +171,7 @@ spec-lint: ## Lint tenforty-spec (hlint, non-blocking)
 spec-lint-strict: ## Lint tenforty-spec (hlint, fails on hints)
 	$(MAKE) -C tenforty-spec lint-strict
 
-forms-sync: ## Sync tenforty-spec/*.json into src/tenforty/forms/
+forms-sync: ## Sync released graphs into src/tenforty/forms/
 	python3 scripts/forms_sync.py
 	python3 scripts/generate_state_fact_types.py --write
 

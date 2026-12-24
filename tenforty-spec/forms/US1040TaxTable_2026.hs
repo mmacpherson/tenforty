@@ -19,4 +19,4 @@ us1040TaxTable2026 = form "us_1040_tax_table" 2026 $ do
   _ <-
     keyOutput "L16" "tax" "Form 1040 line 16 ordinary tax (Tax Table / Worksheet)" $
       form1040TaxOnAmount "federal_brackets_2026" l15
-  pure ()
+  outputs ["L16"]
