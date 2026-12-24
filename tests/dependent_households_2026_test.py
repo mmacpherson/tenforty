@@ -59,7 +59,11 @@ def test_dependent_policy():
             "max": 3,
         }
         assert policy["required_amounts"] == {
-            "us_form_8812_" + k: {"owner": "return", "field": field}
+            "us_form_8812_" + k: {
+                "owner": "return",
+                "field": field,
+                **({"provisional_item": "ChildCreditLimit"} if k == "L13" else {}),
+            }
             for k, field in [
                 ("L4", "qualifying_children"),
                 ("L6", "other_dependents"),
