@@ -1,6 +1,6 @@
 -- | Conservative test-only subset of the single W-2 arithmetic.
 -- We still require the caller to establish the ordinary route.
-module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, checkExclusions, checkResults) where
+module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, admitWagesWith, checkExclusions, checkResults) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -10,7 +10,7 @@ import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
 import TenForty (ComputationGraph (..), FilingStatus, unFormId, unLineId)
 import US1040Core_2026 (TaxRoute)
 import WagePolicy2026
-import WageReturn2026 (assembleWages, checkHousehold)
+import WageReturn2026 (Credit (..), assembleWages, checkHousehold)
 
 data WageRequest = WageRequest
   { filingStatus :: Maybe FilingStatus,
@@ -22,7 +22,10 @@ data WageRequest = WageRequest
   }
 
 admitWages :: WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
-admitWages request = do
+admitWages = admitWagesWith NoCredit
+
+admitWagesWith :: Credit -> WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
+admitWagesWith credit request = do
   unless (filingStatus request == Just (statusFor OneOwner)) (Left "Require Single filing status")
   checkExclusions (exclusions request)
   wages <- maybe (Left "Missing W-2 box 1") Right (box1 request)
@@ -36,8 +39,8 @@ admitWages request = do
   -- Box 6 withholding goes through Part V to line 25c, a payment
   -- outside our line 24a total tax endpoint.
   unless (medicare >= fromIntegral (box5Floor OneOwner) && medicare <= fromIntegral (box5Ceiling OneOwner)) (Left "Outside the verified Medicare wage range")
-  checkHousehold (taxRoute request) (household request)
-  prepared <- assembleWages OneOwner [wages, medicare]
+  checkHousehold credit (taxRoute request) (household request)
+  prepared <- assembleWages OneOwner credit [wages, medicare]
   checkResults OneOwner prepared
   pure prepared
 

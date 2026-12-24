@@ -171,8 +171,9 @@ manifest under `tenforty-spec/development/` for tests. Read the manifest's
 describes Single and joint returns with one W-2 per filer. The only output
 is Form 1040 line 24a, total tax. Public callers still cannot select 2026.
 
-Use the [Single](../tests/fixtures/wages-2026/replay.md) and
-[joint](../tests/fixtures/joint-wages-2026/evidence.md) replays to exercise
+Use the [Single](../tests/fixtures/wages-2026/replay.md),
+[joint](../tests/fixtures/joint-wages-2026/evidence.md) and
+[Form 8880](../tests/fixtures/saver-households-2026/evidence.md) replays to exercise
 the graph. The raw graph computes arithmetic for prepared inputs. Admission
 separately requires the ordinary tax route, all confirmations and exclusions,
 each owner's boxes 1 and 5, totals within the declared bounds and zero tax

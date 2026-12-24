@@ -12,6 +12,7 @@ import Data.Text (Text)
 import TenForty
 import US1040Core_2026 (ordinary1040With)
 import USForm6251_2026 (wageAMT)
+import USForm8880_2026 (wageForm8880)
 import USForm8959_2026 (usForm8959_2026)
 import WagePolicy2026 (Household (..))
 
@@ -30,9 +31,11 @@ wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
     ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare")]),
-    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L12e", lineRef "wages" "L12e"), ("L23", lineRef "us_schedule_2" "L21")]),
+    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L12e", lineRef "wages" "L12e"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
-    ("us_schedule_2_2026.json", schedule)
+    ("us_schedule_2_2026.json", schedule),
+    ("us_form_8880_2026.json", wageForm8880 >>= wire [("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
+    ("us_schedule_3_2026.json", credits)
   ]
   where
     wire links frm = case connectInputs frm links of
@@ -41,6 +44,13 @@ wageForms =
     core =
       ordinary1040With $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
+    -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 4 and 8.
+    -- The only admitted credit is Form 8880. At either stop its
+    -- contribution to Schedule 3 is zero.
+    credits = form "us_schedule_3" 2026 $ do
+      l4 <- interior "L4" "saver_credit" (importForm (lineRef "us_form_8880" "L12") .+. dollars 0)
+      _ <- keyOutput "L8" "credits" "Nonrefundable credits" (l4 .+. dollars 0)
+      outputs ["L8"]
     schedule = form "us_schedule_2" 2026 $ do
       -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 2, 3, 17b, 21.
       -- Line 1z and other Part II taxes are excluded. Withholding on one
@@ -52,7 +62,7 @@ wageForms =
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L10", "L12f", "L13a", "L13b", "L19", "L20", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]]
+excludedInputs = ["us_1040_" <> k | k <- ["L10", "L12f", "L13a", "L13b", "L19", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S2", "S3", "S6d", "S6l"]]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)

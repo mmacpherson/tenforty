@@ -1,6 +1,7 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys) where
 
+import Data.Text (Text)
 import TenForty
 import US1040Core_2026 (TaxRoute (Ordinary))
 
@@ -66,3 +67,39 @@ box5Ceiling TwoOwners = 250000
 
 zeroChecks :: [(FormId, LineId)]
 zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12")]
+
+-- The saver path replaces NoCredits with NoOtherCredits. The form can
+-- allow one eligible spouse to claim alone. This narrower policy requires
+-- affirmative eligibility for both, even when one contributes nothing.
+data SaverFact = AtLeast18 | NotStudent | NotClaimed | NoOtherCredits | NoLine8Adjustments | QualifyingRothAndCodeDOnly | CountedPriorDistributionsOnly
+  deriving (Eq, Ord, Show, Enum, Bounded)
+
+saverFacts :: [SaverFact]
+saverFacts = [minBound .. maxBound]
+
+saverSpouseFacts :: Household -> [SaverFact]
+saverSpouseFacts OneOwner = []
+saverSpouseFacts TwoOwners = [AtLeast18, NotStudent, NotClaimed]
+
+saverConfirmations :: [Confirmation]
+saverConfirmations = filter (/= NoCredits) confirmations
+
+-- Line 2 is supplied separately. Box 1 already excludes these deferrals.
+-- Only distributions from years filed jointly count in both columns.
+saverAmounts :: Household -> [(Text, Text, Text)]
+saverAmounts h =
+  [ ("us_form_8880_L1a", "primary", "roth_ira"),
+    ("us_form_8880_L2a", "primary", "w2_box12_code_d"),
+    ("us_form_8880_OnlyA", "primary", "prior_distributions_owner_only")
+  ]
+    ++ case h of
+      OneOwner -> []
+      TwoOwners ->
+        [ ("us_form_8880_L1b", "spouse", "roth_ira"),
+          ("us_form_8880_L2b", "spouse", "w2_box12_code_d"),
+          ("us_form_8880_OnlyB", "spouse", "prior_distributions_owner_only"),
+          ("us_form_8880_Shared", "both", "prior_distributions_joint_years")
+        ]
+
+saverKeys :: Household -> [Text]
+saverKeys h = [key | (key, _, _) <- saverAmounts h]

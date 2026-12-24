@@ -1,6 +1,6 @@
 -- | Both owners have exactly one W-2. The first WageRequest supplies
 -- return-wide declarations plus the first owner's personal facts.
-module JointWages2026 (SpouseW2 (..), admitJoint) where
+module JointWages2026 (SpouseW2 (..), admitJoint, admitJointWith) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -30,10 +30,13 @@ cents ceilingDollars label supplied = do
   pure n
 
 admitJoint :: WageRequest -> SpouseW2 -> Either String (ComputationGraph, Map.Map Text Double)
-admitJoint primary spouse = do
+admitJoint = admitJointWith NoCredit
+
+admitJointWith :: Credit -> WageRequest -> SpouseW2 -> Either String (ComputationGraph, Map.Map Text Double)
+admitJointWith credit primary spouse = do
   unless (filingStatus primary == Just (statusFor TwoOwners)) (Left "Require joint filing")
   checkExclusions (exclusions primary)
-  checkHousehold (taxRoute primary) (household primary)
+  checkHousehold credit (taxRoute primary) (household primary)
   let spouseValues = Map.fromList [(Under65, spouseUnder65 spouse), (NotBlind, spouseNotBlind spouse), (NotClaimable, spouseNotClaimable spouse), (OneW2, spouseOneW2 spouse)]
   forM_ (spouseFacts TwoOwners) $ \item ->
     unless (Map.lookup item spouseValues == Just (Just True)) (Left "Require spouse eligibility and one W-2")
@@ -48,7 +51,7 @@ admitJoint primary spouse = do
   -- Form 8959 lines 1–7 combine both boxes. Withholding by one employer
   -- above $200,000 goes through Part V to line 25c, after total tax.
   unless (c + d >= 100 * box5Floor TwoOwners && c + d <= 100 * box5Ceiling TwoOwners) (Left "Outside the joint Medicare wage range")
-  prepared <- assembleWages TwoOwners (map amount [a, b, c, d])
+  prepared <- assembleWages TwoOwners credit (map amount [a, b, c, d])
   checkResults TwoOwners prepared
   pure prepared
   where
