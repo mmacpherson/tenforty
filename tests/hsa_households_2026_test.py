@@ -68,6 +68,7 @@ def _inputs(row, coverage):
     values = dict.fromkeys(
         coverage["excluded_inputs_zero"]
         + coverage["households"][0]["inactive_saver_zero"]
+        + coverage["households"][0]["inactive_social_security_zero"]
         + coverage["households"][0]["inactive_se_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"],

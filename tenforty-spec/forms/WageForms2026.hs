@@ -1,4 +1,4 @@
--- | One W-2 per owner or Single with Schedule C profit only, ordinary route only. Line 24a estimates total tax,
+-- | One W-2 per owner or Single with Schedule C profit and at most one W-2, ordinary route only. Line 24a estimates total tax,
 -- not a refund or balance due. These are supplied facts, not eligibility tests.
 -- Form 1040 (2026), pp. 1–2, lines 1a, 1z, 9 and 12e
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
@@ -17,7 +17,7 @@ import USForm8812_2026 (wageCredits)
 import USForm8880_2026 (wageForm8880)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
-import USScheduleSE_2026 (usScheduleSE_2026)
+import USScheduleSE_2026 (earningsFloor, usScheduleSE_2026)
 import WagePolicy2026 (Household (..), box1Floor, seCeiling, seMinimum)
 
 -- Replace an input only in the local copy of the form. All actual
@@ -103,7 +103,7 @@ wageForms =
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_schedule_se_L8a"] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -171,18 +171,23 @@ seScope = form "se_scope" 2026 $ do
       halfTax = importForm (lineRef "us_schedule_1" "L15")
       earnings = importForm (lineRef "us_schedule_se" "L6")
       standard = importForm (lineRef "us_1040" "L12e")
+      wages = importForm (lineRef "wages" "EarnedA")
+      -- Mixed admission establishes the no-child EIC floor on box 1
+      -- and AGI. SE must still reach the regular Schedule SE line 4c floor.
+      floorSE = ifPos wages (dollars (fromIntegral earningsFloor)) (dollars (fromIntegral (box1Floor OneOwner)))
       active x = ifPos profit x (dollars 0)
   before <- interior "Before" "pre_qbi" (importForm (lineRef "us_1040" "L11a") .-. standard)
   -- Rev. Proc. 2025-32 §§4.06, 4.26, 2.12. The SE earnings floor
   -- supplements the AGI guard. It is a scope restriction, not an EIC test.
-  _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (active (dollars (fromIntegral (box1Floor OneOwner)) `subtractNotBelowZero` earnings))
+  _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (active (floorSE `subtractNotBelowZero` earnings))
   _ <- keyOutput "Ceiling" "threshold" "Above Single threshold" (active (before `subtractNotBelowZero` dollars (fromIntegral seCeiling)))
   -- Profit in cents times .9235, then three-place rates and division
   -- by two give at most ten decimals. Recover those integer units
   -- before taking 20% so the guard compares exact decimal inputs.
   let units x = roundE (x .*. rate 1e10)
       basis = units profit .-. units halfTax
-      cap = basis .-. units standard
+      -- Wages enter the taxable-income cap only, never the business basis.
+      cap = basis .+. units wages .-. units standard
       stipulated = dollars 1 .*. (smallerOf basis cap ./. dollars 5e10)
       difference = (supplied `subtractNotBelowZero` stipulated) .+. (stipulated `subtractNotBelowZero` supplied)
   _ <- keyOutput "Minimum" "minimum" "Minimum deduction could apply" (active (dollars (fromIntegral seMinimum) `subtractNotBelowZero` stipulated))

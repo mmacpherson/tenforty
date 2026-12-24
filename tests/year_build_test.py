@@ -80,6 +80,7 @@ def test_development_2026_wage_contract():
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
     assert coverage["box_descriptors"] == {
+        "us_schedule_se_L8a": {"owner": "primary", "box": 3},
         "wages_First": {"owner": "primary", "box": 1},
         "wages_Second": {"owner": "spouse", "box": 1},
         "wages_FirstMed": {"owner": "primary", "box": 5},
@@ -90,6 +91,7 @@ def test_development_2026_wage_contract():
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
         coverage["households"][0]["inactive_saver_zero"]
         + coverage["households"][0]["inactive_hsa_zero"]
+        + coverage["households"][0]["inactive_social_security_zero"]
         + coverage["households"][0]["inactive_se_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]

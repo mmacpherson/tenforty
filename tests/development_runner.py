@@ -70,6 +70,7 @@ class PreparedDevelopmentInputs:
 
     filing_status: str
     node_inputs: dict[str, float]
+    allow_nonzero: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,8 @@ class _ResolvedHouseholdPolicy:
     box5: dict[str, Any]
     whole_cents: bool
     count_total: Mapping[str, Any] | None = None
+    box3_cap: Decimal | None = None
+    allow_nonzero: tuple[str, ...] = ()
 
 
 def _require_non_bool_int(value: Any, *, stage: str, field: str) -> int:
@@ -393,9 +396,31 @@ def _resolve_household_policy(
             stage="admit",
             field=f"{variant}.exclude_true",
         )
+    box3_cap = None
+    if "box3" in variant_spec:
+        rule = variant_spec["box3"]
+        if (
+            not isinstance(rule, Mapping)
+            or not isinstance(rule.get("input"), str)
+            or not required_boxes
+        ):
+            raise DevelopmentRefusalError(
+                "Invalid box 3 binding", stage="admit", field="box3"
+            )
+        required_boxes += (rule["input"],)
+        box3_cap = _decimal_bound(rule.get("box5_cap"), field="box3.box5_cap")
+        if box3_cap <= 0:
+            raise DevelopmentRefusalError(
+                "Invalid box 3 cap", stage="admit", field="box3"
+            )
+    box5 = variant_spec.get("box5", box5)
     box1 = variant_spec.get("box1", box1)
     whole_cents = variant_spec.get("whole_cents", whole_cents)
-    if not isinstance(box1, dict) or not isinstance(whole_cents, bool):
+    if (
+        not isinstance(box1, dict)
+        or not isinstance(box5, dict)
+        or not isinstance(whole_cents, bool)
+    ):
         raise DevelopmentRefusalError(
             f"Invalid variant wage policy for {variant!r}",
             stage="admit",
@@ -480,6 +505,12 @@ def _resolve_household_policy(
         box5=box5,
         whole_cents=whole_cents,
         count_total=variant_spec.get("count_total"),
+        box3_cap=box3_cap,
+        allow_nonzero=_require_str_list(
+            variant_spec.get("allow_nonzero", []),
+            stage="admit",
+            field=f"{variant}.allow_nonzero",
+        ),
     )
 
 
@@ -827,6 +858,16 @@ def _admit_and_prepare_wage_households(
 
     policy = _resolve_household_policy(matches[0], request.variant)
 
+    if policy.allow_nonzero and (
+        policy.box3_cap is None
+        or policy.allow_nonzero != (coverage.get("wage_medicare_guard"),)
+    ):
+        raise DevelopmentRefusalError(
+            "Only the covered-wage variant may allow the wage Medicare subtotal",
+            stage="admit",
+            field="allow_nonzero",
+        )
+
     if request.route != policy.required_route:
         raise DevelopmentRefusalError(
             f"Require route {policy.required_route!r}, got {request.route!r}",
@@ -944,6 +985,7 @@ def _admit_and_prepare_wage_households(
                 field=f"w2_boxes.{owner}.{extra_nums[0]}",
             )
 
+        exact_boxes: dict[int, Decimal] = {}
         for box_num, logical_name in expected_boxes.items():
             field_label = f"w2_boxes.{owner}.{box_num}"
             if box_num == 1:
@@ -954,6 +996,13 @@ def _admit_and_prepare_wage_households(
                     require_whole_cents=policy.whole_cents,
                 )
                 box1_amounts.append(amount)
+            elif box_num == 3 and policy.box3_cap is not None:
+                amount, as_float = _parse_amount(
+                    provided_boxes[box_num],
+                    field=field_label,
+                    require_nonnegative=True,
+                    require_whole_cents=policy.whole_cents,
+                )
             elif box_num == 5:
                 amount, as_float = _parse_amount(
                     provided_boxes[box_num],
@@ -968,7 +1017,27 @@ def _admit_and_prepare_wage_households(
                     stage="admit",
                     field=field_label,
                 )
+            exact_boxes[box_num] = amount
             logical_assignments[logical_name] = as_float
+
+        if policy.box3_cap is not None:
+            if set(exact_boxes) != {1, 3, 5} or exact_boxes[3] != min(
+                exact_boxes[5], policy.box3_cap
+            ):
+                raise DevelopmentRefusalError(
+                    "Box 3 must equal covered Medicare wages up to the Social Security wage base",
+                    stage="admit",
+                    field=f"w2_boxes.{owner}.3",
+                )
+            if (
+                policy.box5.get("at_least_box1") is not True
+                or exact_boxes[5] < exact_boxes[1]
+            ):
+                raise DevelopmentRefusalError(
+                    "Box 5 must cover box 1 in this household",
+                    stage="admit",
+                    field=f"w2_boxes.{owner}.5",
+                )
 
     if policy.required_boxes:
         _check_total_bounds(
@@ -1139,6 +1208,7 @@ def _admit_and_prepare_wage_households(
     return PreparedDevelopmentInputs(
         filing_status=policy.filing_status,
         node_inputs=node_inputs,
+        allow_nonzero=policy.allow_nonzero,
     )
 
 
@@ -1175,6 +1245,10 @@ def evaluate_development_return(
         stage="evaluate",
         field="coverage.require_zero",
     )
+    if not set(prepared.allow_nonzero).issubset(require_zero):
+        raise DevelopmentRefusalError(
+            "Unknown guard exception", stage="evaluate", field="allow_nonzero"
+        )
     for guard_node in require_zero:
         try:
             guard_value = runtime.eval(guard_node)
@@ -1194,7 +1268,7 @@ def evaluate_development_return(
                 stage="evaluate",
                 field=guard_node,
             )
-        if guard_value != 0.0:
+        if guard_node not in prepared.allow_nonzero and guard_value != 0.0:
             raise DevelopmentRefusalError(
                 f"require_zero node {guard_node!r} evaluated to non-zero {guard_value}",
                 stage="evaluate",

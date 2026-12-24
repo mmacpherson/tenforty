@@ -1,13 +1,13 @@
 -- | Conservative test-only subset of the single W-2 arithmetic.
 -- We still require the caller to establish the ordinary route.
-module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, admitWagesWith, checkExclusions, checkResults) where
+module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, admitWagesWith, checkExclusions, checkResults, checkMixedResults) where
 
 import Control.Monad (forM_, unless, when)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
-import TenForty (ComputationGraph (..), FilingStatus, unFormId, unLineId)
+import TenForty (ComputationGraph (..), FilingStatus, FormId, LineId, unFormId, unLineId)
 import US1040Core_2026 (TaxRoute)
 import WagePolicy2026
 import WageReturn2026 (Credit (..), assembleWages, checkHousehold, withDependents)
@@ -63,5 +63,11 @@ checkExclusions credit supplied = do
     unless (Map.lookup item supplied == Just True) (Left ("Require confirmation: " ++ show item))
 
 checkResults :: Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()
-checkResults h prepared = forM_ zeroChecks $ \(owner, lid) ->
+checkResults = checkGuards zeroChecks
+
+checkMixedResults :: (ComputationGraph, Map.Map Text Double) -> Either String ()
+checkMixedResults = checkGuards (filter (/= wageMedicare) zeroChecks) OneOwner
+
+checkGuards :: [(FormId, LineId)] -> Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()
+checkGuards guards h prepared = forM_ guards $ \(owner, lid) ->
   requireZeroLine (statusFor h) (T.unpack (unFormId owner <> "_" <> unLineId lid)) prepared
