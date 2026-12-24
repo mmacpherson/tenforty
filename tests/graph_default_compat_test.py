@@ -735,15 +735,17 @@ def test_auto_computes_states_ots_cannot(year, state):
     _assert_identities(result.model_dump(), "auto", state)
 
 
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.filterwarnings("ignore:state_adjustment is deprecated:DeprecationWarning")
 @pytest.mark.parametrize("state", ("OR", "TX", None))
 @pytest.mark.requires_ots
 def test_auto_refuses_inputs_ots_silently_ignored(state):
     """OTS drops state_adjustment on graph-routed returns; auto refuses it."""
     args = _case_args(2025, state, "Single", {"w2_income": 80_000})
-    assert evaluate_return(
-        **args, state_adjustment=3_000, backend="ots"
-    ) == evaluate_return(**args, backend="ots")
+    with explicit_ots_warning("ots", 2025):
+        adjusted = evaluate_return(**args, state_adjustment=3_000, backend="ots")
+    with explicit_ots_warning("ots", 2025):
+        plain = evaluate_return(**args, backend="ots")
+    assert adjusted == plain
     with pytest.raises(UnsupportedInputError):
         evaluate_return(**args, state_adjustment=3_000, backend="auto")
 

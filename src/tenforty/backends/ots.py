@@ -29,6 +29,7 @@ class OTSBackend:
                 OTS stops running in the first release that supports tax year 2026.
 
         """
+        _ots_extension.load_otslib()
         warn_explicit_ots(
             "ots", {(tax_input.year, tax_input.state): "ots"}, stacklevel=3
         )

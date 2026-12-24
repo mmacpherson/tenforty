@@ -324,3 +324,19 @@ def test_the_tests_ots_reference_entry_does_not_warn():
         ots_reference.evaluate_returns(
             year=years, w2_income=[50_000] * len(years), backend="ots", mode="zip"
         )
+
+
+def test_ots_backend_without_the_extension_raises_before_warning(monkeypatch):
+    """A graph-only install reports the missing extension, not the deprecation."""
+    from tenforty import _ots_extension
+    from tenforty.models import BackendUnavailableError, TaxReturnInput
+
+    def unavailable():
+        raise BackendUnavailableError("OTS backend is not available")
+
+    monkeypatch.setattr(_ots_extension, "_require_ots", unavailable)
+    tax_input = TaxReturnInput(year=OTS_RETIRING_FROM_YEAR, w2_income=50_000)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(BackendUnavailableError):
+            OTSBackend().evaluate(tax_input)
