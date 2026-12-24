@@ -18,7 +18,7 @@ import USForm8880_2026 (wageForm8880)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
 import USScheduleSE_2026 (earningsFloor, usScheduleSE_2026)
-import WagePolicy2026 (Household (..), box1Floor, seCeiling, seMinimum)
+import WagePolicy2026 (Household (..), box1Floor, investmentLimit, seCeiling, seMinimum)
 
 -- Replace an input only in the local copy of the form. All actual
 -- calculations still come from the same modules as the isolated tests.
@@ -34,6 +34,7 @@ connectInputs frm links = do
 wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
+    ("us_schedule_b_2026.json", scheduleB),
     ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare"), ("SE6", lineRef "us_schedule_se" "L6")]),
     ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L13b", lineRef "se_scope" "Supplied"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
@@ -139,6 +140,19 @@ boxDescriptors wages = Map.fromList <$> traverse checked boxes
         $ Left ("Invalid W-2 binding: " ++ show lid)
       pure (boxKey lid, (who, number))
 
+-- Schedule B (2026), parts I and II. One domestic payer of each kind.
+-- https://www.irs.gov/pub/irs-pdf/f1040sb.pdf
+-- Lines 4 and 6 carry to Form 1040 even below the Part III threshold.
+scheduleB :: Either FormError Form
+scheduleB = form "us_schedule_b" 2026 $ do
+  interest <- keyInput "L1" "interest" "1099-INT box 1"
+  dividends <- keyInput "L5" "ordinary" "1099-DIV box 1a"
+  total <- interior "L2" "total_interest" (interest .+. dollars 0)
+  excluded <- interior "L3" "excluded" (dollars 0)
+  _ <- keyOutput "L4" "taxable_interest" "Taxable interest" (total .-. excluded)
+  _ <- keyOutput "L6" "dividends" "Ordinary dividends" (dividends .+. dollars 0)
+  outputs ["L4", "L6"]
+
 wageLines :: Either FormError Form
 wageLines = form "wages" 2026 $ do
   a <- keyInput "First" "primary" "Primary W-2 box 1"
@@ -155,11 +169,21 @@ wageLines = form "wages" 2026 $ do
   _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (b .+. dollars 0)
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
+  interest <- interior "L2b" "interest" (importForm (lineRef "us_schedule_b" "L4") .+. dollars 0)
+  _ <- keyInput "L3a" "qualified" "1099-DIV box 1b (must be zero)"
+  dividends <- interior "L3b" "dividends" (importForm (lineRef "us_schedule_b" "L6") .+. dollars 0)
   l8 <- interior "L8" "other_income" (importForm (lineRef "us_schedule_1" "L10"))
-  _ <- keyOutput "L9" "income" "Total income" (total .+. l8)
+  -- Only this variant adds whole-cent investment amounts. Sum in cents
+  -- before comparing against the NIIT threshold or a Tax Table edge.
+  let cents x = roundE (x .*. rate 100)
+      investment = interest .+. dividends
+      combined = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends) ./. dollars 100)
+      limit = joint (dollars (fromIntegral (investmentLimit OneOwner))) (dollars (fromIntegral (investmentLimit TwoOwners)))
+  income <- keyOutput "L9" "income" "Total income" (ifPos investment combined total .+. l8)
+  _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
-  outputs ["EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare"]
+  outputs ["EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare", "OverNIIT"]
 
 -- | Development admission only. Form 1040 line 13b is supplied, never
 -- inferred. See tests/fixtures/se-households-2026/evidence.md for the

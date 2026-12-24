@@ -118,6 +118,7 @@ def test_saver_households():
             dict.fromkeys(
                 coverage["households"][0]["inactive_dependents_zero"]
                 + coverage["households"][0]["inactive_social_security_zero"]
+                + coverage["households"][0]["inactive_investment_zero"]
                 + coverage["households"][0]["inactive_se_zero"]
                 + coverage["households"][0]["inactive_care_zero"],
                 0,

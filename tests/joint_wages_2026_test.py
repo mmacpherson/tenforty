@@ -59,7 +59,7 @@ def test_joint_wages_2026():
         == {f"J{i:02}" for i in range(1, 28)}
     )
     names = graph.input_names()
-    assert len(names) == 43
+    assert len(names) == 46
     for request in requests:
         key = request["id"]
         if key in REFUSALS:

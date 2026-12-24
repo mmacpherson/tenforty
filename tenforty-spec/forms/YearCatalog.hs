@@ -85,7 +85,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (socialSecurityBox : boxInputs ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (socialSecurityBox : boxInputs ++ investmentKeys ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -162,6 +162,7 @@ describeHousehold :: T.Text -> Household -> Value
 describeHousehold allowed h =
   object $
     (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
+      ++ ["interest_dividends" .= describeInvestment h | h /= Head]
       ++ ["self_employment" .= describeSE Nothing | h == OneOwner]
       ++ ["self_employment_w2" .= describeSE (Just allowed) | h == OneOwner]
       ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
@@ -172,6 +173,7 @@ describeHousehold allowed h =
            "spouse_confirm_true" .= map show (spouseFacts h),
            "required_boxes" .= requiredBoxes h,
            "inactive_social_security_zero" .= [socialSecurityBox],
+           "inactive_investment_zero" .= investmentKeys,
            "inactive_se_zero" .= seKeys,
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
@@ -190,6 +192,26 @@ describeHousehold allowed h =
                  "source" .= ("https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7, nonnegative wages through the filing status threshold" :: T.Text)
                ]
          ]
+
+describeInvestment :: Household -> Value
+describeInvestment h =
+  object
+    [ "confirm_true" .= (map show (filter (/= WagesOnly) confirmations) ++ ["WagesAndOrdinaryInvestmentIncomeOnly", "OneDomesticPayerPerTypeAtMost", "NoExemptInterestOrAdjustments", "NoForeignAccountOrTrust", "NoNomineeAmounts", "NoCapitalGainDistributions", "MAGIEqualsAGI"]),
+      "whole_cents" .= True,
+      "inactive_investment_zero" .= ([] :: [T.Text]),
+      "amounts_nonnegative" .= True,
+      "amounts_whole_cents" .= True,
+      "required_amounts"
+        .= object
+          [ "us_schedule_b_L1" .= amount "taxable_interest" False,
+            "us_schedule_b_L5" .= amount "ordinary_dividends" False,
+            "wages_L3a" .= amount "qualified_dividends" True
+          ],
+      "max_agi" .= investmentLimit h,
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/f1040sb.pdf lines 4 and 6, https://www.irs.gov/individuals/net-investment-income-tax" :: T.Text)
+    ]
+  where
+    amount field zero = object (["owner" .= ("return" :: T.Text), "field" .= (field :: T.Text)] ++ ["require_zero" .= True | zero])
 
 -- Alternative to the no-credit policy. The route, exclusions, box and
 -- post-evaluation rules of the containing household apply to both.
