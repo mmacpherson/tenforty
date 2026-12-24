@@ -493,6 +493,7 @@ test-suite tenforty-spec-test
     OK511_2025
     OperationCorpusReference
     OperationCorpusSpec
+    Ordinary1040Spec2026
     ORForm40_2024
     ORForm40_2025
     ORForm40Facts
@@ -619,6 +620,7 @@ test-suite tenforty-spec-test
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040Core_2026
     US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
