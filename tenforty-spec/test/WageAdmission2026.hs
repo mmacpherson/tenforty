@@ -26,22 +26,31 @@ admitWages = admitWagesWith NoCredit
 
 admitWagesWith :: Credit -> WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
 admitWagesWith credit request = do
-  unless (filingStatus request == Just (statusFor OneOwner)) (Left "Require Single filing status")
-  checkExclusions (exclusions request)
+  let h = case credit of
+        Dependents {} | filingStatus request == Just (statusFor Head) -> Head
+        _ -> OneOwner
+      minimumWage = case credit of
+        Dependents {} -> dependentFloor h
+        _ -> box1Floor h
+  unless (filingStatus request == Just (statusFor h)) (Left "Require Single filing status")
+  checkExclusions credit (exclusions request)
   wages <- maybe (Left "Missing W-2 box 1") Right (box1 request)
   medicare <- maybe (Left "Missing W-2 box 5") Right (box5 request)
-  -- 2026 Publication 1040 EIC Table, no-child column, nonjoint footnote.
+  -- 2026 Publication 1040 EIC Table, nonjoint no-child or three-child cutoff.
   -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1)
-  unless (wages >= fromIntegral (box1Floor OneOwner)) (Left "Outside the verified zero-EIC range")
+  unless (wages >= fromIntegral minimumWage) (Left "Outside the verified zero-EIC range")
   -- Test scope ceiling, independent of the Medicare wage threshold.
-  unless (wages <= fromIntegral (box1Ceiling OneOwner)) (Left "Outside the verified box 1 range")
+  unless (wages <= fromIntegral (box1Ceiling h)) (Left "Outside the verified box 1 range")
   -- https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7.
   -- Box 6 withholding goes through Part V to line 25c, a payment
   -- outside our line 24a total tax endpoint.
-  unless (medicare >= fromIntegral (box5Floor OneOwner) && medicare <= fromIntegral (box5Ceiling OneOwner)) (Left "Outside the verified Medicare wage range")
+  unless (medicare >= fromIntegral (box5Floor h) && medicare <= fromIntegral (box5Ceiling h)) (Left "Outside the verified Medicare wage range")
+  case credit of
+    Dependents {} -> unless (all (\x -> fromInteger (round (100 * x)) / 100 == x) [wages, medicare]) (Left "Require whole cents")
+    _ -> pure ()
   checkHousehold credit (taxRoute request) (household request)
-  prepared <- assembleWages OneOwner credit [wages, medicare]
-  checkResults OneOwner prepared
+  prepared <- assembleWages h credit [wages, medicare]
+  checkResults h prepared
   pure prepared
 
 requireZeroLine :: FilingStatus -> String -> (ComputationGraph, Map.Map Text Double) -> Either String ()
@@ -51,9 +60,14 @@ requireZeroLine status label (g, values) = do
     Nothing -> Left ("Missing " ++ description)
     Just _ -> unless (evalGraphWithInputs g status values label == 0) (Left ("Nonzero " ++ description))
 
-checkExclusions :: Map.Map Exclusion Bool -> Either String ()
-checkExclusions supplied =
-  forM_ requiredExclusions $ \item ->
+checkExclusions :: Credit -> Map.Map Exclusion Bool -> Either String ()
+checkExclusions credit supplied = do
+  required <- case credit of
+    Dependents {} -> do
+      unless (Map.size supplied == length dependentExclusions) (Left "Unexpected dependent exclusion")
+      pure dependentExclusions
+    _ -> pure requiredExclusions
+  forM_ required $ \item ->
     unless (Map.lookup item supplied == Just True) (Left ("Require confirmation: " ++ show item))
 
 checkResults :: Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()

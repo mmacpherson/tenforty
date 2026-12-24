@@ -12,6 +12,7 @@ import Data.Text (Text)
 import TenForty
 import US1040Core_2026 (ordinary1040With)
 import USForm6251_2026 (wageAMT)
+import USForm8812_2026 (wageCredits)
 import USForm8880_2026 (wageForm8880)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
@@ -32,9 +33,10 @@ wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
     ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare")]),
-    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
+    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
     ("us_schedule_2_2026.json", schedule),
+    ("us_form_8812_2026.json", wageCredits >>= wire [("L1", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_form_8880_2026.json", wageForm8880 >>= wire [("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_schedule_3_2026.json", credits),
     ("us_form_8889_2026.json", wageHSA),
@@ -88,7 +90,7 @@ wageForms =
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L13b", "L19", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S2", "S3", "S6d", "S6l"]]
+excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L13b", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S2", "S3", "S6d", "S6l"]]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -138,6 +140,6 @@ wageLines = form "wages" 2026 $ do
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
   _ <- keyOutput "L9" "income" "Total income" total
-  _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (joint (dollars 16100) (dollars 32200))
+  _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
   outputs ["L1z", "L9", "L12e", "Medicare"]

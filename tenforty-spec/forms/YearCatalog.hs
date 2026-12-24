@@ -83,7 +83,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -95,7 +95,7 @@ compileCoverage forms resolved WageHouseholds = do
       pure
         ( object
             [ "kind" .= ("wage_households" :: T.Text),
-              "households" .= map describeHousehold [OneOwner, TwoOwners],
+              "households" .= map describeHousehold [OneOwner, TwoOwners, Head],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox descriptors,
               "excluded_inputs_zero" .= excludedInputs,
@@ -130,35 +130,29 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
 
 describeHousehold :: Household -> Value
 describeHousehold h =
-  object
-    [ "filing_status" .= statusLabel (statusFor h),
-      "required_route" .= show requiredRoute,
-      "confirm_true" .= map show confirmations,
-      "exclude_true" .= map show requiredExclusions,
-      "spouse_confirm_true" .= map show (spouseFacts h),
-      "required_boxes" .= requiredBoxes h,
-      "inactive_saver_zero" .= saverKeys TwoOwners,
-      "inactive_hsa_zero" .= hsaKeys TwoOwners,
-      "hsa" .= describeHsa h,
-      "saver_credit" .= describeSaver h,
-      "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
-      "whole_cents" .= (h == TwoOwners),
-      "box1"
-        .= object
-          [ "positive_per_owner" .= True,
-            "total_min_inclusive" .= box1Floor h,
-            "total_max_inclusive" .= box1Ceiling h,
-            "min_source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1), no qualifying children" :: T.Text),
-            "max_source" .= ("Development scope ceiling. https://www.irs.gov/pub/irs-pdf/f6251.pdf lines 1–11, first band only" :: T.Text)
-          ],
-      "box5"
-        .= object
-          [ "nonnegative_per_owner" .= True,
-            "total_min_inclusive" .= box5Floor h,
-            "total_max_inclusive" .= box5Ceiling h,
-            "source" .= ("https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7, nonnegative wages through the filing status threshold" :: T.Text)
-          ]
-    ]
+  object $
+    (if h == Head then ["required_variant" .= ("dependents" :: T.Text)] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
+      ++ [ "filing_status" .= statusLabel (statusFor h),
+           "required_route" .= show requiredRoute,
+           "confirm_true" .= (if h == Head then dependentFlags else map show confirmations),
+           "exclude_true" .= map show (if h == Head then dependentExclusions else requiredExclusions),
+           "spouse_confirm_true" .= map show (spouseFacts h),
+           "required_boxes" .= requiredBoxes h,
+           "inactive_saver_zero" .= saverKeys TwoOwners,
+           "inactive_hsa_zero" .= hsaKeys TwoOwners,
+           "inactive_dependents_zero" .= dependentKeys,
+           "dependents" .= describeDependents h,
+           "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
+           "whole_cents" .= (h /= OneOwner),
+           "box1" .= box1Bounds h (h == Head),
+           "box5"
+             .= object
+               [ "nonnegative_per_owner" .= True,
+                 "total_min_inclusive" .= box5Floor h,
+                 "total_max_inclusive" .= box5Ceiling h,
+                 "source" .= ("https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7, nonnegative wages through the filing status threshold" :: T.Text)
+               ]
+         ]
 
 -- Alternative to the no-credit policy. The route, exclusions, box and
 -- post-evaluation rules of the containing household apply to both.
@@ -187,4 +181,33 @@ describeHsa h =
       "amounts_whole_cents" .= True,
       "encoding" .= ("Use 0/1 for family_coverage, age_55_or_older and two_hsas. Supply zeros for an absent spouse HSA. Supply the primary allocation only for two HSAs with any family coverage, zero otherwise." :: T.Text),
       "source" .= ("https://www.irs.gov/pub/irs-pdf/i8889.pdf pp. 4–8" :: T.Text)
+    ]
+
+box1Bounds :: Household -> Bool -> Value
+box1Bounds h withDependents =
+  object
+    [ "positive_per_owner" .= True,
+      "total_min_inclusive" .= (if withDependents then dependentFloor h else box1Floor h),
+      "total_max_inclusive" .= box1Ceiling h,
+      "min_source" .= (if withDependents then "https://www.irs.gov/pub/irs-pdf/p1040.pdf pp. 26–27, three-child EIC cutoffs" else "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1), no qualifying children" :: T.Text),
+      "max_source" .= ("Development scope ceiling. https://www.irs.gov/pub/irs-pdf/f6251.pdf lines 1–11, first band only" :: T.Text)
+    ]
+
+dependentFlags :: [String]
+dependentFlags = map show dependentConfirmations ++ map show dependentFacts
+
+describeDependents :: Household -> Value
+describeDependents h =
+  object
+    [ "confirm_true" .= dependentFlags,
+      "exclude_true" .= map show dependentExclusions,
+      "box1" .= box1Bounds h True,
+      "whole_cents" .= True,
+      "required_amounts" .= Map.fromList [(key, object ["owner" .= ("return" :: T.Text), "field" .= field]) | (key, field) <- dependentAmounts],
+      "count_total" .= object ["keys" .= dependentCountKeys, "min" .= (1 :: Int), "max" .= maxDependents],
+      "inactive_dependents_zero" .= ([] :: [T.Text]),
+      "amounts_nonnegative" .= True,
+      "amounts_whole_cents" .= False,
+      "provisional" .= ("Supply line 13 equal to Form 1040 line 18 with no other credits. Worksheet A pending final instructions. No ACTC." :: T.Text),
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/f1040s8.pdf Part I" :: T.Text)
     ]

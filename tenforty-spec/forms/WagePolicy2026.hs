@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents) where
 
 import Data.Text (Text)
 import TenForty
@@ -35,9 +35,10 @@ data Exclusion
   | NoRailroadCompensation
   deriving (Bounded, Enum, Eq, Ord, Show)
 
-data Household = OneOwner | TwoOwners deriving (Eq, Show)
+data Household = OneOwner | TwoOwners | Head deriving (Eq, Show)
 
 statusFor :: Household -> FilingStatus
+statusFor Head = HeadOfHousehold
 statusFor OneOwner = Single
 statusFor TwoOwners = MarriedJoint
 
@@ -51,22 +52,26 @@ requiredExclusions :: [Exclusion]
 requiredExclusions = [minBound .. maxBound]
 
 spouseFacts :: Household -> [Confirmation]
+spouseFacts Head = []
 spouseFacts OneOwner = []
 spouseFacts TwoOwners = [Under65, NotBlind, NotClaimable, OneW2]
 
 -- Inclusive dollar bounds on household totals. Box 1 ceilings limit the
 -- tested range independently of the Medicare thresholds.
 box1Floor, box1Ceiling, box5Floor, box5Ceiling :: Household -> Integer
+box1Floor Head = dependentFloor Head
 box1Floor OneOwner = 19540
 box1Floor TwoOwners = 26820
+box1Ceiling Head = 200000
 box1Ceiling OneOwner = 200000
 box1Ceiling TwoOwners = 250000
 box5Floor _ = 0
+box5Ceiling Head = 200000
 box5Ceiling OneOwner = 200000
 box5Ceiling TwoOwners = 250000
 
 zeroChecks :: [(FormId, LineId)]
-zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI")]
+zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch")]
 
 -- The saver path replaces NoCredits with NoOtherCredits. The form can
 -- allow one eligible spouse to claim alone. This narrower policy requires
@@ -78,6 +83,7 @@ saverFacts :: [SaverFact]
 saverFacts = [minBound .. maxBound]
 
 saverSpouseFacts :: Household -> [SaverFact]
+saverSpouseFacts Head = []
 saverSpouseFacts OneOwner = []
 saverSpouseFacts TwoOwners = [AtLeast18, NotStudent, NotClaimed]
 
@@ -93,6 +99,7 @@ saverAmounts h =
     ("us_form_8880_OnlyA", "primary", "prior_distributions_owner_only")
   ]
     ++ case h of
+      Head -> []
       OneOwner -> []
       TwoOwners ->
         [ ("us_form_8880_L1b", "spouse", "roth_ira"),
@@ -116,6 +123,7 @@ hsaConfirmations = filter (/= NoAdjustments) confirmations
 hsaAmounts :: Household -> [(Text, Text, Text)]
 hsaAmounts h =
   owner "A" "primary" ++ case h of
+    Head -> []
     OneOwner -> []
     TwoOwners -> owner "B" "spouse" ++ [("us_form_8889_Both", "both", "two_hsas"), ("us_form_8889_Share", "both", "primary_family_allocation")]
   where
@@ -123,3 +131,35 @@ hsaAmounts h =
 
 hsaKeys :: Household -> [Text]
 hsaKeys h = [key | (key, _, _) <- hsaAmounts h]
+
+-- Ages alone cannot establish eligibility. The counts are already
+-- classified, disjoint and exhaustive for the explicitly claimed dependents.
+data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed
+  deriving (Eq, Ord, Show, Enum, Bounded)
+
+dependentFacts :: [DependentFact]
+dependentFacts = [minBound .. maxBound]
+
+dependentConfirmations :: [Confirmation]
+dependentConfirmations = filter (`notElem` [NoDependents, NoCredits]) confirmations
+
+dependentExclusions :: [Exclusion]
+dependentExclusions = filter (/= NoQualifyingChildForEIC) requiredExclusions
+
+-- Publication 1040 EIC table, final footnotes on pp. 26–27. Use the
+-- highest completed phaseout even when fewer children qualify.
+dependentFloor :: Household -> Integer
+dependentFloor TwoOwners = 70244
+dependentFloor _ = 62974
+
+maxDependents :: Int
+maxDependents = 3
+
+dependentAmounts :: [(Text, Text)]
+dependentAmounts = [("us_form_8812_L4", "qualifying_children"), ("us_form_8812_L6", "other_dependents"), ("us_form_8812_L13", "supplied_limit")]
+
+dependentKeys :: [Text]
+dependentKeys = map fst dependentAmounts
+
+dependentCountKeys :: [Text]
+dependentCountKeys = ["us_form_8812_L4", "us_form_8812_L6"]
