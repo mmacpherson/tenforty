@@ -660,7 +660,7 @@ def test_discover_targets_excludes_households_with_required_variant():
     )
     for bucket in (all_s, joint_s, saver_s, joint_saver_s, hsa_s):
         assert (2026, "Head_of_House") not in bucket
-    assert all_s == [(2026, "Single"), (2026, "Married/Joint")]
+    assert all_s == [(2026, "Single"), (2026, "Married/Joint"), (2026, "Married/Sep")]
     assert hsa_s == [(2026, "Single"), (2026, "Married/Joint")]
 
 
@@ -717,7 +717,7 @@ def _runtime_filing_status(filing_status: str) -> Any:
     mapping = {
         "Single": FilingStatus.single,
         "Married/Joint": FilingStatus.married_joint,
-        "Married/Separate": FilingStatus.married_separate,
+        "Married/Sep": FilingStatus.married_separate,
         "Head_of_House": FilingStatus.head_of_household,
         "Qualifying_Widow": FilingStatus.qualifying_widow,
     }

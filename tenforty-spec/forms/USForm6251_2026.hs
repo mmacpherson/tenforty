@@ -1,4 +1,4 @@
--- | Form 6251 (2026), page 1, Single, joint or Head of Household with the
+-- | Form 6251 (2026), page 1, wage households with the
 -- basic standard deduction. No other preferences, adjustments or credits.
 -- https://www.irs.gov/pub/irs-pdf/f6251.pdf
 module USForm6251_2026 (prepare6251, wageAMT, checkBand, firstBandLimit) where
@@ -29,7 +29,11 @@ amtLines agi deduction deductions regular = do
   -- Single-only. The joint SE guard checks line 6 after the QBI deduction.
   a5 <- interior "A5" "exemption" (byStatusE (fmap dollars (byStatus 90100 140200 70100 90100 140200)))
   a6 <- interior "A6" "taxable_excess" (a4 `subtractNotBelowZero` a5)
-  _ <- interior "OverBand" "excess_over_first_band" (a6 `subtractNotBelowZero` dollars (fromIntegral firstBandLimit))
+  -- Line 7 halves the first band for separate filers. This also
+  -- keeps them below the line 4 special add-back.
+  let band = dollars (fromIntegral firstBandLimit)
+      limit = byStatusE (byStatus band band (dollars 122250) band band)
+  _ <- interior "OverBand" "excess_over_first_band" (a6 `subtractNotBelowZero` limit)
   a7 <- interior "A7" "first_band_tax" (a6 .*. rate 0.26)
   a9 <- interior "A9" "tentative_minimum_tax" (a7 .-. zero) -- No line 8 credit
   a10 <- interior "A10" "regular_tax" (max0 regular)

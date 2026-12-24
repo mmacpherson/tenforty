@@ -98,7 +98,7 @@ wageForms =
       _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. l15)
       let threshold h = dollars (fromIntegral (box1Floor h))
           single = threshold OneOwner
-          cutoff = byStatusE (byStatus single (threshold TwoOwners) single single single)
+          cutoff = byStatusE (byStatus single (threshold TwoOwners) (dollars 0) single single)
       _ <- keyOutput "LowAGI" "eic" "AGI below verified EIC floor" (cutoff `subtractNotBelowZero` importForm (lineRef "us_1040" "L11a"))
       outputs ["FirstBusiness", "SecondBusiness", "Earnings", "L3", "L10", "L15", "L26", "LowAGI"]
     schedule = form "us_schedule_2" 2026 $ do
@@ -191,7 +191,7 @@ wageLines = form "wages" 2026 $ do
   let cents x = roundE (x .*. rate 100)
       investment = interest .+. dividends
       combined = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends) ./. dollars 100)
-      limit = joint (dollars (fromIntegral (investmentLimit OneOwner))) (dollars (fromIntegral (investmentLimit TwoOwners)))
+      limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head OneOwner))
   income <- keyOutput "L9" "income" "Total income" (ifPos investment combined total .+. l8)
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))

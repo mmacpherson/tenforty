@@ -29,7 +29,7 @@ def test_hsa_policy():
     owners[PREFIX + "Both"] = {"owner": "both", "field": "two_hsas"}
     owners[PREFIX + "Share"] = {"owner": "both", "field": "primary_family_allocation"}
     for h in coverage["households"]:
-        if h["filing_status"] == "Head_of_House":
+        if h["filing_status"] in ("Head_of_House", "Married/Sep"):
             assert "hsa" not in h
             continue
         policy = h["hsa"]

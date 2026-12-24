@@ -82,7 +82,7 @@ validateYear entry = do
 compileCoverage :: [Form] -> ComputationGraph -> Coverage -> Either String (Value, ComputationGraph)
 compileCoverage forms resolved WageHouseholds = do
   unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
-  let households = [OneOwner, TwoOwners, Head]
+  let households = [OneOwner, TwoOwners, Head, Separate]
       raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
       names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
@@ -104,7 +104,18 @@ compileCoverage forms resolved WageHouseholds = do
       pure
         ( object
             [ "kind" .= ("wage_households" :: T.Text),
-              "confirmation_descriptions" .= object [Key.fromString (show ResidentAllYear) .= ("For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns." :: T.Text)],
+              "confirmation_descriptions"
+                .= object
+                  [ Key.fromString (show ResidentAllYear) .= ("For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns." :: T.Text),
+                    Key.fromString (show NoCommunityDomicile) .= ("Neither spouse was domiciled in AZ, CA, ID, LA, NV, NM, TX, WA or WI at any time during the year." :: T.Text),
+                    Key.fromString (show NoElectiveCommunityRegime) .= ("Neither spouse elected community property treatment, including in Alaska, Tennessee or South Dakota." :: T.Text),
+                    Key.fromString (show NoRegisteredDomesticPartnership) .= ("Neither spouse was in a registered domestic partnership during the year." :: T.Text),
+                    Key.fromString (show NoForm8958Allocation) .= ("No community income or deduction allocation applies to either spouse." :: T.Text),
+                    Key.fromString (show EligibleForBasicDeductionOnly) .= ("The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness." :: T.Text),
+                    Key.fromString (show SpouseDoesNotItemize) .= ("The spouse does not itemize. Form 1040 box 12b is clear." :: T.Text),
+                    Key.fromString (show NoLine12fCharity) .= ("No non-itemizer charitable deduction on Form 1040 line 12f." :: T.Text),
+                    Key.fromString (show NoCarLoanInterest) .= ("No vehicle loan interest deduction on Schedule 1-A Part IV." :: T.Text)
+                  ],
               "households" .= map (describeHousehold allowed) households,
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
@@ -159,21 +170,27 @@ describeProvisional households item =
       BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
+      ChildCreditLimit | h == Separate -> []
       ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]]
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 
 describeHousehold :: T.Text -> Household -> Value
 describeHousehold allowed h =
   object $
-    (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
-      ++ ["interest_dividends" .= describeInvestment h | h /= Head]
+    ( case h of
+        Separate -> []
+        Head -> ["required_variant" .= (["dependents", "care"] :: [T.Text])]
+        _ -> ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h, "interest_dividends" .= describeInvestment h]
+    )
+      ++ ["dependents" .= describeDependents h DependentsOnly | h /= Separate]
+      ++ ["care" .= describeDependents h WithCare | h /= Separate]
       ++ ["self_employment" .= describeSE Nothing Nothing | h == OneOwner]
       ++ ["self_employment_w2" .= describeSE (Just allowed) Nothing | h == OneOwner]
       ++ [Key.fromText name .= describeSE (Just allowed) (Just (owner, workers)) | h == TwoOwners, (name, owner, workers) <- jointBusinesses]
       ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
-           "confirm_true" .= (if h == Head then dependentFlags else map show confirmations),
+           "confirm_true" .= (case h of Head -> dependentFlags; Separate -> map show confirmations ++ map show separateFacts; _ -> map show confirmations),
            "exclude_true" .= map show (if h == Head then dependentExclusions else requiredExclusions),
            "spouse_confirm_true" .= map show (spouseFacts h),
            "required_boxes" .= requiredBoxes h,
@@ -183,9 +200,7 @@ describeHousehold allowed h =
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
            "inactive_dependents_zero" .= dependentKeys,
-           "dependents" .= describeDependents h DependentsOnly,
            "inactive_care_zero" .= careKeys TwoOwners,
-           "care" .= describeDependents h WithCare,
            "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
            "whole_cents" .= (h /= OneOwner),
            "box1" .= box1Bounds h (h == Head),
@@ -253,7 +268,7 @@ box1Bounds h withDependents =
     [ "positive_per_owner" .= True,
       "total_min_inclusive" .= (if withDependents then dependentFloor h else box1Floor h),
       "total_max_inclusive" .= box1Ceiling h,
-      "min_source" .= (if withDependents then "https://www.irs.gov/pub/irs-pdf/p1040.pdf pp. 26–27, three-child EIC cutoffs" else "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1), no qualifying children" :: T.Text),
+      "min_source" .= (if h == Separate then "Development floor. https://www.irs.gov/pub/irs-pdf/p596.pdf Rule 3, no qualifying child" else if withDependents then "https://www.irs.gov/pub/irs-pdf/p1040.pdf pp. 26–27, three-child EIC cutoffs" else "https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1), no qualifying children" :: T.Text),
       "max_source" .= ("Development scope ceiling. https://www.irs.gov/pub/irs-pdf/f6251.pdf lines 1–11, first band only" :: T.Text)
     ]
 
@@ -324,6 +339,7 @@ jointBusinesses =
 seVariants :: Household -> [T.Text]
 seVariants OneOwner = ["self_employment", "self_employment_w2"]
 seVariants TwoOwners = [name | (name, _, _) <- jointBusinesses]
+seVariants Separate = []
 seVariants Head = []
 
 describeSE :: Maybe T.Text -> Maybe (T.Text, [T.Text]) -> Value

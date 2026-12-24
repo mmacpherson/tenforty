@@ -30,7 +30,7 @@ def test_saver_policy():
     coverage = json.loads(GRAPH.with_suffix(".manifest.json").read_bytes())["coverage"]
     keys = {"us_form_8880_" + k for k in SAVER}
     for household in coverage["households"]:
-        if household["filing_status"] == "Head_of_House":
+        if household["filing_status"] in ("Head_of_House", "Married/Sep"):
             assert "saver_credit" not in household
             continue
         single = household["filing_status"] == "Single"
