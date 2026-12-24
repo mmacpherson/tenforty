@@ -1,8 +1,10 @@
 """Joint development returns with care, saver and child credits."""
 
+import csv
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal, localcontext
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +12,7 @@ from tests.development_runner import (
     DevelopmentRefusalError,
     DevelopmentReturnRequest,
     admit_and_prepare,
+    evaluate_development_return,
     load_development_year,
 )
 
@@ -148,3 +151,80 @@ def test_per_amount_cent_policy():
             "admit",
             "care_saver.required_amounts",
         )
+
+
+def _case(loaded, row):
+    owners = ("primary", "spouse")
+    boxes = {o: {n: Decimal(row[f"W2_box{n}_{o}"]) for n in (1, 5)} for o in owners}
+    amounts = {
+        o: {
+            "w2_box10": 0,
+            "roth_ira": Decimal(row["Roth_" + o]),
+            "w2_box12_code_d": Decimal(row["W2_box12D_" + o]),
+            "prior_distributions_owner_only": Decimal(row["dist_only_" + o]),
+        }
+        for o in owners
+    }
+    amounts["both"] = {"prior_distributions_joint_years": Decimal(row["dist_shared"])}
+    amounts["return"] = {
+        "qualifying_children": int(row["n_qualifying_children"]),
+        "other_dependents": 0,
+        "qualifying_persons": int(row["n_care_persons"]),
+        "qualified_expenses": Decimal(row["total_qualified_expenses"]),
+        "supplied_limit": Decimal(row["S8812_L13"]),
+    }
+    return _request(loaded, boxes, amounts)
+
+
+def test_joint_credit_order():
+    """Check intermediate credits even when a different split could give the same total."""
+    from tenforty.graphlib import FilingStatus, Runtime
+
+    loaded = load_development_year(2026)
+    path = Path(__file__).parent / "fixtures/care-saver-households-2026/cases.csv"
+    with path.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert [row["id"] for row in rows] == [f"CS{i}" for i in range(1, 9)]
+    nodes = {
+        "F8880_L4a": "us_form_8880_L4a_distributions_a",
+        "F8880_L4b": "us_form_8880_L4b_distributions_b",
+        "F8880_L7": "us_form_8880_L7_credit_base",
+        "F8880_L9": "us_form_8880_L9_per_dollar",
+        "F8880_L10": "us_form_8880_L10_tentative_credit",
+        "F8880_L11": "us_form_8880_L11_tax_limit",
+        "F8880_L12": "us_form_8880_L12_savers_credit",
+        "S3_L2": "us_schedule_3_L2_care",
+        "S3_L4": "us_schedule_3_L4_saver_credit",
+        "S3_L8": "us_schedule_3_L8_credits",
+        "F8959_L1": "wages_Medicare",
+    }
+    for row in rows:
+        key = row["id"]
+        req = _case(loaded, row)
+        result = evaluate_development_return(loaded, req)
+        assert result == pytest.approx(float(row["F1040_L24a"]), abs=1e-8, rel=0), key
+        runtime = Runtime(loaded.graph, FilingStatus.married_joint())
+        for name, value in admit_and_prepare(loaded, req).node_inputs.items():
+            runtime.set(name, value)
+        stop = ""
+        if runtime.eval(nodes["F8880_L7"]) == 0:
+            stop = "line 7 zero"
+        elif runtime.eval(nodes["F8880_L9"]) == 0:
+            stop = "line 9 zero"
+        assert stop == row["F8880_stop"], key
+        for field, name in nodes.items():
+            if row[field]:
+                assert runtime.eval(name) == pytest.approx(
+                    float(row[field]), abs=1e-8, rel=0
+                ), (key, field)
+        if Decimal(row["S3_L4"]) > 0:
+            # Leaving the saver offset out of the provisional limit must refuse.
+            req.variant_amounts["return"]["supplied_limit"] = Decimal(
+                row["F1040_L18"]
+            ) - Decimal(row["S3_L2"])
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                evaluate_development_return(loaded, req)
+            assert (exc.value.stage, exc.value.field) == (
+                "evaluate",
+                "us_form_8812_Mismatch",
+            ), key

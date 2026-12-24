@@ -203,7 +203,8 @@ deemed earnings, reimbursements, prior-year expenses and Part III benefits.
 **Provisional limit.** Supply Schedule 8812 line 13 explicitly. For
 `dependents` the runner checks it against Form 1040 line 18. For `care`
 it first subtracts the care credit on Schedule 3 line 2 and floors at zero.
-For joint filers, `care_saver` also subtracts Schedule 3 line 4 after
+For joint filers, [`care_saver`](../tests/fixtures/care-saver-households-2026/evidence.md)
+also subtracts Schedule 3 line 4 after
 Form 8880 has used line 2 in its own credit limit. Both spouses must
 confirm saver eligibility. Supply contributions and distributions in
 whole cents, including explicit zeros. Code D deferrals already reduced

@@ -100,6 +100,12 @@ spec = describe "2026 Schedule 8812 Part I" $ do
       joint (variant primary spouse (Map.delete k amounts)) `shouldReturn` "Missing or unexpected variant amount"
       joint (variant primary spouse (Map.insert k 0.001 amounts)) `shouldReturn` "Expected finite nonnegative amounts in whole cents"
     joint (variant primary spouse amounts) `shouldReturn` "Nonzero us_form_8812_Mismatch"
+  it "applies care before saver, then limits the child credit to the remaining tax" $ do
+    cases <- fixtureRows "care-saver-households-2026" "cases.csv"
+    length cases `shouldBe` 8
+    forM_ cases $ \row -> case admitCombined row of
+      Left reason -> expectationFailure (row Map.! "id" ++ ": " ++ reason)
+      Right prepared -> checkCombined row prepared
   it "checks care rates independently and enforces the wage floor before credits" $ do
     low <- fixtureRows "care-households-2026" "below-floor.csv"
     households <- fixtureRows "care-households-2026" "cases.csv"
@@ -188,3 +194,44 @@ admitCare row = admitVariant status (value "W2_box1_primary") partner (Care (yes
         ]
           ++ [("us_form_2441_Box10B", 0) | status == MarriedJoint]
           ++ [("us_form_8812_L13", value "S8812_L13") | Map.member "S8812_L13" row]
+
+admitCombined :: Row -> Either String Prepared
+admitCombined row = admitJointWith variant primary spouse
+  where
+    number k = read (row Map.! k)
+    primary = WageRequest (Just MarriedJoint) (Just Ordinary) (yes dependentConfirmations) (yes dependentExclusions) (Just (number "W2_box1_primary")) (Just (number "W2_box5_primary"))
+    spouse = SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just (number "W2_box1_spouse")) (Just (number "W2_box5_spouse"))
+    variant = CareSaver (yes combinedCareFacts) (yes combinedSaverFacts) (yes (saverSpouseFacts TwoOwners)) amounts
+    amounts =
+      Map.fromList $
+        [ ("us_form_8812_L4", number "n_qualifying_children"),
+          ("us_form_8812_L6", 0),
+          ("us_form_8812_L13", number "S8812_L13"),
+          ("us_form_2441_Persons", number "n_care_persons"),
+          ("us_form_2441_L2d", number "total_qualified_expenses"),
+          ("us_form_2441_Box10A", 0),
+          ("us_form_2441_Box10B", 0)
+        ]
+          ++ [("us_form_8880_" <> k, number col) | (k, col) <- [("L1a", "Roth_primary"), ("L1b", "Roth_spouse"), ("L2a", "W2_box12D_primary"), ("L2b", "W2_box12D_spouse"), ("Shared", "dist_shared"), ("OnlyA", "dist_only_primary"), ("OnlyB", "dist_only_spouse")]]
+
+checkCombined :: Row -> Prepared -> Expectation
+checkCombined row prepared@(g, inputs) = do
+  let value = evalGraphWithInputs g MarriedJoint inputs
+      stop
+        | value "us_form_8880_L7" == 0 = "line 7 zero"
+        | value "us_form_8880_L9" == 0 = "line 9 zero"
+        | otherwise = ""
+      uncompleted = case stop of
+        "line 7 zero" -> [8 .. 12]
+        "line 9 zero" -> [10 .. 12]
+        _ -> []
+      saver = ["L" ++ show n ++ [side] | n <- [1 .. 6 :: Int], side <- "ab"] ++ ["L" ++ show n | n <- [7 .. 12 :: Int], n `notElem` uncompleted, n /= 8]
+      bind prefix owner keys = [(prefix ++ key, owner ++ key) | key <- keys]
+      amounts = bind "F8880_" "us_form_8880_" saver ++ [("F8880_L8", "us_1040_L11a") | 8 `notElem` uncompleted]
+      care = bind "F2441_" "us_form_2441_" ["L6", "L10", "L11"]
+      credits = bind "S3_" "us_schedule_3_" ["L2", "L4", "L8"] ++ bind "S8812_" "us_form_8812_" ["L12", "L13", "L14"]
+      core = bind "F1040_" "us_1040_" ["L11a", "L15", "L16", "L18", "L21", "L22", "L24a"]
+      carries = [("F1040_L19", "us_form_8812_L14"), ("F1040_L20", "us_schedule_3_L8"), ("F8959_L1", "wages_Medicare"), ("F8959_L12", "us_form_8959_L12"), ("F6251_L11", "us_form_6251_A11")]
+  (row Map.! "id", stop) `shouldBe` (row Map.! "id", row Map.! "F8880_stop")
+  forM_ uncompleted $ \n -> row Map.! ("F8880_L" ++ show n) `shouldBe` ""
+  check row MarriedJoint prepared (amounts ++ care ++ credits ++ core ++ carries)
