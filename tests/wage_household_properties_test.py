@@ -10,6 +10,7 @@ profile (dev / ci / deep / soak).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
@@ -21,6 +22,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from tests.development_runner import (
+    DEVELOPMENT_DIR,
     DevelopmentReturnRequest,
     evaluate_development_return,
     load_development_year,
@@ -40,7 +42,7 @@ class WageHouseholdTarget:
     box5_min_cents: int
     box5_max_cents: int
     has_spouse: bool
-    has_saver_credit: bool
+    saver_required_amounts: tuple[tuple[str, str], ...]
     eval_ordinary: Callable[[Mapping[str, Mapping[int, Decimal]]], float]
     eval_saver: Callable[
         [Mapping[str, Mapping[int, Decimal]], Mapping[str, Mapping[str, Decimal]]],
@@ -74,6 +76,16 @@ def _make_development_target(year: int, filing_status: str) -> WageHouseholdTarg
     required_owners = {box_descriptors[b]["owner"] for b in policy["required_boxes"]}
     has_spouse = "spouse" in required_owners
     saver_spec: dict[str, Any] | None = policy.get("saver_credit")
+    saver_required_amounts = (
+        tuple(
+            sorted(
+                (desc["owner"], desc["field"])
+                for desc in saver_spec["required_amounts"].values()
+            )
+        )
+        if saver_spec is not None
+        else ()
+    )
 
     def eval_ordinary(w2_boxes: Mapping[str, Mapping[int, Decimal]]) -> float:
         req = DevelopmentReturnRequest(
@@ -113,30 +125,51 @@ def _make_development_target(year: int, filing_status: str) -> WageHouseholdTarg
         box5_min_cents=_dollars_to_cents(policy["box5"]["total_min_inclusive"]),
         box5_max_cents=_dollars_to_cents(policy["box5"]["total_max_inclusive"]),
         has_spouse=has_spouse,
-        has_saver_credit=saver_spec is not None,
+        saver_required_amounts=saver_required_amounts,
         eval_ordinary=eval_ordinary,
         eval_saver=eval_saver,
     )
 
 
-def _target_specs() -> list[tuple[int, str]]:
-    """Enumerate (year, filing_status) targets without loading Rust graphs at collection."""
-    import json
+def _discover_targets() -> tuple[
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+]:
+    """Enumerate (year, filing_status) target lists from manifests without loading Rust."""
+    all_specs: list[tuple[int, str]] = []
+    joint_specs: list[tuple[int, str]] = []
+    saver_specs: list[tuple[int, str]] = []
+    joint_saver_specs: list[tuple[int, str]] = []
 
-    from tests.development_runner import DEVELOPMENT_DIR
-
-    specs: list[tuple[int, str]] = []
     for year in DEVELOPMENT_YEARS:
         manifest = json.loads(
             (DEVELOPMENT_DIR / f"us_tax_graph_{year}.manifest.json").read_bytes()
         )
+        box_descriptors = manifest["coverage"]["box_descriptors"]
         for household in manifest["coverage"]["households"]:
-            specs.append((year, household["filing_status"]))
-    return specs
+            spec = (year, household["filing_status"])
+            owners = {box_descriptors[b]["owner"] for b in household["required_boxes"]}
+            is_joint = "spouse" in owners
+            has_saver = isinstance(household.get("saver_credit"), dict)
+            all_specs.append(spec)
+            if is_joint:
+                joint_specs.append(spec)
+            if has_saver:
+                saver_specs.append(spec)
+                if is_joint:
+                    joint_saver_specs.append(spec)
+
+    return all_specs, joint_specs, saver_specs, joint_saver_specs
 
 
-ALL_TARGET_SPECS = _target_specs()
-JOINT_TARGET_SPECS = [spec for spec in ALL_TARGET_SPECS if spec[1] == "Married/Joint"]
+(
+    ALL_TARGET_SPECS,
+    JOINT_TARGET_SPECS,
+    SAVER_TARGET_SPECS,
+    JOINT_SAVER_TARGET_SPECS,
+) = _discover_targets()
 
 
 def _split_positive_cents(
@@ -175,26 +208,29 @@ def _draw_w2_boxes(
 
 
 def _draw_saver_amounts(
-    has_spouse: bool, data: st.DataObject
+    required_amounts: tuple[tuple[str, str], ...],
+    data: st.DataObject,
 ) -> dict[str, dict[str, Decimal]]:
+    """Draw nonnegative whole-cent amounts purely from declared (owner, field) pairs."""
     amount_st = st.integers(min_value=0, max_value=500_000).map(_cents_to_decimal)
-    amounts: dict[str, dict[str, Decimal]] = {
-        "primary": {
-            "roth_ira": data.draw(amount_st),
-            "w2_box12_code_d": data.draw(amount_st),
-            "prior_distributions_owner_only": data.draw(amount_st),
-        }
-    }
-    if has_spouse:
-        amounts["spouse"] = {
-            "roth_ira": data.draw(amount_st),
-            "w2_box12_code_d": data.draw(amount_st),
-            "prior_distributions_owner_only": data.draw(amount_st),
-        }
-        amounts["both"] = {
-            "prior_distributions_joint_years": data.draw(amount_st),
-        }
+    amounts: dict[str, dict[str, Decimal]] = {}
+    for owner, field_name in required_amounts:
+        amounts.setdefault(owner, {})[field_name] = data.draw(amount_st)
     return amounts
+
+
+def _swap_primary_spouse_amounts(
+    amounts: Mapping[str, Mapping[str, Decimal]],
+) -> dict[str, dict[str, Decimal]]:
+    swapped: dict[str, dict[str, Decimal]] = {}
+    for owner, fields in amounts.items():
+        if owner == "primary":
+            swapped["spouse"] = dict(fields)
+        elif owner == "spouse":
+            swapped["primary"] = dict(fields)
+        else:
+            swapped[owner] = dict(fields)
+    return swapped
 
 
 @pytest.mark.requires_graph
@@ -207,21 +243,50 @@ def _draw_saver_amounts(
 def test_total_tax_nonnegative_and_nondecreasing_in_box1(
     year: int, filing_status: str, data: st.DataObject
 ):
-    """Total tax is nonnegative and nondecreasing in box 1 wages across the admitted range."""
+    """Total tax is nonnegative and nondecreasing in box 1 wages across the admitted range.
+
+    For joint returns, hold the spouse's W-2 fixed and vary only the primary's
+    box 1 so the comparison never depends on resplitting float additions.
+    """
     target = _make_development_target(year, filing_status)
-    c_a = data.draw(
-        st.integers(min_value=target.box1_min_cents, max_value=target.box1_max_cents)
-    )
-    c_b = data.draw(
-        st.integers(min_value=target.box1_min_cents, max_value=target.box1_max_cents)
-    )
-    low_b1, high_b1 = (c_a, c_b) if c_a <= c_b else (c_b, c_a)
     box5_cents = data.draw(
         st.integers(min_value=target.box5_min_cents, max_value=target.box5_max_cents)
     )
 
-    low_boxes = _draw_w2_boxes(target, low_b1, box5_cents, data)
-    high_boxes = _draw_w2_boxes(target, high_b1, box5_cents, data)
+    if not target.has_spouse:
+        c_a = data.draw(
+            st.integers(
+                min_value=target.box1_min_cents, max_value=target.box1_max_cents
+            )
+        )
+        c_b = data.draw(
+            st.integers(
+                min_value=target.box1_min_cents, max_value=target.box1_max_cents
+            )
+        )
+        low_b1, high_b1 = (c_a, c_b) if c_a <= c_b else (c_b, c_a)
+        b5 = _cents_to_decimal(box5_cents)
+        low_boxes = {"primary": {1: _cents_to_decimal(low_b1), 5: b5}}
+        high_boxes = {"primary": {1: _cents_to_decimal(high_b1), 5: b5}}
+    else:
+        spouse_b1 = data.draw(
+            st.integers(min_value=1, max_value=target.box1_max_cents - 1)
+        )
+        primary_min = max(1, target.box1_min_cents - spouse_b1)
+        primary_max = target.box1_max_cents - spouse_b1
+        p_a = data.draw(st.integers(min_value=primary_min, max_value=primary_max))
+        p_b = data.draw(st.integers(min_value=primary_min, max_value=primary_max))
+        low_p, high_p = (p_a, p_b) if p_a <= p_b else (p_b, p_a)
+        b5_p, b5_s = _split_nonnegative_cents(box5_cents, data)
+        spouse_w2 = {1: _cents_to_decimal(spouse_b1), 5: b5_s}
+        low_boxes = {
+            "primary": {1: _cents_to_decimal(low_p), 5: b5_p},
+            "spouse": spouse_w2,
+        }
+        high_boxes = {
+            "primary": {1: _cents_to_decimal(high_p), 5: b5_p},
+            "spouse": spouse_w2,
+        }
 
     tax_low = target.eval_ordinary(low_boxes)
     tax_high = target.eval_ordinary(high_boxes)
@@ -306,8 +371,42 @@ def test_joint_total_tax_symmetric_and_total_only(
 @pytest.mark.requires_graph
 @pytest.mark.parametrize(
     ("year", "filing_status"),
-    ALL_TARGET_SPECS,
-    ids=[f"{y}-{s}" for y, s in ALL_TARGET_SPECS],
+    JOINT_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in JOINT_TARGET_SPECS],
+)
+def test_joint_worksheet_resplits_with_float_sum_drift_match_exactly(
+    year: int, filing_status: str
+):
+    """Equal joint totals in the Tax Computation Worksheet range match exactly across splits.
+
+    Even when raw IEEE 754 ``float(b1) + float(b2)`` differs by 1 ULP across
+    two splits of the same whole-cent total, ``WageForms2026`` restores the
+    exact cent sum ``round((x + y) * 100) * 0.01`` so total tax is bit-identical.
+    """
+    target = _make_development_target(year, filing_status)
+    start = max(target.box1_min_cents, 13_500_000)
+    end = min(target.box1_max_cents, start + 2_000)
+    checked_drift_cases = 0
+
+    for total_cents in range(start, end):
+        b1, b2 = _cents_to_decimal(10), _cents_to_decimal(total_cents - 10)
+        c1 = _cents_to_decimal(total_cents // 3)
+        c2 = _cents_to_decimal(total_cents - total_cents // 3)
+        if float(b1) + float(b2) == float(c1) + float(c2):
+            continue
+        checked_drift_cases += 1
+        t1 = target.eval_ordinary({"primary": {1: b1, 5: b1}, "spouse": {1: b2, 5: b2}})
+        t2 = target.eval_ordinary({"primary": {1: c1, 5: c1}, "spouse": {1: c2, 5: c2}})
+        assert t1 == t2, (total_cents, b1, b2, c1, c2)
+
+    assert checked_drift_cases > 0
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    SAVER_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in SAVER_TARGET_SPECS],
 )
 @given(data=st.data())
 def test_saver_credit_never_increases_tax_and_tax_never_negative(
@@ -315,10 +414,7 @@ def test_saver_credit_never_increases_tax_and_tax_never_negative(
 ):
     """Form 8880 saver_credit never increases total tax relative to ordinary and stays >= 0."""
     target = _make_development_target(year, filing_status)
-    assert target.has_saver_credit
 
-    # Sample both the full admitted box 1 range and the lower half where
-    # Form 8880 credit brackets are active.
     lower_cap = min(target.box1_max_cents, target.box1_min_cents + 6_500_000)
     box1_cents = data.draw(
         st.one_of(
@@ -332,7 +428,7 @@ def test_saver_credit_never_increases_tax_and_tax_never_negative(
         st.integers(min_value=target.box5_min_cents, max_value=target.box5_max_cents)
     )
     boxes = _draw_w2_boxes(target, box1_cents, box5_cents, data)
-    saver_amounts = _draw_saver_amounts(target.has_spouse, data)
+    saver_amounts = _draw_saver_amounts(target.saver_required_amounts, data)
 
     tax_ordinary = target.eval_ordinary(boxes)
     tax_saver = target.eval_saver(boxes, saver_amounts)
@@ -345,8 +441,8 @@ def test_saver_credit_never_increases_tax_and_tax_never_negative(
 @pytest.mark.requires_graph
 @pytest.mark.parametrize(
     ("year", "filing_status"),
-    JOINT_TARGET_SPECS,
-    ids=[f"{y}-{s}" for y, s in JOINT_TARGET_SPECS],
+    JOINT_SAVER_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in JOINT_SAVER_TARGET_SPECS],
 )
 @given(data=st.data())
 def test_saver_credit_joint_symmetric_under_spouse_swap(
@@ -354,7 +450,6 @@ def test_saver_credit_joint_symmetric_under_spouse_swap(
 ):
     """Swapping primary and spouse W-2 and saver inputs leaves joint total tax unchanged."""
     target = _make_development_target(year, filing_status)
-    assert target.has_saver_credit
 
     lower_cap = min(target.box1_max_cents, target.box1_min_cents + 6_500_000)
     box1_cents = data.draw(
@@ -364,14 +459,10 @@ def test_saver_credit_joint_symmetric_under_spouse_swap(
         st.integers(min_value=target.box5_min_cents, max_value=target.box5_max_cents)
     )
     boxes = _draw_w2_boxes(target, box1_cents, box5_cents, data)
-    saver_amounts = _draw_saver_amounts(True, data)
+    saver_amounts = _draw_saver_amounts(target.saver_required_amounts, data)
 
     swapped_boxes = {"primary": boxes["spouse"], "spouse": boxes["primary"]}
-    swapped_saver = {
-        "primary": saver_amounts["spouse"],
-        "spouse": saver_amounts["primary"],
-        "both": saver_amounts["both"],
-    }
+    swapped_saver = _swap_primary_spouse_amounts(saver_amounts)
 
     assert target.eval_saver(swapped_boxes, swapped_saver) == target.eval_saver(
         boxes, saver_amounts
