@@ -140,8 +140,10 @@ def test_per_amount_cent_policy():
     admit_and_prepare(modified, req)
     bad = deepcopy(req.variant_amounts)
     bad["primary"]["roth_ira"] = Decimal("10.01000000000000000000000000000001")
-    with localcontext(prec=3), pytest.raises(DevelopmentRefusalError) as exc:
-        admit_and_prepare(modified, replace(req, variant_amounts=bad))
+    with localcontext() as ctx:
+        ctx.prec = 3
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            admit_and_prepare(modified, replace(req, variant_amounts=bad))
     assert exc.value.field == "variant_amounts.primary.roth_ira"
     for invalid in (0, 1, None, "false"):
         rules["us_form_8880_L1a"]["whole_cents"] = invalid
