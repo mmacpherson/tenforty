@@ -548,87 +548,188 @@ def test_evaluator_refuses_nonzero_require_zero_guard():
 
 
 @pytest.mark.requires_graph
-def test_selectable_household_variant_support_without_auto_selection():
-    """A household entry may carry optional selectable variants (e.g. Form 8880 saver_credit)."""
+def test_development_2026_saver_households_independent_csv():
+    """Rebuild all 26 H01-H26 saver-credit requests directly from independent CSV."""
     loaded = load_development_year(2026)
-    coverage = deepcopy(loaded.coverage)
+    rows = _read_csv("saver-households-2026/cases.csv")
+    assert [row["id"] for row in rows] == [f"H{i:02}" for i in range(1, 27)]
 
-    # Simulate a household carrying an optional `saver_credit` variant that
-    # repurposes one excluded input (`us_1040_L20`) when explicitly selected,
-    # while zeroing it via `inactive_saver_zero` on the ordinary path.
-    coverage["excluded_inputs_zero"].remove("us_1040_L20")
-    single = next(h for h in coverage["households"] if h["filing_status"] == "Single")
-    single["inactive_saver_zero"] = ["us_1040_L20"]
-    single["saver_credit"] = {
-        "confirm_true": [
-            *[c for c in single["confirm_true"] if c != "NoCredits"],
-            "SaverCreditOnly",
-        ],
-        "spouse_confirm_true": [],
-        "required_amounts": {
-            "us_1040_L20": {"owner": "primary", "field": "retirement_contributions"}
-        },
+    for row in rows:
+        is_single = row["status"] == "single"
+        filing_status = "Single" if is_single else "Married/Joint"
+        policy = _household_policy(loaded, filing_status)
+        saver = policy["saver_credit"]
+
+        w2_boxes: dict[str, dict[int, Any]] = {
+            "primary": {1: Decimal(row["box1A"]), 5: Decimal(row["box5A"])}
+        }
+        variant_amounts: dict[str, dict[str, Any]] = {
+            "primary": {
+                "roth_ira": Decimal(row["rothA"]),
+                "w2_box12_code_d": Decimal(row["deferralA"]),
+                "prior_distributions_owner_only": Decimal(row["onlyA"]),
+            }
+        }
+        if not is_single:
+            w2_boxes["spouse"] = {
+                1: Decimal(row["box1B"]),
+                5: Decimal(row["box5B"]),
+            }
+            variant_amounts["spouse"] = {
+                "roth_ira": Decimal(row["rothB"]),
+                "w2_box12_code_d": Decimal(row["deferralB"]),
+                "prior_distributions_owner_only": Decimal(row["onlyB"]),
+            }
+            variant_amounts["both"] = {
+                "prior_distributions_joint_years": Decimal(row["shared"]),
+            }
+
+        req = _base_request(
+            loaded,
+            filing_status,
+            w2_boxes,
+            confirmations={name: True for name in saver["confirm_true"]},
+            spouse_confirmations={name: True for name in saver["spouse_confirm_true"]},
+            variant="saver_credit",
+            variant_amounts=variant_amounts,
+        )
+        result = evaluate_development_return(loaded, req)
+        assert result == pytest.approx(float(row["L24a"]), abs=1e-8, rel=0), row["id"]
+
+
+@pytest.mark.requires_graph
+def test_saver_credit_variant_refusals_and_no_auto_selection():
+    """Ordinary path zeroes inactive_saver_zero; saver_credit never auto-selects and checks bounds."""
+    loaded = load_development_year(2026)
+    single = _household_policy(loaded, "Single")
+    saver = single["saver_credit"]
+    single_boxes = {"primary": {1: 35_000, 5: 35_000}}
+    valid_saver_amounts = {
+        "primary": {
+            "roth_ira": Decimal("0"),
+            "w2_box12_code_d": Decimal("0"),
+            "prior_distributions_owner_only": Decimal("0"),
+        }
     }
-    synthetic = LoadedDevelopmentYear(
-        year=loaded.year,
-        graph=loaded.graph,
-        manifest=loaded.manifest,
-        coverage=coverage,
-        graph_sha256=loaded.graph_sha256,
-    )
 
-    # 1. Ordinary path (variant=None) zeroes inactive_saver_zero.
-    ordinary_req = _base_request(
-        synthetic, "Single", {"primary": {1: 50_000, 5: 50_000}}
-    )
-    prepared_ordinary = admit_and_prepare(synthetic, ordinary_req)
-    assert prepared_ordinary.node_inputs["us_1040_L20_other_credits"] == 0.0
+    # 1. Ordinary path (variant=None) zeroes all 7 inactive_saver_zero inputs.
+    ordinary_req = _base_request(loaded, "Single", single_boxes)
+    prepared_ordinary = admit_and_prepare(loaded, ordinary_req)
+    for logical_name in single["inactive_saver_zero"]:
+        node_name = loaded.coverage["input_nodes"][logical_name]
+        assert prepared_ordinary.node_inputs[node_name] == 0.0
 
     # 2. Supplying variant_amounts without variant="saver_credit" refuses (never auto-selected).
     with pytest.raises(DevelopmentRefusalError) as exc_info:
         admit_and_prepare(
-            synthetic,
+            loaded,
             _base_request(
-                synthetic,
+                loaded,
                 "Single",
-                {"primary": {1: 50_000, 5: 50_000}},
-                variant_amounts={"primary": {"retirement_contributions": 0}},
+                single_boxes,
+                variant_amounts=valid_saver_amounts,
             ),
         )
+    assert exc_info.value.stage == "admit"
     assert exc_info.value.field == "variant_amounts"
 
-    # 3. Explicitly selecting variant="saver_credit" uses variant confirm_true & required_amounts.
-    saver_confirms = {name: True for name in single["saver_credit"]["confirm_true"]}
-    saver_req = _base_request(
-        synthetic,
-        "Single",
-        {"primary": {1: 50_000, 5: 50_000}},
-        confirmations=saver_confirms,
-        variant="saver_credit",
-        variant_amounts={"primary": {"retirement_contributions": Decimal("0")}},
-    )
-    prepared_saver = admit_and_prepare(synthetic, saver_req)
-    assert prepared_saver.node_inputs["us_1040_L20_other_credits"] == 0.0
+    # 3. Unknown variant refuses.
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            loaded,
+            _base_request(loaded, "Single", single_boxes, variant="nonexistent"),
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "variant"
 
-    # 4. Variant rejects missing, negative, and sub-cent amounts.
+    # 4. Explicit saver_credit rejects missing, extra, negative, bool, non-finite, sub-cent amounts.
+    saver_confirms = {name: True for name in saver["confirm_true"]}
     for bad_amounts in (
         {},
-        {"primary": {"retirement_contributions": -1}},
-        {"primary": {"retirement_contributions": Decimal("100.005")}},
+        {"primary": {"roth_ira": 0, "w2_box12_code_d": 0}},
+        {
+            **valid_saver_amounts,
+            "spouse": {
+                "roth_ira": 0,
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            },
+        },
+        {
+            "primary": {
+                "roth_ira": -1,
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
+        {
+            "primary": {
+                "roth_ira": True,
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
+        {
+            "primary": {
+                "roth_ira": math.inf,
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
+        {
+            "primary": {
+                "roth_ira": Decimal("100.005"),
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
     ):
         with pytest.raises(DevelopmentRefusalError) as exc_info:
             admit_and_prepare(
-                synthetic,
+                loaded,
                 _base_request(
-                    synthetic,
+                    loaded,
                     "Single",
-                    {"primary": {1: 50_000, 5: 50_000}},
+                    single_boxes,
                     confirmations=saver_confirms,
                     variant="saver_credit",
                     variant_amounts=bad_amounts,
                 ),
             )
         assert exc_info.value.stage == "admit"
+
+    # 5. Saver credit rejects ordinary NoCredits flag and any omitted/False saver confirmation.
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            loaded,
+            _base_request(
+                loaded,
+                "Single",
+                single_boxes,
+                confirmations={**saver_confirms, "NoCredits": True},
+                variant="saver_credit",
+                variant_amounts=valid_saver_amounts,
+            ),
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "confirmations.NoCredits"
+
+    for required_flag in ("AtLeast18", "NotStudent", "NotClaimed", "NoOtherCredits"):
+        mutated = {**saver_confirms, required_flag: False}
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            admit_and_prepare(
+                loaded,
+                _base_request(
+                    loaded,
+                    "Single",
+                    single_boxes,
+                    confirmations=mutated,
+                    variant="saver_credit",
+                    variant_amounts=valid_saver_amounts,
+                ),
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == f"confirmations.{required_flag}"
 
 
 @pytest.mark.requires_graph

@@ -83,6 +83,8 @@ class _ResolvedHouseholdPolicy:
     inactive_boxes_zero: tuple[str, ...]
     inactive_variant_zero: tuple[str, ...]
     required_amounts: dict[str, dict[str, Any]]
+    amounts_nonnegative: bool
+    amounts_whole_cents: bool
     box1: dict[str, Any]
     box5: dict[str, Any]
     whole_cents: bool
@@ -322,6 +324,8 @@ def _resolve_household_policy(
             inactive_boxes_zero=inactive_boxes_zero,
             inactive_variant_zero=tuple(base_inactive_variants),
             required_amounts={},
+            amounts_nonnegative=True,
+            amounts_whole_cents=True,
             box1=box1,
             box5=box5,
             whole_cents=whole_cents,
@@ -390,6 +394,17 @@ def _resolve_household_policy(
             )
         required_amounts[logical_name] = dict(descriptor)
 
+    amounts_nonnegative = variant_spec.get("amounts_nonnegative", True)
+    amounts_whole_cents = variant_spec.get("amounts_whole_cents", True)
+    if not isinstance(amounts_nonnegative, bool) or not isinstance(
+        amounts_whole_cents, bool
+    ):
+        raise DevelopmentRefusalError(
+            f"{variant} amounts_nonnegative/amounts_whole_cents must be booleans",
+            stage="admit",
+            field=f"{variant}.amounts",
+        )
+
     return _ResolvedHouseholdPolicy(
         filing_status=filing_status,
         required_route=required_route,
@@ -400,6 +415,8 @@ def _resolve_household_policy(
         inactive_boxes_zero=inactive_boxes_zero,
         inactive_variant_zero=variant_inactive_zero,
         required_amounts=required_amounts,
+        amounts_nonnegative=amounts_nonnegative,
+        amounts_whole_cents=amounts_whole_cents,
         box1=box1,
         box5=box5,
         whole_cents=whole_cents,
@@ -807,8 +824,8 @@ def _admit_and_prepare_wage_households(
                 amount = _parse_amount(
                     provided_fields[field_name],
                     field=f"variant_amounts.{owner}.{field_name}",
-                    require_nonnegative=True,
-                    require_whole_cents=True,
+                    require_nonnegative=policy.amounts_nonnegative,
+                    require_whole_cents=policy.amounts_whole_cents,
                 )
                 if logical_name in logical_assignments:
                     raise DevelopmentRefusalError(
