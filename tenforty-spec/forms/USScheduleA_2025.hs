@@ -23,6 +23,7 @@ usScheduleA_2025 = form "us_schedule_a" 2025 $ do
 
   -- Taxes You Paid
   l5a <- keyInput "L5a" "state_local_income_or_sales" "State and local income taxes OR sales taxes"
+  bindsConcept pythonInput "L5a" "state-and-local-taxes"
   l5b <- keyInput "L5b" "state_local_real_estate" "State and local real estate taxes"
   l5c <- keyInput "L5c" "state_local_personal_property" "State and local personal property taxes"
   l5d <- interior "L5d" "salt_total" $ l5a .+. l5b .+. l5c
@@ -78,6 +79,7 @@ usScheduleA_2025 = form "us_schedule_a" 2025 $ do
 
   -- Other Itemized Deductions
   l16 <- keyInput "L16" "other_deductions" "Other itemized deductions (list type and amount)"
+  bindsConcept browserInput "L16" "itemized-deductions"
 
   -- Total Itemized Deductions
   l4 <- interior "L4_ref" "medical_ded_ref" $ l1 `subtractNotBelowZero` l3

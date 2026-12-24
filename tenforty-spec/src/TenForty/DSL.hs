@@ -5,6 +5,10 @@ module TenForty.DSL
     outputs,
     fact,
     factFor,
+    bindsConcept,
+    bindsDerivation,
+    browserInput,
+    pythonInput,
     rawFactWithPolicies,
     stateFact,
     declare,
@@ -96,9 +100,12 @@ module TenForty.DSL
 where
 
 import Control.Monad.State.Strict
+import Data.List (find)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
+import TenForty.Concepts (Concept (..), Unit (..))
+import TenForty.Concepts qualified as Concepts
 import TenForty.Expr
 import TenForty.Expr qualified as E
 import TenForty.Form hiding (compute, input, worksheet)
@@ -133,6 +140,29 @@ fact unit lid name concept = factFor unit lid name concept allFilingStatuses [Py
 factFor :: FactUnit u -> LineId -> Text -> Text -> [FilingStatus] -> [Surface] -> Text -> FormBuilder (Expr u)
 factFor unit lid name concept statuses surfaces desc =
   declareFact unit lid name desc (Bound concept) surfaces (map (,ZeroIfAbsent) statuses) False ""
+
+-- | Surfaces of a federal input the browser contract offers.
+browserInput :: [Surface]
+browserInput = [Python, Browser, Raw]
+
+-- | Surfaces of a federal input the browser contract does not offer.
+pythonInput :: [Surface]
+pythonInput = [Python, Raw]
+
+-- | Lower a concept onto an input line declared earlier in this form.
+bindsConcept :: [Surface] -> LineId -> Text -> FormBuilder ()
+bindsConcept surfaces lid concept =
+  declare (DeclaredBinding (Fact lid (Bound concept) unit surfaces (map (,ZeroIfAbsent) allFilingStatuses) False ""))
+  where
+    unit = maybe "" (unitLabel . conceptUnit) (find ((== concept) . conceptId) Concepts.concepts)
+    unitLabel Money = "Dollars"
+    unitLabel NumberOfPeople = "Count"
+    unitLabel Boolean = "Bool"
+
+-- | Lower an internal derivation onto an input line declared earlier in this form.
+bindsDerivation :: [Surface] -> FactUnit u -> LineId -> Text -> FormBuilder ()
+bindsDerivation surfaces unit lid derivation =
+  declare (DeclaredBinding (Fact lid (DerivedInput derivation) (unitName unit) surfaces (map (,ZeroIfAbsent) allFilingStatuses) False ""))
 
 stateFact :: FactUnit u -> LineId -> Text -> Text -> [(FilingStatus, Absence)] -> Bool -> Text -> FormBuilder (Expr u)
 stateFact = stateFactFor [Python, Raw]

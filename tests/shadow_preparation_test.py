@@ -731,7 +731,7 @@ def test_live_shadow_preparation_sample() -> None:
     report = compare_shadow_runs(cases, py_rows, rs_rows)
     assert report["total_cases"] == 48
     assert report["paired_ok"] == 34
-    assert report["paired_error"] == 12
+    assert report["paired_error"] == 14
 
     # 1. State-declared normalized_inputs and presence_flags captured from Python's
     # real _ExactRuntime.set() calls must match Rust 34/34 (0 diffs).
@@ -764,40 +764,56 @@ def test_live_shadow_preparation_sample() -> None:
             f"{cid}: unexpected non-zero Python-only bound facts {extra_py}"
         )
 
-    # Federal inputs differ on all 34 paired successes because federal input lowering
-    # (`us_*` nodes) lives only in Python `mappings.py`, not yet in `manifest.json`.
-    # Verify non-vacuous federal child-count lowering on Python across omitted/0/active.
-    fed_binding_diffs = {
-        d["case_id"]: d
-        for d in report["binding_diffs"]
-        if d["section"] == "federal_inputs"
-    }
-    assert len(fed_binding_diffs) == 34
+    # Federal inputs (`us_*` nodes): the manifest's `federal` lowering reaches the
+    # same nodes with the same values as Python's mapping on all 34 successes.
+    # The agreement is not vacuous: the child counts, the W-2 fan-out and
+    # interest each reach their nodes on both sides.
+    fed_binding_diffs = [
+        d for d in report["binding_diffs"] if d["section"] == "federal_inputs"
+    ]
+    assert fed_binding_diffs == [], fed_binding_diffs
+    rs_by_id = {row["case_id"]: row for row in rs_rows}
     for year in (2024, 2025):
-        omitted_fed = fed_binding_diffs[f"fed_ctc_omitted_{year}"]["python"]
-        zero_fed = fed_binding_diffs[f"fed_ctc_zero_{year}"]["python"]
-        active_fed = fed_binding_diffs[f"fed_ctc_active_{year}"]["python"]
+        omitted_fed = rs_by_id[f"fed_ctc_omitted_{year}"]["federal_inputs"]
+        zero_fed = rs_by_id[f"fed_ctc_zero_{year}"]["federal_inputs"]
+        active_fed = rs_by_id[f"fed_ctc_active_{year}"]["federal_inputs"]
+        interest_fed = rs_by_id[f"mi_interest_active_{year}"]["federal_inputs"]
         assert omitted_fed["us_form_8812_L1_num_qualifying_children"] == "2"
         assert "us_form_8812_L3_num_other_dependents" not in omitted_fed
         assert "us_form_8812_L1_num_qualifying_children" not in zero_fed
         assert zero_fed["us_form_8812_L3_num_other_dependents"] == "2"
         assert active_fed["us_form_8812_L1_num_qualifying_children"] == "1"
         assert active_fed["us_form_8812_L3_num_other_dependents"] == "1"
-        assert fed_binding_diffs[f"fed_ctc_omitted_{year}"]["rust"] == {}
+        assert omitted_fed["us_1040_L1a_wages"] == "100000"
+        assert omitted_fed["us_form_8959_L1_medicare_wages"] == "100000"
+        assert interest_fed["us_1040_L2b_taxable_interest"] == "5000"
+        assert interest_fed["us_form_8960_L1_taxable_interest"] == "5000"
 
     # 2. Structured error comparison (no message-text inference):
     # - 10 of 12 paired state refusals match on all 3 structured fields
     #   (kind, stage, field): all 8 required_fact refusals + both IN invariant
     #   refusals (`in_county_code_on_chart`).
-    # - Only `oh_joint_inapplicable_{2024,2025}` differs because Python's
+    # - `oh_joint_inapplicable_{2024,2025}` differs because Python's
     #   UnsupportedInputError leaves code=None and identifier=None on
     #   inapplicable-status refusals.
+    # - `fed_ctc_refusal_{2024,2025}`: both refuse num_ctc_dependents above
+    #   num_dependents. Python's model ValidationError has no structured field;
+    #   the manifest lowering refuses the negative derived count with the
+    #   derivation id.
     expected_error_diffs = {
         f"oh_joint_inapplicable_{y}": (
             None,
             None,
             "unsupported_input",
             "state_facts.OH.spouses_both_have_qualifying_income",
+        )
+        for y in (2024, 2025)
+    } | {
+        f"fed_ctc_refusal_{y}": (
+            "validation_error",
+            None,
+            "invariant_failed",
+            "ctc-other-dependents",
         )
         for y in (2024, 2025)
     }
@@ -812,14 +828,8 @@ def test_live_shadow_preparation_sample() -> None:
     }
     assert observed_error_diffs == expected_error_diffs
 
-    # 3. Pinned outcome differences (Python-only federal child-count validation).
-    assert {
-        d["case_id"]: (d["python"]["outcome"], d["rust"]["outcome"])
-        for d in report["outcome_diffs"]
-    } == {
-        "fed_ctc_refusal_2024": ("error", "ok"),
-        "fed_ctc_refusal_2025": ("error", "ok"),
-    }
+    # 3. No outcome differences: both sides refuse the federal child-count case.
+    assert report["outcome_diffs"] == []
 
     # 4. Pin the exact per-case assumption differences in BOTH directions so any
     # unexpected Python-only or Rust-only change (e.g. dropping

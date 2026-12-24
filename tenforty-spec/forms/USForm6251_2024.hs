@@ -69,6 +69,7 @@ usForm6251_2024 = form "us_form_6251" 2024 $ do
 
   -- Line 2k: Incentive stock options (ISO) exercise
   l2k <- keyInput "L2k" "iso_adjustment" "Exercise of incentive stock options"
+  bindsConcept browserInput "L2k" "incentive-stock-option-gain"
 
   -- Line 2l: Estates and trusts (amount from Schedule K-1)
   l2l <- keyInput "L2l" "estates_trusts" "Estates and trusts adjustment"
@@ -109,6 +110,7 @@ usForm6251_2024 = form "us_form_6251" 2024 $ do
   -- return that took the standard deduction never deducted them.
   itemizedAmtDifference <-
     keyInput "ItemizedAmtDifference" "itemized_amt_difference" "Other itemized deductions allowed for the regular tax less those allowed for the AMT"
+  bindsDerivation pythonInput DollarsUnit "ItemizedAmtDifference" "federal.itemized-amt-difference"
   itemizedAmtAdjustment <-
     interior "ItemizedAmtAdjustment" "itemized_amt_adjustment" $
       ifPos usesItemized itemizedAmtDifference (dollars 0)

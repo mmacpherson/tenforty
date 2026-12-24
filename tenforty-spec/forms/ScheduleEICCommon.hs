@@ -88,6 +88,7 @@ scheduleEIC params = form "us_schedule_eic" (eicYear params) $ do
 
   numQC <-
     keyInput "NUM_QC" "num_qualifying_children" "Number of EIC qualifying children (the credit counts at most 3)"
+  bindsConcept pythonInput "NUM_QC" "eitc-qualifying-children"
   -- The Pub 596 conditions this form cannot compute: Rules 2 (SSN), 4
   -- (citizen or resident alien all year), 5 (no Form 2555) and 10 (not
   -- another taxpayer's qualifying child), not barred after a disallowance,
@@ -101,6 +102,7 @@ scheduleEIC params = form "us_schedule_eic" (eicYear params) $ do
   -- Rules 8 and 9.
   eligible <-
     keyInput "ELIGIBLE" "eligible" "1 when the filer meets the EIC conditions not computed here (Pub 596 Rules 2, 4, 5, 10; childless 11-14)"
+  bindsConcept pythonInput "ELIGIBLE" "eitc-eligible-determined"
   taxExemptInterest <- interior "TAX_EXEMPT_INTEREST" "tax_exempt_interest" $ importForm us1040L2a
 
   -- Step 5 earned income: Form 1040 line 1z plus any nontaxable combat pay

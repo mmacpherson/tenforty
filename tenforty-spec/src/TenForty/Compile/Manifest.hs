@@ -1,11 +1,14 @@
 module TenForty.Compile.Manifest (compileManifest, statusLabel) where
 
 import Data.Aeson (Value, object, (.=))
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.Types (Pair)
+import Data.List (sortOn)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import TenForty.Compile.JSON (graphSchemaVersion, verboseLineId)
 import TenForty.Concepts
+import TenForty.Derivation
 import TenForty.Form
 import TenForty.Obligation
 import TenForty.Types
@@ -14,20 +17,93 @@ noTax :: Obligation -> Bool
 noTax NoIndividualIncomeTax {} = True
 noTax _ = False
 
+federalForm :: Form -> Bool
+federalForm f = "us_" `Text.isPrefixOf` unFormId (formId f)
+
 compileManifest :: Int -> Text -> [Form] -> Value
-compileManifest year digest forms =
+compileManifest year digest forms
+  | not (null problems) = error ("Invalid derivations: " <> show problems)
+  | otherwise =
+      object
+        [ "manifest_version" .= (3 :: Int),
+          "schema_version" .= graphSchemaVersion,
+          "graph_sha256" .= digest,
+          "year" .= year,
+          "predicate_value_domain" .= ("integer_within_binary64_safe_range" :: Text),
+          "concepts" .= map conceptEntry concepts,
+          "derivations" .= map derivationEntry table,
+          "context_fields" .= contextFields,
+          "derived_fields" .= derivedFields,
+          "federal"
+            .= object
+              [ "write" .= ("nonzero" :: Text),
+                "facts" .= map snd (sortOn fst [federalEntry f b | f <- forms, federalForm f, DeclaredBinding b <- formObligations f])
+              ],
+          "forms" .= [formEntry f | f <- forms, not (federalForm f), not (all noTax (formObligations f))],
+          "inventory" .= map inventory forms
+        ]
+  where
+    table = derivations year
+    problems = derivationErrors table
+
+derivationEntry :: Derivation -> Value
+derivationEntry d =
   object
-    [ "manifest_version" .= (2 :: Int),
-      "schema_version" .= graphSchemaVersion,
-      "graph_sha256" .= digest,
-      "year" .= year,
-      "predicate_value_domain" .= ("integer_within_binary64_safe_range" :: Text),
-      "concepts" .= map conceptEntry concepts,
-      "context_fields" .= contextFields,
-      "derived_fields" .= derivedFields,
-      "forms" .= [formEntry f | f <- forms, not (all noTax (formObligations f))],
-      "inventory" .= map inventory forms
+    [ "id" .= derivationId d,
+      "kind" .= kindName (derivationKind d),
+      "unit" .= derivationUnit d,
+      "value" .= quantityEntry (derivationValue d)
     ]
+  where
+    kindName :: DerivationKind -> Text
+    kindName DerivedConcept = "concept"
+    kindName Normalize = "normalize"
+    kindName Internal = "internal"
+
+quantityEntry :: Quantity -> Value
+quantityEntry q = case q of
+  QConcept c -> object ["concept" .= c]
+  QComponent c part -> object ["component" .= [c, part]]
+  QInteger n -> object ["integer" .= n]
+  QSubtract a b -> object ["subtract" .= [quantityEntry a, quantityEntry b]]
+  QMax qs -> object ["max" .= map quantityEntry qs]
+  QCoalesce qs -> object ["coalesce" .= map quantityEntry qs]
+  QIf c a b -> object ["if" .= object ["when" .= conditionEntry c, "then" .= quantityEntry a, "else" .= quantityEntry b]]
+  QCase field cases -> object ["case" .= object ["context" .= contextFieldName field, "values" .= object [Key.fromText k .= v | (k, v) <- cases]]]
+
+conditionEntry :: Condition -> Value
+conditionEntry c = case c of
+  CPresent x -> object ["present" .= x]
+  CTrue x -> object ["true" .= x]
+  CNonzero q -> object ["nonzero" .= quantityEntry q]
+  CStatusIn statuses -> object ["status_in" .= map statusLabel statuses]
+  CAll cs -> object ["all" .= map conditionEntry cs]
+  CNot x -> object ["not" .= conditionEntry x]
+
+federalEntry :: Form -> Fact -> (Text, Value)
+federalEntry form b =
+  ( node,
+    object $
+      [ "form" .= name,
+        "node" .= node,
+        "unit" .= factUnit b,
+        "surfaces" .= map show (factSupply b),
+        "policies" .= map policyEntry (factPolicies b),
+        "whole_dollars" .= factWholeDollars b,
+        "description" .= lineDescription line',
+        "source" .= factSource b
+      ]
+        ++ case factKind b of
+          Bound concept -> ["kind" .= ("bound" :: Text), "concept" .= concept]
+          DerivedInput derivation -> ["kind" .= ("derived" :: Text), "derivation" .= derivation]
+          _ -> error "A federal binding names a concept or a derivation"
+  )
+  where
+    name = unFormId (formId form)
+    line' = case lookupLine form (factLine b) of
+      Just ln -> ln
+      Nothing -> error "Validated binding refers to an undefined line"
+    node = name <> "_" <> verboseLineId line'
 
 conceptEntry :: Concept -> Value
 conceptEntry concept =
@@ -103,6 +179,7 @@ formEntry form =
                      not (null conditions)
                    ]
             RawFact -> ["kind" .= ("raw" :: Text)]
+            DerivedInput _ -> error "A derivation binds only a federal input"
     stubEntry (Stub lid bead reason) =
       object
         [ "node" .= node lid,
@@ -160,7 +237,7 @@ inventory :: Form -> Value
 inventory form =
   object $
     [ "form" .= unFormId (formId form),
-      "bound" .= length [() | DeclaredFact Fact {factKind = Bound _} <- obligations],
+      "bound" .= length [() | Fact {factKind = Bound _} <- facts ++ bindings],
       "state" .= length [() | DeclaredFact Fact {factKind = StateFact _} <- obligations],
       "raw" .= length [() | DeclaredFact Fact {factKind = RawFact} <- obligations],
       "stubs" .= length [() | DeclaredStub _ <- obligations],
@@ -168,6 +245,10 @@ inventory form =
       "rejected" .= sum [length cs | DeclaredRejection (WhenNonzero _ cs _) <- obligations],
       "unclassified" .= [verboseLineId line' | line' <- formInputs form, lineId line' `notElem` classified]
     ]
+      ++ [ "derived" .= derived
+         | let derived = length [() | Fact {factKind = DerivedInput _} <- bindings],
+           derived > 0
+         ]
       ++ [ "no_individual_income_tax" .= declarations
          | let declarations =
                  [ object ["statement" .= statement, "node" .= (unFormId (formId form) <> "_" <> verboseLineId line')]
@@ -178,4 +259,6 @@ inventory form =
          ]
   where
     obligations = formObligations form
-    classified = [factLine f | DeclaredFact f <- obligations]
+    facts = [f | DeclaredFact f <- obligations]
+    bindings = [b | DeclaredBinding b <- obligations]
+    classified = map factLine (facts ++ bindings)

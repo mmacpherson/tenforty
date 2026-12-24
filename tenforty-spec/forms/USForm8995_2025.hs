@@ -19,6 +19,7 @@ usForm8995_2025 = form "us_form_8995" 2025 $ do
 
   -- Line 1: QBI from trade or business (multiple businesses would be listed separately)
   l1 <- keyInput "L1" "qbi_business_1" "Qualified business income from trade/business 1"
+  bindsConcept browserInput "L1" "business-income"
 
   -- Lines 2-4: Additional businesses (simplified - sum of all QBI)
   l2 <- keyInput "L2" "qbi_business_2" "Qualified business income from trade/business 2"
@@ -43,8 +44,11 @@ usForm8995_2025 = form "us_form_8995" 2025 $ do
   -- describe one trade or business, or a valid aggregation of businesses.
   l12 <- interior "L12" "taxable_income_before" $ importForm us1040L15PreQbi
   qbiW2Wages <- keyInput "A_W2" "qbi_w2_wages" "W-2 wages paid by the QBI business or aggregation"
+  bindsConcept browserInput "A_W2" "qbi-wages"
   qbiUbia <- keyInput "A_UBIA" "qbi_ubia" "Unadjusted basis immediately after acquisition"
+  bindsConcept browserInput "A_UBIA" "qbi-ubia"
   qbiIsSstb <- keyInput "A_SSTB" "qbi_is_sstb" "One when the QBI business or aggregation is an SSTB"
+  bindsConcept browserInput "A_SSTB" "qbi-sstb"
 
   let threshold = byStatusE (fmap lit qbiThreshold2025)
       phaseInRange = byStatusE (fmap lit qbiPhaseInRange2025)
