@@ -79,7 +79,8 @@ validateYear entry = do
 compileCoverage :: [Form] -> ComputationGraph -> Coverage -> Either String (Value, ComputationGraph)
 compileCoverage forms resolved WageHouseholds = do
   unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
-  let raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
+  let households = [OneOwner, TwoOwners, Head]
+      raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
       names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
@@ -100,7 +101,8 @@ compileCoverage forms resolved WageHouseholds = do
       pure
         ( object
             [ "kind" .= ("wage_households" :: T.Text),
-              "households" .= map (describeHousehold allowed) [OneOwner, TwoOwners, Head],
+              "households" .= map (describeHousehold allowed) households,
+              "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("primary", 3) descriptors),
               "excluded_inputs_zero" .= excludedInputs,
@@ -133,6 +135,28 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
         ],
       resolved
     )
+
+data Provisional = OrdinaryRoute | ChildCreditLimit | BusinessDeduction deriving (Bounded, Enum, Show)
+
+-- JSON pointers into the manifest distinguish a condition shared by all
+-- households from a supplied amount specific to a variant.
+describeProvisional :: [Household] -> Provisional -> Value
+describeProvisional households item =
+  object
+    [ "id" .= show item,
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/" <> source :: T.Text),
+      "replace_when" .= (condition :: T.Text),
+      "paths" .= ["/coverage/households/" <> T.pack (show index) <> "/" <> path | (index, h) <- zip [0 :: Int ..] households, path <- paths h]
+    ]
+  where
+    (source, condition) = case item of
+      OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
+      ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
+      BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions, including the minimum deduction.")
+    paths h = case item of
+      OrdinaryRoute -> ["required_route"]
+      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]]
+      BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | h == OneOwner, variant <- ["self_employment", "self_employment_w2"]]
 
 describeHousehold :: T.Text -> Household -> Value
 describeHousehold allowed h =
@@ -218,7 +242,7 @@ describeDependents h path =
       "exclude_true" .= map show dependentExclusions,
       "box1" .= box1Bounds h True,
       "whole_cents" .= True,
-      "required_amounts" .= Map.fromList [(key, object (["owner" .= owner, "field" .= field] ++ constraints key)) | (key, owner, field) <- amounts],
+      "required_amounts" .= Map.fromList [(key, object (["owner" .= owner, "field" .= field] ++ ["provisional_item" .= show ChildCreditLimit | key == "us_form_8812_L13"] ++ constraints key)) | (key, owner, field) <- amounts],
       "count_total" .= object ["keys" .= dependentCountKeys, "min" .= (1 :: Int), "max" .= maxDependents],
       "inactive_dependents_zero" .= ([] :: [T.Text]),
       "amounts_nonnegative" .= True,
@@ -275,7 +299,7 @@ describeSE allowed =
       "required_amounts"
         .= object
           [ "us_schedule_1_L3" .= object ["owner" .= ("primary" :: T.Text), "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True],
-            "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "whole_cents" .= False]
+            "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "provisional_item" .= show BusinessDeduction, "whole_cents" .= False]
           ],
       "scope"
         .= object
