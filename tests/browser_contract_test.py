@@ -37,6 +37,20 @@ def test_checked_in_browser_contract_is_current():
     )
 
 
+def test_self_employment_input_discloses_the_joint_reading():
+    """The browser shows no assumption record for it, so the input says it.
+
+    A joint return figures one Schedule SE: all business income one spouse's,
+    all wages the other's (federal.schedule_se.joint_one_schedule_se).
+    """
+    description = CONTRACT["inputs"]["self_employment_income"]["description"]
+    assert "On a joint return, we treat all business income as one spouse's" in (
+        description
+    )
+    assert "and all wages as the other's" in description
+    assert "both run businesses or the same spouse also earns wages" in description
+
+
 def test_browser_contract_covers_the_declared_backend_surface():
     """Years, statuses, jurisdictions, and graph fingerprints stay explicit."""
     assert CONTRACT["supported_years"] == list(GraphBackend.supported_years)

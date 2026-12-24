@@ -171,13 +171,17 @@ taxes on Schedule 2.
   the self-employed spouse's own wages and self-employment earnings together
   exceed the wage base, and understated when both spouses were self-employed
   and their combined earnings exceed one wage base. It can also be
-  overstated when one spouse's net earnings are under $400 (no tax on them),
+  overstated when one spouse's net earnings are positive but under $400 (no
+  tax on them),
   and understated when one spouse's business had a loss, which does not
   reduce the other spouse's earnings. Every joint return whose net earnings
   (92.35% of `self_employment_income`) reach $400 records
   `federal.schedule_se.joint_one_schedule_se` in `result.assumptions`; the
   record names the wage-base cases only where the inputs make them possible.
-  There are no per-spouse inputs yet. See [State facts](state-facts.md) for
+  Below that point (a household total under $433.14, zero or negative) no
+  record appears, but a loss in one spouse's business can still hide the
+  other spouse's profit, whose self-employment tax is then left out, so tax
+  can be understated with no record. There are no per-spouse inputs yet. See [State facts](state-facts.md) for
   the exact trigger.
 - **W-2 boxes 3 and 5.** `w2_income` is box 1. On a return that is not
   joint, Schedule SE takes it as the Social Security wages (box 3) that

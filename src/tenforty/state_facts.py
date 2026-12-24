@@ -522,19 +522,20 @@ def social_security_wage_base(year: int) -> int | None:
     path = FORMS_DIR / f"us_schedule_se_{year}.json"
     if not path.is_file():
         return None
-    nodes = json.loads(path.read_text())["nodes"].values()
+    nodes = json.loads(path.read_text(encoding="utf-8"))["nodes"].values()
     (literal,) = [node for node in nodes if node.get("name") == "L6_ss_wage_base"]
     value = literal["op"]["value"]
     return int(Fraction(int(value["n"]), int(value["d"])))
 
 
-def _exact_amount(inputs: Mapping[str, object], name: str) -> Fraction:
+def _decimal_amount(inputs: Mapping[str, object], name: str) -> Fraction:
+    """Return the amount as the decimal the caller wrote, without binary float noise."""
     amount = inputs.get(name)
     if not isinstance(amount, (int, float)) or isinstance(amount, bool):
         return Fraction(0)
     if isinstance(amount, float) and not math.isfinite(amount):
         return Fraction(0)
-    return Fraction(amount)
+    return Fraction(str(amount))
 
 
 def joint_schedule_se_assumption(
@@ -548,25 +549,31 @@ def joint_schedule_se_assumption(
     (line 4a) reach the $400 of line 4c, because from there a different split
     between spouses can change the tax: a share under $400 owes nothing, and a
     business loss of one spouse does not reduce the other's earnings. Below
-    $400 no split into two profits owes self-employment tax. The test takes the
-    larger of the exact product and the engines' floating-point one, so a
-    rounding at the boundary cannot leave a taxed return silent. Two clauses are
+    $400 no split into two profits owes self-employment tax. Amounts are read
+    as the decimals the caller wrote (dollars and cents), and net earnings are
+    92.35% of the profit exactly, unrounded. The $400 test also takes the
+    engines' floating-point product, so a rounding at the stop cannot leave a
+    taxed return silent; the wage-base comparisons are exact, so wages plus net
+    earnings equal to the base add no clause and one cent more does. Two
+    clauses are
     added only where the inputs make them possible: understated when the net
     earnings exceed one wage base (line 7, each spouse has their own), and
     overstated when wages plus net earnings exceed it (the self-employed
     spouse's wages fill lines 8a and 9 first).
     """
-    wage_base = social_security_wage_base(row.year)
-    if row.status != OTSFilingStatus.MARRIED_JOINT.value or wage_base is None:
+    if row.status != OTSFilingStatus.MARRIED_JOINT.value:
         return None
-    net_profit = _exact_amount(inputs, "self_employment_income")
+    net_profit = _decimal_amount(inputs, "self_employment_income")
     net_earnings = net_profit * SCHEDULE_SE_NET_EARNINGS_RATE
     engine_net_earnings = float(net_profit) * float(SCHEDULE_SE_NET_EARNINGS_RATE)
     if net_profit <= 0 or max(net_earnings, Fraction(engine_net_earnings)) < (
         SCHEDULE_SE_MINIMUM_NET_EARNINGS
     ):
         return None
-    wages = max(Fraction(0), _exact_amount(inputs, "w2_income"))
+    wage_base = social_security_wage_base(row.year)
+    if wage_base is None:
+        return None
+    wages = max(Fraction(0), _decimal_amount(inputs, "w2_income"))
     text = (
         "On a Married/Joint return tenforty computes one Schedule SE for the "
         "household: all self_employment_income is treated as one spouse's net "
@@ -588,7 +595,8 @@ def joint_schedule_se_assumption(
         )
     text += (
         " federal_total_tax can be overstated if one spouse's net earnings are "
-        "under $400, which owe no self-employment tax (line 4c), and understated "
+        "positive but under $400, which owe no self-employment tax (line 4c), "
+        "and understated "
         "if one spouse's business had a loss, since each spouse's Schedule SE "
         "counts only their own business."
     )

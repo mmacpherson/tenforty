@@ -123,7 +123,10 @@ def test_text_names_the_reading_and_the_missing_inputs(year):
     assert "all w2_income as the other spouse's wages" in text
     assert "Schedule SE line 8a is 0" in text
     assert "no per-spouse inputs" in text
-    assert "can be overstated if one spouse's net earnings are under $400" in text
+    assert (
+        "can be overstated if one spouse's net earnings are positive but under $400"
+        in text
+    )
     assert "understated if one spouse's business had a loss" in text
     assert BOTH_SPOUSES_WORDS not in text
     assert SAME_SPOUSE_WAGES_WORDS not in text
@@ -166,6 +169,37 @@ def test_same_spouse_wages_clause_starts_above_the_wage_base(year):
         )
     ).text
     assert SAME_SPOUSE_WAGES_WORDS not in at
+
+
+CENT_TRIPLES = {2024: (440, 168_193.66, 168_600), 2025: (440, 175_693.66, 176_100)}
+"""(profit, wages, line 7 base) with wages + 92.35% of profit equal to the base.
+
+440 x 0.9235 = 406.34 exactly, and 168,193.66 + 406.34 = 168,600 (2024),
+175,693.66 + 406.34 = 176,100 (2025). Amounts are dollars and cents as
+written; a binary float reading put the clause on the at-base return.
+"""
+
+
+def test_cent_triples_sum_to_the_base():
+    """The triples are exact in cents, from the published 92.35% and line 7."""
+    for profit, wages, base in CENT_TRIPLES.values():
+        assert Fraction(str(wages)) + profit * NET_EARNINGS_RATE == base
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", GRAPH_YEARS)
+@pytest.mark.parametrize(("cents", "clause"), [(-1, False), (0, False), (1, True)])
+def test_same_spouse_wages_clause_is_exact_in_cents(year, cents, clause):
+    """At the base exactly no clause; one cent over, the clause."""
+    profit, wages, _ = CENT_TRIPLES[year]
+    text = _record(
+        _joint(
+            year,
+            self_employment_income=profit,
+            w2_income=round(wages + cents / 100, 2),
+        )
+    ).text
+    assert (SAME_SPOUSE_WAGES_WORDS in text) is clause
 
 
 @pytest.mark.requires_graph
