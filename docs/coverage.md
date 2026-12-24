@@ -205,16 +205,29 @@ and in addition:
   qualified business income deduction would be left out.
 - **2018–2022: dependents get no credit.** `num_dependents` is accepted, but
   neither the child tax credit nor the credit for other dependents is
-  applied, and nothing is recorded in `result.assumptions`. 2023 applies
-  them.
+  applied, and `federal_child_tax_credit` is 0. A return with
+  `num_dependents > 0` records
+  `federal.schedule_8812.credits_not_applied_ots_pre_2023`. For 2021 the
+  child tax credit is refundable, a payment outside `federal_total_tax`, so
+  there only the $500 credit for other dependents is missing for most filers.
+  2023 applies them.
 - **2018–2019: `standard_or_itemized="Itemized"` has no effect.** The larger
-  of the standard and itemized deductions is taken. `"Standard"` still forces
-  the standard deduction.
+  of the standard and itemized deductions is taken. A return where that was
+  the standard deduction records
+  `federal.schedule_a.line_18.election_not_applied_ots_pre_2020`.
+  `"Standard"` still forces the standard deduction.
 - **2018–2019: incentive stock option gains are refused.** A nonzero
   `incentive_stock_option_gains` raises `UnsupportedInputError`; it is
   accepted from 2020.
 - **No net investment income tax or Additional Medicare Tax.** Both are
-  reported as zero.
+  reported as zero. A return where either can apply records
+  `federal.form_8960.niit_not_computed_ots_pre_2024` or
+  `federal.form_8959.additional_medicare_not_computed_ots_pre_2024`: the
+  first when an investment input is positive and the positive income inputs
+  add up to more than the filing status's threshold, the second when
+  `w2_income` is over its threshold. The triggers read inputs only, so a
+  record can appear where the tax is zero. See
+  [State facts](state-facts.md) for the exact triggers.
 - **No earned income credit.** `federal_earned_income_credit` is always
   `None`.
 - **Rental income is not qualified business income.** Reported in

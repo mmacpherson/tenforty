@@ -16,7 +16,14 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use thiserror::Error;
 
-const EXPECTED_MANIFEST_VERSION: u32 = 2;
+mod lowering;
+
+pub(crate) use lowering::{
+    Condition, DerivationKind, DerivationTable, FederalFact, FederalSource, Quantity,
+    COMPONENT_PARTS, DEDUCTION_ELECTIONS,
+};
+
+const EXPECTED_MANIFEST_VERSION: u32 = 3;
 const EXPECTED_PREDICATE_DOMAIN: &str = "integer_within_binary64_safe_range";
 const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
 
@@ -86,6 +93,7 @@ fn sha256_hex(data: &[u8]) -> String {
 // ---------------------------------------------------------------------------
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RawManifest {
     manifest_version: u32,
     schema_version: u32,
@@ -93,6 +101,11 @@ struct RawManifest {
     year: u16,
     predicate_value_domain: String,
     concepts: Vec<RawConcept>,
+    derivations: Vec<lowering::RawDerivation>,
+    context_fields: Vec<String>,
+    #[allow(dead_code)]
+    derived_fields: Vec<String>,
+    federal: lowering::RawFederal,
     forms: Vec<RawForm>,
     inventory: Vec<RawInventory>,
 }
@@ -320,6 +333,8 @@ struct RawInventory {
     #[serde(default)]
     raw: usize,
     #[serde(default)]
+    derived: usize,
+    #[serde(default)]
     no_individual_income_tax: Vec<RawNoTaxDecl>,
 }
 
@@ -523,6 +538,8 @@ pub(crate) struct ValidatedManifest {
     pub(crate) concepts: BTreeMap<String, ValidatedConcept>,
     pub(crate) forms: BTreeMap<String, ValidatedForm>,
     pub(crate) no_tax: BTreeMap<String, ValidatedNoTax>,
+    pub(crate) derivations: DerivationTable,
+    pub(crate) federal_facts: Vec<FederalFact>,
 }
 
 /// Canonical public semantic bindings that cannot be inferred from graph `Op::Fact`
@@ -1007,6 +1024,11 @@ fn validate_manifest_against_graph_inner<S, T>(
         }
     }
 
+    let derivations =
+        lowering::validate_derivations(raw.derivations, &concepts, &raw.context_fields)?;
+    let (federal_facts, federal_counts) =
+        lowering::validate_federal(raw.federal, graph, &concepts, &derivations)?;
+
     let admitted_form_set: HashSet<&str> = ADMITTED_FORM_JURISDICTIONS.iter().copied().collect();
     let admitted_no_tax_set: HashSet<&str> =
         ADMITTED_NO_TAX_JURISDICTIONS.iter().copied().collect();
@@ -1018,7 +1040,7 @@ fn validate_manifest_against_graph_inner<S, T>(
     let mut global_presence_nodes: HashSet<String> = HashSet::new();
 
     for raw_form in raw.forms {
-        if !is_valid_jurisdiction(&raw_form.jurisdiction) {
+        if !is_valid_jurisdiction(&raw_form.jurisdiction) || raw_form.jurisdiction == "US" {
             return Err(ManifestError::MetadataMismatch(format!(
                 "invalid jurisdiction {:?}",
                 raw_form.jurisdiction
@@ -1527,7 +1549,22 @@ fn validate_manifest_against_graph_inner<S, T>(
 
     let mut no_tax = BTreeMap::new();
     let mut inv_by_form: HashMap<String, (usize, usize, usize)> = HashMap::new();
+    let mut federal_inventory: HashMap<String, (usize, usize)> = HashMap::new();
     for inv in raw.inventory {
+        if inv.form.starts_with("us_") {
+            if inv.state != 0 || inv.raw != 0 {
+                return Err(ManifestError::IncompleteDeclaration(format!(
+                    "federal inventory row {:?} counts state or raw facts",
+                    inv.form
+                )));
+            }
+            federal_inventory.insert(inv.form.clone(), (inv.bound, inv.derived));
+        } else if inv.derived != 0 {
+            return Err(ManifestError::IncompleteDeclaration(format!(
+                "inventory row {:?} counts derived facts outside a federal form",
+                inv.form
+            )));
+        }
         inv_by_form.insert(inv.form.clone(), (inv.bound, inv.state, inv.raw));
         if inv.no_individual_income_tax.is_empty() {
             continue;
@@ -1599,6 +1636,23 @@ fn validate_manifest_against_graph_inner<S, T>(
         }
     }
 
+    if let Some(form) = federal_counts
+        .keys()
+        .find(|form| !federal_inventory.contains_key(*form))
+    {
+        return Err(ManifestError::IncompleteDeclaration(format!(
+            "federal facts name form {form:?}, which has no inventory row"
+        )));
+    }
+    for (form, inventory_counts) in &federal_inventory {
+        let declared = federal_counts.get(form).copied().unwrap_or_default();
+        if *inventory_counts != declared {
+            return Err(ManifestError::IncompleteDeclaration(format!(
+                "federal inventory counts for {form:?} {inventory_counts:?} != declared {declared:?}"
+            )));
+        }
+    }
+
     Ok(ValidatedManifest {
         year: raw.year,
         schema_version: raw.schema_version,
@@ -1606,6 +1660,8 @@ fn validate_manifest_against_graph_inner<S, T>(
         concepts,
         forms,
         no_tax,
+        derivations,
+        federal_facts,
     })
 }
 
@@ -1643,6 +1699,29 @@ mod tests {
             .unwrap()
     }
 
+    fn validated_graph_input(year: u16, node: NodeId) -> bool {
+        let (_, graph_str, _) = shipped(year).unwrap();
+        Graph::from_json(graph_str).unwrap().inputs.contains(&node)
+    }
+
+    fn federal_fact_mut<'a>(manifest: &'a mut Value, node: &str) -> &'a mut Value {
+        manifest["federal"]["facts"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|f| f["node"] == node)
+            .unwrap()
+    }
+
+    fn derivation_mut<'a>(manifest: &'a mut Value, id: &str) -> &'a mut Value {
+        manifest["derivations"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|d| d["id"] == id)
+            .unwrap()
+    }
+
     #[test]
     fn validates_both_authenticated_2024_and_2025_pairs() {
         for year in [2024u16, 2025u16] {
@@ -1653,7 +1732,29 @@ mod tests {
             assert_eq!(validated.year, year);
             assert_eq!(validated.schema_version, 3);
             assert_eq!(validated.graph_sha256, sha256_hex(graph_str.as_bytes()));
-            assert_eq!(validated.concepts.len(), 29);
+            assert_eq!(validated.concepts.len(), 33);
+            assert_eq!(validated.derivations.ordered.len(), 9);
+            assert_eq!(
+                validated.federal_facts.len(),
+                if year == 2025 { 34 } else { 31 }
+            );
+            assert!(validated.federal_facts.iter().all(|f| {
+                f.form.starts_with("us_")
+                    && f.node_name.starts_with(&f.form)
+                    && !f.surfaces.is_empty()
+                    && f.unit
+                        == match &f.source {
+                            FederalSource::Concept(c) => match validated.concepts[c].unit {
+                                ConceptUnit::Boolean => FactUnit::Bool,
+                                ConceptUnit::Money => FactUnit::Dollars,
+                                ConceptUnit::NumberOfPeople => FactUnit::Count,
+                            },
+                            FederalSource::Derivation(d) => {
+                                validated.derivations.get(d).unwrap().unit
+                            }
+                        }
+                    && validated_graph_input(year, f.node_id)
+            }));
             assert!(validated.concepts.values().all(|c| {
                 !c.field.is_empty()
                     && matches!(
@@ -1820,6 +1921,39 @@ mod tests {
                 } if !id.is_empty() && !concepts.is_empty() && !*unless_standard && !description.is_empty()
             ));
         }
+    }
+
+    #[test]
+    fn derivation_tables_refuse_presence_of_derived_concepts_and_object_normalizations() {
+        let (graph_str, manifest_str, graph, _) = load_shipped_pair(2025);
+        let sha: String = {
+            use sha2::{Digest as _, Sha256};
+            Sha256::digest(graph_str.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
+        let validated = validate_manifest_against_graph(&graph, &sha, manifest_str).unwrap();
+        let context = vec!["standard_or_itemized".to_owned()];
+        let table = |derivations: Value| {
+            let raw: Vec<lowering::RawDerivation> = serde_json::from_value(derivations).unwrap();
+            lowering::validate_derivations(raw, &validated.concepts, &context)
+        };
+        assert!(table(json!([])).is_ok());
+        let undefined_presence = table(json!([{
+            "id": "eitc-qualifying-children", "kind": "concept", "unit": "Count",
+            "value": {"if": {"when": {"present": "ctc-qualifying-children"},
+                             "then": {"integer": 1}, "else": {"integer": 0}}}
+        }]));
+        assert!(
+            matches!(undefined_presence, Err(ManifestError::ConditionError(_))),
+            "{undefined_presence:?}"
+        );
+        let object_normalization = table(json!([{
+            "id": "federal-itemized", "kind": "normalize", "unit": "Dollars",
+            "value": {"integer": 0}
+        }]));
+        assert!(object_normalization.is_err(), "{object_normalization:?}");
     }
 
     #[test]
@@ -2173,6 +2307,201 @@ mod tests {
                     .unwrap()["node"]
                     .clone();
                 nj["outputs"][0]["node"] = wages_node;
+            }),
+            ("unknown_top_level_section", |v| {
+                v["federal_conventions"] = json!([]);
+            }),
+            ("missing_derivations_section", |v| {
+                v.as_object_mut().unwrap().remove("derivations");
+            }),
+            ("missing_federal_section", |v| {
+                v.as_object_mut().unwrap().remove("federal");
+            }),
+            ("unknown_federal_write_rule", |v| {
+                v["federal"]["write"] = json!("always");
+            }),
+            ("unknown_federal_section_key", |v| {
+                v["federal"]["reports"] = json!([]);
+            }),
+            ("unknown_federal_fact_kind", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["kind"] = json!("state");
+            }),
+            ("unknown_federal_fact_field", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["reports"] = json!([]);
+            }),
+            ("federal_bound_fact_names_derivation", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["derivation"] =
+                    json!("federal.deduction-choice");
+            }),
+            ("federal_node_not_an_input", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["node"] = json!("us_1040_L11_agi");
+            }),
+            ("federal_node_missing_from_graph", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["node"] = json!("us_1040_Nonexistent");
+            }),
+            ("federal_node_foreign_to_form", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["form"] = json!("us_form_8959");
+            }),
+            ("federal_fact_on_state_form", |v| {
+                let fact = federal_fact_mut(v, "us_1040_L1a_wages");
+                fact["form"] = json!("nj_1040");
+                fact["node"] = json!("nj_1040_Filer62");
+            }),
+            ("federal_node_bound_twice", |v| {
+                let facts = v["federal"]["facts"].as_array_mut().unwrap();
+                let duplicate = facts[0].clone();
+                facts.push(duplicate);
+            }),
+            ("federal_unknown_concept", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["concept"] = json!("made-up");
+            }),
+            ("federal_object_concept", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["concept"] = json!("federal-itemized");
+            }),
+            ("federal_unit_incompatible_with_concept", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["unit"] = json!("Count");
+            }),
+            ("federal_derived_fact_names_concept_derivation", |v| {
+                federal_fact_mut(v, "us_1040_DeductionChoice")["derivation"] =
+                    json!("ctc-other-dependents");
+            }),
+            ("federal_derived_fact_unit_mismatch", |v| {
+                federal_fact_mut(v, "us_1040_DeductionChoice")["unit"] = json!("Count");
+            }),
+            ("federal_policy_not_absent_zero", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["policies"][0] =
+                    json!({"status": "Single", "absence": "required"});
+            }),
+            ("federal_policy_missing_status", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["policies"]
+                    .as_array_mut()
+                    .unwrap()
+                    .pop();
+            }),
+            ("federal_fact_without_python_surface", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["surfaces"] = json!(["Raw"]);
+            }),
+            ("federal_fact_whole_dollars", |v| {
+                federal_fact_mut(v, "us_1040_L1a_wages")["whole_dollars"] = json!(true);
+            }),
+            ("federal_inventory_count_mismatch", |v| {
+                let row = v["inventory"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|r| r["form"] == "us_1040")
+                    .unwrap();
+                row["bound"] = json!(row["bound"].as_u64().unwrap() + 1);
+            }),
+            ("federal_inventory_derived_mismatch", |v| {
+                let row = v["inventory"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|r| r["form"] == "us_form_6251")
+                    .unwrap();
+                row.as_object_mut().unwrap().remove("derived");
+            }),
+            ("federal_form_in_state_forms", |v| {
+                let mut form = v["forms"][0].clone();
+                form["form"] = json!("us_1040");
+                form["jurisdiction"] = json!("US");
+                v["forms"].as_array_mut().unwrap().push(form);
+            }),
+            ("unknown_derivation_kind", |v| {
+                derivation_mut(v, "ctc-other-dependents")["kind"] = json!("formula");
+            }),
+            ("unknown_derivation_field", |v| {
+                derivation_mut(v, "ctc-other-dependents")["reports"] = json!([]);
+            }),
+            ("unknown_quantity_tag", |v| {
+                derivation_mut(v, "ctc-other-dependents")["value"] = json!({"product": []});
+            }),
+            ("quantity_with_two_tags", |v| {
+                derivation_mut(v, "ctc-other-dependents")["value"] =
+                    json!({"integer": 1, "concept": "wages"});
+            }),
+            ("unknown_condition_tag", |v| {
+                derivation_mut(v, "eitc-qualifying-children")["value"]["if"]["when"] =
+                    json!({"any": []});
+            }),
+            ("unknown_if_field", |v| {
+                derivation_mut(v, "eitc-qualifying-children")["value"]["if"]["unless"] =
+                    json!({"present": "wages"});
+            }),
+            ("derivation_reads_unknown_concept", |v| {
+                derivation_mut(v, "ctc-other-dependents")["value"] = json!({"concept": "made-up"});
+            }),
+            ("derivation_reads_object_concept", |v| {
+                derivation_mut(v, "ctc-other-dependents")["value"] =
+                    json!({"concept": "federal-itemized"});
+            }),
+            ("derivation_unknown_component_part", |v| {
+                derivation_mut(v, "itemized-deductions")["value"]["coalesce"][0] =
+                    json!({"component": ["federal-itemized", "charity"]});
+            }),
+            ("derivation_component_of_scalar_concept", |v| {
+                derivation_mut(v, "itemized-deductions")["value"]["coalesce"][0] =
+                    json!({"component": ["wages", "regular_tax"]});
+            }),
+            ("case_missing_election", |v| {
+                derivation_mut(v, "federal.deduction-choice")["value"]["case"]["values"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("Auto");
+            }),
+            ("case_extra_election", |v| {
+                derivation_mut(v, "federal.deduction-choice")["value"]["case"]["values"]["Both"] =
+                    json!(2);
+            }),
+            ("case_unknown_context", |v| {
+                derivation_mut(v, "federal.deduction-choice")["value"]["case"]["context"] =
+                    json!("filing_status");
+            }),
+            ("derivation_cycle", |v| {
+                derivation_mut(v, "ctc-qualifying-children")["value"] =
+                    json!({"concept": "ctc-other-dependents"});
+            }),
+            ("derived_concept_reads_itself", |v| {
+                derivation_mut(v, "ctc-other-dependents")["value"] =
+                    json!({"concept": "ctc-other-dependents"});
+            }),
+            ("normalize_of_derived_concept", |v| {
+                derivation_mut(v, "ctc-other-dependents")["kind"] = json!("normalize");
+            }),
+            ("derived_concept_of_base_concept", |v| {
+                derivation_mut(v, "ordinary-dividends")["kind"] = json!("concept");
+            }),
+            ("derivation_unit_incompatible_with_concept", |v| {
+                derivation_mut(v, "ctc-other-dependents")["unit"] = json!("Dollars");
+            }),
+            ("internal_derivation_is_a_concept", |v| {
+                let derivations = v["derivations"].as_array_mut().unwrap();
+                let mut copy = derivations[0].clone();
+                copy["id"] = json!("wages");
+                copy["kind"] = json!("internal");
+                derivations.push(copy);
+            }),
+            ("derivation_reads_internal", |v| {
+                derivation_mut(v, "ctc-other-dependents")["value"] =
+                    json!({"concept": "federal.deduction-choice"});
+            }),
+            ("duplicate_derivation_id", |v| {
+                let derivations = v["derivations"].as_array_mut().unwrap();
+                let copy = derivations[0].clone();
+                derivations.push(copy);
+            }),
+            ("presence_of_derived_concept", |v| {
+                derivation_mut(v, "eitc-qualifying-children")["value"]["if"]["when"] =
+                    json!({"present": "ctc-qualifying-children"});
+            }),
+            ("truth_of_non_boolean_concept", |v| {
+                derivation_mut(v, "eitc-qualifying-children")["value"]["if"]["when"] =
+                    json!({"true": "wages"});
+            }),
+            ("status_in_unknown_status", |v| {
+                derivation_mut(v, "se-filer-ss-wages")["value"]["if"]["when"]["all"][1] =
+                    json!({"not": {"status_in": ["Married"]}});
             }),
             ("omit_nj_medical_expense_deduction", |v| {
                 let nj_facts = v["forms"]

@@ -1646,6 +1646,13 @@ def recorded_assumptions(
     rental_qbi = _facts.rental_qbi_assumption(row, inputs)
     if rental_qbi is not None:
         records.append(rental_qbi)
+    ots_year_records = (
+        _facts.ots_dependent_credits_assumption(row, inputs),
+        _facts.ots_itemized_election_assumption(row, inputs, itemizes),
+        _facts.ots_niit_assumption(row, inputs),
+        _facts.ots_additional_medicare_assumption(row, inputs),
+    )
+    records.extend(record for record in ots_year_records if record is not None)
     oh_business = _facts.oh_business_income_assumption(row, state_facts, inputs)
     if oh_business is not None:
         records.append(oh_business)

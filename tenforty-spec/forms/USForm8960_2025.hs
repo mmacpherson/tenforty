@@ -13,11 +13,14 @@ usForm8960_2025 :: Either FormError Form
 usForm8960_2025 = form "us_form_8960" 2025 $ do
   -- Part I: Investment Income
   l1 <- keyInput "L1" "taxable_interest" "Taxable interest from Form 1040, line 2b"
+  bindsConcept browserInput "L1" "taxable-interest"
   l2 <- keyInput "L2" "ordinary_dividends" "Ordinary dividends from Form 1040, line 3b"
+  bindsConcept browserInput "L2" "ordinary-dividends"
 
   l3 <- keyInput "L3" "annuities" "Annuities from nonqualified plans (net gain portion)"
 
   l4a <- keyInput "L4a" "rental_royalty_income" "Rental real estate, royalties, partnerships, S corps, trusts"
+  bindsConcept browserInput "L4a" "rental-income"
   l4b <- keyInput "L4b" "adjustment_active_business" "Adjustment for net income/loss from active trade/business"
   l4c <- interior "L4c" "net_rental_royalty" $ l4a .+. l4b
 

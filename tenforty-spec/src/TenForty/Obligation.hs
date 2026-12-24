@@ -29,7 +29,8 @@ unitName DollarsUnit = "Dollars"
 unitName CountUnit = "Count"
 unitName BoolUnit = "Bool"
 
-data FactKind = Bound Text | StateFact Text | RawFact
+-- | 'DerivedInput' names an internal derivation a federal binding writes.
+data FactKind = Bound Text | StateFact Text | RawFact | DerivedInput Text
   deriving stock (Eq, Show)
 
 data Absence
@@ -87,6 +88,9 @@ data Ignored = IgnoredByLaw Text Text [LineId]
 
 data Obligation
   = DeclaredFact Fact
+  | -- | A federal input line lowered from a concept or derivation. It
+    -- annotates an existing input and leaves the graph unchanged.
+    DeclaredBinding Fact
   | DeclaredStub Stub
   | DeclaredRejection Rejection
   | DeclaredPlanning Planning

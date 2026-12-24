@@ -11,7 +11,23 @@ from pathlib import Path
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
 
 FORMS_DIR = Path(__file__).with_name("forms")
-MANIFEST_VERSION = 2
+MANIFEST_VERSION = 3
+_MANIFEST_KEYS = frozenset(
+    {
+        "manifest_version",
+        "schema_version",
+        "graph_sha256",
+        "year",
+        "predicate_value_domain",
+        "concepts",
+        "derivations",
+        "context_fields",
+        "derived_fields",
+        "federal",
+        "forms",
+        "inventory",
+    }
+)
 GRAPH_SCHEMA_VERSION = 3
 INTEGER_SAFE_BOUND = 2**53
 _CONDITIONAL_FACT_CONCEPTS = {
@@ -114,6 +130,8 @@ def verify_graph_artifact(directory: Path, year: int) -> tuple[str, dict]:
         ):
             raise ValueError("manifest bytes do not match generated declarations")
         manifest = json.loads(manifest_bytes)
+        if set(manifest) != _MANIFEST_KEYS:
+            raise ValueError("manifest sections do not match this reader")
         identity = (
             manifest["manifest_version"],
             manifest["schema_version"],

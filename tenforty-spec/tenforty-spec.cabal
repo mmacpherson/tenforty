@@ -32,6 +32,7 @@ library
     TenForty.Compile.JSON
     TenForty.Compile.Manifest
     TenForty.Concepts
+    TenForty.Derivation
     TenForty.DSL
     TenForty.Expr
     TenForty.Form
@@ -422,6 +423,7 @@ test-suite tenforty-spec-test
     ExprProperties
     FederalChains2026
     FederalChainsSpec2026
+    FederalLoweringSpec
     FederalTaxTable
     FederalTaxTable2026Spec
     FLNoTax_2024

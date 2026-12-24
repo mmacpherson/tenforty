@@ -21,6 +21,7 @@ usScheduleSE_2025 = form "us_schedule_se" 2025 $ do
 
   -- Line 2: Net profit or loss from Schedule C
   l2 <- keyInput "L2" "business_profit" "Net profit or loss from Schedule C, line 31"
+  bindsConcept browserInput "L2" "business-income"
 
   -- Line 3: Combine lines 1a, 1b, and 2
   l3 <-
@@ -48,6 +49,7 @@ usScheduleSE_2025 = form "us_schedule_se" 2025 $ do
 
   -- Line 5: Enter total W-2 wages subject to social security tax
   l5 <- keyInput "L5" "w2_ss_wages" "Total W-2 wages subject to social security tax"
+  bindsConcept browserInput "L5" "se-filer-ss-wages"
 
   -- Line 6: Social Security wage base for the year
   l6 <-

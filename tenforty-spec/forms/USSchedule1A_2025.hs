@@ -32,6 +32,7 @@ usSchedule1A_2025 = form "us_schedule_1a" 2025 $ do
 
   -- Part II: No Tax on Tips. Lines 4c and 6 are line 4a here.
   l4a <- keyInput "L4a" "qualified_tips" "Qualified tips included in W-2 box 7"
+  bindsConcept pythonInput "L4a" "qualified-tips"
   -- Line 7: smaller of line 6 or $25,000 (zero for MFS, which may not claim).
   l7 <- interior "L7" "tips_capped" $ smallerOf l4a (byStatusE (fmap lit tipsCap2025))
   l9 <- interior "L9" "tips_threshold" $ byStatusE (fmap lit tipsOvertimeThreshold2025)
@@ -47,6 +48,7 @@ usSchedule1A_2025 = form "us_schedule_1a" 2025 $ do
 
   -- Part III: No Tax on Overtime. Line 14c is line 14a here.
   l14a <- keyInput "L14a" "qualified_overtime" "Qualified overtime compensation included in W-2 box 1"
+  bindsConcept pythonInput "L14a" "qualified-overtime"
   -- Line 15: smaller of line 14c or $12,500 ($25,000 MFJ; zero for MFS).
   l15 <- interior "L15" "overtime_capped" $ smallerOf l14a (byStatusE (fmap lit overtimeCap2025))
   l17 <- interior "L17" "overtime_threshold" $ byStatusE (fmap lit tipsOvertimeThreshold2025)
@@ -62,6 +64,7 @@ usSchedule1A_2025 = form "us_schedule_1a" 2025 $ do
 
   -- Part IV: No Tax on Car Loan Interest. MFS may claim it.
   l23 <- keyInput "L23" "qualified_car_loan_interest" "Qualified passenger vehicle loan interest (line 22 column (iii) total)"
+  bindsConcept pythonInput "L23" "vehicle-loan-interest"
   l24 <- interior "L24" "car_loan_capped" $ smallerOf l23 (lit carLoanInterestCap2025)
   l26 <- interior "L26" "car_loan_threshold" $ byStatusE (fmap lit carLoanThreshold2025)
   l27 <- interior "L27" "car_loan_excess_magi" $ l3 `subtractNotBelowZero` l26

@@ -32,6 +32,7 @@ import Data.Vector qualified as V
 import EicTableSpec qualified
 import ExprProperties qualified
 import FederalChainsSpec2026 qualified
+import FederalLoweringSpec qualified
 import FederalTaxTable2026Spec qualified
 import Form2441Spec2026 qualified
 import Form6251Spec2026 qualified
@@ -195,6 +196,7 @@ spec n = do
       mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog
       sort (map fst (concatMap Years.entries sets)) `shouldBe` sort (map fst allForms)
   EicTableSpec.spec
+  FederalLoweringSpec.spec
   ExprProperties.spec
   FederalChainsSpec2026.spec
   FederalTaxTable2026Spec.spec
