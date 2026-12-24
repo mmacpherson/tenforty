@@ -1427,15 +1427,15 @@ mod tests {
 
     #[test]
     fn invalid_derived_counts_refuse_with_the_derivation_id() {
-        for (naturals, label) in [(
+        let err = lower_2025(
+            json!({"integer": 0}),
             json!({"num_dependents": 1, "num_ctc_dependents": 2}),
-            "negative",
-        )] {
-            let err = lower_2025(json!({"integer": 0}), naturals, "Married/Joint", "Auto")
-                .expect_err(label);
-            assert_eq!(err.kind, "invariant_failed", "{label}");
-            assert_eq!(err.field, "ctc-other-dependents", "{label}");
-        }
+            "Married/Joint",
+            "Auto",
+        )
+        .expect_err("negative");
+        assert_eq!(err.kind, "invariant_failed");
+        assert_eq!(err.field, "ctc-other-dependents");
 
         use crate::fact_manifest::validate_manifest_against_graph;
         use crate::graph::Graph;

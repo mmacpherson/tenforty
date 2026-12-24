@@ -520,6 +520,8 @@ pub(super) fn validate_derivations(
     Ok(DerivationTable { ordered })
 }
 
+type FederalCounts = HashMap<String, (usize, usize)>;
+
 /// Validate `federal`: each fact binds a `us_*` graph input its form owns,
 /// once, to a value concept or an internal derivation of the same unit,
 /// absent-is-zero on every status. Returns the facts and their count per
@@ -529,11 +531,11 @@ pub(super) fn validate_federal<S, T>(
     graph: &Graph<S, T>,
     concepts: &BTreeMap<String, ValidatedConcept>,
     table: &DerivationTable,
-) -> Result<(Vec<FederalFact>, HashMap<String, (usize, usize)>), ManifestError> {
+) -> Result<(Vec<FederalFact>, FederalCounts), ManifestError> {
     let RawWriteRule::Nonzero = raw.write;
     let graph_inputs: HashSet<NodeId> = graph.inputs.iter().copied().collect();
     let mut seen_nodes = HashSet::new();
-    let mut counts: HashMap<String, (usize, usize)> = HashMap::new();
+    let mut counts: FederalCounts = HashMap::new();
     let mut facts = Vec::with_capacity(raw.facts.len());
     for fact in raw.facts {
         let (form, node, source, unit, surfaces, policies, whole_dollars, description) = match fact
