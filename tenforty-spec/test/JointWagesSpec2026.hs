@@ -66,6 +66,13 @@ spec = describe "Joint W-2 wages in 2026" $ do
   let a = primary 60000 70000
       b = spouse 40000 50000
       reject x y = admitJoint x y `shouldSatisfy` isLeft
+  -- Published table row, 2026 Form 6251 p. 1, line 5 (below phaseout).
+  -- https://www.irs.gov/pub/irs-pdf/f6251.pdf
+  -- Probe only the exemption node. Household eligibility is separate.
+  forM_ [(Single, 90100), (MarriedJoint, 140200), (MarriedSeparate, 70100), (HeadOfHousehold, 90100), (QualifyingWidow, 140200)] $ \(status, exemption) ->
+    it ("uses the printed Form 6251 line 5 exemption for " ++ show status) $ do
+      (g, values) <- either fail pure (admitJoint a b)
+      evalGraphWithInputs g status values "us_1040_A5" `shouldBe` exemption
   it "requires both owners and all household facts" $ do
     admitJoint a b `shouldSatisfy` isRight
     forM_ [Nothing, Just Single, Just MarriedSeparate, Just HeadOfHousehold, Just QualifyingWidow] $ \s -> reject a {filingStatus = s} b

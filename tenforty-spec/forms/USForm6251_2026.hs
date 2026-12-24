@@ -24,7 +24,7 @@ amtLines agi deduction deductions regular = do
   a4 <- interior "A4" "amt_income" (a1b .+. a2a)
   -- Line 5 in filing status order. The isolated input wrapper remains
   -- Single-only. Joint admission caps wages below the first band limit.
-  a5 <- interior "A5" "exemption" (byStatusE (fmap dollars (byStatus 90100 140200 70100 140200 90100)))
+  a5 <- interior "A5" "exemption" (byStatusE (fmap dollars (byStatus 90100 140200 70100 90100 140200)))
   a6 <- interior "A6" "taxable_excess" (a4 `subtractNotBelowZero` a5)
   a7 <- interior "A7" "first_band_tax" (a6 .*. rate 0.26)
   a9 <- interior "A9" "tentative_minimum_tax" (a7 .-. zero) -- No line 8 credit

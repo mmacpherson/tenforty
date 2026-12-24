@@ -64,6 +64,9 @@ jointLines = form "wages" 2026 $ do
   b <- keyInput "Second" "spouse" "Spouse W-2 box 1"
   c <- keyInput "FirstMed" "primary_medicare" "Primary W-2 box 5"
   d <- keyInput "SecondMed" "spouse_medicare" "Spouse W-2 box 5"
+  -- Admission has checked each amount is in whole cents. Restore the
+  -- cent sum after binary addition solely to remove floating-point noise.
+  -- This implements no tax rounding rule.
   let combine x y = roundE ((x .+. y) .*. rate 100) .*. rate 0.01
   wages <- interior "L1a" "wages" (combine a b)
   _ <- keyOutput "L9" "income" "Total income" wages

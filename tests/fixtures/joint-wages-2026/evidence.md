@@ -3,7 +3,10 @@
 Independent derivation by Claude from the IRS sources retrieved 2026-12-24
 UTC. The household makes the [wage confirmations](../wages-2026/admission.md)
 for the joint return. Both spouses are under 65, sighted, cannot be claimed
-and have exactly one W-2 each. Each amount is supplied in dollars and cents.
+and have exactly one W-2 each. Admission requires each W-2
+amount to be in whole cents. The graph rounds each combined sum to
+the nearest cent solely to remove floating-point noise from addition.
+This implements no tax rounding rule.
 
 - [Form 1040](https://www.irs.gov/pub/irs-pdf/f1040.pdf) pages 1–2.
   Add both box 1 amounts for lines 1a and 11a. Deduct $32,200 for line
