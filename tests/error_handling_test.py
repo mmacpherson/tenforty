@@ -80,7 +80,7 @@ def test_ots_error_custom_message():
 @pytest.mark.requires_ots
 def test_invalid_year_form_raises_value_error():
     """Verify that invalid year/form combinations raise ValueError."""
-    from tenforty import otslib
+    from tenforty.core import otslib
 
     with pytest.raises(
         ValueError, match=r"Unknown year/form combination: 1999/US_1040"

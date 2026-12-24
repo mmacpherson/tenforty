@@ -29,20 +29,7 @@ cdef f_type lookup_ots_call(int year, str form):
     return NULL
 
 
-# TEMPORARY WORKAROUND for an upstream OTS 2025 defect (docs/upstream-ots-reports.md,
-# item 15). The 2025 US 1040 program declares these flags at file scope with a zero
-# initializer and sets each to 1 only on a Y answer to its age-65 question; nothing
-# sets it back to 0. OTS expects one return per process, so the initializer is the
-# reset. tenforty runs many returns in one process, so without this a return
-# answering N would inherit an earlier Y and take Schedule 1-A senior deduction
-# lines 36a/36b it does not claim. The vendored source is not modified: the binding
-# layer restores the fresh-process value before each call. Remove this block (and
-# its call below) once an OTS release resets the flags itself;
-# tests/ots_age_flag_reset_test.py has a strict-xfail tripwire that flips then.
-cdef extern from "ots_amalgamation.cpp" namespace "OpenTaxSolver2025::taxsolve_US_1040_2025":
-    int over65you
-    int over65spouse
-
+{AGE_FLAG_EXTERNS}
 
 # NC, OH and PA programs set their year's file-scope `do_all_caps` to 1 so the
 # text lines they read come out upper-cased, and nothing sets it back. OTS
@@ -51,17 +38,12 @@ cdef extern from "ots_amalgamation.cpp" namespace "OpenTaxSolver2025::taxsolve_U
 # and the federal-return path OR-40 and Form 8995 read. amalgamate.py lists the
 # years whose routines declare the flag; every call clears all of them.
 # tests/ots_caps_reset_test.py compares interleaved calls with a fresh process.
-cdef extern from "ots_amalgamation.cpp":
 {CAPS_FLAG_EXTERNS}
 
 
 cdef void _restore_fresh_process_state(int year, str form):
     """Reset file-scope OTS state that a fresh process would start at zero."""
-{CAPS_FLAG_RESETS}
-    global over65you, over65spouse
-    if year == 2025 and form == "US_1040":
-        over65you = 0
-        over65spouse = 0
+{FRESH_PROCESS_RESETS}
 
 
 def _evaluate_form(year, form, form_text, fed_form_text=None, on_error="raise"):

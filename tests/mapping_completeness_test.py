@@ -398,7 +398,7 @@ def test_ots_ma_state_agi_is_the_worksheet_agi(
     for every input MA_1 maps, so AGI is max(0, wages). Where OTS ran the
     worksheet (Single, Married/Joint, Head_of_House), its printed AGI must agree.
     """
-    from tenforty import otslib
+    from tenforty.core import otslib
 
     raw_outputs = {}
     evaluate_form = otslib._evaluate_form

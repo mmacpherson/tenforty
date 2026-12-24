@@ -50,6 +50,8 @@ def rust():
     [
         "src/tenforty/otslib/ots.pyx",
         "src/tenforty/otslib/ots_amalgamation.cpp",
+        "src/tenforty/otslib_from2024/ots.pyx",
+        "src/tenforty/otslib_from2024/ots_amalgamation_from2024.cpp",
         "ots/amalgamate.py",
         "crates/tenforty-graph/Cargo.toml",
         "crates/tenforty-graph/build.rs",

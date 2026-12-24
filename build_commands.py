@@ -1,8 +1,8 @@
 """setuptools commands that keep every OTS file out of a graph-only build.
 
 Not building the OTS extension is not enough. An earlier full build in the
-same tree leaves ``tenforty/otslib/`` and the compiled ``tenforty/otslib.*``
-extension in ``build_lib``, and wheel assembly copies ``build_lib`` wholesale,
+same tree leaves each OTS package's sources (``tenforty/otslib/``) and its
+compiled extension (``tenforty/otslib.*``) in ``build_lib``, and wheel assembly copies ``build_lib`` wholesale,
 so a graph-only wheel would ship, advertise and run OTS. These commands remove
 those files at packaging time, whatever the tree's earlier builds left.
 
@@ -17,24 +17,26 @@ from pathlib import Path
 from setuptools.command.build_py import build_py as _build_py
 from setuptools.command.install_lib import install_lib as _install_lib
 
-OTS_PACKAGE = "tenforty.otslib"
+OTS_PACKAGES = ("otslib", "otslib_from2024")
+OTS_MODULES = frozenset(f"tenforty.{package}" for package in OTS_PACKAGES)
 
 
 def purge_ots_artifacts(root: str | Path) -> list[Path]:
-    """Delete the OTS sources and any compiled OTS extension under ``root``.
+    """Delete every OTS package's sources and compiled extension under ``root``.
 
     ``root`` holds the ``tenforty`` package: a ``build_lib`` or the directory a
     wheel is assembled in. Returns what was removed.
     """
     package = Path(root) / "tenforty"
     removed: list[Path] = []
-    sources = package / "otslib"
-    if sources.is_dir():
-        shutil.rmtree(sources)
-        removed.append(sources)
-    for extension in sorted(package.glob("otslib.*")):
-        extension.unlink()
-        removed.append(extension)
+    for ots_package in OTS_PACKAGES:
+        sources = package / ots_package
+        if sources.is_dir():
+            shutil.rmtree(sources)
+            removed.append(sources)
+        for extension in sorted(package.glob(f"{ots_package}.*")):
+            extension.unlink()
+            removed.append(extension)
     return removed
 
 
@@ -49,11 +51,13 @@ def graph_only_commands(skip_ots: bool) -> dict[str, type]:
 
         def run(self) -> None:
             if skip_ots:
-                self.packages = [name for name in self.packages if name != OTS_PACKAGE]
+                self.packages = [
+                    name for name in self.packages if name not in OTS_MODULES
+                ]
                 self.package_data = {
                     name: patterns
                     for name, patterns in self.package_data.items()
-                    if name != OTS_PACKAGE
+                    if name not in OTS_MODULES
                 }
                 self.__dict__.pop("data_files", None)
             super().run()

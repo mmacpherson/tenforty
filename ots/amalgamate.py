@@ -23,6 +23,50 @@ cdef extern from "{fname}" namespace "{outer_ns}::{inner_ns}":
     int main( int argc, char *argv[] )
 """
 
+SPLIT_YEAR = 2024
+
+
+@dataclass(frozen=True)
+class OtsOutput:
+    """One generated OTS extension: its package directory, amalgamation and years.
+
+    Each output is complete on its own: an amalgamation, the ``.pxd`` files that
+    point into it and an ``ots.pyx``, all in ``otslib``-style directory
+    ``package``, built as the extension module ``tenforty.<package>``.
+    """
+
+    package: str
+    amalgamation: str
+    first_year: int | None
+    last_year: int | None
+
+    @property
+    def module(self) -> str:
+        """Name the extension module built from this output."""
+        return f"tenforty.{self.package}"
+
+    def holds(self, year: int) -> bool:
+        """Whether this output's extension carries the tax year."""
+        return (self.first_year is None or year >= self.first_year) and (
+            self.last_year is None or year <= self.last_year
+        )
+
+
+OTS_OUTPUTS = (
+    OtsOutput(
+        package="otslib",
+        amalgamation="ots_amalgamation.cpp",
+        first_year=None,
+        last_year=SPLIT_YEAR - 1,
+    ),
+    OtsOutput(
+        package=f"otslib_from{SPLIT_YEAR}",
+        amalgamation=f"ots_amalgamation_from{SPLIT_YEAR}.cpp",
+        first_year=SPLIT_YEAR,
+        last_year=None,
+    ),
+)
+
 
 @dataclass
 class regex_in:
@@ -894,20 +938,79 @@ def caps_flag_years(
     return sorted(years)
 
 
-def generate_caps_flag_externs(years: list[int]) -> str:
+def generate_caps_flag_externs(years: list[int], amalgamation_file: str) -> str:
     """Declare each year's ``do_all_caps`` to Cython under a year-qualified name."""
+    if not years:
+        return ""
     return "\n".join(
-        f'    int do_all_caps_{year} "OpenTaxSolver{year}::do_all_caps"'
-        for year in years
+        [f'cdef extern from "{amalgamation_file}":']
+        + [
+            f'    int do_all_caps_{year} "OpenTaxSolver{year}::do_all_caps"'
+            for year in years
+        ]
     )
 
 
 def generate_caps_flag_resets(years: list[int]) -> str:
     """Zero every year's ``do_all_caps`` inside ``_restore_fresh_process_state``."""
     names = [f"do_all_caps_{year}" for year in years]
+    if not names:
+        return ""
     return "\n".join(
         [f"    global {', '.join(names)}"] + [f"    {name} = 0" for name in names]
     )
+
+
+AGE_FLAG_YEAR = 2025
+AGE_FLAG_EXTERNS = """\
+# TEMPORARY WORKAROUND for an upstream OTS 2025 defect (docs/upstream-ots-reports.md,
+# item 15). The 2025 US 1040 program declares these flags at file scope with a zero
+# initializer and sets each to 1 only on a Y answer to its age-65 question; nothing
+# sets it back to 0. OTS expects one return per process, so the initializer is the
+# reset. tenforty runs many returns in one process, so without this a return
+# answering N would inherit an earlier Y and take Schedule 1-A senior deduction
+# lines 36a/36b it does not claim. The vendored source is not modified: the binding
+# layer restores the fresh-process value before each call. Remove this block (and
+# its call below) once an OTS release resets the flags itself;
+# tests/ots_age_flag_reset_test.py has a strict-xfail tripwire that flips then.
+cdef extern from "{amalgamation_file}" namespace "OpenTaxSolver2025::taxsolve_US_1040_2025":
+    int over65you
+    int over65spouse
+"""
+AGE_FLAG_RESETS = """\
+    global over65you, over65spouse
+    if year == 2025 and form == "US_1040":
+        over65you = 0
+        over65spouse = 0"""
+
+
+def generate_age_flag_externs(years: list[int], amalgamation_file: str) -> str:
+    """Declare the 2025 US 1040 age-65 flags when the output holds 2025."""
+    if AGE_FLAG_YEAR not in years:
+        return ""
+    return AGE_FLAG_EXTERNS.format(amalgamation_file=amalgamation_file)
+
+
+def generate_age_flag_resets(years: list[int]) -> str:
+    """Zero the 2025 US 1040 age-65 flags when the output holds 2025."""
+    if AGE_FLAG_YEAR not in years:
+        return ""
+    return AGE_FLAG_RESETS
+
+
+def generate_fresh_process_resets(
+    caps_years: list[int], output_years: list[int]
+) -> str:
+    """Build the body of ``_restore_fresh_process_state`` for one output."""
+    resets = [
+        block
+        for block in (
+            generate_caps_flag_resets(caps_years),
+            generate_age_flag_resets(output_years),
+        )
+        if block
+    ]
+    return "\n".join(resets) if resets else "    pass"
 
 
 def build_cython_sources(
@@ -921,12 +1024,13 @@ def build_cython_sources(
     ----
         source_groups: A dictionary where each key is an outer namespace and the value
         is a dictionary representing different source groups.
-        cython_template_file: The file name of the Cython template file.
+        cython_template_file: The path of the Cython template file.
         amalgamation_file: The file name of the amalgamation file.
 
     Returns:
     -------
-        A dictionary where keys are file names and values are the content of these files.
+        A dictionary where keys are file names and values are the content of these
+        files; the Cython module is ``ots.pyx``.
 
     """
     out = dict()
@@ -960,13 +1064,19 @@ def build_cython_sources(
         template = fp.read()
 
     caps_years = caps_flag_years(source_groups)
-    out[cython_template_file.replace(".template", "")] = template.format(
-        CIMPORTS="\n".join(cimports),
-        CAPS_FLAG_EXTERNS=generate_caps_flag_externs(caps_years),
-        CAPS_FLAG_RESETS=generate_caps_flag_resets(caps_years),
-        LOOKUP_DICT_KEYS=generate_lookup_dict_entries(import_map),
-        LOOKUP_SWITCH=generate_lookup_switch(import_map),
-        FED_FILENAME=FED_FILENAME,
+    output_years = sorted(year_of(outer_ns) for outer_ns in source_groups)
+    out[pathlib.Path(cython_template_file).name.replace(".template", "")] = (
+        template.format(
+            CIMPORTS="\n".join(cimports),
+            AGE_FLAG_EXTERNS=generate_age_flag_externs(output_years, amalgamation_file),
+            CAPS_FLAG_EXTERNS=generate_caps_flag_externs(caps_years, amalgamation_file),
+            FRESH_PROCESS_RESETS=generate_fresh_process_resets(
+                caps_years, output_years
+            ),
+            LOOKUP_DICT_KEYS=generate_lookup_dict_entries(import_map),
+            LOOKUP_SWITCH=generate_lookup_switch(import_map),
+            FED_FILENAME=FED_FILENAME,
+        )
     )
 
     return out
@@ -1192,15 +1302,59 @@ OTS_FORM_CONFIG = {compact!r}
     """
 
 
+def split_source_groups(
+    source_groups: dict[str, dict[str, dict[str, list[str]]]],
+) -> dict[OtsOutput, dict[str, dict[str, dict[str, list[str]]]]]:
+    """Assign each year's source group to the one output that holds its year."""
+    split: dict[OtsOutput, dict[str, dict[str, dict[str, list[str]]]]] = {
+        output: {} for output in OTS_OUTPUTS
+    }
+    for outer_ns, source_group in source_groups.items():
+        year = year_of(outer_ns)
+        holders = [output for output in OTS_OUTPUTS if output.holds(year)]
+        if len(holders) != 1:
+            raise ValueError(f"{year} is held by {len(holders)} OTS outputs, not 1")
+        split[holders[0]][outer_ns] = source_group
+    return split
+
+
+def build_module_map(
+    split: dict[OtsOutput, dict[str, dict[str, dict[str, list[str]]]]],
+) -> str:
+    """Write the runtime map from each OTS extension module to the years it holds."""
+    module_years = {
+        output.module: tuple(sorted(year_of(outer_ns) for outer_ns in groups))
+        for output, groups in split.items()
+    }
+    return f"""\
+# THIS FILE IS PROGRAMMATICALLY GENERATED.
+# DO NOT EDIT BY HAND.
+# See `ots/amalgamate.py` to regenerate.
+OTS_MODULE_YEARS = {module_years!r}
+    """
+
+
+def build_output_files(
+    output: OtsOutput,
+    source_groups: dict[str, dict[str, dict[str, list[str]]]],
+    template_file: str,
+) -> dict[str, str]:
+    """Generate one output's amalgamation, ``.pxd`` files and ``ots.pyx``."""
+    files = {output.amalgamation: build_amalgamation(source_groups)}
+    files |= build_cython_sources(source_groups, template_file, output.amalgamation)
+    return {f"{output.package}/{fname}": content for fname, content in files.items()}
+
+
 @click.command()
 @click.argument("ots-tarballs", nargs=-1)
 @click.option("--template-file", default="ots.template.pyx")
 @click.option("--gen-dir", default="generated")
 def main(ots_tarballs, template_file, gen_dir):
-    """Generate single amalgamated C++ source file from OTS release tarballs.
+    """Generate the OTS extension sources from OTS release tarballs.
 
-    Also generate supporting cython form-executor routine, and pxd interface
-    files. In total, generates the files needed to build the OTS cython module.
+    Each output in ``OTS_OUTPUTS`` gets its own amalgamated C++ source, Cython
+    form-executor module and ``.pxd`` interface files, for the years it holds.
+    The form configuration and the module-to-years map cover every year.
     """
     # Pull source files out of each supplied OTS tarball, and lightly sparse
     # structure.
@@ -1220,17 +1374,10 @@ def main(ots_tarballs, template_file, gen_dir):
     # Generate per-form configuration module.
     generated_files["_ots_form_models.py"] = build_config_file(configs)
 
-    # Build c++ amalgamation.
-    amalgation_file = "ots_amalgamation.cpp"
-    generated_files[f"otslib/{amalgation_file}"] = build_amalgamation(source_groups)
-
-    # Generate cython source files.
-    generated_files |= dict(
-        (f"otslib/{fname}", content)
-        for (fname, content) in build_cython_sources(
-            source_groups, template_file, amalgation_file
-        ).items()
-    )
+    split = split_source_groups(source_groups)
+    generated_files["_ots_modules.py"] = build_module_map(split)
+    for output, output_groups in split.items():
+        generated_files |= build_output_files(output, output_groups, template_file)
 
     # Write out all the generated files.
     for fname, content in generated_files.items():

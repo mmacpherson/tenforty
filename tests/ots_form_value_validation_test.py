@@ -154,7 +154,7 @@ def test_text_lines_accept_an_ordinary_line():
 @pytest.mark.requires_ots
 def test_state_values_are_checked_before_any_native_call(monkeypatch):
     """A bad state value is caught before the federal program runs."""
-    from tenforty import otslib
+    from tenforty.core import otslib
 
     def fail(*args, **kwargs):
         raise AssertionError("native OTS was called")
@@ -234,7 +234,7 @@ def test_witness_is_refused_in_a_child_before_any_engine_call(key, value):
     """Each witness raises under every policy and never reaches native OTS."""
     script = textwrap.dedent(
         f"""
-        from tenforty import otslib
+        from tenforty.core import otslib
         from tenforty.core import evaluate_form
         from tenforty.models import OTSInputError
         calls = []
@@ -372,7 +372,7 @@ def test_whole_request_is_refused_before_the_first_engine_call(monkeypatch):
 
 
 def _forbid_native_calls(monkeypatch):
-    from tenforty import otslib
+    from tenforty.core import otslib
 
     calls = []
 
@@ -511,7 +511,7 @@ def test_canonical_spelling_is_fixed_point_with_a_leading_digit(value):
 @pytest.mark.parametrize("value", SPELLINGS)
 def test_spellings_python_reads_are_written_canonically(value, monkeypatch):
     """'-.5' and its kin reach OTS as '-0.5', which valid_float accepts."""
-    from tenforty import otslib
+    from tenforty.core import otslib
 
     written = []
     real = otslib._evaluate_form
