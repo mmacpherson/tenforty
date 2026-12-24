@@ -185,7 +185,8 @@ also checks owner flags, family allocation, contribution limits and the AGI
 floor for excluding the earned income credit. The compiler checks the input
 and output bindings. A successful raw evaluation alone proves no eligibility.
 
-Choose the `dependents` variant to exercise Schedule 8812 Part I. Head of Household requires this
+Use the [Schedule 8812 cases](../tests/fixtures/dependent-households-2026/evidence.md)
+for the separate `dependents` variant. Head of Household requires this
 variant. Confirm filing status and eligibility independently and supply
 both qualifying child and other dependent counts, even when one is zero.
 The counts must be disjoint and total one to three. The wage floor rules

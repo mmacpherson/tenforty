@@ -1,7 +1,9 @@
 """Schedule 8812 Part I on the private wage graph. No refundable credit."""
 
+import csv
 import json
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -135,3 +137,50 @@ def test_dependent_refusals():
                 loaded, replace(request, variant_amounts={"return": invalid})
             )
         assert exc.value.stage == "admit"
+
+
+@pytest.mark.requires_graph
+def test_dependent_households():
+    """Exercise all three filing statuses from independent cases, including refusals."""
+    loaded = load_development_year(2026)
+    path = Path(__file__).parent / "fixtures/dependent-households-2026/cases.csv"
+    with path.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len({row["id"] for row in rows}) == 33
+    assert {r["id"] for r in rows if r["admit"] == "REFUSE"} == {
+        f"{prefix}-{suffix}" for prefix in "SHJ" for suffix in ("A0", "D2")
+    }
+    statuses = {"single": "Single", "mfj": "Married/Joint", "hoh": "Head_of_House"}
+    for row in rows:
+        key = row["id"]
+        status = statuses[row["status"]]
+        wages = {"primary": Decimal(row["W2_box1_primary"])}
+        if status == "Married/Joint":
+            wages["spouse"] = Decimal(row["W2_box1_spouse"])
+        amounts = {
+            field: Decimal(row[k])
+            for field, k in [
+                ("qualifying_children", "n_qualifying_children"),
+                ("other_dependents", "n_other_dependents"),
+                ("supplied_limit", "S8812_L13"),
+            ]
+            if row[k]
+        }
+        request = _request(loaded, status, wages, amounts)
+        for owner, boxes in request.w2_boxes.items():
+            assert boxes[5] == Decimal(row[f"W2_box5_{owner}"])
+        if row["admit"] == "REFUSE":
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                evaluate_development_return(loaded, request)
+            assert (exc.value.stage, exc.value.field) == ("admit", "box1"), key
+            continue
+        assert row["admit"] == "ADMIT"
+        result = evaluate_development_return(loaded, request)
+        assert result == pytest.approx(float(row["F1040_L24a"]), abs=1e-8, rel=0), key
+        amounts["supplied_limit"] += Decimal("0.0001")
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            evaluate_development_return(loaded, request)
+        assert (exc.value.stage, exc.value.field) == (
+            "evaluate",
+            "us_form_8812_Mismatch",
+        ), key
