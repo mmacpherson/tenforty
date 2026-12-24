@@ -24,7 +24,10 @@ Graph-only installs already used `"auto"`.
 
 ## What to do
 
-1. **To keep using OTS, pass `backend="ots"`.** This release includes
+1. **To keep using OTS, pass `backend="ots"`.** For 2024 and later this is
+   [deprecated](backends.md#explicit-ots-for-2024-and-later-is-deprecated): it
+   warns now and stops working in the first release that supports tax year
+   2026. This release includes
    [corrections to the OTS integration](../CHANGELOG.md), so even explicit
    OTS results can differ from 2025.14. To reproduce a saved calculation,
    use the original tenforty version, backend and inputs.

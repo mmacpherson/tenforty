@@ -44,7 +44,8 @@ def _request(loaded, status, boxes, interest, dividends, qualified):
 def test_investment_contract():
     """Every box is required, including zero qualified dividends."""
     loaded = load_development_year(2026)
-    single, joint, head = loaded.coverage["households"]
+    single, joint, head, separate = loaded.coverage["households"]
+    assert VARIANT not in separate
     assert VARIANT not in head
     for household, ceiling in ((single, 200000), (joint, 250000)):
         policy = household[VARIANT]

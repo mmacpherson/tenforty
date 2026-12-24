@@ -17,6 +17,8 @@ import tenforty
 from tenforty.backends import GraphBackend
 from tenforty.models import NUMERIC_OUTPUT_FIELDS, TaxReturnInput
 
+from .fixtures.ots_deprecation import explicit_ots_warning
+
 pytestmark = pytest.mark.requires_graph
 
 _OPTIONS = {"on_error", "backend", "mode", "allow_unvalidated"}
@@ -138,9 +140,10 @@ def test_frame_schema_order_and_echo(backend, mode):
             "qbi_is_sstb": [False, True, False],
         }
     )
-    frame = tenforty.evaluate_returns(
-        **call, mode=mode, backend=backend, allow_unvalidated=True
-    )
+    with explicit_ots_warning(backend, call["year"]):
+        frame = tenforty.evaluate_returns(
+            **call, mode=mode, backend=backend, allow_unvalidated=True
+        )
     _assert_contract(frame, call, mode)
 
 
@@ -149,7 +152,8 @@ def test_frame_schema_order_and_echo(backend, mode):
 def test_backends_agree_on_everything_but_values(mode):
     """OTS and graph frames differ only in output values."""
     call = GRID if mode == "cross" else {"w2_income": [1.0, 2.0], "year": 2025}
-    ots = tenforty.evaluate_returns(**call, mode=mode, backend="ots")
+    with explicit_ots_warning("ots", call["year"]):
+        ots = tenforty.evaluate_returns(**call, mode=mode, backend="ots")
     graph = tenforty.evaluate_returns(
         **call, mode=mode, backend="graph", allow_unvalidated=True
     )
@@ -223,10 +227,14 @@ def test_failed_rows_keep_the_schema(monkeypatch, mode):
 def test_scalar_and_batch_agree_on_output_fields():
     """A one-row batch carries the same outputs as evaluate_return."""
     for backend in ("ots", "graph"):
-        scalar = tenforty.evaluate_return(year=2024, w2_income=75_000, backend=backend)
-        row = tenforty.evaluate_returns(
-            year=2024, w2_income=75_000, backend=backend
-        ).row(0, named=True)
+        with explicit_ots_warning(backend, 2024):
+            scalar = tenforty.evaluate_return(
+                year=2024, w2_income=75_000, backend=backend
+            )
+        with explicit_ots_warning(backend, 2024):
+            row = tenforty.evaluate_returns(
+                year=2024, w2_income=75_000, backend=backend
+            ).row(0, named=True)
         for field in OUTPUT_COLUMNS:
             assert row[field] == pytest.approx(getattr(scalar, field)), field
 
@@ -278,9 +286,15 @@ def test_schema_is_identical_for_every_kind_of_batch(request, kind, backend, mod
     if kind == "mixed":
         backend = "auto"
     call = _call_for(kind, mode, backend)
-    frame = tenforty.evaluate_returns(
-        **call, mode=mode, backend=backend, on_error="ignore", allow_unvalidated=True
-    )
+    routed_years = [] if (kind, mode) == ("empty", "zip") else call["year"]
+    with explicit_ots_warning(backend, routed_years):
+        frame = tenforty.evaluate_returns(
+            **call,
+            mode=mode,
+            backend=backend,
+            on_error="ignore",
+            allow_unvalidated=True,
+        )
     _assert_contract(frame, call, mode)
     if kind == "empty":
         assert frame.height == 0
@@ -314,15 +328,16 @@ def test_echo_uses_the_validated_field_value(
         name: OTSState.NONE if value == "NONE-ENUM" else value
         for name, value in inputs.items()
     }
-    frame = tenforty.evaluate_returns(
-        year=2024,
-        w2_income=[50_000.0, 60_000.0],
-        **call,
-        mode=mode,
-        backend=backend,
-        on_error=on_error,
-        allow_unvalidated=True,
-    )
+    with explicit_ots_warning(backend, 2024):
+        frame = tenforty.evaluate_returns(
+            year=2024,
+            w2_income=[50_000.0, 60_000.0],
+            **call,
+            mode=mode,
+            backend=backend,
+            on_error=on_error,
+            allow_unvalidated=True,
+        )
     assert frame.schema == SCHEMA
     assert frame[column].to_list() == [echoed, echoed]
     assert _none_nan_outputs(frame)

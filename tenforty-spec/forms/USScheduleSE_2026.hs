@@ -2,7 +2,7 @@
 -- Supply that person's line 2 profit or loss and line 8a covered wages
 -- and tips. No farm or church employee income, optional methods, or
 -- additional amounts from Forms 4137 and 8919. See ScheduleSE2026Spec.
-module USScheduleSE_2026 (usScheduleSE_2026, wageBase, earningsFloor) where
+module USScheduleSE_2026 (usScheduleSE_2026, scheduleSEFor, wageBase, earningsFloor) where
 
 import TenForty
 
@@ -11,7 +11,10 @@ wageBase = 184500
 earningsFloor = 400
 
 usScheduleSE_2026 :: Either FormError Form
-usScheduleSE_2026 = form "us_schedule_se" 2026 $ do
+usScheduleSE_2026 = scheduleSEFor "us_schedule_se"
+
+scheduleSEFor :: FormId -> Either FormError Form
+scheduleSEFor ident = form ident 2026 $ do
   profit <- keyInput "L2" "business_profit" "Net nonfarm profit or loss"
   wages <- keyInput "L8a" "w2_ss_wages" "This earner's Social Security wages and tips"
 

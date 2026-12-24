@@ -3,6 +3,7 @@
 import inspect
 import json
 from dataclasses import asdict
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -126,3 +127,39 @@ def test_interview_checks_scope_before_mapping_a_sale():
     county = next(q for q in indiana.questions if "county_code" in q.inputs)
     assert "full-year" in county.prompt and "both spouses" in county.prompt
     assert "different counties" in county.prompt
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_federal_guide_says_what_is_left_out(year):
+    """Name the items with no input and point to the coverage page."""
+    checklist = tf.guide(year=year)
+    left_out = " ".join(checklist.limitations)
+    for phrase in (
+        "left out of the result, without a warning or a record in `result.assumptions`",
+        "Social Security, pensions, IRA distributions and unemployment compensation",
+        "other than the deductible half of self-employment tax",
+        "education, child and dependent care and saver's credits",
+        "a blind filer or spouse gets no additional standard deduction",
+        "someone who can be claimed as a dependent gets the full standard deduction",
+        "a nonresident or dual-status alien is computed as a full-year resident",
+        "self-employment tax is not worked out per spouse and can be too high or too low",
+        "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains",
+        "docs/coverage.md",
+        "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md",
+        "federal-only workaround",
+    ):
+        assert phrase in left_out
+        assert phrase in str(checklist)
+    assert (PAGES.parent / "coverage.md").is_file()
+
+
+def test_skill_asks_about_left_out_items():
+    """The shipped skill asks about omitted items and reports their direction."""
+    skill = files(tf).joinpath(".agents/skills/tenforty/SKILL.md").read_text("utf-8")
+    text = " ".join(skill.split())
+    assert "Ask about the gaps in the guide's limitations that could apply" in text
+    assert "A federal return with one is not refused" in text
+    assert "not already included through a documented workaround" in text
+    assert "Give a direction only where the coverage page gives one" in text
+    assert "outside scope" in text
+    assert "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md" in text

@@ -525,6 +525,7 @@ test-suite tenforty-spec-test
     SDNoTax_2025
     SEHouseholds2026
     SeparateSpouseDeduction
+    SeparateWages2026
     StateTaxTable
     Tables2024
     Tables2025

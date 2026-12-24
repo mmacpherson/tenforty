@@ -17,6 +17,8 @@ from tenforty import (
     solve_for_income,
 )
 
+from .fixtures.ots_deprecation import explicit_ots_warning
+
 OBBBA_INPUTS = (
     "state_and_local_taxes",
     "qualified_tips",
@@ -114,9 +116,14 @@ def test_evaluate_return_accepts_the_old_positional_call():
         evaluate_return, year=2024, w2_income=80_000.0, on_error="raise", backend="ots"
     )
 
-    assert evaluate_return(*args) == evaluate_return(
-        year=2024, w2_income=80_000.0, on_error="raise", backend="ots"
-    )
+    with explicit_ots_warning():
+        by_position = evaluate_return(*args)
+    with explicit_ots_warning():
+        by_keyword = evaluate_return(
+            year=2024, w2_income=80_000.0, on_error="raise", backend="ots"
+        )
+
+    assert by_position == by_keyword
 
 
 @pytest.mark.requires_ots
@@ -130,15 +137,18 @@ def test_evaluate_returns_accepts_the_old_positional_call():
         backend="ots",
         mode="zip",
     )
-    by_keyword = evaluate_returns(
-        year=2024,
-        w2_income=[60_000.0, 80_000.0],
-        on_error="raise",
-        backend="ots",
-        mode="zip",
-    )
+    with explicit_ots_warning():
+        by_keyword = evaluate_returns(
+            year=2024,
+            w2_income=[60_000.0, 80_000.0],
+            on_error="raise",
+            backend="ots",
+            mode="zip",
+        )
+    with explicit_ots_warning():
+        by_position = evaluate_returns(*args)
 
-    assert evaluate_returns(*args).equals(by_keyword)
+    assert by_position.equals(by_keyword)
 
 
 @pytest.mark.requires_graph

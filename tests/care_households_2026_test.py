@@ -47,6 +47,9 @@ def test_care_policy_and_refusals():
     loaded = load_development_year(2026)
     for household in loaded.coverage["households"]:
         status = household["filing_status"]
+        if status == "Married/Sep":
+            assert "care" not in household
+            continue
         wages = (
             {"primary": 75000}
             if status != "Married/Joint"

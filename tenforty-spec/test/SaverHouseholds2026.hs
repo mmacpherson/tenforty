@@ -41,7 +41,7 @@ request r = (primary, spouse, Saver owner partner amounts)
     number k = read (r Map.! k)
     joint = r Map.! "status" == "mfj"
     primary = WageRequest (Just (if joint then MarriedJoint else Single)) (Just Ordinary) (yes saverConfirmations) (yes requiredExclusions) (Just (number "box1A")) (Just (number "box5A"))
-    spouse = if joint then Just (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just (number "box1B")) (Just (number "box5B"))) else Nothing
+    spouse = if joint then Just (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just True) (Just (number "box1B")) (Just (number "box5B"))) else Nothing
     owner = yes [AtLeast18, NotStudent, NotClaimed, NoOtherCredits, NoLine8Adjustments, QualifyingRothAndCodeDOnly, CountedPriorDistributionsOnly]
     partner = if joint then yes [AtLeast18, NotStudent, NotClaimed] else Map.empty
     amounts =

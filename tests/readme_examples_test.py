@@ -130,7 +130,7 @@ def _assert_value_matches(text: str, actual: object, block: int) -> None:
 DOCUMENTS: dict[str, frozenset[int]] = {
     "README.md": frozenset(),
     "docs/examples.md": frozenset({2}),
-    "docs/backends.md": frozenset({2}),
+    "docs/backends.md": frozenset({3}),
     "docs/api-reference.md": frozenset(),
 }
 

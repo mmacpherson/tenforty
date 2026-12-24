@@ -1,4 +1,4 @@
--- | At most one W-2 per spouse and at most one Schedule C owner, ordinary route only. Line 24a estimates total tax,
+-- | At most one W-2 per spouse and one Schedule C per active owner, ordinary route only. Line 24a estimates total tax,
 -- not a refund or balance due. These are supplied facts, not eligibility tests.
 -- Form 1040 (2026), pp. 1–2, lines 1a, 1z, 9 and 12e
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
@@ -17,7 +17,7 @@ import USForm8812_2026 (wageCredits)
 import USForm8880_2026 (wageForm8880)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
-import USScheduleSE_2026 (earningsFloor, usScheduleSE_2026)
+import USScheduleSE_2026 (earningsFloor, scheduleSEFor, usScheduleSE_2026)
 import WagePolicy2026 (Household (..), box1Floor, investmentLimit, seCeiling, seMinimum)
 
 -- Replace an input only in the local copy of the form. All actual
@@ -35,7 +35,7 @@ wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
     ("us_schedule_b_2026.json", scheduleB),
-    ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare"), ("SE6", lineRef "us_schedule_se" "L6")]),
+    ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare"), ("SE6", lineRef "us_schedule_1" "Earnings")]),
     ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L13b", lineRef "se_scope" "Supplied"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
     ("us_schedule_2_2026.json", schedule),
@@ -45,7 +45,8 @@ wageForms =
     ("us_schedule_3_2026.json", credits),
     ("us_form_8889_2026.json", wageHSA),
     ("us_schedule_1_2026.json", adjustments),
-    ("us_schedule_se_2026.json", usScheduleSE_2026 >>= wire [("L2", lineRef "us_schedule_1" "L3")]),
+    ("us_schedule_se_2026.json", usScheduleSE_2026 >>= wire [("L2", lineRef "us_schedule_1" "FirstBusiness")]),
+    ("us_schedule_se_b_2026.json", scheduleSEFor "us_schedule_se_b" >>= wire [("L2", lineRef "us_schedule_1" "SecondBusiness")]),
     ("se_scope_2026.json", seScope)
   ]
   where
@@ -84,24 +85,29 @@ wageForms =
     -- https://www.irs.gov/pub/irs-pdf/f1040s1.pdf lines 3, 10, 13, 15 and 26.
     -- Require both wages and AGI outside the no-child EIC range until
     -- the final instructions establish how to combine the two.
+    -- Each earner uses their own wage base before the return combines amounts.
+    combinedSE k = importForm (lineRef "us_schedule_se" k) .+. importForm (lineRef "us_schedule_se_b" k)
     adjustments = form "us_schedule_1" 2026 $ do
-      profit <- keyInput "L3" "business" "Schedule C line 31 net profit"
+      first <- keyInput "FirstBusiness" "profit" "First business Schedule C line 31"
+      second <- keyInput "SecondBusiness" "profit" "Second business Schedule C line 31"
+      profit <- keyOutput "L3" "business" "Total Schedule C profit" (first .+. second)
+      _ <- keyOutput "Earnings" "se_earnings" "Combined Schedule SE line 6 for Form 8959" (combinedSE "L6")
       _ <- keyOutput "L10" "other_income" "Additional income" (profit .+. dollars 0)
       l13 <- interior "L13" "hsa" (importForm (lineRef "us_form_8889" "Deduction") .+. dollars 0)
-      l15 <- interior "L15" "half_se" (importForm (lineRef "us_schedule_se" "L13"))
+      l15 <- interior "L15" "half_se" (combinedSE "L13")
       _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. l15)
       let threshold h = dollars (fromIntegral (box1Floor h))
           single = threshold OneOwner
-          cutoff = byStatusE (byStatus single (threshold TwoOwners) single single single)
+          cutoff = byStatusE (byStatus single (threshold TwoOwners) (dollars 0) single single)
       _ <- keyOutput "LowAGI" "eic" "AGI below verified EIC floor" (cutoff `subtractNotBelowZero` importForm (lineRef "us_1040" "L11a"))
-      outputs ["L3", "L10", "L15", "L26", "LowAGI"]
+      outputs ["FirstBusiness", "SecondBusiness", "Earnings", "L3", "L10", "L15", "L26", "LowAGI"]
     schedule = form "us_schedule_2" 2026 $ do
       -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 2–4, 11, 15, 17b, 17d, 20–21.
       -- Line 1z and other Part II taxes are excluded. Withholding on one
       -- spouse's W-2 goes to 1040 line 25c, outside this endpoint.
       l2 <- interior "L2" "amt" (importForm (lineRef "us_form_6251" "A11"))
       _ <- keyOutput "L3" "additional_tax" "Additional income tax" (l2 .+. dollars 0)
-      l4 <- interior "L4" "se_tax" (importForm (lineRef "us_schedule_se" "L12"))
+      l4 <- interior "L4" "se_tax" (combinedSE "L12")
       l11 <- interior "L11" "medicare_se" (importForm (lineRef "us_form_8959" "L18"))
       l15 <- interior "L15" "subtotal" (l4 .+. l11)
       l17b <- interior "L17b" "medicare" (importForm (lineRef "us_form_8959" "L12"))
@@ -185,7 +191,7 @@ wageLines = form "wages" 2026 $ do
   let cents x = roundE (x .*. rate 100)
       investment = interest .+. dividends
       combined = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends) ./. dollars 100)
-      limit = joint (dollars (fromIntegral (investmentLimit OneOwner))) (dollars (fromIntegral (investmentLimit TwoOwners)))
+      limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head OneOwner))
   income <- keyOutput "L9" "income" "Total income" (ifPos investment combined total .+. l8)
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))
@@ -199,8 +205,8 @@ seScope :: Either FormError Form
 seScope = form "se_scope" 2026 $ do
   supplied <- keyInput "Supplied" "provisional_qbi" "Provisional Form 1040 line 13b"
   let profit = importForm (lineRef "us_schedule_1" "L3")
-      halfTax = importForm (lineRef "us_schedule_1" "L15")
-      earnings = importForm (lineRef "us_schedule_se" "L6")
+      perBusiness f = f "FirstBusiness" "us_schedule_se" .+. f "SecondBusiness" "us_schedule_se_b"
+      shortfall key schedule = ifPos (importForm (lineRef "us_schedule_1" key)) (floorSE `subtractNotBelowZero` importForm (lineRef schedule "L6")) (dollars 0)
       standard = importForm (lineRef "us_1040" "L12e")
       wages = importForm (lineRef "wages" "L1z")
       threshold = byStatusE (fmap (dollars . fromIntegral . seCeiling) (byStatus OneOwner TwoOwners OneOwner Head OneOwner))
@@ -211,14 +217,15 @@ seScope = form "se_scope" 2026 $ do
   before <- interior "Before" "pre_qbi" (importForm (lineRef "us_1040" "L11a") .-. standard)
   -- Rev. Proc. 2025-32 §§4.06, 4.26, 2.12. The SE earnings floor
   -- supplements the AGI guard. It is a scope restriction, not an EIC test.
-  _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (active (floorSE `subtractNotBelowZero` earnings))
+  _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (perBusiness shortfall)
   _ <- keyOutput "Ceiling" "threshold" "Above QBI threshold" (active (before `subtractNotBelowZero` threshold))
   -- Profit in cents times .9235, then three-place rates and division
   -- by two give at most ten decimals. Recover those integer units
   -- before taking 20% so the guard compares exact decimal inputs.
   let units x = roundE (x .*. rate 1e10)
       centUnits x = roundE (x .*. rate 100) .*. rate 1e8
-      basis = centUnits profit .-. units halfTax
+      -- Attribute each half-tax deduction to its owner before combining.
+      basis = perBusiness $ \key schedule -> centUnits (importForm (lineRef "us_schedule_1" key)) .-. units (importForm (lineRef schedule "L13"))
       -- Wages enter the taxable-income cap only, never the business basis.
       cap = basis .+. centUnits wages .-. units standard
       stipulated = dollars 1 .*. (smallerOf basis cap ./. dollars 5e10)
