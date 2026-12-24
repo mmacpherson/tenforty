@@ -80,6 +80,9 @@ language_level = "3"
 
 [tool.pytest.ini_options]
 addopts = "-v --tb=short"
+# A test that runs explicit OTS on a deprecated year through the public route
+# expects the warning; the rest reach OTS through tests/fixtures/ots_reference.
+filterwarnings = ["error::tenforty.models.OTSBackendDeprecationWarning"]
 testpaths = ["tests"]
 
 [tool.ruff]

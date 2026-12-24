@@ -33,6 +33,7 @@ from .models import (  # noqa: F401
     BackendUnavailableError,
     FederalItemized,
     LegacyItemizedDeductionsWarning,
+    OTSBackendDeprecationWarning,
     OTSError,
     OTSErrorPolicy,
     OTSInputError,

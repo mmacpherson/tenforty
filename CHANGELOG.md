@@ -1,5 +1,23 @@
 ## [Unreleased]
 
+### Deprecated — explicit `backend="ots"` for 2024 and later
+
+**The first release that supports tax year 2026 stops running OTS for tax
+years 2024 and later.** From then, `backend="ots"` for those years raises an
+error. The `backend` argument stays, and OTS remains for 2018–2023.
+
+- `backend="ots"` for 2024 or 2025 now emits
+  `tenforty.OTSBackendDeprecationWarning`, a `DeprecationWarning`, once per
+  call. A batch warns once and names its 2024-and-later years.
+  `tenforty.backends.get_backend("ots", ...)` and `OTSBackend.evaluate` warn
+  the same way. Results are unchanged.
+- **To move off it, omit `backend`.** The graph engine is already the default
+  for every 2024 and 2025 return OTS computes. Check the
+  [migration guide](docs/migrating-to-graph-default.md) for your state.
+- The deprecated `state_adjustment` for California is read only by OTS. Pass
+  California itemized deductions as `state_facts.CA(itemized_deductions=...)`.
+- See [Explicit OTS for 2024 and later is deprecated](docs/backends.md#explicit-ots-for-2024-and-later-is-deprecated).
+
 ## [2025.15] - 2026-12-23
 
 ### Breaking change — the default backend is now `"auto"`

@@ -6,6 +6,8 @@ routing decision, so the comparison tests keep their OTS reference once the
 public route refuses those years. This file holds the entry to the public route
 it replaces: the same figures, assumptions, warnings and ``on_error`` behaviour,
 and the same exception type and message for every refusal, scalar and batch.
+The one difference is the public route's ``OTSBackendDeprecationWarning``, at
+most one per call, which the entry never emits.
 The cut that makes ``evaluate_return(year>=2024, backend="ots")`` refuse deletes
 this file together with the public route; nothing else depends on it.
 """
@@ -24,7 +26,7 @@ from hypothesis import strategies as st
 
 import tenforty
 from tenforty import FederalItemized, core, routing
-from tenforty.models import OTSState
+from tenforty.models import OTSBackendDeprecationWarning, OTSState
 from tests.fixtures import ots_reference
 from tests.fixtures.required_facts import credit_neutral_facts
 
@@ -120,9 +122,19 @@ def _assert_same(left: object, right: object, path: str = "") -> None:
         assert _same_value(left, right), f"{path}: {left!r} != {right!r}"
 
 
+def _without_the_deprecation(outcome: tuple) -> tuple:
+    result, caught = outcome
+    deprecations = [w for w in caught if w[0] is OTSBackendDeprecationWarning]
+    assert len(deprecations) <= 1, deprecations
+    return result, [w for w in caught if w[0] is not OTSBackendDeprecationWarning]
+
+
 def assert_equivalent(public: Callable, reference: Callable, **kwargs: Any) -> tuple:
-    """Run one call both ways and require the same outcome; return it."""
-    public_outcome = _outcome(public, **kwargs)
+    """Run one call both ways and require the same outcome; return it.
+
+    The public route's deprecation warning is set aside before comparing.
+    """
+    public_outcome = _without_the_deprecation(_outcome(public, **kwargs))
     reference_outcome = _outcome(reference, **kwargs)
     _assert_same(public_outcome, reference_outcome)
     return public_outcome

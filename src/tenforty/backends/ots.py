@@ -3,6 +3,7 @@
 from .. import _ots_extension
 from ..core import evaluate_natural_input_form
 from ..models import OTS_FORM_CONFIG, InterpretedTaxReturn, TaxReturnInput
+from ..routing import warn_explicit_ots
 
 
 class OTSBackend:
@@ -23,7 +24,14 @@ class OTSBackend:
         Raises:
             BackendUnavailableError: This install has no OTS extension.
 
+        Warns:
+            OTSBackendDeprecationWarning: The tax year is 2024 or later, where
+                OTS stops running in the first release that supports tax year 2026.
+
         """
+        warn_explicit_ots(
+            "ots", {(tax_input.year, tax_input.state): "ots"}, stacklevel=3
+        )
         result = evaluate_natural_input_form(
             tax_input.year,
             tax_input.state,

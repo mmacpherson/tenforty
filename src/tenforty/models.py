@@ -259,6 +259,10 @@ class LegacyItemizedDeductionsWarning(DeprecationWarning):
     """``itemized_deductions`` is deprecated in favour of ``federal_itemized``."""
 
 
+class OTSBackendDeprecationWarning(DeprecationWarning):
+    """Explicit ``backend="ots"`` is deprecated for 2024 and later tax years."""
+
+
 LEGACY_ITEMIZED_MESSAGE = (
     "itemized_deductions is deprecated and will be removed in the first release "
     "after the NC, MD and ME itemized slices and the OTS AZ/CA/NY follow-ups "

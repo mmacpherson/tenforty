@@ -24,6 +24,18 @@ from .models import BackendUnavailableError
 
 OTS_MODULE = "tenforty.otslib"
 
+OTS_RETIRING_FROM_YEAR = min(
+    year
+    for name, years in OTS_MODULE_YEARS.items()
+    if name != OTS_MODULE
+    for year in years
+)
+"""The first tax year of the second OTS module: explicit OTS from it is deprecated.
+
+The first release that supports tax year 2026 stops running OTS for this year
+and later; ``backend="ots"`` for them warns until then.
+"""
+
 WINDOWS_REASON = (
     "tenforty on Windows ships the graph backend only, because OpenTaxSolver "
     "does not run reliably on Windows (docs/windows-build-research.md)"

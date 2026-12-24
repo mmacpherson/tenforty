@@ -223,7 +223,8 @@ evaluate_return(year=2025, state="IL", w2_income=100_000).state_total_tax
 Returns it does not support, including every year before 2024, go to
 [Open Tax Solver][ots], a long-running open-source tax program, where that
 program covers them. Pass `backend="ots"` to compute a return on Open Tax
-Solver instead.
+Solver instead; for 2024 and later this is
+[deprecated][ots-deprecation].
 
 [Backends][backends] says which engine computes each return and how the two
 differ.
@@ -351,6 +352,7 @@ how tests use official sources.
 [states-before-2024]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#states-before-2024
 [state-exclusions]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#state-tax-exclusions
 [backends]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md
+[ots-deprecation]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#explicit-ots-for-2024-and-later-is-deprecated
 [polars]: https://pola.rs
 [examples]: https://github.com/mmacpherson/tenforty/blob/main/docs/examples.md
 [api-marginal-rates]: https://github.com/mmacpherson/tenforty/blob/main/docs/api-reference.md#marginal-rates-for-every-input
