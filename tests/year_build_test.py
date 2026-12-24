@@ -70,12 +70,13 @@ def test_development_2026_wage_contract():
         "se_scope_Ceiling",
         "se_scope_Minimum",
         "se_scope_Mismatch",
+        "wages_OverNIIT",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 43
+    assert len(inputs) == len(graph["inputs"]) == 46
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -92,6 +93,7 @@ def test_development_2026_wage_contract():
         coverage["households"][0]["inactive_saver_zero"]
         + coverage["households"][0]["inactive_hsa_zero"]
         + coverage["households"][0]["inactive_social_security_zero"]
+        + coverage["households"][0]["inactive_investment_zero"]
         + coverage["households"][0]["inactive_se_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]
