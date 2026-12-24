@@ -85,6 +85,65 @@ def _read_csv(relative: str) -> list[dict[str, str]]:
 
 
 @pytest.mark.requires_graph
+def test_full_year_residency_per_filer():
+    """Every base or variant must reject a missing or non-true answer by name."""
+    loaded = load_development_year(2026)
+    question = loaded.coverage["confirmation_descriptions"]["ResidentAllYear"]
+    assert "6013(g)" in question and "1040-NR" in question
+    for household in loaded.coverage["households"]:
+        status = household["filing_status"]
+        variants = {
+            name: spec
+            for name, spec in household.items()
+            if isinstance(spec, dict) and "required_amounts" in spec
+        }
+        if "required_variant" not in household:
+            variants[None] = {}
+        assert variants
+        for variant, spec in variants.items():
+            flags = {
+                bucket: dict.fromkeys(spec.get(key, household[key]), True)
+                for bucket, key in (
+                    ("confirmations", "confirm_true"),
+                    ("spouse_confirmations", "spouse_confirm_true"),
+                    ("exclusions", "exclude_true"),
+                )
+            }
+            for bucket in ("confirmations", "spouse_confirmations"):
+                required = bucket == "confirmations" or status == "Married/Joint"
+                assert ("ResidentAllYear" in flags[bucket]) == required, (
+                    status,
+                    variant,
+                    bucket,
+                )
+                if not required:
+                    continue
+                for invalid in (
+                    {},
+                    {"ResidentAllYear": False},
+                    {"ResidentAllYear": None},
+                    {"ResidentAllYear": 1},
+                ):
+                    answers = flags[bucket].copy()
+                    del answers["ResidentAllYear"]
+                    answers.update(invalid)
+                    # Admission checks confirmations before asking for any amounts.
+                    request = _base_request(
+                        loaded,
+                        status,
+                        {},
+                        variant=variant,
+                        **(flags | {bucket: answers}),
+                    )
+                    with pytest.raises(DevelopmentRefusalError) as exc:
+                        admit_and_prepare(loaded, request)
+                    assert (exc.value.stage, exc.value.field) == (
+                        "admit",
+                        f"{bucket}.ResidentAllYear",
+                    ), (status, variant)
+
+
+@pytest.mark.requires_graph
 def test_development_2026_independent_fixtures_and_controls():
     """Rebuild all 79 raw requests from independent CSVs + controls (54 admitted, 25 refused)."""
     loaded = load_development_year(2026)

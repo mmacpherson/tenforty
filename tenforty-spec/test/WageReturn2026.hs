@@ -49,9 +49,9 @@ checkHousehold credit route facts = do
     Saver {} -> do
       unless (Map.notMember NoCredits facts) (Left "Unexpected NoCredits with Form 8880")
       pure saverConfirmations
-  when (withDependents credit) $ unless (Map.size facts == length required) (Left "Unexpected dependent household confirmation")
   forM_ required $ \confirmation ->
     unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
+  when (withDependents credit) $ unless (Map.size facts == length required) (Left "Unexpected dependent household confirmation")
 
 wageGraph :: Either String ComputationGraph
 wageGraph = do

@@ -14,6 +14,7 @@ data SpouseW2 = SpouseW2
   { spouseUnder65 :: Maybe Bool,
     spouseNotBlind :: Maybe Bool,
     spouseNotClaimable :: Maybe Bool,
+    spouseResidentAllYear :: Maybe Bool,
     spouseOneW2 :: Maybe Bool,
     spouseBox1 :: Maybe Double,
     spouseBox5 :: Maybe Double
@@ -37,9 +38,9 @@ admitJointWith credit primary spouse = do
   unless (filingStatus primary == Just (statusFor TwoOwners)) (Left "Require joint filing")
   checkExclusions credit (exclusions primary)
   checkHousehold credit (taxRoute primary) (household primary)
-  let spouseValues = Map.fromList [(Under65, spouseUnder65 spouse), (NotBlind, spouseNotBlind spouse), (NotClaimable, spouseNotClaimable spouse), (OneW2, spouseOneW2 spouse)]
+  let spouseValues = Map.fromList [(Under65, spouseUnder65 spouse), (NotBlind, spouseNotBlind spouse), (NotClaimable, spouseNotClaimable spouse), (ResidentAllYear, spouseResidentAllYear spouse), (OneW2, spouseOneW2 spouse)]
   forM_ (spouseFacts TwoOwners) $ \item ->
-    unless (Map.lookup item spouseValues == Just (Just True)) (Left "Require spouse eligibility and one W-2")
+    unless (Map.lookup item spouseValues == Just (Just True)) (Left ("Require spouse confirmation: " ++ show item))
   a <- cents (box1Ceiling TwoOwners) "primary box 1" (box1 primary)
   b <- cents (box1Ceiling TwoOwners) "spouse box 1" (spouseBox1 spouse)
   c <- cents (box5Ceiling TwoOwners) "primary box 5" (box5 primary)

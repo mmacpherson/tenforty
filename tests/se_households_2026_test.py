@@ -70,7 +70,7 @@ def test_scope():
     assert policy["scope"]["minimum_deduction_excluded"] == 400
     assert set(policy["confirm_true"]) == set(
         """
-    Under65 NotBlind NotClaimable NoDependents StandardDeduction NoCredits NoForm1062
+    Under65 NotBlind NotClaimable ResidentAllYear NoDependents StandardDeduction NoCredits NoForm1062
     NoW2 ScheduleCLine31Only OneActiveDomesticQualifiedNonSSTB RegularNonfarmSEOnly
     NoChurchIncome NoOptionalMethodsOrExemptions NoOtherAdjustments
     NoOtherTaxesBeyondSEAndMedicare NoSchedule1AOrCharity NoQBICarryoversOrOtherQBIItems
