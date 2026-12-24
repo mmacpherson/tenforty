@@ -25,8 +25,11 @@ def test_dependent_policy():
     facts = set(base["confirm_true"]) - {"NoDependents", "NoCredits"}
     exclusions = set(base["exclude_true"]) - {"NoQualifyingChildForEIC"}
     for household in households:
-        policy = household["dependents"]
         status = household["filing_status"]
+        if status == "Married/Sep":
+            assert "dependents" not in household
+            continue
+        policy = household["dependents"]
         assert (household.get("required_variant") == ["dependents", "care"]) == (
             status == "Head_of_House"
         )
