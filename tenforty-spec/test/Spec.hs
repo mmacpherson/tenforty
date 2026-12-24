@@ -34,6 +34,7 @@ import FederalTaxTable2026Spec qualified
 import Form2441Spec2026 qualified
 import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
+import HsaSpec2026 qualified
 import OperationCorpusSpec qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
 import ScheduleSE2026Spec qualified
@@ -134,6 +135,7 @@ spec n = do
   Form2441Spec2026.spec
   Form8880Spec2026.spec
   Form8959Spec2026.spec
+  HsaSpec2026.spec
   OperationCorpusSpec.spec
 
   describe "Form obligations" $ do
