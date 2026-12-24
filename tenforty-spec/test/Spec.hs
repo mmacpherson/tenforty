@@ -32,6 +32,7 @@ import EicTableSpec qualified
 import ExprProperties qualified
 import FederalTaxTable2026Spec qualified
 import Form2441Spec2026 qualified
+import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
 import OperationCorpusSpec qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
@@ -131,6 +132,7 @@ spec n = do
   ExprProperties.spec
   FederalTaxTable2026Spec.spec
   Form2441Spec2026.spec
+  Form8880Spec2026.spec
   Form8959Spec2026.spec
   OperationCorpusSpec.spec
 
