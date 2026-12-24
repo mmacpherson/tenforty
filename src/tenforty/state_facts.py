@@ -1369,6 +1369,225 @@ def rental_qbi_assumption(
     )
 
 
+OTS_DEPENDENT_CREDITS_ID = "federal.schedule_8812.credits_not_applied_ots_pre_2023"
+_OTS_DEPENDENT_CREDITS_YEARS: tuple[int, ...] = tuple(range(2018, 2023))
+_OTS_DEPENDENT_CREDITS_TEXT = (
+    "OTS before 2023 takes the child tax credit and the credit for other "
+    "dependents as a supplied line (Form 1040 line 12a for 2018, 13a for 2019, "
+    "19 for 2020-2022) that tenforty does not fill, so neither credit is "
+    "applied: num_dependents does not reduce federal_total_tax, and "
+    "federal_child_tax_credit is 0. federal_total_tax can be overstated by up "
+    "to $2,000 per qualifying child and $500 per other dependent, limited to "
+    "the tax. backend='graph' covers 2024-2025 only."
+)
+_OTS_DEPENDENT_CREDITS_2021_TEXT = (
+    "OTS for 2021 takes the credits as a supplied line that tenforty does not "
+    "fill, so the credit for other dependents (Schedule 8812 line 14h, Form "
+    "1040 line 19) is not applied: federal_total_tax can be overstated by up "
+    "to $500 per dependent who is not a qualifying child under 18, limited to "
+    "the tax, and federal_child_tax_credit is 0. The 2021 child tax credit is "
+    "refundable for a filer whose main home was in the United States for more "
+    "than half of 2021, or a bona fide resident of Puerto Rico (Schedule 8812 "
+    "line 14i, Form 1040 line 28): a payment outside federal_total_tax, not "
+    "reported. For other filers (Schedule 8812 Part I-C) the part of it that "
+    "reduces the tax is not applied either. Advance child tax credit payments "
+    "(Letter 6419) are not reconciled, so a repayment of excess advance "
+    "payments (Schedule 2 line 19) is not included. backend='graph' covers "
+    "2024-2025 only."
+)
+
+
+def ots_dependent_credits_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the unapplied dependent credits on an OTS 2018-2022 return with dependents."""
+    num_dependents = inputs.get("num_dependents")
+    if not (
+        row.engine == "ots"
+        and row.year in _OTS_DEPENDENT_CREDITS_YEARS
+        and isinstance(num_dependents, int)
+        and not isinstance(num_dependents, bool)
+        and num_dependents > 0
+    ):
+        return None
+    return Assumption(
+        id=OTS_DEPENDENT_CREDITS_ID,
+        state=None,
+        input_path=None,
+        value="not_applied",
+        text=(
+            _OTS_DEPENDENT_CREDITS_2021_TEXT
+            if row.year == 2021
+            else _OTS_DEPENDENT_CREDITS_TEXT
+        ),
+    )
+
+
+OTS_ITEMIZED_ELECTION_ID = (
+    "federal.schedule_a.line_18.election_not_applied_ots_pre_2020"
+)
+_OTS_ITEMIZED_ELECTION_YEARS: tuple[int, ...] = (2018, 2019)
+_OTS_ITEMIZED_ELECTION_TEXT = (
+    "OTS for 2018 and 2019 has no Schedule A line 18 election to itemize and "
+    "always takes the larger of the standard deduction and Schedule A, so "
+    "standard_or_itemized='Itemized' was not applied: this return took the "
+    "standard deduction, which was larger. A filer who must itemize, such as a "
+    "married-filing-separately filer whose spouse itemizes (IRC 63(c)(6)(A)), "
+    "owes more than federal_total_tax shows. backend='graph' covers 2024-2025 "
+    "only."
+)
+
+
+def ots_itemized_election_assumption(
+    row: FactRow, inputs: Mapping[str, object], itemizes: bool | None
+) -> Assumption | None:
+    """Return the unapplied 'Itemized' election where OTS 2018-2019 did not itemize.
+
+    ``itemizes`` is the program's own report of its deduction choice; a return
+    that itemized anyway applied the election in effect and carries no record.
+    """
+    if not (
+        row.engine == "ots"
+        and row.year in _OTS_ITEMIZED_ELECTION_YEARS
+        and inputs.get("standard_or_itemized") == "Itemized"
+        and itemizes is not True
+    ):
+        return None
+    return Assumption(
+        id=OTS_ITEMIZED_ELECTION_ID,
+        state=None,
+        input_path=None,
+        value="larger_deduction",
+        text=_OTS_ITEMIZED_ELECTION_TEXT,
+    )
+
+
+_OTS_NO_NIIT_OR_MEDICARE_YEARS: tuple[int, ...] = tuple(range(2018, 2024))
+
+OTS_NIIT_ID = "federal.form_8960.niit_not_computed_ots_pre_2024"
+NIIT_THRESHOLDS: dict[str, int] = {
+    "Single": 200_000,
+    "Head_of_House": 200_000,
+    "Married/Joint": 250_000,
+    "Widow(er)": 250_000,
+    "Married/Sep": 125_000,
+}
+"""IRC 1411(b) thresholds by filing status, not indexed for inflation."""
+NIIT_INVESTMENT_INPUTS: tuple[str, ...] = (
+    "taxable_interest",
+    "ordinary_dividends",
+    "qualified_dividends",
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "rental_income",
+    "schedule_1_income",
+)
+"""Inputs that can carry net investment income (Form 8960 lines 1-7)."""
+NIIT_INCOME_INPUTS: tuple[str, ...] = (
+    "w2_income",
+    *NIIT_INVESTMENT_INPUTS,
+    "self_employment_income",
+)
+"""Inputs whose positive amounts sum to an upper bound on modified AGI."""
+
+OTS_ADDITIONAL_MEDICARE_ID = (
+    "federal.form_8959.additional_medicare_not_computed_ots_pre_2024"
+)
+ADDITIONAL_MEDICARE_THRESHOLDS: dict[str, int] = {
+    "Single": 200_000,
+    "Head_of_House": 200_000,
+    "Widow(er)": 200_000,
+    "Married/Joint": 250_000,
+    "Married/Sep": 125_000,
+}
+"""IRC 3101(b)(2) thresholds by filing status, not indexed for inflation."""
+
+_FILING_STATUS_NAMES = {
+    "Single": "Single",
+    "Head_of_House": "Head of Household",
+    "Married/Joint": "Married/Joint",
+    "Widow(er)": "Widow(er)",
+    "Married/Sep": "Married/Sep",
+}
+
+
+def _positive_amount(inputs: Mapping[str, object], name: str) -> float:
+    amount = inputs.get(name)
+    if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+        return 0.0
+    return max(0.0, float(amount))
+
+
+def ots_niit_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the uncomputed NIIT on an OTS 2018-2023 return where it could apply.
+
+    The trigger reads only inputs: some positive investment input, and the sum
+    of the positive income inputs (an upper bound on modified AGI) over the
+    filing status's threshold. The tax can still be zero on such a return.
+    """
+    threshold = NIIT_THRESHOLDS.get(row.status)
+    if not (
+        row.engine == "ots"
+        and row.year in _OTS_NO_NIIT_OR_MEDICARE_YEARS
+        and threshold is not None
+        and any(_positive_amount(inputs, name) for name in NIIT_INVESTMENT_INPUTS)
+        and sum(_positive_amount(inputs, name) for name in NIIT_INCOME_INPUTS)
+        > threshold
+    ):
+        return None
+    return Assumption(
+        id=OTS_NIIT_ID,
+        state=None,
+        input_path=None,
+        value="not_computed",
+        text=(
+            "OTS before 2024 does not compute the net investment income tax "
+            "(Form 8960 is not orchestrated), so federal_niit is 0 and "
+            "federal_total_tax leaves it out. The tax is 3.8% of the smaller of "
+            "net investment income and modified AGI over "
+            f"${threshold:,} for {_FILING_STATUS_NAMES[row.status]} (Form 8960 "
+            "instructions). This return has investment income, and its income "
+            "inputs add up to more than that, so the tax may apply; it can be "
+            "zero once losses, adjustments and deductions are counted. "
+            "backend='graph' covers 2024-2025 only."
+        ),
+    )
+
+
+def ots_additional_medicare_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the uncomputed Additional Medicare Tax on an OTS 2018-2023 return.
+
+    The trigger is w2_income (W-2 box 1) over the filing status's threshold.
+    Box 5 Medicare wages can exceed box 1, so the tax can also apply below it.
+    """
+    threshold = ADDITIONAL_MEDICARE_THRESHOLDS.get(row.status)
+    if not (
+        row.engine == "ots"
+        and row.year in _OTS_NO_NIIT_OR_MEDICARE_YEARS
+        and threshold is not None
+        and _positive_amount(inputs, "w2_income") > threshold
+    ):
+        return None
+    return Assumption(
+        id=OTS_ADDITIONAL_MEDICARE_ID,
+        state=None,
+        input_path=None,
+        value="not_computed",
+        text=(
+            "OTS before 2024 does not compute Additional Medicare Tax (Form 8959 "
+            "is not orchestrated), so federal_additional_medicare_tax is 0 and "
+            "federal_total_tax leaves it out. The tax is 0.9% of Medicare wages "
+            f"(W-2 box 5) over ${threshold:,} for "
+            f"{_FILING_STATUS_NAMES[row.status]} (Form 8959 instructions), and "
+            "w2_income is over that. backend='graph' covers 2024-2025 only."
+        ),
+    )
+
+
 AZ_GAIN_ID = "az.long_term_gain.acquired_before_2012"
 _AZ_GAIN_FIELD = "post_2011_long_term_capital_gains"
 _AZ_GAIN_TEXT = (
@@ -2405,6 +2624,38 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "OTS 2018-2023 computes no QBI deduction (tenforty-nt4h), so a rental is "
         "treated as not qualified; reported on every such return with a nonzero "
         "rental_income until Form 8995 is orchestrated there.",
+    ),
+    DefaultDecision(
+        OTS_DEPENDENT_CREDITS_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24: OTS 2018-2022 applies neither dependent credit; "
+        "reported on every such return with num_dependents > 0 rather than "
+        "refused or computed, since num_dependents also feeds state returns.",
+    ),
+    DefaultDecision(
+        OTS_ITEMIZED_ELECTION_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24: OTS 2018-2019 cannot force Schedule A; reported "
+        "where 'Itemized' was passed and the program took the standard "
+        "deduction, rather than refused.",
+    ),
+    DefaultDecision(
+        OTS_NIIT_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24: OTS 2018-2023 computes no Form 8960; reported where "
+        "an investment input is positive and the positive income inputs exceed "
+        "the IRC 1411(b) threshold, rather than refused or computed.",
+    ),
+    DefaultDecision(
+        OTS_ADDITIONAL_MEDICARE_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24: OTS 2018-2023 computes no Form 8959; reported where "
+        "w2_income exceeds the filing status's threshold, rather than refused "
+        "or computed.",
     ),
     DefaultDecision(
         MA_FEDERAL_WAGES_ID,

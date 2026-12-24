@@ -12,7 +12,7 @@ by `tenforty-q3r`. It replaces the 2026-08-01 legacy contract
 | --- | --- |
 | `"Auto"` (default) | Take the larger of the federal standard deduction and Schedule A. |
 | `"Standard"` | Take the standard deduction, even when Schedule A is larger. |
-| `"Itemized"` | Take Schedule A, even when it is smaller or zero. For 2018 and 2019 it has no effect: the larger is taken. |
+| `"Itemized"` | Take Schedule A, even when it is smaller or zero. For 2018 and 2019 it has no effect: the larger is taken, and a return that took the standard deduction records `federal.schedule_a.line_18.election_not_applied_ots_pre_2020` in `result.assumptions`. |
 
 **Married filing separately.** A filer whose spouse itemizes on the federal
 return may not take the standard deduction (IRC 63(c)(6)(A); [IRS Topic
