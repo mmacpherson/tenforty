@@ -21,6 +21,7 @@ spec = describe "2026 Schedule C profit" $ do
       run 184500 target `shouldSatisfy` (> 0)
       run 184500 target `shouldBe` run 70000 target
     run 184500 "us_schedule_se_L12" `shouldSatisfy` (< run 70000 "us_schedule_se_L12")
+  it "checks the joint business evidence on the resolved graph" checkJoint
   it "checks SE alone through total tax" $ checkCases False "se-households-2026" 25
   it "checks one W-2 with SE including both Medicare carries" $ checkCases True "se-w2-households-2026" 31
 
@@ -82,3 +83,49 @@ checkCases mixed directory count = do
                   )
             else result `shouldSatisfy` (`elem` map (Left . ("Nonzero " ++)) ["us_schedule_1_LowAGI", "se_scope_LowSE", "se_scope_Ceiling"])
     _ -> fail ("Unexpected row count in " ++ directory)
+
+checkJoint :: IO ()
+checkJoint = do
+  contents <- readFile "../tests/fixtures/joint-one-business-2026/cases.csv"
+  case map (T.splitOn "," . T.pack) (lines contents) of
+    header : rows | length rows == 48 -> forM_ rows $ \row -> do
+      unless (length row == length header) (fail "Malformed joint SE case")
+      let fields = Map.fromList (zip header row)
+          field k = fields Map.! k
+          amount k = read (T.unpack (field k)) :: Double
+          box owner number = case field ("w2_" <> owner) of
+            "no" -> 0
+            "yes" -> amount ("box" <> number <> "_" <> owner)
+            other -> error ("Missing W-2 presence " ++ show other)
+          wages = box "A" "1" + box "B" "1"
+          medicare = box "A" "5" + box "B" "5"
+      (graph, base) <- either fail pure (assembleWages TwoOwners NoCredit [box "A" "1", box "B" "1", box "A" "5", box "B" "5"])
+      let inputs = Map.fromList [("us_schedule_1_L3", amount "profit"), ("us_schedule_se_L8a", box (field "owner") "3"), ("se_scope_Supplied", if T.null (field "QBI_stipulated_value") then 1 else amount "QBI_stipulated_value")] <> base
+          result
+            | wages < fromIntegral (box1Floor TwoOwners) || wages > 300000 = Left "box1"
+            | any (\who -> box who "3" /= min (box who "5") (fromIntegral wageBase)) ["A", "B"] = Left "box3"
+            | medicare > 325000 = Left "box5"
+            | otherwise = checkMixedResults TwoOwners (graph, inputs)
+      if field "admit" == "yes"
+        then do
+          result `shouldBe` Right ()
+          forM_ [("us_schedule_se_L12", "SE_L12"), ("us_form_8959_L12", "F8959_L12"), ("us_form_8959_L18", "F8959_L18"), ("us_form_6251_A6", "F6251_L6"), ("us_1040_L16", "F1040_L16"), ("us_1040_L24a", "F1040_L24a")] $ \(name, column) -> do
+            findNodeByName (cgNodes graph) name `shouldNotBe` Nothing
+            let actual = evalGraphWithInputs graph MarriedJoint inputs name
+                expected = amount column
+            unless (abs (actual - expected) <= 1e-8) (expectationFailure (show (field "id", column, expected, actual)))
+        else
+          result
+            `shouldBe` Left
+              ( case field "id" of
+                  "G5-1lo" -> "box1"
+                  "G6-1" -> "Nonzero se_scope_LowSE"
+                  "G7-P2hi" -> "Nonzero se_scope_Ceiling"
+                  "G7-P3hi" -> "Nonzero us_form_6251_OverBand"
+                  "G8-2" -> "box5"
+                  "G8-2v" -> "box3"
+                  "G8-3" -> "box1"
+                  k | k `elem` ["G6-2", "G6-1n", "G6-P4lo"] -> "Nonzero se_scope_Minimum"
+                  other -> error (show other)
+              )
+    _ -> fail "Missing joint cases"

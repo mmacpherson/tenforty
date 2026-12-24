@@ -1,5 +1,12 @@
 # Joint wages with one Schedule C owner, 2026
 
+Claude independently derived the 48 cases from IRS documents retrieved
+2026-12-24 UTC without access to tenforty code or outputs. A second
+review checked G1-3, G4-1, G4-6 and G5-1at by hand and reran 280 checks.
+The CSV preserves the inputs and intermediate amounts. Blank fields
+include skipped Schedule SE lines 8b–10 and the unused RRTA section
+of Form 8959. The tests compare completed lines only.
+
 The development graph takes [Schedule C](https://www.irs.gov/pub/irs-pdf/f1040sc.pdf)
 line 31 for one active domestic qualified nonfarm business. Both spouses are
 under 65, use the basic standard deduction, have no dependents or EIC
@@ -49,3 +56,23 @@ pp. 2–15 joint Tax Table below 100,000 and worksheet Section B otherwise.
 back the standard deduction. Independently require line 6 at most 244,500
 for the first rate band and zero on line 11. Add Form 1040 lines 22 and
 23 for total tax.
+
+
+## Interpretation and precision
+
+The [Schedule SE instructions](https://www.irs.gov/pub/irs-pdf/i1040sse.pdf),
+p. 2, specify a separate schedule per person with self-employment income.
+Keeping the other spouse's wages off line 8a follows from that structure.
+Attributing the full Schedule 1 line 15 adjustment to the only business
+is also an interpretation in the provisional calculation. See the
+[Form 8959 instructions](https://www.irs.gov/pub/irs-pdf/i8959.pdf),
+pp. 3–4, for the joint wage total and the Kathleen and Liam example.
+
+G6-2 and G6-P4lo would receive a different deduction under the draft
+minimum. Both are refused. G7-P3hi exceeds the supported Form 6251
+rate band even though its AMT would be zero. The six wage patterns use
+the same unrounded calculations. Both evaluators compare against the
+independent decimal products with an absolute tolerance of 1e-8 dollars,
+including G7-P2lo. At 500,000 dollars, 100 binary64 operations at
+unit roundoff 2^-53 give a scale under 6e-9 dollars. The tolerance
+is well below the 0.00009 Medicare increment on one cent.

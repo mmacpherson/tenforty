@@ -1,7 +1,9 @@
 """One Schedule C on a joint development return with one or two W-2s."""
 
+import csv
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +14,7 @@ from tests.development_runner import (
     evaluate_development_return,
     load_development_year,
 )
+from tests.fixtures.se_lines_2026 import MIXED_LINES
 
 pytestmark = pytest.mark.requires_graph
 OWNERS = ("primary", "spouse")
@@ -171,3 +174,81 @@ def test_joint_se_manifest():
     joint[req.variant]["box3"]["owner_from"] = "se_scope_Supplied"
     with pytest.raises(DevelopmentRefusalError, match="Invalid business"):
         admit_and_prepare(loaded, req)
+
+
+with (Path(__file__).parent / "fixtures/joint-one-business-2026/cases.csv").open(
+    encoding="utf-8"
+) as stream:
+    CASES = list(csv.DictReader(stream))
+
+
+REFUSALS = {
+    "G5-1lo": ("admit", "box1"),
+    "G6-1": ("evaluate", "se_scope_LowSE_earnings"),
+    **dict.fromkeys(("G6-2", "G6-1n", "G6-P4lo"), ("evaluate", "se_scope_Minimum")),
+    "G7-P2hi": ("evaluate", "se_scope_Ceiling"),
+    "G7-P3hi": ("evaluate", "us_form_6251_OverBand"),
+    "G8-2": ("admit", "box5"),
+    "G8-2v": ("admit", "w2_boxes.spouse.3"),
+    "G8-3": ("admit", "box1"),
+}
+
+
+def _read_case(row):
+    # Only the wage and ceiling refusals omit the supplied line.
+    # A sentinel lets us check that the earlier guard wins.
+    if not row["QBI_stipulated_value"]:
+        assert row["id"] in {"G5-1lo", "G7-P2hi", "G8-2", "G8-2v", "G8-3"}
+    boxes = {}
+    for person, suffix in zip(OWNERS, ("A", "B"), strict=True):
+        if row["w2_" + suffix] == "yes":
+            boxes[person] = {n: Decimal(row[f"box{n}_{suffix}"]) for n in (1, 3, 5)}
+    owner = {"A": "primary", "B": "spouse"}[row["owner"]]
+    return (
+        owner,
+        boxes,
+        Decimal(row["profit"]),
+        Decimal(row["QBI_stipulated_value"] or "1"),
+    )
+
+
+def test_inventory():
+    """Retain all cases and distinguish every refusal."""
+    assert len(CASES) == len({row["id"] for row in CASES}) == 48
+    assert {row["id"] for row in CASES if row["admit"] == "no"} == REFUSALS.keys()
+
+
+@pytest.mark.parametrize("row", CASES, ids=lambda row: row["id"])
+def test_joint_se_return(row):
+    """Check both Medicare components, Schedule SE and total tax or the precise refusal."""
+    from tenforty.graphlib import FilingStatus, Runtime
+
+    loaded = load_development_year(2026)
+    owner, boxes, profit, supplied = _read_case(row)
+    req = _request(loaded, owner, boxes, profit, supplied)
+    if row["admit"] == "no":
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            evaluate_development_return(loaded, req)
+        assert (exc.value.stage, exc.value.field) == REFUSALS[row["id"]]
+        return
+    assert evaluate_development_return(loaded, req) == pytest.approx(
+        float(row["F1040_L24a"]), abs=1e-8, rel=0
+    )
+    runtime = Runtime(loaded.graph, FilingStatus.married_joint())
+    for name, amount in admit_and_prepare(loaded, req).node_inputs.items():
+        runtime.set(name, amount)
+    for field, node in MIXED_LINES.items():
+        if (
+            field in ("SE_L9", "SE_L10")
+            and owner in boxes
+            and boxes[owner][3] >= 184500
+        ):
+            assert row[field] == ""
+            continue
+        assert runtime.eval(node) == pytest.approx(
+            float(row[field]), abs=1e-8, rel=0
+        ), field
+    req.variant_amounts["return"]["provisional_line_13b"] += Decimal("0.00000001")
+    with pytest.raises(DevelopmentRefusalError) as exc:
+        evaluate_development_return(loaded, req)
+    assert exc.value.field == "se_scope_Mismatch"
