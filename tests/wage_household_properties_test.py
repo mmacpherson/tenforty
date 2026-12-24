@@ -683,25 +683,32 @@ class DependentsHouseholdTarget:
     ]
 
 
-@lru_cache(maxsize=8)
-def _line18_node_name(year: int) -> str:
-    """Find Form 1040 line 18 by name prefix from the development graph; fail if not unique."""
+@lru_cache(maxsize=16)
+def _unique_graph_node(year: int, prefix: str) -> str:
+    """Find a graph node by exact name or ``<prefix>_`` prefix; fail if not unique."""
     raw = json.loads((DEVELOPMENT_DIR / f"us_tax_graph_{year}.json").read_bytes())
     matches = sorted(
         {
             node["name"]
             for node in raw["nodes"].values()
             if isinstance(node.get("name"), str)
-            and (
-                node["name"] == "us_1040_L18" or node["name"].startswith("us_1040_L18_")
-            )
+            and (node["name"] == prefix or node["name"].startswith(prefix + "_"))
         }
     )
     if len(matches) != 1:
         raise AssertionError(
-            f"Expected exactly 1 Form 1040 line 18 node in {year} graph, found {matches}"
+            f"Expected exactly 1 node matching {prefix!r} in {year} graph, "
+            f"found {matches}"
         )
     return matches[0]
+
+
+def _line18_node_name(year: int) -> str:
+    return _unique_graph_node(year, "us_1040_L18")
+
+
+def _schedule3_line8_node_name(year: int) -> str:
+    return _unique_graph_node(year, "us_schedule_3_L8")
 
 
 def _runtime_filing_status(filing_status: str) -> Any:
@@ -951,3 +958,256 @@ def test_dependents_joint_symmetric_under_spouse_swap(
 
     assert line18_swap == line18_orig
     assert tax_swap == tax_orig
+
+
+# The care credit is expenses times a two-decimal rate, so credits carry four
+# decimals that binary64 cannot hold exactly. Totals near $100,000 have a
+# spacing of about 1.5e-11, and a return chains a handful of such subtractions.
+_CARE_FLOAT_SLACK = 1e-9
+
+
+@dataclass(frozen=True)
+class CareHouseholdTarget:
+    """Year-independent handle to one household declaring the ``care`` variant."""
+
+    year: int
+    filing_status: str
+    box1_min_cents: int
+    box1_max_cents: int
+    box5_min_cents: int
+    box5_max_cents: int
+    has_spouse: bool
+    count_min: int
+    count_max: int
+    eval_care: Callable[
+        [Mapping[str, Mapping[int, Decimal]], int, int, Decimal],
+        float,
+    ]
+
+
+def _discover_care_targets() -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
+    """Enumerate all households declaring ``care`` (including required_variant statuses)."""
+    all_specs: list[tuple[int, str]] = []
+    joint_specs: list[tuple[int, str]] = []
+    for year in DEVELOPMENT_YEARS:
+        manifest = json.loads(
+            (DEVELOPMENT_DIR / f"us_tax_graph_{year}.manifest.json").read_bytes()
+        )
+        box_descriptors = manifest["coverage"]["box_descriptors"]
+        for household in manifest["coverage"]["households"]:
+            if not isinstance(household.get("care"), dict):
+                continue
+            spec = (year, household["filing_status"])
+            owners = {box_descriptors[b]["owner"] for b in household["required_boxes"]}
+            all_specs.append(spec)
+            if "spouse" in owners:
+                joint_specs.append(spec)
+    return all_specs, joint_specs
+
+
+CARE_TARGET_SPECS, JOINT_CARE_TARGET_SPECS = _discover_care_targets()
+
+
+def _make_care_target(year: int, filing_status: str) -> CareHouseholdTarget:
+    from tenforty.graphlib import Runtime
+
+    loaded = _loaded_development_year(year)
+    (policy,) = [
+        h for h in loaded.coverage["households"] if h["filing_status"] == filing_status
+    ]
+    care_spec: dict[str, Any] = policy["care"]
+    route = policy["required_route"]
+    confirm = {name: True for name in care_spec["confirm_true"]}
+    exclude = {
+        name: True for name in care_spec.get("exclude_true", policy["exclude_true"])
+    }
+    spouse_confirm = {
+        name: True
+        for name in care_spec.get("spouse_confirm_true", policy["spouse_confirm_true"])
+    }
+    box_descriptors = loaded.coverage["box_descriptors"]
+    required_owners = {box_descriptors[b]["owner"] for b in policy["required_boxes"]}
+    has_spouse = "spouse" in required_owners
+    box1_bounds = care_spec.get("box1", policy["box1"])
+    box5_bounds = policy["box5"]
+    count_rule = care_spec["count_total"]
+    required_amounts = care_spec["required_amounts"]
+    zero_fields = [
+        (desc["owner"], desc["field"])
+        for desc in required_amounts.values()
+        if desc.get("require_zero") is True
+    ]
+    line18_node = _line18_node_name(year)
+    s3_l8_node = _schedule3_line8_node_name(year)
+    runtime_status = _runtime_filing_status(filing_status)
+
+    def _build_req(
+        w2_boxes: Mapping[str, Mapping[int, Decimal]],
+        qc: int,
+        persons: int,
+        expenses: Decimal,
+        supplied_limit: Decimal,
+    ) -> DevelopmentReturnRequest:
+        amounts: dict[str, dict[str, Decimal]] = {}
+        for owner, field_name in zero_fields:
+            amounts.setdefault(owner, {})[field_name] = Decimal(0)
+        return_fields = amounts.setdefault("return", {})
+        return_fields["qualifying_children"] = Decimal(qc)
+        return_fields["qualifying_persons"] = Decimal(persons)
+        return_fields["qualified_expenses"] = expenses
+        return_fields["supplied_limit"] = supplied_limit
+        return DevelopmentReturnRequest(
+            filing_status=filing_status,
+            route=route,
+            confirmations=confirm,
+            exclusions=exclude,
+            spouse_confirmations=spouse_confirm,
+            w2_boxes=w2_boxes,
+            variant="care",
+            variant_amounts=amounts,
+        )
+
+    def eval_care(
+        w2_boxes: Mapping[str, Mapping[int, Decimal]],
+        qc: int,
+        persons: int,
+        expenses: Decimal,
+    ) -> float:
+        # Probe with limit=0 to read both Form 1040 line 18 and Schedule 3 line 8
+        # directly from the graph (the care credit does not depend on line 13).
+        # Canonicalise max(0, line_18 - s3_l8) to four decimals via repr to match
+        # USForm8812_2026's us_form_8812_Mismatch guard.
+        probe_prepared = admit_and_prepare(
+            loaded, _build_req(w2_boxes, qc, persons, expenses, Decimal(0))
+        )
+        runtime = Runtime(loaded.graph, runtime_status)
+        for node_name, value in probe_prepared.node_inputs.items():
+            runtime.set(node_name, value)
+        line_18 = float(runtime.eval(line18_node))
+        s3_l8 = float(runtime.eval(s3_l8_node))
+        available = max(0.0, line_18 - s3_l8)
+        canonical_limit = Decimal(repr(round(available, 4)))
+        real_req = _build_req(w2_boxes, qc, persons, expenses, canonical_limit)
+        return evaluate_development_return(loaded, real_req)
+
+    return CareHouseholdTarget(
+        year=year,
+        filing_status=filing_status,
+        box1_min_cents=_dollars_to_cents(box1_bounds["total_min_inclusive"]),
+        box1_max_cents=_dollars_to_cents(box1_bounds["total_max_inclusive"]),
+        box5_min_cents=_dollars_to_cents(box5_bounds["total_min_inclusive"]),
+        box5_max_cents=_dollars_to_cents(box5_bounds["total_max_inclusive"]),
+        has_spouse=has_spouse,
+        count_min=int(count_rule["min"]),
+        count_max=int(count_rule["max"]),
+        eval_care=eval_care,
+    )
+
+
+def _draw_care_w2_boxes(
+    target: CareHouseholdTarget,
+    data: st.DataObject,
+) -> dict[str, dict[int, Decimal]]:
+    box1_cents = data.draw(
+        st.integers(min_value=target.box1_min_cents, max_value=target.box1_max_cents)
+    )
+    box5_cents = data.draw(
+        st.integers(min_value=target.box5_min_cents, max_value=target.box5_max_cents)
+    )
+    if not target.has_spouse:
+        return {
+            "primary": {
+                1: _cents_to_decimal(box1_cents),
+                5: _cents_to_decimal(box5_cents),
+            }
+        }
+    b1_p, b1_s = _split_positive_cents(box1_cents, data)
+    b5_p, b5_s = _split_nonnegative_cents(box5_cents, data)
+    return {
+        "primary": {1: b1_p, 5: b5_p},
+        "spouse": {1: b1_s, 5: b5_s},
+    }
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    CARE_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in CARE_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_care_credit_never_increases_tax_vs_dependents_and_tax_never_negative(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """Care credit never increases total tax relative to dependents and total tax stays >= 0."""
+    care_target = _make_care_target(year, filing_status)
+    dep_target = _make_dependents_target(year, filing_status)
+    boxes = _draw_care_w2_boxes(care_target, data)
+    qc = data.draw(
+        st.integers(min_value=care_target.count_min, max_value=care_target.count_max)
+    )
+    persons = data.draw(st.integers(min_value=1, max_value=qc))
+    expenses = _cents_to_decimal(
+        data.draw(st.integers(min_value=1, max_value=1_000_000))
+    )
+
+    tax_care = care_target.eval_care(boxes, qc, persons, expenses)
+    _, tax_dep = dep_target.eval_dependents(boxes, qc, 0)
+
+    assert tax_care >= 0.0
+    assert tax_dep >= 0.0
+    assert tax_care <= tax_dep + _CARE_FLOAT_SLACK
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    CARE_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in CARE_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_care_raising_qualified_expenses_never_increases_tax(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """Holding wages and counts fixed, higher qualified care expenses never raise total tax."""
+    care_target = _make_care_target(year, filing_status)
+    boxes = _draw_care_w2_boxes(care_target, data)
+    qc = data.draw(
+        st.integers(min_value=care_target.count_min, max_value=care_target.count_max)
+    )
+    persons = data.draw(st.integers(min_value=1, max_value=qc))
+    e_a = data.draw(st.integers(min_value=1, max_value=1_000_000))
+    e_b = data.draw(st.integers(min_value=1, max_value=1_000_000))
+    low_e, high_e = (e_a, e_b) if e_a <= e_b else (e_b, e_a)
+
+    tax_low = care_target.eval_care(boxes, qc, persons, _cents_to_decimal(low_e))
+    tax_high = care_target.eval_care(boxes, qc, persons, _cents_to_decimal(high_e))
+
+    assert tax_high <= tax_low + _CARE_FLOAT_SLACK
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    JOINT_CARE_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in JOINT_CARE_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_care_joint_symmetric_under_spouse_swap(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """Swapping primary and spouse W-2 boxes on Married/Joint care leaves total tax unchanged."""
+    care_target = _make_care_target(year, filing_status)
+    boxes = _draw_care_w2_boxes(care_target, data)
+    qc = data.draw(
+        st.integers(min_value=care_target.count_min, max_value=care_target.count_max)
+    )
+    persons = data.draw(st.integers(min_value=1, max_value=qc))
+    expenses = _cents_to_decimal(
+        data.draw(st.integers(min_value=1, max_value=1_000_000))
+    )
+
+    swapped = {"primary": boxes["spouse"], "spouse": boxes["primary"]}
+    assert care_target.eval_care(swapped, qc, persons, expenses) == (
+        care_target.eval_care(boxes, qc, persons, expenses)
+    )
