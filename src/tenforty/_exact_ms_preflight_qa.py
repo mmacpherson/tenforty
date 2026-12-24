@@ -16,6 +16,8 @@ from .form_manifest import verify_graph_artifact
 from .mappings import FILING_STATUS_MAP
 from .models import OTSState, TaxReturnInput
 
+_PREPARED_MS_YEARS: tuple[int, ...] = (2024, 2025)
+
 
 def _native():
     from .graphlib import _graphlib
@@ -28,7 +30,7 @@ def _prepare(model, state_facts, outputs, work):
     if not isinstance(model, TaxReturnInput) or model.state != OTSState.MS:
         raise ValueError("Private prepared point requires an MS model")
     year = model.year.value
-    if year not in (2024, 2025):
+    if year not in _PREPARED_MS_YEARS:
         raise ValueError("Private prepared point requires a shipped MS year")
     graph, manifest = verify_graph_artifact(_forms_dir(), year)
     form = next(

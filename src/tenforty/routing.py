@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Literal
 
+from .form_manifest import manifest_years
 from .graph_scope import exclusion_reasons, graph_state_in_scope
 from .mappings import STATE_FORM_NAMES
 from .models import (
@@ -27,7 +28,7 @@ BackendChoice = Literal["auto", "ots", "graph"]
 Engine = Literal["ots", "graph"]
 
 BACKEND_CHOICES: tuple[BackendChoice, ...] = ("auto", "ots", "graph")
-GRAPH_YEARS: tuple[int, ...] = (2024, 2025)
+GRAPH_YEARS: tuple[int, ...] = manifest_years()
 AUTO_GRAPH_YEARS: frozenset[int] = frozenset({2024, 2025})
 OTS_YEARS: tuple[int, ...] = tuple(
     sorted({year for (year, form_id) in NATURAL_FORM_CONFIG if form_id == "US_1040"})

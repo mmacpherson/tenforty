@@ -7,6 +7,7 @@ from .models import OTSFilingStatus
 from .routing import select_backend
 
 _GUIDE_TITLES = {None: "Federal", "IN": "Indiana"}
+_GUIDE_YEARS: tuple[int, ...] = (2024, 2025)
 
 
 # CT-40 county charts, page 2 of https://forms.in.gov/Download.aspx?id=16337
@@ -375,7 +376,7 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
     ):
         raise ValueError("Pass an integer year and a state code or None.")
     select_backend("auto", year, state)
-    if year not in (2024, 2025) or state not in _GUIDE_TITLES:
+    if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:
         raise ValueError(
             "Guides cover federal (state=None) and Indiana (state='IN') for 2024 and 2025."
         )
