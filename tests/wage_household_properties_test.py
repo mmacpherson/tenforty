@@ -960,12 +960,6 @@ def test_dependents_joint_symmetric_under_spouse_swap(
     assert tax_swap == tax_orig
 
 
-# The care credit is expenses times a two-decimal rate, so credits carry four
-# decimals that binary64 cannot hold exactly. Totals near $100,000 have a
-# spacing of about 1.5e-11, and a return chains a handful of such subtractions.
-_CARE_FLOAT_SLACK = 1e-9
-
-
 @dataclass(frozen=True)
 class CareHouseholdTarget:
     """Year-independent handle to one household declaring the ``care`` variant."""
@@ -1156,7 +1150,7 @@ def test_care_credit_never_increases_tax_vs_dependents_and_tax_never_negative(
 
     assert tax_care >= 0.0
     assert tax_dep >= 0.0
-    assert tax_care <= tax_dep + _CARE_FLOAT_SLACK
+    assert tax_care <= tax_dep
 
 
 @pytest.mark.requires_graph
@@ -1183,7 +1177,7 @@ def test_care_raising_qualified_expenses_never_increases_tax(
     tax_low = care_target.eval_care(boxes, qc, persons, _cents_to_decimal(low_e))
     tax_high = care_target.eval_care(boxes, qc, persons, _cents_to_decimal(high_e))
 
-    assert tax_high <= tax_low + _CARE_FLOAT_SLACK
+    assert tax_high <= tax_low
 
 
 @pytest.mark.requires_graph
@@ -1211,3 +1205,15 @@ def test_care_joint_symmetric_under_spouse_swap(
     assert care_target.eval_care(swapped, qc, persons, expenses) == (
         care_target.eval_care(boxes, qc, persons, expenses)
     )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("expenses", ["2621.45", "2791.24"])
+def test_joint_care_fully_offset_is_exact_zero(expenses):
+    """Regression for a fully used child credit limit after fractional care credit."""
+    target = _make_care_target(2026, "Married/Joint")
+    boxes = {
+        "primary": {1: Decimal("2621.45"), 5: Decimal(0)},
+        "spouse": {1: Decimal("67622.55"), 5: Decimal(0)},
+    }
+    assert target.eval_care(boxes, 2, 1, Decimal(expenses)) == 0.0
