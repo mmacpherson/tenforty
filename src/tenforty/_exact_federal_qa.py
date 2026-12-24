@@ -34,6 +34,7 @@ _ORDINARY = TypeAdapter(
     _MODEL_FIELDS["ordinary_dividends"].rebuild_annotation(),
     config=ConfigDict(allow_inf_nan=False),
 )
+_NATURAL_SOLVE_YEARS: tuple[int, ...] = (2024, 2025)
 _FLOAT = TypeAdapter(float, config=ConfigDict(allow_inf_nan=False))
 _DERIVED = frozenset(
     {
@@ -306,7 +307,7 @@ def run(
     if "ordinary_dividends" in fields:
         fields["ordinary_dividends"] = original_ordinary
     model = TaxReturnInput.model_validate(fields)
-    if model.year.value not in (2024, 2025):
+    if model.year.value not in _NATURAL_SOLVE_YEARS:
         raise ValueError("Private natural solve accepts only 2024/2025 inputs")
     if (qa_model and qa_model._state_facts) or (
         model.state == OTSState.NONE
