@@ -55,7 +55,7 @@ def test_pennsylvania_has_a_page():
 @pytest.mark.parametrize("state", STATES_WITH_PAGES)
 def test_page_names_every_fact_and_assumption(state):
     """Every registered fact field and assumption id appears on the page."""
-    page = (PAGES / f"{state}.md").read_text()
+    page = (PAGES / f"{state}.md").read_text(encoding="utf-8")
     registered = _fact_fields(state) | _assumption_ids(state)
     assert registered, f"{state} has a page but registers nothing to document"
     missing = sorted(name for name in registered if f"`{name}" not in page)
@@ -70,7 +70,7 @@ REPOSITORY = "https://github.com/mmacpherson/tenforty/blob/main/"
 
 
 def _readme_link_targets() -> list[str]:
-    targets, undefined = link_targets(README.read_text())
+    targets, undefined = link_targets(README.read_text(encoding="utf-8"))
     assert not undefined, f"README.md uses undefined link labels {undefined}"
     return targets
 
@@ -82,7 +82,7 @@ STATE_FACTS_INDEX = PAGES.parent / "state-facts.md"
 def test_readme_and_index_link_every_state_page(state):
     """A new user finds every state page from the README and the facts index."""
     assert f"{REPOSITORY}docs/states/{state}.md" in _readme_link_targets()
-    assert f"](states/{state}.md)" in STATE_FACTS_INDEX.read_text()
+    assert f"](states/{state}.md)" in STATE_FACTS_INDEX.read_text(encoding="utf-8")
 
 
 def _required_facts() -> set[tuple[str, str]]:
@@ -106,7 +106,7 @@ def test_state_facts_index_names_every_fact_required_without_a_default():
     required = _required_facts()
     assert ("IN", "county_code") in required
     assert f"{REPOSITORY}docs/state-facts.md" in _readme_link_targets()
-    text = " ".join(STATE_FACTS_INDEX.read_text().split())
+    text = " ".join(STATE_FACTS_INDEX.read_text(encoding="utf-8").split())
     missing = sorted(
         (state, field)
         for state, field in required
