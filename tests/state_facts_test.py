@@ -432,6 +432,45 @@ def test_a_matching_row_in_a_year_without_the_field_is_refused():
 
 
 @requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_a_status_inapplicable_fact_refusal_names_its_path(year):
+    """The refusal carries the code and identifier the Rust preparer reports."""
+    with pytest.raises(UnsupportedInputError) as refusal:
+        evaluate_return(
+            **{**_oh("Single"), "year": year},
+            state_facts=OH(spouses_both_have_qualifying_income=True),
+        )
+    assert str(refusal.value) == (
+        "state_facts.OH.spouses_both_have_qualifying_income applies only to "
+        "Married/Joint returns; no requested OH return has that filing status."
+    )
+    assert refusal.value.code == "unsupported_input"
+    assert refusal.value.identifier == f"state_facts.OH.{OH_FIELD}"
+    assert refusal.value.details == {}
+
+
+@requires_graph
+def test_a_year_inapplicable_fact_refusal_names_its_path():
+    """A field absent from a requested year is refused with the same code."""
+    with pytest.raises(UnsupportedInputError) as refusal:
+        evaluate_returns(
+            year=[2023, 2024],
+            state="OH",
+            filing_status="Single",
+            w2_income=50_000.0,
+            backend="auto",
+            state_facts=OH(spouses_both_have_qualifying_income=True),
+        )
+    assert str(refusal.value) == (
+        "state_facts.OH.spouses_both_have_qualifying_income exists for "
+        "2024, 2025, not 2023."
+    )
+    assert refusal.value.code == "unsupported_input"
+    assert refusal.value.identifier == f"state_facts.OH.{OH_FIELD}"
+    assert refusal.value.details == {}
+
+
+@requires_graph
 def test_a_matching_row_in_a_year_without_a_lowered_field_is_refused(fake_lowering):
     """The same rule for a fact with a lowering: no row reaches it."""
     with pytest.raises(UnsupportedInputError, match="2023"):

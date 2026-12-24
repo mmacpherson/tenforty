@@ -404,6 +404,10 @@ joint-return contract.
   - a model matches no requested state;
   - a supplied field applies to no row;
   - any row of the model's state is in a year the field does not exist in.
+
+  The last two carry code `unsupported_input` and `identifier` the field's
+  `state_facts` path, such as
+  `state_facts.OH.spouses_both_have_qualifying_income`.
 - **Facts never change which backend computes a return.** A supplied fact
   that the selected backend does not honour raises. There is no fallback to
   another backend.

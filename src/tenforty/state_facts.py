@@ -2719,7 +2719,9 @@ def check_projection(models: dict[str, StateFacts], rows: Sequence[FactRow]) -> 
                 raise UnsupportedInputError(
                     f"{descriptor.input_path} exists for "
                     f"{', '.join(map(str, descriptor.years))}, not "
-                    f"{', '.join(map(str, bad_years))}."
+                    f"{', '.join(map(str, bad_years))}.",
+                    code="unsupported_input",
+                    identifier=descriptor.input_path,
                 )
             if not any(
                 row.status in _descriptor(state, name, row.year).statuses
@@ -2728,7 +2730,9 @@ def check_projection(models: dict[str, StateFacts], rows: Sequence[FactRow]) -> 
                 raise UnsupportedInputError(
                     f"{descriptor.input_path} applies only to "
                     f"{', '.join(descriptor.statuses)} returns; no requested {state} "
-                    "return has that filing status."
+                    "return has that filing status.",
+                    code="unsupported_input",
+                    identifier=descriptor.input_path,
                 )
 
 
