@@ -79,11 +79,21 @@ jobs:
       # if the working tree moves.
     - name: Generated JSON is in sync with the specs
       run: |
+        # Regenerate from scratch so obsolete development files count as drift.
+        mv tenforty-spec/development "$RUNNER_TEMP/previous-development"
         make spec-graphs
         make forms-sync
-        if ! git diff --quiet -- src/tenforty/forms src/tenforty/state_facts_generated.py src/tenforty/form_declarations_generated.py; then
-          echo "::error::Committed graph JSON is stale — run 'make spec-graphs && make forms-sync' and commit the result."
-          git --no-pager diff --stat -- src/tenforty/forms src/tenforty/state_facts_generated.py src/tenforty/form_declarations_generated.py
+        make spec-development
+        if (cd tenforty-spec && cabal run -v0 tenforty-compile -- resolve_2099); then
+          echo "::error::Unknown tax year unexpectedly resolved"
+          exit 1
+        fi
+        test ! -e tenforty-spec/dist/us_tax_graph_2099.json
+        paths=(tenforty-spec/generated tenforty-spec/development src/tenforty/forms
+               src/tenforty/state_facts_generated.py src/tenforty/form_declarations_generated.py)
+        if [ -n "$(git status --porcelain --untracked-files=all -- "${paths[@]}")" ]; then
+          echo "::error::Run make spec-graphs forms-sync spec-development and commit the generated files."
+          git status --short -- "${paths[@]}"
           exit 1
         fi
 

@@ -28,15 +28,16 @@ cabal build
 # Compile a single form to JSON
 cabal run tenforty-compile -- us_1040_2025 -o us_1040_2025.json -p
 
-# Compile all forms (outputs to dist/*.json)
+# Compile individual released forms (outputs to dist/*.json)
 cabal run tenforty-compile -- all -p
 ```
 
 From the repo root, use the Makefile:
 
 ```bash
-make spec-graphs   # Compile all forms to tenforty-spec/dist/
-make forms-sync    # Sync dist/*.json into src/tenforty/forms/
+make spec-graphs       # Released graphs and file list
+make forms-sync        # Check and copy released files into src/tenforty/forms/
+make spec-development  # Test graphs under tenforty-spec/development/
 ```
 
 ## Running Tests

@@ -63,7 +63,7 @@ lint-strict: ## Lint Haskell (hlint, fails on hints)
 	@hlint app src forms test
 
 install: ## Copy form JSON files to src/tenforty/forms/
-	cp dist/*.json ../src/tenforty/forms/
+	$(MAKE) -C .. forms-sync
 
 clean: ## Clean build artifacts
 	cabal clean
