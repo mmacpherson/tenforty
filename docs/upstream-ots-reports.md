@@ -1174,8 +1174,8 @@ if (taxableIncome < 24000.0)
   return (int)(taxrate * (taxableIncome + 25.0) + 0.5);
 ```
 
-(in our amalgamation `src/tenforty/otslib/ots_amalgamation.cpp:80747` for 2024
-and `:94087` for 2025). The published table prices a $50 row at 5% of its
+(in our amalgamation `src/tenforty/otslib_from2024/ots_amalgamation_from2024.cpp:8699` for 2024
+and `:22039` for 2025). The published table prices a $50 row at 5% of its
 midpoint, which is the row's lower bound plus 25. OTS adds 25 to the actual
 income instead, so within a row its tax rises with income by 5% x (income -
 lower bound), up to $2.50 across a row, before whole-dollar rounding. Reproducer

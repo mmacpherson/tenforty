@@ -23,7 +23,7 @@ calculating US taxes.
 
        _evaluate_form(year: int, form: str, form_text: str) -> str
 
-   For example, this might be called as `_evaluate_form(2021, "US1040",
+   For example, this might be called as `_evaluate_form(2021, "US_1040",
    form_1040_text)`, where `form_1040_text` is a string holding the contents of
    a OTS input file. The function returns the text of the output file generated
    by OTS.

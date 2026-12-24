@@ -68,7 +68,7 @@ Two traps worth knowing:
   `tenforty.otslib`) and `otslib_from2024/ots_amalgamation_from2024.cpp`
   (2024 on, module `tenforty.otslib_from2024`). They are the only `.cpp` files
   it emits and the only ones compiled; each `.pxd` points at its own
-  directory's amalgamation. The 114 per-year `ots_YYYY_*.cpp` files in `otslib/`
+  directory's amalgamation. The 112 per-year `ots_YYYY_*.cpp` files in `otslib/`
   are stale and carry unpatched sources; don't read them as live.
 - Editing a generated file without a matching patch function means the next
   regeneration silently reverts you. Change `ots/amalgamate.py`, then regenerate.
