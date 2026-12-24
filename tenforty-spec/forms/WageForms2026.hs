@@ -65,8 +65,15 @@ wageForms =
           delta = wages .-. fromCents (toCents wages)
           single = ifPos delta raw (ifPos (dollars 0 .-. delta) raw exact)
        in ifPos (importForm (lineRef "us_schedule_1" "L15")) raw $ ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
+    -- In the dependent households, cents times two-place rates give
+    -- at most four decimal places on lines 18–21 (the same units as
+    -- the Schedule 8812 limit check). Test for zero in those units.
+    -- Keep every positive balance and the finer SE amounts unrounded.
+    afterCredits dependents balance =
+      let units = roundE (balance .*. rate 10000)
+       in ifPos dependents (ifPos units balance (dollars 0)) balance
     core =
-      ordinary1040With adjustedIncome $
+      ordinary1040With adjustedIncome afterCredits $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
     -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 2, 4 and 8.
     credits = form "us_schedule_3" 2026 $ do

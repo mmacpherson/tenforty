@@ -25,10 +25,10 @@ prepare1040 route amounts = do
   pure (compileForm frm, amounts)
 
 ordinary1040 :: Either FormError Form
-ordinary1040 = ordinary1040With (.-.) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
+ordinary1040 = ordinary1040With (.-.) (const id) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
 
-ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
-ordinary1040With adjustedIncome additionalTax = form "us_1040" 2026 $ do
+ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
+ordinary1040With adjustedIncome afterCredits additionalTax = form "us_1040" 2026 $ do
   defineTable federalBracketsTable2026
   income <- keyInput "L9" "income" "Total income"
   adjustments <- keyInput "L10" "adjustments" "Adjustments to income"
@@ -46,7 +46,7 @@ ordinary1040With adjustedIncome additionalTax = form "us_1040" 2026 $ do
   children <- keyInput "L19" "dependent_credits" "Schedule 8812 credits"
   credits <- keyInput "L20" "other_credits" "Schedule 3 line 8"
   l21 <- interior "L21" "credits" (children .+. credits)
-  l22 <- interior "L22" "tax_after_credits" (l18 `subtractNotBelowZero` l21)
+  l22 <- interior "L22" "tax_after_credits" (afterCredits children (l18 `subtractNotBelowZero` l21))
   l23 <- keyInput "L23" "additional_taxes" "Schedule 2 line 21"
   total <- keyOutput "L24a" "total_tax" "Total tax" (l22 .+. l23)
   l24b <- keyInput "L24b" "form_1062" "Form 1062 line 15"
