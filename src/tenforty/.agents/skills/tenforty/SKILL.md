@@ -16,11 +16,13 @@ description: Estimate US federal and state income tax or compare household scena
 3. Ask the relevant questions in ordinary language. Check eligibility, defaults
    and scope before entering values. Distinguish missing facts from zero.
    Show the household how its answers map to inputs. Flag unresolved facts.
-   Ask whether any item the guide says is left out applies, such as
-   retirement income, unemployment, adjustments, Schedule 3 credits or the
-   listed situations. A federal return with one is not refused, so when one
-   applies, tell the household it is left out of the estimate and in which
-   direction that can move the result; docs/coverage.md gives each effect.
+   Ask about the gaps in the guide's limitations that could apply to this
+   household. A federal return with one is not refused. When one applies and
+   is not already included through a documented workaround, say what the
+   estimate leaves unmodeled. Give a direction only where the coverage page
+   gives one, and say when the return is outside scope, as for a nonresident.
+   The coverage page is docs/coverage.md in the repository:
+   https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md
 4. Run `tf.evaluate_return` for the baseline. For a comparison, change only
    the relevant inputs and rerun. If the library refuses a return, explain
    what is missing. If you cannot execute it, say so and offer reproducible

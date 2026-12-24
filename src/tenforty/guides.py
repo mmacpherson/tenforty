@@ -6,6 +6,8 @@ from . import state_facts
 from .models import OTSFilingStatus
 from .routing import select_backend
 
+COVERAGE_URL = "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md"
+
 _GUIDE_TITLES = {None: "Federal", "IN": "Indiana"}
 _GUIDE_YEARS: tuple[int, ...] = (2024, 2025)
 
@@ -291,12 +293,19 @@ def _federal(year: int) -> TaxGuide:
                 "and Schedule 3 credits such as the education, child and dependent care and saver's credits."
             ),
             (
-                "The same holds for these situations: a blind filer or spouse, someone who can be claimed as a dependent, "
-                "a nonresident or dual-status alien, a joint return with self-employment income, "
-                "and 28%-rate gain such as collectibles or unrecaptured section 1250 gain."
+                "Some situations are computed without their special treatment, also without a warning: "
+                "a blind filer or spouse gets no additional standard deduction; "
+                "someone who can be claimed as a dependent gets the full standard deduction; "
+                "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
             ),
             (
-                "See docs/coverage.md for each item's effect on the estimate, "
+                "On a joint return, wages and self-employment income are household totals, "
+                "so self-employment tax is not worked out per spouse and can be too high or too low. "
+                "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
+                "are taxed at the 0%, 15% and 20% rates."
+            ),
+            (
+                f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "
                 "and for the federal-only workaround for some retirement income and unemployment, with its state caveat."
             ),
         ),

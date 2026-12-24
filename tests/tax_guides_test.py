@@ -139,12 +139,13 @@ def test_federal_guide_says_what_is_left_out(year):
         "Social Security, pensions, IRA distributions and unemployment compensation",
         "other than the deductible half of self-employment tax",
         "education, child and dependent care and saver's credits",
-        "a blind filer or spouse",
-        "someone who can be claimed as a dependent",
-        "a nonresident or dual-status alien",
-        "a joint return with self-employment income",
-        "collectibles or unrecaptured section 1250 gain",
+        "a blind filer or spouse gets no additional standard deduction",
+        "someone who can be claimed as a dependent gets the full standard deduction",
+        "a nonresident or dual-status alien is computed as a full-year resident",
+        "self-employment tax is not worked out per spouse and can be too high or too low",
+        "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains",
         "docs/coverage.md",
+        "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md",
         "federal-only workaround",
     ):
         assert phrase in left_out
@@ -156,7 +157,9 @@ def test_skill_asks_about_left_out_items():
     """The shipped skill asks about omitted items and reports their direction."""
     skill = files(tf).joinpath(".agents/skills/tenforty/SKILL.md").read_text("utf-8")
     text = " ".join(skill.split())
-    assert "Ask whether any item the guide says is left out applies" in text
+    assert "Ask about the gaps in the guide's limitations that could apply" in text
     assert "A federal return with one is not refused" in text
-    assert "left out of the estimate and in which direction" in text
-    assert "docs/coverage.md" in text
+    assert "not already included through a documented workaround" in text
+    assert "Give a direction only where the coverage page gives one" in text
+    assert "outside scope" in text
+    assert "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md" in text
