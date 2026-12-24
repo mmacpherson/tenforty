@@ -30,6 +30,9 @@ def test_saver_policy():
     coverage = json.loads(GRAPH.with_suffix(".manifest.json").read_bytes())["coverage"]
     keys = {"us_form_8880_" + k for k in SAVER}
     for household in coverage["households"]:
+        if household["filing_status"] == "Head_of_House":
+            assert "saver_credit" not in household
+            continue
         single = household["filing_status"] == "Single"
         assert set(household["inactive_saver_zero"]) == keys
         policy = household["saver_credit"]
@@ -111,6 +114,9 @@ def test_saver_households():
         inputs = request["inputs"]
         assert inputs.keys() == bindings.keys()
         expected = {k: 0 for k in coverage["excluded_inputs_zero"]}
+        expected.update(
+            dict.fromkeys(coverage["households"][0]["inactive_dependents_zero"], 0)
+        )
         expected.update(
             dict.fromkeys(coverage["households"][0]["inactive_hsa_zero"], 0)
         )

@@ -168,8 +168,9 @@ out of the build directory before retrying.
 Run `make spec-development` separately. Commit the resolved graph and
 manifest under `tenforty-spec/development/` for tests. Read the manifest's
 `coverage` field to see what the graph can do. For 2026, `wage_households`
-describes Single and joint returns with one W-2 per filer. The only output
-is Form 1040 line 24a, total tax. Public callers still cannot select 2026.
+describes Single, joint and Head of Household returns with one W-2 per
+filer. The only output is Form 1040 line 24a, total tax. Public callers
+still cannot select 2026.
 
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
@@ -183,6 +184,18 @@ the saver credit and HSA deductions in separate scenarios. The HSA path
 also checks owner flags, family allocation, contribution limits and the AGI
 floor for excluding the earned income credit. The compiler checks the input
 and output bindings. A successful raw evaluation alone proves no eligibility.
+
+Choose the `dependents` variant to exercise Schedule 8812 Part I. Head of Household requires this
+variant. Confirm filing status and eligibility independently and supply
+both qualifying child and other dependent counts, even when one is zero.
+The counts must be disjoint and total one to three. The wage floor rules
+out EIC even with three qualifying children.
+
+**Provisional limit.** Supply Schedule 8812 line 13 explicitly. The runner
+requires it to equal Form 1040 line 18 in this scenario with no competing
+credits. The graph does not calculate Credit Limit Worksheet A while the
+instructions remain draft. Refundable credits and payments are outside
+the line 24a result.
 
 Spec CI regenerates both sets and checks freshness. Distribution jobs check
 the actual wheel and source archive against the released file list.

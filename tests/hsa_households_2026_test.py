@@ -29,6 +29,9 @@ def test_hsa_policy():
     owners[PREFIX + "Both"] = {"owner": "both", "field": "two_hsas"}
     owners[PREFIX + "Share"] = {"owner": "both", "field": "primary_family_allocation"}
     for h in coverage["households"]:
+        if h["filing_status"] == "Head_of_House":
+            assert "hsa" not in h
+            continue
         policy = h["hsa"]
         assert set(h["inactive_hsa_zero"]) == set(owners)
         assert h["saver_credit"]["inactive_hsa_zero"] == h["inactive_hsa_zero"]
@@ -64,7 +67,8 @@ def test_hsa_policy():
 def _inputs(row, coverage):
     values = dict.fromkeys(
         coverage["excluded_inputs_zero"]
-        + coverage["households"][0]["inactive_saver_zero"],
+        + coverage["households"][0]["inactive_saver_zero"]
+        + coverage["households"][0]["inactive_dependents_zero"],
         0,
     )
     for owner, box in [("A", "First"), ("B", "Second")]:

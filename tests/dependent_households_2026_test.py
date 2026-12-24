@@ -1,0 +1,137 @@
+"""Schedule 8812 Part I on the private wage graph. No refundable credit."""
+
+import json
+from decimal import Decimal
+
+import pytest
+
+from tests.development_runner import (
+    DEVELOPMENT_DIR,
+    DevelopmentRefusalError,
+    DevelopmentReturnRequest,
+    admit_and_prepare,
+    evaluate_development_return,
+    load_development_year,
+)
+
+
+def test_dependent_policy():
+    """Pin all three declarations, especially the narrower Head of Household scope."""
+    manifest = DEVELOPMENT_DIR / "us_tax_graph_2026.manifest.json"
+    households = json.loads(manifest.read_bytes())["coverage"]["households"]
+    base = households[0]
+    facts = set(base["confirm_true"]) - {"NoDependents", "NoCredits"}
+    exclusions = set(base["exclude_true"]) - {"NoQualifyingChildForEIC"}
+    for household in households:
+        policy = household["dependents"]
+        status = household["filing_status"]
+        assert (household.get("required_variant") == "dependents") == (
+            status == "Head_of_House"
+        )
+        assert set(policy["confirm_true"]) == facts | {
+            "FilingStatusConfirmed",
+            "EligibleDependentsOnly",
+            "RequiredIDsValid",
+            "NoDoubleCounting",
+            "NoOtherEICChildren",
+            "NoOtherCreditsClaimed",
+            "NoExcludedPuertoRicoIncome",
+            "NoForm4563",
+            "ProvisionalLimitConfirmed",
+        }
+        assert set(policy["exclude_true"]) == exclusions
+        assert policy["whole_cents"] is True
+        assert policy["amounts_nonnegative"] is True
+        assert policy["amounts_whole_cents"] is False
+        assert "provisional" in policy
+        assert policy["box1"]["total_min_inclusive"] == (
+            70244 if status == "Married/Joint" else 62974
+        )
+        assert (
+            policy["box1"]["total_max_inclusive"]
+            == household["box1"]["total_max_inclusive"]
+        )
+        assert policy["count_total"] == {
+            "keys": ["us_form_8812_L4", "us_form_8812_L6"],
+            "min": 1,
+            "max": 3,
+        }
+        assert policy["required_amounts"] == {
+            "us_form_8812_" + k: {"owner": "return", "field": field}
+            for k, field in [
+                ("L4", "qualifying_children"),
+                ("L6", "other_dependents"),
+                ("L13", "supplied_limit"),
+            ]
+        }
+        assert not policy["inactive_dependents_zero"]
+        assert (
+            set(household["inactive_dependents_zero"])
+            == policy["required_amounts"].keys()
+        )
+
+
+def _request(loaded, status, wages, amounts):
+    (household,) = [
+        h for h in loaded.coverage["households"] if h["filing_status"] == status
+    ]
+    policy = household["dependents"]
+    return DevelopmentReturnRequest(
+        filing_status=status,
+        route="Ordinary",
+        confirmations=dict.fromkeys(policy["confirm_true"], True),
+        spouse_confirmations=dict.fromkeys(household["spouse_confirm_true"], True),
+        exclusions=dict.fromkeys(policy["exclude_true"], True),
+        w2_boxes={owner: {1: amount, 5: amount} for owner, amount in wages.items()},
+        variant="dependents",
+        variant_amounts={"return": amounts},
+    )
+
+
+@pytest.mark.requires_graph
+def test_dependent_refusals():
+    """A missing count, overlapping eligibility or an unverified limit cannot silently pass."""
+    from dataclasses import replace
+
+    loaded = load_development_year(2026)
+    amounts = {"qualifying_children": 1, "other_dependents": 0, "supplied_limit": 0}
+    request = _request(loaded, "Head_of_House", {"primary": 75000}, amounts)
+    with pytest.raises(DevelopmentRefusalError) as exc:
+        evaluate_development_return(loaded, request)
+    assert (exc.value.stage, exc.value.field) == ("evaluate", "us_form_8812_Mismatch")
+    for variant in (None, "saver_credit", "hsa"):
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            admit_and_prepare(loaded, replace(request, variant=variant))
+        assert exc.value.field == "variant"
+    for fact in request.confirmations:
+        for missing in (True, False):
+            flags = dict(request.confirmations)
+            if missing:
+                del flags[fact]
+            else:
+                flags[fact] = False
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                admit_and_prepare(loaded, replace(request, confirmations=flags))
+            assert exc.value.field == "confirmations." + fact
+    for field in amounts:
+        partial = dict(amounts)
+        del partial[field]
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            admit_and_prepare(
+                loaded, replace(request, variant_amounts={"return": partial})
+            )
+        assert exc.value.field == "variant_amounts.return." + field
+    for children, others in [
+        (0, 0),
+        (1, 3),
+        (1.5, 0),
+        (True, 0),
+        (-1, 2),
+        (0, Decimal("1.00000000000000000001")),
+    ]:
+        invalid = dict(amounts, qualifying_children=children, other_dependents=others)
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            admit_and_prepare(
+                loaded, replace(request, variant_amounts={"return": invalid})
+            )
+        assert exc.value.stage == "admit"

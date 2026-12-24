@@ -35,7 +35,7 @@ admitJoint = admitJointWith NoCredit
 admitJointWith :: Credit -> WageRequest -> SpouseW2 -> Either String (ComputationGraph, Map.Map Text Double)
 admitJointWith credit primary spouse = do
   unless (filingStatus primary == Just (statusFor TwoOwners)) (Left "Require joint filing")
-  checkExclusions (exclusions primary)
+  checkExclusions credit (exclusions primary)
   checkHousehold credit (taxRoute primary) (household primary)
   let spouseValues = Map.fromList [(Under65, spouseUnder65 spouse), (NotBlind, spouseNotBlind spouse), (NotClaimable, spouseNotClaimable spouse), (OneW2, spouseOneW2 spouse)]
   forM_ (spouseFacts TwoOwners) $ \item ->
@@ -45,8 +45,11 @@ admitJointWith credit primary spouse = do
   c <- cents (box5Ceiling TwoOwners) "primary box 5" (box5 primary)
   d <- cents (box5Ceiling TwoOwners) "spouse box 5" (spouseBox5 spouse)
   unless (a > 0 && b > 0) (Left "Require positive wages for both owners")
-  -- Publication 1040 (2026), EIC Table, joint no-child footnote.
-  unless (a + b >= 100 * box1Floor TwoOwners) (Left "Outside the joint zero-EIC range")
+  -- Publication 1040 (2026), EIC Table, joint no-child or three-child cutoff.
+  let minimumWage = case credit of
+        Dependents {} -> dependentFloor TwoOwners
+        _ -> box1Floor TwoOwners
+  unless (a + b >= 100 * minimumWage) (Left "Outside the joint zero-EIC range")
   unless (a + b <= 100 * box1Ceiling TwoOwners) (Left "Outside the joint box 1 range")
   -- Form 8959 lines 1–7 combine both boxes. Withholding by one employer
   -- above $200,000 goes through Part V to line 25c, after total tax.
