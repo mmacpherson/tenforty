@@ -66,12 +66,16 @@ def test_development_2026_wage_contract():
         "us_schedule_1_LowAGI_eic",
         "us_form_8812_Mismatch",
         "us_form_2441_Benefits",
+        "se_scope_LowSE_earnings",
+        "se_scope_Ceiling",
+        "se_scope_Minimum",
+        "se_scope_Mismatch",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 42
+    assert len(inputs) == len(graph["inputs"]) == 43
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -86,6 +90,7 @@ def test_development_2026_wage_contract():
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
         coverage["households"][0]["inactive_saver_zero"]
         + coverage["households"][0]["inactive_hsa_zero"]
+        + coverage["households"][0]["inactive_se_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]
     )

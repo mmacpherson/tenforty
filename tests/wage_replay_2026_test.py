@@ -118,7 +118,7 @@ def test_wage_replay_2026():
     graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     names = graph.input_names()
-    assert len(names) == 42
+    assert len(names) == 43
     for key, inputs, case, lines in _accepted():
         runtime = Runtime(graph, FilingStatus.single())
         _set_inputs(runtime, names, inputs)

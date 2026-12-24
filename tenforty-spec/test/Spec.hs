@@ -44,6 +44,7 @@ import JointWagesSpec2026 qualified
 import OperationCorpusSpec qualified
 import Ordinary1040Spec2026 qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
+import SEHouseholds2026 qualified
 import SaverHouseholds2026 qualified
 import ScheduleSE2026Spec qualified
 import System.Environment (lookupEnv)
@@ -1622,6 +1623,7 @@ spec n = do
 
   HsaHouseholds2026.spec
   SaverHouseholds2026.spec
+  SEHouseholds2026.spec
   ScheduleSE2026Spec.spec
 
   describe "E2E Compiled Form Properties" $ do

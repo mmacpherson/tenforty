@@ -1,4 +1,4 @@
--- | Form 6251 (2026), page 1, Single, joint or Head of Household with only W-2 income and the
+-- | Form 6251 (2026), page 1, Single, joint or Head of Household with the
 -- basic standard deduction. No other preferences, adjustments or credits.
 -- https://www.irs.gov/pub/irs-pdf/f6251.pdf
 module USForm6251_2026 (prepare6251, wageAMT, checkBand) where
@@ -8,7 +8,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import TenForty
 
--- The add-back restores AGI on line 4. This first-band guard also
+-- The add-back restores the standard deduction only, leaving QBI deducted. This first-band guard also
 -- keeps line 4 below the $500,000 exemption phaseout.
 checkBand :: Double -> Either String ()
 checkBand wages =
