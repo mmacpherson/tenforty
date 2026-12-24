@@ -51,6 +51,7 @@ from tests.parity.state_parity_policy import (
 )
 
 from .fixtures.helpers import out_of_scope_ots_state
+from .fixtures.ots_deprecation import explicit_ots_warning
 from .fixtures.required_facts import credit_neutral_facts
 
 pytestmark = pytest.mark.requires_graph
@@ -502,6 +503,12 @@ def _unexplained(case, ots, auto, ledger=LEDGER) -> list[str]:
     return problems
 
 
+def _explicit_ots(**args) -> dict:
+    """Return the public explicit-OTS result, expecting its deprecation warning."""
+    with explicit_ots_warning("ots", args["year"]):
+        return evaluate_return(**args, backend="ots").model_dump()
+
+
 def _assert_identities(result: dict, label: str, state: str | None) -> None:
     """Check the fields the contract defines from other fields.
 
@@ -664,7 +671,7 @@ def test_auto_differs_from_ots_only_as_the_ledger_explains(
 ):
     """Every ots/auto difference on a graph-routed return has a ledger entry."""
     args = _case_args(year, state, status, profile)
-    ots = evaluate_return(**args, backend="ots").model_dump()
+    ots = _explicit_ots(**args)
     auto = evaluate_return(**_auto_args(args), backend="auto").model_dump()
     _assert_identities(ots, "ots", state)
     _assert_identities(auto, "auto", state)
@@ -680,6 +687,7 @@ def test_auto_differs_from_ots_only_as_the_ledger_explains(
 # --- Scalar: routing ----------------------------------------------------------
 
 
+@pytest.mark.filterwarnings("ignore::tenforty.models.OTSBackendDeprecationWarning")
 @pytest.mark.parametrize("year,state", OTS_ROUTED_CASES)
 @pytest.mark.parametrize("status", ("Single", "Married/Joint"))
 @pytest.mark.requires_ots
@@ -688,7 +696,9 @@ def test_auto_equals_ots_outside_graph_scope(year, state, status):
     """A state outside graph scope computes on OTS under auto: identical results.
 
     Where OTS refuses the return or an input (MI; num_dependents on AZ, NJ and
-    VA, tenforty.ots_state_gaps), auto refuses it identically.
+    VA, tenforty.ots_state_gaps), auto refuses it identically. Explicit OTS
+    warns only where it routes; the warning is checked in
+    explicit_ots_deprecation_test, and auto never emits it.
     """
     args = _case_args(year, state, status, {"w2_income": 85_000, "num_dependents": 1})
 
@@ -725,15 +735,17 @@ def test_auto_computes_states_ots_cannot(year, state):
     _assert_identities(result.model_dump(), "auto", state)
 
 
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.filterwarnings("ignore:state_adjustment is deprecated:DeprecationWarning")
 @pytest.mark.parametrize("state", ("OR", "TX", None))
 @pytest.mark.requires_ots
 def test_auto_refuses_inputs_ots_silently_ignored(state):
     """OTS drops state_adjustment on graph-routed returns; auto refuses it."""
     args = _case_args(2025, state, "Single", {"w2_income": 80_000})
-    assert evaluate_return(
-        **args, state_adjustment=3_000, backend="ots"
-    ) == evaluate_return(**args, backend="ots")
+    with explicit_ots_warning("ots", 2025):
+        adjusted = evaluate_return(**args, state_adjustment=3_000, backend="ots")
+    with explicit_ots_warning("ots", 2025):
+        plain = evaluate_return(**args, backend="ots")
+    assert adjusted == plain
     with pytest.raises(UnsupportedInputError):
         evaluate_return(**args, state_adjustment=3_000, backend="auto")
 
@@ -744,7 +756,8 @@ def test_both_backends_refuse_dependent_exemptions_neither_reads(state, backend)
     """Neither engine reads dependent_exemptions here; both refuse a nonzero one."""
     args = _case_args(2025, state, "Single", {"w2_income": 80_000})
     with pytest.raises(UnsupportedInputError, match="dependent_exemptions"):
-        evaluate_return(**args, dependent_exemptions=3_000, backend=backend)
+        with explicit_ots_warning(backend, 2025):
+            evaluate_return(**args, dependent_exemptions=3_000, backend=backend)
 
 
 # --- Batch --------------------------------------------------------------------
@@ -821,21 +834,26 @@ def test_batch_frames_share_schema_and_match_scalars(mode):
                 key: [values[i] for i in supported_rows]
                 for key, values in kwargs.items()
             }
-            frames[backend] = evaluate_returns(**ots_kwargs, mode=mode, backend=backend)
+            with explicit_ots_warning(backend, ots_kwargs["year"]):
+                frames[backend] = evaluate_returns(
+                    **ots_kwargs, mode=mode, backend=backend
+                )
         else:
-            frames[backend] = evaluate_returns(**kwargs, mode=mode, backend=backend)
+            with explicit_ots_warning(backend, kwargs["year"]):
+                frames[backend] = evaluate_returns(**kwargs, mode=mode, backend=backend)
     assert frames["ots"].schema == frames["auto"].schema
     for backend, frame in frames.items():
         for row in _frame_rows(frame):
-            scalar = evaluate_return(
-                year=row["year"],
-                state=row["state"],
-                filing_status=row["filing_status"],
-                w2_income=row["w2_income"],
-                num_dependents=row["num_dependents"],
-                num_ctc_dependents=row["num_ctc_dependents"],
-                backend=backend,
-            ).model_dump()
+            with explicit_ots_warning(backend, row["year"]):
+                scalar = evaluate_return(
+                    year=row["year"],
+                    state=row["state"],
+                    filing_status=row["filing_status"],
+                    w2_income=row["w2_income"],
+                    num_dependents=row["num_dependents"],
+                    num_ctc_dependents=row["num_ctc_dependents"],
+                    backend=backend,
+                ).model_dump()
             for field, value in scalar.items():
                 if value is None:
                     assert row[field] is None, (backend, field)
@@ -890,7 +908,7 @@ def _corpus() -> tuple[tuple[dict, dict, dict], ...]:
         results.append(
             (
                 args,
-                evaluate_return(**args, backend="ots").model_dump(),
+                _explicit_ots(**args),
                 evaluate_return(**_auto_args(args), backend="auto").model_dump(),
             )
         )
@@ -952,7 +970,7 @@ def test_every_output_field_is_compared_or_checked_by_identity():
 
 def _real_case(year, state, status, profile_name):
     args = _case_args(year, state, status, PROFILES[profile_name])
-    ots = evaluate_return(**args, backend="ots").model_dump()
+    ots = _explicit_ots(**args)
     auto = evaluate_return(**_auto_args(args), backend="auto").model_dump()
     return args, ots, auto
 

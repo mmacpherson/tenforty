@@ -122,7 +122,7 @@ def _filing_status_to_runtime(status: str) -> Any:
     mapping = {
         "Single": FilingStatus.single,
         "Married/Joint": FilingStatus.married_joint,
-        "Married/Separate": FilingStatus.married_separate,
+        "Married/Sep": FilingStatus.married_separate,
         "Head_of_House": FilingStatus.head_of_household,
         "Qualifying_Widow": FilingStatus.qualifying_widow,
     }

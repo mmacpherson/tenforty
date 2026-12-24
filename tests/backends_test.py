@@ -7,6 +7,8 @@ from tenforty.backends.protocol import TaxBackend
 from tenforty.mappings import state_natural_to_node
 from tenforty.models import OTSState, TaxReturnInput
 
+from .fixtures.ots_deprecation import explicit_ots_warning
+
 
 class TestOTSBackend:
     """Tests for OTS backend."""
@@ -27,7 +29,8 @@ class TestOTSBackend:
         """OTS backend should evaluate tax returns."""
         backend = OTSBackend()
         tax_input = TaxReturnInput(year=2024, w2_income=100_000)
-        result = backend.evaluate(tax_input)
+        with explicit_ots_warning("ots", 2024):
+            result = backend.evaluate(tax_input)
         assert result.federal_total_tax > 5000
 
     def test_ots_backend_supported_years(self):
@@ -63,7 +66,8 @@ class TestBackendSelection:
     @pytest.mark.requires_ots
     def test_get_backend_ots(self):
         """Should be able to get OTS backend explicitly."""
-        backend = get_backend("ots")
+        with explicit_ots_warning("ots", 2024):
+            backend = get_backend("ots")
         assert backend.name == "ots"
 
     @pytest.mark.requires_graph

@@ -37,6 +37,38 @@ wrongly: every Michigan return, and the
 [Migrating to the graph default](migrating-to-graph-default.md) lists what
 changes between the two.
 
+### Explicit OTS for 2024 and later is deprecated
+
+The first tenforty release that supports tax year 2026 stops running OTS for
+tax years 2024 and later. From that release, `backend="ots"` for those years
+raises an error; the `backend` argument stays, and OTS remains for 2018–2023.
+
+Until then, `backend="ots"` for 2024 or 2025 still computes on OTS, with the
+same results, and emits `tenforty.OTSBackendDeprecationWarning`, a
+`FutureWarning`, once per call: once for a whole `evaluate_returns`
+batch, naming its 2024-and-later years. `tenforty.backends.get_backend("ots",
+...)` and `OTSBackend.evaluate` warn the same way for those years. Omitting
+`backend`, or passing `"auto"` or `"graph"`, does not warn.
+
+To move off it, omit `backend` (or pass `"auto"` or `"graph"`). The graph
+engine is already the default for every 2024 and 2025 return OTS computes.
+[Migrating to the graph default](migrating-to-graph-default.md) lists where the
+two engines differ, including the returns for which the graph asks for a state
+fact OTS assumed. The deprecated `state_adjustment` for California is read only
+by OTS; the graph takes California itemized deductions as
+`state_facts.CA(itemized_deductions=...)`.
+
+Python shows a `FutureWarning` by default wherever the call is made, including
+inside an imported module. Turn it into an error while you migrate:
+
+``` python
+import warnings
+
+import tenforty
+
+warnings.simplefilter("error", tenforty.OTSBackendDeprecationWarning)
+```
+
 ### States before 2024
 
 Returns before 2024 are computed only on OTS, which has these states:
@@ -164,10 +196,11 @@ evaluate_return(
 )
 ```
 
-and, on an install with OTS:
+and, on an install with OTS, for 2018–2023
+([explicit OTS for 2024 and later is deprecated](#explicit-ots-for-2024-and-later-is-deprecated)):
 
 ``` python
-evaluate_return(year=2025, w2_income=100_000, backend="ots")
+evaluate_return(year=2023, w2_income=100_000, backend="ots")
 ```
 
 Compared with the OTS backend, the graph backend:

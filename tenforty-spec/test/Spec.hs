@@ -49,6 +49,7 @@ import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
 import SEHouseholds2026 qualified
 import SaverHouseholds2026 qualified
 import ScheduleSE2026Spec qualified
+import SeparateWages2026 qualified
 import System.Environment (lookupEnv)
 import Tables2024
 import Tables2025
@@ -206,6 +207,7 @@ spec n = do
   Form8959Spec2026.spec
   HsaSpec2026.spec
   InvestmentHouseholds2026.spec
+  SeparateWages2026.spec
   JointWagesSpec2026.spec
   OperationCorpusSpec.spec
   Ordinary1040Spec2026.spec

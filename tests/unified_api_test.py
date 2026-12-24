@@ -10,6 +10,8 @@ from tenforty import (
     solve_for_income,
 )
 
+from .fixtures.ots_deprecation import explicit_ots_warning
+
 
 class TestEvaluateReturn:
     """Tests for evaluate_return function."""
@@ -23,30 +25,32 @@ class TestEvaluateReturn:
     @pytest.mark.requires_ots
     def test_evaluate_return_explicit_ots(self):
         """evaluate_return should work with explicit OTS backend."""
-        result = evaluate_return(year=2024, w2_income=100_000, backend="ots")
+        with explicit_ots_warning():
+            result = evaluate_return(year=2024, w2_income=100_000, backend="ots")
         assert result.federal_total_tax > 5000
 
     @pytest.mark.requires_ots
     def test_evaluate_return_all_parameters(self):
         """evaluate_return should accept all tax parameters."""
-        result = evaluate_return(
-            year=2024,
-            state="CA",
-            filing_status="Single",
-            num_dependents=0,
-            standard_or_itemized="Standard",
-            w2_income=100_000,
-            taxable_interest=1000,
-            qualified_dividends=500,
-            ordinary_dividends=1000,
-            short_term_capital_gains=2000,
-            long_term_capital_gains=5000,
-            schedule_1_income=0,
-            itemized_deductions=0,
-            state_adjustment=0,
-            incentive_stock_option_gains=0,
-            backend="ots",
-        )
+        with explicit_ots_warning():
+            result = evaluate_return(
+                year=2024,
+                state="CA",
+                filing_status="Single",
+                num_dependents=0,
+                standard_or_itemized="Standard",
+                w2_income=100_000,
+                taxable_interest=1000,
+                qualified_dividends=500,
+                ordinary_dividends=1000,
+                short_term_capital_gains=2000,
+                long_term_capital_gains=5000,
+                schedule_1_income=0,
+                itemized_deductions=0,
+                state_adjustment=0,
+                incentive_stock_option_gains=0,
+                backend="ots",
+            )
         assert result.federal_total_tax > 0
         assert result.state_total_tax > 0
 
@@ -55,9 +59,10 @@ class TestEvaluateReturn:
         """evaluate_return should work with different filing statuses."""
         statuses = ["Single", "Married/Joint", "Head_of_House"]
         for status in statuses:
-            result = evaluate_return(
-                year=2024, filing_status=status, w2_income=100_000, backend="ots"
-            )
+            with explicit_ots_warning():
+                result = evaluate_return(
+                    year=2024, filing_status=status, w2_income=100_000, backend="ots"
+                )
             assert result.federal_total_tax > 0
 
 
@@ -67,16 +72,18 @@ class TestEvaluateReturns:
     @pytest.mark.requires_ots
     def test_evaluate_returns_single_value(self):
         """evaluate_returns should work with single values."""
-        df = evaluate_returns(year=2024, w2_income=100_000, backend="ots")
+        with explicit_ots_warning():
+            df = evaluate_returns(year=2024, w2_income=100_000, backend="ots")
         assert len(df) == 1
         assert df["federal_total_tax"][0] > 5000
 
     @pytest.mark.requires_ots
     def test_evaluate_returns_multiple_incomes(self):
         """evaluate_returns should generate grid for multiple incomes."""
-        df = evaluate_returns(
-            year=2024, w2_income=[50_000, 100_000, 150_000], backend="ots"
-        )
+        with explicit_ots_warning():
+            df = evaluate_returns(
+                year=2024, w2_income=[50_000, 100_000, 150_000], backend="ots"
+            )
         assert len(df) == 3
         federal_total_tax = df["federal_total_tax"].to_list()
         assert federal_total_tax == sorted(federal_total_tax)
@@ -84,7 +91,8 @@ class TestEvaluateReturns:
     @pytest.mark.requires_ots
     def test_evaluate_returns_multiple_years(self):
         """evaluate_returns should work with multiple years."""
-        df = evaluate_returns(year=[2023, 2024], w2_income=100_000, backend="ots")
+        with explicit_ots_warning("ots", [2023, 2024]):
+            df = evaluate_returns(year=[2023, 2024], w2_income=100_000, backend="ots")
         assert len(df) == 2
 
 

@@ -11,15 +11,18 @@ validated against what that backend covers and either honoured or refused.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import warnings
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
+from ._ots_extension import OTS_RETIRING_FROM_YEAR
 from .form_manifest import manifest_years
 from .graph_scope import exclusion_reasons, graph_state_in_scope
 from .mappings import STATE_FORM_NAMES
 from .models import (
     NATURAL_FORM_CONFIG,
     STATE_TO_FORM,
+    OTSBackendDeprecationWarning,
     OTSState,
     UnsupportedReturnError,
 )
@@ -243,6 +246,49 @@ def select_backend(
         if ots_covers(tax_year, tax_state):
             return _ots_route(tax_year, tax_state)
     raise _refuse(backend, tax_year, tax_state)
+
+
+def explicit_ots_deprecation_message(years: Iterable[int]) -> str:
+    """Say that explicit OTS for these tax years will stop working, and what to use."""
+    retiring = sorted(set(years))
+    named = (
+        str(retiring[0])
+        if len(retiring) == 1
+        else f"{', '.join(map(str, retiring[:-1]))} and {retiring[-1]}"
+    )
+    noun = "year" if len(retiring) == 1 else "years"
+    kept = f"{OTS_YEARS[0]}-{OTS_RETIRING_FROM_YEAR - 1}"
+    return (
+        f"backend='ots' for tax {noun} {named} is deprecated and will stop working "
+        "in the first tenforty release that supports tax year 2026. Omit backend, "
+        "or pass backend='auto' or backend='graph', to compute these returns on the "
+        "graph engine, which is already the default for them. OTS remains for tax "
+        f"years {kept}. See docs/backends.md."
+    )
+
+
+def warn_explicit_ots(
+    backend: str, engines: Mapping[tuple[object, object], Engine], stacklevel: int
+) -> None:
+    """Warn once if an explicit ``backend="ots"`` sent a deprecated year to OTS.
+
+    ``engines`` maps each routed (year, state) group to its engine; one warning
+    names every deprecated year among them. ``stacklevel`` is passed to
+    ``warnings.warn`` from this frame.
+    """
+    if backend != "ots":
+        return
+    years = [
+        _year_value(year)
+        for (year, _state), engine in engines.items()
+        if engine == "ots" and _year_value(year) >= OTS_RETIRING_FROM_YEAR
+    ]
+    if years:
+        warnings.warn(
+            explicit_ots_deprecation_message(years),
+            OTSBackendDeprecationWarning,
+            stacklevel=stacklevel,
+        )
 
 
 def _where(year: int, state: OTSState | None) -> str:

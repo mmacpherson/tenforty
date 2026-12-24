@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, personalFacts, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, mixedBox1Max, mixedBox5Max, socialSecurityBox, secondBox, firstProfit, secondProfit, investmentKeys, investmentLimit, wageMedicare, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), SeparateFact (..), separateFacts, statusFor, requiredRoute, confirmations, requiredExclusions, personalFacts, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, mixedBox1Max, mixedBox5Max, socialSecurityBox, secondBox, firstProfit, secondProfit, investmentKeys, investmentLimit, wageMedicare, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
 
 import Data.Text (Text)
 import TenForty
@@ -36,9 +36,17 @@ data Exclusion
   | NoRailroadCompensation
   deriving (Bounded, Enum, Eq, Ord, Show)
 
-data Household = OneOwner | TwoOwners | Head deriving (Eq, Show)
+data Household = OneOwner | TwoOwners | Head | Separate deriving (Eq, Show)
+
+-- Form 1040 box 12b and IRS Pub. 555. Exclude allocation cases
+-- entirely, including elections and registered domestic partnerships.
+data SeparateFact = EligibleForBasicDeductionOnly | SpouseDoesNotItemize | NoCommunityDomicile | NoElectiveCommunityRegime | NoRegisteredDomesticPartnership | NoForm8958Allocation | NoLine12fCharity | NoCarLoanInterest deriving (Bounded, Enum, Eq, Ord, Show)
+
+separateFacts :: [SeparateFact]
+separateFacts = [minBound .. maxBound]
 
 statusFor :: Household -> FilingStatus
+statusFor Separate = MarriedSeparate
 statusFor Head = HeadOfHousehold
 statusFor OneOwner = Single
 statusFor TwoOwners = MarriedJoint
@@ -63,6 +71,7 @@ personalFacts :: [Confirmation]
 personalFacts = [Under65, NotBlind, NotClaimable, ResidentAllYear]
 
 spouseFacts :: Household -> [Confirmation]
+spouseFacts Separate = []
 spouseFacts Head = []
 spouseFacts OneOwner = []
 spouseFacts TwoOwners = personalFacts ++ [OneW2]
@@ -70,13 +79,18 @@ spouseFacts TwoOwners = personalFacts ++ [OneW2]
 -- Inclusive dollar bounds on household totals. Box 1 ceilings limit the
 -- tested range independently of the Medicare thresholds.
 box1Floor, box1Ceiling, box5Floor, box5Ceiling :: Household -> Integer
+-- Publication 596 (2026), Rule 3. A separate filer without an EIC
+-- qualifying child is ineligible even when living apart all year.
+box1Floor Separate = 1
 box1Floor Head = dependentFloor Head
 box1Floor OneOwner = 19540
 box1Floor TwoOwners = 26820
+box1Ceiling Separate = 125000
 box1Ceiling Head = 200000
 box1Ceiling OneOwner = 200000
 box1Ceiling TwoOwners = 250000
 box5Floor _ = 0
+box5Ceiling Separate = 125000
 box5Ceiling Head = 200000
 box5Ceiling OneOwner = 200000
 box5Ceiling TwoOwners = 250000
@@ -110,6 +124,7 @@ investmentKeys = ["us_schedule_b_L1", "us_schedule_b_L5", "wages_L3a"]
 -- MAGI equals AGI under the explicit exclusions in this variant.
 -- https://www.irs.gov/individuals/net-investment-income-tax
 investmentLimit :: Household -> Integer
+investmentLimit Separate = 125000
 investmentLimit TwoOwners = 250000
 investmentLimit _ = 200000
 
@@ -126,6 +141,7 @@ saverFacts :: [SaverFact]
 saverFacts = [minBound .. maxBound]
 
 saverSpouseFacts :: Household -> [SaverFact]
+saverSpouseFacts Separate = []
 saverSpouseFacts Head = []
 saverSpouseFacts OneOwner = []
 saverSpouseFacts TwoOwners = [AtLeast18, NotStudent, NotClaimed]
@@ -142,6 +158,7 @@ saverAmounts h =
     ("us_form_8880_OnlyA", "primary", "prior_distributions_owner_only")
   ]
     ++ case h of
+      Separate -> []
       Head -> []
       OneOwner -> []
       TwoOwners ->
@@ -166,6 +183,7 @@ hsaConfirmations = filter (/= NoAdjustments) confirmations
 hsaAmounts :: Household -> [(Text, Text, Text)]
 hsaAmounts h =
   owner "A" "primary" ++ case h of
+    Separate -> []
     Head -> []
     OneOwner -> []
     TwoOwners -> owner "B" "spouse" ++ [("us_form_8889_Both", "both", "two_hsas"), ("us_form_8889_Share", "both", "primary_family_allocation")]
