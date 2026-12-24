@@ -4,7 +4,7 @@
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
 -- Rev. Proc. 2025-32 §4.14, basic standard deduction
 -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
-module WageReturn2026 (Confirmation (..), prepareWages, checkHousehold, assembleWages) where
+module WageReturn2026 (Confirmation (..), Credit (..), prepareWages, checkHousehold, assembleWages) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -16,21 +16,28 @@ import WageForms2026 (boxInputs, excludedInputs, requiredBoxes)
 import WagePolicy2026
 import YearCatalog
 
+data Credit = NoCredit | Saver (Map.Map SaverFact Bool) (Map.Map SaverFact Bool) (Map.Map Text Double)
+
 prepareWages :: Maybe FilingStatus -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Maybe Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepareWages status route facts box1 = do
   unless (status == Just (statusFor OneOwner)) (Left "Require Single filing status")
-  checkHousehold route facts
+  checkHousehold NoCredit route facts
   wages <- maybe (Left "Missing W-2 box 1") Right box1
   unless (wages > 0 && not (isInfinite wages)) (Left "Require finite positive W-2 box 1")
   checkBand wages
   -- Arithmetic-only examples supply box 1 alone. Admission below the
   -- Medicare limit is tested separately with explicit Medicare wages.
-  assembleWages OneOwner [wages, 0]
+  assembleWages OneOwner NoCredit [wages, 0]
 
-checkHousehold :: Maybe TaxRoute -> Map.Map Confirmation Bool -> Either String ()
-checkHousehold route facts = do
+checkHousehold :: Credit -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Either String ()
+checkHousehold credit route facts = do
   unless (route == Just requiredRoute) (Left "Require ordinary tax route")
-  forM_ confirmations $ \confirmation ->
+  required <- case credit of
+    NoCredit -> pure confirmations
+    Saver {} -> do
+      unless (Map.notMember NoCredits facts) (Left "Unexpected NoCredits with Form 8880")
+      pure saverConfirmations
+  forM_ required $ \confirmation ->
     unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
 
 wageGraph :: Either String ComputationGraph
@@ -38,12 +45,27 @@ wageGraph = do
   BuiltYear _ _ _ g <- selectYear "2026" >>= validateYear
   pure g
 
-assembleWages :: Household -> [Double] -> Either String (ComputationGraph, Map.Map Text Double)
-assembleWages h amounts = do
+assembleWages :: Household -> Credit -> [Double] -> Either String (ComputationGraph, Map.Map Text Double)
+assembleWages h credit amounts = do
   g <- wageGraph
   let keys = requiredBoxes h
   unless (length amounts == length keys) (Left "Missing or unexpected W-2 box")
+  saver <- prepareSaver h credit
   let inactive = filter (`notElem` keys) boxInputs
-      values = Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ excludedInputs])
+      values = saver <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ excludedInputs])
   unless (Map.size values == length (cgInputs g)) (Left "Unexpected wage graph inputs")
   pure (g, values)
+
+prepareSaver :: Household -> Credit -> Either String (Map.Map Text Double)
+prepareSaver _ NoCredit = Right (Map.fromList [(key, 0) | key <- saverKeys TwoOwners])
+prepareSaver h (Saver primary spouse amounts) = do
+  let confirm required supplied = do
+        forM_ required $ \key -> unless (Map.lookup key supplied == Just True) (Left ("Require confirmation: " ++ show key))
+        unless (length required == Map.size supplied) (Left "Unexpected saver confirmation")
+      valid x = x >= 0 && not (isInfinite (x * 100)) && fromInteger (round (x * 100)) / 100 == x
+  confirm saverFacts primary
+  confirm (saverSpouseFacts h) spouse
+  let required = saverKeys h
+  unless (Map.size amounts == length required && all (`Map.member` amounts) required) (Left "Missing or unexpected saver amount")
+  unless (all valid amounts) (Left "Expected finite nonnegative saver amounts in whole cents")
+  pure (amounts <> Map.fromList [(key, 0) | key <- saverKeys TwoOwners, key `notElem` required])

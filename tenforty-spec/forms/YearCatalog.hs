@@ -83,7 +83,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -137,6 +137,8 @@ describeHousehold h =
       "exclude_true" .= map show requiredExclusions,
       "spouse_confirm_true" .= map show (spouseFacts h),
       "required_boxes" .= requiredBoxes h,
+      "inactive_saver_zero" .= saverKeys TwoOwners,
+      "saver_credit" .= describeSaver h,
       "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
       "whole_cents" .= (h == TwoOwners),
       "box1"
@@ -154,4 +156,18 @@ describeHousehold h =
             "total_max_inclusive" .= box5Ceiling h,
             "source" .= ("https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7, nonnegative wages through the filing status threshold" :: T.Text)
           ]
+    ]
+
+-- Alternative to the no-credit policy. The route, exclusions, box and
+-- post-evaluation rules of the containing household apply to both.
+describeSaver :: Household -> Value
+describeSaver h =
+  object
+    [ "confirm_true" .= (map show saverConfirmations ++ map show saverFacts),
+      "spouse_confirm_true" .= (map show (spouseFacts h) ++ map show (saverSpouseFacts h)),
+      "required_amounts" .= Map.fromList [(key, object ["owner" .= owner, "field" .= field]) | (key, owner, field) <- saverAmounts h],
+      "inactive_saver_zero" .= (saverKeys TwoOwners \\ saverKeys h),
+      "amounts_nonnegative" .= True,
+      "amounts_whole_cents" .= True,
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/f8880.pdf pp. 1–2" :: T.Text)
     ]

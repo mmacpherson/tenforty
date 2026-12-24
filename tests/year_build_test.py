@@ -66,7 +66,7 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 15
+    assert len(inputs) == len(graph["inputs"]) == 26
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -78,7 +78,9 @@ def test_development_2026_wage_contract():
     }
     primary = ["wages_First", "wages_FirstMed"]
     both = [*primary, "wages_Second", "wages_SecondMed"]
-    assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both)
+    assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
+        coverage["households"][0]["inactive_saver_zero"]
+    )
     single, joint = coverage["households"]
     for policy, status, boxes, low, high in [
         (single, "Single", primary, 19_540, 200_000),
