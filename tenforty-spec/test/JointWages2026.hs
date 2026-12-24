@@ -54,7 +54,7 @@ admitJoint primary spouse = do
   let boxes = zip ["wages_First", "wages_Second", "wages_FirstMed", "wages_SecondMed"] (map (\n -> fromIntegral n / 100) [a, b, c, d])
       zeros = [("us_form_8959_" <> k, 0) | k <- ["L2", "L3", "L8", "SE6"]]
   prepared <- assembleWages source (Just linked) (boxes ++ zeros)
-  requireZeroLine MarriedJoint "us_1040_A11" prepared
+  requireZeroLine MarriedJoint "us_form_6251_A11" prepared
   requireZeroLine MarriedJoint "us_form_8959_L12" prepared
   pure prepared
 

@@ -54,11 +54,11 @@ admitWages request = do
   pure prepared
 
 requireZeroAMT :: (ComputationGraph, Map.Map Text Double) -> Either String ()
-requireZeroAMT = requireZeroLine Single "us_1040_A11"
+requireZeroAMT = requireZeroLine Single "us_form_6251_A11"
 
 requireZeroLine :: FilingStatus -> String -> (ComputationGraph, Map.Map Text Double) -> Either String ()
 requireZeroLine status label (g, values) = do
-  let description = if label == "us_1040_A11" then "Form 6251 line 11" else label
+  let description = if label == "us_form_6251_A11" then "Form 6251 line 11" else label
   case findNodeByName (cgNodes g) label of
     Nothing -> Left ("Missing " ++ description)
     Just _ -> unless (evalGraphWithInputs g status values label == 0) (Left ("Nonzero " ++ description))

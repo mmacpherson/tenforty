@@ -1,5 +1,6 @@
 module Form6251Spec2026 (spec) where
 
+import Control.Exception (evaluate)
 import Control.Monad (forM_, unless)
 import Data.Either (isLeft)
 import Data.Map.Strict qualified as Map
@@ -62,7 +63,10 @@ spec = describe "2026 Form 6251, Single, first rate band" $ do
           Left err -> expectationFailure err
           Right prepared -> do
             forM_ (["L15", "L16", "L24a"] ++ labels) $ \key -> do
-              let node = if key == "A2a" then "wages_L12e" else "us_1040_" ++ key
+              let node = case key of
+                    "A2a" -> "wages_L12e"
+                    'A' : _ -> "us_form_6251_" ++ key
+                    _ -> "us_1040_" ++ key
               checkLine prepared node (amount row key)
             checkLine prepared "us_1040_L17" (amount row "A11")
   it "carries positive AMT to line 17 and refuses the synthetic return" $
@@ -78,7 +82,17 @@ spec = describe "2026 Form 6251, Single, first rate band" $ do
           Just nid -> do
             let replace n = n {nodeOp = OpLiteral (toRational regular)}
                 altered = (g {cgNodes = Map.adjust replace nid (cgNodes g)}, values)
-            checkLine altered "us_1040_A11" (amount row "A11")
+            checkLine altered "us_form_6251_A11" (amount row "A11")
+            checkLine altered "us_schedule_2_L3" (amount row "A11")
             checkLine altered "us_1040_L17" (amount row "A11")
             checkLine altered "us_1040_L24a" (amount row "A9")
             requireZeroAMT altered `shouldBe` Left "Nonzero Form 6251 line 11"
+
+  it "fails on cyclic or dangling operands instead of reading zero" $ do
+    (g, values) <- either fail pure (admitWages (request 50000))
+    Just nid <- pure (findNodeByName (cgNodes g) "us_1040_L17")
+    let probe ref = do
+          let altered = g {cgNodes = Map.adjust (\n -> n {nodeOp = OpNeg ref}) nid (cgNodes g)}
+          evaluate (evalGraphWithInputs altered Single values "us_1040_L24a")
+    probe nid `shouldThrow` anyErrorCall
+    probe (-1) `shouldThrow` anyErrorCall

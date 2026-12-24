@@ -11,6 +11,7 @@ module ReferenceEvaluator
   )
 where
 
+import Data.Graph (SCC (..), stronglyConnComp)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
@@ -44,6 +45,39 @@ evaluateGraph :: ComputationGraph -> FilingStatus -> Double -> Map.Map Int Doubl
 evaluateGraph graph status wages =
   evaluateGraphInputs graph status (Map.singleton "L1a" wages)
 
+-- Local forms are emitted in evaluation order. Resolution preserves form
+-- order, so a 1040 -> 6251 -> Schedule 2 -> 1040 chain needs node-level
+-- ordering. Only change the traversal, never the graph or its node IDs.
+evaluationOrder :: ComputationGraph -> [(Int, Node)]
+evaluationOrder graph
+  | gmFormId (cgMeta graph) /= "resolved" = Map.toAscList nodes
+  | otherwise = map unwrap (stronglyConnComp vertices)
+  where
+    nodes = cgNodes graph
+    vertices = [(pair, i, dependencies (nodeOp n)) | pair@(i, n) <- Map.toList nodes]
+    unwrap (AcyclicSCC pair) = pair
+    unwrap (CyclicSCC cycleNodes) = error ("Cyclic resolved graph: " ++ show (map fst cycleNodes))
+    dependencies = \case
+      OpInput -> []
+      OpFact {} -> []
+      OpPresent i -> [i]
+      OpUnimplemented {} -> []
+      OpImport {} -> error "Unresolved import in resolved graph"
+      OpLiteral {} -> []
+      OpAdd a b -> [a, b]
+      OpSub a b -> [a, b]
+      OpMul a b -> [a, b]
+      OpDiv a b -> [a, b]
+      OpNeg a -> [a]
+      OpMax a b -> [a, b]
+      OpMin a b -> [a, b]
+      OpFloor a -> [a]
+      OpTaxTableQuantize _ _ _ a -> [a]
+      OpIfPositive c a b -> [c, a, b]
+      OpBracketTax _ a -> [a]
+      OpPhaseOut _ _ _ a -> [a]
+      OpByStatus (StatusNodeIds a b c d e) -> [a, b, c, d, e]
+
 evaluateGraphInputs ::
   ComputationGraph ->
   FilingStatus ->
@@ -53,10 +87,8 @@ evaluateGraphInputs graph status inputValues =
   let nodeMap = cgNodes graph
       tables = cgTables graph
 
-      -- Build evaluated map strictly by evaluating nodes in order (by ID)
-      -- Since graph was compiled in topological order, node IDs are already sorted
       evaluated :: Map.Map Int Double
-      evaluated = foldl' evalAndInsert Map.empty (Map.toAscList nodeMap)
+      evaluated = foldl' evalAndInsert Map.empty (evaluationOrder graph)
 
       evalAndInsert :: Map.Map Int Double -> (Int, Node) -> Map.Map Int Double
       evalAndInsert acc (nid, n) =
@@ -104,7 +136,7 @@ evaluateGraphInputs graph status inputValues =
            in max 0 (f64 base - reduction)
         OpByStatus sn -> lkp (getStatusNodeId status sn)
         where
-          lkp i = fromMaybe 0 (Map.lookup i acc)
+          lkp i = acc Map.! i
 
       evalBracketTaxFromTable :: Map.Map T.Text BracketTable -> T.Text -> FilingStatus -> Double -> Double
       evalBracketTaxFromTable tbls tid fs inc =
