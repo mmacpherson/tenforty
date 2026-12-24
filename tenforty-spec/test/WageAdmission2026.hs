@@ -65,8 +65,8 @@ checkExclusions credit supplied = do
 checkResults :: Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()
 checkResults = checkGuards zeroChecks
 
-checkMixedResults :: (ComputationGraph, Map.Map Text Double) -> Either String ()
-checkMixedResults = checkGuards (filter (/= wageMedicare) zeroChecks) OneOwner
+checkMixedResults :: Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()
+checkMixedResults = checkGuards (filter (/= wageMedicare) zeroChecks)
 
 checkGuards :: [(FormId, LineId)] -> Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()
 checkGuards guards h prepared = forM_ guards $ \(owner, lid) ->

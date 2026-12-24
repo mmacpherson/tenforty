@@ -4,13 +4,16 @@ module YearCatalog (Stage (..), Coverage (..), BuiltYear (..), YearSet (..), cat
 import AllForms (allForms)
 import Control.Monad (unless, when)
 import Data.Aeson (Value, object, (.=))
+import Data.Aeson.Key qualified as Key
 import Data.Bifunctor (first)
 import Data.List (isSuffixOf, nub, sort, (\\))
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import TenForty
 import TenForty.Compile.JSON (verboseLineId)
 import TenForty.Compile.Manifest (statusLabel)
+import USForm6251_2026 (firstBandLimit)
 import USScheduleSE_2026 (earningsFloor, wageBase)
 import WageForms2026
 import WagePolicy2026
@@ -104,7 +107,7 @@ compileCoverage forms resolved WageHouseholds = do
               "households" .= map (describeHousehold allowed) households,
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
-              "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("primary", 3) descriptors),
+              "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) descriptors),
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
               "wage_medicare_guard" .= allowed,
@@ -156,15 +159,16 @@ describeProvisional households item =
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]]
-      BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | h == OneOwner, variant <- ["self_employment", "self_employment_w2"]]
+      BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 
 describeHousehold :: T.Text -> Household -> Value
 describeHousehold allowed h =
   object $
     (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
       ++ ["interest_dividends" .= describeInvestment h | h /= Head]
-      ++ ["self_employment" .= describeSE Nothing | h == OneOwner]
-      ++ ["self_employment_w2" .= describeSE (Just allowed) | h == OneOwner]
+      ++ ["self_employment" .= describeSE Nothing Nothing | h == OneOwner]
+      ++ ["self_employment_w2" .= describeSE (Just allowed) Nothing | h == OneOwner]
+      ++ [Key.fromText name .= describeSE (Just allowed) (Just (owner, workers)) | h == TwoOwners, (name, owner, workers) <- jointBusinesses]
       ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
@@ -307,38 +311,61 @@ describeDependents h path =
 
 -- A mixed return can owe both Form 8959 components. The only waived
 -- zero check is the wage/RRTA subtotal. All other guards still apply.
-describeSE :: Maybe T.Text -> Value
-describeSE allowed =
+-- Variant selection explicitly identifies the business owner and each W-2.
+-- Absence of a W-2 also requires an affirmative confirmation.
+jointBusinesses :: [(T.Text, T.Text, [T.Text])]
+jointBusinesses =
+  [ ("se_" <> owner <> "_" <> jobs <> "_w2", owner, workers)
+  | owner <- ["primary", "spouse"],
+    (jobs, workers) <- [("both", ["primary", "spouse"]), ("primary", ["primary"]), ("spouse", ["spouse"])]
+  ]
+
+seVariants :: Household -> [T.Text]
+seVariants OneOwner = ["self_employment", "self_employment_w2"]
+seVariants TwoOwners = [name | (name, _, _) <- jointBusinesses]
+seVariants Head = []
+
+describeSE :: Maybe T.Text -> Maybe (T.Text, [T.Text]) -> Value
+describeSE allowed joint =
   object $
     [ "confirm_true"
         .= ( map show [Under65, NotBlind, NotClaimable, NoDependents, StandardDeduction, NoCredits, NoForm1062]
                ++ ["OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
+               ++ [flag | h == TwoOwners, flag <- ["SoleOwnerOnly", "NoJointVenture", "NoCommunityAllocation", "NoOtherBusiness", "NoReclassifiedWages"]]
                ++ case allowed of
                  Nothing -> ["NoW2", "ScheduleCLine31Only"]
-                 Just _ -> ["OneW2", "W2AndScheduleCLine31Only", "NoTips", "OrdinaryCoveredWagesOnly", "DeferralsAlreadyExcludedFromBox1"]
+                 Just _ -> [employment "primary", "W2AndScheduleCLine31Only", "NoTips", "OrdinaryCoveredWagesOnly", "DeferralsAlreadyExcludedFromBox1"]
            ),
       "inactive_se_zero" .= ([] :: [T.Text]),
       "required_amounts"
         .= object
-          [ "us_schedule_1_L3" .= object ["owner" .= ("primary" :: T.Text), "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True],
+          [ "us_schedule_1_L3" .= object ["owner" .= owner, "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True],
             "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "provisional_item" .= show BusinessDeduction, "whole_cents" .= False]
           ],
       "scope"
         .= object
-          ( ["max_pre_qbi_taxable" .= seCeiling, "minimum_deduction_excluded" .= seMinimum, "source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf sections 4.06, 4.26, 2.12" :: T.Text)]
+          ( ["max_pre_qbi_taxable" .= seCeiling h, "minimum_deduction_excluded" .= seMinimum, "source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf sections 4.06, 4.26, 2.12" :: T.Text)]
               ++ case allowed of
-                Nothing -> ["min_se_earnings_and_agi" .= box1Floor OneOwner]
-                Just _ -> ["min_se_earnings" .= earningsFloor, "min_agi" .= box1Floor OneOwner]
+                Nothing -> ["min_se_earnings_and_agi" .= box1Floor h]
+                Just _ -> ["max_amt_line6" .= firstBandLimit, "min_se_earnings" .= earningsFloor, "min_agi" .= box1Floor h]
           )
     ]
+      ++ ["spouse_confirm_true" .= (map show [Under65, NotBlind, NotClaimable] ++ [employment "spouse"]) | h == TwoOwners]
       ++ case allowed of
         Nothing -> ["no_w2" .= True]
         Just wageTax ->
           [ "allow_nonzero" .= [wageTax],
             "whole_cents" .= True,
-            "inactive_social_security_zero" .= ([] :: [T.Text]),
-            "box3" .= object ["input" .= socialSecurityBox, "box5_cap" .= wageBase, "source" .= ("https://www.irs.gov/pub/irs-pdf/iw2w3.pdf pp. 18-19, zero tips" :: T.Text)],
-            "box1" .= object ["positive_per_owner" .= True, "total_min_inclusive" .= box1Floor OneOwner, "total_max_inclusive" .= mixedBox1Max],
-            "box5" .= object ["nonnegative_per_owner" .= True, "total_min_inclusive" .= box1Floor OneOwner, "total_max_inclusive" .= mixedBox5Max, "at_least_box1" .= True],
+            "inactive_social_security_zero" .= [socialSecurityBox | owner `notElem` workers],
+            "box3" .= object ["owner_from" .= ("us_schedule_1_L3" :: T.Text), "w2_owners" .= workers, "input" .= socialSecurityBox, "box5_cap" .= wageBase, "source" .= ("https://www.irs.gov/pub/irs-pdf/iw2w3.pdf pp. 18-19, zero tips" :: T.Text)],
+            "box1" .= object ["positive_per_owner" .= True, "total_min_inclusive" .= box1Floor h, "total_max_inclusive" .= (if h == TwoOwners then 300000 else mixedBox1Max)],
+            "box5" .= object ["nonnegative_per_owner" .= True, "total_min_inclusive" .= box1Floor h, "total_max_inclusive" .= (if h == TwoOwners then 325000 else mixedBox5Max), "at_least_box1" .= True],
             "bounds_source" .= ("Box 1 and 5 maxima limit development scope. The minimum excludes the no-child EIC range." :: T.Text)
           ]
+  where
+    h = maybe OneOwner (const TwoOwners) joint
+    (owner, workers) = fromMaybe ("primary", ["primary"]) joint
+    employment person
+      | person `elem` workers = "OneW2"
+      | person == owner = "NoW2"
+      | otherwise = "NoIncome"

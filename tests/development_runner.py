@@ -90,6 +90,8 @@ class _ResolvedHouseholdPolicy:
     box5: dict[str, Any]
     whole_cents: bool
     count_total: Mapping[str, Any] | None = None
+    business_owner: str | None = None
+    w2_owners: tuple[str, ...] = ()
     box3_cap: Decimal | None = None
     allow_nonzero: tuple[str, ...] = ()
 
@@ -397,6 +399,8 @@ def _resolve_household_policy(
             field=f"{variant}.exclude_true",
         )
     box3_cap = None
+    business_owner = None
+    w2_owners = ()
     if "box3" in variant_spec:
         rule = variant_spec["box3"]
         if (
@@ -407,7 +411,30 @@ def _resolve_household_policy(
             raise DevelopmentRefusalError(
                 "Invalid box 3 binding", stage="admit", field="box3"
             )
-        required_boxes += (rule["input"],)
+        owner_from = rule.get("owner_from")
+        amounts = variant_spec.get("required_amounts")
+        if (
+            not isinstance(owner_from, str)
+            or not isinstance(amounts, Mapping)
+            or not isinstance(amounts.get(owner_from), Mapping)
+        ):
+            raise DevelopmentRefusalError(
+                "Missing business owner binding", stage="admit", field="box3"
+            )
+        business_owner = amounts[owner_from].get("owner")
+        w2_owners = _require_str_list(
+            rule.get("w2_owners"), stage="admit", field="box3.w2_owners"
+        )
+        if (
+            business_owner not in ("primary", "spouse")
+            or not w2_owners
+            or len(set(w2_owners)) != len(w2_owners)
+        ):
+            raise DevelopmentRefusalError(
+                "Invalid business or wage owners", stage="admit", field="box3"
+            )
+        if business_owner in w2_owners:
+            required_boxes += (rule["input"],)
         box3_cap = _decimal_bound(rule.get("box5_cap"), field="box3.box5_cap")
         if box3_cap <= 0:
             raise DevelopmentRefusalError(
@@ -505,6 +532,8 @@ def _resolve_household_policy(
         box5=box5,
         whole_cents=whole_cents,
         count_total=variant_spec.get("count_total"),
+        business_owner=business_owner,
+        w2_owners=w2_owners,
         box3_cap=box3_cap,
         allow_nonzero=_require_str_list(
             variant_spec.get("allow_nonzero", []),
@@ -893,7 +922,8 @@ def _admit_and_prepare_wage_households(
             field="coverage.box_descriptors",
         )
 
-    expected_boxes_by_owner: dict[str, dict[int, str]] = {}
+    logical_assignments: dict[str, float] = {}
+    expected_boxes_by_owner: dict[str, dict[int, str | None]] = {}
     for logical_name in policy.required_boxes:
         descriptor = box_descriptors.get(logical_name)
         if not isinstance(descriptor, Mapping):
@@ -914,6 +944,18 @@ def _admit_and_prepare_wage_households(
                 stage="admit",
                 field=f"box_descriptors.{logical_name}",
             )
+        if policy.business_owner is not None:
+            if box_num == 3:
+                if owner != "business_owner":
+                    raise DevelopmentRefusalError(
+                        "Box 3 must follow the business owner",
+                        stage="admit",
+                        field="box3",
+                    )
+                owner = policy.business_owner
+            elif owner not in policy.w2_owners:
+                logical_assignments[logical_name] = 0.0
+                continue
         owner_boxes = expected_boxes_by_owner.setdefault(owner, {})
         if box_num in owner_boxes:
             raise DevelopmentRefusalError(
@@ -922,6 +964,17 @@ def _admit_and_prepare_wage_households(
                 field=f"box_descriptors.{logical_name}",
             )
         owner_boxes[box_num] = logical_name
+
+    if policy.business_owner is not None:
+        if set(expected_boxes_by_owner) != set(policy.w2_owners):
+            raise DevelopmentRefusalError(
+                "Invalid W-2 owner list", stage="admit", field="box3"
+            )
+        # Validate both covered-wage records. Only the business owner's
+        # Social Security wages reduce the Schedule SE wage base.
+        for worker, worker_boxes in expected_boxes_by_owner.items():
+            if worker != policy.business_owner:
+                worker_boxes[3] = None
 
     if not isinstance(request.w2_boxes, Mapping):
         raise DevelopmentRefusalError(
@@ -951,7 +1004,6 @@ def _admit_and_prepare_wage_households(
     box5_nonnegative = bool(policy.box5.get("nonnegative_per_owner"))
     box1_amounts: list[Decimal] = []
     box5_amounts: list[Decimal] = []
-    logical_assignments: dict[str, float] = {}
 
     for owner, expected_boxes in expected_boxes_by_owner.items():
         provided_boxes = request.w2_boxes[owner]
@@ -1018,7 +1070,8 @@ def _admit_and_prepare_wage_households(
                     field=field_label,
                 )
             exact_boxes[box_num] = amount
-            logical_assignments[logical_name] = as_float
+            if logical_name is not None:
+                logical_assignments[logical_name] = as_float
 
         if policy.box3_cap is not None:
             if set(exact_boxes) != {1, 3, 5} or exact_boxes[3] != min(

@@ -70,8 +70,11 @@ box5Ceiling Head = 200000
 box5Ceiling OneOwner = 200000
 box5Ceiling TwoOwners = 250000
 
-seCeiling, seMinimum :: Integer
-seCeiling = 201750
+seCeiling :: Household -> Integer
+seCeiling TwoOwners = 403500
+seCeiling _ = 201750
+
+seMinimum :: Integer
 seMinimum = 400
 
 mixedBox1Max, mixedBox5Max :: Integer
@@ -97,7 +100,7 @@ investmentLimit TwoOwners = 250000
 investmentLimit _ = 200000
 
 zeroChecks :: [(FormId, LineId)]
-zeroChecks = [("us_form_6251", "A11"), wageMedicare, ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits"), ("se_scope", "LowSE"), ("se_scope", "Ceiling"), ("se_scope", "Minimum"), ("se_scope", "Mismatch"), ("wages", "OverNIIT")]
+zeroChecks = [("us_form_6251", "A11"), wageMedicare, ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits"), ("se_scope", "LowSE"), ("se_scope", "Ceiling"), ("us_form_6251", "OverBand"), ("se_scope", "Minimum"), ("se_scope", "Mismatch"), ("wages", "OverNIIT")]
 
 -- The saver path replaces NoCredits with NoOtherCredits. The form can
 -- allow one eligible spouse to claim alone. This narrower policy requires

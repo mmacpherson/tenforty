@@ -58,9 +58,19 @@ def test_mixed_contract():
     assert WAGE_TAX in coverage["require_zero"]
     for h in coverage["households"]:
         assert (VARIANT in h) == (h["filing_status"] == "Single")
+        exceptions = {VARIANT} if h["filing_status"] == "Single" else set()
+        if h["filing_status"] == "Married/Joint":
+            exceptions = {
+                f"se_{owner}_{jobs}_w2"
+                for owner in ("primary", "spouse")
+                for jobs in ("primary", "spouse", "both")
+            }
+        assert {
+            k for k, v in h.items() if isinstance(v, dict) and "allow_nonzero" in v
+        } == exceptions
         for key, item in h.items():
-            if isinstance(item, dict) and key != VARIANT:
-                assert "allow_nonzero" not in item
+            if key in exceptions:
+                assert item["allow_nonzero"] == [WAGE_TAX]
     single = _single(loaded)
     mixed = single[VARIANT]
     se = single["self_employment"]

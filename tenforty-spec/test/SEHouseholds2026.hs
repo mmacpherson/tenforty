@@ -8,11 +8,19 @@ import TenForty
 import Test.Hspec
 import USScheduleSE_2026 (wageBase)
 import WageAdmission2026 (checkMixedResults, checkResults)
-import WagePolicy2026 (Household (OneOwner), box1Floor, mixedBox1Max, mixedBox5Max)
+import WagePolicy2026 (Household (OneOwner, TwoOwners), box1Floor, mixedBox1Max, mixedBox5Max)
+import WageReturn2026 (Credit (NoCredit), assembleWages)
 import YearCatalog
 
 spec :: Spec
-spec = describe "2026 Single with Schedule C profit" $ do
+spec = describe "2026 Schedule C profit" $ do
+  it "combines Medicare wages and earned income but uses the one business owner’s Social Security wages" $ do
+    (graph, base) <- either fail pure (assembleWages TwoOwners NoCredit [175000, 60000, 185000, 70000])
+    let run ownerBox = evalGraphWithInputs graph MarriedJoint (Map.fromList [("us_schedule_1_L3", 10000), ("us_schedule_se_L8a", ownerBox)] <> base)
+    forM_ ["us_form_8959_L4", "wages_L1a"] $ \target -> do
+      run 184500 target `shouldSatisfy` (> 0)
+      run 184500 target `shouldBe` run 70000 target
+    run 184500 "us_schedule_se_L12" `shouldSatisfy` (< run 70000 "us_schedule_se_L12")
   it "checks SE alone through total tax" $ checkCases False "se-households-2026" 25
   it "checks one W-2 with SE including both Medicare carries" $ checkCases True "se-w2-households-2026" 31
 
@@ -48,7 +56,7 @@ checkCases mixed directory count = do
             | box "box1" < fromIntegral (box1Floor OneOwner) || box "box1" > fromIntegral mixedBox1Max = Left "box1"
             | box "box5" < box "box1" || box "box5" > fromIntegral mixedBox5Max = Left "box5"
             | box "box3" /= min (box "box5") (fromIntegral wageBase) = Left "box3"
-            | otherwise = checkMixedResults (graph, values)
+            | otherwise = checkMixedResults OneOwner (graph, values)
       if admitted
         then do
           result `shouldBe` Right ()
