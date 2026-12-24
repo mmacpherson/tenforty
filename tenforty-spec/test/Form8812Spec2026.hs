@@ -82,6 +82,24 @@ spec = describe "2026 Schedule 8812 Part I" $ do
     forM_ [0, 1.5, 3] $ \x -> change "us_form_2441_Persons" x `shouldReturn` "Require eligible children only"
     forM_ [0, 0.001] $ \x -> change "us_form_2441_L2d" x `shouldReturn` "Require positive care expenses in cents"
     refuse confirmed amounts `shouldReturn` "Nonzero us_form_8812_Mismatch"
+  it "only combines care and saver amounts for joint, explicitly eligible owners" $ do
+    let family = Map.fromList [("us_form_8812_L4", 1), ("us_form_8812_L6", 0), ("us_form_8812_L13", 1.2345), ("us_form_2441_Persons", 1), ("us_form_2441_L2d", 2500), ("us_form_2441_Box10A", 0), ("us_form_2441_Box10B", 0)]
+        amounts = family <> Map.fromList [(k, 0) | k <- saverKeys TwoOwners]
+        primary = yes combinedSaverFacts
+        spouse = yes (saverSpouseFacts TwoOwners)
+        variant = CareSaver (yes combinedCareFacts)
+        joint credit = case admitVariant MarriedJoint 40000 (Just 40000) credit of
+          Left msg -> pure msg
+          Right _ -> expectationFailure "Unexpected care and saver admission" >> pure ""
+    forM_ [Single, HeadOfHousehold] $ \status -> case admitVariant status 75000 Nothing (variant primary spouse amounts) of
+      Left msg -> msg `shouldBe` "Require joint filing for combined credits"
+      Right _ -> expectationFailure "Unexpected nonjoint admission"
+    forM_ combinedSaverFacts $ \k -> joint (variant (Map.delete k primary) spouse amounts) `shouldReturn` ("Require confirmation: " ++ show k)
+    forM_ (saverSpouseFacts TwoOwners) $ \k -> joint (variant primary (Map.insert k False spouse) amounts) `shouldReturn` ("Require confirmation: " ++ show k)
+    forM_ (saverKeys TwoOwners) $ \k -> do
+      joint (variant primary spouse (Map.delete k amounts)) `shouldReturn` "Missing or unexpected variant amount"
+      joint (variant primary spouse (Map.insert k 0.001 amounts)) `shouldReturn` "Expected finite nonnegative amounts in whole cents"
+    joint (variant primary spouse amounts) `shouldReturn` "Nonzero us_form_8812_Mismatch"
   it "checks care rates independently and enforces the wage floor before credits" $ do
     low <- fixtureRows "care-households-2026" "below-floor.csv"
     households <- fixtureRows "care-households-2026" "cases.csv"

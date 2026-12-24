@@ -132,6 +132,7 @@ describeHousehold :: Household -> Value
 describeHousehold h =
   object $
     (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
+      ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
            "confirm_true" .= (if h == Head then dependentFlags else map show confirmations),
@@ -141,9 +142,9 @@ describeHousehold h =
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
            "inactive_dependents_zero" .= dependentKeys,
-           "dependents" .= describeDependents h False,
+           "dependents" .= describeDependents h DependentsOnly,
            "inactive_care_zero" .= careKeys TwoOwners,
-           "care" .= describeDependents h True,
+           "care" .= describeDependents h WithCare,
            "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
            "whole_cents" .= (h /= OneOwner),
            "box1" .= box1Bounds h (h == Head),
@@ -198,10 +199,12 @@ box1Bounds h withDependents =
 dependentFlags :: [String]
 dependentFlags = map show dependentConfirmations ++ map show dependentFacts
 
-describeDependents :: Household -> Bool -> Value
-describeDependents h withCare =
+data DependentPath = DependentsOnly | WithCare | WithCareSaver deriving (Eq)
+
+describeDependents :: Household -> DependentPath -> Value
+describeDependents h path =
   object $
-    [ "confirm_true" .= (if withCare then map show dependentConfirmations ++ map show careFacts else dependentFlags),
+    [ "confirm_true" .= flags,
       "exclude_true" .= map show dependentExclusions,
       "box1" .= box1Bounds h True,
       "whole_cents" .= True,
@@ -209,20 +212,37 @@ describeDependents h withCare =
       "count_total" .= object ["keys" .= dependentCountKeys, "min" .= (1 :: Int), "max" .= maxDependents],
       "inactive_dependents_zero" .= ([] :: [T.Text]),
       "amounts_nonnegative" .= True,
-      "amounts_whole_cents" .= False,
-      "source" .= ("https://www.irs.gov/pub/irs-pdf/f1040s8.pdf Part I" :: T.Text)
+      "amounts_whole_cents" .= withSaver,
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/f1040s8.pdf Part I" :: T.Text),
+      "provisional" .= ("Supply line 13 equal to Form 1040 line 18" <> offset <> ". Worksheet A pending final instructions. No ACTC." :: T.Text)
     ]
-      ++ if withCare
-        then
-          [ "inactive_care_zero" .= (careKeys TwoOwners \\ careKeys h),
-            "care_source" .= ("https://www.irs.gov/pub/irs-pdf/i2441.pdf Part II and Credit Limit Worksheet" :: T.Text),
-            "provisional" .= ("Supply line 13 equal to Form 1040 line 18 less Schedule 3 line 2, floored at zero. No other credits. Worksheet A pending final instructions. No ACTC." :: T.Text)
-          ]
-        else ["provisional" .= ("Supply line 13 equal to Form 1040 line 18 with no other credits. Worksheet A pending final instructions. No ACTC." :: T.Text)]
+      ++ ( if withCare
+             then
+               [ "inactive_care_zero" .= (careKeys TwoOwners \\ careKeys h),
+                 "care_source" .= ("https://www.irs.gov/pub/irs-pdf/i2441.pdf Part II and Credit Limit Worksheet" :: T.Text)
+               ]
+             else []
+         )
+      ++ ( if withSaver
+             then
+               [ "inactive_saver_zero" .= ([] :: [T.Text]),
+                 "spouse_confirm_true" .= (map show (spouseFacts h) ++ map show (saverSpouseFacts h)),
+                 "saver_source" .= ("https://www.irs.gov/pub/irs-pdf/f8880.pdf pp. 1–2" :: T.Text)
+               ]
+             else []
+         )
   where
-    amounts = [(key, "return", field) | (key, field) <- dependentAmounts] ++ [x | withCare, x <- careAmounts h]
+    withCare = path /= DependentsOnly
+    withSaver = path == WithCareSaver
+    (flags, offset) = case path of
+      DependentsOnly -> (dependentFlags, " with no other credits")
+      WithCare -> (map show dependentConfirmations ++ map show careFacts, " less Schedule 3 line 2, floored at zero. No other credits")
+      WithCareSaver -> (map show dependentConfirmations ++ map show combinedCareFacts ++ map show combinedSaverFacts, " less Schedule 3 lines 2 and 4, floored at zero. No other credits")
+    amounts = [(key, "return", field) | (key, field) <- dependentAmounts] ++ [x | withCare, x <- careAmounts h] ++ [x | withSaver, x <- saverAmounts h]
     constraints key
       | not withCare = []
+      | withSaver && key == "us_form_8812_L13" = ["whole_cents" .= False]
+      | withSaver && key `elem` saverKeys h = ["whole_cents" .= True]
       | key == "us_form_2441_Persons" = ["positive_integer_up_to" .= ("us_form_8812_L4" :: T.Text)]
       | key == "us_form_2441_L2d" = ["positive_whole_cents" .= True]
       | key == "us_form_8812_L13" = []

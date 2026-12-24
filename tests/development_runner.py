@@ -431,6 +431,7 @@ def _resolve_household_policy(
             or not isinstance(descriptor, Mapping)
             or not isinstance(descriptor.get("owner"), str)
             or not isinstance(descriptor.get("field"), str)
+            or not isinstance(descriptor.get("whole_cents", True), bool)
         ):
             raise DevelopmentRefusalError(
                 f"Invalid descriptor in {variant}.required_amounts for {logical_name!r}",
@@ -1042,7 +1043,9 @@ def _admit_and_prepare_wage_households(
                     provided_fields[field_name],
                     field=f"variant_amounts.{owner}.{field_name}",
                     require_nonnegative=policy.amounts_nonnegative,
-                    require_whole_cents=policy.amounts_whole_cents,
+                    require_whole_cents=policy.required_amounts[logical_name].get(
+                        "whole_cents", policy.amounts_whole_cents
+                    ),
                 )
                 if logical_name in logical_assignments:
                     raise DevelopmentRefusalError(
