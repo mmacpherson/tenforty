@@ -24,6 +24,7 @@ from hypothesis import strategies as st
 from tests.development_runner import (
     DEVELOPMENT_DIR,
     DevelopmentReturnRequest,
+    admit_and_prepare,
     evaluate_development_return,
     load_development_year,
 )
@@ -661,3 +662,292 @@ def test_discover_targets_excludes_households_with_required_variant():
         assert (2026, "Head_of_House") not in bucket
     assert all_s == [(2026, "Single"), (2026, "Married/Joint")]
     assert hsa_s == [(2026, "Single"), (2026, "Married/Joint")]
+
+
+@dataclass(frozen=True)
+class DependentsHouseholdTarget:
+    """Year-independent handle to one household declaring the ``dependents`` variant."""
+
+    year: int
+    filing_status: str
+    box1_min_cents: int
+    box1_max_cents: int
+    box5_min_cents: int
+    box5_max_cents: int
+    has_spouse: bool
+    count_min: int
+    count_max: int
+    eval_dependents: Callable[
+        [Mapping[str, Mapping[int, Decimal]], int, int],
+        tuple[float, float],
+    ]
+
+
+@lru_cache(maxsize=8)
+def _line18_node_name(year: int) -> str:
+    """Find Form 1040 line 18 by name prefix from the development graph; fail if not unique."""
+    raw = json.loads((DEVELOPMENT_DIR / f"us_tax_graph_{year}.json").read_bytes())
+    matches = sorted(
+        {
+            node["name"]
+            for node in raw["nodes"].values()
+            if isinstance(node.get("name"), str)
+            and (
+                node["name"] == "us_1040_L18" or node["name"].startswith("us_1040_L18_")
+            )
+        }
+    )
+    if len(matches) != 1:
+        raise AssertionError(
+            f"Expected exactly 1 Form 1040 line 18 node in {year} graph, found {matches}"
+        )
+    return matches[0]
+
+
+def _runtime_filing_status(filing_status: str) -> Any:
+    from tenforty.graphlib import FilingStatus
+
+    mapping = {
+        "Single": FilingStatus.single,
+        "Married/Joint": FilingStatus.married_joint,
+        "Married/Separate": FilingStatus.married_separate,
+        "Head_of_House": FilingStatus.head_of_household,
+        "Qualifying_Widow": FilingStatus.qualifying_widow,
+    }
+    return mapping[filing_status]()
+
+
+def _discover_dependents_targets() -> tuple[
+    list[tuple[int, str]], list[tuple[int, str]]
+]:
+    """Enumerate all households declaring ``dependents`` (including required_variant statuses)."""
+    all_specs: list[tuple[int, str]] = []
+    joint_specs: list[tuple[int, str]] = []
+    for year in DEVELOPMENT_YEARS:
+        manifest = json.loads(
+            (DEVELOPMENT_DIR / f"us_tax_graph_{year}.manifest.json").read_bytes()
+        )
+        box_descriptors = manifest["coverage"]["box_descriptors"]
+        for household in manifest["coverage"]["households"]:
+            if not isinstance(household.get("dependents"), dict):
+                continue
+            spec = (year, household["filing_status"])
+            owners = {box_descriptors[b]["owner"] for b in household["required_boxes"]}
+            all_specs.append(spec)
+            if "spouse" in owners:
+                joint_specs.append(spec)
+    return all_specs, joint_specs
+
+
+DEPENDENTS_TARGET_SPECS, JOINT_DEPENDENTS_TARGET_SPECS = _discover_dependents_targets()
+
+
+def _make_dependents_target(year: int, filing_status: str) -> DependentsHouseholdTarget:
+    from tenforty.graphlib import Runtime
+
+    loaded = _loaded_development_year(year)
+    (policy,) = [
+        h for h in loaded.coverage["households"] if h["filing_status"] == filing_status
+    ]
+    dep_spec: dict[str, Any] = policy["dependents"]
+    route = policy["required_route"]
+    confirm = {name: True for name in dep_spec["confirm_true"]}
+    exclude = {
+        name: True for name in dep_spec.get("exclude_true", policy["exclude_true"])
+    }
+    spouse_confirm = {
+        name: True
+        for name in dep_spec.get("spouse_confirm_true", policy["spouse_confirm_true"])
+    }
+    box_descriptors = loaded.coverage["box_descriptors"]
+    required_owners = {box_descriptors[b]["owner"] for b in policy["required_boxes"]}
+    has_spouse = "spouse" in required_owners
+    box1_bounds = dep_spec.get("box1", policy["box1"])
+    box5_bounds = policy["box5"]
+    count_rule = dep_spec["count_total"]
+    line18_node = _line18_node_name(year)
+    runtime_status = _runtime_filing_status(filing_status)
+
+    def _build_req(
+        w2_boxes: Mapping[str, Mapping[int, Decimal]],
+        qc: int,
+        od: int,
+        supplied_limit: Decimal,
+    ) -> DevelopmentReturnRequest:
+        return DevelopmentReturnRequest(
+            filing_status=filing_status,
+            route=route,
+            confirmations=confirm,
+            exclusions=exclude,
+            spouse_confirmations=spouse_confirm,
+            w2_boxes=w2_boxes,
+            variant="dependents",
+            variant_amounts={
+                "return": {
+                    "qualifying_children": Decimal(qc),
+                    "other_dependents": Decimal(od),
+                    "supplied_limit": supplied_limit,
+                }
+            },
+        )
+
+    def eval_dependents(
+        w2_boxes: Mapping[str, Mapping[int, Decimal]],
+        qc: int,
+        od: int,
+    ) -> tuple[float, float]:
+        # Probe with limit=0 to read Form 1040 line 18 directly from the graph
+        # (line 18 is upstream of Form 8812 line 13 and Schedule 3 line 8).
+        # Pass Decimal(repr(line_18)) into evaluate_development_return; the
+        # graph canonicalises line 18 to four decimals before checking the
+        # us_form_8812_Mismatch guard.
+        probe_prepared = admit_and_prepare(
+            loaded, _build_req(w2_boxes, qc, od, Decimal(0))
+        )
+        runtime = Runtime(loaded.graph, runtime_status)
+        for node_name, value in probe_prepared.node_inputs.items():
+            runtime.set(node_name, value)
+        line_18 = float(runtime.eval(line18_node))
+        # The graph canonicalises Form 1040 line 18 to four decimal places
+        # (round(available * 10000) / 10000) before comparing supplied_limit
+        # in us_form_8812_Mismatch; match that canonical decimal via repr.
+        canonical_limit = Decimal(repr(round(line_18, 4)))
+        real_req = _build_req(w2_boxes, qc, od, canonical_limit)
+        total_tax = evaluate_development_return(loaded, real_req)
+        return line_18, total_tax
+
+    return DependentsHouseholdTarget(
+        year=year,
+        filing_status=filing_status,
+        box1_min_cents=_dollars_to_cents(box1_bounds["total_min_inclusive"]),
+        box1_max_cents=_dollars_to_cents(box1_bounds["total_max_inclusive"]),
+        box5_min_cents=_dollars_to_cents(box5_bounds["total_min_inclusive"]),
+        box5_max_cents=_dollars_to_cents(box5_bounds["total_max_inclusive"]),
+        has_spouse=has_spouse,
+        count_min=int(count_rule["min"]),
+        count_max=int(count_rule["max"]),
+        eval_dependents=eval_dependents,
+    )
+
+
+def _draw_dependents_w2_boxes(
+    target: DependentsHouseholdTarget,
+    data: st.DataObject,
+) -> dict[str, dict[int, Decimal]]:
+    box1_cents = data.draw(
+        st.integers(min_value=target.box1_min_cents, max_value=target.box1_max_cents)
+    )
+    box5_cents = data.draw(
+        st.integers(min_value=target.box5_min_cents, max_value=target.box5_max_cents)
+    )
+    if not target.has_spouse:
+        return {
+            "primary": {
+                1: _cents_to_decimal(box1_cents),
+                5: _cents_to_decimal(box5_cents),
+            }
+        }
+    b1_p, b1_s = _split_positive_cents(box1_cents, data)
+    b5_p, b5_s = _split_nonnegative_cents(box5_cents, data)
+    return {
+        "primary": {1: b1_p, 5: b5_p},
+        "spouse": {1: b1_s, 5: b5_s},
+    }
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    DEPENDENTS_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in DEPENDENTS_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_dependents_credit_never_increases_tax_and_tax_never_negative(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """Schedule 8812 dependent credits never increase total tax above line 18 and stay >= 0."""
+    target = _make_dependents_target(year, filing_status)
+    boxes = _draw_dependents_w2_boxes(target, data)
+    total_deps = data.draw(
+        st.integers(min_value=target.count_min, max_value=target.count_max)
+    )
+    qc = data.draw(st.integers(min_value=0, max_value=total_deps))
+    od = total_deps - qc
+
+    line_18, tax = target.eval_dependents(boxes, qc, od)
+
+    assert line_18 >= 0.0
+    assert tax >= 0.0
+    assert tax <= line_18
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    DEPENDENTS_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in DEPENDENTS_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_dependents_tax_nonincreasing_across_dependent_moves(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """Holding wages fixed, adding or upgrading a dependent within manifest bounds never raises tax.
+
+    Checks all three moves separately:
+    1. Add a qualifying child: (qc, od) -> (qc + 1, od)
+    2. Add an other dependent: (qc, od) -> (qc, od + 1)
+    3. Convert an other dependent to a qualifying child: (qc, od) -> (qc + 1, od - 1)
+    """
+    target = _make_dependents_target(year, filing_status)
+    boxes = _draw_dependents_w2_boxes(target, data)
+
+    # Moves 1 & 2: add a qualifying child or add an other dependent.
+    base_total = data.draw(
+        st.integers(min_value=target.count_min, max_value=target.count_max - 1)
+    )
+    qc_base = data.draw(st.integers(min_value=0, max_value=base_total))
+    od_base = base_total - qc_base
+
+    _, tax_base = target.eval_dependents(boxes, qc_base, od_base)
+    _, tax_add_qc = target.eval_dependents(boxes, qc_base + 1, od_base)
+    _, tax_add_od = target.eval_dependents(boxes, qc_base, od_base + 1)
+    assert tax_add_qc <= tax_base
+    assert tax_add_od <= tax_base
+
+    # Move 3: convert an other dependent to a qualifying child.
+    conv_total = data.draw(
+        st.integers(min_value=target.count_min, max_value=target.count_max)
+    )
+    od_conv = data.draw(st.integers(min_value=1, max_value=conv_total))
+    qc_conv = conv_total - od_conv
+
+    _, tax_before_conv = target.eval_dependents(boxes, qc_conv, od_conv)
+    _, tax_after_conv = target.eval_dependents(boxes, qc_conv + 1, od_conv - 1)
+    assert tax_after_conv <= tax_before_conv
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    JOINT_DEPENDENTS_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in JOINT_DEPENDENTS_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_dependents_joint_symmetric_under_spouse_swap(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """Swapping primary and spouse W-2 boxes on Married/Joint dependents leaves total tax unchanged."""
+    target = _make_dependents_target(year, filing_status)
+    boxes = _draw_dependents_w2_boxes(target, data)
+    total_deps = data.draw(
+        st.integers(min_value=target.count_min, max_value=target.count_max)
+    )
+    qc = data.draw(st.integers(min_value=0, max_value=total_deps))
+    od = total_deps - qc
+
+    swapped = {"primary": boxes["spouse"], "spouse": boxes["primary"]}
+    line18_orig, tax_orig = target.eval_dependents(boxes, qc, od)
+    line18_swap, tax_swap = target.eval_dependents(swapped, qc, od)
+
+    assert line18_swap == line18_orig
+    assert tax_swap == tax_orig
