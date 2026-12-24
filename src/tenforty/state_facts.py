@@ -1384,7 +1384,7 @@ _OTS_DEPENDENT_CREDITS_2021_TEXT = (
     "OTS for 2021 takes the credits as a supplied line that tenforty does not "
     "fill, so the credit for other dependents (Schedule 8812 line 14h, Form "
     "1040 line 19) is not applied: federal_total_tax can be overstated by up "
-    "to $500 per dependent who is not a qualifying child under 18, limited to "
+    "to $500 per eligible other dependent, limited to "
     "the tax, and federal_child_tax_credit is 0. The 2021 child tax credit is "
     "refundable for a filer whose main home was in the United States for more "
     "than half of 2021, or a bona fide resident of Puerto Rico (Schedule 8812 "
@@ -1430,11 +1430,11 @@ _OTS_ITEMIZED_ELECTION_YEARS: tuple[int, ...] = (2018, 2019)
 _OTS_ITEMIZED_ELECTION_TEXT = (
     "OTS for 2018 and 2019 has no Schedule A line 18 election to itemize and "
     "always takes the larger of the standard deduction and Schedule A, so "
-    "standard_or_itemized='Itemized' was not applied: this return took the "
-    "standard deduction, which was larger. A filer who must itemize, such as a "
-    "married-filing-separately filer whose spouse itemizes (IRC 63(c)(6)(A)), "
-    "owes more than federal_total_tax shows. backend='graph' covers 2024-2025 "
-    "only."
+    "standard_or_itemized='Itemized' was not applied: OTS did not report "
+    "taking Schedule A on this return. If you must itemize, as a "
+    "married-filing-separately filer whose spouse itemizes must (IRC "
+    "63(c)(6)(A)), federal_total_tax can be understated. backend='graph' "
+    "covers 2024-2025 only."
 )
 
 
@@ -1476,13 +1476,18 @@ NIIT_THRESHOLDS: dict[str, int] = {
 NIIT_INVESTMENT_INPUTS: tuple[str, ...] = (
     "taxable_interest",
     "ordinary_dividends",
-    "qualified_dividends",
     "short_term_capital_gains",
     "long_term_capital_gains",
     "rental_income",
     "schedule_1_income",
 )
-"""Inputs that can carry net investment income (Form 8960 lines 1-7)."""
+"""Inputs that can carry net investment income (Form 8960 lines 1-7).
+
+Dividends count once, as the larger of ``ordinary_dividends`` and
+``qualified_dividends``: qualified dividends are part of ordinary dividends.
+``schedule_1_income`` can hold substitute interest and dividend payments
+(Form 8960 instructions, line 7).
+"""
 NIIT_INCOME_INPUTS: tuple[str, ...] = (
     "w2_income",
     *NIIT_INVESTMENT_INPUTS,
@@ -1518,6 +1523,15 @@ def _positive_amount(inputs: Mapping[str, object], name: str) -> float:
     return max(0.0, float(amount))
 
 
+def _positive_income(inputs: Mapping[str, object], name: str) -> float:
+    if name == "ordinary_dividends":
+        return max(
+            _positive_amount(inputs, "ordinary_dividends"),
+            _positive_amount(inputs, "qualified_dividends"),
+        )
+    return _positive_amount(inputs, name)
+
+
 def ots_niit_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -1532,8 +1546,8 @@ def ots_niit_assumption(
         row.engine == "ots"
         and row.year in _OTS_NO_NIIT_OR_MEDICARE_YEARS
         and threshold is not None
-        and any(_positive_amount(inputs, name) for name in NIIT_INVESTMENT_INPUTS)
-        and sum(_positive_amount(inputs, name) for name in NIIT_INCOME_INPUTS)
+        and any(_positive_income(inputs, name) for name in NIIT_INVESTMENT_INPUTS)
+        and sum(_positive_income(inputs, name) for name in NIIT_INCOME_INPUTS)
         > threshold
     ):
         return None
@@ -1548,9 +1562,11 @@ def ots_niit_assumption(
             "federal_total_tax leaves it out. The tax is 3.8% of the smaller of "
             "net investment income and modified AGI over "
             f"${threshold:,} for {_FILING_STATUS_NAMES[row.status]} (Form 8960 "
-            "instructions). This return has investment income, and its income "
-            "inputs add up to more than that, so the tax may apply; it can be "
-            "zero once losses, adjustments and deductions are counted. "
+            "instructions). This return has a positive input that can be "
+            "investment income, and the positive amounts of its income inputs "
+            "add up to more than that, so the tax may apply; it is zero if "
+            "none of that input is investment income, and can be zero once "
+            "losses, adjustments and deductions are counted. "
             "backend='graph' covers 2024-2025 only."
         ),
     )

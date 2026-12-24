@@ -30,6 +30,7 @@ import json
 
 import pytest
 
+from tenforty import FederalItemized
 from tenforty.state_facts import (
     OTS_ADDITIONAL_MEDICARE_ID,
     OTS_DEPENDENT_CREDITS_ID,
@@ -117,7 +118,7 @@ def test_2021_record_names_the_other_dependent_credit_and_refundability(
     record = _record(result, OTS_DEPENDENT_CREDITS_ID)
     assert record.value == "not_applied"
     assert "line 14h, Form 1040 line 19" in record.text
-    assert "$500 per dependent who is not a qualifying child under 18" in record.text
+    assert "$500 per eligible other dependent" in record.text
     assert "line 14i, Form 1040 line 28" in record.text
     assert "Part I-C" in record.text
     assert "Letter 6419" in record.text
@@ -224,7 +225,7 @@ def test_niit_recorded_above_the_threshold(year, status):
     assert record.value == "not_computed"
     assert f"${threshold:,}" in record.text
     assert "3.8%" in record.text
-    assert "it can be zero" in record.text
+    assert "can be zero" in record.text
 
     at = ots_reference.evaluate_return(
         year=year,
@@ -241,6 +242,7 @@ def test_niit_recorded_above_the_threshold(year, status):
     "investment",
     [
         {"ordinary_dividends": 1, "qualified_dividends": 1},
+        {"qualified_dividends": 1},
         {"short_term_capital_gains": 1},
         {"long_term_capital_gains": 1},
         {"rental_income": 1},
@@ -266,6 +268,46 @@ def test_losses_do_not_lower_the_niit_bound():
         long_term_capital_gains=-3_000,
     )
     assert OTS_NIIT_ID in _ids(result)
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", range(2018, 2024))
+def test_qualified_dividends_count_once_toward_the_niit_bound(year):
+    """Qualified dividends are part of ordinary dividends, not added to them."""
+    at = ots_reference.evaluate_return(
+        year=year,
+        backend="ots",
+        w2_income=191_000,
+        ordinary_dividends=9_000,
+        qualified_dividends=9_000,
+    )
+    assert OTS_NIIT_ID not in _ids(at)
+    over = ots_reference.evaluate_return(
+        year=year,
+        backend="ots",
+        w2_income=191_001,
+        ordinary_dividends=9_000,
+        qualified_dividends=9_000,
+    )
+    assert OTS_NIIT_ID in _ids(over)
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(("year", "itemized"), [(2018, 12_000), (2019, 12_200)])
+def test_itemized_election_text_claims_no_larger_deduction_or_tax_owed(year, itemized):
+    """A tie with the standard deduction still records, so the text asserts neither."""
+    result = ots_reference.evaluate_return(
+        year=year,
+        backend="ots",
+        w2_income=60_000,
+        standard_or_itemized="Itemized",
+        federal_itemized=FederalItemized(regular_tax=itemized, amt=itemized),
+    )
+    text = _record(result, OTS_ITEMIZED_ELECTION_ID).text
+    assert "OTS did not report taking Schedule A" in text
+    assert "can be understated" in text
+    assert "which was larger" not in text
+    assert "owes more" not in text
 
 
 @pytest.mark.requires_ots
