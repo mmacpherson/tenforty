@@ -118,7 +118,7 @@ logger = get_logger(__name__)
 
 
 def __getattr__(name: str) -> Any:
-    """Import the OTS extension only when ``core.otslib`` is read."""
+    """Check for the OTS extensions only when ``core.otslib`` is read."""
     if name == "otslib":
         return load_otslib()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

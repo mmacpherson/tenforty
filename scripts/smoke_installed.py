@@ -5,7 +5,7 @@ Run against a wheel or sdist install, never the source tree:
     python scripts/smoke_installed.py
     python scripts/smoke_installed.py --expect-backends graph   # graph-only build
 
-A graph-only build must also ship no ``otslib`` at all and refuse every OTS
+A graph-only build must also ship no OTS module (``otslib*``) at all and refuse every OTS
 route with ``BackendUnavailableError``, whatever ``on_error`` says.
 
 Every year a backend advertises is evaluated on a federal-only and a state
@@ -186,7 +186,7 @@ def _refusals() -> dict[str, Callable[[str], object]]:
 
 
 def _check_ots_refused(allow_source_tree: bool) -> list[str]:
-    """Check that this install ships no otslib and refuses every OTS route, typed.
+    """Check that this install ships no OTS module and refuses every OTS route, typed.
 
     A source tree always has the otslib sources, so only an installed artifact
     is held to shipping none.
@@ -200,10 +200,13 @@ def _check_ots_refused(allow_source_tree: bool) -> list[str]:
             path.name for path in Path(tenforty.__file__).parent.glob("otslib*")
         )
         _require(not shipped, f"a graph-only install ships OTS files: {shipped}")
-        _require(
-            importlib.util.find_spec("tenforty.otslib") is None,
-            "a graph-only install still finds tenforty.otslib",
-        )
+        from tenforty._ots_modules import OTS_MODULE_YEARS
+
+        for module in OTS_MODULE_YEARS:
+            _require(
+                importlib.util.find_spec(module) is None,
+                f"a graph-only install still finds {module}",
+            )
     refused = []
     for name, route in _refusals().items():
         for on_error in ("raise", "warn", "ignore"):

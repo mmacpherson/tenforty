@@ -22,8 +22,8 @@ the expense of shifting complexity elsewhere.
 We got the idea of amalgamating the sources from Richard Hipp and the SQLite
 team's writeup [here](https://sqlite.org/amalgamation.html), and thought that
 might be a nice way to approach this. The arguable advantage is the simplicity;
-this converts the dozens of executables over several tax years into a single
-library, one which is conveniently wrapped with Cython. (Our experience with
+this converts the dozens of executables over several tax years into a couple of
+libraries, which are conveniently wrapped with Cython. (Our experience with
 C/C++ is limited, and if any wizards out there would like to share their more
 elegant solutions we'd love to learn!)
 
@@ -43,8 +43,24 @@ namespace OpenTaxSolver2018 {
   namespace taxsolve_MA_1_2018 { // I.e. Massachusetts solver ...
 ```
 
-Due to the amalgamation into a single file, we `#undef` each of the `#defines`
+Because many programs share one file, we `#undef` each of the `#defines`
 before exiting the namespace, to avoid collisions.
+
+### Two outputs, split by tax year
+
+The years are split at `SPLIT_YEAR` in `amalgamate.py` (`OTS_OUTPUTS`) into two
+complete, independent outputs, each built as its own extension module:
+
+| Output directory   | Years     | Amalgamation                     | Module                      |
+|--------------------|-----------|----------------------------------|-----------------------------|
+| `otslib/`          | 2018-2023 | `ots_amalgamation.cpp`           | `tenforty.otslib`           |
+| `otslib_from2024/` | 2024 on   | `ots_amalgamation_from2024.cpp`  | `tenforty.otslib_from2024`  |
+
+Each year's namespace is moved whole: it is byte-for-byte what one amalgamation
+of every year would hold. Each output's `ots.pyx` dispatches only its own years
+and resets only its own years' file-scope state. The generated
+`_ots_modules.py` maps each module to its years, and
+`tenforty._ots_extension` sends each call to the module that holds its year.
 
 Beyond that restructuring, every change to OTS source is a registered
 portability or memory-safety patch: see `ots_patches.py` and
@@ -67,9 +83,12 @@ When run, the above code creates a directory called `generated/`, with the follo
 | File                    | Notes                                                             |
 |-------------------------|-------------------------------------------------------------------|
 | `_ots_form_models.py`   | Programmatically-generated representations of required fields for all OTS forms. |
-| `otslib/ots_amalgamation.cpp`   | Amalgamated C++ source file combining all OTS form C files. |
-| `otslib/ots_{year}_{form}.pxd`        | Cython interface files exposing each of the form calls from the amalgamation.|
-| `otslib/ots.pyx`        | Completion of `ots.template.pyx` with all the above interface files.|
+| `_ots_modules.py`       | Map from each OTS extension module to the tax years it holds. |
+| `{output}/{amalgamation}`   | Amalgamated C++ source file combining the output's OTS form C files. |
+| `{output}/ots_{year}_{form}.pxd`        | Cython interface files exposing each of the form calls from the output's amalgamation.|
+| `{output}/ots.pyx`        | Completion of `ots.template.pyx` with the output's interface files.|
+
+`{output}` is `otslib` or `otslib_from2024`, as in the table above.
 | `ots-releases/`         | OTS tarballs as released.                                         |
 
 
@@ -93,3 +112,6 @@ the right place in the `tenforty` package by running:
 ``` sh
 make clean && make generated && make install
 ```
+
+then run the pre-commit hooks, which normalise whitespace in the generated
+files.

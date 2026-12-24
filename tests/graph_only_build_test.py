@@ -1,7 +1,7 @@
 """A graph-only build ships no OTS file, whatever an earlier build left behind.
 
 The packaging commands run in-process against a ``build_lib`` seeded with what
-a full build leaves: the otslib sources and compiled extensions. CI's
+a full build leaves: every OTS package's sources and compiled extensions. CI's
 graph-only sdist job repeats the check end to end, through a real wheel.
 """
 
@@ -21,6 +21,10 @@ LEFT_BY_A_FULL_BUILD = (
     "tenforty/otslib/ots_amalgamation.cpp",
     "tenforty/otslib.cpython-315-x86_64-linux-gnu.so",
     "tenforty/otslib.cp315-win_amd64.pyd",
+    "tenforty/otslib_from2024/ots.pyx",
+    "tenforty/otslib_from2024/ots_amalgamation_from2024.cpp",
+    "tenforty/otslib_from2024.cpython-315-x86_64-linux-gnu.so",
+    "tenforty/otslib_from2024.cp315-win_amd64.pyd",
 )
 GRAPH_FILES = ("tenforty/__init__.py", "tenforty/graphlib/__init__.py")
 
@@ -80,5 +84,8 @@ def test_purge_reports_what_it_removed(tmp_path):
         "tenforty/otslib",
         "tenforty/otslib.cpython-315-x86_64-linux-gnu.so",
         "tenforty/otslib.cp315-win_amd64.pyd",
+        "tenforty/otslib_from2024",
+        "tenforty/otslib_from2024.cpython-315-x86_64-linux-gnu.so",
+        "tenforty/otslib_from2024.cp315-win_amd64.pyd",
     }
     assert _files(tmp_path) == set(GRAPH_FILES)

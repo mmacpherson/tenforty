@@ -32,10 +32,12 @@ __pycache__/
 # unrelated PR) and risked worse: cythonize REUSES an existing .cpp when its
 # version header matches the installed Cython and its mtime beats every
 # dependency, so a committed .cpp can silently shadow the .pyx it came from.
-# NOTE this is NOT ots_amalgamation.cpp, which stays tracked — the .pxd files do
-# `cdef extern from "ots_amalgamation.cpp"`, making it a genuine build INPUT that
-# would otherwise require the OTS release tarballs to reconstruct.
+# NOTE this is NOT the amalgamations (ots_amalgamation*.cpp), which stay tracked —
+# the .pxd files do `cdef extern from "ots_amalgamation.cpp"` (or its
+# otslib_from2024 sibling), making each a genuine build INPUT that would otherwise
+# require the OTS release tarballs to reconstruct.
 src/tenforty/otslib/ots.cpp
+src/tenforty/otslib_from2024/ots.cpp
 
 # Distribution / packaging
 .Python
