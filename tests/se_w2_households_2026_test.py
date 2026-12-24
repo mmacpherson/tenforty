@@ -14,7 +14,7 @@ from tests.development_runner import (
     evaluate_development_return,
     load_development_year,
 )
-from tests.fixtures.se_lines_2026 import LINES
+from tests.fixtures.se_lines_2026 import MIXED_LINES
 
 pytestmark = pytest.mark.requires_graph
 VARIANT = "self_employment_w2"
@@ -58,9 +58,19 @@ def test_mixed_contract():
     assert WAGE_TAX in coverage["require_zero"]
     for h in coverage["households"]:
         assert (VARIANT in h) == (h["filing_status"] == "Single")
+        exceptions = {VARIANT} if h["filing_status"] == "Single" else set()
+        if h["filing_status"] == "Married/Joint":
+            exceptions = {
+                f"se_{owner}_{jobs}_w2"
+                for owner in ("primary", "spouse")
+                for jobs in ("primary", "spouse", "both")
+            }
+        assert {
+            k for k, v in h.items() if isinstance(v, dict) and "allow_nonzero" in v
+        } == exceptions
         for key, item in h.items():
-            if isinstance(item, dict) and key != VARIANT:
-                assert "allow_nonzero" not in item
+            if key in exceptions:
+                assert item["allow_nonzero"] == [WAGE_TAX]
     single = _single(loaded)
     mixed = single[VARIANT]
     se = single["self_employment"]
@@ -183,21 +193,6 @@ with (Path(__file__).parent / "fixtures/se-w2-households-2026/cases.csv").open(
     encoding="utf-8"
 ) as stream:
     CASES = list(csv.DictReader(stream))
-
-# Imported lines resolve to their producer. Schedule SE skips 8b through
-# 10 at the wage base. No assertion treats an uncompleted line as zero.
-MIXED_LINES = {
-    **LINES,
-    "SE_L8a": "us_schedule_se_L8a_w2_ss_wages",
-    "F1040_L1a": "wages_L1a_wages",
-    "F8959_L1": "wages_Medicare",
-    "F8959_L6": "us_form_8959_L6_excess_wages",
-    "F8959_L7": "us_form_8959_L7_additional_medicare_wages",
-    "F8959_L15": "us_form_8959_L4_total_medicare_wages",
-    "S2_L4": LINES["SE_L12"],
-    "S2_L11": LINES["F8959_L18"],
-    "S2_L17b": WAGE_TAX,
-}
 
 
 def test_case_inventory():

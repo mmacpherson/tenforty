@@ -68,6 +68,7 @@ def test_development_2026_wage_contract():
         "us_form_2441_Benefits",
         "se_scope_LowSE_earnings",
         "se_scope_Ceiling",
+        "us_form_6251_OverBand",
         "se_scope_Minimum",
         "se_scope_Mismatch",
         "wages_OverNIIT",
@@ -81,7 +82,7 @@ def test_development_2026_wage_contract():
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
     assert coverage["box_descriptors"] == {
-        "us_schedule_se_L8a": {"owner": "primary", "box": 3},
+        "us_schedule_se_L8a": {"owner": "business_owner", "box": 3},
         "wages_First": {"owner": "primary", "box": 1},
         "wages_Second": {"owner": "spouse", "box": 1},
         "wages_FirstMed": {"owner": "primary", "box": 5},

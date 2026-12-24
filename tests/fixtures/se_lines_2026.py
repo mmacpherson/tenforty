@@ -1,4 +1,4 @@
-"""Shared resolved line names for the two 2026 Schedule SE fixture sets."""
+"""Shared resolved line names for the 2026 Schedule SE fixture sets."""
 
 LINES = {
     "SE_L4a": "us_schedule_se_L4a_adjusted_se_earnings",
@@ -39,4 +39,19 @@ LINES = {
     "F1040_L18": "us_1040_L18_tax_before_credits",
     "F1040_L22": "us_1040_L22_tax_after_credits",
     "F1040_L23": "us_schedule_2_L21_other_taxes",
+}
+
+# Imported lines resolve to their producer. Schedule SE skips 8b through
+# 10 at the wage base. No assertion treats an uncompleted line as zero.
+MIXED_LINES = {
+    **LINES,
+    "SE_L8a": "us_schedule_se_L8a_w2_ss_wages",
+    "F1040_L1a": "wages_L1a_wages",
+    "F8959_L1": "wages_Medicare",
+    "F8959_L6": "us_form_8959_L6_excess_wages",
+    "F8959_L7": "us_form_8959_L7_additional_medicare_wages",
+    "F8959_L15": "us_form_8959_L4_total_medicare_wages",
+    "S2_L4": LINES["SE_L12"],
+    "S2_L11": LINES["F8959_L18"],
+    "S2_L17b": LINES["F8959_L12"],
 }

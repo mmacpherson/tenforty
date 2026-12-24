@@ -1,4 +1,4 @@
--- | One W-2 per owner or Single with Schedule C profit and at most one W-2, ordinary route only. Line 24a estimates total tax,
+-- | At most one W-2 per spouse and at most one Schedule C owner, ordinary route only. Line 24a estimates total tax,
 -- not a refund or balance due. These are supplied facts, not eligibility tests.
 -- Form 1040 (2026), pp. 1–2, lines 1a, 1z, 9 and 12e
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
@@ -195,7 +195,8 @@ seScope = form "se_scope" 2026 $ do
       halfTax = importForm (lineRef "us_schedule_1" "L15")
       earnings = importForm (lineRef "us_schedule_se" "L6")
       standard = importForm (lineRef "us_1040" "L12e")
-      wages = importForm (lineRef "wages" "EarnedA")
+      wages = importForm (lineRef "wages" "L1z")
+      threshold = byStatusE (fmap (dollars . fromIntegral . seCeiling) (byStatus OneOwner TwoOwners OneOwner Head OneOwner))
       -- Mixed admission establishes the no-child EIC floor on box 1
       -- and AGI. SE must still reach the regular Schedule SE line 4c floor.
       floorSE = ifPos wages (dollars (fromIntegral earningsFloor)) (dollars (fromIntegral (box1Floor OneOwner)))
@@ -204,14 +205,15 @@ seScope = form "se_scope" 2026 $ do
   -- Rev. Proc. 2025-32 §§4.06, 4.26, 2.12. The SE earnings floor
   -- supplements the AGI guard. It is a scope restriction, not an EIC test.
   _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (active (floorSE `subtractNotBelowZero` earnings))
-  _ <- keyOutput "Ceiling" "threshold" "Above Single threshold" (active (before `subtractNotBelowZero` dollars (fromIntegral seCeiling)))
+  _ <- keyOutput "Ceiling" "threshold" "Above QBI threshold" (active (before `subtractNotBelowZero` threshold))
   -- Profit in cents times .9235, then three-place rates and division
   -- by two give at most ten decimals. Recover those integer units
   -- before taking 20% so the guard compares exact decimal inputs.
   let units x = roundE (x .*. rate 1e10)
-      basis = units profit .-. units halfTax
+      centUnits x = roundE (x .*. rate 100) .*. rate 1e8
+      basis = centUnits profit .-. units halfTax
       -- Wages enter the taxable-income cap only, never the business basis.
-      cap = basis .+. units wages .-. units standard
+      cap = basis .+. centUnits wages .-. units standard
       stipulated = dollars 1 .*. (smallerOf basis cap ./. dollars 5e10)
       difference = (supplied `subtractNotBelowZero` stipulated) .+. (stipulated `subtractNotBelowZero` supplied)
   _ <- keyOutput "Minimum" "minimum" "Minimum deduction could apply" (active (dollars (fromIntegral seMinimum) `subtractNotBelowZero` stipulated))
