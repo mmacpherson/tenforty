@@ -140,8 +140,8 @@ advance payments of it. The refundable part of the child tax credit.
   them: they share the tax left after other credits. A repayment of excess
   advance premium tax credit is part of line 24, so leaving it out
   understates total tax. The refundable credits and payments in Schedule 3
-  Part II (including the net premium tax credit) and the additional child
-  tax credit go to Form 1040 line 31 or later, outside total tax.
+  Part II (including the net premium tax credit) go to Form 1040 line 31,
+  and the additional child tax credit to line 28, both outside total tax.
 - **Workaround:** none exact.
 
 ### Other taxes on Schedule 2
