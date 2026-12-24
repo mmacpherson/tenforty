@@ -13,7 +13,7 @@ import CAFTB3514_2025
 import CAScheduleCA_2024
 import CAScheduleCA_2025
 import Control.Exception (evaluate)
-import Control.Monad (void)
+import Control.Monad (void, when)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -141,13 +141,32 @@ spec n = do
   describe "Year catalog" $ do
     it "rejects unknown, empty, broken, duplicate and misdated form sets" $ do
       isLeft (Years.selectYear "2099") `shouldBe` True
-      let validate = Years.validateYear . Years.YearSet 2026 Years.Development
+      let validate = Years.validateYear . Years.YearSet 2026 Years.Released
           filename = "us_test_2026.json"
           valid = (filename, form "us_test" 2026 $ void $ keyOutput "X" "test" "Test" (dollars 1))
           broken = (filename, form "us_test" 2026 $ outputs ["Missing"])
           missing = (filename, form "us_test" 2026 $ void $ keyOutput "X" "test" "Test" (importForm (lineRef "us_other" "X" :: LineRef Dollars)))
       validate [valid] `shouldSatisfy` isRight
       mapM_ (\entries -> validate entries `shouldSatisfy` isLeft) [[], [broken], [valid, valid], [missing], [("other.json", snd valid)], [(filename, form "us_test" 2025 (pure ()))]]
+    it "checks development lookup names, line roles and the link between them" $ do
+      let lookupForm connected extra = form "us_probe" 2026 $ do
+            income <- keyInput "In" "income" "Income"
+            when extra $ void $ keyInput "Other" "other" "Other"
+            void $ keyOutput "Out" "result" "Result" (if connected then income .+. dollars 1 else dollars 1)
+            outputs ["Out"]
+          check frm owner source result =
+            Years.validateYear (Years.YearSet 2026 (Years.Development (Years.OrdinaryTaxLookup owner source result)) [("us_probe_2026.json", frm)])
+          probe = check (lookupForm True False)
+      probe "us_probe" "In" "Out" `shouldSatisfy` isRight
+      mapM_
+        (`shouldSatisfy` isLeft)
+        [ probe "other" "In" "Out",
+          probe "us_probe" "Bad" "Out",
+          probe "us_probe" "In" "Bad",
+          probe "us_probe" "Out" "In",
+          check (lookupForm True True) "us_probe" "In" "Out",
+          check (lookupForm False False) "us_probe" "In" "Out"
+        ]
     it "validates each year and keeps allForms released-only" $ do
       sets <- either fail pure Years.releasedSets
       mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog

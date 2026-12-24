@@ -40,6 +40,33 @@ def test_release_inventory_and_development_pair():
     assert set(DEVELOPMENT.glob("*.json")) == expected
 
 
+def test_development_2026_covers_only_the_ordinary_lookup():
+    """Bind the declared lines to real input and output nodes, with no return claim."""
+    path = DEVELOPMENT / "us_tax_graph_2026.json"
+    manifest = json.loads(path.with_suffix(".manifest.json").read_bytes())
+    graph = json.loads(path.read_bytes())
+    coverage = manifest["coverage"]
+    assert coverage == {
+        "kind": "ordinary_tax_lookup",
+        "form": "us_1040_tax_table",
+        "filing_statuses": [
+            "Single",
+            "Married/Joint",
+            "Married/Sep",
+            "Head_of_House",
+            "Widow(er)",
+        ],
+        "required_input": {
+            "line": "L15",
+            "node": "us_1040_tax_table_L15_taxable_income",
+        },
+        "output": {"line": "L16", "node": "us_1040_tax_table_L16_tax"},
+    }
+    for role, nodes in (("required_input", "inputs"), ("output", "outputs")):
+        (node_id,) = graph[nodes]
+        assert graph["nodes"][str(node_id)]["name"] == coverage[role]["node"]
+
+
 @pytest.mark.parametrize(
     "fault",
     ["extra", "missing", "wrong year", "bad digest", "development", "stale target"],
