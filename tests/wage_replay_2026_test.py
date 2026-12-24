@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+GRAPH = Path(__file__).parents[1] / "tenforty-spec/development/us_tax_graph_2026.json"
 FIXTURES = Path(__file__).parent / "fixtures" / "wages-2026"
 
 # Single W-2 exclusions and cutoff evidence in wages-2026/admission.md.
@@ -87,6 +88,10 @@ def _accepted():
             assert "inputs" not in request
         else:
             assert "refusal" not in request
+            assert request["inputs"]["wages_First"] == wages
+            assert request["inputs"]["wages_FirstMed"] == medicare
+            assert request["inputs"]["wages_Second"] == 0
+            assert request["inputs"]["wages_SecondMed"] == 0
             accepted.append(
                 (key, request["inputs"], case, AMT_LINES if key in amt else LINES)
             )
@@ -98,7 +103,7 @@ def _set_inputs(runtime, names, inputs):
     assert len(inputs) == len(names)
     assigned = set()
     for label, amount in inputs.items():
-        (name,) = [n for n in names if n.startswith(label + "_")]
+        (name,) = [n for n in names if n == label or n.startswith(label + "_")]
         assert name not in assigned
         assigned.add(name)
         runtime.set(name, amount)
@@ -110,10 +115,10 @@ def test_wage_replay_2026():
     """Check 22 refusals and the wage and AMT fields on admitted requests."""
     from tenforty.graphlib import FilingStatus, Graph, Runtime
 
-    graph = Graph.from_json((FIXTURES / "graph.json").read_text(encoding="utf-8"))
+    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     names = graph.input_names()
-    assert len(names) == 9
+    assert len(names) == 15
     for key, inputs, case, lines in _accepted():
         runtime = Runtime(graph, FilingStatus.single())
         _set_inputs(runtime, names, inputs)
@@ -135,7 +140,7 @@ def test_synthetic_amt_flows_back_to_total_tax():
     ) as stream:
         (control,) = csv.DictReader(stream)
     assert control["id"] == "S01"
-    raw = json.loads((FIXTURES / "graph.json").read_bytes())
+    raw = json.loads(GRAPH.read_bytes())
     (regular,) = [n for n in raw["nodes"].values() if n.get("name") == LINES["L16"]]
     regular["op"] = {"type": "literal", "value": {"n": control["L16"], "d": "1"}}
     graph = Graph.from_json(json.dumps(raw))

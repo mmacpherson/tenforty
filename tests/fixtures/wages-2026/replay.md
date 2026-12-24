@@ -37,10 +37,11 @@ to Form 1040 line 23. Box 6 withholding affects payments after line 24a.
 
 After a deliberate change, run this from the repository root with the
 spec built. Review the resulting diff against the sources. The command
-writes only graph.json and requests.json. Expected tax values remain
-in the independently derived CSV.
+sequence regenerates the development graph, its manifest and requests.json.
+Expected tax values remain in the independently derived CSV.
 
 ```sh
+make spec-development
 cd tenforty-spec
 cabal exec -- ghc-9.12.4 -XGHC2021 -XOverloadedStrings -itest -iforms \
   -e WageReplay2026.writeReplay test/WageReplay2026.hs

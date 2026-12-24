@@ -74,10 +74,11 @@ instructions remain in draft.
 
 ## Replaying the private graph
 
-From a built spec checkout, regenerate the test graph and its input and
+From a built spec checkout, regenerate the development graph and its input and
 refusal records with the following command. It leaves cases.csv unchanged.
 
 ```sh
+make spec-development
 cd tenforty-spec
 cabal exec -- ghc-9.12.4 -XGHC2021 -XOverloadedStrings -itest -iforms \
   -e JointWagesSpec2026.writeJoint test/JointWagesSpec2026.hs

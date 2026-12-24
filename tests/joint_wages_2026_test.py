@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+GRAPH = Path(__file__).parents[1] / "tenforty-spec/development/us_tax_graph_2026.json"
 FIXTURES = Path(__file__).parent / "fixtures" / "joint-wages-2026"
 REFUSALS = {
     "J01": "Outside the joint zero-EIC range",
@@ -48,7 +49,7 @@ def test_joint_wages_2026():
     with (FIXTURES / "cases.csv").open(encoding="utf-8") as stream:
         cases = {row["id"]: row for row in csv.DictReader(stream)}
     data = json.loads((FIXTURES / "replay.json").read_text(encoding="utf-8"))
-    graph = Graph.from_json(json.dumps(data["graph"]))
+    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     requests = data["requests"]
     assert len(cases) == len(requests) == 27
