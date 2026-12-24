@@ -17,7 +17,11 @@ from functools import cache
 from pathlib import Path
 
 import pytest
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - Python 3.10 compatibility
+    import tomli as tomllib
 
 import build_commands
 from tenforty import _ots_extension, core
