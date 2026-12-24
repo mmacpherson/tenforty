@@ -1372,14 +1372,19 @@ print the same rows) are headed "If your federal adjusted gross income (see
 Note 1) is over: but not over", with rows such as "7,000 ... 20,000 ... 45" and
 "20,000 ... 25,000 ... 40" in table 1. As we read them, federal AGI of exactly
 $20,000 is "not over" $20,000, so it stays in the $45 row. The `<` tests move
-it to the row above. The table 2 and table 3 branches just below use the same
+it to the next row. The table 2 and table 3 branches just below use the same
 `<` against the same ceilings ($5,000, $6,000, $7,000, $20,000, $22,000,
 $25,000, $28,000 and $32,000).
 
 We checked line 40 a dollar under, on, and a dollar over every ceiling of
 tables 1, 2 and 3, in every release from 2018 to 2025: on the ceiling it
 always matched the dollar-over value. The effect is confined to those exact
-whole-dollar AGIs: $5 to $25 at a ceiling, and nothing elsewhere.
+whole-dollar AGIs. There the credit is the next row's, so the difference is
+that row step, which depends on the table and the household size: $5 for a
+single filer at $20,000 ($45 against $40), $30 for a joint household of three
+at $32,000 ($30 against nothing), and, from the printed table 3, $3 for a
+separate household of two at $20,000 ($38 against $35). Where the credit
+exceeds the line 39 tax, line 44 is 0 either way and the tax does not change.
 
 **Minimal reproducer:** 2025 Single, wages $20,000, no other entries. Line 38
 is $12,000, line 39 $501 (tax table row 12,000-12,050). OTS reports line 40
@@ -1391,8 +1396,8 @@ figures.
 
 **Possible fix:** `<=` in each of the comparisons in the three branches, for
 example `if (L[19] <= 20000.0) L[40] = 45.0; else`. The New York City block
-(line 48) uses `<` against its own "but not over" ceilings in the same way; we
-have not run it, since we do not compute city tax.
+(line 48) appears to use `<` against its own "but not over" ceilings in the
+same way; we have not verified it, since we do not run or compute city tax.
 
 Offered tentatively: we may be missing a reason for the strict test. Not
 patched locally: it changes a computed figure. Recorded as strict xfails in

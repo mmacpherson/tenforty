@@ -384,11 +384,12 @@ def _ny_ots_household_credit_boundary(case: dict) -> DeltaModel:
 
     Table 1 rows read "over ... but not over", so federal AGI of exactly
     $20,000 takes the $45 row. OTS tests ``L[19] < 20000.0`` and so gives the
-    $40 of the row above (the NY_IT201 ``/* Household credit. */`` block, in
+    $40 of the next row (the NY_IT201 ``/* Household credit. */`` block, in
     every release 2018-2025, and the same ``<`` in tables 2 and 3). OTS
     departs from the form; upstream report 28.
 
-    Bound: graph-OTS is exactly the published credit less OTS's. Where
+    Bound: graph-OTS tax is exactly OTS's credit less the published credit,
+    which is negative since the published credit is the larger. Where
     taxable income is positive at a Single ceiling ($20,000, $25,000 and
     $28,000 of wages), line 39 is at least $501, above any table 1 credit, so
     line 44 never floors either credit; below that taxable income is 0 and

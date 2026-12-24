@@ -2207,6 +2207,7 @@ NY_HOUSEHOLD_CREDIT_BOUNDARY = pytest.mark.xfail(
     "AGI with < against each household credit row ceiling, so AGI on the ceiling "
     "gets the next row's credit",
     strict=True,
+    raises=AssertionError,
 )
 NY_TABLE_1_CEILINGS = tuple(
     (int(ceiling), credit) for ceiling, credit in NY_HOUSEHOLD_CREDIT_TABLE_1
@@ -2281,6 +2282,7 @@ def test_ots_ny_joint_household_credit_includes_the_row_ceiling(year, wages, cre
 
 
 @NY_HOUSEHOLD_CREDIT_BOUNDARY
+@pytest.mark.requires_ots
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize(
     ("wages", "total_tax"), [(20_000, 456), (25_000, 732), (28_000, 917)]
