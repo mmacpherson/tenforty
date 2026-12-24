@@ -210,7 +210,6 @@ fn component_parts(concept: &str) -> Option<&'static [&'static str]> {
 
 struct Scope<'a> {
     concepts: &'a BTreeMap<String, ValidatedConcept>,
-    derived_concepts: HashSet<String>,
     context_fields: &'a [String],
 }
 
@@ -234,7 +233,7 @@ impl Scope<'_> {
             .concepts
             .get(id)
             .ok_or_else(|| reference(format!("condition names unknown concept {id:?}")))?;
-        if self.derived_concepts.contains(id) {
+        if concept.meaning == ConceptMeaning::Derived && component_parts(id).is_none() {
             return Err(ManifestError::ConditionError(format!(
                 "condition tests the presence of derived concept {id:?}"
             )));
@@ -410,14 +409,8 @@ pub(super) fn validate_derivations(
             )));
         }
     }
-    let derived_concepts: HashSet<String> = raw
-        .iter()
-        .filter(|d| d.kind == DerivationKind::Concept)
-        .map(|d| d.id.clone())
-        .collect();
     let scope = Scope {
         concepts,
-        derived_concepts,
         context_fields,
     };
     let mut validated = Vec::with_capacity(raw.len());

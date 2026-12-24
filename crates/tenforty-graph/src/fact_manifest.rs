@@ -1924,6 +1924,39 @@ mod tests {
     }
 
     #[test]
+    fn derivation_tables_refuse_presence_of_derived_concepts_and_object_normalizations() {
+        let (graph_str, manifest_str, graph, _) = load_shipped_pair(2025);
+        let sha: String = {
+            use sha2::{Digest as _, Sha256};
+            Sha256::digest(graph_str.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect()
+        };
+        let validated = validate_manifest_against_graph(&graph, &sha, manifest_str).unwrap();
+        let context = vec!["standard_or_itemized".to_owned()];
+        let table = |derivations: Value| {
+            let raw: Vec<lowering::RawDerivation> = serde_json::from_value(derivations).unwrap();
+            lowering::validate_derivations(raw, &validated.concepts, &context)
+        };
+        assert!(table(json!([])).is_ok());
+        let undefined_presence = table(json!([{
+            "id": "eitc-qualifying-children", "kind": "concept", "unit": "Count",
+            "value": {"if": {"when": {"present": "ctc-qualifying-children"},
+                             "then": {"integer": 1}, "else": {"integer": 0}}}
+        }]));
+        assert!(
+            matches!(undefined_presence, Err(ManifestError::ConditionError(_))),
+            "{undefined_presence:?}"
+        );
+        let object_normalization = table(json!([{
+            "id": "federal-itemized", "kind": "normalize", "unit": "Dollars",
+            "value": {"integer": 0}
+        }]));
+        assert!(object_normalization.is_err(), "{object_normalization:?}");
+    }
+
+    #[test]
     fn rejects_unauthenticated_graph_manifest_or_year() {
         let (_, graph_str, manifest_str) = shipped(2025).unwrap();
 

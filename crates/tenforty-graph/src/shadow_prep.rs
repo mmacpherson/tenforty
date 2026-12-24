@@ -563,7 +563,14 @@ impl<'a> Lowering<'a> {
     fn condition(&mut self, c: &Condition, own: Option<&str>) -> Result<bool, ShadowError> {
         Ok(match c {
             Condition::Present(id) => self.raw_present(id),
-            Condition::True(id) => !exact_is_zero(&self.value(id)?),
+            Condition::True(id) => {
+                let value = if own == Some(id.as_str()) {
+                    self.raw(id)?.unwrap_or_else(Exact::zero)
+                } else {
+                    self.value(id)?
+                };
+                !exact_is_zero(&value)
+            }
             Condition::Nonzero(q) => !exact_is_zero(&self.quantity(q, own)?),
             Condition::StatusIn(statuses) => statuses.contains(&self.status),
             Condition::All(items) => {
@@ -1198,6 +1205,28 @@ mod tests {
         status: &str,
         choice: &str,
     ) -> Result<BTreeMap<String, String>, ShadowError> {
+        lower_2025_edited(
+            |manifest| {
+                let slot = manifest["derivations"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|d| d["id"] == "federal.deduction-choice")
+                    .unwrap();
+                slot["value"] = derivation;
+            },
+            naturals,
+            status,
+            choice,
+        )
+    }
+
+    fn lower_2025_edited(
+        edit: impl FnOnce(&mut Value),
+        naturals: Value,
+        status: &str,
+        choice: &str,
+    ) -> Result<BTreeMap<String, String>, ShadowError> {
         use crate::exact_limits::ExactLimits;
         use crate::fact_manifest::validate_manifest_against_graph;
         use crate::graph::Graph;
@@ -1211,13 +1240,7 @@ mod tests {
             .map(|b| format!("{b:02x}"))
             .collect();
         let mut manifest: Value = serde_json::from_str(manifest_json).expect("manifest");
-        let slot = manifest["derivations"]
-            .as_array_mut()
-            .unwrap()
-            .iter_mut()
-            .find(|d| d["id"] == "federal.deduction-choice")
-            .unwrap();
-        slot["value"] = derivation;
+        edit(&mut manifest);
         let validated = validate_manifest_against_graph(&graph, &sha, &manifest.to_string())
             .expect("probe manifest validates");
         let request: ShadowRequest = serde_json::from_value(json!({
@@ -1478,6 +1501,62 @@ mod tests {
     }
 
     #[test]
+    fn invalid_derived_bools_refuse_with_the_derivation_id() {
+        let err = lower_2025_edited(
+            |manifest| {
+                let slot = manifest["derivations"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|d| d["id"] == "eitc-eligible-determined")
+                    .unwrap();
+                slot["value"] = json!({"integer": 2});
+            },
+            json!({}),
+            "Single",
+            "Auto",
+        )
+        .expect_err("a Bool of 2 refuses");
+        assert_eq!(
+            (err.kind.as_str(), err.field.as_str()),
+            ("invariant_failed", "eitc-eligible-determined")
+        );
+    }
+
+    #[test]
+    fn a_bool_normalization_reads_its_own_raw_value_and_readers_see_the_result() {
+        let inverted = |manifest: &mut Value| {
+            manifest["derivations"].as_array_mut().unwrap().push(json!({
+                "id": "eitc-eligibility",
+                "kind": "normalize",
+                "unit": "Bool",
+                "value": {"if": {
+                    "when": {"true": "eitc-eligibility"},
+                    "then": {"integer": 0},
+                    "else": {"integer": 1}
+                }}
+            }));
+        };
+        for (eligible, expected) in [
+            (None, Some("1")),
+            (Some(false), Some("1")),
+            (Some(true), None),
+        ] {
+            let mut naturals = json!({"num_eitc_children": 1});
+            if let Some(eligible) = eligible {
+                naturals["eitc_eligible"] = json!(eligible);
+            }
+            let fed = lower_2025_edited(inverted, naturals, "Single", "Auto")
+                .expect("normalization lowers");
+            assert_eq!(
+                fed.get("us_schedule_eic_ELIGIBLE").map(String::as_str),
+                expected,
+                "eitc_eligible {eligible:?}"
+            );
+        }
+    }
+
+    #[test]
     fn federal_lowering_matches_the_shipped_mapping_on_known_returns() {
         for year in [2024u16, 2025u16] {
             let omitted = run(json!({
@@ -1540,6 +1619,39 @@ mod tests {
                     Some(&"2".to_owned()),
                     "{jurisdiction} {year}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn state_dividend_facts_read_ordinary_dividends_lifted_to_qualified() {
+        for year in [2024u16, 2025u16] {
+            for (jurisdiction, node) in [
+                ("NJ", "nj_1040_L17_dividends"),
+                ("PA", "pa_40_L3_dividend_income"),
+                ("MS", "ms_80105_L44_dividend_income"),
+            ] {
+                for (naturals, supplied) in [
+                    (
+                        json!({"w2_income": 90000, "qualified_dividends": 500}),
+                        json!(["w2_income", "qualified_dividends"]),
+                    ),
+                    (
+                        json!({"w2_income": 90000, "ordinary_dividends": 100, "qualified_dividends": 500}),
+                        json!(["w2_income", "ordinary_dividends", "qualified_dividends"]),
+                    ),
+                ] {
+                    let out = run(json!({
+                        "year": year, "jurisdiction": jurisdiction, "status": "Single",
+                        "naturals": naturals, "supplied_naturals": supplied
+                    }));
+                    assert_eq!(out.outcome, "ok", "{jurisdiction} {year}: {:?}", out.error);
+                    assert_eq!(
+                        out.bound_facts.unwrap().get(node),
+                        Some(&"500".to_owned()),
+                        "{jurisdiction} {year} {naturals}"
+                    );
+                }
             }
         }
     }

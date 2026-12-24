@@ -126,7 +126,6 @@ derivationErrors table =
   where
     ids = map derivationId table
     catalogue = Map.fromList [(conceptId c, c) | c <- concepts]
-    derivedConcepts = Set.fromList [derivationId d | d <- table, derivationKind d == DerivedConcept]
     unitLabel Money = "Dollars"
     unitLabel NumberOfPeople = "Count"
     unitLabel Boolean = "Bool"
@@ -137,15 +136,18 @@ derivationErrors table =
         _ -> [derivationId d <> ": a derived concept needs a Derived catalogue entry of its unit"]
       Normalize -> case Map.lookup (derivationId d) catalogue of
         Just c
-          | conceptMeaning c /= Derived && unitLabel (conceptUnit c) == derivationUnit d -> []
-        _ -> [derivationId d <> ": a normalization needs a base concept of its unit"]
+          | conceptMeaning c /= Derived
+              && not (objectConcept (derivationId d))
+              && unitLabel (conceptUnit c) == derivationUnit d ->
+              []
+        _ -> [derivationId d <> ": a normalization needs a base value concept of its unit"]
       Internal ->
         [ derivationId d <> ": an internal derivation needs a unit and an id outside the catalogue"
         | Map.member (derivationId d) catalogue || derivationUnit d `notElem` ["Dollars", "Count", "Bool"]
         ]
     objectConcept c = c `elem` map fst componentParts
     valueConcept c = Map.member c catalogue && not (objectConcept c)
-    baseConcept c = Map.member c catalogue && not (Set.member c derivedConcepts)
+    baseConcept c = maybe False (\concept -> conceptMeaning concept /= Derived || objectConcept c) (Map.lookup c catalogue)
     quantityErrors q = case q of
       QConcept c -> ["unknown or object concept " <> c | not (valueConcept c)]
       QComponent c part -> ["unknown component " <> c <> "." <> part | maybe True (notElem part) (lookup c componentParts)]

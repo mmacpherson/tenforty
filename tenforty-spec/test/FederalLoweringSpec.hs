@@ -26,6 +26,13 @@ spec = describe "Federal input lowering" $ do
     derivationErrors (replace "federal.deduction-choice" (QCase DeductionElection [("Auto", 0), ("Standard", -1)])) `shouldNotBe` []
     derivationErrors (replace "eitc-qualifying-children" (QIf (CPresent "ctc-other-dependents") (QInteger 1) (QInteger 0))) `shouldNotBe` []
     derivationErrors (replace "ordinary-dividends" (QMax [QConcept "ordinary-dividends", QConcept "qualified-dividends"])) `shouldBe` []
+  it "refuses presence of a Derived catalogue concept the table does not define, and normalizing an object" $ do
+    derivationErrors [] `shouldBe` []
+    derivationErrors [Derivation "eitc-qualifying-children" DerivedConcept "Count" (QIf (CPresent "ctc-qualifying-children") (QInteger 1) (QInteger 0))]
+      `shouldNotBe` []
+    derivationErrors [Derivation "eitc-qualifying-children" DerivedConcept "Count" (QIf (CPresent "federal-itemized") (QInteger 1) (QInteger 0))]
+      `shouldBe` []
+    derivationErrors [Derivation "federal-itemized" Normalize "Dollars" (QInteger 0)] `shouldNotBe` []
   it "accepts a binding of an input the federal form declares" $
     federalToy "us_toy" (bindsConcept pythonInput "L1" "wages") `shouldBe` Nothing
   it "refuses a binding a form does not own, of an unknown target, of the wrong unit, or on a state form" $ do
