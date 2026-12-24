@@ -55,7 +55,7 @@ admit status wages spouseWages amounts = admitVariant status wages spouseWages (
 admitVariant :: FilingStatus -> Double -> Maybe Double -> Credit -> Either String Prepared
 admitVariant status wages spouseWages variant = case spouseWages of
   Nothing -> admitWagesWith variant primary
-  Just b -> admitJointWith variant primary (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just b) (Just b))
+  Just b -> admitJointWith variant primary (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just True) (Just b) (Just b))
   where
     primary = WageRequest (Just status) (Just Ordinary) (yes dependentConfirmations) (yes dependentExclusions) (Just wages) (Just wages)
 
@@ -200,7 +200,7 @@ admitCombined row = admitJointWith variant primary spouse
   where
     number k = read (row Map.! k)
     primary = WageRequest (Just MarriedJoint) (Just Ordinary) (yes dependentConfirmations) (yes dependentExclusions) (Just (number "W2_box1_primary")) (Just (number "W2_box5_primary"))
-    spouse = SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just (number "W2_box1_spouse")) (Just (number "W2_box5_spouse"))
+    spouse = SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just True) (Just (number "W2_box1_spouse")) (Just (number "W2_box5_spouse"))
     variant = CareSaver (yes combinedCareFacts) (yes combinedSaverFacts) (yes (saverSpouseFacts TwoOwners)) amounts
     amounts =
       Map.fromList $

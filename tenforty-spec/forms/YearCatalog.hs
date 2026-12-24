@@ -104,6 +104,7 @@ compileCoverage forms resolved WageHouseholds = do
       pure
         ( object
             [ "kind" .= ("wage_households" :: T.Text),
+              "confirmation_descriptions" .= object [Key.fromString (show ResidentAllYear) .= ("For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns." :: T.Text)],
               "households" .= map (describeHousehold allowed) households,
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
@@ -329,7 +330,7 @@ describeSE :: Maybe T.Text -> Maybe (T.Text, [T.Text]) -> Value
 describeSE allowed joint =
   object $
     [ "confirm_true"
-        .= ( map show [Under65, NotBlind, NotClaimable, NoDependents, StandardDeduction, NoCredits, NoForm1062]
+        .= ( map show (personalFacts ++ [NoDependents, StandardDeduction, NoCredits, NoForm1062])
                ++ [if dual then "OneActiveDomesticQualifiedNonSSTBEach" else "OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
                ++ [flag | h == TwoOwners, flag <- [if dual then "SeparateSoleOwners" else "SoleOwnerOnly", "NoJointVenture", "NoCommunityAllocation", "NoOtherBusiness", "NoReclassifiedWages"]]
                ++ case allowed of
@@ -351,7 +352,7 @@ describeSE allowed joint =
                 Just _ -> ["max_amt_line6" .= firstBandLimit, "min_se_earnings" .= earningsFloor, "min_agi" .= box1Floor h]
           )
     ]
-      ++ ["spouse_confirm_true" .= (map show [Under65, NotBlind, NotClaimable] ++ [employment "spouse"]) | h == TwoOwners]
+      ++ ["spouse_confirm_true" .= (map show personalFacts ++ [employment "spouse"]) | h == TwoOwners]
       ++ case allowed of
         Nothing -> ["no_w2" .= True]
         Just wageTax ->
