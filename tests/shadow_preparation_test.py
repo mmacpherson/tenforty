@@ -786,31 +786,11 @@ def test_live_shadow_preparation_sample() -> None:
         assert fed_binding_diffs[f"fed_ctc_omitted_{year}"]["rust"] == {}
 
     # 2. Structured error comparison (no message-text inference):
-    # - 10 of 12 paired state refusals match on all 3 structured fields
-    #   (kind, stage, field): all 8 required_fact refusals + both IN invariant
-    #   refusals (`in_county_code_on_chart`).
-    # - Only `oh_joint_inapplicable_{2024,2025}` differs because Python's
-    #   UnsupportedInputError leaves code=None and identifier=None on
-    #   inapplicable-status refusals.
-    expected_error_diffs = {
-        f"oh_joint_inapplicable_{y}": (
-            None,
-            None,
-            "unsupported_input",
-            "state_facts.OH.spouses_both_have_qualifying_income",
-        )
-        for y in (2024, 2025)
-    }
-    observed_error_diffs = {
-        d["case_id"]: (
-            d["python_error"]["kind"],
-            d["python_error"]["field"],
-            d["rust_error"]["kind"],
-            d["rust_error"]["field"],
-        )
-        for d in report["error_diffs"]
-    }
-    assert observed_error_diffs == expected_error_diffs
+    # all 12 paired state refusals match on all 3 structured fields
+    # (kind, stage, field): the 8 required_fact refusals, both IN invariant
+    # refusals (`in_county_code_on_chart`) and both
+    # `oh_joint_inapplicable_{2024,2025}` refusals.
+    assert report["error_diffs"] == []
 
     # 3. Pinned outcome differences (Python-only federal child-count validation).
     assert {
