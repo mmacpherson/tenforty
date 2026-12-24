@@ -26,8 +26,8 @@ import math
 
 import pytest
 
-import tenforty
 from tenforty import UnsupportedInputError, ots_state_gaps
+from tests.fixtures import ots_reference
 
 from .parity.state_parity_policy import (
     MA_OTS_TABLE_INCOME_PLUS_25,
@@ -64,7 +64,7 @@ def test_ots_ma_income_returns_match_the_derivation(
     year, case, inputs, taxable_income, total_tax
 ):
     """Line 21 and line 28 on the OTS backend for each derived income case."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         backend="ots", year=year, state="MA", filing_status="Single", **inputs
     )
     assert result.state_taxable_income == taxable_income
@@ -86,7 +86,7 @@ def test_interest_above_the_no_tax_threshold_is_taxed(year):
     so line 28 is 604 and not zero. Here OTS's in-row departure
     (see MA-OTS-TABLE-INCOME-PLUS-25 below) rounds away, so OTS matches.
     """
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -103,7 +103,7 @@ PUBLISHED_ROW_TAX = 604
 
 
 def _interest_return(year, interest):
-    return tenforty.evaluate_return(
+    return ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -158,7 +158,7 @@ def test_interest_within_the_no_tax_threshold_owes_nothing(year):
     Line 11a = 382.50, whole dollars 383, so line 17 = 4,617 exceeds the 4,400
     exemption and no interest is transferred (the return is not refused).
     """
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -179,7 +179,7 @@ def test_interest_within_the_no_tax_threshold_owes_nothing(year):
 def test_capital_gains_are_refused(year, name, gain):
     """OTS MA_1 has no Schedule D and its No Tax Status test omits gains."""
     with pytest.raises(UnsupportedInputError, match="No Tax Status") as refusal:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             backend="ots", year=year, state="MA", w2_income=7_000, **{name: gain}
         )
     assert "tenforty-r91.14" in str(refusal.value)
@@ -190,7 +190,7 @@ def test_capital_gains_are_refused(year, name, gain):
 def test_age_exemption_stays_refused(year, name):
     """The public age input is not yet verified, so line 2c stays refused."""
     with pytest.raises(UnsupportedInputError, match=name):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             backend="ots",
             year=year,
             state="MA",
@@ -233,7 +233,9 @@ def _expected_tax(total_tax, year):
 
 
 def _raise_unless_record_value(year, inputs, taxable_income, total_tax):
-    result = tenforty.evaluate_return(backend="ots", year=year, state="MA", **inputs)
+    result = ots_reference.evaluate_return(
+        backend="ots", year=year, state="MA", **inputs
+    )
     expected = _expected_tax(total_tax, year)
     if abs(result.state_total_tax - expected) > FLOAT_CENT or (
         taxable_income is not None
@@ -250,7 +252,7 @@ def _raise_unless_record_value(year, inputs, taxable_income, total_tax):
 def test_gain_cases_are_refused(year, case, inputs, taxable_income, total_tax):
     """F, G and N2 use gains, which OTS MA_1 cannot price, so they refuse."""
     with pytest.raises(UnsupportedInputError, match="Schedule D"):
-        tenforty.evaluate_return(backend="ots", year=year, state="MA", **inputs)
+        ots_reference.evaluate_return(backend="ots", year=year, state="MA", **inputs)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -260,7 +262,7 @@ def test_excess_exemption_case_is_refused(
 ):
     """O: exemptions exceed ordinary income, so OTS would over-tax the interest."""
     with pytest.raises(UnsupportedInputError, match="Schedule B line 36"):
-        tenforty.evaluate_return(backend="ots", year=year, state="MA", **inputs)
+        ots_reference.evaluate_return(backend="ots", year=year, state="MA", **inputs)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -323,7 +325,7 @@ def test_surtax_screen_uses_the_year_threshold_on_line_19_plus_interest(year):
     one dollar later.
     """
     at_threshold = SURTAX_THRESHOLD[year] + LINE_11_AND_EXEMPTION - 1
-    tenforty.evaluate_return(
+    ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -332,7 +334,7 @@ def test_surtax_screen_uses_the_year_threshold_on_line_19_plus_interest(year):
         taxable_interest=1,
     )
     with pytest.raises(UnsupportedInputError, match="surtax"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             backend="ots",
             year=year,
             state="MA",
@@ -345,7 +347,7 @@ def test_surtax_screen_uses_the_year_threshold_on_line_19_plus_interest(year):
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_one_million_wages_with_a_dollar_of_interest_is_computed(year):
     """Gross income $1,000,001 is below both statutory surtax thresholds."""
-    tenforty.evaluate_return(
+    ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -382,7 +384,7 @@ def test_excess_exemption_boundary_for_transferring_statuses(
     Line 17 equal to the exemption leaves no excess, so the return computes; one
     dollar less leaves an excess, so it refuses.
     """
-    tenforty.evaluate_return(
+    ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -391,7 +393,7 @@ def test_excess_exemption_boundary_for_transferring_statuses(
         taxable_interest=1,
     )
     with pytest.raises(UnsupportedInputError, match="Schedule B line 36"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             backend="ots",
             year=year,
             state="MA",
@@ -404,7 +406,7 @@ def test_excess_exemption_boundary_for_transferring_statuses(
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_married_separate_excess_exemption_is_computed(year):
     """Schedule B line 36 does not allow Married/Sep to transfer, so no refusal."""
-    tenforty.evaluate_return(
+    ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",
@@ -422,7 +424,7 @@ def test_taxable_income_never_exceeds_agi_with_interest_and_dividends(year):
     income above AGI, from an unrounded line 11a and an AGI that left out line
     20. Gains are not in public AGI because they are refused.
     """
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         backend="ots",
         year=year,
         state="MA",

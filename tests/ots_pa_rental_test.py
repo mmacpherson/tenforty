@@ -27,8 +27,8 @@ from dataclasses import dataclass
 
 import pytest
 
-import tenforty
 from tenforty.models import NATURAL_FORM_CONFIG
+from tests.fixtures import ots_reference
 
 CENT = 0.005
 RECORD = "docs/validation/derivations/pa-rental-2024-2025.md"
@@ -72,7 +72,7 @@ CASES = (
 @pytest.mark.requires_ots
 def test_ots_pa_matches_the_independent_derivation(case, year):
     """Evidence: independent derivation, RECORD scenarios 1-3, lines 9, 11, 12."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="PA",
         filing_status=case.filing_status,
@@ -102,8 +102,8 @@ def test_formerly_refused_rental_income_computes_and_raises_pa_tax(year, backend
     """2025.14 refused PA rental_income on OTS; it now computes, 2023-2025."""
     choice = {} if backend is None else {"backend": backend}
     single = {"year": year, "state": "PA", "filing_status": "Single"}
-    base = tenforty.evaluate_return(**single, w2_income=60_000.0, **choice)
-    changed = tenforty.evaluate_return(
+    base = ots_reference.evaluate_return(**single, w2_income=60_000.0, **choice)
+    changed = ots_reference.evaluate_return(
         **single, w2_income=60_000.0, rental_income=10_000.0, **choice
     )
     assert changed.state_total_tax > base.state_total_tax
@@ -114,8 +114,8 @@ def test_formerly_refused_rental_income_computes_and_raises_pa_tax(year, backend
 def test_rental_loss_offsets_nothing(year):
     """A line 6 loss leaves line 9 and tax as without it (PA-40 line 9 rule)."""
     single = {"year": year, "state": "PA", "filing_status": "Single", "backend": "ots"}
-    base = tenforty.evaluate_return(**single, w2_income=60_000.0)
-    loss = tenforty.evaluate_return(
+    base = ots_reference.evaluate_return(**single, w2_income=60_000.0)
+    loss = ots_reference.evaluate_return(
         **single, w2_income=60_000.0, rental_income=-5_000.0
     )
     assert loss.state_total_tax == pytest.approx(base.state_total_tax, abs=CENT)
@@ -125,7 +125,7 @@ def test_rental_loss_offsets_nothing(year):
 
 
 def _pa_return(filing_status, **amounts):
-    return tenforty.evaluate_return(
+    return ots_reference.evaluate_return(
         year=2025,
         state="PA",
         filing_status=filing_status,
@@ -171,7 +171,7 @@ def test_no_rental_or_no_joint_return_reports_nothing(filing_status, amounts):
 @pytest.mark.requires_ots
 def test_batch_rows_carry_the_record_exactly_where_the_scalar_does():
     """The frame's assumptions column agrees with evaluate_return row by row."""
-    frame = tenforty.evaluate_returns(
+    frame = ots_reference.evaluate_returns(
         year=2025,
         state="PA",
         filing_status=["Single", "Married/Joint"],

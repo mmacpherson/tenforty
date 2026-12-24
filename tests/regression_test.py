@@ -9,8 +9,8 @@ Also includes range-based sanity checks and monotonicity tests.
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.state_facts import IN, MS, OH, VA
+from tests.fixtures.ots_reference import evaluate_return
 
 from .fixtures.required_facts import credit_neutral_facts
 from .fixtures.scenarios import (

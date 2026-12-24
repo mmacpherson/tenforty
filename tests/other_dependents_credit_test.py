@@ -26,9 +26,9 @@ import pytest
 from pydantic import ValidationError
 
 import tenforty
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends import GraphBackend
 from tenforty.models import TaxReturnInput
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 BACKENDS = ["ots", "graph"]
 

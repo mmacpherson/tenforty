@@ -184,6 +184,22 @@ def _refuse(backend: str, year: int, state: OTSState | None) -> UnsupportedRetur
     return UnsupportedReturnError(f"No backend computes the return for {where}.")
 
 
+def _require_bool_allow_unvalidated(allow_unvalidated: object) -> None:
+    if not isinstance(allow_unvalidated, bool):
+        raise TypeError(
+            f"allow_unvalidated must be True or False, not {allow_unvalidated!r}: "
+            "it is an explicit acknowledgment that the graph is not yet "
+            "validated for the return."
+        )
+
+
+def _ots_choice(tax_year: int, tax_state: OTSState | None) -> Engine:
+    """Select as ``backend="ots"`` does: OTS where it serves the return, else refuse."""
+    if ots_covers(tax_year, tax_state):
+        return _ots_route(tax_year, tax_state)
+    raise _refuse("ots", tax_year, tax_state)
+
+
 def select_backend(
     backend: str,
     year: object,
@@ -203,12 +219,7 @@ def select_backend(
             without ``allow_unvalidated=True``.
 
     """
-    if not isinstance(allow_unvalidated, bool):
-        raise TypeError(
-            f"allow_unvalidated must be True or False, not {allow_unvalidated!r}: "
-            "it is an explicit acknowledgment that the graph is not yet "
-            "validated for the return."
-        )
+    _require_bool_allow_unvalidated(allow_unvalidated)
     if backend not in BACKEND_CHOICES:
         choices = ", ".join(repr(choice) for choice in BACKEND_CHOICES)
         raise ValueError(f"Unknown backend: {backend!r}; expected one of {choices}")
@@ -216,9 +227,8 @@ def select_backend(
     tax_state = _state_value(state)
 
     if backend == "ots":
-        if ots_covers(tax_year, tax_state):
-            return _ots_route(tax_year, tax_state)
-    elif backend == "graph":
+        return _ots_choice(tax_year, tax_state)
+    if backend == "graph":
         if graph_covers(tax_year, tax_state):
             if allow_unvalidated or graph_state_in_scope(tax_state, tax_year):
                 return "graph"

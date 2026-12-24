@@ -1572,7 +1572,7 @@ def _warn_failed(engine: Engine, tax_input: TaxReturnInput, error: Exception) ->
         f"field NaN: {error!r}"
     )
     logger.warning(message, exc_info=error)
-    warnings.warn(message, RuntimeWarning, stacklevel=4)
+    warnings.warn(message, RuntimeWarning, stacklevel=5)
 
 
 StateFactsArgument = StateFacts | tuple[StateFacts, ...] | None
@@ -1685,6 +1685,19 @@ def warn_legacy_itemized(values: Iterable[float], stacklevel: int = 3) -> None:
             LegacyItemizedDeductionsWarning,
             stacklevel=stacklevel,
         )
+
+
+Route = Callable[[object, object], Engine]
+"""Select the engine for a (year, state) group, or raise before evaluation."""
+
+
+def _choice_route(backend: str, allow_unvalidated: bool) -> Route:
+    """Route by the public ``backend`` and ``allow_unvalidated`` arguments."""
+
+    def route(year: object, state: object) -> Engine:
+        return select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
+
+    return route
 
 
 def _evaluate_with_engine(
@@ -1837,9 +1850,53 @@ def evaluate_return(
     federal limit, as allowed for the regular tax and for the AMT. It replaces
     the deprecated ``itemized_deductions``; passing both raises ``ValueError``.
     """
+    arguments = dict(locals())
+    route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
+    return _evaluate_return(route, **arguments)
+
+
+def _evaluate_return(
+    route: Route,
+    *,
+    year: int,
+    state: str | None,
+    filing_status: str,
+    num_dependents: int,
+    dependent_exemptions: float,
+    standard_or_itemized: str,
+    w2_income: float,
+    taxable_interest: float,
+    qualified_dividends: float,
+    ordinary_dividends: float,
+    short_term_capital_gains: float,
+    long_term_capital_gains: float,
+    self_employment_income: float,
+    qbi_w2_wages: float,
+    qbi_ubia: float,
+    qbi_is_sstb: bool,
+    rental_income: float,
+    schedule_1_income: float,
+    itemized_deductions: float,
+    state_adjustment: float,
+    incentive_stock_option_gains: float,
+    on_error: str,
+    state_and_local_taxes: float,
+    qualified_tips: float,
+    qualified_overtime: float,
+    vehicle_loan_interest: float,
+    filer_65_or_older: bool,
+    spouse_65_or_older: bool,
+    num_ctc_dependents: int | None,
+    tax_exempt_interest: float,
+    num_eitc_children: int | None,
+    eitc_eligible: bool | None,
+    federal_itemized: FederalItemized | None,
+    state_facts: StateFactsArgument,
+) -> InterpretedTaxReturn:
+    """Evaluate one return on the engine ``route`` selects for its year and state."""
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
-    warn_legacy_itemized([itemized_deductions])
+    warn_legacy_itemized([itemized_deductions], stacklevel=4)
     input_data = TaxReturnInput(
         year=year,
         state=state,
@@ -1879,12 +1936,7 @@ def evaluate_return(
         input_data.year, input_data.state, input_data.filing_status, None
     )
     _facts.check_projection(models, [row])
-    engine = select_backend(
-        backend,
-        input_data.year,
-        input_data.state,
-        allow_unvalidated=allow_unvalidated,
-    )
+    engine = route(input_data.year, input_data.state)
     row = replace(row, engine=engine)
     _check_routed_facts(models, [row])
     _require_available(engine, [(input_data.year, input_data.state)])
@@ -1967,6 +2019,51 @@ def evaluate_returns(
 
     """
     arguments = dict(locals())
+    route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
+    return _evaluate_returns(route, **arguments)
+
+
+def _evaluate_returns(
+    route: Route,
+    *,
+    year: list[int] | int,
+    state: list[str | None] | str | None,
+    filing_status: list[str] | str,
+    num_dependents: list[int] | int,
+    dependent_exemptions: list[float] | float,
+    standard_or_itemized: list[str] | str,
+    w2_income: list[float] | float,
+    taxable_interest: list[float] | float,
+    qualified_dividends: list[float] | float,
+    ordinary_dividends: list[float] | float,
+    short_term_capital_gains: list[float] | float,
+    long_term_capital_gains: list[float] | float,
+    self_employment_income: list[float] | float,
+    qbi_w2_wages: list[float] | float,
+    qbi_ubia: list[float] | float,
+    qbi_is_sstb: list[bool] | bool,
+    rental_income: list[float] | float,
+    schedule_1_income: list[float] | float,
+    itemized_deductions: list[float] | float,
+    state_adjustment: list[float] | float,
+    incentive_stock_option_gains: list[float] | float,
+    on_error: str,
+    mode: Literal["cross", "zip"],
+    state_and_local_taxes: list[float] | float,
+    qualified_tips: list[float] | float,
+    qualified_overtime: list[float] | float,
+    vehicle_loan_interest: list[float] | float,
+    filer_65_or_older: list[bool] | bool,
+    spouse_65_or_older: list[bool] | bool,
+    num_ctc_dependents: list[int | None] | int | None,
+    tax_exempt_interest: list[float] | float,
+    num_eitc_children: list[int | None] | int | None,
+    eitc_eligible: list[bool | None] | bool | None,
+    federal_itemized: list[FederalItemized | None] | FederalItemized | None,
+    state_facts: StateFactsArgument,
+) -> pl.DataFrame:
+    """Evaluate a batch, each (year, state) group on the engine ``route`` selects."""
+    arguments = dict(locals())
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
 
@@ -1989,7 +2086,7 @@ def evaluate_returns(
             "a call with a federal_itemized model may not give any row a nonzero "
             "itemized_deductions."
         )
-    warn_legacy_itemized(legacy_values)
+    warn_legacy_itemized(legacy_values, stacklevel=4)
 
     years = [getattr(y, "value", y) for y in ensure_list(year)]
     states_of_residence = ensure_list(state)
@@ -2198,10 +2295,7 @@ def evaluate_returns(
         groups = list(itertools.product(years, states_of_residence))
     else:
         groups = list(zip(years, states_of_residence, strict=True))
-    engines = {
-        group: select_backend(backend, *group, allow_unvalidated=allow_unvalidated)
-        for group in dict.fromkeys(groups)
-    }
+    engines = {group: route(*group) for group in dict.fromkeys(groups)}
     _check_routed_facts(
         models,
         [
@@ -2539,6 +2633,18 @@ def _cross_params(
         yield {"year": year, "state": state} | dict(zip(rest, combo, strict=True))
 
 
+def _evaluate_row(
+    engine: Engine,
+    params: dict,
+    policy: OTSErrorPolicy,
+    state_facts: StateFactsArgument,
+) -> InterpretedTaxReturn:
+    """Evaluate one batch row on the engine the batch already routed it to."""
+    return _evaluate_return(
+        lambda year, state: engine, **params, on_error=policy, state_facts=state_facts
+    )
+
+
 def _scalar_rows(
     params_rows: Iterable[dict],
     engine: Engine,
@@ -2549,8 +2655,8 @@ def _scalar_rows(
     """Evaluate rows one by one, each with only the facts active on it.
 
     The batch routed every row before evaluating any, under the caller's
-    ``allow_unvalidated``, so ``engine`` is already the decision; routing a row
-    again must not re-apply scope to it.
+    ``allow_unvalidated``, so ``engine`` is already the decision; a row is not
+    routed again.
     """
     results = []
     for params, row in zip(params_rows, fact_rows, strict=True):
@@ -2558,12 +2664,11 @@ def _scalar_rows(
         active = _facts.active_facts(model, row)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", LegacyItemizedDeductionsWarning)
-            result = evaluate_return(
-                **params,
-                on_error=policy,
-                backend=engine,
-                state_facts=type(model)(**active) if active else None,
-                allow_unvalidated=True,
+            result = _evaluate_row(
+                engine,
+                params,
+                policy,
+                type(model)(**active) if active else None,
             )
         output = result.model_dump(exclude={"assumptions"})
         output["assumptions"] = (

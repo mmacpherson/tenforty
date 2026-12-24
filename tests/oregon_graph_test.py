@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends.graph import _load_resolved_graph
 from tenforty.graphlib import FilingStatus, Graph, Runtime
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 pytestmark = pytest.mark.requires_graph
 STATUSES = ["Single", "Married/Joint", "Married/Sep", "Head_of_House", "Widow(er)"]

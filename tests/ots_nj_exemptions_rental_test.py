@@ -27,8 +27,8 @@ from dataclasses import dataclass
 
 import pytest
 
-import tenforty
 from tenforty.models import NATURAL_FORM_CONFIG
+from tests.fixtures import ots_reference
 
 CENT = 0.005
 RECORD = "docs/validation/derivations/nj-exemptions-rental-2024-2025.md"
@@ -133,7 +133,7 @@ def _expect_row_edge_signature(case: Case, observed: float) -> None:
 @pytest.mark.requires_ots
 def test_ots_nj_matches_the_independent_derivation(case, year):
     """Evidence: independent derivation, RECORD summary table, scenario by scenario."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="NJ",
         filing_status=case.filing_status,
@@ -183,8 +183,10 @@ def test_formerly_refused_inputs_now_compute_and_move_nj_tax(year, backend, name
     status, extra = NJ_RETURNS[name]
     choice = {} if backend is None else {"backend": backend}
     single = {"year": year, "state": "NJ", "filing_status": status}
-    base = tenforty.evaluate_return(**single, w2_income=60_000.0, **choice)
-    changed = tenforty.evaluate_return(**single, w2_income=60_000.0, **extra, **choice)
+    base = ots_reference.evaluate_return(**single, w2_income=60_000.0, **choice)
+    changed = ots_reference.evaluate_return(
+        **single, w2_income=60_000.0, **extra, **choice
+    )
     if name == "rental-income":
         assert changed.state_total_tax > base.state_total_tax
     else:
@@ -196,8 +198,8 @@ def test_formerly_refused_inputs_now_compute_and_move_nj_tax(year, backend, name
 def test_a_net_rental_loss_is_no_entry_on_line_23(year):
     """Form rule (RECORD, line 23): a net loss is no entry; it never reduces wages."""
     single = {"year": year, "state": "NJ", "filing_status": "Single", "backend": "ots"}
-    base = tenforty.evaluate_return(**single, w2_income=60_000.0)
-    loss = tenforty.evaluate_return(
+    base = ots_reference.evaluate_return(**single, w2_income=60_000.0)
+    loss = ots_reference.evaluate_return(
         **single, w2_income=60_000.0, rental_income=-5_000.0
     )
     assert loss.state_adjusted_gross_income == base.state_adjusted_gross_income
@@ -210,7 +212,7 @@ NJ_AGE_65 = "nj.nj_1040.age_65_from_federal_flag"
 
 
 def _nj_return(filing_status, year=2025, backend="ots", **flags):
-    return tenforty.evaluate_return(
+    return ots_reference.evaluate_return(
         year=year,
         state="NJ",
         filing_status=filing_status,
@@ -268,7 +270,7 @@ def test_no_age_flag_reaching_line_7_reports_nothing(filing_status, flags):
 @pytest.mark.requires_ots
 def test_another_state_never_reports_the_nj_record():
     """A federal age flag on NC carries no NJ line 7 convention."""
-    other_state = tenforty.evaluate_return(
+    other_state = ots_reference.evaluate_return(
         year=2025,
         state="NC",
         filing_status="Single",
@@ -291,7 +293,7 @@ def test_batch_rows_carry_the_record_exactly_where_the_scalar_does():
         ("Married/Sep", False, True),
         ("Married/Joint", False, False),
     ]
-    frame = tenforty.evaluate_returns(
+    frame = ots_reference.evaluate_returns(
         year=2025,
         state="NJ",
         filing_status=[status for status, _, _ in rows],

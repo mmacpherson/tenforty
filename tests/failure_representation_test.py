@@ -11,6 +11,7 @@ import tenforty
 from tenforty import OTSError, UnsupportedInputError, UnsupportedReturnError, core
 from tenforty.backends import GraphBackend
 from tenforty.models import NUMERIC_OUTPUT_FIELDS, InterpretedTaxReturn
+from tests.fixtures import ots_reference
 
 pytestmark = pytest.mark.requires_graph
 
@@ -81,7 +82,7 @@ def test_failed_return_is_nan_in_every_field():
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
 def test_genuine_zero_return_is_zero_not_nan(backend, on_error):
     """A return with no income is a real zero, distinct from a failure."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2024,
         w2_income=0.0,
         backend=backend,
@@ -102,7 +103,9 @@ class TestScalarExecutionFailure:
         """Raise surfaces the engine's own exception."""
         request.getfixturevalue(failing)
         with pytest.raises(Boom):
-            tenforty.evaluate_return(year=2024, w2_income=FAILING_W2, backend=backend)
+            ots_reference.evaluate_return(
+                year=2024, w2_income=FAILING_W2, backend=backend
+            )
 
     def test_warn_logs_context_and_returns_nan(self, request, caplog, backend, failing):
         """Warn reports the failure with its context and returns all NaN."""
@@ -111,7 +114,7 @@ class TestScalarExecutionFailure:
             caplog.at_level(logging.WARNING, logger="tenforty"),
             pytest.warns(RuntimeWarning, match=f"{backend} backend failed for 2024"),
         ):
-            result = tenforty.evaluate_return(
+            result = ots_reference.evaluate_return(
                 year=2024,
                 w2_income=FAILING_W2,
                 backend=backend,
@@ -128,7 +131,7 @@ class TestScalarExecutionFailure:
             warnings.catch_warnings(),
         ):
             warnings.simplefilter("error")
-            result = tenforty.evaluate_return(
+            result = ots_reference.evaluate_return(
                 year=2024,
                 w2_income=FAILING_W2,
                 backend=backend,
@@ -162,7 +165,7 @@ def ots_nonzero_exit(monkeypatch):
 def test_ots_nonzero_exit_raises_under_raise(ots_nonzero_exit):
     """A non-zero OTS exit is an error under raise."""
     with pytest.raises(OTSError):
-        tenforty.evaluate_return(year=2024, w2_income=50_000, backend="ots")
+        ots_reference.evaluate_return(year=2024, w2_income=50_000, backend="ots")
 
 
 @pytest.mark.parametrize("on_error", ["warn", "ignore"])
@@ -171,7 +174,7 @@ def test_ots_nonzero_exit_invalidates_the_return(ots_nonzero_exit, on_error):
     """OTS output after a non-zero exit is not passed off as a result."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=2024, w2_income=50_000, on_error=on_error, backend="ots"
         )
     assert _all_nan(result)
@@ -207,7 +210,7 @@ def subordinate_fails(monkeypatch):
 @pytest.mark.requires_ots
 def test_self_employment_return_runs_a_subordinate_form(subordinate_calls):
     """Guard: the subordinate-failure tests below really exercise a form."""
-    tenforty.evaluate_return(**SE_RETURN, backend="ots")
+    ots_reference.evaluate_return(**SE_RETURN, backend="ots")
     assert subordinate_calls
 
 
@@ -215,7 +218,7 @@ def test_self_employment_return_runs_a_subordinate_form(subordinate_calls):
 def test_subordinate_failure_raises_under_raise(subordinate_fails):
     """A failed required subordinate form is never skipped under raise."""
     with pytest.raises(Boom):
-        tenforty.evaluate_return(**SE_RETURN, backend="ots")
+        ots_reference.evaluate_return(**SE_RETURN, backend="ots")
 
 
 @pytest.mark.parametrize("on_error", ["warn", "ignore"])
@@ -224,7 +227,9 @@ def test_subordinate_failure_invalidates_the_whole_return(subordinate_fails, on_
     """A skipped form would yield a wrong nonzero return; it fails instead."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        result = tenforty.evaluate_return(**SE_RETURN, backend="ots", on_error=on_error)
+        result = ots_reference.evaluate_return(
+            **SE_RETURN, backend="ots", on_error=on_error
+        )
     assert _all_nan(result)
 
 
@@ -232,7 +237,7 @@ def test_subordinate_failure_invalidates_the_whole_return(subordinate_fails, on_
 def test_unsupported_concept_raises_under_every_policy(on_error):
     """A graph refusal of a nonzero input is a contract error, not a failure."""
     with pytest.raises(UnsupportedInputError, match="Unsupported inputs"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2024,
             w2_income=50_000,
             dependent_exemptions=1.0,
@@ -240,7 +245,7 @@ def test_unsupported_concept_raises_under_every_policy(on_error):
             on_error=on_error,
         )
     with pytest.raises(UnsupportedInputError, match="Unsupported inputs"):
-        tenforty.evaluate_returns(
+        ots_reference.evaluate_returns(
             year=2024,
             w2_income=[50_000.0, 60_000.0],
             dependent_exemptions=1.0,
@@ -259,15 +264,15 @@ def test_unsupported_input_error_keeps_its_old_bases():
 def test_unknown_on_error_is_rejected(policy):
     """A mistyped policy cannot quietly select ignore."""
     with pytest.raises(ValueError, match="Unknown on_error policy"):
-        tenforty.evaluate_return(year=2024, w2_income=1.0, on_error=policy)
+        ots_reference.evaluate_return(year=2024, w2_income=1.0, on_error=policy)
     with pytest.raises(ValueError, match="Unknown on_error policy"):
-        tenforty.evaluate_returns(year=2024, w2_income=1.0, on_error=policy)
+        ots_reference.evaluate_returns(year=2024, w2_income=1.0, on_error=policy)
 
 
 @pytest.mark.requires_ots
 def test_on_error_accepts_the_policy_enum():
     """The documented enum values remain valid policies."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2024, w2_income=1.0, on_error=tenforty.OTSErrorPolicy.IGNORE, backend="ots"
     )
     assert _none_nan(result.model_dump())
@@ -300,7 +305,7 @@ def test_graph_batch_failure_isolates_the_failed_row(
     """After a batch fallback only the failing row is NaN; order and inputs hold."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        frame = tenforty.evaluate_returns(
+        frame = ots_reference.evaluate_returns(
             year=2024,
             w2_income=BATCH_W2,
             backend="graph",
@@ -317,7 +322,7 @@ def test_ots_batch_failure_isolates_the_failed_row(ots_federal_fails, mode, on_e
     """An OTS row that fails is NaN in place; its neighbours are unaffected."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        frame = tenforty.evaluate_returns(
+        frame = ots_reference.evaluate_returns(
             year=2022, w2_income=BATCH_W2, backend="ots", mode=mode, on_error=on_error
         )
     _assert_one_failed_row(frame, BATCH_W2)
@@ -327,7 +332,7 @@ def test_ots_batch_failure_isolates_the_failed_row(ots_federal_fails, mode, on_e
 def test_batch_failure_raises_under_raise(graph_batch_fails, mode):
     """Raise does not fall back: the batch's own exception surfaces."""
     with pytest.raises(Boom):
-        tenforty.evaluate_returns(
+        ots_reference.evaluate_returns(
             year=2024,
             w2_income=BATCH_W2,
             backend="graph",
@@ -344,7 +349,7 @@ def test_mixed_engine_zip_batch_keeps_failed_row_in_place(
     w2 = [50_000.0, FAILING_W2, 60_000.0, 70_000.0]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        frame = tenforty.evaluate_returns(
+        frame = ots_reference.evaluate_returns(
             year=years, w2_income=w2, backend="auto", mode="zip", on_error="ignore"
         )
     assert frame["year"].to_list() == years
@@ -362,13 +367,13 @@ def test_graph_cross_fallback_keeps_batch_row_order(monkeypatch):
         "on_error": "ignore",
         "allow_unvalidated": True,
     }
-    batched = tenforty.evaluate_returns(**call)
+    batched = ots_reference.evaluate_returns(**call)
     monkeypatch.setattr(
         GraphBackend,
         "evaluate_batch",
         lambda self, *args, **kwargs: (_ for _ in ()).throw(Boom("batch failed")),
     )
-    fallback = tenforty.evaluate_returns(**call)
+    fallback = ots_reference.evaluate_returns(**call)
     keys = ["filing_status", "w2_income", "taxable_interest"]
     assert fallback.select(keys).rows() == batched.select(keys).rows()
     assert fallback["total_tax"].to_list() == pytest.approx(

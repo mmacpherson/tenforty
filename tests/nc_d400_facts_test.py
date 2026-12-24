@@ -11,6 +11,7 @@ import pytest
 import tenforty
 from tenforty import UnsupportedInputError, state_facts
 from tenforty.state_facts import NC
+from tests.fixtures import ots_reference
 
 US_INTEREST = "nc.schedule_s.line_18.us_obligation_interest_taxed"
 OTS_OTHER_INCOME = "nc.schedule_s.part_b.ots_other_income_taxed"
@@ -143,7 +144,7 @@ def _ids(result):
 )
 def test_schedule_s_facts_match_the_derivation(case, year, inputs, facts, taxable, tax):
     """Schedule S line 1 adds the fact; Part B deducts the rest of Schedule 1."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="NC",
         backend="graph",
@@ -180,7 +181,7 @@ def test_schedule_s_facts_match_the_derivation(case, year, inputs, facts, taxabl
 def test_federal_amounts_need_the_north_carolina_part(year, inputs, field, condition):
     """The refusal names the fact, the Schedule S line, and that 0 is valid."""
     with pytest.raises(UnsupportedInputError) as refusal:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year, state="NC", backend="graph", w2_income=50_000, **inputs
         )
     message = str(refusal.value)
@@ -203,7 +204,7 @@ def test_federal_amounts_need_the_north_carolina_part(year, inputs, field, condi
 def test_a_part_above_the_federal_amount_is_refused(inputs, facts):
     """A fact above its federal amount, or with a nonpositive one, is refused."""
     with pytest.raises(UnsupportedInputError, match="cannot exceed"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2025,
             state="NC",
             backend="graph",
@@ -216,10 +217,10 @@ def test_a_part_above_the_federal_amount_is_refused(inputs, facts):
 @pytest.mark.requires_graph
 def test_negative_schedule_1_income_deducts_nothing_more():
     """A negative Schedule 1 amount is already in federal AGI; nothing is deducted."""
-    base = tenforty.evaluate_return(
+    base = ots_reference.evaluate_return(
         year=2025, state="NC", backend="graph", w2_income=50_000
     )
-    loss = tenforty.evaluate_return(
+    loss = ots_reference.evaluate_return(
         year=2025,
         state="NC",
         backend="graph",
@@ -234,7 +235,7 @@ def test_negative_schedule_1_income_deducts_nothing_more():
 def test_itemized_refusal_says_what_north_carolina_itemizes():
     """The refusal names Schedule A line 10 and says that 0 is valid."""
     with pytest.raises(UnsupportedInputError) as refusal:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2025,
             state="NC",
             backend="graph",
@@ -261,10 +262,10 @@ def test_us_obligation_interest_is_reported_where_interest_is_taxed(
     backend, year, income
 ):
     """Both engines tax U.S. obligation interest and report it."""
-    with_income = tenforty.evaluate_return(
+    with_income = ots_reference.evaluate_return(
         year=year, state="NC", backend=backend, w2_income=50_000, **{income: 1_000}
     )
-    without = tenforty.evaluate_return(
+    without = ots_reference.evaluate_return(
         year=year, state="NC", backend=backend, w2_income=50_000
     )
     assert _ids(with_income).count(US_INTEREST) == 1
@@ -275,7 +276,7 @@ def test_us_obligation_interest_is_reported_where_interest_is_taxed(
 @pytest.mark.parametrize("year", [2023, 2024, 2025])
 def test_ots_reports_that_it_taxes_all_of_schedule_1_income(year):
     """OTS takes no Schedule S Part B deduction, and says so."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year, state="NC", backend="ots", w2_income=50_000, schedule_1_income=1_000
     )
     assert _ids(result).count(OTS_OTHER_INCOME) == 1
@@ -284,7 +285,7 @@ def test_ots_reports_that_it_taxes_all_of_schedule_1_income(year):
 @pytest.mark.requires_graph
 def test_graph_does_not_report_the_ots_reading():
     """The graph deducts the untaxed part, so the OTS record does not apply."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2025,
         state="NC",
         backend="graph",
@@ -300,12 +301,12 @@ def test_graph_does_not_report_the_ots_reading():
 def test_ots_refuses_children_it_would_drop(year):
     """OTS NC_D400 takes no line 10a count; dependents who are not CTC children pass."""
     with pytest.raises(UnsupportedInputError) as refusal:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year, state="NC", backend="ots", w2_income=50_000, num_dependents=1
         )
     assert "num_ctc_dependents=0" in str(refusal.value)
     assert "tenforty-r91.12" in str(refusal.value)
-    tenforty.evaluate_return(
+    ots_reference.evaluate_return(
         year=year,
         state="NC",
         backend="ots",
@@ -354,7 +355,7 @@ def test_married_separate_follows_the_spouse_deduction(
         facts["itemized_deductions"] = itemized
         inputs["state_and_local_taxes"] = itemized
         inputs["standard_or_itemized"] = "Itemized"
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="NC",
         filing_status="Married/Sep",
@@ -373,7 +374,7 @@ def test_married_separate_follows_the_spouse_deduction(
 def test_married_separate_requires_the_spouse_fact(year, backend):
     """No default: the refusal names the fact and says False is valid."""
     with pytest.raises(UnsupportedInputError) as refused:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year,
             state="NC",
             filing_status="Married/Sep",
@@ -393,14 +394,14 @@ OTS_SEPARATE = "nc.d400.line_11.ots_separate_standard_deduction"
 @pytest.mark.parametrize("year", [2023, 2024, 2025])
 def test_ots_separate_return_reports_the_standard_deduction(year):
     """OTS cannot know the spouse itemizes, so it says it took the standard."""
-    separate = tenforty.evaluate_return(
+    separate = ots_reference.evaluate_return(
         year=year,
         state="NC",
         filing_status="Married/Sep",
         w2_income=60_000,
         backend="ots",
     )
-    single = tenforty.evaluate_return(
+    single = ots_reference.evaluate_return(
         year=year, state="NC", filing_status="Single", w2_income=60_000, backend="ots"
     )
     assert OTS_SEPARATE in {record.id for record in separate.assumptions}

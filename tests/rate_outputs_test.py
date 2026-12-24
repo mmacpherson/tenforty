@@ -18,8 +18,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends import available_backends
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 DERIVATION = (
     Path(__file__).resolve().parent.parent

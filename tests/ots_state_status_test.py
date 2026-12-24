@@ -18,8 +18,8 @@ backend; the arithmetic is beside each case.
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.models import UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_ots
 

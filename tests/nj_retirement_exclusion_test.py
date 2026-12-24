@@ -14,8 +14,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return, state_facts
+from tenforty import state_facts
 from tenforty.models import UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_graph
 
@@ -666,7 +667,7 @@ def test_wage_earner_reports_no_retirement_assumption():
 
 def test_batches_report_rather_than_refuse():
     """evaluate_returns gets the assumption on each row, not a refusal."""
-    from tenforty import evaluate_returns
+    from tests.fixtures.ots_reference import evaluate_returns
 
     frame = evaluate_returns(
         year=2025,

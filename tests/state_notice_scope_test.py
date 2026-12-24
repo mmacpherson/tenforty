@@ -8,8 +8,9 @@ affect, and states missing a record the others give.
 
 import pytest
 
-from tenforty import evaluate_return, state_facts
+from tenforty import state_facts
 from tenforty.models import UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_graph
 

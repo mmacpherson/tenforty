@@ -10,9 +10,9 @@ import warnings
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.graph_scope import KNOWN_GRAPH_DEFECTS
 from tenforty.models import OTSState, TaxReturnInput, UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 
 @pytest.mark.requires_ots

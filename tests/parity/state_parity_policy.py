@@ -1088,7 +1088,7 @@ def parity_residuals(
 
 def evaluate_both(case: dict) -> tuple[dict[str, float], dict[str, float]]:
     """Evaluate one W-2-only case on the OTS and graph backends."""
-    from tenforty import evaluate_return
+    from tests.fixtures.ots_reference import evaluate_return
     from tests.fixtures.required_facts import credit_neutral_facts
 
     results = []

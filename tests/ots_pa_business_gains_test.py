@@ -36,6 +36,7 @@ import pytest
 import tenforty
 from tenforty import core
 from tenforty.models import NATURAL_FORM_CONFIG
+from tests.fixtures import ots_reference
 
 YEARS = (2023, 2024, 2025)
 CENT = 0.005
@@ -159,7 +160,7 @@ def _accepted_tax(case: Case) -> tuple[float, ...]:
 def test_ots_pa_matches_the_independent_derivation(case, year, monkeypatch):
     """Evidence: independent derivation, RECORD summary table, case by case."""
     monkeypatch.setattr(core, "_OTS_REFUSED_INCOMPLETE_YEARS", {})
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="PA",
         filing_status=case.filing_status,
@@ -195,7 +196,7 @@ depend on the federal Schedule SE tax, which is what OTS omits.
 def test_2023_self_employment_cases_are_refused_for_schedule_se(case, backend):
     """The nt4h refusal precedes the PA computation for 2023 SE income."""
     with pytest.raises(tenforty.UnsupportedInputError, match=r"tenforty-nt4h"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2023,
             state="PA",
             filing_status=case.filing_status,
@@ -225,7 +226,7 @@ CLASS_INPUTS = (
 
 
 def _pa_return(filing_status, state="PA", **amounts):
-    return tenforty.evaluate_return(
+    return ots_reference.evaluate_return(
         year=2025,
         state=state,
         filing_status=filing_status,
@@ -287,7 +288,7 @@ def test_other_states_never_report_the_pa_record(state):
 @pytest.mark.requires_ots
 def test_batch_rows_carry_the_record_exactly_where_the_scalar_does():
     """The frame's assumptions column agrees with evaluate_return row by row."""
-    frame = tenforty.evaluate_returns(
+    frame = ots_reference.evaluate_returns(
         year=2025,
         state="PA",
         filing_status=["Single", "Married/Joint"],
@@ -328,8 +329,8 @@ def test_formerly_refused_inputs_now_compute_and_raise_pa_tax(
         monkeypatch.setattr(core, "_OTS_REFUSED_INCOMPLETE_YEARS", {})
     choice = {} if backend is None else {"backend": backend}
     single = {"year": year, "state": "PA", "filing_status": "Single"}
-    base = tenforty.evaluate_return(**single, w2_income=60_000.0, **choice)
-    changed = tenforty.evaluate_return(
+    base = ots_reference.evaluate_return(**single, w2_income=60_000.0, **choice)
+    changed = ots_reference.evaluate_return(
         **single, w2_income=60_000.0, **{name: FORMERLY_REFUSED[name]}, **choice
     )
     assert changed.state_total_tax > base.state_total_tax

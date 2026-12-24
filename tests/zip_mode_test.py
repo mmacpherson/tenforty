@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 
 class TestZipSemantics:

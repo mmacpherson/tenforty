@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.models import NUMERIC_OUTPUT_FIELDS, InterpretedTaxReturn
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 FIXTURE = Path(__file__).parent / "fixtures" / "taxcalc_goldens.json"
 OUTPUT_FIELDS = NUMERIC_OUTPUT_FIELDS

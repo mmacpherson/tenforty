@@ -14,15 +14,10 @@ import inspect
 import pytest
 
 import tenforty
-from tenforty import (
-    UnsupportedInputError,
-    evaluate_return,
-    evaluate_returns,
-    marginal_rate,
-    solve_for_income,
-)
+from tenforty import UnsupportedInputError, marginal_rate, solve_for_income
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import OTSDeductionType, TaxReturnInput
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 STANDARD_DEDUCTION_SINGLE = {2024: 14_600.0, 2025: 15_750.0}
 BACKENDS = ["ots", "graph"]

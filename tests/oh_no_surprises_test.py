@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 import tenforty
-from tenforty import evaluate_return
 from tenforty.models import UnsupportedInputError
 from tenforty.state_facts import OH
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_graph
 

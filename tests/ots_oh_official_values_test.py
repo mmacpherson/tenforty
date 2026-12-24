@@ -10,8 +10,8 @@ import math
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.models import UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return
 
 from .fixtures.state_official_cases import OH_CASES, OfficialCase
 from .state_official_values_test import CENT, QUANTITIES

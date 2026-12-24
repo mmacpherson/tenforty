@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-import tenforty
+from tests.fixtures import ots_reference
 
 RENTAL_QBI = "federal.qbi.rental_not_qualified_ots_pre_2024"
 RENTAL_RETURN = {"w2_income": 60_000, "rental_income": 50_000}
@@ -26,7 +26,7 @@ def _ids(result) -> list[str]:
 @pytest.mark.parametrize("backend", ["ots", "auto"])
 def test_rental_return_reports_the_nonqualifying_assumption(year, backend):
     """A rental return on OTS 2018-2023 reports the nonqualifying-rental record."""
-    result = tenforty.evaluate_return(year=year, backend=backend, **RENTAL_RETURN)
+    result = ots_reference.evaluate_return(year=year, backend=backend, **RENTAL_RETURN)
     (record,) = [r for r in result.assumptions if r.id == RENTAL_QBI]
     assert record.state is None
     assert record.value == "not_qualified"
@@ -41,7 +41,7 @@ def test_rental_return_reports_the_nonqualifying_assumption(year, backend):
 @pytest.mark.requires_ots
 def test_archived_2018_rental_case_is_the_nonqualifying_outcome():
     """The archived 2018 case lands on S2b and carries the record."""
-    result = tenforty.evaluate_return(year=2018, backend="ots", **RENTAL_RETURN)
+    result = ots_reference.evaluate_return(year=2018, backend="ots", **RENTAL_RETURN)
     assert result.total_tax == pytest.approx(17_816, abs=0.5)
     assert RENTAL_QBI in _ids(result)
 
@@ -50,7 +50,7 @@ def test_archived_2018_rental_case_is_the_nonqualifying_outcome():
 @pytest.mark.parametrize("year", range(2018, 2026))
 def test_zero_rental_reports_nothing(year):
     """Zero rental_income carries no record in any year."""
-    result = tenforty.evaluate_return(year=year, backend="ots", w2_income=60_000)
+    result = ots_reference.evaluate_return(year=year, backend="ots", w2_income=60_000)
     assert RENTAL_QBI not in _ids(result)
 
 
@@ -63,7 +63,7 @@ def test_2024_and_2025_report_nothing(year, backend):
     This does not show those years handle rental QBI: they report a zero QBI
     deduction on this return too (tenforty-iprv).
     """
-    result = tenforty.evaluate_return(year=year, backend=backend, **RENTAL_RETURN)
+    result = ots_reference.evaluate_return(year=year, backend=backend, **RENTAL_RETURN)
     assert RENTAL_QBI not in _ids(result)
 
 
@@ -71,7 +71,7 @@ def test_2024_and_2025_report_nothing(year, backend):
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_graph_reports_nothing(year):
     """The pre-2024 record is not emitted by the graph (rental QBI: tenforty-iprv)."""
-    result = tenforty.evaluate_return(year=year, backend="graph", **RENTAL_RETURN)
+    result = ots_reference.evaluate_return(year=year, backend="graph", **RENTAL_RETURN)
     assert RENTAL_QBI not in _ids(result)
 
 
@@ -80,11 +80,11 @@ def test_graph_reports_nothing(year):
 def test_batch_rows_agree_with_scalar(year):
     """Each batch row carries the record exactly where the scalar does."""
     rentals = [0.0, 50_000.0]
-    frame = tenforty.evaluate_returns(
+    frame = ots_reference.evaluate_returns(
         year=year, w2_income=60_000.0, rental_income=rentals, backend="ots"
     )
     for row in frame.iter_rows(named=True):
-        scalar = tenforty.evaluate_return(
+        scalar = ots_reference.evaluate_return(
             year=year,
             backend="ots",
             w2_income=60_000.0,

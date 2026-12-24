@@ -7,7 +7,8 @@ import pytest
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return, routing
+from tenforty import routing
+from tests.fixtures.ots_reference import evaluate_return
 from tests.fixtures.required_facts import credit_neutral_facts
 from tests.parity.state_parity_policy import (
     SIGNATURES,

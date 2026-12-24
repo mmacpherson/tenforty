@@ -37,10 +37,10 @@ line rounded.
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends import GraphBackend
 from tenforty.models import TaxReturnInput
 from tenforty.state_facts import IN
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 # (scenario, year, filing status, wages, children, permitted 1040 line 24 values)
 DERIVED_LINE_24 = [

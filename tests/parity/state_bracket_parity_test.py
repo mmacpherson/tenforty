@@ -14,8 +14,8 @@ exactly that region and those two rates; the strict-xfail burn-in records it.
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.backends import available_backends
+from tests.fixtures.ots_reference import evaluate_return
 from tests.fixtures.required_facts import credit_neutral_facts
 
 OTS_PRINT_PRECISION = 0.05

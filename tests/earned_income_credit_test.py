@@ -22,7 +22,7 @@ import math
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 from .graph_autodiff_properties_test import skip_if_graph_unavailable
 

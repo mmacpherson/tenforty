@@ -10,7 +10,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 
 def graph_available():  # noqa: D103
@@ -260,7 +260,7 @@ def test_se_tax_graph_batch_matches_single():
     expands to zip in Python before the Rust call, so the filing status is known
     for each row. Fixed by tenforty-tve (F9).
     """
-    from tenforty import evaluate_returns
+    from tests.fixtures.ots_reference import evaluate_returns
 
     kwargs = dict(
         year=2024,

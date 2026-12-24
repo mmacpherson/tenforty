@@ -29,7 +29,6 @@ from functools import cache
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends.graph import GraphBackend, _forms_dir, _state_output_node
 from tenforty.core import map_natural_to_ots_input, parse_ots_return
 from tenforty.mappings import (
@@ -50,6 +49,7 @@ from tenforty.models import (
     UnsupportedInputError,
 )
 from tenforty.state_facts import IN
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 OTS_FORM_IDS = {
     "schedule_se": "US_1040_Sched_SE",

@@ -11,7 +11,7 @@ forced Standard with a larger Schedule A, where the old 'Standard' itemized.
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 # (id, year, status, inputs, election, taxable income, AMT, total tax)
 DERIVED = [

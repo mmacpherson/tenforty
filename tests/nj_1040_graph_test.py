@@ -16,8 +16,9 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns, state_facts
+from tenforty import state_facts
 from tenforty.models import UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 from .ots_nj_exemptions_rental_test import CASES as EXEMPTION_CASES
 from .ots_nj_gains_business_test import CASES as GAINS_CASES

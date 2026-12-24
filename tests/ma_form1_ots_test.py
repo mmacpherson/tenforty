@@ -15,7 +15,7 @@ $2,000 per person (2024 instructions PDF p.10; 2025 PDF p.11).
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_ots
 

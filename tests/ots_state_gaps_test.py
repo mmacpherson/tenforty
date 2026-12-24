@@ -13,7 +13,6 @@ import warnings
 
 import pytest
 
-import tenforty
 from tenforty import (
     BackendUnavailableError,
     FederalItemized,
@@ -26,6 +25,7 @@ from tenforty import (
 from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import STATE_TO_FORM, OTSState
 from tenforty.ots_state_gaps import ITEMIZING_INPUTS, OTS_STATE_INPUT_GAPS
+from tests.fixtures import ots_reference
 from tests.fixtures.required_facts import credit_neutral_facts
 
 pytestmark = [
@@ -156,7 +156,7 @@ def test_qualified_dividends_alone_are_refused_as_ordinary_dividends(state):
     MA 2024 and 2025 map interest and dividends (tenforty-r91.14); 2023 does not.
     """
     with pytest.raises(UnsupportedInputError, match="ordinary_dividends="):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2023, state=state, qualified_dividends=5_000.0, **SINGLE
         )
 
@@ -174,7 +174,7 @@ def test_gaps_are_unique():
 def _assert_default_is_auto(year, state, inputs):
     """Assert an omitted backend gives auto's result, or its refusal, verbatim."""
     try:
-        auto = tenforty.evaluate_return(
+        auto = ots_reference.evaluate_return(
             year=year, state=state, backend="auto", **inputs
         )
     except (
@@ -183,10 +183,10 @@ def _assert_default_is_auto(year, state, inputs):
         UnsupportedReturnError,
     ) as auto_refusal:
         with pytest.raises(type(auto_refusal)) as default_refusal:
-            tenforty.evaluate_return(year=year, state=state, **inputs)
+            ots_reference.evaluate_return(year=year, state=state, **inputs)
         assert str(default_refusal.value) == str(auto_refusal)
         return
-    assert tenforty.evaluate_return(year=year, state=state, **inputs) == auto
+    assert ots_reference.evaluate_return(year=year, state=state, **inputs) == auto
 
 
 REFUSAL_CASES = [
@@ -214,7 +214,7 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         # VA 2024-2025 auto routes to the graph, which computes the age boxes
         # and dependents (tests/va_760_test.py) instead of refusing them.
         inputs = _with(gap, NONZERO[gap.name])
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=year,
             state=_state(gap),
             state_facts=credit_neutral_facts(_state(gap), inputs["filing_status"]),
@@ -226,7 +226,7 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
     if graph_auto and gap.form_id == "NC_D400" and gap.name not in ITEMIZING_INPUTS:
         # NC 2024-2025 auto routes to the graph, which computes the line 10b
         # child deduction instead of refusing num_dependents.
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
         assert result.state_total_tax == NC_GRAPH_GAP_TAX[gap.name, year]
@@ -236,7 +236,7 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         and gap.form_id == "MA_1"
         and graph_state_in_scope(OTSState.MA, year)
     ):
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
         assert result.state_total_tax == MA_GRAPH_TOTAL_TAX[gap.name]
@@ -246,16 +246,16 @@ def test_a_nonzero_gap_input_is_refused(gap, year, backend):
         # Schedule 1-A deduction (Schedule OR-ASC codes 390-392; values in
         # tests/or_no_surprises_test.py). Federal tax stays above the $8,500
         # line 10 cap, so Oregon taxable income falls by the deduction.
-        without = tenforty.evaluate_return(
+        without = ots_reference.evaluate_return(
             year=year, state=_state(gap), **_base(gap), **choice
         )
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
         assert result.state_taxable_income == without.state_taxable_income - 5_000
         return
     with pytest.raises(UnsupportedInputError) as refusal:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year, state=_state(gap), **_with(gap, NONZERO[gap.name]), **choice
         )
     if graph_auto and gap.form_id in ("NC_D400", "VA_760"):
@@ -292,14 +292,16 @@ AZ_AUTO_CASES = [
 @pytest.mark.parametrize(("year", "inputs", "tax"), AZ_AUTO_CASES)
 def test_auto_computes_arizona_inputs_ots_refuses(year, inputs, tax):
     """Auto sends Arizona to graph, which applies the dependent and age lines."""
-    result = tenforty.evaluate_return(year=year, state="AZ", backend="auto", **inputs)
+    result = ots_reference.evaluate_return(
+        year=year, state="AZ", backend="auto", **inputs
+    )
     assert result.state_total_tax == tax
 
 
 @pytest.mark.parametrize(("gap", "year"), GAP_CASES)
 def test_zero_passes(gap, year):
     """A zero value is not a dropped input, so the return computes."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state=_state(gap),
         backend="ots",
@@ -323,8 +325,10 @@ def test_an_unaffected_input_still_computes_and_moves_the_state(
     state, year, unaffected
 ):
     """Inputs the map does carry are not refused, and still reach the state."""
-    base = tenforty.evaluate_return(year=year, state=state, backend="ots", **SINGLE)
-    changed = tenforty.evaluate_return(
+    base = ots_reference.evaluate_return(
+        year=year, state=state, backend="ots", **SINGLE
+    )
+    changed = ots_reference.evaluate_return(
         year=year, state=state, backend="ots", **SINGLE, **unaffected
     )
     assert changed.state_total_tax != base.state_total_tax
@@ -338,7 +342,7 @@ def test_itemizing_inputs_pass_when_the_standard_deduction_is_forced(form_id, na
     extra = {name: NONZERO[name]}
     if name == "state_and_local_taxes":
         extra["federal_itemized"] = FederalItemized(regular_tax=0.0, amt=0.0)
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2025,
         state=state,
         standard_or_itemized="Standard",
@@ -354,7 +358,7 @@ def test_itemizing_refusal_names_the_standard_remedy(form_id):
     """The refusal tells a standard-deduction filer how to proceed."""
     state = FORM_STATE[form_id].value
     with pytest.raises(UnsupportedInputError, match="standard_or_itemized='Standard'"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2025, state=state, itemized_deductions=1, backend="ots", **SINGLE
         )
 
@@ -377,7 +381,7 @@ def test_one_refused_row_refuses_the_whole_batch(monkeypatch, mode, backend):
 
     monkeypatch.setattr(core, "evaluate_natural_input_form", recording)
     with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
-        tenforty.evaluate_returns(
+        ots_reference.evaluate_returns(
             year=2023,
             state="MA",
             w2_income=[60_000.0, 70_000.0],
@@ -404,10 +408,10 @@ def test_each_gap_still_drops_its_input(monkeypatch, gap, year):
         before_call["federal_itemized"] = after_call["federal_itemized"] = itemizer
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        before = tenforty.evaluate_return(
+        before = ots_reference.evaluate_return(
             year=year, state=_state(gap), backend="ots", **before_call
         )
-        after = tenforty.evaluate_return(
+        after = ots_reference.evaluate_return(
             year=year, state=_state(gap), backend="ots", **after_call
         )
     for field in (
@@ -438,7 +442,7 @@ def test_ots_michigan_is_refused(year, backend, on_error):
     """OTS refuses MI under every on_error, naming the reason."""
     choice = {"backend": backend}
     with pytest.raises(UnsupportedReturnError) as refusal:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year, state="MI", **SINGLE, on_error=on_error, **choice
         )
     message = str(refusal.value)
@@ -452,7 +456,7 @@ def test_ots_michigan_is_refused(year, backend, on_error):
 def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
     """One MI row refuses the batch before any row runs."""
     with pytest.raises(UnsupportedReturnError, match="OTS refuses the MI"):
-        tenforty.evaluate_returns(
+        ots_reference.evaluate_returns(
             year=year,
             state=["CA", "MI"],
             w2_income=[60_000.0, 60_000.0],
@@ -466,10 +470,10 @@ def test_a_batch_with_a_michigan_row_is_refused_whole(year, backend):
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
 def test_the_default_computes_michigan_on_graph(year, on_error):
     """The default is auto, which computes MI on graph where OTS refuses it."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year, state="MI", **SINGLE, on_error=on_error
     )
-    assert result == tenforty.evaluate_return(
+    assert result == ots_reference.evaluate_return(
         year=year, state="MI", **SINGLE, on_error=on_error, backend="graph"
     )
     assert result.state_total_tax > 0
@@ -480,7 +484,9 @@ def test_the_default_computes_michigan_on_graph(year, on_error):
 @pytest.mark.parametrize("backend", ["graph", "auto"])
 def test_graph_computes_michigan_without_the_opt_in(year, backend):
     """Graph MI is in scope, so graph and auto compute it."""
-    result = tenforty.evaluate_return(year=year, state="MI", backend=backend, **SINGLE)
+    result = ots_reference.evaluate_return(
+        year=year, state="MI", backend=backend, **SINGLE
+    )
     assert result.state_total_tax > 0
 
 
@@ -493,10 +499,10 @@ def test_ots_michigan_still_applies_no_exemption(monkeypatch, year):
     passes exemptions, this fails: remove the MI entry.
     """
     monkeypatch.setattr(routing, "OTS_REFUSED_RETURNS", {})
-    single = tenforty.evaluate_return(
+    single = ots_reference.evaluate_return(
         year=year, state="MI", w2_income=60_000.0, backend="ots"
     )
-    joint = tenforty.evaluate_return(
+    joint = ots_reference.evaluate_return(
         year=year,
         state="MI",
         w2_income=60_000.0,

@@ -9,9 +9,9 @@ states' obligations (IT-201-I p. 7); line 21 is W-2 414(h) contributions
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.models import UnsupportedInputError
 from tenforty.state_facts import NY
+from tests.fixtures.ots_reference import evaluate_return
 
 CITY_TAX = "ny.it201.city_resident_tax_not_included"
 NO_414H = "ny.it201.line_21.no_414h_contributions"

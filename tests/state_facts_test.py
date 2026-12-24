@@ -13,13 +13,7 @@ import pytest
 from pydantic import ValidationError
 
 import tenforty
-from tenforty import (
-    FederalItemized,
-    core,
-    evaluate_return,
-    evaluate_returns,
-    state_facts,
-)
+from tenforty import FederalItemized, core, state_facts
 from tenforty.backends import graph as graph_backend
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import (
@@ -29,6 +23,7 @@ from tenforty.models import (
     UnsupportedInputError,
 )
 from tenforty.state_facts import OH, Assumption
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 OH_FIELD = "spouses_both_have_qualifying_income"
 MA_ONE_EARNER = "ma.form_1.line_11.one_earner"
@@ -329,7 +324,7 @@ def test_ots_routed_oh_mfj_needs_no_fact():
 def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(engine_calls, value):
     """OTS cannot honour the OH fact: capability error, no fallback to graph."""
     with pytest.raises(UnsupportedInputError, match="never change which backend"):
-        evaluate_return(
+        tenforty.evaluate_return(
             **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )
@@ -344,7 +339,7 @@ def test_ots_error_names_graph_for_both_computed_values(value):
     OH is in graph scope, so the remedy needs no opt-in.
     """
     with pytest.raises(UnsupportedInputError) as refusal:
-        evaluate_return(
+        tenforty.evaluate_return(
             **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),
         )

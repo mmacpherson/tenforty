@@ -19,7 +19,7 @@ Expected values, none produced by either backend:
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 from .fixtures.state_official_batch2.ca import CASES as CA_OFFICIAL_CASES
 

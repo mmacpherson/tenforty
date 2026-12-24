@@ -18,8 +18,8 @@ Three tiers of test scenarios:
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.state_facts import MODELS
+from tests.fixtures.ots_reference import evaluate_return
 
 from .helpers import graph_backend_available
 from .tax_scenario import KnownDefect, TaxScenario

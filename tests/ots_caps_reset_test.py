@@ -23,6 +23,7 @@ the expected value, so no figure here comes from tenforty.
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -31,6 +32,8 @@ from tenforty.models import SUBORDINATE_FORM_CONFIG
 
 pytestmark = pytest.mark.requires_ots
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
 YEARS = tuple(range(2018, 2026))
 CAPS_SETTERS = ("NC_D400", "OH_IT1040", "PA_40")
 MIXED_CASE_NAMES = {"Your1stName:": "Mixedcase", "YourLastName:": "Lower-name"}
@@ -38,7 +41,7 @@ MIXED_CASE_NAMES = {"Your1stName:": "Mixedcase", "YourLastName:": "Lower-name"}
 _CHILD = """\
 import json, sys, tempfile
 tempfile.tempdir = sys.argv[1]
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 from tenforty.core import otslib
 from tenforty.core import evaluate_form
 from tenforty.core import OTS_FORM_CONFIG, generate_ots_return
@@ -72,6 +75,7 @@ print(json.dumps(outcomes))
 def _run_in_child(tmp_dir, steps):
     completed = subprocess.run(
         [sys.executable, "-c", _CHILD, str(tmp_dir), json.dumps(steps)],
+        cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=True,

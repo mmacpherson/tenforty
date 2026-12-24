@@ -3,14 +3,14 @@ import warnings
 
 import pytest
 
-import tenforty
 from tenforty import OTSError, OTSErrorPolicy
+from tests.fixtures import ots_reference
 
 
 @pytest.mark.requires_ots
 def test_on_error_raise_is_default():
     """Verify that on_error='raise' is the default behavior."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2024,
         filing_status="Single",
         w2_income=50000,
@@ -24,7 +24,7 @@ def test_on_error_warn_emits_runtime_warning():
     """Verify that on_error='warn' emits RuntimeWarning on OTS issues."""
     with warnings.catch_warnings(record=True):
         warnings.simplefilter("always")
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=2024,
             filing_status="Single",
             w2_income=50000,
@@ -39,7 +39,7 @@ def test_on_error_ignore_silently_continues():
     """Verify that on_error='ignore' does not emit warnings."""
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=2024,
             filing_status="Single",
             w2_income=50000,
