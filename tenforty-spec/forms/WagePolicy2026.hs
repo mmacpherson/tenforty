@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, mixedBox1Max, mixedBox5Max, socialSecurityBox, investmentKeys, investmentLimit, wageMedicare, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, mixedBox1Max, mixedBox5Max, socialSecurityBox, secondBox, firstProfit, secondProfit, investmentKeys, investmentLimit, wageMedicare, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
 
 import Data.Text (Text)
 import TenForty
@@ -81,14 +81,17 @@ mixedBox1Max, mixedBox5Max :: Integer
 mixedBox1Max = 220000
 mixedBox5Max = 225000
 
-socialSecurityBox :: Text
+socialSecurityBox, secondBox, firstProfit, secondProfit :: Text
+secondBox = "us_schedule_se_b_L8a"
+firstProfit = "us_schedule_1_FirstBusiness"
+secondProfit = "us_schedule_1_SecondBusiness"
 socialSecurityBox = "us_schedule_se_L8a"
 
 wageMedicare :: (FormId, LineId)
 wageMedicare = ("us_form_8959", "L12")
 
 seKeys :: [Text]
-seKeys = ["us_schedule_1_L3", "se_scope_Supplied"]
+seKeys = [firstProfit, secondProfit, "se_scope_Supplied"]
 
 investmentKeys :: [Text]
 investmentKeys = ["us_schedule_b_L1", "us_schedule_b_L5", "wages_L3a"]

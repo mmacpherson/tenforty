@@ -2,7 +2,7 @@
 module YearCatalog (Stage (..), Coverage (..), BuiltYear (..), YearSet (..), catalog, selectYear, validateYear, releasedSets) where
 
 import AllForms (allForms)
-import Control.Monad (unless, when)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Bifunctor (first)
@@ -88,12 +88,12 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (socialSecurityBox : boxInputs ++ investmentKeys ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (socialSecurityBox : secondBox : boxInputs ++ investmentKeys ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
   let describeBox (owner, number) = object ["owner" .= owner, "box" .= number]
-  case filter ((== "us_schedule_se") . formId) forms of
+  forM_ ["us_schedule_se", "us_schedule_se_b"] $ \ident -> case filter ((== ident) . formId) forms of
     [se] | ("L8a", "w2_ss_wages") `elem` [(lineId ln, lineName ln) | ln <- formInputs se], reachesLine se "L8a" "L9" -> pure ()
     _ -> Left "Expected Schedule SE line 8a covered wages to reach line 9"
   allowed <- uncurry exported wageMedicare
@@ -107,7 +107,7 @@ compileCoverage forms resolved WageHouseholds = do
               "households" .= map (describeHousehold allowed) households,
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
-              "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) descriptors),
+              "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
               "wage_medicare_guard" .= allowed,
@@ -155,7 +155,7 @@ describeProvisional households item =
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
-      BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions, including the minimum deduction.")
+      BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]]
@@ -176,7 +176,7 @@ describeHousehold allowed h =
            "exclude_true" .= map show (if h == Head then dependentExclusions else requiredExclusions),
            "spouse_confirm_true" .= map show (spouseFacts h),
            "required_boxes" .= requiredBoxes h,
-           "inactive_social_security_zero" .= [socialSecurityBox],
+           "inactive_social_security_zero" .= [socialSecurityBox, secondBox],
            "inactive_investment_zero" .= investmentKeys,
            "inactive_se_zero" .= seKeys,
            "inactive_saver_zero" .= saverKeys TwoOwners,
@@ -311,12 +311,12 @@ describeDependents h path =
 
 -- A mixed return can owe both Form 8959 components. The only waived
 -- zero check is the wage/RRTA subtotal. All other guards still apply.
--- Variant selection explicitly identifies the business owner and each W-2.
+-- Variant selection explicitly identifies each business owner and each W-2.
 -- Absence of a W-2 also requires an affirmative confirmation.
 jointBusinesses :: [(T.Text, T.Text, [T.Text])]
 jointBusinesses =
   [ ("se_" <> owner <> "_" <> jobs <> "_w2", owner, workers)
-  | owner <- ["primary", "spouse"],
+  | owner <- ["primary", "spouse", "both"],
     (jobs, workers) <- [("both", ["primary", "spouse"]), ("primary", ["primary"]), ("spouse", ["spouse"])]
   ]
 
@@ -330,18 +330,19 @@ describeSE allowed joint =
   object $
     [ "confirm_true"
         .= ( map show [Under65, NotBlind, NotClaimable, NoDependents, StandardDeduction, NoCredits, NoForm1062]
-               ++ ["OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
-               ++ [flag | h == TwoOwners, flag <- ["SoleOwnerOnly", "NoJointVenture", "NoCommunityAllocation", "NoOtherBusiness", "NoReclassifiedWages"]]
+               ++ [if dual then "OneActiveDomesticQualifiedNonSSTBEach" else "OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
+               ++ [flag | h == TwoOwners, flag <- [if dual then "SeparateSoleOwners" else "SoleOwnerOnly", "NoJointVenture", "NoCommunityAllocation", "NoOtherBusiness", "NoReclassifiedWages"]]
                ++ case allowed of
                  Nothing -> ["NoW2", "ScheduleCLine31Only"]
                  Just _ -> [employment "primary", "W2AndScheduleCLine31Only", "NoTips", "OrdinaryCoveredWagesOnly", "DeferralsAlreadyExcludedFromBox1"]
            ),
-      "inactive_se_zero" .= ([] :: [T.Text]),
+      "inactive_se_zero" .= [secondProfit | not dual],
       "required_amounts"
         .= object
-          [ "us_schedule_1_L3" .= object ["owner" .= owner, "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True],
-            "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "provisional_item" .= show BusinessDeduction, "whole_cents" .= False]
-          ],
+          ( [Key.fromText key .= object ["owner" .= who, "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True] | (key, _, who) <- businesses]
+              ++ [ "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "provisional_item" .= show BusinessDeduction, "whole_cents" .= False]
+                 ]
+          ),
       "scope"
         .= object
           ( ["max_pre_qbi_taxable" .= seCeiling h, "minimum_deduction_excluded" .= seMinimum, "source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf sections 4.06, 4.26, 2.12" :: T.Text)]
@@ -356,8 +357,8 @@ describeSE allowed joint =
         Just wageTax ->
           [ "allow_nonzero" .= [wageTax],
             "whole_cents" .= True,
-            "inactive_social_security_zero" .= [socialSecurityBox | owner `notElem` workers],
-            "box3" .= object ["owner_from" .= ("us_schedule_1_L3" :: T.Text), "w2_owners" .= workers, "input" .= socialSecurityBox, "box5_cap" .= wageBase, "source" .= ("https://www.irs.gov/pub/irs-pdf/iw2w3.pdf pp. 18-19, zero tips" :: T.Text)],
+            "inactive_social_security_zero" .= [key | key <- [socialSecurityBox, secondBox], key `notElem` [ss | (_, ss, who) <- businesses, who `elem` workers]],
+            "box3" .= object ["owner_from" .= Map.fromList [(ss, key) | (key, ss, _) <- businesses], "w2_owners" .= workers, "box5_cap" .= wageBase, "source" .= ("https://www.irs.gov/pub/irs-pdf/iw2w3.pdf pp. 18-19, zero tips" :: T.Text)],
             "box1" .= object ["positive_per_owner" .= True, "total_min_inclusive" .= box1Floor h, "total_max_inclusive" .= (if h == TwoOwners then 300000 else mixedBox1Max)],
             "box5" .= object ["nonnegative_per_owner" .= True, "total_min_inclusive" .= box1Floor h, "total_max_inclusive" .= (if h == TwoOwners then 325000 else mixedBox5Max), "at_least_box1" .= True],
             "bounds_source" .= ("Box 1 and 5 maxima limit development scope. The minimum excludes the no-child EIC range." :: T.Text)
@@ -365,7 +366,9 @@ describeSE allowed joint =
   where
     h = maybe OneOwner (const TwoOwners) joint
     (owner, workers) = fromMaybe ("primary", ["primary"]) joint
+    dual = owner == "both"
+    businesses = (firstProfit, socialSecurityBox, if dual then "primary" else owner) : [(secondProfit, secondBox, "spouse") | dual]
     employment person
       | person `elem` workers = "OneW2"
-      | person == owner = "NoW2"
+      | dual || person == owner = "NoW2"
       | otherwise = "NoIncome"
