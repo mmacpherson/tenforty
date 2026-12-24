@@ -1,6 +1,6 @@
 -- | Conservative test-only subset of the single W-2 arithmetic.
 -- We still require the caller to establish the ordinary route.
-module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, requireZeroAMT) where
+module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, requireZeroAMT, checkExclusions, requireZeroLine) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -37,8 +37,7 @@ data WageRequest = WageRequest
 admitWages :: WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
 admitWages request = do
   unless (filingStatus request == Just Single) (Left "Require Single filing status")
-  forM_ [minBound .. maxBound] $ \item ->
-    unless (Map.lookup item (exclusions request) == Just True) (Left ("Require confirmation: " ++ show item))
+  checkExclusions (exclusions request)
   wages <- maybe (Left "Missing W-2 box 1") Right (box1 request)
   medicare <- maybe (Left "Missing W-2 box 5") Right (box5 request)
   -- 2026 Publication 1040 EIC Table, no-child column, nonjoint footnote.
@@ -55,8 +54,16 @@ admitWages request = do
   pure prepared
 
 requireZeroAMT :: (ComputationGraph, Map.Map Text Double) -> Either String ()
-requireZeroAMT (g, values) = do
-  let label = "us_1040_A11"
+requireZeroAMT = requireZeroLine Single "us_1040_A11"
+
+requireZeroLine :: FilingStatus -> String -> (ComputationGraph, Map.Map Text Double) -> Either String ()
+requireZeroLine status label (g, values) = do
+  let description = if label == "us_1040_A11" then "Form 6251 line 11" else label
   case findNodeByName (cgNodes g) label of
-    Nothing -> Left "Missing Form 6251 line 11"
-    Just _ -> unless (evalGraphWithInputs g Single values label == 0) (Left "Nonzero Form 6251 line 11")
+    Nothing -> Left ("Missing " ++ description)
+    Just _ -> unless (evalGraphWithInputs g status values label == 0) (Left ("Nonzero " ++ description))
+
+checkExclusions :: Map.Map Exclusion Bool -> Either String ()
+checkExclusions supplied =
+  forM_ [minBound .. maxBound] $ \item ->
+    unless (Map.lookup item supplied == Just True) (Left ("Require confirmation: " ++ show item))

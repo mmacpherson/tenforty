@@ -37,6 +37,7 @@ import Form6251Spec2026 qualified
 import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
 import HsaSpec2026 qualified
+import JointWagesSpec2026 qualified
 import OperationCorpusSpec qualified
 import Ordinary1040Spec2026 qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
@@ -144,6 +145,7 @@ spec n = do
   Form8880Spec2026.spec
   Form8959Spec2026.spec
   HsaSpec2026.spec
+  JointWagesSpec2026.spec
   OperationCorpusSpec.spec
   Ordinary1040Spec2026.spec
   WageReplay2026.spec
