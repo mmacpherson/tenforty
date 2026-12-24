@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys) where
 
 import Data.Text (Text)
 import TenForty
@@ -66,7 +66,7 @@ box5Ceiling OneOwner = 200000
 box5Ceiling TwoOwners = 250000
 
 zeroChecks :: [(FormId, LineId)]
-zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12")]
+zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI")]
 
 -- The saver path replaces NoCredits with NoOtherCredits. The form can
 -- allow one eligible spouse to claim alone. This narrower policy requires
@@ -103,3 +103,23 @@ saverAmounts h =
 
 saverKeys :: Household -> [Text]
 saverKeys h = [key | (key, _, _) <- saverAmounts h]
+
+data HsaFact = PrimaryHasHSA | AllOwnersEligibleEveryMonth | FixedCoverageAllYear | NoMedicareForOwners | NoOtherAdjustments | NoArcherMSA | NoQualifiedFunding | NoDistributions | NoPartIII | NoPriorExcess | CodeWForCurrentYearOnly | NoUnreportedSpouseCoverage | FamilyAllocationConfirmed
+  deriving (Eq, Ord, Show, Enum, Bounded)
+
+hsaFacts :: [HsaFact]
+hsaFacts = [minBound .. maxBound]
+
+hsaConfirmations :: [Confirmation]
+hsaConfirmations = filter (/= NoAdjustments) confirmations
+
+hsaAmounts :: Household -> [(Text, Text, Text)]
+hsaAmounts h =
+  owner "A" "primary" ++ case h of
+    OneOwner -> []
+    TwoOwners -> owner "B" "spouse" ++ [("us_form_8889_Both", "both", "two_hsas"), ("us_form_8889_Share", "both", "primary_family_allocation")]
+  where
+    owner suffix who = [("us_form_8889_" <> k <> suffix, who, field) | (k, field) <- [("Family", "family_coverage"), ("Older", "age_55_or_older"), ("L2", "direct"), ("L9", "w2_box12_code_w")]]
+
+hsaKeys :: Household -> [Text]
+hsaKeys h = [key | (key, _, _) <- hsaAmounts h]

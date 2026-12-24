@@ -25,14 +25,14 @@ prepare1040 route amounts = do
   pure (compileForm frm, amounts)
 
 ordinary1040 :: Either FormError Form
-ordinary1040 = ordinary1040With (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
+ordinary1040 = ordinary1040With (.-.) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
 
-ordinary1040With :: FormBuilder (Expr Dollars) -> Either FormError Form
-ordinary1040With additionalTax = form "us_1040" 2026 $ do
+ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
+ordinary1040With adjustedIncome additionalTax = form "us_1040" 2026 $ do
   defineTable federalBracketsTable2026
   income <- keyInput "L9" "income" "Total income"
   adjustments <- keyInput "L10" "adjustments" "Adjustments to income"
-  agi <- interior "L11a" "agi" (income .-. adjustments)
+  agi <- interior "L11a" "agi" (adjustedIncome income adjustments)
   deduction <- keyInput "L12e" "deduction" "Standard or itemized deduction"
   charity <- keyInput "L12f" "charity" "Charitable deduction for non-itemizers"
   additional <- keyInput "L13a" "additional" "Schedule 1-A line 44"
