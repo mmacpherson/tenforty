@@ -61,6 +61,53 @@ admitVariant status wages spouseWages variant = case spouseWages of
 
 spec :: Spec
 spec = describe "2026 Schedule 8812 Part I" $ do
+  it "checks the survivor's own two wage boxes, joint tax and nonjoint credit threshold" $ do
+    cases <- fixtureRows "qss-wages-2026" "cases.csv"
+    length cases `shouldBe` 29
+    forM_ cases $ \row -> do
+      let value k = read (row Map.! k)
+          wages = value "box1"
+          request = WageRequest (Just QualifyingWidow) (Just Ordinary) (yes dependentConfirmations) (yes dependentExclusions) (Just wages) (Just (value "box5"))
+          credit = Dependents (yes (dependentFactsFor Survivor)) (dependentInputs row)
+      case admitWagesWith credit request of
+        Left reason -> do
+          row Map.! "admit" `shouldBe` "no"
+          let bound
+                | wages < 62974 = "zero-EIC"
+                | wages > 200000 = "box 1"
+                | otherwise = "Medicare wage"
+          reason `shouldBe` ("Outside the verified " ++ bound ++ " range")
+        Right prepared -> do
+          row Map.! "admit" `shouldBe` "yes"
+          let amt = [("F6251_L" ++ k, "us_form_6251_A" ++ k) | k <- ["4", "5", "6", "7", "9", "10", "11"]]
+              medicare = [("F8959_L" ++ k, "us_form_8959_L" ++ k) | k <- ["4", "5", "6", "7", "12"]]
+          check row QualifyingWidow prepared (("F1040_L12e", "wages_L12e") : amt ++ medicare ++ dependentLines)
+  it "isolates the survivor credit phaseout and investment threshold outside household scope" $ do
+    controls <- fixtureRows "qss-wages-2026" "controls.csv"
+    length controls `shouldBe` 6
+    g <- either (fail . show) pure isolated
+    forM_ controls $ \row -> do
+      let amount key = read (row Map.! key)
+      case row Map.! "group" of
+        "C1" -> do
+          let amounts = Map.fromList [(T.pack k, amount ("S8812_" ++ k)) | k <- ["L1", "L4", "L6", "L13"]]
+          check row QualifyingWidow (g, amounts) [("S8812_" ++ k, k) | k <- partLines]
+        "C2" -> do
+          (graph, base) <- either fail pure (assembleWages Survivor NoCredit [amount "box1", amount "box5"])
+          let inputs = Map.insert "us_schedule_b_L1" (amount "taxable_interest") base
+          check row QualifyingWidow (graph, inputs) [("F8960_L15", "wages_OverNIIT")]
+        other -> expectationFailure other
+  it "requires every survivor confirmation and excludes other dependents" $ do
+    let flags = dependentFactsFor Survivor
+        amounts = Map.fromList [("us_form_8812_L4", 1), ("us_form_8812_L6", 0), ("us_form_8812_L13", 0)]
+        refusal facts values = case admitVariant QualifyingWidow 75000 Nothing (Dependents facts values) of
+          Left err -> pure err
+          Right _ -> fail "Expected refusal"
+    forM_ flags $ \k -> do
+      refusal (Map.delete k (yes flags)) amounts `shouldReturn` ("Require confirmation: " ++ show k)
+      refusal (Map.insert k False (yes flags)) amounts `shouldReturn` ("Require confirmation: " ++ show k)
+    refusal (yes flags) (Map.insert "us_form_8812_L6" 1 amounts) `shouldReturn` "Require qualifying children only"
+    refusal (yes flags) amounts `shouldReturn` "Nonzero us_form_8812_Mismatch"
   it "requires explicit counts and refuses a provisional amount that disagrees with line 18" $ do
     let supplied = Map.fromList [("us_form_8812_L4", 1), ("us_form_8812_L6", 0), ("us_form_8812_L13", 0)]
         refuse values = case admit HeadOfHousehold 75000 Nothing values of
@@ -153,11 +200,8 @@ spec = describe "2026 Schedule 8812 Part I" $ do
       let value k = read (row Map.! k)
           status = filing row
           partner = if status == MarriedJoint then Just (value "W2_box1_spouse") else Nothing
-          amounts = Map.fromList [(node, value column) | (node, column) <- [("us_form_8812_L4", "n_qualifying_children"), ("us_form_8812_L6", "n_other_dependents"), ("us_form_8812_L13", "S8812_L13")], row Map.! column /= ""]
+          amounts = dependentInputs row
           result = admit status (value "W2_box1_primary") partner amounts
-          carries = [("S8812_L1", "us_1040_L11a"), ("F1040_L19", "us_form_8812_L14"), ("F1040_L20", "us_schedule_3_L8"), ("F1040_L23", "us_schedule_2_L21")]
-          schedule = [("S8812_" ++ k, "us_form_8812_" ++ k) | k <- drop 1 partLines]
-          core = [("F1040_" ++ k, "us_1040_" ++ k) | k <- ["L11a", "L15", "L16", "L17", "L18", "L21", "L22", "L24a"]]
       case result of
         Left reason -> do
           row Map.! "admit" `shouldBe` "REFUSE"
@@ -166,7 +210,19 @@ spec = describe "2026 Schedule 8812 Part I" $ do
           reason `shouldBe` ("Outside the " ++ scope ++ " " ++ bound ++ " range")
         Right prepared -> do
           row Map.! "admit" `shouldBe` "ADMIT"
-          check row status prepared (carries ++ schedule ++ core)
+          check row status prepared dependentLines
+
+dependentInputs :: Row -> Map.Map T.Text Double
+dependentInputs row = Map.fromList [(node, value column) | (node, column) <- [("us_form_8812_L4", "n_qualifying_children"), ("us_form_8812_L6", "n_other_dependents"), ("us_form_8812_L13", "S8812_L13")], row Map.! column /= ""]
+  where
+    value k = read (row Map.! k)
+
+dependentLines :: [(String, String)]
+dependentLines = carries ++ schedule ++ core
+  where
+    carries = [("S8812_L1", "us_1040_L11a"), ("F1040_L19", "us_form_8812_L14"), ("F1040_L20", "us_schedule_3_L8"), ("F1040_L23", "us_schedule_2_L21")]
+    schedule = [("S8812_" ++ k, "us_form_8812_" ++ k) | k <- drop 1 partLines]
+    core = [("F1040_" ++ k, "us_1040_" ++ k) | k <- ["L11a", "L15", "L16", "L17", "L18", "L21", "L22", "L24a"]]
 
 partLines :: [String]
 partLines = ["L1", "L2d", "L3", "L4", "L5", "L6", "L7", "L8", "L9", "L10", "L11", "L12", "L13", "L14"]

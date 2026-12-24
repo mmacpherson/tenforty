@@ -100,7 +100,9 @@ def test_development_2026_wage_contract():
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]
     )
-    single, joint, head, separate = coverage["households"]
+    single, joint, head, separate, survivor = coverage["households"]
+    assert survivor["filing_status"] == "Widow(er)"
+    assert survivor["required_variant"] == ["dependents"]
     assert separate["filing_status"] == "Married/Sep"
     assert head["filing_status"] == "Head_of_House"
     assert head["required_variant"] == ["dependents", "care"]
