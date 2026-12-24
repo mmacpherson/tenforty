@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys) where
 
 import Data.Text (Text)
 import TenForty
@@ -71,7 +71,7 @@ box5Ceiling OneOwner = 200000
 box5Ceiling TwoOwners = 250000
 
 zeroChecks :: [(FormId, LineId)]
-zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch")]
+zeroChecks = [("us_form_6251", "A11"), ("us_form_8959", "L12"), ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits")]
 
 -- The saver path replaces NoCredits with NoOtherCredits. The form can
 -- allow one eligible spouse to claim alone. This narrower policy requires
@@ -134,11 +134,21 @@ hsaKeys h = [key | (key, _, _) <- hsaAmounts h]
 
 -- Ages alone cannot establish eligibility. The counts are already
 -- classified, disjoint and exhaustive for the explicitly claimed dependents.
-data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed
+data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 dependentFacts :: [DependentFact]
-dependentFacts = [minBound .. maxBound]
+dependentFacts = [minBound .. ProvisionalLimitConfirmed]
+
+careFacts :: [DependentFact]
+careFacts = filter (/= NoOtherCreditsClaimed) dependentFacts ++ [CareAndDependentCreditsOnly .. maxBound]
+
+careAmounts :: Household -> [(Text, Text, Text)]
+careAmounts h =
+  [("us_form_2441_Persons", "return", "qualifying_persons"), ("us_form_2441_L2d", "return", "qualified_expenses"), ("us_form_2441_Box10A", "primary", "w2_box10")] ++ [("us_form_2441_Box10B", "spouse", "w2_box10") | h == TwoOwners]
+
+careKeys :: Household -> [Text]
+careKeys h = [k | (k, _, _) <- careAmounts h]
 
 dependentConfirmations :: [Confirmation]
 dependentConfirmations = filter (`notElem` [NoDependents, NoCredits]) confirmations

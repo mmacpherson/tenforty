@@ -46,9 +46,7 @@ admitJointWith credit primary spouse = do
   d <- cents (box5Ceiling TwoOwners) "spouse box 5" (spouseBox5 spouse)
   unless (a > 0 && b > 0) (Left "Require positive wages for both owners")
   -- Publication 1040 (2026), EIC Table, joint no-child or three-child cutoff.
-  let minimumWage = case credit of
-        Dependents {} -> dependentFloor TwoOwners
-        _ -> box1Floor TwoOwners
+  let minimumWage = if withDependents credit then dependentFloor TwoOwners else box1Floor TwoOwners
   unless (a + b >= 100 * minimumWage) (Left "Outside the joint zero-EIC range")
   unless (a + b <= 100 * box1Ceiling TwoOwners) (Left "Outside the joint box 1 range")
   -- Form 8959 lines 1–7 combine both boxes. Withholding by one employer

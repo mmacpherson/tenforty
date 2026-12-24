@@ -27,7 +27,7 @@ def test_dependent_policy():
     for household in households:
         policy = household["dependents"]
         status = household["filing_status"]
-        assert (household.get("required_variant") == "dependents") == (
+        assert (household.get("required_variant") == ["dependents", "care"]) == (
             status == "Head_of_House"
         )
         assert set(policy["confirm_true"]) == facts | {

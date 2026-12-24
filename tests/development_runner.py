@@ -316,17 +316,23 @@ def _resolve_household_policy(
                 value, stage="admit", field=f"coverage.{key}"
             )
 
-    # If a household declares `required_variant` (for example Head_of_House
-    # requiring "dependents"), refuse ordinary (None) or any other variant.
+    # An explicit choice is mandatory when there is no base path.
     required_variant = household.get("required_variant")
     if required_variant is not None:
-        if not isinstance(required_variant, str) or not required_variant:
+        choices = (
+            (required_variant,)
+            if isinstance(required_variant, str)
+            else _require_str_list(
+                required_variant, stage="admit", field="coverage.required_variant"
+            )
+        )
+        if not choices or not all(choices):
             raise DevelopmentRefusalError(
                 f"Household {filing_status!r} has invalid required_variant {required_variant!r}",
                 stage="admit",
                 field="coverage.required_variant",
             )
-        if variant != required_variant:
+        if variant not in choices:
             raise DevelopmentRefusalError(
                 f"Household {filing_status!r} requires variant {required_variant!r}, "
                 f"got {variant!r}",
@@ -493,6 +499,41 @@ def _exact_int_or_none(amount: Decimal) -> int | None:
         if exp > 0:
             value *= 10**exp
     return -value if sign else value
+
+
+def _check_amount_constraints(
+    descriptors: Mapping[str, Mapping[str, Any]], amounts: Mapping[str, Decimal]
+) -> None:
+    """Check relationships on exact amounts before evaluating the graph."""
+    for key, descriptor in descriptors.items():
+        value = amounts[key]
+        if "require_zero" in descriptor and (
+            descriptor["require_zero"] is not True or value != 0
+        ):
+            raise DevelopmentRefusalError(
+                f"Expected zero for {key}", stage="admit", field=key
+            )
+        if "positive_whole_cents" in descriptor and (
+            descriptor["positive_whole_cents"] is not True
+            or value <= 0
+            or _exact_cents_or_none(value) is None
+        ):
+            raise DevelopmentRefusalError(
+                f"Expected positive whole cents for {key}", stage="admit", field=key
+            )
+        if "positive_integer_up_to" in descriptor:
+            upper = descriptor["positive_integer_up_to"]
+            if (
+                not isinstance(upper, str)
+                or upper not in amounts
+                or not 0 < value <= amounts[upper]
+                or _exact_int_or_none(value) is None
+            ):
+                raise DevelopmentRefusalError(
+                    f"Expected a positive integer no greater than {upper} for {key}",
+                    stage="admit",
+                    field=key,
+                )
 
 
 def _check_counts(rule: Any, amounts: Mapping[str, Decimal]) -> None:
@@ -1014,6 +1055,7 @@ def _admit_and_prepare_wage_households(
 
         if policy.count_total is not None:
             _check_counts(policy.count_total, exact_variant_amounts)
+        _check_amount_constraints(policy.required_amounts, exact_variant_amounts)
 
     # Zero-fill declared inactive boxes, inactive variant inputs, and excluded inputs.
     excluded_inputs_zero = _require_str_list(

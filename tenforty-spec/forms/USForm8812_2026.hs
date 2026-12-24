@@ -36,7 +36,11 @@ wageCredits = form "us_form_8812" 2026 $ do
   -- it equals line 18. Cent wages times two-decimal rates can have four
   -- decimal places. Recover that exact decimal before comparing the input.
   tax <- keyInput "Tax18" "before_credits" "Form 1040 line 18"
-  let canonical = dollars 1 .*. (roundE (tax .*. rate 10000) ./. dollars 10000)
+  -- With no other offsets the provisional limit uses the remaining
+  -- tax after Schedule 3 lines 2 and 4.
+  credits <- keyInput "Credits" "prior_credits" "Schedule 3 line 8"
+  let available = tax `subtractNotBelowZero` credits
+      canonical = dollars 1 .*. (roundE (available .*. rate 10000) ./. dollars 10000)
       difference = (limit `subtractNotBelowZero` canonical) .+. (canonical `subtractNotBelowZero` limit)
   _ <- keyOutput "Mismatch" "provisional_limit" "Supplied limit disagrees with line 18" (ifPos count difference limit)
   outputs ["L14", "Mismatch"]

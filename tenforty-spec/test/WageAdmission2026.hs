@@ -2,7 +2,7 @@
 -- We still require the caller to establish the ordinary route.
 module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, admitWagesWith, checkExclusions, checkResults) where
 
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_, unless, when)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -10,7 +10,7 @@ import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
 import TenForty (ComputationGraph (..), FilingStatus, unFormId, unLineId)
 import US1040Core_2026 (TaxRoute)
 import WagePolicy2026
-import WageReturn2026 (Credit (..), assembleWages, checkHousehold)
+import WageReturn2026 (Credit (..), assembleWages, checkHousehold, withDependents)
 
 data WageRequest = WageRequest
   { filingStatus :: Maybe FilingStatus,
@@ -26,12 +26,8 @@ admitWages = admitWagesWith NoCredit
 
 admitWagesWith :: Credit -> WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
 admitWagesWith credit request = do
-  let h = case credit of
-        Dependents {} | filingStatus request == Just (statusFor Head) -> Head
-        _ -> OneOwner
-      minimumWage = case credit of
-        Dependents {} -> dependentFloor h
-        _ -> box1Floor h
+  let h = if withDependents credit && filingStatus request == Just (statusFor Head) then Head else OneOwner
+      minimumWage = if withDependents credit then dependentFloor h else box1Floor h
   unless (filingStatus request == Just (statusFor h)) (Left "Require Single filing status")
   checkExclusions credit (exclusions request)
   wages <- maybe (Left "Missing W-2 box 1") Right (box1 request)
@@ -45,9 +41,7 @@ admitWagesWith credit request = do
   -- Box 6 withholding goes through Part V to line 25c, a payment
   -- outside our line 24a total tax endpoint.
   unless (medicare >= fromIntegral (box5Floor h) && medicare <= fromIntegral (box5Ceiling h)) (Left "Outside the verified Medicare wage range")
-  case credit of
-    Dependents {} -> unless (all (\x -> fromInteger (round (100 * x)) / 100 == x) [wages, medicare]) (Left "Require whole cents")
-    _ -> pure ()
+  when (withDependents credit) $ unless (all (\x -> fromInteger (round (100 * x)) / 100 == x) [wages, medicare]) (Left "Require whole cents")
   checkHousehold credit (taxRoute request) (household request)
   prepared <- assembleWages h credit [wages, medicare]
   checkResults h prepared
@@ -62,11 +56,9 @@ requireZeroLine status label (g, values) = do
 
 checkExclusions :: Credit -> Map.Map Exclusion Bool -> Either String ()
 checkExclusions credit supplied = do
-  required <- case credit of
-    Dependents {} -> do
-      unless (Map.size supplied == length dependentExclusions) (Left "Unexpected dependent exclusion")
-      pure dependentExclusions
-    _ -> pure requiredExclusions
+  let required = if withDependents credit then dependentExclusions else requiredExclusions
+  when (withDependents credit) $
+    unless (Map.size supplied == length required) (Left "Unexpected dependent exclusion")
   forM_ required $ \item ->
     unless (Map.lookup item supplied == Just True) (Left ("Require confirmation: " ++ show item))
 

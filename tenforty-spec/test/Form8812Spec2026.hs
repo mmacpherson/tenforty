@@ -3,11 +3,13 @@ module Form8812Spec2026 (spec) where
 import Control.Monad (forM, forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Form2441Spec2026 (rateAt)
 import JointWages2026
 import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
 import TenForty
 import Test.Hspec
 import US1040Core_2026 (TaxRoute (Ordinary))
+import USForm2441_2026 (usForm2441_2026)
 import USForm8812_2026 (partI)
 import WageAdmission2026
 import WagePolicy2026
@@ -18,8 +20,11 @@ type Row = Map.Map String String
 type Prepared = (ComputationGraph, Map.Map T.Text Double)
 
 rows :: FilePath -> IO [Row]
-rows file = do
-  contents <- readFile ("../tests/fixtures/dependent-households-2026/" ++ file)
+rows = fixtureRows "dependent-households-2026"
+
+fixtureRows :: FilePath -> FilePath -> IO [Row]
+fixtureRows folder file = do
+  contents <- readFile ("../tests/fixtures/" ++ folder ++ "/" ++ file)
   case map (map T.unpack . T.splitOn "," . T.pack) (lines contents) of
     header : records | not (null records) -> forM records $ \fields -> do
       unless (length fields == length header) (fail ("Malformed row in " ++ file))
@@ -45,12 +50,14 @@ isolated = compileForm <$> form "us_form_8812" 2026 (partI >> outputs ["L14"])
 -- the calculation. A blank limit is allowed in the fixture only where
 -- the W-2 range already rules the household out.
 admit :: FilingStatus -> Double -> Maybe Double -> Map.Map T.Text Double -> Either String Prepared
-admit status wages spouseWages amounts = case spouseWages of
+admit status wages spouseWages amounts = admitVariant status wages spouseWages (Dependents (yes dependentFacts) amounts)
+
+admitVariant :: FilingStatus -> Double -> Maybe Double -> Credit -> Either String Prepared
+admitVariant status wages spouseWages variant = case spouseWages of
   Nothing -> admitWagesWith variant primary
   Just b -> admitJointWith variant primary (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just b) (Just b))
   where
     primary = WageRequest (Just status) (Just Ordinary) (yes dependentConfirmations) (yes dependentExclusions) (Just wages) (Just wages)
-    variant = Dependents (yes dependentFacts) amounts
 
 spec :: Spec
 spec = describe "2026 Schedule 8812 Part I" $ do
@@ -62,6 +69,45 @@ spec = describe "2026 Schedule 8812 Part I" $ do
     forM_ dependentKeys $ \k -> refuse (Map.delete k supplied) `shouldReturn` "Missing or unexpected dependent amount"
     forM_ [-1, 0, 1.5, 4, 0 / 0, 1 / 0] $ \bad -> refuse (Map.insert "us_form_8812_L4" bad supplied) `shouldReturn` "Invalid dependent counts or credit limit"
     refuse supplied `shouldReturn` "Nonzero us_form_8812_Mismatch"
+  it "requires explicit care facts, covered children, positive expenses and zero benefits" $ do
+    let amounts = Map.fromList [("us_form_8812_L4", 2), ("us_form_8812_L6", 0), ("us_form_8812_L13", 0), ("us_form_2441_Persons", 2), ("us_form_2441_L2d", 6000), ("us_form_2441_Box10A", 0), ("us_form_2441_Box10B", 0)]
+        refuse facts values = case admitVariant MarriedJoint 72500 (Just 2500) (Care facts values) of
+          Left msg -> pure msg
+          Right _ -> expectationFailure "Unexpected care admission" >> pure ""
+        confirmed = yes careFacts
+        change key x = refuse confirmed (Map.insert key x amounts)
+    forM_ careFacts $ \k -> refuse (Map.delete k confirmed) amounts `shouldReturn` ("Require confirmation: " ++ show k)
+    forM_ (careKeys TwoOwners) $ \k -> refuse confirmed (Map.delete k amounts) `shouldReturn` "Missing or unexpected dependent amount"
+    forM_ ["us_form_2441_Box10A", "us_form_2441_Box10B"] $ \k -> change k 1 `shouldReturn` "Dependent care benefits require Part III"
+    forM_ [0, 1.5, 3] $ \x -> change "us_form_2441_Persons" x `shouldReturn` "Require eligible children only"
+    forM_ [0, 0.001] $ \x -> change "us_form_2441_L2d" x `shouldReturn` "Require positive care expenses in cents"
+    refuse confirmed amounts `shouldReturn` "Nonzero us_form_8812_Mismatch"
+  it "checks care rates independently and enforces the wage floor before credits" $ do
+    low <- fixtureRows "care-households-2026" "below-floor.csv"
+    households <- fixtureRows "care-households-2026" "cases.csv"
+    length low `shouldBe` 45
+    length households `shouldBe` 102
+    graph <- either (fail . show) (pure . compileForm) usForm2441_2026
+    forM_ (low ++ households) $ \row -> do
+      let value k = read (row Map.! k)
+          status = filing row
+          agi = value "F2441_L7"
+          inputs = Map.fromList [("Persons", value "n_care_persons"), ("L2d", value "total_qualified_expenses"), ("L4", value "F2441_L4"), ("Spouse", value "F2441_L5"), ("L7", agi)]
+      (row Map.! "id", rateAt graph status agi) `shouldBe` (row Map.! "id", value "F2441_L8")
+      check row status (graph, inputs) [("F2441_L9a", "L9a")]
+    forM_ low $ \row -> case admitCare row of
+      Left reason -> reason `shouldBe` "Outside the verified zero-EIC range"
+      Right _ -> expectationFailure ("Admitted " ++ row Map.! "id")
+    forM_ households $ \row -> case admitCare row of
+      Left reason -> expectationFailure (row Map.! "id" ++ ": " ++ reason)
+      Right prepared -> do
+        let linesOf prefix owner keys = [(prefix ++ k, owner ++ k) | k <- keys]
+            care = linesOf "F2441_" "us_form_2441_" ["L3", "L5", "L6", "L9a", "L10", "L11"]
+            credits = linesOf "S3_" "us_schedule_3_" ["L2", "L4", "L8"]
+            child = linesOf "S8812_" "us_form_8812_" (filter (/= "L2d") (drop 1 partLines))
+            core = linesOf "F1040_" "us_1040_" ["L11a", "L15", "L16", "L17", "L18", "L21", "L22", "L24a"]
+            carries = [("F2441_L4", "wages_EarnedA"), ("F2441_L7", "us_1040_L11a"), ("F2441_L9c", "us_form_2441_L9a"), ("S8812_L1", "us_1040_L11a"), ("F1040_L19", "us_form_8812_L14"), ("F1040_L20", "us_schedule_3_L8"), ("F1040_L23", "us_schedule_2_L21")]
+        check row (filing row) prepared (care ++ credits ++ child ++ core ++ carries)
   it "checks phaseout steps independently of the wage limits" $ do
     cases <- rows "phaseout.csv"
     length cases `shouldBe` 16
@@ -107,3 +153,20 @@ filing row = case row Map.! "status" of
   "hoh" -> HeadOfHousehold
   "mfj" -> MarriedJoint
   other -> error ("Unexpected status " ++ other)
+
+admitCare :: Row -> Either String Prepared
+admitCare row = admitVariant status (value "W2_box1_primary") partner (Care (yes careFacts) amounts)
+  where
+    value k = read (row Map.! k)
+    status = filing row
+    partner = if status == MarriedJoint then Just (value "W2_box1_spouse") else Nothing
+    amounts =
+      Map.fromList $
+        [ ("us_form_8812_L4", value "n_qualifying_children"),
+          ("us_form_8812_L6", 0),
+          ("us_form_2441_Persons", value "n_care_persons"),
+          ("us_form_2441_L2d", value "total_qualified_expenses"),
+          ("us_form_2441_Box10A", 0)
+        ]
+          ++ [("us_form_2441_Box10B", 0) | status == MarriedJoint]
+          ++ [("us_form_8812_L13", value "S8812_L13") | Map.member "S8812_L13" row]

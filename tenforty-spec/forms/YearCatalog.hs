@@ -83,7 +83,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -131,7 +131,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
 describeHousehold :: Household -> Value
 describeHousehold h =
   object $
-    (if h == Head then ["required_variant" .= ("dependents" :: T.Text)] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
+    (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
            "confirm_true" .= (if h == Head then dependentFlags else map show confirmations),
@@ -141,7 +141,9 @@ describeHousehold h =
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
            "inactive_dependents_zero" .= dependentKeys,
-           "dependents" .= describeDependents h,
+           "dependents" .= describeDependents h False,
+           "inactive_care_zero" .= careKeys TwoOwners,
+           "care" .= describeDependents h True,
            "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
            "whole_cents" .= (h /= OneOwner),
            "box1" .= box1Bounds h (h == Head),
@@ -196,18 +198,33 @@ box1Bounds h withDependents =
 dependentFlags :: [String]
 dependentFlags = map show dependentConfirmations ++ map show dependentFacts
 
-describeDependents :: Household -> Value
-describeDependents h =
-  object
-    [ "confirm_true" .= dependentFlags,
+describeDependents :: Household -> Bool -> Value
+describeDependents h withCare =
+  object $
+    [ "confirm_true" .= (if withCare then map show dependentConfirmations ++ map show careFacts else dependentFlags),
       "exclude_true" .= map show dependentExclusions,
       "box1" .= box1Bounds h True,
       "whole_cents" .= True,
-      "required_amounts" .= Map.fromList [(key, object ["owner" .= ("return" :: T.Text), "field" .= field]) | (key, field) <- dependentAmounts],
+      "required_amounts" .= Map.fromList [(key, object (["owner" .= owner, "field" .= field] ++ constraints key)) | (key, owner, field) <- amounts],
       "count_total" .= object ["keys" .= dependentCountKeys, "min" .= (1 :: Int), "max" .= maxDependents],
       "inactive_dependents_zero" .= ([] :: [T.Text]),
       "amounts_nonnegative" .= True,
       "amounts_whole_cents" .= False,
-      "provisional" .= ("Supply line 13 equal to Form 1040 line 18 with no other credits. Worksheet A pending final instructions. No ACTC." :: T.Text),
       "source" .= ("https://www.irs.gov/pub/irs-pdf/f1040s8.pdf Part I" :: T.Text)
     ]
+      ++ if withCare
+        then
+          [ "inactive_care_zero" .= (careKeys TwoOwners \\ careKeys h),
+            "care_source" .= ("https://www.irs.gov/pub/irs-pdf/i2441.pdf Part II and Credit Limit Worksheet" :: T.Text),
+            "provisional" .= ("Supply line 13 equal to Form 1040 line 18 less Schedule 3 line 2, floored at zero. No other credits. Worksheet A pending final instructions. No ACTC." :: T.Text)
+          ]
+        else ["provisional" .= ("Supply line 13 equal to Form 1040 line 18 with no other credits. Worksheet A pending final instructions. No ACTC." :: T.Text)]
+  where
+    amounts = [(key, "return", field) | (key, field) <- dependentAmounts] ++ [x | withCare, x <- careAmounts h]
+    constraints key
+      | not withCare = []
+      | key == "us_form_2441_Persons" = ["positive_integer_up_to" .= ("us_form_8812_L4" :: T.Text)]
+      | key == "us_form_2441_L2d" = ["positive_whole_cents" .= True]
+      | key == "us_form_8812_L13" = []
+      | key == "us_form_8812_L4" = []
+      | otherwise = ["require_zero" .= True]

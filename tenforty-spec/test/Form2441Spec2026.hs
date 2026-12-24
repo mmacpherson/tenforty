@@ -1,4 +1,4 @@
-module Form2441Spec2026 (spec) where
+module Form2441Spec2026 (spec, rateAt) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map

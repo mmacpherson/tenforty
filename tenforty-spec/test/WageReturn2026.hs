@@ -4,9 +4,9 @@
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
 -- Rev. Proc. 2025-32 §4.14, basic standard deduction
 -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
-module WageReturn2026 (Confirmation (..), Credit (..), prepareWages, checkHousehold, assembleWages) where
+module WageReturn2026 (Confirmation (..), Credit (..), withDependents, prepareWages, checkHousehold, assembleWages) where
 
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_, unless, when)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import TenForty
@@ -16,7 +16,12 @@ import WageForms2026 (boxInputs, excludedInputs, requiredBoxes)
 import WagePolicy2026
 import YearCatalog
 
-data Credit = Dependents (Map.Map DependentFact Bool) (Map.Map Text Double) | Hsa (Map.Map HsaFact Bool) (Map.Map Text Double) | NoCredit | Saver (Map.Map SaverFact Bool) (Map.Map SaverFact Bool) (Map.Map Text Double)
+data Credit = Care (Map.Map DependentFact Bool) (Map.Map Text Double) | Dependents (Map.Map DependentFact Bool) (Map.Map Text Double) | Hsa (Map.Map HsaFact Bool) (Map.Map Text Double) | NoCredit | Saver (Map.Map SaverFact Bool) (Map.Map SaverFact Bool) (Map.Map Text Double)
+
+withDependents :: Credit -> Bool
+withDependents Dependents {} = True
+withDependents Care {} = True
+withDependents _ = False
 
 prepareWages :: Maybe FilingStatus -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Maybe Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepareWages status route facts box1 = do
@@ -33,9 +38,8 @@ checkHousehold :: Credit -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Eithe
 checkHousehold credit route facts = do
   unless (route == Just requiredRoute) (Left "Require ordinary tax route")
   required <- case credit of
-    Dependents {} -> do
-      unless (Map.size facts == length dependentConfirmations) (Left "Unexpected dependent household confirmation")
-      pure dependentConfirmations
+    Dependents {} -> pure dependentConfirmations
+    Care {} -> pure dependentConfirmations
     NoCredit -> pure confirmations
     Hsa {} -> do
       unless (Map.notMember NoAdjustments facts) (Left "Unexpected NoAdjustments with Form 8889")
@@ -43,6 +47,7 @@ checkHousehold credit route facts = do
     Saver {} -> do
       unless (Map.notMember NoCredits facts) (Left "Unexpected NoCredits with Form 8880")
       pure saverConfirmations
+  when (withDependents credit) $ unless (Map.size facts == length required) (Left "Unexpected dependent household confirmation")
   forM_ required $ \confirmation ->
     unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
 
@@ -67,11 +72,16 @@ prepareVariant h credit = do
   active <- case credit of
     Dependents facts amounts -> do
       confirm dependentFacts facts
-      unless (Map.size amounts == length dependentKeys && all (`Map.member` amounts) dependentKeys) (Left "Missing or unexpected dependent amount")
-      let counts = map (amounts Map.!) dependentCountKeys
-          whole x = x == fromInteger (floor x)
-      unless (all (\x -> x >= 0 && not (isInfinite x)) amounts && all whole counts && sum counts >= 1 && sum counts <= fromIntegral maxDependents) (Left "Invalid dependent counts or credit limit")
-      pure amounts
+      checkDependents dependentKeys amounts
+    Care facts amounts -> do
+      confirm careFacts facts
+      checked <- checkDependents (dependentKeys ++ careKeys h) amounts
+      let people = checked Map.! "us_form_2441_Persons"
+          expenses = checked Map.! "us_form_2441_L2d"
+      unless (people >= 1 && people <= checked Map.! "us_form_8812_L4" && whole people && checked Map.! "us_form_8812_L6" == 0) (Left "Require eligible children only")
+      unless (expenses > 0 && valid expenses) (Left "Require positive care expenses in cents")
+      unless (all (== 0) [checked Map.! k | (k, _, field) <- careAmounts h, field == "w2_box10"]) (Left "Dependent care benefits require Part III")
+      pure checked
     NoCredit -> pure Map.empty
     Hsa facts amounts -> do
       confirm hsaFacts facts
@@ -80,8 +90,14 @@ prepareVariant h credit = do
       confirm saverFacts primary
       confirm (saverSpouseFacts h) spouse
       validate (saverKeys h) amounts
-  pure (active <> Map.fromList [(key, 0) | key <- saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys, Map.notMember key active])
+  pure (active <> Map.fromList [(key, 0) | key <- saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners, Map.notMember key active])
   where
+    whole x = x == fromInteger (floor x)
+    checkDependents keys amounts = do
+      unless (Map.size amounts == length keys && all (`Map.member` amounts) keys) (Left "Missing or unexpected dependent amount")
+      let counts = map (amounts Map.!) dependentCountKeys
+      unless (all (\x -> x >= 0 && not (isInfinite x)) amounts && all whole counts && sum counts >= 1 && sum counts <= fromIntegral maxDependents) (Left "Invalid dependent counts or credit limit")
+      pure amounts
     confirm required supplied = do
       forM_ required $ \key -> unless (Map.lookup key supplied == Just True) (Left ("Require confirmation: " ++ show key))
       unless (length required == Map.size supplied) (Left "Unexpected variant confirmation")

@@ -115,7 +115,11 @@ def test_saver_households():
         assert inputs.keys() == bindings.keys()
         expected = {k: 0 for k in coverage["excluded_inputs_zero"]}
         expected.update(
-            dict.fromkeys(coverage["households"][0]["inactive_dependents_zero"], 0)
+            dict.fromkeys(
+                coverage["households"][0]["inactive_dependents_zero"]
+                + coverage["households"][0]["inactive_care_zero"],
+                0,
+            )
         )
         expected.update(
             dict.fromkeys(coverage["households"][0]["inactive_hsa_zero"], 0)
