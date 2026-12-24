@@ -333,7 +333,7 @@ def test_admission_rejects_extra_contradictory_nonfinite_boolean_and_precision_i
         evaluate_development_return(
             loaded,
             DevelopmentReturnRequest(
-                filing_status="Head_of_House",
+                filing_status="Unsupported",
                 route="Ordinary",
                 confirmations={},
                 exclusions={},
@@ -847,6 +847,208 @@ def test_saver_credit_variant_refusals_and_no_auto_selection():
     assert multi_single["inactive_hsa_zero"]
     for key in multi_single["inactive_hsa_zero"]:
         assert prepared_multi.node_inputs[multi_cov["input_nodes"][key]] == 0.0
+
+
+@pytest.mark.requires_graph
+def test_household_required_variant_and_variant_overrides_and_count_total():
+    """Verify required_variant, variant overrides (exclude_true/box1/whole_cents), and count_total."""
+    loaded = load_development_year(2026)
+    cov = deepcopy(loaded.coverage)
+    single = next(h for h in cov["households"] if h["filing_status"] == "Single")
+
+    # Configure a synthetic required variant overriding exclude_true, box1, whole_cents,
+    # and enforcing count_total across two required_amounts keys.
+    single["required_variant"] = "saver_credit"
+    saver = single["saver_credit"]
+    saver["exclude_true"] = ["NoOtherAMTItems"]
+    saver["box1"] = {
+        "positive_per_owner": True,
+        "total_min_inclusive": 25_000,
+        "total_max_inclusive": 100_000,
+    }
+    saver["whole_cents"] = True
+    saver["amounts_whole_cents"] = False
+    saver["count_total"] = {
+        "keys": ["us_form_8880_L1a", "us_form_8880_L2a"],
+        "min": 1,
+        "max": 3,
+    }
+    gated = LoadedDevelopmentYear(
+        year=loaded.year,
+        graph=loaded.graph,
+        manifest=loaded.manifest,
+        coverage=cov,
+        graph_sha256=loaded.graph_sha256,
+    )
+    valid_boxes = {"primary": {1: Decimal("35000"), 5: Decimal("35000")}}
+    saver_confirms = {name: True for name in saver["confirm_true"]}
+    saver_excludes = {"NoOtherAMTItems": True}
+    valid_amounts = {
+        "primary": {
+            "roth_ira": Decimal("1"),
+            "w2_box12_code_d": Decimal("1"),
+            "prior_distributions_owner_only": Decimal("0"),
+        }
+    }
+
+    # 1. required_variant refuses variant=None and any other variant (e.g. "hsa").
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(gated, _base_request(gated, "Single", valid_boxes))
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "variant"
+
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            gated, _base_request(gated, "Single", valid_boxes, variant="hsa")
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "variant"
+
+    # Non-variant dict key on household (e.g. "box1") is refused as a variant.
+    cov_unrequired = deepcopy(loaded.coverage)
+    unreq = LoadedDevelopmentYear(
+        year=loaded.year,
+        graph=loaded.graph,
+        manifest=loaded.manifest,
+        coverage=cov_unrequired,
+        graph_sha256=loaded.graph_sha256,
+    )
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            unreq, _base_request(unreq, "Single", valid_boxes, variant="box1")
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "variant"
+
+    # 2. Valid request matching overridden exclude_true, box1, whole_cents, and count_total passes.
+    prepared = admit_and_prepare(
+        gated,
+        _base_request(
+            gated,
+            "Single",
+            valid_boxes,
+            confirmations=saver_confirms,
+            exclusions=saver_excludes,
+            variant="saver_credit",
+            variant_amounts=valid_amounts,
+        ),
+    )
+    assert prepared.filing_status == "Single"
+
+    # 3. Variant exclude_true override rejects base exclusions.
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            gated,
+            _base_request(
+                gated,
+                "Single",
+                valid_boxes,
+                confirmations=saver_confirms,
+                variant="saver_credit",
+                variant_amounts=valid_amounts,
+            ),
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field.startswith("exclusions.")
+
+    # 4. Variant box1 override enforces new bounds [25_000, 100_000].
+    for bad_wages in (Decimal("24999.99"), Decimal("100000.01")):
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            admit_and_prepare(
+                gated,
+                _base_request(
+                    gated,
+                    "Single",
+                    {"primary": {1: bad_wages, 5: Decimal("35000")}},
+                    confirmations=saver_confirms,
+                    exclusions=saver_excludes,
+                    variant="saver_credit",
+                    variant_amounts=valid_amounts,
+                ),
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == "box1"
+
+    # 5. Variant whole_cents=True override rejects sub-cent wages even on Single.
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            gated,
+            _base_request(
+                gated,
+                "Single",
+                {"primary": {1: Decimal("35000.005"), 5: Decimal("35000")}},
+                confirmations=saver_confirms,
+                exclusions=saver_excludes,
+                variant="saver_credit",
+                variant_amounts=valid_amounts,
+            ),
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "w2_boxes.primary.1"
+
+    # 6. count_total rejects below min, above max, non-integer (including over-precise Decimal),
+    # and float-overflowing huge int.
+    for bad_roth, bad_def, expected_field in [
+        (Decimal("0"), Decimal("0"), "count_total"),
+        (Decimal("2"), Decimal("2"), "count_total"),
+        (Decimal("1.5"), Decimal("0"), "us_form_8880_L1a"),
+        (
+            Decimal("1.00000000000000000000000000001"),
+            Decimal("0"),
+            "us_form_8880_L1a",
+        ),
+        (10**400, Decimal("0"), "variant_amounts.primary.roth_ira"),
+    ]:
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            admit_and_prepare(
+                gated,
+                _base_request(
+                    gated,
+                    "Single",
+                    valid_boxes,
+                    confirmations=saver_confirms,
+                    exclusions=saver_excludes,
+                    variant="saver_credit",
+                    variant_amounts={
+                        "primary": {
+                            "roth_ira": bad_roth,
+                            "w2_box12_code_d": bad_def,
+                            "prior_distributions_owner_only": Decimal("0"),
+                        }
+                    },
+                ),
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == expected_field
+
+    # 7. count_total rejects missing/undeclared key in coverage.
+    cov_bad_keys = deepcopy(cov)
+    single_bad = next(
+        h for h in cov_bad_keys["households"] if h["filing_status"] == "Single"
+    )
+    single_bad["saver_credit"]["count_total"]["keys"] = ["nonexistent_key"]
+    bad_keys_loaded = LoadedDevelopmentYear(
+        year=loaded.year,
+        graph=loaded.graph,
+        manifest=loaded.manifest,
+        coverage=cov_bad_keys,
+        graph_sha256=loaded.graph_sha256,
+    )
+    with pytest.raises(DevelopmentRefusalError) as exc_info:
+        admit_and_prepare(
+            bad_keys_loaded,
+            _base_request(
+                bad_keys_loaded,
+                "Single",
+                valid_boxes,
+                confirmations=saver_confirms,
+                exclusions=saver_excludes,
+                variant="saver_credit",
+                variant_amounts=valid_amounts,
+            ),
+        )
+    assert exc_info.value.stage == "admit"
+    assert exc_info.value.field == "count_total"
 
 
 @pytest.mark.requires_graph

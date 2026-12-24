@@ -88,6 +88,7 @@ class _ResolvedHouseholdPolicy:
     box1: dict[str, Any]
     box5: dict[str, Any]
     whole_cents: bool
+    count_total: Mapping[str, Any] | None = None
 
 
 def _require_non_bool_int(value: Any, *, stage: str, field: str) -> int:
@@ -315,6 +316,24 @@ def _resolve_household_policy(
                 value, stage="admit", field=f"coverage.{key}"
             )
 
+    # If a household declares `required_variant` (for example Head_of_House
+    # requiring "dependents"), refuse ordinary (None) or any other variant.
+    required_variant = household.get("required_variant")
+    if required_variant is not None:
+        if not isinstance(required_variant, str) or not required_variant:
+            raise DevelopmentRefusalError(
+                f"Household {filing_status!r} has invalid required_variant {required_variant!r}",
+                stage="admit",
+                field="coverage.required_variant",
+            )
+        if variant != required_variant:
+            raise DevelopmentRefusalError(
+                f"Household {filing_status!r} requires variant {required_variant!r}, "
+                f"got {variant!r}",
+                stage="admit",
+                field="variant",
+            )
+
     if variant is None:
         return _ResolvedHouseholdPolicy(
             filing_status=filing_status,
@@ -342,11 +361,26 @@ def _resolve_household_policy(
             field="variant",
         )
     variant_spec = household.get(variant)
-    if not isinstance(variant_spec, Mapping):
+    if not isinstance(variant_spec, Mapping) or "required_amounts" not in variant_spec:
         raise DevelopmentRefusalError(
             f"Household {filing_status!r} does not declare variant {variant!r}",
             stage="admit",
             field="variant",
+        )
+
+    if "exclude_true" in variant_spec:
+        exclude_true = _require_str_list(
+            variant_spec["exclude_true"],
+            stage="admit",
+            field=f"{variant}.exclude_true",
+        )
+    box1 = variant_spec.get("box1", box1)
+    whole_cents = variant_spec.get("whole_cents", whole_cents)
+    if not isinstance(box1, dict) or not isinstance(whole_cents, bool):
+        raise DevelopmentRefusalError(
+            f"Invalid variant wage policy for {variant!r}",
+            stage="admit",
+            field=variant,
         )
 
     confirm_true = (
@@ -425,7 +459,72 @@ def _resolve_household_policy(
         box1=box1,
         box5=box5,
         whole_cents=whole_cents,
+        count_total=variant_spec.get("count_total"),
     )
+
+
+def _exact_int_or_none(amount: Decimal) -> int | None:
+    """Return exact integer if ``amount`` has zero fractional part, else None.
+
+    Uses ``Decimal.as_tuple()`` directly so the check never rounds under the
+    ambient Decimal context precision.
+    """
+    sign, digits, exp = amount.as_tuple()
+    if not isinstance(exp, int):
+        return None
+    if not digits:
+        return 0
+    first_nonzero = next((i for i, d in enumerate(digits) if d != 0), None)
+    if first_nonzero is None:
+        return 0
+    sig = digits[first_nonzero:]
+    if exp < 0:
+        frac_len = -exp
+        if frac_len >= len(sig) or any(d != 0 for d in sig[-frac_len:]):
+            return None
+        int_digits = sig[:-frac_len]
+        value = 0
+        for d in int_digits:
+            value = value * 10 + d
+    else:
+        value = 0
+        for d in sig:
+            value = value * 10 + d
+        if exp > 0:
+            value *= 10**exp
+    return -value if sign else value
+
+
+def _check_counts(rule: Any, amounts: Mapping[str, Decimal]) -> None:
+    if not isinstance(rule, Mapping):
+        raise DevelopmentRefusalError(
+            "Invalid count_total policy", stage="admit", field="count_total"
+        )
+    keys = _require_str_list(rule.get("keys"), stage="admit", field="count_total.keys")
+    low = _require_non_bool_int(rule.get("min"), stage="admit", field="count_total.min")
+    high = _require_non_bool_int(
+        rule.get("max"), stage="admit", field="count_total.max"
+    )
+    if not keys or len(set(keys)) != len(keys) or not set(keys) <= amounts.keys():
+        raise DevelopmentRefusalError(
+            "Invalid count_total bindings", stage="admit", field="count_total"
+        )
+    total = 0
+    for key in keys:
+        exact_int = _exact_int_or_none(amounts[key])
+        if exact_int is None or exact_int < 0:
+            raise DevelopmentRefusalError(
+                f"Expected a nonnegative integer count for {key!r}, got {amounts[key]}",
+                stage="admit",
+                field=key,
+            )
+        total += exact_int
+    if not low <= total <= high:
+        raise DevelopmentRefusalError(
+            f"Count total {total} outside inclusive bounds [{low}, {high}]",
+            stage="admit",
+            field="count_total",
+        )
 
 
 def _check_all_true_flags(
@@ -837,6 +936,8 @@ def _admit_and_prepare_wage_households(
                 stage="admit",
                 field="variant_amounts",
             )
+        if policy.count_total is not None:
+            _check_counts(policy.count_total, {})
     else:
         expected_var_by_owner: dict[str, dict[str, str]] = {}
         for logical_name, descriptor in policy.required_amounts.items():
@@ -870,6 +971,7 @@ def _admit_and_prepare_wage_households(
                 field=f"variant_amounts.{extra_var_owners[0]}",
             )
 
+        exact_variant_amounts: dict[str, Decimal] = {}
         for owner, expected_fields in expected_var_by_owner.items():
             provided_fields = request.variant_amounts[owner]
             if not isinstance(provided_fields, Mapping):
@@ -895,7 +997,7 @@ def _admit_and_prepare_wage_households(
                     field=f"variant_amounts.{owner}.{extra_f[0]}",
                 )
             for field_name, logical_name in expected_fields.items():
-                _, as_float = _parse_amount(
+                amount, as_float = _parse_amount(
                     provided_fields[field_name],
                     field=f"variant_amounts.{owner}.{field_name}",
                     require_nonnegative=policy.amounts_nonnegative,
@@ -908,6 +1010,10 @@ def _admit_and_prepare_wage_households(
                         field=logical_name,
                     )
                 logical_assignments[logical_name] = as_float
+                exact_variant_amounts[logical_name] = amount
+
+        if policy.count_total is not None:
+            _check_counts(policy.count_total, exact_variant_amounts)
 
     # Zero-fill declared inactive boxes, inactive variant inputs, and excluded inputs.
     excluded_inputs_zero = _require_str_list(

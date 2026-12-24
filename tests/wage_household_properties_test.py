@@ -48,6 +48,10 @@ class WageHouseholdTarget:
         [Mapping[str, Mapping[int, Decimal]], Mapping[str, Mapping[str, Decimal]]],
         float,
     ]
+    eval_hsa: Callable[
+        [Mapping[str, Mapping[int, Decimal]], Mapping[str, Mapping[str, Decimal]]],
+        float,
+    ]
 
 
 def _dollars_to_cents(value: int | float) -> int:
@@ -76,6 +80,7 @@ def _make_development_target(year: int, filing_status: str) -> WageHouseholdTarg
     required_owners = {box_descriptors[b]["owner"] for b in policy["required_boxes"]}
     has_spouse = "spouse" in required_owners
     saver_spec: dict[str, Any] | None = policy.get("saver_credit")
+    hsa_spec: dict[str, Any] | None = policy.get("hsa")
     saver_required_amounts = (
         tuple(
             sorted(
@@ -117,6 +122,25 @@ def _make_development_target(year: int, filing_status: str) -> WageHouseholdTarg
         )
         return evaluate_development_return(loaded, req)
 
+    def eval_hsa(
+        w2_boxes: Mapping[str, Mapping[int, Decimal]],
+        hsa_amounts: Mapping[str, Mapping[str, Decimal]],
+    ) -> float:
+        assert hsa_spec is not None
+        req = DevelopmentReturnRequest(
+            filing_status=filing_status,
+            route=route,
+            confirmations={name: True for name in hsa_spec["confirm_true"]},
+            exclusions=base_exclude,
+            spouse_confirmations={
+                name: True for name in hsa_spec["spouse_confirm_true"]
+            },
+            w2_boxes=w2_boxes,
+            variant="hsa",
+            variant_amounts=hsa_amounts,
+        )
+        return evaluate_development_return(loaded, req)
+
     return WageHouseholdTarget(
         year=year,
         filing_status=filing_status,
@@ -128,10 +152,51 @@ def _make_development_target(year: int, filing_status: str) -> WageHouseholdTarg
         saver_required_amounts=saver_required_amounts,
         eval_ordinary=eval_ordinary,
         eval_saver=eval_saver,
+        eval_hsa=eval_hsa,
     )
 
 
+def _classify_coverage_targets(
+    year: int,
+    coverage: Mapping[str, Any],
+) -> tuple[
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+    list[tuple[int, str]],
+]:
+    """Classify base-path household targets, excluding any with ``required_variant``."""
+    all_specs: list[tuple[int, str]] = []
+    joint_specs: list[tuple[int, str]] = []
+    saver_specs: list[tuple[int, str]] = []
+    joint_saver_specs: list[tuple[int, str]] = []
+    hsa_specs: list[tuple[int, str]] = []
+
+    box_descriptors = coverage["box_descriptors"]
+    for household in coverage["households"]:
+        if household.get("required_variant") is not None:
+            continue
+        spec = (year, household["filing_status"])
+        owners = {box_descriptors[b]["owner"] for b in household["required_boxes"]}
+        is_joint = "spouse" in owners
+        has_saver = isinstance(household.get("saver_credit"), dict)
+        has_hsa = isinstance(household.get("hsa"), dict)
+        all_specs.append(spec)
+        if is_joint:
+            joint_specs.append(spec)
+        if has_saver:
+            saver_specs.append(spec)
+            if is_joint:
+                joint_saver_specs.append(spec)
+        if has_hsa:
+            hsa_specs.append(spec)
+
+    return all_specs, joint_specs, saver_specs, joint_saver_specs, hsa_specs
+
+
 def _discover_targets() -> tuple[
+    list[tuple[int, str]],
     list[tuple[int, str]],
     list[tuple[int, str]],
     list[tuple[int, str]],
@@ -142,26 +207,20 @@ def _discover_targets() -> tuple[
     joint_specs: list[tuple[int, str]] = []
     saver_specs: list[tuple[int, str]] = []
     joint_saver_specs: list[tuple[int, str]] = []
+    hsa_specs: list[tuple[int, str]] = []
 
     for year in DEVELOPMENT_YEARS:
         manifest = json.loads(
             (DEVELOPMENT_DIR / f"us_tax_graph_{year}.manifest.json").read_bytes()
         )
-        box_descriptors = manifest["coverage"]["box_descriptors"]
-        for household in manifest["coverage"]["households"]:
-            spec = (year, household["filing_status"])
-            owners = {box_descriptors[b]["owner"] for b in household["required_boxes"]}
-            is_joint = "spouse" in owners
-            has_saver = isinstance(household.get("saver_credit"), dict)
-            all_specs.append(spec)
-            if is_joint:
-                joint_specs.append(spec)
-            if has_saver:
-                saver_specs.append(spec)
-                if is_joint:
-                    joint_saver_specs.append(spec)
+        a, j, s, js, h = _classify_coverage_targets(year, manifest["coverage"])
+        all_specs.extend(a)
+        joint_specs.extend(j)
+        saver_specs.extend(s)
+        joint_saver_specs.extend(js)
+        hsa_specs.extend(h)
 
-    return all_specs, joint_specs, saver_specs, joint_saver_specs
+    return all_specs, joint_specs, saver_specs, joint_saver_specs, hsa_specs
 
 
 (
@@ -169,6 +228,7 @@ def _discover_targets() -> tuple[
     JOINT_TARGET_SPECS,
     SAVER_TARGET_SPECS,
     JOINT_SAVER_TARGET_SPECS,
+    HSA_TARGET_SPECS,
 ) = _discover_targets()
 
 
@@ -467,3 +527,137 @@ def test_saver_credit_joint_symmetric_under_spouse_swap(
     assert target.eval_saver(swapped_boxes, swapped_saver) == target.eval_saver(
         boxes, saver_amounts
     )
+
+
+# Conservative contribution ceiling strictly below the $4,400 self-only floor
+# so generated HSA requests stay valid without hard-coding year-specific caps.
+_SAFE_HSA_CAP_CENTS = 439_900
+
+
+def _draw_valid_hsa_inputs(
+    target: WageHouseholdTarget,
+    data: st.DataObject,
+) -> tuple[dict[str, dict[int, Decimal]], dict[str, dict[str, Decimal]]]:
+    """Construct valid-by-construction W-2 and Form 8889 inputs (zero refusals)."""
+    family_a = data.draw(st.integers(min_value=0, max_value=1))
+    older_a = data.draw(st.integers(min_value=0, max_value=1))
+
+    if not target.has_spouse:
+        total_a = data.draw(st.integers(min_value=0, max_value=_SAFE_HSA_CAP_CENTS))
+        code_w_a = data.draw(st.integers(min_value=0, max_value=total_a))
+        direct_a = total_a - code_w_a
+        hsa_amounts: dict[str, dict[str, Decimal]] = {
+            "primary": {
+                "family_coverage": Decimal(family_a),
+                "age_55_or_older": Decimal(older_a),
+                "direct": _cents_to_decimal(direct_a),
+                "w2_box12_code_w": _cents_to_decimal(code_w_a),
+            }
+        }
+        max_deduction_cents = direct_a
+    else:
+        two_hsas = data.draw(st.integers(min_value=0, max_value=1))
+        raw_family_b = data.draw(st.integers(min_value=0, max_value=1))
+        raw_older_b = data.draw(st.integers(min_value=0, max_value=1))
+        raw_share = data.draw(st.integers(min_value=0, max_value=_SAFE_HSA_CAP_CENTS))
+
+        if two_hsas == 0:
+            family_b = 0
+            older_b = 0
+            share = 0
+            cap_a = _SAFE_HSA_CAP_CENTS
+            cap_b = 0
+        elif family_a == 1 or raw_family_b == 1:
+            family_b = raw_family_b
+            older_b = raw_older_b
+            share = raw_share
+            cap_a = share
+            cap_b = _SAFE_HSA_CAP_CENTS - share
+        else:
+            family_b = 0
+            older_b = raw_older_b
+            share = 0
+            cap_a = _SAFE_HSA_CAP_CENTS
+            cap_b = _SAFE_HSA_CAP_CENTS
+
+        total_a = data.draw(st.integers(min_value=0, max_value=cap_a))
+        code_w_a = data.draw(st.integers(min_value=0, max_value=total_a))
+        direct_a = total_a - code_w_a
+        total_b = data.draw(st.integers(min_value=0, max_value=cap_b))
+        code_w_b = data.draw(st.integers(min_value=0, max_value=total_b))
+        direct_b = total_b - code_w_b
+
+        hsa_amounts = {
+            "primary": {
+                "family_coverage": Decimal(family_a),
+                "age_55_or_older": Decimal(older_a),
+                "direct": _cents_to_decimal(direct_a),
+                "w2_box12_code_w": _cents_to_decimal(code_w_a),
+            },
+            "spouse": {
+                "family_coverage": Decimal(family_b),
+                "age_55_or_older": Decimal(older_b),
+                "direct": _cents_to_decimal(direct_b),
+                "w2_box12_code_w": _cents_to_decimal(code_w_b),
+            },
+            "both": {
+                "two_hsas": Decimal(two_hsas),
+                "primary_family_allocation": _cents_to_decimal(share),
+            },
+        }
+        max_deduction_cents = direct_a + direct_b
+
+    # Keep AGI = box1 - deduction at or above box1_min_cents so LowAGI stays zero.
+    box1_cents = data.draw(
+        st.integers(
+            min_value=target.box1_min_cents + max_deduction_cents,
+            max_value=target.box1_max_cents,
+        )
+    )
+    box5_cents = data.draw(
+        st.integers(min_value=target.box5_min_cents, max_value=target.box5_max_cents)
+    )
+    boxes = _draw_w2_boxes(target, box1_cents, box5_cents, data)
+    return boxes, hsa_amounts
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("year", "filing_status"),
+    HSA_TARGET_SPECS,
+    ids=[f"{y}-{s}" for y, s in HSA_TARGET_SPECS],
+)
+@given(data=st.data())
+def test_hsa_deduction_never_increases_tax_and_tax_never_negative(
+    year: int, filing_status: str, data: st.DataObject
+):
+    """The Form 8889 HSA deduction never increases total tax and total tax stays >= 0."""
+    target = _make_development_target(year, filing_status)
+    boxes, hsa_amounts = _draw_valid_hsa_inputs(target, data)
+
+    tax_ordinary = target.eval_ordinary(boxes)
+    tax_hsa = target.eval_hsa(boxes, hsa_amounts)
+
+    assert tax_ordinary >= 0.0
+    assert tax_hsa >= 0.0
+    assert tax_hsa <= tax_ordinary
+
+
+def test_discover_targets_excludes_households_with_required_variant():
+    """Households declaring required_variant are excluded from base-only property lists."""
+    manifest = json.loads(
+        (DEVELOPMENT_DIR / "us_tax_graph_2026.manifest.json").read_bytes()
+    )
+    coverage = json.loads(json.dumps(manifest["coverage"]))
+    single_copy = json.loads(json.dumps(coverage["households"][0]))
+    single_copy["filing_status"] = "Head_of_House"
+    single_copy["required_variant"] = "dependents"
+    coverage["households"].append(single_copy)
+
+    all_s, joint_s, saver_s, joint_saver_s, hsa_s = _classify_coverage_targets(
+        2026, coverage
+    )
+    for bucket in (all_s, joint_s, saver_s, joint_saver_s, hsa_s):
+        assert (2026, "Head_of_House") not in bucket
+    assert all_s == [(2026, "Single"), (2026, "Married/Joint")]
+    assert hsa_s == [(2026, "Single"), (2026, "Married/Joint")]
