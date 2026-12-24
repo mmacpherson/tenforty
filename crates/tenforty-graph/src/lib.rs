@@ -58,8 +58,11 @@ mod wasm;
 #[cfg(any(test, feature = "python"))]
 mod shipped;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "python"))]
 mod fact_manifest;
+
+#[cfg(any(test, feature = "python"))]
+mod shadow_prep;
 
 #[cfg(test)]
 mod exact_value_tests;
