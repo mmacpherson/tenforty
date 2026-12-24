@@ -186,15 +186,24 @@ floor for excluding the earned income credit. The compiler checks the input
 and output bindings. A successful raw evaluation alone proves no eligibility.
 
 Use the [Schedule 8812 cases](../tests/fixtures/dependent-households-2026/evidence.md)
-for the separate `dependents` variant. Head of Household requires this
-variant. Confirm filing status and eligibility independently and supply
+for the `dependents` variant. Head of Household requires an explicit choice
+of `dependents` or `care`. Confirm filing status and eligibility independently and supply
 both qualifying child and other dependent counts, even when one is zero.
 The counts must be disjoint and total one to three. The wage floor rules
 out EIC even with three qualifying children.
 
-**Provisional limit.** Supply Schedule 8812 line 13 explicitly. The runner
-requires it to equal Form 1040 line 18 in this scenario with no competing
-credits. The graph does not calculate Credit Limit Worksheet A while the
+Choose `care` to include Form 2441 Part II. This case covers eligible
+children under 13 during care at one eligible unrelated licensed center.
+Confirm the provider details and payment without supplying identifiers.
+Supply each owner's W-2 box 10 as zero, the number of qualifying persons
+and positive qualified expenses in whole cents. Use actual W-2 wages for
+each owner's earned income. The care scenario excludes other dependents,
+deemed earnings, reimbursements, prior-year expenses and Part III benefits.
+
+**Provisional limit.** Supply Schedule 8812 line 13 explicitly. For
+`dependents` the runner checks it against Form 1040 line 18. For `care`
+it first subtracts the care credit on Schedule 3 line 2 and floors at zero.
+The saver credit is a separate scenario. The graph does not calculate Credit Limit Worksheet A while the
 instructions remain draft. Refundable credits and payments are outside
 the line 24a result.
 

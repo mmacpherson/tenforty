@@ -45,12 +45,14 @@ isolated = compileForm <$> form "us_form_8812" 2026 (partI >> outputs ["L14"])
 -- the calculation. A blank limit is allowed in the fixture only where
 -- the W-2 range already rules the household out.
 admit :: FilingStatus -> Double -> Maybe Double -> Map.Map T.Text Double -> Either String Prepared
-admit status wages spouseWages amounts = case spouseWages of
+admit status wages spouseWages amounts = admitVariant status wages spouseWages (Dependents (yes dependentFacts) amounts)
+
+admitVariant :: FilingStatus -> Double -> Maybe Double -> Credit -> Either String Prepared
+admitVariant status wages spouseWages variant = case spouseWages of
   Nothing -> admitWagesWith variant primary
   Just b -> admitJointWith variant primary (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just b) (Just b))
   where
     primary = WageRequest (Just status) (Just Ordinary) (yes dependentConfirmations) (yes dependentExclusions) (Just wages) (Just wages)
-    variant = Dependents (yes dependentFacts) amounts
 
 spec :: Spec
 spec = describe "2026 Schedule 8812 Part I" $ do
@@ -62,6 +64,19 @@ spec = describe "2026 Schedule 8812 Part I" $ do
     forM_ dependentKeys $ \k -> refuse (Map.delete k supplied) `shouldReturn` "Missing or unexpected dependent amount"
     forM_ [-1, 0, 1.5, 4, 0 / 0, 1 / 0] $ \bad -> refuse (Map.insert "us_form_8812_L4" bad supplied) `shouldReturn` "Invalid dependent counts or credit limit"
     refuse supplied `shouldReturn` "Nonzero us_form_8812_Mismatch"
+  it "requires explicit care facts, covered children, positive expenses and zero benefits" $ do
+    let amounts = Map.fromList [("us_form_8812_L4", 2), ("us_form_8812_L6", 0), ("us_form_8812_L13", 0), ("us_form_2441_Persons", 2), ("us_form_2441_L2d", 6000), ("us_form_2441_Box10A", 0), ("us_form_2441_Box10B", 0)]
+        refuse facts values = case admitVariant MarriedJoint 72500 (Just 2500) (Care facts values) of
+          Left msg -> pure msg
+          Right _ -> expectationFailure "Unexpected care admission" >> pure ""
+        confirmed = yes careFacts
+        change key x = refuse confirmed (Map.insert key x amounts)
+    forM_ careFacts $ \k -> refuse (Map.delete k confirmed) amounts `shouldReturn` ("Require confirmation: " ++ show k)
+    forM_ (careKeys TwoOwners) $ \k -> refuse confirmed (Map.delete k amounts) `shouldReturn` "Missing or unexpected dependent amount"
+    forM_ ["us_form_2441_Box10A", "us_form_2441_Box10B"] $ \k -> change k 1 `shouldReturn` "Dependent care benefits require Part III"
+    forM_ [0, 1.5, 3] $ \x -> change "us_form_2441_Persons" x `shouldReturn` "Require eligible children only"
+    forM_ [0, 0.001] $ \x -> change "us_form_2441_L2d" x `shouldReturn` "Require positive care expenses in cents"
+    refuse confirmed amounts `shouldReturn` "Nonzero us_form_8812_Mismatch"
   it "checks phaseout steps independently of the wage limits" $ do
     cases <- rows "phaseout.csv"
     length cases `shouldBe` 16

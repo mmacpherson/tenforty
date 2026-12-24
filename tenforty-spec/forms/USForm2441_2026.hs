@@ -3,7 +3,7 @@
 -- person count (at least one) and earned incomes after any elections or deemed earnings.
 -- This slice excludes prior-year expenses (line 9b) and Part III benefits.
 -- https://www.irs.gov/pub/irs-pdf/f2441.pdf#page=1
-module USForm2441_2026 (usForm2441_2026) where
+module USForm2441_2026 (usForm2441_2026, wageCare) where
 
 import TenForty
 
@@ -20,7 +20,20 @@ careRate agi =
    in foldr band (rate 0.20) (zip limits [50, 49 .. 21])
 
 usForm2441_2026 :: Either FormError Form
-usForm2441_2026 = form "us_form_2441" 2026 $ do
+usForm2441_2026 = form "us_form_2441" 2026 $ partII >> outputs ["L11"]
+
+-- Benefits require Part III. Retain both owner inputs as a refusal guard
+-- so that an unsupported benefit cannot be treated as an expense.
+wageCare :: Either FormError Form
+wageCare = form "us_form_2441" 2026 $ do
+  partII
+  a <- keyInput "Box10A" "primary_benefits" "Primary W-2 box 10"
+  b <- keyInput "Box10B" "spouse_benefits" "Spouse W-2 box 10"
+  _ <- keyOutput "Benefits" "benefits" "Dependent care benefits" (a .+. b)
+  outputs ["L11", "Benefits"]
+
+partII :: FormBuilder ()
+partII = do
   people <- keyInput "Persons" "qualifying_persons" "Number of qualifying persons"
   expenses <- keyInput "L2d" "qualified_expenses" "Total of line 2, column (d)"
   let cap = ifGte people (dollars 2) (dollars 6000) (dollars 3000)
@@ -32,7 +45,7 @@ usForm2441_2026 = form "us_form_2441" 2026 $ do
   l7 <- keyInput "L7" "agi" "Form 1040, line 11a"
   let l8 = careRate l7
   l9a <- interior "L9a" "current_year_credit" (l6 .*. l8)
-  let l9c = l9a -- No line 9b expenses in this slice.
+  l9c <- interior "L9c" "total_credit" l9a -- No line 9b expenses in this slice.
 
   -- Credit Limit Worksheet, lines 1–3. A stop leaves no available credit.
   tax <- keyInput "Tax18" "tax_before_credits" "Form 1040, line 18"
@@ -40,4 +53,4 @@ usForm2441_2026 = form "us_form_2441" 2026 $ do
   adjustment <- keyInput "S3L6l" "form_8978_credit" "Schedule 3, line 6l"
   l10 <- interior "L10" "tax_limit" (tax `subtractNotBelowZero` (foreignTax .+. adjustment))
   _ <- keyOutput "L11" "dependent_care_credit" "Credit for Schedule 3, line 2" (smallerOf l9c l10)
-  outputs ["L11"]
+  pure ()

@@ -65,12 +65,13 @@ def test_development_2026_wage_contract():
         "us_form_8889_Excess",
         "us_schedule_1_LowAGI_eic",
         "us_form_8812_Mismatch",
+        "us_form_2441_Benefits",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 37
+    assert len(inputs) == len(graph["inputs"]) == 42
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -85,11 +86,12 @@ def test_development_2026_wage_contract():
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
         coverage["households"][0]["inactive_saver_zero"]
         + coverage["households"][0]["inactive_hsa_zero"]
+        + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]
     )
     single, joint, head = coverage["households"]
     assert head["filing_status"] == "Head_of_House"
-    assert head["required_variant"] == "dependents"
+    assert head["required_variant"] == ["dependents", "care"]
     for policy, status, boxes, low, high in [
         (single, "Single", primary, 19_540, 200_000),
         (joint, "Married/Joint", both, 26_820, 250_000),

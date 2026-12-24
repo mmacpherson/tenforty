@@ -11,6 +11,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import TenForty
 import US1040Core_2026 (ordinary1040With)
+import USForm2441_2026 (wageCare)
 import USForm6251_2026 (wageAMT)
 import USForm8812_2026 (wageCredits)
 import USForm8880_2026 (wageForm8880)
@@ -36,8 +37,9 @@ wageForms =
     ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
     ("us_schedule_2_2026.json", schedule),
-    ("us_form_8812_2026.json", wageCredits >>= wire [("L1", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
-    ("us_form_8880_2026.json", wageForm8880 >>= wire [("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
+    ("us_form_2441_2026.json", wageCare >>= wire [("L4", lineRef "wages" "EarnedA"), ("Spouse", lineRef "wages" "EarnedB"), ("L7", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
+    ("us_form_8812_2026.json", wageCredits >>= wire [("Credits", lineRef "us_schedule_3" "L8"), ("L1", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
+    ("us_form_8880_2026.json", wageForm8880 >>= wire [("S2", lineRef "us_schedule_3" "L2"), ("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_schedule_3_2026.json", credits),
     ("us_form_8889_2026.json", wageHSA),
     ("us_schedule_1_2026.json", adjustments)
@@ -61,13 +63,12 @@ wageForms =
     core =
       ordinary1040With adjustedIncome $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
-    -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 4 and 8.
-    -- The only admitted credit is Form 8880. At either stop its
-    -- contribution to Schedule 3 is zero.
+    -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 2, 4 and 8.
     credits = form "us_schedule_3" 2026 $ do
+      l2 <- keyOutput "L2" "care" "Dependent care credit" (importForm (lineRef "us_form_2441" "L11") .+. dollars 0)
       l4 <- interior "L4" "saver_credit" (importForm (lineRef "us_form_8880" "L12") .+. dollars 0)
-      _ <- keyOutput "L8" "credits" "Nonrefundable credits" (l4 .+. dollars 0)
-      outputs ["L8"]
+      _ <- keyOutput "L8" "credits" "Nonrefundable credits" (l2 .+. l4)
+      outputs ["L2", "L8"]
     -- https://www.irs.gov/pub/irs-pdf/f1040s1.pdf lines 13 and 26.
     -- Require both wages and AGI outside the no-child EIC range until
     -- the final instructions establish how to combine the two.
@@ -90,7 +91,7 @@ wageForms =
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L13b", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S2", "S3", "S6d", "S6l"]]
+excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L13b", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -137,9 +138,12 @@ wageLines = form "wages" 2026 $ do
   -- This implements no tax rounding rule.
   let joint x y = byStatusE (byStatus x y x x x)
       combine x y = joint x $ roundE ((x .+. y) .*. rate 100) .*. rate 0.01
+  -- Ordinary wages only, no deemed earnings or community allocation.
+  _ <- keyOutput "EarnedA" "earned_a" "Primary earned income" (a .+. dollars 0)
+  _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (b .+. dollars 0)
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
   _ <- keyOutput "L9" "income" "Total income" total
   _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
-  outputs ["L1z", "L9", "L12e", "Medicare"]
+  outputs ["EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare"]
