@@ -1,6 +1,6 @@
 module JointWagesSpec2026 (spec, writeJoint) where
 
-import Control.Monad (forM, forM_, unless)
+import Control.Monad (forM, forM_, unless, void)
 import Data.Aeson (Value, eitherDecodeFileStrict, encode, object, toJSON, (.=))
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (isLeft, isRight)
@@ -88,8 +88,8 @@ spec = describe "Joint W-2 wages in 2026" $ do
     forM_ [Nothing, Just False] $ \v -> do
       forM_ [minBound .. maxBound] $ \k -> reject a {household = Map.alter (const v) k (household a)} b
       forM_ [minBound .. maxBound] $ \k -> reject a {exclusions = Map.alter (const v) k (exclusions a)} b
-      (() <$ admitJoint a {household = Map.alter (const v) ResidentAllYear (household a)} b) `shouldBe` Left "Require confirmation: ResidentAllYear"
-      (() <$ admitJoint a b {spouseResidentAllYear = v}) `shouldBe` Left "Require spouse confirmation: ResidentAllYear"
+      void (admitJoint a {household = Map.alter (const v) ResidentAllYear (household a)} b) `shouldBe` Left "Require confirmation: ResidentAllYear"
+      void (admitJoint a b {spouseResidentAllYear = v}) `shouldBe` Left "Require spouse confirmation: ResidentAllYear"
       forM_ [b {spouseOneW2 = v}, b {spouseUnder65 = v}, b {spouseNotBlind = v}, b {spouseNotClaimable = v}] (reject a)
   it "requires four separate finite cent amounts and positive box 1 for each spouse" $ do
     forM_ [Nothing, Just (-1), Just (0 / 0), Just (1 / 0), Just 0.001] $ \v -> do
