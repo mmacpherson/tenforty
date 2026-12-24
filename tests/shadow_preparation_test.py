@@ -10,10 +10,12 @@ Rust shadow preparer (`graphlib._qa_shadow_prepare`) on a focused sample across
   - Michigan notices (omitted, explicit 0, active interest, refusal)
   - Pennsylvania state_wages presence flag (omitted, explicit 0, active)
 
-Compares preparation only (normalized inputs, presence flags, bound facts,
-exact amounts, assumption IDs, and error kind/stage/field) — never expected tax
-values. Every difference between Python and manifest-driven Rust is recorded
-honestly with its cause rather than papered over.
+Captures the actual `(node, value)` calls Python's `_input_runtime` passes to
+`_ExactRuntime` via a transparent spy wrapper (no reimplemented preparation
+logic in tests, no edits to shipped Python code), and compares only structured
+exception attributes (never substring-inferred from error messages). Every
+difference between Python and manifest-driven Rust is recorded honestly with
+its cause rather than papered over.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ import json
 from copy import deepcopy
 from fractions import Fraction
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from pydantic import ValidationError
@@ -32,15 +35,10 @@ from tenforty import (
     evaluate_return,
     state_facts,
 )
-from tenforty.backends.graph import (
-    _fact_node_values,
-    _form_for,
-    _natural_values,
-)
+from tenforty.backends.graph import _form_for
 from tenforty.errors import GraphInputError
 from tenforty.graphlib import graphlib as native_graphlib
-from tenforty.mappings import state_natural_to_node
-from tenforty.models import OTSFilingStatus, OTSState, OTSYear, TaxReturnInput
+from tenforty.models import OTSState
 
 
 class ShadowComparisonError(AssertionError):
@@ -63,59 +61,50 @@ def _build_state_facts_model(jurisdiction: str, raw: dict[str, Any]) -> Any:
     return model_cls(**raw)
 
 
-def _normalize_python_error(exc: Exception, jurisdiction: str) -> dict[str, str]:
+def _extract_python_error(exc: Exception) -> dict[str, str | None]:
+    """Extract only structured fields carried by the Python exception (no message parsing)."""
     if isinstance(exc, UnsupportedInputError):
-        kind = exc.code or "unsupported_input"
-        field = (
-            exc.identifier
-            if kind == "invariant_failed" and exc.identifier
-            else _infer_error_field(str(exc), jurisdiction, kind)
-        )
-        return {"kind": kind, "stage": "prepare", "field": field, "message": str(exc)}
+        return {
+            "type": "UnsupportedInputError",
+            "kind": exc.code,
+            "stage": "prepare",
+            "field": exc.identifier,
+            "message": str(exc),
+        }
     if isinstance(exc, UnsupportedReturnError):
         return {
-            "kind": "unsupported_return",
+            "type": "UnsupportedReturnError",
+            "kind": exc.code,
             "stage": "prepare",
-            "field": "state",
+            "field": exc.identifier,
             "message": str(exc),
         }
     if isinstance(exc, GraphInputError):
-        kind = (
-            "invariant_violation"
-            if exc.kind == "invariant_violation" or "county_code" in str(exc)
-            else exc.kind or "unsupported_input"
-        )
-        field = (
-            "in_county_code_on_chart"
-            if "county_code" in str(exc)
-            else (exc.node or "input")
-        )
-        return {"kind": kind, "stage": "prepare", "field": field, "message": str(exc)}
-    if isinstance(exc, (ValidationError, ValueError)):
         return {
-            "kind": "unsupported_input",
+            "type": "GraphInputError",
+            "kind": exc.kind,
             "stage": "prepare",
-            "field": _infer_error_field(str(exc), jurisdiction, "unsupported_input"),
+            "field": exc.node,
+            "message": str(exc),
+        }
+    if isinstance(exc, ValidationError):
+        errors = exc.errors()
+        loc = errors[0].get("loc") if errors else ()
+        field = ".".join(str(part) for part in loc) if loc else None
+        return {
+            "type": "ValidationError",
+            "kind": "validation_error",
+            "stage": "prepare",
+            "field": field,
             "message": str(exc),
         }
     return {
-        "kind": f"unexpected:{type(exc).__name__}",
+        "type": type(exc).__name__,
+        "kind": None,
         "stage": "prepare",
-        "field": "unknown",
+        "field": None,
         "message": str(exc),
     }
-
-
-def _infer_error_field(message: str, jurisdiction: str, kind: str) -> str:
-    if "spouses_both_have_qualifying_income" in message:
-        return f"state_facts.{jurisdiction}.spouses_both_have_qualifying_income"
-    if "county_code" in message:
-        return f"state_facts.{jurisdiction}.county_code"
-    if "taxable_other_income" in message:
-        return f"state_facts.{jurisdiction}.taxable_other_income"
-    if "num_ctc_dependents" in message:
-        return "num_ctc_dependents"
-    return kind
 
 
 def build_shadow_cases() -> list[dict[str, Any]]:
@@ -364,38 +353,74 @@ def build_shadow_cases() -> list[dict[str, Any]]:
     return cases
 
 
+class _ExactRuntimeSpy:
+    """Transparent proxy over native `_ExactRuntime` capturing real `.set()` calls."""
+
+    def __init__(
+        self,
+        real_cls: Any,
+        recorded: dict[str, Any],
+        graph: Any,
+        filing_status: Any,
+    ) -> None:
+        self._inner = real_cls(graph, filing_status)
+        self._recorded = recorded
+
+    def set(self, node_name: str, value: Any) -> Any:
+        self._recorded[node_name] = value
+        return self._inner.set(node_name, value)
+
+    def set_difference(self, node_name: str, left: Any, right: Any) -> Any:
+        self._recorded[node_name] = left - right
+        return self._inner.set_difference(node_name, left, right)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
 def run_python_shadow(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Run today's Python preparation + evaluation on each shadow case."""
+    """Run today's Python preparation + evaluation and capture real runtime writes."""
     rows: list[dict[str, Any]] = []
+    real_exact_runtime = native_graphlib._ExactRuntime
+
     for case in cases:
         jurisdiction = case["jurisdiction"]
         state_arg = None if jurisdiction == "US" else jurisdiction
+        recorded_sets: dict[str, Any] = {}
+
+        def _make_spy(
+            graph: Any,
+            filing_status: Any,
+            *,
+            _recorded: dict[str, Any] = recorded_sets,
+        ) -> _ExactRuntimeSpy:
+            return _ExactRuntimeSpy(real_exact_runtime, _recorded, graph, filing_status)
+
         try:
             sf_model = _build_state_facts_model(jurisdiction, case["state_facts"])
-            res = evaluate_return(
-                year=case["year"],
-                state=state_arg,
-                filing_status=case["status"],
-                standard_or_itemized=case["standard_or_itemized"],
-                state_facts=sf_model,
-                backend="graph",
-                **case["naturals"],
-            )
-            # Reconstruct the exact prepared inputs/presence/bound facts from Python's
-            # own preparation helpers on the validated TaxReturnInput.
-            tax_input = TaxReturnInput(
-                year=OTSYear(case["year"]),
-                state=None if state_arg is None else OTSState(state_arg),
-                filing_status=OTSFilingStatus(case["status"]),
-                standard_or_itemized=case["standard_or_itemized"],
-                **case["naturals"],
-            )
-            if sf_model is not None:
-                tax_input = tax_input.model_copy(
-                    update={"_state_facts": dict(sf_model.supplied())}
+            with patch.object(native_graphlib, "_ExactRuntime", side_effect=_make_spy):
+                res = evaluate_return(
+                    year=case["year"],
+                    state=state_arg,
+                    filing_status=case["status"],
+                    standard_or_itemized=case["standard_or_itemized"],
+                    state_facts=sf_model,
+                    backend="graph",
+                    **case["naturals"],
                 )
 
-            form = _form_for(tax_input.state, case["year"])
+            # Classify the exact node writes Python actually handed to _ExactRuntime
+            # by their manifest role (state fact, presence node, or bound fact).
+            form = (
+                _form_for(OTSState(state_arg), case["year"])
+                if state_arg is not None
+                else None
+            )
+            state_fact_nodes = (
+                {f["node"] for f in form["facts"] if f["kind"] == "state"}
+                if form
+                else set()
+            )
             presence_nodes = (
                 {
                     f["presence_node"]
@@ -405,41 +430,33 @@ def run_python_shadow(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 if form
                 else set()
             )
-            raw_fact_vals = _fact_node_values(tax_input)
+            bound_fact_nodes = (
+                {f["node"] for f in form["facts"] if f["kind"] == "bound"}
+                if form
+                else set()
+            )
+
             normalized_inputs = {
                 node: _format_exact_number(val)
-                for node, val in raw_fact_vals.items()
-                if node not in presence_nodes
+                for node, val in recorded_sets.items()
+                if node in state_fact_nodes
             }
             presence_flags = {
                 node: _format_exact_number(val)
-                for node, val in raw_fact_vals.items()
+                for node, val in recorded_sets.items()
                 if node in presence_nodes
             }
+            bound_facts = {
+                node: _format_exact_number(val)
+                for node, val in recorded_sets.items()
+                if node in bound_fact_nodes
+            }
+            federal_inputs = {
+                node: _format_exact_number(val)
+                for node, val in recorded_sets.items()
+                if node.startswith("us_")
+            }
 
-            bound_facts: dict[str, str] = {}
-            if form is not None:
-                bound_by_node = {
-                    f["node"]: f for f in form["facts"] if f["kind"] == "bound"
-                }
-                nat_vals = _natural_values(tax_input)
-                state_map = state_natural_to_node(tax_input.state, case["year"])
-                for nat_name, val in nat_vals.items():
-                    if val is None:
-                        continue
-                    node = state_map.get(nat_name)
-                    if node is None or node not in bound_by_node:
-                        continue
-                    bf = bound_by_node[node]
-                    if not any(
-                        p["status"] == tax_input.filing_status.value
-                        for p in bf["policies"]
-                    ):
-                        continue
-                    if val != 0 or nat_name in tax_input.model_fields_set:
-                        bound_facts[node] = _format_exact_number(val)
-
-            exact_amounts = {**normalized_inputs, **presence_flags, **bound_facts}
             rows.append(
                 {
                     "case_id": case["case_id"],
@@ -447,7 +464,7 @@ def run_python_shadow(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "normalized_inputs": normalized_inputs,
                     "presence_flags": presence_flags,
                     "bound_facts": bound_facts,
-                    "exact_amounts": exact_amounts,
+                    "federal_inputs": federal_inputs,
                     "assumptions": sorted(a.id for a in res.assumptions),
                 }
             )
@@ -456,7 +473,7 @@ def run_python_shadow(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 {
                     "case_id": case["case_id"],
                     "outcome": "error",
-                    "error": _normalize_python_error(exc, jurisdiction),
+                    "error": _extract_python_error(exc),
                 }
             )
     return rows
@@ -524,6 +541,8 @@ def compare_shadow_runs(
     binding_diffs: list[dict[str, Any]] = []
     assumption_diffs: list[dict[str, Any]] = []
 
+    paired_ok = 0
+    paired_error = 0
     for case in cases:
         cid = case["case_id"]
         py = py_by_id[cid]
@@ -543,6 +562,7 @@ def compare_shadow_runs(
             continue
 
         if py["outcome"] == "error":
+            paired_error += 1
             pe = py["error"]
             re = rs["error"]
             if (pe["kind"], pe["stage"], pe["field"]) != (
@@ -562,11 +582,12 @@ def compare_shadow_runs(
                 )
             continue
 
+        paired_ok += 1
         for section in (
             "normalized_inputs",
             "presence_flags",
             "bound_facts",
-            "exact_amounts",
+            "federal_inputs",
         ):
             if py[section] != rs[section]:
                 binding_diffs.append(
@@ -597,6 +618,8 @@ def compare_shadow_runs(
 
     return {
         "total_cases": len(cases),
+        "paired_ok": paired_ok,
+        "paired_error": paired_error,
         "outcome_diffs": outcome_diffs,
         "error_diffs": error_diffs,
         "binding_diffs": binding_diffs,
@@ -639,7 +662,7 @@ def _minimal_shadow_pair() -> tuple[list[dict], list[dict], list[dict]]:
             "normalized_inputs": {},
             "presence_flags": {},
             "bound_facts": {},
-            "exact_amounts": {},
+            "federal_inputs": {},
             "assumptions": [
                 "ny.household_credit.separate_spouse_not_supplied",
                 "ny.itemized_deductions.separate_spouse_consistent",
@@ -651,7 +674,7 @@ def _minimal_shadow_pair() -> tuple[list[dict], list[dict], list[dict]]:
             "normalized_inputs": {"in_it40_County": "29"},
             "presence_flags": {},
             "bound_facts": {},
-            "exact_amounts": {"in_it40_County": "29"},
+            "federal_inputs": {},
             "assumptions": [],
         },
     ]
@@ -668,18 +691,14 @@ def test_shadow_comparator_rejects_dropped_case() -> None:
 
 
 def test_shadow_comparator_detects_swapped_binding() -> None:
-    """Planted fault: swapping a bound/state node target or exact amount is caught."""
+    """Planted fault: swapping a bound/state node target or value is caught."""
     cases, py_rows, rs_rows = _minimal_shadow_pair()
     assert compare_shadow_runs(cases, py_rows, rs_rows)["binding_diffs"] == []
 
     rs_rows[1]["normalized_inputs"] = {"in_it40_OtherNode": "29"}
-    rs_rows[1]["exact_amounts"] = {"in_it40_OtherNode": "29"}
     diff = compare_shadow_runs(cases, py_rows, rs_rows)
-    assert len(diff["binding_diffs"]) == 2
-    assert {d["section"] for d in diff["binding_diffs"]} == {
-        "normalized_inputs",
-        "exact_amounts",
-    }
+    assert len(diff["binding_diffs"]) == 1
+    assert diff["binding_diffs"][0]["section"] == "normalized_inputs"
 
 
 def test_shadow_comparator_detects_lost_assumption() -> None:
@@ -710,50 +729,176 @@ def test_live_shadow_preparation_sample() -> None:
     rs_rows = run_rust_shadow(cases)
 
     report = compare_shadow_runs(cases, py_rows, rs_rows)
-    assert report["total_cases"] == len(cases)
+    assert report["total_cases"] == 48
+    assert report["paired_ok"] == 34
+    assert report["paired_error"] == 12
 
-    # 1. All state-declared normalized inputs, presence flags, bound facts, and
-    # exact amounts must match 100% between Python and manifest-driven Rust.
-    assert report["binding_diffs"] == [], report["binding_diffs"]
+    # 1. State-declared normalized_inputs and presence_flags captured from Python's
+    # real _ExactRuntime.set() calls must match Rust 34/34 (0 diffs).
+    state_input_and_presence_diffs = [
+        d
+        for d in report["binding_diffs"]
+        if d["section"] in ("normalized_inputs", "presence_flags")
+    ]
+    assert state_input_and_presence_diffs == [], state_input_and_presence_diffs
 
-    # 2. All state refusals (OH omitted/inapplicable, IN omitted/invariant 95,
-    # NY & MI required_when) must match on (kind, stage, field).
-    assert report["error_diffs"] == [], report["error_diffs"]
+    # Bound facts: Python's evaluate_return() forwards all default kwargs into
+    # TaxReturnInput (populating model_fields_set), so _input_runtime explicitly
+    # calls .set(node, 0) for every active default-zero bound fact, whereas Rust
+    # writes only explicitly supplied / nonzero bound facts (leaving omitted ones
+    # to Absence::Zero). Pin that exact behavior: all 28 state successes differ
+    # ONLY by Python-only "0" entries, and every non-zero bound fact matches!
+    bound_diffs = {
+        d["case_id"]: d
+        for d in report["binding_diffs"]
+        if d["section"] == "bound_facts"
+    }
+    assert len(bound_diffs) == 28
+    for cid, diff in bound_diffs.items():
+        py_bf = diff["python"]
+        rs_bf = diff["rust"]
+        for node, rs_val in rs_bf.items():
+            assert py_bf.get(node) == rs_val, f"{cid}: bound fact {node} mismatch"
+        extra_py = {k: v for k, v in py_bf.items() if k not in rs_bf}
+        assert extra_py and all(v == "0" for v in extra_py.values()), (
+            f"{cid}: unexpected non-zero Python-only bound facts {extra_py}"
+        )
 
-    # 3. Documented outcome difference: federal child-count validation
-    # (`num_ctc_dependents > num_dependents`) currently lives only in Python
-    # `TaxReturnInput` and is not yet in the Haskell manifest.
-    assert {d["case_id"] for d in report["outcome_diffs"]} == {
-        "fed_ctc_refusal_2024",
-        "fed_ctc_refusal_2025",
+    # Federal inputs differ on all 34 paired successes because federal input lowering
+    # (`us_*` nodes) lives only in Python `mappings.py`, not yet in `manifest.json`.
+    # Verify non-vacuous federal child-count lowering on Python across omitted/0/active.
+    fed_binding_diffs = {
+        d["case_id"]: d
+        for d in report["binding_diffs"]
+        if d["section"] == "federal_inputs"
+    }
+    assert len(fed_binding_diffs) == 34
+    for year in (2024, 2025):
+        omitted_fed = fed_binding_diffs[f"fed_ctc_omitted_{year}"]["python"]
+        zero_fed = fed_binding_diffs[f"fed_ctc_zero_{year}"]["python"]
+        active_fed = fed_binding_diffs[f"fed_ctc_active_{year}"]["python"]
+        assert omitted_fed["us_form_8812_L1_num_qualifying_children"] == "2"
+        assert "us_form_8812_L3_num_other_dependents" not in omitted_fed
+        assert "us_form_8812_L1_num_qualifying_children" not in zero_fed
+        assert zero_fed["us_form_8812_L3_num_other_dependents"] == "2"
+        assert active_fed["us_form_8812_L1_num_qualifying_children"] == "1"
+        assert active_fed["us_form_8812_L3_num_other_dependents"] == "1"
+        assert fed_binding_diffs[f"fed_ctc_omitted_{year}"]["rust"] == {}
+
+    # 2. Structured error comparison (no message-text inference):
+    # - 10 of 12 paired state refusals match on all 3 structured fields
+    #   (kind, stage, field): all 8 required_fact refusals + both IN invariant
+    #   refusals (`in_county_code_on_chart`).
+    # - Only `oh_joint_inapplicable_{2024,2025}` differs because Python's
+    #   UnsupportedInputError leaves code=None and identifier=None on
+    #   inapplicable-status refusals.
+    expected_error_diffs = {
+        f"oh_joint_inapplicable_{y}": (
+            None,
+            None,
+            "unsupported_input",
+            "state_facts.OH.spouses_both_have_qualifying_income",
+        )
+        for y in (2024, 2025)
+    }
+    observed_error_diffs = {
+        d["case_id"]: (
+            d["python_error"]["kind"],
+            d["python_error"]["field"],
+            d["rust_error"]["kind"],
+            d["rust_error"]["field"],
+        )
+        for d in report["error_diffs"]
+    }
+    assert observed_error_diffs == expected_error_diffs
+
+    # 3. Pinned outcome differences (Python-only federal child-count validation).
+    assert {
+        d["case_id"]: (d["python"]["outcome"], d["rust"]["outcome"])
+        for d in report["outcome_diffs"]
+    } == {
+        "fed_ctc_refusal_2024": ("error", "ok"),
+        "fed_ctc_refusal_2025": ("error", "ok"),
     }
 
-    # 4. Documented assumption differences: rules that still live only in Python
-    # `state_facts.py` (not yet emitted in manifest.json), plus NY MFS conventions
-    # that DO match on both sides.
-    rust_only_all = {aid for d in report["assumption_diffs"] for aid in d["rust_only"]}
-    assert rust_only_all == set(), f"Unexpected Rust-only assumptions: {rust_only_all}"
+    # 4. Pin the exact per-case assumption differences in BOTH directions so any
+    # unexpected Python-only or Rust-only change (e.g. dropping
+    # ny.household_credit.separate_spouse_not_supplied on Rust) fails immediately.
+    f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
+    in_housing = "in.schedule_2.lines_1_2.housing_deductions_not_claimed"
+    ny_city = "ny.it201.city_resident_tax_not_included"
+    ny_414h = "ny.it201.line_21.no_414h_contributions"
+    mi_city = "mi.city_income_tax_not_included"
+    mi_us_int = "mi.schedule_1.line_10.us_obligation_interest_taxed"
+    pa_wages = "pa.pa_40.line_1a.federal_wages"
 
-    # Verify non-vacuous live planted-fault on shared NY MFS manifest convention:
-    # ny.itemized_deductions.separate_spouse_consistent is shared before mutation,
-    # and removing it from Rust surfaces it in python_only.
-    pre_mfs = next(
-        d
+    expected_assumption_diffs: dict[str, tuple[list[str], list[str]]] = {}
+    for y in (2024, 2025):
+        expected_assumption_diffs[f"fed_ctc_omitted_{y}"] = (
+            sorted([f8959, ctc_all]),
+            [],
+        )
+        expected_assumption_diffs[f"fed_ctc_zero_{y}"] = ([f8959], [])
+        expected_assumption_diffs[f"fed_ctc_active_{y}"] = ([f8959], [])
+        expected_assumption_diffs[f"oh_joint_false_{y}"] = ([f8959], [])
+        expected_assumption_diffs[f"oh_joint_true_{y}"] = ([f8959], [])
+        expected_assumption_diffs[f"in_county_zero_{y}"] = (
+            sorted([f8959, in_housing]),
+            [],
+        )
+        expected_assumption_diffs[f"in_county_active_{y}"] = (
+            sorted([f8959, in_housing]),
+            [],
+        )
+        expected_assumption_diffs[f"ny_omitted_{y}"] = (
+            sorted([f8959, ny_city, ny_414h]),
+            [],
+        )
+        expected_assumption_diffs[f"ny_414h_zero_{y}"] = (sorted([f8959, ny_city]), [])
+        expected_assumption_diffs[f"ny_414h_active_{y}"] = (
+            sorted([f8959, ny_city]),
+            [],
+        )
+        expected_assumption_diffs[f"ny_mfs_conventions_{y}"] = (
+            sorted([f8959, ny_city, ny_414h]),
+            [],
+        )
+        expected_assumption_diffs[f"mi_omitted_{y}"] = (sorted([f8959, mi_city]), [])
+        expected_assumption_diffs[f"mi_interest_zero_{y}"] = (
+            sorted([f8959, mi_city]),
+            [],
+        )
+        expected_assumption_diffs[f"mi_interest_active_{y}"] = (
+            sorted([f8959, mi_city, mi_us_int]),
+            [],
+        )
+        expected_assumption_diffs[f"pa_wages_omitted_{y}"] = (
+            sorted([f8959, pa_wages]),
+            [],
+        )
+        expected_assumption_diffs[f"pa_wages_zero_{y}"] = ([f8959], [])
+        expected_assumption_diffs[f"pa_wages_active_{y}"] = ([f8959], [])
+
+    observed_assumption_diffs = {
+        d["case_id"]: (d["python_only"], d["rust_only"])
         for d in report["assumption_diffs"]
-        if d["case_id"] == "ny_mfs_conventions_2025"
-    )
-    assert (
-        "ny.itemized_deductions.separate_spouse_consistent"
-        not in pre_mfs["python_only"]
-    )
+    }
+    assert observed_assumption_diffs == expected_assumption_diffs
+
+    # Non-vacuous live planted-fault: removing either shared NY MFS convention
+    # from Rust breaks equality with expected_assumption_diffs.
     mutated_rs = deepcopy(rs_rows)
     mfs_row = next(r for r in mutated_rs if r["case_id"] == "ny_mfs_conventions_2025")
-    assert "ny.itemized_deductions.separate_spouse_consistent" in mfs_row["assumptions"]
-    mfs_row["assumptions"].remove("ny.itemized_deductions.separate_spouse_consistent")
+    assert "ny.household_credit.separate_spouse_not_supplied" in mfs_row["assumptions"]
+    mfs_row["assumptions"].remove("ny.household_credit.separate_spouse_not_supplied")
     post = compare_shadow_runs(cases, py_rows, mutated_rs)
-    post_mfs = next(
-        d for d in post["assumption_diffs"] if d["case_id"] == "ny_mfs_conventions_2025"
-    )
+    post_map = {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in post["assumption_diffs"]
+    }
+    assert post_map != expected_assumption_diffs
     assert (
-        "ny.itemized_deductions.separate_spouse_consistent" in post_mfs["python_only"]
+        "ny.household_credit.separate_spouse_not_supplied"
+        in post_map["ny_mfs_conventions_2025"][0]
     )

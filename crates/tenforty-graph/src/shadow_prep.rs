@@ -22,6 +22,10 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::OnceLock;
 
+const MAX_REQUEST_BYTES: usize = 64 * 1024;
+const MAX_MAP_ENTRIES: usize = 64;
+const MAX_KEY_LEN: usize = 128;
+
 static CACHED_PAIRS: [OnceLock<(ExactGraph, ValidatedManifest)>; 2] =
     [OnceLock::new(), OnceLock::new()];
 
@@ -63,11 +67,6 @@ pub(crate) struct ShadowRequest {
     pub(crate) supplied_naturals: BTreeSet<String>,
     #[serde(default)]
     pub(crate) state_facts: BTreeMap<String, Value>,
-    /// Optional federal-node exact values supplied by the test harness so
-    /// manifest `line_conventions` that read federal lines can be evaluated on
-    /// the exact graph without hardcoding federal lowering in Rust.
-    #[serde(default)]
-    pub(crate) federal_node_values: BTreeMap<String, Value>,
     #[serde(default)]
     pub(crate) eitc_determined: bool,
 }
@@ -110,7 +109,7 @@ pub(crate) struct ShadowOutput {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) bound_facts: Option<BTreeMap<String, String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) exact_amounts: Option<BTreeMap<String, String>>,
+    pub(crate) federal_inputs: Option<BTreeMap<String, String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) assumptions: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -124,7 +123,7 @@ impl ShadowOutput {
             normalized_inputs: None,
             presence_flags: None,
             bound_facts: None,
-            exact_amounts: None,
+            federal_inputs: None,
             assumptions: None,
             error: Some(error),
         }
@@ -343,7 +342,6 @@ fn prepare_form(
     let mut normalized_inputs = BTreeMap::new();
     let mut presence_flags = BTreeMap::new();
     let mut bound_facts = BTreeMap::new();
-    let mut exact_amounts = BTreeMap::new();
     let mut runtime_inputs: HashMap<NodeId, Exact> = HashMap::new();
     let mut node_ints: HashMap<NodeId, i128> = HashMap::new();
     let mut supplied_nodes: BTreeSet<NodeId> = BTreeSet::new();
@@ -377,8 +375,7 @@ fn prepare_form(
                 meter,
             )?;
             let formatted = format_exact(&exact);
-            normalized_inputs.insert(sf.node_name.clone(), formatted.clone());
-            exact_amounts.insert(sf.node_name.clone(), formatted);
+            normalized_inputs.insert(sf.node_name.clone(), formatted);
             runtime_inputs.insert(sf.node_id, exact);
             if let Some(i) = int_opt {
                 node_ints.insert(sf.node_id, i);
@@ -388,7 +385,6 @@ fn prepare_form(
 
             if let Some(pres) = &sf.presence {
                 presence_flags.insert(pres.node_name.clone(), "1".into());
-                exact_amounts.insert(pres.node_name.clone(), "1".into());
                 runtime_inputs.insert(pres.node_id, exact_from_i64(1, meter));
                 node_ints.insert(pres.node_id, 1);
                 supplied_nodes.insert(pres.node_id);
@@ -483,8 +479,7 @@ fn prepare_form(
             meter,
         )?;
         let formatted = format_exact(&exact);
-        bound_facts.insert(bf.node_name.clone(), formatted.clone());
-        exact_amounts.insert(bf.node_name.clone(), formatted);
+        bound_facts.insert(bf.node_name.clone(), formatted);
         runtime_inputs.insert(bf.node_id, exact);
         if let Some(i) = int_opt {
             node_ints.insert(bf.node_id, i);
@@ -542,17 +537,6 @@ fn prepare_form(
 
     // 5. Manifest line_conventions (evaluated on exact graph)
     if !form.line_conventions.is_empty() {
-        for (node_name, raw_val) in &request.federal_node_values {
-            if let Some(id) = graph.data.node_id_by_name(node_name) {
-                if let Some(f) = raw_val.as_f64() {
-                    if let Ok(dec) = canonical_f64_decimal(f) {
-                        if let Ok(ex) = Exact::from_decimal(dec, meter) {
-                            runtime_inputs.entry(id).or_insert(ex);
-                        }
-                    }
-                }
-            }
-        }
         let eval_meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
         let mut rt = Runtime::with_inputs(&graph.data, status, runtime_inputs, &eval_meter);
         for lc in &form.line_conventions {
@@ -574,13 +558,45 @@ fn prepare_form(
         normalized_inputs: Some(normalized_inputs),
         presence_flags: Some(presence_flags),
         bound_facts: Some(bound_facts),
-        exact_amounts: Some(exact_amounts),
+        federal_inputs: Some(BTreeMap::new()),
         assumptions: Some(assumptions.into_iter().collect()),
         error: None,
     })
 }
 
+fn check_request_limits(request: &ShadowRequest) -> Result<(), ShadowError> {
+    if request.naturals.len() > MAX_MAP_ENTRIES
+        || request.supplied_naturals.len() > MAX_MAP_ENTRIES
+        || request.state_facts.len() > MAX_MAP_ENTRIES
+    {
+        return Err(ShadowError::new(
+            "resource_limit",
+            "prepare",
+            "request",
+            format!("Shadow request map exceeds limit of {MAX_MAP_ENTRIES} entries"),
+        ));
+    }
+    let key_too_long = request
+        .naturals
+        .keys()
+        .chain(request.supplied_naturals.iter())
+        .chain(request.state_facts.keys())
+        .any(|k| k.len() > MAX_KEY_LEN);
+    if key_too_long || request.jurisdiction.len() > 16 || request.status.len() > 32 {
+        return Err(ShadowError::new(
+            "resource_limit",
+            "prepare",
+            "request",
+            format!("Shadow request key exceeds limit of {MAX_KEY_LEN} bytes"),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
+    if let Err(err) = check_request_limits(request) {
+        return ShadowOutput::err(err);
+    }
     let status = match parse_status(&request.status) {
         Ok(s) => s,
         Err(e) => {
@@ -612,7 +628,7 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
             normalized_inputs: Some(BTreeMap::new()),
             presence_flags: Some(BTreeMap::new()),
             bound_facts: Some(BTreeMap::new()),
-            exact_amounts: Some(BTreeMap::new()),
+            federal_inputs: Some(BTreeMap::new()),
             assumptions: Some(Vec::new()),
             error: None,
         };
@@ -648,7 +664,7 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
             normalized_inputs: Some(BTreeMap::new()),
             presence_flags: Some(BTreeMap::new()),
             bound_facts: Some(BTreeMap::new()),
-            exact_amounts: Some(BTreeMap::new()),
+            federal_inputs: Some(BTreeMap::new()),
             assumptions: Some(Vec::new()),
             error: None,
         };
@@ -661,6 +677,12 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
 }
 
 pub(crate) fn shadow_prepare_json(payload: &str) -> Result<String, String> {
+    if payload.len() > MAX_REQUEST_BYTES {
+        return Err(format!(
+            "Shadow request exceeds transport limit ({} > {MAX_REQUEST_BYTES} bytes)",
+            payload.len()
+        ));
+    }
     let request: ShadowRequest =
         serde_json::from_str(payload).map_err(|e| format!("Invalid shadow request JSON: {e}"))?;
     let out = shadow_prepare_request(&request);
@@ -827,5 +849,25 @@ mod tests {
                 "state_facts.MI.taxable_other_income"
             );
         }
+    }
+
+    #[test]
+    fn rejects_oversized_request_payload_and_maps() {
+        let huge = " ".repeat(MAX_REQUEST_BYTES + 1);
+        let err = shadow_prepare_json(&huge).expect_err("oversized payload must fail");
+        assert!(err.contains("transport limit"));
+
+        let mut big_naturals = serde_json::Map::new();
+        for i in 0..=MAX_MAP_ENTRIES {
+            big_naturals.insert(format!("k{i}"), json!(1));
+        }
+        let out = run(json!({
+            "year": 2025,
+            "jurisdiction": "NY",
+            "status": "Single",
+            "naturals": big_naturals
+        }));
+        assert_eq!(out.outcome, "error");
+        assert_eq!(out.error.unwrap().kind, "resource_limit");
     }
 }
