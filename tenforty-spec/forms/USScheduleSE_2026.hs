@@ -2,9 +2,13 @@
 -- Supply that person's line 2 profit or loss and line 8a covered wages
 -- and tips. No farm or church employee income, optional methods, or
 -- additional amounts from Forms 4137 and 8919. See ScheduleSE2026Spec.
-module USScheduleSE_2026 (usScheduleSE_2026) where
+module USScheduleSE_2026 (usScheduleSE_2026, wageBase, earningsFloor) where
 
 import TenForty
+
+wageBase, earningsFloor :: Integer
+wageBase = 184500
+earningsFloor = 400
 
 usScheduleSE_2026 :: Either FormError Form
 usScheduleSE_2026 = form "us_schedule_se" 2026 $ do
@@ -17,11 +21,11 @@ usScheduleSE_2026 = form "us_schedule_se" 2026 $ do
       ifPos profit (profit .*. lit 0.9235) profit
   earnings <-
     keyOutput "L6" "se_earnings_subject_to_tax" "Earnings after the line 4c stop rule" $
-      ifGte adjusted (dollars 400) adjusted (dollars 0)
+      ifGte adjusted (dollars (fromIntegral earningsFloor)) adjusted (dollars 0)
 
   remaining <-
     interior "L9" "remaining_wage_base" $
-      dollars 184500 `subtractNotBelowZero` wages
+      dollars (fromIntegral wageBase) `subtractNotBelowZero` wages
   socialSecurity <-
     interior "L10" "ss_tax" $
       smallerOf earnings remaining .*. lit 0.124

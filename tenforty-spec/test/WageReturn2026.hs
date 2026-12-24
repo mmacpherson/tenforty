@@ -65,7 +65,7 @@ assembleWages h credit amounts = do
   unless (length amounts == length keys) (Left "Missing or unexpected W-2 box")
   variant <- prepareVariant h credit
   let inactive = filter (`notElem` keys) boxInputs
-      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ seKeys ++ excludedInputs])
+      values = variant <> Map.fromList (zip keys amounts ++ [(k, 0) | k <- inactive ++ [socialSecurityBox] ++ seKeys ++ excludedInputs])
   unless (Map.size values == length (cgInputs g)) (Left "Unexpected wage graph inputs")
   pure (g, values)
 

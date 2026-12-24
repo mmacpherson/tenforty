@@ -11,6 +11,7 @@ import Data.Text qualified as T
 import TenForty
 import TenForty.Compile.JSON (verboseLineId)
 import TenForty.Compile.Manifest (statusLabel)
+import USScheduleSE_2026 (earningsFloor, wageBase)
 import WageForms2026
 import WagePolicy2026
 
@@ -83,11 +84,15 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (boxInputs ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (socialSecurityBox : boxInputs ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
   let describeBox (owner, number) = object ["owner" .= owner, "box" .= number]
+  case filter ((== "us_schedule_se") . formId) forms of
+    [se] | ("L8a", "w2_ss_wages") `elem` [(lineId ln, lineName ln) | ln <- formInputs se], reachesLine se "L8a" "L9" -> pure ()
+    _ -> Left "Expected Schedule SE line 8a covered wages to reach line 9"
+  allowed <- uncurry exported wageMedicare
   guards <- traverse (uncurry exported) zeroChecks
   total <- exported "us_1040" "L24a"
   case [k | k <- cgOutputs resolved, names [k] == [total]] of
@@ -95,11 +100,12 @@ compileCoverage forms resolved WageHouseholds = do
       pure
         ( object
             [ "kind" .= ("wage_households" :: T.Text),
-              "households" .= map describeHousehold [OneOwner, TwoOwners, Head],
+              "households" .= map (describeHousehold allowed) [OneOwner, TwoOwners, Head],
               "input_nodes" .= Map.fromList raw,
-              "box_descriptors" .= Map.map describeBox descriptors,
+              "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("primary", 3) descriptors),
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
+              "wage_medicare_guard" .= allowed,
               "output" .= object ["form" .= ("us_1040" :: T.Text), "line" .= ("L24a" :: T.Text), "node" .= total]
             ],
           resolved {cgOutputs = [key]}
@@ -128,11 +134,12 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-describeHousehold :: Household -> Value
-describeHousehold h =
+describeHousehold :: T.Text -> Household -> Value
+describeHousehold allowed h =
   object $
     (if h == Head then ["required_variant" .= (["dependents", "care"] :: [T.Text])] else ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h])
-      ++ ["self_employment" .= describeSE | h == OneOwner]
+      ++ ["self_employment" .= describeSE Nothing | h == OneOwner]
+      ++ ["self_employment_w2" .= describeSE (Just allowed) | h == OneOwner]
       ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
@@ -140,6 +147,7 @@ describeHousehold h =
            "exclude_true" .= map show (if h == Head then dependentExclusions else requiredExclusions),
            "spouse_confirm_true" .= map show (spouseFacts h),
            "required_boxes" .= requiredBoxes h,
+           "inactive_social_security_zero" .= [socialSecurityBox],
            "inactive_se_zero" .= seKeys,
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
@@ -251,19 +259,40 @@ describeDependents h path =
       | key == "us_form_8812_L4" = []
       | otherwise = ["require_zero" .= True]
 
-describeSE :: Value
-describeSE =
-  object
+-- A mixed return can owe both Form 8959 components. The only waived
+-- zero check is the wage/RRTA subtotal. All other guards still apply.
+describeSE :: Maybe T.Text -> Value
+describeSE allowed =
+  object $
     [ "confirm_true"
         .= ( map show [Under65, NotBlind, NotClaimable, NoDependents, StandardDeduction, NoCredits, NoForm1062]
-               ++ ["NoW2", "ScheduleCLine31Only", "OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
+               ++ ["OneActiveDomesticQualifiedNonSSTB", "RegularNonfarmSEOnly", "NoChurchIncome", "NoOptionalMethodsOrExemptions", "NoOtherAdjustments", "NoOtherTaxesBeyondSEAndMedicare", "NoSchedule1AOrCharity", "NoQBICarryoversOrOtherQBIItems", "NoCooperativeREITOrPTP", "ProvisionalLine13bConfirmed"]
+               ++ case allowed of
+                 Nothing -> ["NoW2", "ScheduleCLine31Only"]
+                 Just _ -> ["OneW2", "W2AndScheduleCLine31Only", "NoTips", "OrdinaryCoveredWagesOnly", "DeferralsAlreadyExcludedFromBox1"]
            ),
-      "no_w2" .= True,
       "inactive_se_zero" .= ([] :: [T.Text]),
       "required_amounts"
         .= object
           [ "us_schedule_1_L3" .= object ["owner" .= ("primary" :: T.Text), "field" .= ("schedule_c_profit" :: T.Text), "positive_whole_cents" .= True],
             "se_scope_Supplied" .= object ["owner" .= ("return" :: T.Text), "field" .= ("provisional_line_13b" :: T.Text), "whole_cents" .= False]
           ],
-      "scope" .= object ["min_se_earnings_and_agi" .= box1Floor OneOwner, "max_pre_qbi_taxable" .= seCeiling, "minimum_deduction_excluded" .= seMinimum, "source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf sections 4.06, 4.26, 2.12" :: T.Text)]
+      "scope"
+        .= object
+          ( ["max_pre_qbi_taxable" .= seCeiling, "minimum_deduction_excluded" .= seMinimum, "source" .= ("https://www.irs.gov/pub/irs-drop/rp-25-32.pdf sections 4.06, 4.26, 2.12" :: T.Text)]
+              ++ case allowed of
+                Nothing -> ["min_se_earnings_and_agi" .= box1Floor OneOwner]
+                Just _ -> ["min_se_earnings" .= earningsFloor, "min_agi" .= box1Floor OneOwner]
+          )
     ]
+      ++ case allowed of
+        Nothing -> ["no_w2" .= True]
+        Just wageTax ->
+          [ "allow_nonzero" .= [wageTax],
+            "whole_cents" .= True,
+            "inactive_social_security_zero" .= ([] :: [T.Text]),
+            "box3" .= object ["input" .= socialSecurityBox, "box5_cap" .= wageBase, "source" .= ("https://www.irs.gov/pub/irs-pdf/iw2w3.pdf pp. 18-19, zero tips" :: T.Text)],
+            "box1" .= object ["positive_per_owner" .= True, "total_min_inclusive" .= box1Floor OneOwner, "total_max_inclusive" .= mixedBox1Max],
+            "box5" .= object ["nonnegative_per_owner" .= True, "total_min_inclusive" .= box1Floor OneOwner, "total_max_inclusive" .= mixedBox5Max, "at_least_box1" .= True],
+            "bounds_source" .= ("Box 1 and 5 maxima limit development scope. The minimum excludes the no-child EIC range." :: T.Text)
+          ]

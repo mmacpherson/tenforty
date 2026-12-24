@@ -180,12 +180,14 @@ spec n = do
       check [(file, fmap omitTotal frm) | (file, frm) <- Years.entries entry] `shouldSatisfy` isLeft
     it "rejects a wrong W-2 owner or box even when input IDs still match" $ do
       entry <- either fail pure (Years.selectYear "2026")
-      let change lid edit frm
-            | formId frm == "wages" = frm {formLineMap = Map.adjust edit lid (formLineMap frm)}
+      let change owner lid edit frm
+            | formId frm == owner = frm {formLineMap = Map.adjust edit lid (formLineMap frm)}
             | otherwise = frm
           check edit = Years.validateYear entry {Years.entries = [(file, fmap edit frm) | (file, frm) <- Years.entries entry]}
-      check (change "First" (\ln -> ln {lineName = "spouse"})) `shouldSatisfy` isLeft
-      check (change "Medicare" (\ln -> ln {lineType = LineComputed (dollars 0)})) `shouldSatisfy` isLeft
+      check (change "wages" "First" (\ln -> ln {lineName = "spouse"})) `shouldSatisfy` isLeft
+      check (change "wages" "Medicare" (\ln -> ln {lineType = LineComputed (dollars 0)})) `shouldSatisfy` isLeft
+      check (change "us_schedule_se" "L8a" (\ln -> ln {lineName = "w2_medicare_wages"})) `shouldSatisfy` isLeft
+      check (change "us_schedule_se" "L9" (\ln -> ln {lineType = LineComputed (dollars 0)})) `shouldSatisfy` isLeft
     it "validates each year and keeps allForms released-only" $ do
       sets <- either fail pure Years.releasedSets
       mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog
