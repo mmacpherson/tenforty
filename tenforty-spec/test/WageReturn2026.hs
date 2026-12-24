@@ -1,0 +1,62 @@
+-- | Single W-2, ordinary route only. Line 24a estimates total tax,
+-- not a refund or balance due. These are supplied facts, not eligibility tests.
+-- Form 1040 (2026), pp. 1–2, lines 1a, 1z, 9 and 12e
+-- https://www.irs.gov/pub/irs-pdf/f1040.pdf
+-- Rev. Proc. 2025-32 §4.14, basic standard deduction
+-- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
+module WageReturn2026 (Confirmation (..), prepareWages) where
+
+import Control.Monad (forM_, unless)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import FederalChains2026 (assemble, connect, graph, prepare)
+import TenForty
+import US1040Core_2026 (TaxRoute (..), ordinary1040)
+
+data Confirmation
+  = Under65
+  | NotBlind
+  | NotClaimable
+  | NoDependents
+  | OneW2
+  | WagesOnly
+  | StandardDeduction
+  | NoAdjustments
+  | NoAdditionalDeductions
+  | NoCredits
+  | NoOtherTaxes
+  | NoForm1062
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
+prepareWages :: Maybe FilingStatus -> Maybe TaxRoute -> Map.Map Confirmation Bool -> Maybe Double -> Either String (ComputationGraph, Map.Map Text Double)
+prepareWages status route facts box1 = do
+  unless (status == Just Single) (Left "Require Single filing status")
+  unless (route == Just Ordinary) (Left "Require ordinary tax route")
+  forM_ [minBound .. maxBound] $ \confirmation ->
+    unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
+  wages <- maybe (Left "Missing W-2 box 1") Right box1
+  unless (wages > 0 && not (isInfinite wages)) (Left "Require finite positive W-2 box 1")
+  source <- either (Left . show) Right wageLines
+  core <- either (Left . show) Right ordinary1040
+  let fromWages = lineRef "wages"
+  wired <- connect core [("L9", fromWages "L9"), ("L12e", fromWages "L12e")]
+  chain <- assemble [source, wired {formOutputIds = Set.singleton "L24a"}]
+  -- Each zero is conditional on the confirmations above. Enumerate the
+  -- lines so an added input cannot acquire an implicit zero.
+  let excluded = ["L10", "L12f", "L13a", "L13b", "L17", "L19", "L20", "L23", "L24b"]
+  values <- prepare chain (Map.fromList (("wages_L1a", wages) : [("us_1040_" <> key, 0) | key <- excluded]))
+  let compiled = graph chain
+      isTotal k = maybe False ("us_1040_L24a_" `T.isPrefixOf`) (Map.lookup k (cgNodes compiled) >>= nodeName)
+  case filter isTotal (cgOutputs compiled) of
+    [total] -> pure (compiled {cgOutputs = [total]}, values)
+    _ -> Left "Expected one Form 1040 line 24a output"
+
+wageLines :: Either FormError Form
+wageLines = form "wages" 2026 $ do
+  box1 <- keyInput "L1a" "wages" "W-2 box 1"
+  total <- interior "L1z" "earned" box1
+  _ <- keyOutput "L9" "income" "Total income" total
+  _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (dollars 16100)
+  outputs ["L1z", "L9", "L12e"]
