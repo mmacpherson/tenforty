@@ -18,13 +18,14 @@ directory = "../tests/fixtures/wages-2026/"
 
 requests :: IO [(T.Text, WageRequest)]
 requests = do
-  records <- lines <$> readFile (directory ++ "cases.csv")
+  regular <- lines <$> readFile (directory ++ "cases.csv")
+  amt <- lines <$> readFile "../tests/fixtures/form6251-2026/cases.csv"
   let confirmed = Map.fromList [(x, True) | x <- [Under65, NotBlind, NotClaimable, NoDependents, OneW2, WagesOnly, StandardDeduction, NoAdjustments, NoAdditionalDeductions, NoCredits, NoOtherTaxes, NoForm1062]]
-      ruledOut = Map.fromList [(x, True) | x <- [NoQualifyingChildForEIC, NoOtherAMTItems, NoForm4137Tips, NoForm8919Wages, NoRailroadCompensation]]
-      request amount = WageRequest (Just Single) (Just Ordinary) confirmed ruledOut (Just amount) (Just amount)
+      ruledOut = Map.fromList [(x, True) | x <- [NoQualifyingChildForEIC, NoOtherAMTItems, NoForm2555, NoForm4972, NoForm8978, NoScheduleJ, NoSchedule2Line1z, NoForeignTaxCredit, NoForm4137Tips, NoForm8919Wages, NoRailroadCompensation]]
+      request amount = WageRequest (Just Single) (Just Ordinary) confirmed ruledOut (Just amount) (Just (min amount 200000))
       control = request 50000
-  unless (length records == 22) (fail "Expected 21 wage cases")
-  wages <- forM (drop 1 records) $ \row ->
+  unless (length regular == 22 && length amt == 24) (fail "Expected 21 wage and 23 AMT cases")
+  wages <- forM (drop 1 regular ++ drop 1 amt) $ \row ->
     case T.splitOn "," (T.pack row) of
       key : amount : _ -> pure (key, request (read (T.unpack amount)))
       _ -> fail ("Malformed wage case " ++ row)
@@ -46,8 +47,8 @@ replay = do
   let prepared = [(key, req, admitWages req) | (key, req) <- cases]
       graphs = [toJSON g | (_, _, Right (g, _)) <- prepared]
   shared <- case graphs of
-    first : rest | length graphs == 11 && all (== first) rest -> pure first
-    _ -> fail "Expected 11 admitted requests with a single shared graph"
+    first : rest | length graphs == 30 && all (== first) rest -> pure first
+    _ -> fail "Expected 30 admitted requests with a single shared graph"
   let record (key, req, outcome) =
         object
           [ "id" .= key,

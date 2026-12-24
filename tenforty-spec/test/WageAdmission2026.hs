@@ -1,11 +1,12 @@
 -- | Conservative test-only subset of the single W-2 arithmetic.
 -- We still require the caller to establish the ordinary route.
-module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages) where
+module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, requireZeroAMT) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import TenForty (ComputationGraph, FilingStatus (Single))
+import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
+import TenForty (ComputationGraph (..), FilingStatus (Single))
 import US1040Core_2026 (TaxRoute)
 import WageReturn2026 (Confirmation, prepareWages)
 
@@ -13,6 +14,12 @@ import WageReturn2026 (Confirmation, prepareWages)
 data Exclusion
   = NoQualifyingChildForEIC
   | NoOtherAMTItems
+  | NoForm2555
+  | NoForm4972
+  | NoForm8978
+  | NoScheduleJ
+  | NoSchedule2Line1z
+  | NoForeignTaxCredit
   | NoForm4137Tips
   | NoForm8919Wages
   | NoRailroadCompensation
@@ -37,12 +44,19 @@ admitWages request = do
   -- 2026 Publication 1040 EIC Table, no-child column, nonjoint footnote.
   -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1)
   unless (wages >= 19540) (Left "Outside the verified zero-EIC range")
-  -- https://www.irs.gov/pub/irs-pdf/f6251.pdf lines 1a–6. Adding back
-  -- the basic deduction leaves box 1. Above the exemption we stop,
-  -- even where the actual AMT might still be zero.
-  unless (wages <= 90100) (Left "Outside the verified AMT range")
+  -- Test scope ceiling, independent of the Medicare wage threshold.
+  unless (wages <= 200000) (Left "Outside the verified box 1 range")
   -- https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7.
   -- Box 6 withholding goes through Part V to line 25c, a payment
   -- outside our line 24a total tax endpoint.
   unless (medicare >= 0 && medicare <= 200000) (Left "Outside the verified Medicare wage range")
-  prepareWages (filingStatus request) (taxRoute request) (household request) (Just wages)
+  prepared <- prepareWages (filingStatus request) (taxRoute request) (household request) (Just wages)
+  requireZeroAMT prepared
+  pure prepared
+
+requireZeroAMT :: (ComputationGraph, Map.Map Text Double) -> Either String ()
+requireZeroAMT (g, values) = do
+  let label = "us_1040_A11"
+  case findNodeByName (cgNodes g) label of
+    Nothing -> Left "Missing Form 6251 line 11"
+    Just _ -> unless (evalGraphWithInputs g Single values label == 0) (Left "Nonzero Form 6251 line 11")

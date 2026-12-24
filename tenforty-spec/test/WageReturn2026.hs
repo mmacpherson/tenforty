@@ -13,7 +13,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import FederalChains2026 (assemble, connect, graph, prepare)
 import TenForty
-import US1040Core_2026 (TaxRoute (..), ordinary1040)
+import US1040Core_2026 (TaxRoute (..), ordinary1040With)
+import USForm6251_2026 (amtLines, checkBand)
 
 data Confirmation
   = Under65
@@ -38,14 +39,18 @@ prepareWages status route facts box1 = do
     unless (Map.lookup confirmation facts == Just True) (Left ("Require confirmation: " ++ show confirmation))
   wages <- maybe (Left "Missing W-2 box 1") Right box1
   unless (wages > 0 && not (isInfinite wages)) (Left "Require finite positive W-2 box 1")
+  checkBand wages
   source <- either (Left . show) Right wageLines
-  core <- either (Left . show) Right ordinary1040
+  core <- either (Left . show) Right $ ordinary1040With $ \agi deduction deductions regular -> do
+    amt <- amtLines agi deduction deductions regular
+    -- Schedule 2 line 2 is the only possible tax on line 3 in this slice.
+    interior "L17" "additional_income_tax" (amt .+. dollars 0)
   let fromWages = lineRef "wages"
   wired <- connect core [("L9", fromWages "L9"), ("L12e", fromWages "L12e")]
   chain <- assemble [source, wired {formOutputIds = Set.singleton "L24a"}]
   -- Each zero is conditional on the confirmations above. Enumerate the
   -- lines so an added input cannot acquire an implicit zero.
-  let excluded = ["L10", "L12f", "L13a", "L13b", "L17", "L19", "L20", "L23", "L24b"]
+  let excluded = ["L10", "L12f", "L13a", "L13b", "L19", "L20", "L23", "L24b"]
   values <- prepare chain (Map.fromList (("wages_L1a", wages) : [("us_1040_" <> key, 0) | key <- excluded]))
   let compiled = graph chain
       isTotal k = maybe False ("us_1040_L24a_" `T.isPrefixOf`) (Map.lookup k (cgNodes compiled) >>= nodeName)

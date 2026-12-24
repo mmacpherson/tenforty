@@ -420,6 +420,7 @@ test-suite tenforty-spec-test
     FLNoTax_2024
     FLNoTax_2025
     Form2441Spec2026
+    Form6251Spec2026
     Form8880Spec2026
     Form8959Spec2026
     FormRefs
@@ -627,6 +628,7 @@ test-suite tenforty-spec-test
     USForm2441_2026
     USForm6251_2024
     USForm6251_2025
+    USForm6251_2026
     USForm8812_2024
     USForm8812_2025
     USForm8863_2024

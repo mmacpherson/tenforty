@@ -15,13 +15,13 @@ spec = describe "2026 single W-2 admission" $ do
       sample = WageRequest (Just Single) (Just Ordinary) confirmed ruledOut (Just 50000) (Just 52000)
       check request matcher = admitWages request `shouldSatisfy` matcher
   it "admits both endpoints and their inner cents, independently for boxes 1 and 5" $
-    forM_ [19540, 19540.01, 90099.99, 90100] $ \wages ->
+    forM_ [19540, 19540.01, 90099.99, 90100, 90100.01, 199999.99, 200000] $ \wages ->
       forM_ [0, 0.01, 199999.99, 200000] $ \medicare ->
         case admitWages sample {box1 = Just wages, box5 = Just medicare} of
           Left err -> expectationFailure err
           Right (_, inputs) -> Map.lookup "wages_L1a" inputs `shouldBe` Just wages
   it "refuses outside cents and never substitutes box 1 for missing box 5" $ do
-    forM_ [Nothing, Just 19539.99, Just 90100.01, Just (0 / 0), Just (1 / 0)] $ \amount ->
+    forM_ [Nothing, Just 19539.99, Just 200000.01, Just (0 / 0), Just (1 / 0)] $ \amount ->
       check sample {box1 = amount} isLeft
     forM_ [Nothing, Just (-0.01), Just 200000.01, Just (0 / 0), Just (1 / 0)] $ \amount ->
       check sample {box5 = amount} isLeft
