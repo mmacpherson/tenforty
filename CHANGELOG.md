@@ -7,7 +7,7 @@ years 2024 and later.** From then, `backend="ots"` for those years raises an
 error. The `backend` argument stays, and OTS remains for 2018–2023.
 
 - `backend="ots"` for 2024 or 2025 now emits
-  `tenforty.OTSBackendDeprecationWarning`, a `DeprecationWarning`, once per
+  `tenforty.OTSBackendDeprecationWarning`, a `FutureWarning`, once per
   call. A batch warns once and names its 2024-and-later years.
   `tenforty.backends.get_backend("ots", ...)` and `OTSBackend.evaluate` warn
   the same way. Results are unchanged.

@@ -80,9 +80,10 @@ def test_the_remedy_holds_auto_computes_every_explicit_ots_return_on_graph(year)
     } == dict.fromkeys(served, "graph")
 
 
-def test_warning_is_a_public_deprecation_warning():
-    """The category is exported and follows the repo's DeprecationWarning convention."""
-    assert issubclass(OTSBackendDeprecationWarning, DeprecationWarning)
+def test_warning_is_a_public_future_warning():
+    """The category is exported and shown by default, also to imported callers."""
+    assert issubclass(OTSBackendDeprecationWarning, FutureWarning)
+    assert not issubclass(OTSBackendDeprecationWarning, DeprecationWarning)
     assert tenforty.OTSBackendDeprecationWarning is OTSBackendDeprecationWarning
 
 

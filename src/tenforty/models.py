@@ -259,7 +259,7 @@ class LegacyItemizedDeductionsWarning(DeprecationWarning):
     """``itemized_deductions`` is deprecated in favour of ``federal_itemized``."""
 
 
-class OTSBackendDeprecationWarning(DeprecationWarning):
+class OTSBackendDeprecationWarning(FutureWarning):
     """Explicit ``backend="ots"`` is deprecated for 2024 and later tax years."""
 
 

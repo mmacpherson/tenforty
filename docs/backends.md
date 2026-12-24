@@ -45,7 +45,7 @@ raises an error; the `backend` argument stays, and OTS remains for 2018–2023.
 
 Until then, `backend="ots"` for 2024 or 2025 still computes on OTS, with the
 same results, and emits `tenforty.OTSBackendDeprecationWarning`, a
-`DeprecationWarning`, once per call: once for a whole `evaluate_returns`
+`FutureWarning`, once per call: once for a whole `evaluate_returns`
 batch, naming its 2024-and-later years. `tenforty.backends.get_backend("ots",
 ...)` and `OTSBackend.evaluate` warn the same way for those years. Omitting
 `backend`, or passing `"auto"` or `"graph"`, does not warn.
@@ -58,10 +58,8 @@ fact OTS assumed. The deprecated `state_adjustment` for California is read only
 by OTS; the graph takes California itemized deductions as
 `state_facts.CA(itemized_deductions=...)`.
 
-Python shows a `DeprecationWarning` when the call is in a script, a notebook or
-the interactive interpreter, and in pytest; it hides it when the call is inside
-an imported module. To see it everywhere, run with `-W
-always::DeprecationWarning`, or turn it into an error while you migrate:
+Python shows a `FutureWarning` by default wherever the call is made, including
+inside an imported module. Turn it into an error while you migrate:
 
 ``` python
 import warnings
