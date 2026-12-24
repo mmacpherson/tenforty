@@ -166,9 +166,13 @@ If sync reports unexpected files, inspect them and move any local experiments
 out of the build directory before retrying.
 
 Run `make spec-development` separately. Commit the resolved graph and
-manifest under `tenforty-spec/development/` for tests. The 2026 graph
-currently performs an ordinary tax lookup on supplied taxable income.
-That is one component of a return. Public callers still cannot select 2026.
+manifest under `tenforty-spec/development/` for tests. Read the manifest's
+`coverage` field to see what the graph can do. For 2026, `ordinary_tax_lookup`
+requires a filing status and taxable income already determined on Form 1040
+line 15. It returns the ordinary tax on line 16. The compiler checks both
+line references against the form and derives their graph node names. Callers
+must establish that the ordinary method applies. This lookup cannot prepare
+a return or select a tax method. Public callers still cannot select 2026.
 
 Spec CI regenerates both sets and checks freshness. Distribution jobs check
 the actual wheel and source archive against the released file list.

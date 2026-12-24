@@ -66,9 +66,9 @@ main = do
     "all" -> compileReleased opts False
     "released" -> compileReleased opts True
     "development" -> do
-      let sets = filter ((== Development) . stage) catalog
+      let sets = filter ((/= Released) . stage) catalog
       validated <- traverse checked sets
-      mapM_ (uncurry (writeResolved [])) validated
+      mapM_ (writeResolved []) validated
     _ | Just selector <- T.stripPrefix "resolve_" formName -> case T.splitOn "_" selector of
       yr : states -> do
         entry <- either die pure (selectYear (T.unpack yr))
@@ -76,17 +76,16 @@ main = do
         unless (null states || (stage entry == Released && all (\st -> T.length st == 2 && any (matches st) (entries entry)) states)) $
           die "Unknown or unsupported state selection"
         let wanted = if null states then entries entry else filter (\item -> any (`matches` item) ("us" : states)) (entries entry)
-        checked entry {entries = wanted} >>= uncurry (writeResolved states)
+        checked entry {entries = wanted} >>= writeResolved states
       [] -> die "Missing year"
     _ -> case lookup (T.unpack formName ++ ".json") allForms of
       Just res -> compileAndOutput opts res
       Nothing -> die ("Unknown form: " ++ T.unpack formName)
 
-checked :: YearSet -> IO (YearSet, [Form])
+checked :: YearSet -> IO BuiltYear
 checked entry = do
   _ <- either die pure (selectYear (show (taxYear entry)))
-  forms <- either die pure (validateYear entry)
-  pure (entry, forms)
+  either die pure (validateYear entry)
 
 compileReleased :: Options -> Bool -> IO ()
 compileReleased opts includeResolved = do
@@ -94,25 +93,24 @@ compileReleased opts includeResolved = do
   validated <- traverse checked sets
   forM_ allForms $ uncurry (compileToFile opts)
   when includeResolved $ do
-    mapM_ (uncurry (writeResolved [])) validated
+    mapM_ (writeResolved []) validated
     createDirectoryIfMissing True "generated"
     let index = [(taxYear entry, map fst (entries entry)) | entry <- sets]
     BL.writeFile "generated/released.json" (AP.encodePretty index <> "\n")
 
-writeResolved :: [Text] -> YearSet -> [Form] -> IO ()
-writeResolved states entry forms = do
-  let yr = taxYear entry
-      dir = case stage entry of
+writeResolved :: [Text] -> BuiltYear -> IO ()
+writeResolved states (BuiltYear yr destination forms) = do
+  let dir = case destination of
         Released -> "dist"
-        Development -> "development"
+        Development _ -> "development"
       stem = if null states then "us_tax_graph_" ++ show yr else "resolve_" ++ show yr ++ "_" ++ T.unpack (T.intercalate "_" states)
       path = dir </> (stem ++ ".json")
       graph = Aeson.encode (resolveForms (map compileForm forms)) <> "\n"
       digest = T.pack (concatMap hexByte (BS.unpack (SHA256.hashlazy graph)))
       hexByte byte = let hexadecimal = showHex byte "" in if byte < 16 then '0' : hexadecimal else hexadecimal
       manifest = compileManifest yr digest forms
-      staged = case (stage entry, manifest) of
-        (Development, Aeson.Object obj) -> Aeson.Object (KM.insert "stage" "development" obj)
+      staged = case (destination, manifest) of
+        (Development scope, Aeson.Object obj) -> Aeson.Object (KM.insert "coverage" scope (KM.insert "stage" "development" obj))
         (Released, _) -> manifest
         _ -> error "Expected manifest object"
   createDirectoryIfMissing True dir
