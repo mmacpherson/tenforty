@@ -1,5 +1,6 @@
 """Functions to prepare and return tax calculations from the OTS cython module."""
 
+import functools
 import inspect
 import itertools
 import logging
@@ -1808,6 +1809,49 @@ def _effective_rate(tax: float | None, taxable_income: float | None) -> float | 
 
 
 ## LEVEL 2: Map from validated user models to natural description.
+def _with_fields_set(
+    tax_input: TaxReturnInput, supplied: frozenset[str]
+) -> TaxReturnInput:
+    """Copy the validated input with ``model_fields_set`` the fields passed."""
+    return TaxReturnInput.model_construct(
+        _fields_set={name for name in supplied if name in TaxReturnInput.model_fields},
+        **{name: getattr(tax_input, name) for name in TaxReturnInput.model_fields},
+    )
+
+
+def _evaluates_supplied(
+    public: Callable[..., InterpretedTaxReturn],
+) -> Callable[..., InterpretedTaxReturn]:
+    """Serve ``public``'s signature with ``_evaluate_return``, knowing what was passed.
+
+    The names the caller passed become the input's ``model_fields_set``; a
+    default the caller left out is not an explicit value, while an explicit
+    0 still is. ``public`` declares the signature and documentation only: its
+    body runs only on a call its signature refuses, to raise Python's own
+    ``TypeError``. The wrapper stands in ``public``'s frame, so the warnings
+    raised below keep their stack levels.
+    """
+    signature = inspect.signature(public)
+
+    @functools.wraps(public)
+    def evaluate(*args: Any, **kwargs: Any) -> InterpretedTaxReturn:
+        try:
+            bound = signature.bind(*args, **kwargs)
+        except TypeError:
+            public(*args, **kwargs)
+            raise
+        supplied = frozenset(bound.arguments)
+        bound.apply_defaults()
+        arguments = dict(bound.arguments)
+        route = _choice_route(
+            arguments.pop("backend"), arguments.pop("allow_unvalidated")
+        )
+        return _evaluate_return(route, supplied=supplied, **arguments)
+
+    return evaluate
+
+
+@_evaluates_supplied
 def evaluate_return(
     year: int = 2025,
     state: str | None = None,
@@ -1879,14 +1923,13 @@ def evaluate_return(
     federal limit, as allowed for the regular tax and for the AMT. It replaces
     the deprecated ``itemized_deductions``; passing both raises ``ValueError``.
     """
-    arguments = dict(locals())
-    route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
-    return _evaluate_return(route, **arguments)
+    raise AssertionError("evaluate_return is served by _evaluates_supplied")
 
 
 def _evaluate_return(
     route: Route,
     *,
+    supplied: frozenset[str] | None = None,
     year: int,
     state: str | None,
     filing_status: str,
@@ -1960,6 +2003,8 @@ def _evaluate_return(
         spouse_65_or_older=spouse_65_or_older,
         federal_itemized=federal_itemized,
     )
+    if supplied is not None:
+        input_data = _with_fields_set(input_data, supplied)
 
     row = _facts.fact_row(
         input_data.year, input_data.state, input_data.filing_status, None

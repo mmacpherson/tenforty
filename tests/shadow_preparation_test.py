@@ -742,27 +742,18 @@ def test_live_shadow_preparation_sample() -> None:
     ]
     assert state_input_and_presence_diffs == [], state_input_and_presence_diffs
 
-    # Bound facts: Python's evaluate_return() forwards all default kwargs into
-    # TaxReturnInput (populating model_fields_set), so _input_runtime explicitly
-    # calls .set(node, 0) for every active default-zero bound fact, whereas Rust
-    # writes only explicitly supplied / nonzero bound facts (leaving omitted ones
-    # to Absence::Zero). Pin that exact behavior: all 28 state successes differ
-    # ONLY by Python-only "0" entries, and every non-zero bound fact matches!
-    bound_diffs = {
-        d["case_id"]: d
-        for d in report["binding_diffs"]
-        if d["section"] == "bound_facts"
-    }
-    assert len(bound_diffs) == 28
-    for cid, diff in bound_diffs.items():
-        py_bf = diff["python"]
-        rs_bf = diff["rust"]
-        for node, rs_val in rs_bf.items():
-            assert py_bf.get(node) == rs_val, f"{cid}: bound fact {node} mismatch"
-        extra_py = {k: v for k, v in py_bf.items() if k not in rs_bf}
-        assert extra_py and all(v == "0" for v in extra_py.values()), (
-            f"{cid}: unexpected non-zero Python-only bound facts {extra_py}"
-        )
+    # Bound facts: both sides write a bound fact only when it is nonzero or the
+    # caller passed its field, leaving an omitted one to Absence::Zero. The
+    # agreement is not vacuous: PA wages reach line 1a on both sides.
+    bound_diffs = [d for d in report["binding_diffs"] if d["section"] == "bound_facts"]
+    assert bound_diffs == [], bound_diffs
+    py_by_id = {row["case_id"]: row for row in py_rows}
+    for year in (2024, 2025):
+        for probe in ("omitted", "zero", "active"):
+            assert py_by_id[f"pa_wages_{probe}_{year}"]["bound_facts"] == {
+                "pa_40_L1a_gross_compensation": "75000"
+            }
+        assert py_by_id[f"ny_omitted_{year}"]["bound_facts"] == {}
 
     # Federal inputs (`us_*` nodes): the manifest's `federal` lowering reaches the
     # same nodes with the same values as Python's mapping on all 34 successes.
@@ -902,3 +893,115 @@ def test_live_shadow_preparation_sample() -> None:
         "ny.household_credit.separate_spouse_not_supplied"
         in post_map["ny_mfs_conventions_2025"][0]
     )
+
+
+def _bound_fact_probe_cases() -> list[dict[str, Any]]:
+    """Omitted, explicit-zero and nonzero bound facts, outside the pinned sample."""
+    probes = [
+        ("ny_bound_omitted", "NY", "Single", {"w2_income": 90_000}, {}),
+        (
+            "ny_bound_explicit_zero",
+            "NY",
+            "Single",
+            {"w2_income": 90_000, "num_dependents": 0, "schedule_1_income": 0},
+            {"ny_it201_Dependents": "0", "ny_it201_Schedule1Income": "0"},
+        ),
+        (
+            "ny_bound_active",
+            "NY",
+            "Single",
+            {"w2_income": 90_000, "num_dependents": 2},
+            {"ny_it201_Dependents": "2"},
+        ),
+        (
+            "pa_dividends_lifted",
+            "PA",
+            "Single",
+            {"w2_income": 75_000, "qualified_dividends": 500},
+            {
+                "pa_40_L1a_gross_compensation": "75000",
+                "pa_40_L3_dividend_income": "500",
+            },
+        ),
+        (
+            "pa_dividends_explicit_zero",
+            "PA",
+            "Single",
+            {"w2_income": 75_000, "ordinary_dividends": 0},
+            {"pa_40_L1a_gross_compensation": "75000", "pa_40_L3_dividend_income": "0"},
+        ),
+        (
+            "az_derived_children_explicit_zero",
+            "AZ",
+            "Married/Joint",
+            {"w2_income": 100_000, "num_dependents": 2, "num_ctc_dependents": 0},
+            {"az_140_Dependents": "2"},
+        ),
+        (
+            "oh_filer_65_explicit_false",
+            "OH",
+            "Single",
+            {"w2_income": 80_000, "filer_65_or_older": False},
+            {"oh_it1040_Filer65": "0"},
+        ),
+    ]
+    return [
+        {
+            "case_id": f"{case_id}_{year}",
+            "family": "bound_fact_presence",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": status,
+            "standard_or_itemized": "Auto",
+            "naturals": naturals,
+            "state_facts": {},
+            "expected_bound_facts": expected,
+        }
+        for year in (2024, 2025)
+        for case_id, jurisdiction, status, naturals, expected in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_bound_facts_bind_only_supplied_or_nonzero_values() -> None:
+    """An omitted bound fact is left to Absence::Zero; an explicit 0 still binds.
+
+    Both preparers write a bound fact when its value is nonzero or the caller
+    passed its field. A derived count (AZ under-17 children from
+    num_ctc_dependents) is never the caller's own value, so its 0 is not
+    written even when the field it derives from is passed.
+    """
+    cases = _bound_fact_probe_cases()
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(cases)
+    assert report["binding_diffs"] == []
+    for case, row in zip(cases, py_rows, strict=True):
+        assert row["bound_facts"] == case["expected_bound_facts"], case["case_id"]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("state", "status", "zeros"),
+    [
+        ("NY", "Single", {"num_dependents": 0, "schedule_1_income": 0}),
+        ("PA", "Single", {"ordinary_dividends": 0, "taxable_interest": 0}),
+        ("OH", "Single", {"filer_65_or_older": False, "num_dependents": 0}),
+    ],
+)
+def test_explicit_zero_bound_facts_give_the_omitted_return(
+    year: int, state: str, status: str, zeros: dict[str, Any]
+) -> None:
+    """Writing a bound fact's 0 or leaving it to Absence::Zero gives one return."""
+    base = {
+        "year": year,
+        "state": state,
+        "filing_status": status,
+        "w2_income": 80_000,
+        "backend": "graph",
+    }
+    omitted = evaluate_return(**base)
+    explicit = evaluate_return(**base, **zeros)
+    assert explicit.model_dump() == omitted.model_dump()
