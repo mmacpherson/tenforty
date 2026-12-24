@@ -677,6 +677,7 @@ class DependentsHouseholdTarget:
     has_spouse: bool
     count_min: int
     count_max: int
+    children_only: bool
     eval_dependents: Callable[
         [Mapping[str, Mapping[int, Decimal]], int, int],
         tuple[float, float],
@@ -719,7 +720,7 @@ def _runtime_filing_status(filing_status: str) -> Any:
         "Married/Joint": FilingStatus.married_joint,
         "Married/Sep": FilingStatus.married_separate,
         "Head_of_House": FilingStatus.head_of_household,
-        "Qualifying_Widow": FilingStatus.qualifying_widow,
+        "Widow(er)": FilingStatus.qualifying_widow,
     }
     return mapping[filing_status]()
 
@@ -833,6 +834,9 @@ def _make_dependents_target(year: int, filing_status: str) -> DependentsHousehol
         has_spouse=has_spouse,
         count_min=int(count_rule["min"]),
         count_max=int(count_rule["max"]),
+        children_only=dep_spec["required_amounts"]["us_form_8812_L6"].get(
+            "require_zero", False
+        ),
         eval_dependents=eval_dependents,
     )
 
@@ -878,7 +882,11 @@ def test_dependents_credit_never_increases_tax_and_tax_never_negative(
     total_deps = data.draw(
         st.integers(min_value=target.count_min, max_value=target.count_max)
     )
-    qc = data.draw(st.integers(min_value=0, max_value=total_deps))
+    qc = (
+        total_deps
+        if target.children_only
+        else data.draw(st.integers(min_value=0, max_value=total_deps))
+    )
     od = total_deps - qc
 
     line_18, tax = target.eval_dependents(boxes, qc, od)
@@ -912,13 +920,19 @@ def test_dependents_tax_nonincreasing_across_dependent_moves(
     base_total = data.draw(
         st.integers(min_value=target.count_min, max_value=target.count_max - 1)
     )
-    qc_base = data.draw(st.integers(min_value=0, max_value=base_total))
+    qc_base = (
+        base_total
+        if target.children_only
+        else data.draw(st.integers(min_value=0, max_value=base_total))
+    )
     od_base = base_total - qc_base
 
     _, tax_base = target.eval_dependents(boxes, qc_base, od_base)
     _, tax_add_qc = target.eval_dependents(boxes, qc_base + 1, od_base)
-    _, tax_add_od = target.eval_dependents(boxes, qc_base, od_base + 1)
     assert tax_add_qc <= tax_base
+    if target.children_only:
+        return
+    _, tax_add_od = target.eval_dependents(boxes, qc_base, od_base + 1)
     assert tax_add_od <= tax_base
 
     # Move 3: convert an other dependent to a qualifying child.
@@ -949,7 +963,11 @@ def test_dependents_joint_symmetric_under_spouse_swap(
     total_deps = data.draw(
         st.integers(min_value=target.count_min, max_value=target.count_max)
     )
-    qc = data.draw(st.integers(min_value=0, max_value=total_deps))
+    qc = (
+        total_deps
+        if target.children_only
+        else data.draw(st.integers(min_value=0, max_value=total_deps))
+    )
     od = total_deps - qc
 
     swapped = {"primary": boxes["spouse"], "spouse": boxes["primary"]}

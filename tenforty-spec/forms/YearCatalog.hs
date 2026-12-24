@@ -82,7 +82,7 @@ validateYear entry = do
 compileCoverage :: [Form] -> ComputationGraph -> Coverage -> Either String (Value, ComputationGraph)
 compileCoverage forms resolved WageHouseholds = do
   unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
-  let households = [OneOwner, TwoOwners, Head, Separate]
+  let households = [OneOwner, TwoOwners, Head, Separate, Survivor]
       raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
       names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
@@ -107,6 +107,14 @@ compileCoverage forms resolved WageHouseholds = do
               "confirmation_descriptions"
                 .= object
                   [ Key.fromString (show ResidentAllYear) .= ("For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns." :: T.Text),
+                    Key.fromString (show SpouseDiedIn2024Or2025) .= ("The spouse died in 2024 or 2025." :: T.Text),
+                    Key.fromString (show JointEligibleInDeathYear) .= ("The filer could have filed jointly in the year of death, whether or not they did." :: T.Text),
+                    Key.fromString (show NotRemarriedByYearEnd) .= ("The filer did not remarry through December 31, 2026." :: T.Text),
+                    Key.fromString (show PaidOverHalfHomeCosts) .= ("The filer paid more than half the cost of keeping up the home in 2026." :: T.Text),
+                    Key.fromString (show ClaimedChildOrStepchild) .= ("The filer claims their child (including an adopted child) or stepchild among the qualifying children on Schedule 8812 line 4. A foster child alone does not qualify." :: T.Text),
+                    Key.fromString (show SameChildHomeAllYear) .= ("That same child lived with the filer in their home all year. Count temporary absences for school, vacation, business or medical care. Exclude cases relying on the exceptions for birth, death, adoption, placement or kidnapping." :: T.Text),
+                    Key.fromString (show NoAdditionalDeductions) .= ("No additional deductions, including non-itemizer charity on Form 1040 line 12f or Schedule 1-A deductions for tips, overtime, car loan interest or seniors." :: T.Text),
+                    Key.fromString (show NoOtherCreditsClaimed) .= ("No other credits claimed, including the Form 2441 care credit on Schedule 3 line 2." :: T.Text),
                     Key.fromString (show NoCommunityDomicile) .= ("Neither spouse was domiciled in AZ, CA, ID, LA, NV, NM, TX, WA or WI at any time during the year." :: T.Text),
                     Key.fromString (show NoElectiveCommunityRegime) .= ("Neither spouse elected community property treatment, including in Alaska, Tennessee or South Dakota." :: T.Text),
                     Key.fromString (show NoRegisteredDomesticPartnership) .= ("Neither spouse was in a registered domestic partnership during the year." :: T.Text),
@@ -171,27 +179,32 @@ describeProvisional households item =
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit | h == Separate -> []
-      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]]
+      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h]
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
+
+dependentVariants :: Household -> [T.Text]
+dependentVariants Separate = []
+dependentVariants Survivor = ["dependents"]
+dependentVariants h = ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]
 
 describeHousehold :: T.Text -> Household -> Value
 describeHousehold allowed h =
   object $
     ( case h of
         Separate -> []
-        Head -> ["required_variant" .= (["dependents", "care"] :: [T.Text])]
+        _ | h `elem` [Head, Survivor] -> ["required_variant" .= dependentVariants h]
         _ -> ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h, "interest_dividends" .= describeInvestment h]
     )
-      ++ ["dependents" .= describeDependents h DependentsOnly | h /= Separate]
-      ++ ["care" .= describeDependents h WithCare | h /= Separate]
+      ++ ["dependents" .= describeDependents h DependentsOnly | "dependents" `elem` dependentVariants h]
+      ++ ["care" .= describeDependents h WithCare | "care" `elem` dependentVariants h]
       ++ ["self_employment" .= describeSE Nothing Nothing | h == OneOwner]
       ++ ["self_employment_w2" .= describeSE (Just allowed) Nothing | h == OneOwner]
       ++ [Key.fromText name .= describeSE (Just allowed) (Just (owner, workers)) | h == TwoOwners, (name, owner, workers) <- jointBusinesses]
-      ++ ["care_saver" .= describeDependents h WithCareSaver | h == TwoOwners]
+      ++ ["care_saver" .= describeDependents h WithCareSaver | "care_saver" `elem` dependentVariants h]
       ++ [ "filing_status" .= statusLabel (statusFor h),
            "required_route" .= show requiredRoute,
-           "confirm_true" .= (case h of Head -> dependentFlags; Separate -> map show confirmations ++ map show separateFacts; _ -> map show confirmations),
-           "exclude_true" .= map show (if h == Head then dependentExclusions else requiredExclusions),
+           "confirm_true" .= (case h of _ | h `elem` [Head, Survivor] -> dependentFlags h; Separate -> map show confirmations ++ map show separateFacts; _ -> map show confirmations),
+           "exclude_true" .= map show (if h `elem` [Head, Survivor] then dependentExclusions else requiredExclusions),
            "spouse_confirm_true" .= map show (spouseFacts h),
            "required_boxes" .= requiredBoxes h,
            "inactive_social_security_zero" .= [socialSecurityBox, secondBox],
@@ -203,7 +216,7 @@ describeHousehold allowed h =
            "inactive_care_zero" .= careKeys TwoOwners,
            "inactive_boxes_zero" .= (boxInputs \\ requiredBoxes h),
            "whole_cents" .= (h /= OneOwner),
-           "box1" .= box1Bounds h (h == Head),
+           "box1" .= box1Bounds h (h `elem` [Head, Survivor]),
            "box5"
              .= object
                [ "nonnegative_per_owner" .= True,
@@ -272,8 +285,8 @@ box1Bounds h withDependents =
       "max_source" .= ("Development scope ceiling. https://www.irs.gov/pub/irs-pdf/f6251.pdf lines 1–11, first band only" :: T.Text)
     ]
 
-dependentFlags :: [String]
-dependentFlags = map show dependentConfirmations ++ map show dependentFacts
+dependentFlags :: Household -> [String]
+dependentFlags h = map show dependentConfirmations ++ map show (dependentFactsFor h)
 
 data DependentPath = DependentsOnly | WithCare | WithCareSaver deriving (Eq)
 
@@ -311,11 +324,12 @@ describeDependents h path =
     withCare = path /= DependentsOnly
     withSaver = path == WithCareSaver
     (flags, offset) = case path of
-      DependentsOnly -> (dependentFlags, " with no other credits")
+      DependentsOnly -> (dependentFlags h, " with no other credits")
       WithCare -> (map show dependentConfirmations ++ map show careFacts, " less Schedule 3 line 2, floored at zero. No other credits")
       WithCareSaver -> (map show dependentConfirmations ++ map show combinedCareFacts ++ map show combinedSaverFacts, " less Schedule 3 lines 2 and 4, floored at zero. No other credits")
     amounts = [(key, "return", field) | (key, field) <- dependentAmounts] ++ [x | withCare, x <- careAmounts h] ++ [x | withSaver, x <- saverAmounts h]
     constraints key
+      | h == Survivor && key == "us_form_8812_L6" = ["require_zero" .= True]
       | not withCare = []
       | withSaver && key == "us_form_8812_L13" = ["whole_cents" .= False]
       | withSaver && key `elem` saverKeys h = ["whole_cents" .= True]
@@ -339,6 +353,7 @@ jointBusinesses =
 seVariants :: Household -> [T.Text]
 seVariants OneOwner = ["self_employment", "self_employment_w2"]
 seVariants TwoOwners = [name | (name, _, _) <- jointBusinesses]
+seVariants Survivor = []
 seVariants Separate = []
 seVariants Head = []
 

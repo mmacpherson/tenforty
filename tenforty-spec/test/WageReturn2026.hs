@@ -73,8 +73,10 @@ prepareVariant :: Household -> Credit -> Either String (Map.Map Text Double)
 prepareVariant h credit = do
   active <- case credit of
     Dependents facts amounts -> do
-      confirm dependentFacts facts
-      checkDependents dependentKeys amounts
+      confirm (dependentFactsFor h) facts
+      checked <- checkDependents dependentKeys amounts
+      when (h == Survivor && checked Map.! "us_form_8812_L6" /= 0) (Left "Require qualifying children only")
+      pure checked
     Care facts amounts -> do
       confirm careFacts facts
       checkCare amounts

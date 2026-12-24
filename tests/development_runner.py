@@ -124,7 +124,7 @@ def _filing_status_to_runtime(status: str) -> Any:
         "Married/Joint": FilingStatus.married_joint,
         "Married/Sep": FilingStatus.married_separate,
         "Head_of_House": FilingStatus.head_of_household,
-        "Qualifying_Widow": FilingStatus.qualifying_widow,
+        "Widow(er)": FilingStatus.qualifying_widow,
     }
     factory = mapping.get(status)
     if factory is None:

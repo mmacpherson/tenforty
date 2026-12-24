@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), SeparateFact (..), separateFacts, statusFor, requiredRoute, confirmations, requiredExclusions, personalFacts, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, mixedBox1Max, mixedBox5Max, socialSecurityBox, secondBox, firstProfit, secondProfit, investmentKeys, investmentLimit, wageMedicare, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), SeparateFact (..), separateFacts, statusFor, requiredRoute, confirmations, requiredExclusions, personalFacts, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, mixedBox1Max, mixedBox5Max, socialSecurityBox, secondBox, firstProfit, secondProfit, investmentKeys, investmentLimit, wageMedicare, seKeys, seCeiling, seMinimum, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentFactsFor, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
 
 import Data.Text (Text)
 import TenForty
@@ -36,7 +36,7 @@ data Exclusion
   | NoRailroadCompensation
   deriving (Bounded, Enum, Eq, Ord, Show)
 
-data Household = OneOwner | TwoOwners | Head | Separate deriving (Eq, Show)
+data Household = OneOwner | TwoOwners | Head | Separate | Survivor deriving (Eq, Show)
 
 -- Form 1040 box 12b and IRS Pub. 555. Exclude allocation cases
 -- entirely, including elections and registered domestic partnerships.
@@ -46,6 +46,7 @@ separateFacts :: [SeparateFact]
 separateFacts = [minBound .. maxBound]
 
 statusFor :: Household -> FilingStatus
+statusFor Survivor = QualifyingWidow
 statusFor Separate = MarriedSeparate
 statusFor Head = HeadOfHousehold
 statusFor OneOwner = Single
@@ -71,6 +72,7 @@ personalFacts :: [Confirmation]
 personalFacts = [Under65, NotBlind, NotClaimable, ResidentAllYear]
 
 spouseFacts :: Household -> [Confirmation]
+spouseFacts Survivor = []
 spouseFacts Separate = []
 spouseFacts Head = []
 spouseFacts OneOwner = []
@@ -82,14 +84,17 @@ box1Floor, box1Ceiling, box5Floor, box5Ceiling :: Household -> Integer
 -- Publication 596 (2026), Rule 3. A separate filer without an EIC
 -- qualifying child is ineligible even when living apart all year.
 box1Floor Separate = 1
+box1Floor Survivor = dependentFloor Survivor
 box1Floor Head = dependentFloor Head
 box1Floor OneOwner = 19540
 box1Floor TwoOwners = 26820
+box1Ceiling Survivor = 200000
 box1Ceiling Separate = 125000
 box1Ceiling Head = 200000
 box1Ceiling OneOwner = 200000
 box1Ceiling TwoOwners = 250000
 box5Floor _ = 0
+box5Ceiling Survivor = 200000
 box5Ceiling Separate = 125000
 box5Ceiling Head = 200000
 box5Ceiling OneOwner = 200000
@@ -124,6 +129,7 @@ investmentKeys = ["us_schedule_b_L1", "us_schedule_b_L5", "wages_L3a"]
 -- MAGI equals AGI under the explicit exclusions in this variant.
 -- https://www.irs.gov/individuals/net-investment-income-tax
 investmentLimit :: Household -> Integer
+investmentLimit Survivor = 250000
 investmentLimit Separate = 125000
 investmentLimit TwoOwners = 250000
 investmentLimit _ = 200000
@@ -141,6 +147,7 @@ saverFacts :: [SaverFact]
 saverFacts = [minBound .. maxBound]
 
 saverSpouseFacts :: Household -> [SaverFact]
+saverSpouseFacts Survivor = []
 saverSpouseFacts Separate = []
 saverSpouseFacts Head = []
 saverSpouseFacts OneOwner = []
@@ -158,6 +165,7 @@ saverAmounts h =
     ("us_form_8880_OnlyA", "primary", "prior_distributions_owner_only")
   ]
     ++ case h of
+      Survivor -> []
       Separate -> []
       Head -> []
       OneOwner -> []
@@ -183,6 +191,7 @@ hsaConfirmations = filter (/= NoAdjustments) confirmations
 hsaAmounts :: Household -> [(Text, Text, Text)]
 hsaAmounts h =
   owner "A" "primary" ++ case h of
+    Survivor -> []
     Separate -> []
     Head -> []
     OneOwner -> []
@@ -195,11 +204,17 @@ hsaKeys h = [key | (key, _, _) <- hsaAmounts h]
 
 -- Ages alone cannot establish eligibility. The counts are already
 -- classified, disjoint and exhaustive for the explicitly claimed dependents.
-data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation | CareSaverAndDependentCreditsOnly
+data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation | CareSaverAndDependentCreditsOnly | SpouseDiedIn2024Or2025 | JointEligibleInDeathYear | NotRemarriedByYearEnd | PaidOverHalfHomeCosts | ClaimedChildOrStepchild | SameChildHomeAllYear
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 dependentFacts :: [DependentFact]
 dependentFacts = [minBound .. ProvisionalLimitConfirmed]
+
+-- IRS Publication 501, Qualifying Surviving Spouse. Require an actual
+-- dependent child on line 4 and full-year residence without exceptions.
+dependentFactsFor :: Household -> [DependentFact]
+dependentFactsFor Survivor = dependentFacts ++ [SpouseDiedIn2024Or2025 .. SameChildHomeAllYear]
+dependentFactsFor _ = dependentFacts
 
 careFacts :: [DependentFact]
 careFacts = filter (/= NoOtherCreditsClaimed) dependentFacts ++ [CareAndDependentCreditsOnly .. NoCommunityAllocation]
