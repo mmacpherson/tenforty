@@ -170,7 +170,15 @@ taxes on Schedule 2.
   the Social Security wage base. Self-employment tax can be overstated when
   the self-employed spouse's own wages and self-employment earnings together
   exceed the wage base, and understated when both spouses were self-employed
-  and their combined earnings exceed one wage base.
+  and their combined earnings exceed one wage base. It can also be
+  overstated when one spouse's net earnings are under $400 (no tax on them),
+  and understated when one spouse's business had a loss, which does not
+  reduce the other spouse's earnings. Every joint return whose net earnings
+  (92.35% of `self_employment_income`) reach $400 records
+  `federal.schedule_se.joint_one_schedule_se` in `result.assumptions`; the
+  record names the wage-base cases only where the inputs make them possible.
+  There are no per-spouse inputs yet. See [State facts](state-facts.md) for
+  the exact trigger.
 - **W-2 boxes 3 and 5.** `w2_income` is box 1. On a return that is not
   joint, Schedule SE takes it as the Social Security wages (box 3) that
   count toward the wage base. Form 8959 takes it as Medicare wages (box 5)

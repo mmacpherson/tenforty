@@ -300,7 +300,8 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "On a joint return, wages and self-employment income are household totals, "
-                "so self-employment tax is not worked out per spouse and can be too high or too low. "
+                "so self-employment tax is not worked out per spouse and can be too high or too low; "
+                "such a return records federal.schedule_se.joint_one_schedule_se in result.assumptions. "
                 "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
                 "are taxed at the 0%, 15% and 20% rates."
             ),
