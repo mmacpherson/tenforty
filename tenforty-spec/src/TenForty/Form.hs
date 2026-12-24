@@ -48,6 +48,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import TenForty.Concepts (Concept (..), Unit (..), concepts, contextFields)
+import TenForty.Derivation (Derivation (..), DerivationKind (..), componentParts, derivations)
 import TenForty.Expr hiding (Line)
 import TenForty.Expr qualified as E
 import TenForty.Obligation
@@ -256,7 +257,8 @@ validateForm form =
 checkObligations :: Form -> [FormError]
 checkObligations form =
   concatMap check (formObligations form)
-    ++ [InvalidObligation "Multiple declarations for a fact or stub" | duplicate (map factLine facts ++ stubLines)]
+    ++ [InvalidObligation "Multiple declarations for a fact or stub" | duplicate (map factLine (facts ++ bindings) ++ stubLines)]
+    ++ [InvalidObligation "Duplicate federal binding" | duplicate [show (factKind b) | b <- bindings]]
     ++ [InvalidObligation "Duplicate state fact field" | duplicate stateFields]
     ++ [InvalidObligation "Duplicate public output field" | duplicate publicFields]
     ++ [InvalidObligation "Duplicate concept binding" | duplicate bound]
@@ -264,6 +266,9 @@ checkObligations form =
     ++ [InvalidObligation "Form both binds and rejects a concept" | any (`elem` forbidden) bound]
   where
     facts = [f | DeclaredFact f <- formObligations form]
+    bindings = [b | DeclaredBinding b <- formObligations form]
+    federalForm = "us_" `Text.isPrefixOf` unFormId (formId form)
+    derivationTable = derivations (formYear form)
     stubLines = [lid | DeclaredStub (Stub lid _ _) <- formObligations form]
     publicIds = [lid | PublicOutput _ lid <- formObligations form]
     publicFields = [field | PublicOutput field _ <- formObligations form]
@@ -288,6 +293,17 @@ checkObligations form =
             all (validPolicy f . snd) (factPolicies f),
             not (factWholeDollars f) || factUnit f == "Dollars",
             validBinding f
+          ]
+      DeclaredBinding b ->
+        complain
+          "Invalid federal binding"
+          [ federalForm,
+            Set.member (factLine b) inputs,
+            factPolicies b == map (,ZeroIfAbsent) allFilingStatuses,
+            not (factWholeDollars b),
+            Python `elem` factSupply b,
+            not (duplicate (map show (factSupply b))),
+            validFederalTarget b
           ]
       DeclaredStub (Stub lid bead reason) ->
         complain "Invalid stub declaration" [hasContent bead, hasContent reason, Map.member lid (formLineMap form), not (Set.member lid inputs)]
@@ -380,12 +396,20 @@ checkObligations form =
         ("state.tax_exempt_interest.federal_amount", ["tax-exempt-interest"]),
         ("ca.alternative_minimum_tax.incentive_stock_options", ["incentive-stock-option-gain"])
       ]
+    validFederalTarget b = case factKind b of
+      Bound c ->
+        maybe False ((== factUnit b) . unitLabel . conceptUnit) (Map.lookup c catalogue)
+          && c `notElem` map fst componentParts
+          && all (\d -> derivationId d /= c || derivationKind d /= Internal) derivationTable
+      DerivedInput d -> any (\x -> derivationId x == d && derivationKind x == Internal && derivationUnit x == factUnit b) derivationTable
+      _ -> False
     validBinding f = case factKind f of
       Bound c ->
         maybe False ((== factUnit f) . unitLabel . conceptUnit) (Map.lookup c catalogue)
           && any (reachesLine form (factLine f)) publicIds
       StateFact field -> hasContent field
       RawFact -> True
+      DerivedInput _ -> False
     unitLabel Money = "Dollars"
     unitLabel NumberOfPeople = "Count"
     unitLabel Boolean = "Bool"

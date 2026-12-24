@@ -23,6 +23,7 @@ usForm8812_2025 = form "us_form_8812" 2025 $ do
 
   -- Line 1: Number of qualifying children under age 17 with required SSN
   l1 <- keyInput "L1" "num_qualifying_children" "Number of qualifying children under age 17"
+  bindsConcept pythonInput "L1" "ctc-qualifying-children"
 
   -- Line 2: Multiply line 1 by the per-child credit
   l2 <-
@@ -33,6 +34,7 @@ usForm8812_2025 = form "us_form_8812" 2025 $ do
   -- CTC qualifying children, e.g. children 17 or older, dependents without an
   -- SSN valid for employment, and qualifying relatives
   l3 <- keyInput "L3" "num_other_dependents" "Number of other dependents"
+  bindsConcept pythonInput "L3" "ctc-other-dependents"
 
   -- Line 4: Multiply line 3 by the per-dependent credit
   l4 <-

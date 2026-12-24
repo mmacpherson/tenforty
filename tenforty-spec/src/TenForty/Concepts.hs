@@ -78,7 +78,11 @@ concepts =
     money "state-adjustment" "state_adjustment" Net,
     money "incentive-stock-option-gain" "incentive_stock_option_gains" Net,
     money "dependent-exemption-amount" "dependent_exemptions" Amount,
-    household "ctc-qualifying-children" "schedule_8812_qualifying_children" NumberOfPeople Derived
+    household "ctc-qualifying-children" "schedule_8812_qualifying_children" NumberOfPeople Derived,
+    household "ctc-other-dependents" "schedule_8812_other_dependents" NumberOfPeople Derived,
+    household "eitc-qualifying-children" "schedule_eic_qualifying_children" NumberOfPeople Derived,
+    household "eitc-eligible-determined" "schedule_eic_eligible" Boolean Derived,
+    Concept "se-filer-ss-wages" "schedule_se_ss_wages" Money Person Derived []
   ]
   where
     household ident field unit meaning = Concept ident field unit Household meaning []

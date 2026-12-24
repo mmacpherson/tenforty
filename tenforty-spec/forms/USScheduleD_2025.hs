@@ -11,6 +11,7 @@ usScheduleD_2025 :: Either FormError Form
 usScheduleD_2025 = form "us_schedule_d" 2025 $ do
   -- Part I: Short-Term Capital Gains and Losses
   l1a <- keyInput "L1a" "short_term_totals" "Short-term totals from Form 8949 Box A"
+  bindsConcept browserInput "L1a" "short-term-gain"
   l1b <- keyInput "L1b" "short_term_basis_reported" "Short-term basis reported to IRS"
   l2 <- keyInput "L2" "short_term_8949_box_b" "Short-term from 8949 Box B"
   l3 <- keyInput "L3" "short_term_8949_box_c" "Short-term from 8949 Box C"
@@ -23,6 +24,7 @@ usScheduleD_2025 = form "us_schedule_d" 2025 $ do
 
   -- Part II: Long-Term Capital Gains and Losses
   l8a <- keyInput "L8a" "long_term_totals" "Long-term totals from Form 8949 Box D"
+  bindsConcept browserInput "L8a" "long-term-gain"
   l8b <- keyInput "L8b" "long_term_basis_reported" "Long-term basis reported to IRS"
   l9 <- keyInput "L9" "long_term_8949_box_e" "Long-term from 8949 Box E"
   l10 <- keyInput "L10" "long_term_8949_box_f" "Long-term from 8949 Box F"

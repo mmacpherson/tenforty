@@ -8,14 +8,16 @@
 use crate::canonical_float::canonical_f64_decimal;
 use crate::eval::Runtime;
 use crate::exact_graph::ExactGraph;
-use crate::exact_limits::WorkMeter;
+use crate::exact_limits::{OperationSite, WorkMeter};
 use crate::exact_number::Exact;
 use crate::fact::{Absence, FactUnit, INTEGER_LIMIT};
 use crate::fact_manifest::{
-    load_authenticated_pair, parse_status, PolicyProvenance, ValidatedForm,
-    ValidatedInvariantQuantity, ValidatedManifest, ValidatedRequiredWhen,
+    load_authenticated_pair, parse_status, ConceptUnit, Condition, DerivationKind, FederalSource,
+    PolicyProvenance, Quantity, ValidatedForm, ValidatedInvariantQuantity, ValidatedManifest,
+    ValidatedRequiredWhen, COMPONENT_PARTS,
 };
 use crate::graph::{FilingStatus, NodeId};
+use crate::operation_math::Scalar;
 use crate::shipped::shipped;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -281,6 +283,333 @@ fn parse_exact_for_unit(
     }
 }
 
+fn exact_is_zero(value: &Exact) -> bool {
+    value.wire().n == "0"
+}
+
+fn concept_fact_unit(unit: ConceptUnit) -> FactUnit {
+    match unit {
+        ConceptUnit::Boolean => FactUnit::Bool,
+        ConceptUnit::Money => FactUnit::Dollars,
+        ConceptUnit::NumberOfPeople => FactUnit::Count,
+    }
+}
+
+/// The federal input lowering a manifest declares, evaluated for one request:
+/// each concept's normalized or derived value, and each internal derivation.
+struct Lowering<'a> {
+    manifest: &'a ValidatedManifest,
+    request: &'a ShadowRequest,
+    status: FilingStatus,
+    meter: &'a WorkMeter,
+    values: HashMap<String, Exact>,
+}
+
+impl<'a> Lowering<'a> {
+    fn new(
+        manifest: &'a ValidatedManifest,
+        request: &'a ShadowRequest,
+        status: FilingStatus,
+        meter: &'a WorkMeter,
+    ) -> Result<Self, ShadowError> {
+        if !crate::fact_manifest::DEDUCTION_ELECTIONS
+            .contains(&request.standard_or_itemized.as_str())
+        {
+            return Err(ShadowError::new(
+                "unsupported_input",
+                "prepare",
+                "standard_or_itemized",
+                format!(
+                    "standard_or_itemized {:?} is not Auto, Standard or Itemized",
+                    request.standard_or_itemized
+                ),
+            ));
+        }
+        for derivation in &manifest.derivations.ordered {
+            if derivation.kind != DerivationKind::Concept {
+                continue;
+            }
+            let Some(concept) = manifest.concepts.get(&derivation.id) else {
+                continue;
+            };
+            if request
+                .naturals
+                .get(&concept.field)
+                .is_some_and(|v| !v.is_null())
+            {
+                return Err(ShadowError::new(
+                    "unsupported_input",
+                    "prepare",
+                    concept.field.clone(),
+                    format!("{} is derived and cannot be supplied", concept.field),
+                ));
+            }
+        }
+        let mut lowering = Self {
+            manifest,
+            request,
+            status,
+            meter,
+            values: HashMap::new(),
+        };
+        for derivation in &manifest.derivations.ordered {
+            let value = lowering.derive(&derivation.id)?;
+            lowering.values.insert(derivation.id.clone(), value);
+        }
+        Ok(lowering)
+    }
+
+    fn site(&self) -> OperationSite<'a> {
+        OperationSite {
+            node: 0,
+            meter: Some(self.meter),
+        }
+    }
+
+    fn limit(&self, field: &str) -> ShadowError {
+        ShadowError::new(
+            "resource_limit",
+            "prepare",
+            field,
+            format!("{field} exceeded exact arithmetic limits"),
+        )
+    }
+
+    fn field(&self, concept: &str) -> &'a str {
+        self.manifest
+            .concepts
+            .get(concept)
+            .map_or("", |c| c.field.as_str())
+    }
+
+    fn raw_present(&self, concept: &str) -> bool {
+        self.request
+            .naturals
+            .get(self.field(concept))
+            .is_some_and(|v| !v.is_null())
+    }
+
+    fn is_derived(&self, concept: &str) -> bool {
+        self.manifest
+            .derivations
+            .defining(concept)
+            .is_some_and(|d| d.kind == DerivationKind::Concept)
+    }
+
+    fn raw(&self, concept: &str) -> Result<Option<Exact>, ShadowError> {
+        let Some(meta) = self.manifest.concepts.get(concept) else {
+            return Ok(None);
+        };
+        let Some(raw) = self
+            .request
+            .naturals
+            .get(&meta.field)
+            .filter(|v| !v.is_null())
+        else {
+            return Ok(None);
+        };
+        let (exact, _) = parse_exact_for_unit(
+            &meta.field,
+            raw,
+            concept_fact_unit(meta.unit),
+            false,
+            false,
+            self.meter,
+        )?;
+        Ok(Some(exact))
+    }
+
+    fn component(&self, concept: &str, part: &str) -> Result<Option<Exact>, ShadowError> {
+        let field = self.field(concept);
+        let Some(raw) = self.request.naturals.get(field).filter(|v| !v.is_null()) else {
+            return Ok(None);
+        };
+        let parts = COMPONENT_PARTS
+            .iter()
+            .find(|(id, _)| *id == concept)
+            .map_or(&[][..], |(_, parts)| *parts);
+        let Some(object) = raw
+            .as_object()
+            .filter(|o| o.len() == parts.len() && parts.iter().all(|p| o.contains_key(*p)))
+        else {
+            return Err(ShadowError::new(
+                "unsupported_input",
+                "prepare",
+                field,
+                format!("{field} requires exactly the parts {parts:?}"),
+            ));
+        };
+        let path = format!("{field}.{part}");
+        let (exact, _) = parse_exact_for_unit(
+            &path,
+            &object[part],
+            FactUnit::Dollars,
+            false,
+            true,
+            self.meter,
+        )?;
+        Ok(Some(exact))
+    }
+
+    /// A concept's value as every reader sees it: derived, normalized, or as
+    /// supplied, and 0 when absent.
+    fn value(&mut self, concept: &str) -> Result<Exact, ShadowError> {
+        if let Some(value) = self.values.get(concept) {
+            return Ok(value.clone());
+        }
+        if self.manifest.derivations.defining(concept).is_some() {
+            let value = self.derive(concept)?;
+            self.values.insert(concept.to_owned(), value.clone());
+            return Ok(value);
+        }
+        Ok(self.raw(concept)?.unwrap_or_else(Exact::zero))
+    }
+
+    fn derive(&mut self, id: &str) -> Result<Exact, ShadowError> {
+        let manifest = self.manifest;
+        let Some(derivation) = manifest.derivations.get(id) else {
+            return Ok(Exact::zero());
+        };
+        let own = (derivation.kind == DerivationKind::Normalize).then_some(id);
+        let value = self.quantity(&derivation.value, own)?;
+        let in_domain = match derivation.unit {
+            FactUnit::Dollars => true,
+            FactUnit::Count => {
+                let ratio = value.wire();
+                ratio.d == "1"
+                    && ratio
+                        .n
+                        .parse::<i128>()
+                        .is_ok_and(|n| (0..INTEGER_LIMIT).contains(&n))
+            }
+            FactUnit::Bool => {
+                let ratio = value.wire();
+                ratio.d == "1" && (ratio.n == "0" || ratio.n == "1")
+            }
+        };
+        if !in_domain {
+            return Err(ShadowError::new(
+                "invariant_failed",
+                "prepare",
+                id,
+                format!(
+                    "{id} is {} but must be a {:?} value",
+                    format_exact(&value),
+                    derivation.unit
+                ),
+            ));
+        }
+        Ok(value)
+    }
+
+    fn present(&self, q: &Quantity, own: Option<&str>) -> bool {
+        match q {
+            Quantity::Concept(id) if own == Some(id.as_str()) || !self.is_derived(id) => {
+                self.raw_present(id)
+            }
+            Quantity::Component(id, _) => self.raw_present(id),
+            _ => true,
+        }
+    }
+
+    fn quantity(&mut self, q: &Quantity, own: Option<&str>) -> Result<Exact, ShadowError> {
+        Ok(match q {
+            Quantity::Concept(id) if own == Some(id.as_str()) => {
+                self.raw(id)?.unwrap_or_else(Exact::zero)
+            }
+            Quantity::Concept(id) => self.value(id)?,
+            Quantity::Component(id, part) => self.component(id, part)?.unwrap_or_else(Exact::zero),
+            Quantity::Integer(n) => exact_from_i64(*n, self.meter),
+            Quantity::Subtract(a, b) => {
+                let left = self.quantity(a, own)?;
+                let right = self.quantity(b, own)?;
+                left.sub(&right, self.site())
+                    .map_err(|_| self.limit("derivation"))?
+            }
+            Quantity::Max(items) => {
+                let mut best: Option<Exact> = None;
+                for item in items {
+                    let value = self.quantity(item, own)?;
+                    best = Some(match best {
+                        None => value,
+                        Some(current) => current
+                            .max_value(&value, self.site())
+                            .map_err(|_| self.limit("derivation"))?,
+                    });
+                }
+                best.unwrap_or_else(Exact::zero)
+            }
+            Quantity::Coalesce(items) => match items.iter().find(|i| self.present(i, own)) {
+                Some(item) => self.quantity(item, own)?,
+                None => Exact::zero(),
+            },
+            Quantity::If(when, then, otherwise) => {
+                if self.condition(when, own)? {
+                    self.quantity(then, own)?
+                } else {
+                    self.quantity(otherwise, own)?
+                }
+            }
+            Quantity::DeductionCase(values) => exact_from_i64(
+                values
+                    .get(&self.request.standard_or_itemized)
+                    .copied()
+                    .unwrap_or_default(),
+                self.meter,
+            ),
+        })
+    }
+
+    fn condition(&mut self, c: &Condition, own: Option<&str>) -> Result<bool, ShadowError> {
+        Ok(match c {
+            Condition::Present(id) => self.raw_present(id),
+            Condition::True(id) => {
+                let value = if own == Some(id.as_str()) {
+                    self.raw(id)?.unwrap_or_else(Exact::zero)
+                } else {
+                    self.value(id)?
+                };
+                !exact_is_zero(&value)
+            }
+            Condition::Nonzero(q) => !exact_is_zero(&self.quantity(q, own)?),
+            Condition::StatusIn(statuses) => statuses.contains(&self.status),
+            Condition::All(items) => {
+                for item in items {
+                    if !self.condition(item, own)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            Condition::Not(inner) => !self.condition(inner, own)?,
+        })
+    }
+
+    /// Whether a reader of `concept` was handed it by the caller, before any
+    /// derivation or default.
+    fn explicitly_supplied(&self, concept: &str) -> bool {
+        !self.is_derived(concept)
+            && self.raw_present(concept)
+            && self.request.supplied_naturals.contains(self.field(concept))
+    }
+
+    /// The `federal.facts` writes: only nonzero values, after derivation.
+    fn federal_inputs(&mut self) -> Result<BTreeMap<String, String>, ShadowError> {
+        let manifest = self.manifest;
+        let mut inputs = BTreeMap::new();
+        for fact in &manifest.federal_facts {
+            let value = match &fact.source {
+                FederalSource::Concept(concept) => self.value(concept)?,
+                FederalSource::Derivation(id) => self.value(id)?,
+            };
+            if !exact_is_zero(&value) {
+                inputs.insert(fact.node_name.clone(), format_exact(&value));
+            }
+        }
+        Ok(inputs)
+    }
+}
+
 fn natural_is_nonzero(value: &Value) -> bool {
     if let Some(b) = value.as_bool() {
         b
@@ -313,12 +642,13 @@ fn eval_invariant_qty(
 
 fn prepare_form(
     graph: &ExactGraph,
-    manifest: &ValidatedManifest,
     form: &ValidatedForm,
     status: FilingStatus,
     request: &ShadowRequest,
-    meter: &WorkMeter,
+    lowering: &mut Lowering<'_>,
+    federal_inputs: BTreeMap<String, String>,
 ) -> Result<ShadowOutput, ShadowError> {
+    let meter = lowering.meter;
     // Reject any unknown state fact key.
     let known_fields: BTreeSet<&str> = form
         .state_facts
@@ -431,13 +761,17 @@ fn prepare_form(
                         if *unless_standard && request.standard_or_itemized == "Standard" {
                             continue;
                         }
-                        let triggered = concepts.iter().any(|cid| {
-                            manifest
-                                .concepts
-                                .get(cid)
-                                .and_then(|c| request.naturals.get(&c.field))
-                                .is_some_and(natural_is_nonzero)
-                        });
+                        let mut triggered = false;
+                        for cid in concepts {
+                            triggered |= if COMPONENT_PARTS.iter().any(|(id, _)| id == cid) {
+                                request
+                                    .naturals
+                                    .get(lowering.field(cid))
+                                    .is_some_and(natural_is_nonzero)
+                            } else {
+                                !exact_is_zero(&lowering.value(cid)?)
+                            };
+                        }
                         if triggered {
                             return Err(ShadowError::new(
                                 "required_fact",
@@ -452,32 +786,30 @@ fn prepare_form(
         }
     }
 
-    // 2. Bound facts (concept -> natural -> form node)
+    // 2. Bound facts (concept -> normalized or derived value -> form node)
     for bf in &form.bound_facts {
         if !bf.policies.iter().any(|p| p.status == status) {
             continue;
         }
-        let Some(concept_meta) = manifest.concepts.get(&bf.concept) else {
-            continue;
-        };
-        let Some(raw_val) = request.naturals.get(&concept_meta.field) else {
-            continue;
-        };
-        if raw_val.is_null() {
+        let exact = lowering.value(&bf.concept)?;
+        if exact_is_zero(&exact) && !lowering.explicitly_supplied(&bf.concept) {
             continue;
         }
-        let explicitly_supplied = request.supplied_naturals.contains(&concept_meta.field);
-        if !natural_is_nonzero(raw_val) && !explicitly_supplied {
-            continue;
+        let ratio = exact.wire();
+        let int_opt = if ratio.d == "1" {
+            ratio.n.parse::<i128>().ok()
+        } else {
+            None
+        };
+        if bf.whole_dollars && int_opt.is_none() {
+            let field = lowering.field(&bf.concept);
+            return Err(ShadowError::new(
+                "unsupported_input",
+                "prepare",
+                field,
+                format!("{field} requires whole dollars"),
+            ));
         }
-        let (exact, int_opt) = parse_exact_for_unit(
-            &concept_meta.field,
-            raw_val,
-            bf.unit,
-            bf.whole_dollars,
-            false,
-            meter,
-        )?;
         let formatted = format_exact(&exact);
         bound_facts.insert(bf.node_name.clone(), formatted);
         runtime_inputs.insert(bf.node_id, exact);
@@ -558,7 +890,7 @@ fn prepare_form(
         normalized_inputs: Some(normalized_inputs),
         presence_flags: Some(presence_flags),
         bound_facts: Some(bound_facts),
-        federal_inputs: Some(BTreeMap::new()),
+        federal_inputs: Some(federal_inputs),
         assumptions: Some(assumptions.into_iter().collect()),
         error: None,
     })
@@ -613,6 +945,11 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
         Err(err) => return ShadowOutput::err(err),
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.set_work);
+    let lowered = |request| -> Result<(Lowering<'_>, BTreeMap<String, String>), ShadowError> {
+        let mut lowering = Lowering::new(manifest, request, status, &meter)?;
+        let federal_inputs = lowering.federal_inputs()?;
+        Ok((lowering, federal_inputs))
+    };
 
     if request.jurisdiction == "US" {
         if let Some((k, _)) = request.state_facts.iter().find(|(_, v)| !v.is_null()) {
@@ -623,12 +960,16 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
                 "Federal-only return does not accept state_facts",
             ));
         }
+        let federal_inputs = match lowered(request) {
+            Ok((_, federal_inputs)) => federal_inputs,
+            Err(err) => return ShadowOutput::err(err),
+        };
         return ShadowOutput {
             outcome: "ok".into(),
             normalized_inputs: Some(BTreeMap::new()),
             presence_flags: Some(BTreeMap::new()),
             bound_facts: Some(BTreeMap::new()),
-            federal_inputs: Some(BTreeMap::new()),
+            federal_inputs: Some(federal_inputs),
             assumptions: Some(Vec::new()),
             error: None,
         };
@@ -659,18 +1000,25 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
                 ),
             ));
         }
+        let federal_inputs = match lowered(request) {
+            Ok((_, federal_inputs)) => federal_inputs,
+            Err(err) => return ShadowOutput::err(err),
+        };
         return ShadowOutput {
             outcome: "ok".into(),
             normalized_inputs: Some(BTreeMap::new()),
             presence_flags: Some(BTreeMap::new()),
             bound_facts: Some(BTreeMap::new()),
-            federal_inputs: Some(BTreeMap::new()),
+            federal_inputs: Some(federal_inputs),
             assumptions: Some(Vec::new()),
             error: None,
         };
     };
 
-    match prepare_form(graph, manifest, form, status, request, &meter) {
+    let result = lowered(request).and_then(|(mut lowering, federal_inputs)| {
+        prepare_form(graph, form, status, request, &mut lowering, federal_inputs)
+    });
+    match result {
         Ok(out) => out,
         Err(err) => ShadowOutput::err(err),
     }
@@ -848,6 +1196,463 @@ mod tests {
                 mi_refusal.error.as_ref().unwrap().field,
                 "state_facts.MI.taxable_other_income"
             );
+        }
+    }
+
+    fn lower_2025(
+        derivation: Value,
+        naturals: Value,
+        status: &str,
+        choice: &str,
+    ) -> Result<BTreeMap<String, String>, ShadowError> {
+        lower_2025_edited(
+            |manifest| {
+                let slot = manifest["derivations"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|d| d["id"] == "federal.deduction-choice")
+                    .unwrap();
+                slot["value"] = derivation;
+            },
+            naturals,
+            status,
+            choice,
+        )
+    }
+
+    fn lower_2025_edited(
+        edit: impl FnOnce(&mut Value),
+        naturals: Value,
+        status: &str,
+        choice: &str,
+    ) -> Result<BTreeMap<String, String>, ShadowError> {
+        use crate::exact_limits::ExactLimits;
+        use crate::fact_manifest::validate_manifest_against_graph;
+        use crate::graph::Graph;
+        use crate::shipped::shipped;
+        use sha2::{Digest as _, Sha256};
+
+        let (_, graph_json, manifest_json) = shipped(2025).expect("shipped 2025");
+        let graph = Graph::from_json(graph_json).expect("graph");
+        let sha: String = Sha256::digest(graph_json.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        let mut manifest: Value = serde_json::from_str(manifest_json).expect("manifest");
+        edit(&mut manifest);
+        let validated = validate_manifest_against_graph(&graph, &sha, &manifest.to_string())
+            .expect("probe manifest validates");
+        let request: ShadowRequest = serde_json::from_value(json!({
+            "year": 2025,
+            "jurisdiction": "US",
+            "status": status,
+            "standard_or_itemized": choice,
+            "naturals": naturals,
+        }))
+        .unwrap();
+        let limits = ExactLimits::default();
+        let meter = WorkMeter::new(limits, limits.set_work);
+        let status = parse_status(status).unwrap();
+        let mut lowering = Lowering::new(&validated, &request, status, &meter)?;
+        lowering.federal_inputs()
+    }
+
+    fn probe(derivation: Value, naturals: Value, status: &str) -> Option<String> {
+        lower_2025(derivation, naturals, status, "Auto")
+            .expect("probe lowers")
+            .get("us_1040_DeductionChoice")
+            .cloned()
+    }
+
+    #[test]
+    fn every_expression_form_evaluates_as_declared() {
+        let some = |s: &str| Some(s.to_owned());
+        assert_eq!(probe(json!({"integer": 7}), json!({}), "Single"), some("7"));
+        assert_eq!(probe(json!({"integer": 0}), json!({}), "Single"), None);
+        assert_eq!(
+            probe(
+                json!({"concept": "wages"}),
+                json!({"w2_income": 1234.5}),
+                "Single"
+            ),
+            some("2469/2")
+        );
+        assert_eq!(
+            probe(json!({"concept": "wages"}), json!({}), "Single"),
+            None
+        );
+        assert_eq!(
+            probe(
+                json!({"concept": "ordinary-dividends"}),
+                json!({"qualified_dividends": 300, "ordinary_dividends": 100}),
+                "Single"
+            ),
+            some("300"),
+            "a concept reads its normalized value"
+        );
+        assert_eq!(
+            probe(
+                json!({"component": ["federal-itemized", "amt"]}),
+                json!({"federal_itemized": {"regular_tax": 10, "amt": 4}}),
+                "Single"
+            ),
+            some("4")
+        );
+        assert_eq!(
+            probe(
+                json!({"subtract": [{"integer": 3}, {"concept": "wages"}]}),
+                json!({"w2_income": 10}),
+                "Single"
+            ),
+            some("-7")
+        );
+        assert_eq!(
+            probe(
+                json!({"max": [{"integer": -2}, {"concept": "wages"}, {"integer": 1}]}),
+                json!({"w2_income": -5}),
+                "Single"
+            ),
+            some("1")
+        );
+        let coalesce = json!({"coalesce": [{"concept": "ctc-dependent-count"}, {"integer": 9}]});
+        assert_eq!(probe(coalesce.clone(), json!({}), "Single"), some("9"));
+        assert_eq!(
+            probe(
+                coalesce.clone(),
+                json!({"num_dependents": 1, "num_ctc_dependents": 0}),
+                "Single"
+            ),
+            None,
+            "a supplied zero is present"
+        );
+        assert_eq!(
+            probe(
+                coalesce,
+                json!({"num_dependents": 2, "num_ctc_dependents": 2}),
+                "Single"
+            ),
+            some("2")
+        );
+        let branch = |when: Value| json!({"if": {"when": when, "then": {"integer": 1}, "else": {"integer": 2}}});
+        assert_eq!(
+            probe(
+                branch(json!({"present": "eitc-child-count"})),
+                json!({"num_eitc_children": 0}),
+                "Single"
+            ),
+            some("1")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"present": "eitc-child-count"})),
+                json!({}),
+                "Single"
+            ),
+            some("2")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"true": "eitc-eligibility"})),
+                json!({"eitc_eligible": true}),
+                "Single"
+            ),
+            some("1")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"true": "eitc-eligibility"})),
+                json!({"eitc_eligible": false}),
+                "Single"
+            ),
+            some("2")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"nonzero": {"concept": "wages"}})),
+                json!({"w2_income": 0.01}),
+                "Single"
+            ),
+            some("1")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"nonzero": {"concept": "wages"}})),
+                json!({"w2_income": 0}),
+                "Single"
+            ),
+            some("2")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"status_in": ["Married/Joint", "Widow(er)"]})),
+                json!({}),
+                "Widow(er)"
+            ),
+            some("1")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"status_in": ["Married/Joint"]})),
+                json!({}),
+                "Single"
+            ),
+            some("2")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"all": [{"status_in": ["Single"]}, {"present": "wages"}]})),
+                json!({"w2_income": 1}),
+                "Single"
+            ),
+            some("1")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"all": [{"status_in": ["Single"]}, {"present": "wages"}]})),
+                json!({}),
+                "Single"
+            ),
+            some("2")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"not": {"status_in": ["Single"]}})),
+                json!({}),
+                "Single"
+            ),
+            some("2")
+        );
+        assert_eq!(
+            probe(
+                branch(json!({"not": {"status_in": ["Single"]}})),
+                json!({}),
+                "Married/Sep"
+            ),
+            some("1")
+        );
+
+        let case = json!({"case": {"context": "standard_or_itemized", "values": {"Auto": 0, "Standard": -1, "Itemized": 1}}});
+        for (choice, expected) in [
+            ("Auto", None),
+            ("Standard", some("-1")),
+            ("Itemized", some("1")),
+        ] {
+            let lowered = lower_2025(case.clone(), json!({}), "Single", choice).unwrap();
+            assert_eq!(lowered.get("us_1040_DeductionChoice").cloned(), expected);
+        }
+        let err = lower_2025(case, json!({}), "Single", "Sometimes").unwrap_err();
+        assert_eq!(
+            (err.kind.as_str(), err.field.as_str()),
+            ("unsupported_input", "standard_or_itemized")
+        );
+    }
+
+    #[test]
+    fn invalid_derived_counts_refuse_with_the_derivation_id() {
+        let err = lower_2025(
+            json!({"integer": 0}),
+            json!({"num_dependents": 1, "num_ctc_dependents": 2}),
+            "Married/Joint",
+            "Auto",
+        )
+        .expect_err("negative");
+        assert_eq!(err.kind, "invariant_failed");
+        assert_eq!(err.field, "ctc-other-dependents");
+
+        use crate::fact_manifest::validate_manifest_against_graph;
+        use crate::graph::Graph;
+        use crate::shipped::shipped;
+        let (_, graph_json, manifest_json) = shipped(2025).unwrap();
+        let graph = Graph::from_json(graph_json).unwrap();
+        let mut manifest: Value = serde_json::from_str(manifest_json).unwrap();
+        let slot = manifest["derivations"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|d| d["id"] == "ctc-other-dependents")
+            .unwrap();
+        slot["value"] = json!({"concept": "wages"});
+        let sha = {
+            use sha2::{Digest as _, Sha256};
+            Sha256::digest(graph_json.as_bytes())
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        };
+        let validated =
+            validate_manifest_against_graph(&graph, &sha, &manifest.to_string()).unwrap();
+        let limits = crate::exact_limits::ExactLimits::default();
+        let meter = WorkMeter::new(limits, limits.set_work);
+        for wages in [json!(1.5), json!(-3)] {
+            let request: ShadowRequest = serde_json::from_value(json!({
+                "year": 2025, "jurisdiction": "US", "status": "Single",
+                "naturals": {"w2_income": wages},
+            }))
+            .unwrap();
+            let err = Lowering::new(&validated, &request, FilingStatus::Single, &meter)
+                .err()
+                .expect("fractional or negative count refuses");
+            assert_eq!(
+                (err.kind.as_str(), err.field.as_str()),
+                ("invariant_failed", "ctc-other-dependents")
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_derived_bools_refuse_with_the_derivation_id() {
+        let err = lower_2025_edited(
+            |manifest| {
+                let slot = manifest["derivations"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|d| d["id"] == "eitc-eligible-determined")
+                    .unwrap();
+                slot["value"] = json!({"integer": 2});
+            },
+            json!({}),
+            "Single",
+            "Auto",
+        )
+        .expect_err("a Bool of 2 refuses");
+        assert_eq!(
+            (err.kind.as_str(), err.field.as_str()),
+            ("invariant_failed", "eitc-eligible-determined")
+        );
+    }
+
+    #[test]
+    fn a_bool_normalization_reads_its_own_raw_value_and_readers_see_the_result() {
+        let inverted = |manifest: &mut Value| {
+            manifest["derivations"].as_array_mut().unwrap().push(json!({
+                "id": "eitc-eligibility",
+                "kind": "normalize",
+                "unit": "Bool",
+                "value": {"if": {
+                    "when": {"true": "eitc-eligibility"},
+                    "then": {"integer": 0},
+                    "else": {"integer": 1}
+                }}
+            }));
+        };
+        for (eligible, expected) in [
+            (None, Some("1")),
+            (Some(false), Some("1")),
+            (Some(true), None),
+        ] {
+            let mut naturals = json!({"num_eitc_children": 1});
+            if let Some(eligible) = eligible {
+                naturals["eitc_eligible"] = json!(eligible);
+            }
+            let fed = lower_2025_edited(inverted, naturals, "Single", "Auto")
+                .expect("normalization lowers");
+            assert_eq!(
+                fed.get("us_schedule_eic_ELIGIBLE").map(String::as_str),
+                expected,
+                "eitc_eligible {eligible:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn federal_lowering_matches_the_shipped_mapping_on_known_returns() {
+        for year in [2024u16, 2025u16] {
+            let omitted = run(json!({
+                "year": year, "jurisdiction": "US", "status": "Married/Joint",
+                "naturals": {"w2_income": 100000, "num_dependents": 2}
+            }));
+            let fed = omitted.federal_inputs.unwrap();
+            assert_eq!(fed.get("us_1040_L1a_wages"), Some(&"100000".to_owned()));
+            assert_eq!(
+                fed.get("us_form_8959_L1_medicare_wages"),
+                Some(&"100000".to_owned())
+            );
+            assert_eq!(
+                fed.get("us_form_8812_L1_num_qualifying_children"),
+                Some(&"2".to_owned())
+            );
+            assert!(!fed.contains_key("us_form_8812_L3_num_other_dependents"));
+
+            let dividends = run(json!({
+                "year": year, "jurisdiction": "US", "status": "Single",
+                "naturals": {"qualified_dividends": 500}
+            }));
+            let fed = dividends.federal_inputs.unwrap();
+            assert_eq!(
+                fed.get("us_1040_L3b_ordinary_dividends"),
+                Some(&"500".to_owned())
+            );
+            assert_eq!(
+                fed.get("us_form_8960_L2_ordinary_dividends"),
+                Some(&"500".to_owned())
+            );
+
+            let override_attempt = run(json!({
+                "year": year, "jurisdiction": "US", "status": "Single",
+                "naturals": {"schedule_eic_eligible": true}
+            }));
+            assert_eq!(override_attempt.outcome, "error");
+            assert_eq!(
+                override_attempt.error.unwrap().field,
+                "schedule_eic_eligible"
+            );
+        }
+    }
+
+    #[test]
+    fn az_and_nc_bound_qualifying_children_read_the_derived_count() {
+        for year in [2024u16, 2025u16] {
+            for (jurisdiction, node) in [
+                ("AZ", "az_140_Under17"),
+                ("NC", "nc_d400_QualifyingChildren"),
+            ] {
+                let out = run(json!({
+                    "year": year, "jurisdiction": jurisdiction, "status": "Married/Joint",
+                    "naturals": {"w2_income": 90000, "num_dependents": 3, "num_ctc_dependents": 2},
+                    "supplied_naturals": ["w2_income", "num_dependents", "num_ctc_dependents"]
+                }));
+                assert_eq!(out.outcome, "ok", "{jurisdiction} {year}: {:?}", out.error);
+                assert_eq!(
+                    out.bound_facts.unwrap().get(node),
+                    Some(&"2".to_owned()),
+                    "{jurisdiction} {year}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn state_dividend_facts_read_ordinary_dividends_lifted_to_qualified() {
+        for year in [2024u16, 2025u16] {
+            for (jurisdiction, node) in [
+                ("NJ", "nj_1040_L17_dividends"),
+                ("PA", "pa_40_L3_dividend_income"),
+                ("MS", "ms_80105_L44_dividend_income"),
+            ] {
+                for (naturals, supplied) in [
+                    (
+                        json!({"w2_income": 90000, "qualified_dividends": 500}),
+                        json!(["w2_income", "qualified_dividends"]),
+                    ),
+                    (
+                        json!({"w2_income": 90000, "ordinary_dividends": 100, "qualified_dividends": 500}),
+                        json!(["w2_income", "ordinary_dividends", "qualified_dividends"]),
+                    ),
+                ] {
+                    let out = run(json!({
+                        "year": year, "jurisdiction": jurisdiction, "status": "Single",
+                        "naturals": naturals, "supplied_naturals": supplied
+                    }));
+                    assert_eq!(out.outcome, "ok", "{jurisdiction} {year}: {:?}", out.error);
+                    assert_eq!(
+                        out.bound_facts.unwrap().get(node),
+                        Some(&"500".to_owned()),
+                        "{jurisdiction} {year} {naturals}"
+                    );
+                }
+            }
         }
     }
 

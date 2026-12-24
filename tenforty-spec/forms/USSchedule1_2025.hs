@@ -15,8 +15,10 @@ usSchedule1_2025 = form "us_schedule_1" 2025 $ do
   l2a <- keyInput "L2a" "alimony_received" "Alimony received (pre-2019 agreements)"
   l2b <- keyInput "L2b" "alimony_received_date" "Date of original divorce/separation agreement"
   l3 <- keyInput "L3" "business_income" "Business income or loss from Schedule C"
+  bindsConcept browserInput "L3" "business-income"
   l4 <- keyInput "L4" "other_gains" "Other gains or losses from Form 4797"
   l5 <- keyInput "L5" "rental_income" "Rental real estate, royalties, partnerships from Schedule E"
+  bindsConcept browserInput "L5" "rental-income"
   l6 <- keyInput "L6" "farm_income" "Farm income or loss from Schedule F"
   l7 <- keyInput "L7" "unemployment" "Unemployment compensation"
 
@@ -41,6 +43,7 @@ usSchedule1_2025 = form "us_schedule_1" 2025 $ do
   l8r <- keyInput "L8r" "taxable_scholarship" "Taxable scholarship or fellowship grants"
   l8s <- keyInput "L8s" "nec_1099_income" "NEC 1099 income"
   l8z <- keyInput "L8z" "other_income" "Other income (list type and amount)"
+  bindsConcept browserInput "L8z" "other-schedule-1-income"
 
   l9 <-
     interior "L9" "other_income_total" $

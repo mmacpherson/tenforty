@@ -13,6 +13,7 @@ usForm8959_2024 :: Either FormError Form
 usForm8959_2024 = form "us_form_8959" 2024 $ do
   -- Part I: Additional Medicare Tax on Medicare Wages
   l1 <- keyInput "L1" "medicare_wages" "Medicare wages and tips from Form W-2, box 5"
+  bindsConcept browserInput "L1" "wages"
   l2 <- keyInput "L2" "unreported_tips" "Unreported tips from Form 4137, line 6"
   l3 <- keyInput "L3" "wages_8919" "Wages from Form 8919, line 10"
 

@@ -16,6 +16,7 @@ us1040_2024 = form "us_1040" 2024 $ do
 
   -- Section: Income (Lines 1-8)
   l1a <- keyInput "L1a" "wages" "Total wages, salaries, tips from W-2 box 1"
+  bindsConcept browserInput "L1a" "wages"
   l1b <- keyInput "L1b" "household_employee_wages" "Household employee wages not reported on W-2"
   l1c <- keyInput "L1c" "tip_income" "Tip income not reported on line 1a"
   l1d <- keyInput "L1d" "medicaid_waiver" "Medicaid waiver payments excluded from income"
@@ -33,10 +34,14 @@ us1040_2024 = form "us_1040" 2024 $ do
       sumOf [l1a, l1b, l1c, l1d, l1e, l1f, l1g, l1h]
 
   _l2a <- keyInput "L2a" "tax_exempt_interest" "Tax-exempt interest (EIC investment income; not taxed)"
+  bindsConcept pythonInput "L2a" "tax-exempt-interest"
   l2b <- keyInput "L2b" "taxable_interest" "Taxable interest from 1099-INT"
+  bindsConcept browserInput "L2b" "taxable-interest"
 
   l3a <- keyInput "L3a" "qualified_dividends" "Qualified dividends (for preferential rates)"
+  bindsConcept browserInput "L3a" "qualified-dividends"
   l3b <- keyInput "L3b" "ordinary_dividends" "Ordinary dividends from 1099-DIV"
+  bindsConcept browserInput "L3b" "ordinary-dividends"
 
   _l4a <- keyInput "L4a" "ira_distributions_gross" "Total IRA distributions received"
   l4b <- keyInput "L4b" "ira_distributions_taxable" "Taxable IRA distributions"
@@ -72,7 +77,9 @@ us1040_2024 = form "us_1040" 2024 $ do
   -- with no income who is not filing and cannot be claimed as a dependent).
   -- The blind boxes and the dependent-filer limit are not modeled.
   filer65 <- keyInput "Filer65" "filer_65_or_older" "Filer was born before January 2, 1960"
+  bindsConcept pythonInput "Filer65" "filer-age-65"
   spouse65 <- keyInput "Spouse65" "spouse_65_or_older" "Spouse was born before January 2, 1960"
+  bindsConcept pythonInput "Spouse65" "spouse-age-65"
 
   -- Additional standard deduction: the age-65/blind chart less the basic
   -- amount, a fixed amount per box checked.
@@ -100,6 +107,7 @@ us1040_2024 = form "us_1040" 2024 $ do
   -- is smaller (Schedule A line 18); zero takes the larger.
   deductionChoice <-
     keyInput "DeductionChoice" "deduction_choice" "Deduction election: -1 standard, 0 the larger, 1 Schedule A"
+  bindsDerivation browserInput DollarsUnit "DeductionChoice" "federal.deduction-choice"
 
   automaticUsesItemized <-
     interior "AutomaticUsesItemized" "Automatic choice selected Schedule A" $
