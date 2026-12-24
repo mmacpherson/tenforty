@@ -301,16 +301,18 @@ def _resolve_household_policy(
     )
 
     # Collect optional variant-inactive zero lists declared on the household
-    # (for example `inactive_saver_zero` on the ordinary path).
-    base_inactive_variants: list[str] = []
+    # keyed by list name (for example `inactive_saver_zero`, `inactive_hsa_zero`),
+    # so selecting one variant replaces only the keys it declares and keeps
+    # every other variant's inactive inputs zeroed.
+    inactive_by_key: dict[str, tuple[str, ...]] = {}
     for key, value in household.items():
         if (
             key.startswith("inactive_")
             and key.endswith("_zero")
             and key != "inactive_boxes_zero"
         ):
-            base_inactive_variants.extend(
-                _require_str_list(value, stage="admit", field=f"coverage.{key}")
+            inactive_by_key[key] = _require_str_list(
+                value, stage="admit", field=f"coverage.{key}"
             )
 
     if variant is None:
@@ -322,7 +324,9 @@ def _resolve_household_policy(
             spouse_confirm_true=base_spouse_confirm,
             required_boxes=required_boxes,
             inactive_boxes_zero=inactive_boxes_zero,
-            inactive_variant_zero=tuple(base_inactive_variants),
+            inactive_variant_zero=tuple(
+                name for names in inactive_by_key.values() for name in names
+            ),
             required_amounts={},
             amounts_nonnegative=True,
             amounts_whole_cents=True,
@@ -364,13 +368,14 @@ def _resolve_household_policy(
         else base_spouse_confirm
     )
 
-    variant_inactive_zero: tuple[str, ...] = ()
     for key, value in variant_spec.items():
         if key.startswith("inactive_") and key.endswith("_zero"):
-            variant_inactive_zero = (
-                *variant_inactive_zero,
-                *_require_str_list(value, stage="admit", field=f"{variant}.{key}"),
+            inactive_by_key[key] = _require_str_list(
+                value, stage="admit", field=f"{variant}.{key}"
             )
+    variant_inactive_zero = tuple(
+        name for names in inactive_by_key.values() for name in names
+    )
 
     raw_required_amounts = variant_spec.get("required_amounts", {})
     if not isinstance(raw_required_amounts, Mapping):
@@ -461,6 +466,43 @@ def _check_all_true_flags(
             )
 
 
+def _exact_cents_or_none(amount: Decimal) -> int | None:
+    """Return exact integer cents if ``amount`` is an exact multiple of 0.01, else None.
+
+    Uses ``Decimal.as_tuple()`` directly so the check never rounds under the
+    ambient Decimal context precision.
+    """
+    sign, digits, exp = amount.as_tuple()
+    if not isinstance(exp, int):
+        return None
+    if not digits:
+        return 0
+    # Strip leading zeros before checking fractional digits.
+    first_nonzero = next((i for i, d in enumerate(digits) if d != 0), None)
+    if first_nonzero is None:
+        return 0
+    sig = digits[first_nonzero:]
+    shift = exp + 2
+    if shift < 0:
+        frac_len = -shift
+        # Any non-zero digit past the hundredths place fails whole-cents.
+        if frac_len >= len(sig):
+            return None
+        if any(d != 0 for d in sig[-frac_len:]):
+            return None
+        int_digits = sig[:-frac_len]
+        cents = 0
+        for d in int_digits:
+            cents = cents * 10 + d
+    else:
+        cents = 0
+        for d in sig:
+            cents = cents * 10 + d
+        if shift > 0:
+            cents *= 10**shift
+    return -cents if sign else cents
+
+
 def _parse_amount(
     raw: Any,
     *,
@@ -468,7 +510,7 @@ def _parse_amount(
     require_positive: bool = False,
     require_nonnegative: bool = False,
     require_whole_cents: bool = False,
-) -> Decimal:
+) -> tuple[Decimal, float]:
     if isinstance(raw, bool):
         raise DevelopmentRefusalError(
             f"Boolean is not a valid numeric amount for {field}",
@@ -500,6 +542,21 @@ def _parse_amount(
             field=field,
         )
 
+    try:
+        as_float = float(amount)
+    except OverflowError as exc:
+        raise DevelopmentRefusalError(
+            f"Amount for {field} overflows finite float",
+            stage="admit",
+            field=field,
+        ) from exc
+    if not math.isfinite(as_float):
+        raise DevelopmentRefusalError(
+            f"Amount for {field} does not convert to a finite float",
+            stage="admit",
+            field=field,
+        )
+
     if require_positive and amount <= 0:
         raise DevelopmentRefusalError(
             f"Amount for {field} must be strictly positive, got {amount}",
@@ -512,15 +569,13 @@ def _parse_amount(
             stage="admit",
             field=field,
         )
-    if require_whole_cents:
-        cents = amount * Decimal(100)
-        if cents != cents.to_integral_value():
-            raise DevelopmentRefusalError(
-                f"Amount for {field} must be in whole cents, got {amount}",
-                stage="admit",
-                field=field,
-            )
-    return amount
+    if require_whole_cents and _exact_cents_or_none(amount) is None:
+        raise DevelopmentRefusalError(
+            f"Amount for {field} must be in whole cents, got {amount}",
+            stage="admit",
+            field=field,
+        )
+    return amount, as_float
 
 
 def _decimal_bound(value: Any, *, field: str) -> Decimal:
@@ -547,7 +602,7 @@ def _decimal_bound(value: Any, *, field: str) -> Decimal:
 
 
 def _check_total_bounds(
-    total: Decimal,
+    amounts: list[Decimal],
     bounds: Mapping[str, Any],
     *,
     field: str,
@@ -556,15 +611,34 @@ def _check_total_bounds(
     low = _decimal_bound(bounds.get("total_min_inclusive"), field=f"{field}.min")
     high = _decimal_bound(bounds.get("total_max_inclusive"), field=f"{field}.max")
     if whole_cents:
-        total_cents = int(total * Decimal(100))
-        low_cents = int(low * Decimal(100))
-        high_cents = int(high * Decimal(100))
+        cents_list = [_exact_cents_or_none(a) for a in amounts]
+        low_cents = _exact_cents_or_none(low)
+        high_cents = _exact_cents_or_none(high)
+        if (
+            any(c is None for c in cents_list)
+            or low_cents is None
+            or high_cents is None
+        ):
+            raise DevelopmentRefusalError(
+                f"{field} total or bounds are not exact whole cents",
+                stage="admit",
+                field=field,
+            )
+        total_cents = sum(c for c in cents_list if c is not None)
         in_range = low_cents <= total_cents <= high_cents
+        total_display: Any = Decimal(total_cents) / Decimal(100)
+    elif len(amounts) == 1:
+        total_display = amounts[0]
+        in_range = low <= amounts[0] <= high
     else:
-        in_range = low <= total <= high
+        from fractions import Fraction
+
+        total_frac = sum((Fraction(a) for a in amounts), Fraction(0))
+        in_range = Fraction(low) <= total_frac <= Fraction(high)
+        total_display = float(total_frac)
     if not in_range:
         raise DevelopmentRefusalError(
-            f"{field} total {total} outside inclusive bounds [{low}, {high}]",
+            f"{field} total {total_display} outside inclusive bounds [{low}, {high}]",
             stage="admit",
             field=field,
         )
@@ -680,8 +754,8 @@ def _admit_and_prepare_wage_households(
 
     box1_positive = bool(policy.box1.get("positive_per_owner"))
     box5_nonnegative = bool(policy.box5.get("nonnegative_per_owner"))
-    box1_total = Decimal(0)
-    box5_total = Decimal(0)
+    box1_amounts: list[Decimal] = []
+    box5_amounts: list[Decimal] = []
     logical_assignments: dict[str, float] = {}
 
     for owner, expected_boxes in expected_boxes_by_owner.items():
@@ -719,34 +793,34 @@ def _admit_and_prepare_wage_households(
         for box_num, logical_name in expected_boxes.items():
             field_label = f"w2_boxes.{owner}.{box_num}"
             if box_num == 1:
-                amount = _parse_amount(
+                amount, as_float = _parse_amount(
                     provided_boxes[box_num],
                     field=field_label,
                     require_positive=box1_positive,
                     require_whole_cents=policy.whole_cents,
                 )
-                box1_total += amount
+                box1_amounts.append(amount)
             elif box_num == 5:
-                amount = _parse_amount(
+                amount, as_float = _parse_amount(
                     provided_boxes[box_num],
                     field=field_label,
                     require_nonnegative=box5_nonnegative,
                     require_whole_cents=policy.whole_cents,
                 )
-                box5_total += amount
+                box5_amounts.append(amount)
             else:
                 raise DevelopmentRefusalError(
                     f"Unsupported W-2 box number {box_num} in coverage",
                     stage="admit",
                     field=field_label,
                 )
-            logical_assignments[logical_name] = float(amount)
+            logical_assignments[logical_name] = as_float
 
     _check_total_bounds(
-        box1_total, policy.box1, field="box1", whole_cents=policy.whole_cents
+        box1_amounts, policy.box1, field="box1", whole_cents=policy.whole_cents
     )
     _check_total_bounds(
-        box5_total, policy.box5, field="box5", whole_cents=policy.whole_cents
+        box5_amounts, policy.box5, field="box5", whole_cents=policy.whole_cents
     )
 
     # Optional variant amounts (e.g. Form 8880 saver_credit required_amounts).
@@ -821,7 +895,7 @@ def _admit_and_prepare_wage_households(
                     field=f"variant_amounts.{owner}.{extra_f[0]}",
                 )
             for field_name, logical_name in expected_fields.items():
-                amount = _parse_amount(
+                _, as_float = _parse_amount(
                     provided_fields[field_name],
                     field=f"variant_amounts.{owner}.{field_name}",
                     require_nonnegative=policy.amounts_nonnegative,
@@ -833,7 +907,7 @@ def _admit_and_prepare_wage_households(
                         stage="prepare",
                         field=logical_name,
                     )
-                logical_assignments[logical_name] = float(amount)
+                logical_assignments[logical_name] = as_float
 
     # Zero-fill declared inactive boxes, inactive variant inputs, and excluded inputs.
     excluded_inputs_zero = _require_str_list(

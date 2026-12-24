@@ -97,19 +97,21 @@ def test_development_2026_independent_fixtures_and_controls():
     assert len(joint_rows) == 27
 
     single_policy = _household_policy(loaded, "Single")
-    joint_policy = _household_policy(loaded, "Married/Joint")
-    single_box1_min = Decimal(str(single_policy["box1"]["total_min_inclusive"]))
-    single_box1_max = Decimal(str(single_policy["box1"]["total_max_inclusive"]))
-    single_box5_max = Decimal(str(single_policy["box5"]["total_max_inclusive"]))
-    joint_box1_min = Decimal(str(joint_policy["box1"]["total_min_inclusive"]))
-    joint_box1_max = Decimal(str(joint_policy["box1"]["total_max_inclusive"]))
-    joint_box5_max = Decimal(str(joint_policy["box5"]["total_max_inclusive"]))
+    single_box5_max = Decimal("200000")
+
+    # Explicit expected refusal IDs independent of the manifest bounds.
+    expected_single_wages_refused = {f"W0{i}" for i in range(1, 8)}
+    expected_single_amt_refused = {"A01", "A02", *(f"A{i}" for i in range(17, 24))}
+    expected_joint_refused = {"J01": "box1", "J21": "box1", "J27": "box5"}
 
     admitted = 0
     refused = 0
 
     # 1. Single wages-2026/cases.csv (21 cases) + form6251-2026/cases.csv (23 cases)
-    for source_name, rows in (("wages-2026", wages_rows), ("form6251-2026", amt_rows)):
+    for source_name, rows, refused_ids in (
+        ("wages-2026", wages_rows, expected_single_wages_refused),
+        ("form6251-2026", amt_rows, expected_single_amt_refused),
+    ):
         for row in rows:
             wages = Decimal(row["wages"])
             medicare = min(wages, single_box5_max)
@@ -118,8 +120,7 @@ def test_development_2026_independent_fixtures_and_controls():
                 "Single",
                 {"primary": {1: wages, 5: medicare}},
             )
-            in_range = single_box1_min <= wages <= single_box1_max
-            if in_range:
+            if row["id"] not in refused_ids:
                 result = evaluate_development_return(loaded, req)
                 assert result == pytest.approx(float(row["L24a"]), abs=1e-8, rel=0), (
                     source_name,
@@ -255,9 +256,8 @@ def test_development_2026_independent_fixtures_and_controls():
                 "spouse": {1: box1b, 5: box5b},
             },
         )
-        box1_ok = joint_box1_min <= (box1a + box1b) <= joint_box1_max
-        box5_ok = Decimal(0) <= (box5a + box5b) <= joint_box5_max
-        if box1_ok and box5_ok:
+        expected_refusal_field = expected_joint_refused.get(row["id"])
+        if expected_refusal_field is None:
             result = evaluate_development_return(loaded, req)
             assert result == pytest.approx(float(row["L24a"]), abs=1e-8, rel=0), row[
                 "id"
@@ -267,9 +267,7 @@ def test_development_2026_independent_fixtures_and_controls():
             with pytest.raises(DevelopmentRefusalError) as exc_info:
                 evaluate_development_return(loaded, req)
             assert exc_info.value.stage == "admit", row["id"]
-            assert exc_info.value.field == ("box1" if not box1_ok else "box5"), row[
-                "id"
-            ]
+            assert exc_info.value.field == expected_refusal_field, row["id"]
             refused += 1
 
     assert admitted == 54
@@ -420,20 +418,36 @@ def test_admission_rejects_extra_contradictory_nonfinite_boolean_and_precision_i
         )
     assert exc_info.value.field == "w2_boxes.spouse.1"
 
-    # Whole-cents enforced on Married/Joint (whole_cents=True)
-    with pytest.raises(DevelopmentRefusalError) as exc_info:
-        evaluate_development_return(
-            loaded,
-            _base_request(
+    # Whole-cents enforced on Married/Joint (whole_cents=True), including
+    # over-precise Decimals that would round under the ambient 28-digit context.
+    for sub_cent in (
+        Decimal("30000.005"),
+        Decimal("30000.00000000000000000000000000001"),
+    ):
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            evaluate_development_return(
                 loaded,
-                "Married/Joint",
-                {
-                    "primary": {1: Decimal("30000.005"), 5: 30_000},
-                    "spouse": {1: 20_000, 5: 20_000},
-                },
-            ),
-        )
-    assert exc_info.value.field == "w2_boxes.primary.1"
+                _base_request(
+                    loaded,
+                    "Married/Joint",
+                    {
+                        "primary": {1: sub_cent, 5: 30_000},
+                        "spouse": {1: 20_000, 5: 20_000},
+                    },
+                ),
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == "w2_boxes.primary.1"
+
+    # Huge integers / Decimals that overflow float64 refuse cleanly at admit.
+    for huge_val in (10**400, Decimal("1e400")):
+        with pytest.raises(DevelopmentRefusalError) as exc_info:
+            evaluate_development_return(
+                loaded,
+                _base_request(loaded, "Single", {"primary": {1: huge_val, 5: 50_000}}),
+            )
+        assert exc_info.value.stage == "admit"
+        assert exc_info.value.field == "w2_boxes.primary.1"
 
     # Single has whole_cents=False, so sub-cent finite amount within bounds is admitted
     prepared_single = admit_and_prepare(
@@ -683,6 +697,27 @@ def test_saver_credit_variant_refusals_and_no_auto_selection():
                 "prior_distributions_owner_only": 0,
             }
         },
+        {
+            "primary": {
+                "roth_ira": Decimal("1.00000000000000000000000000001"),
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
+        {
+            "primary": {
+                "roth_ira": 10**400,
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
+        {
+            "primary": {
+                "roth_ira": Decimal("1e400"),
+                "w2_box12_code_d": 0,
+                "prior_distributions_owner_only": 0,
+            }
+        },
     ):
         with pytest.raises(DevelopmentRefusalError) as exc_info:
             admit_and_prepare(
@@ -730,6 +765,33 @@ def test_saver_credit_variant_refusals_and_no_auto_selection():
             )
         assert exc_info.value.stage == "admit"
         assert exc_info.value.field == f"confirmations.{required_flag}"
+
+    # 6. Selecting one variant replaces only its own inactive_*_zero key and preserves others.
+    multi_cov = deepcopy(loaded.coverage)
+    multi_cov["excluded_inputs_zero"].remove("us_1040_L10")
+    multi_single = next(
+        h for h in multi_cov["households"] if h["filing_status"] == "Single"
+    )
+    multi_single["inactive_hsa_zero"] = ["us_1040_L10"]
+    multi_loaded = LoadedDevelopmentYear(
+        year=loaded.year,
+        graph=loaded.graph,
+        manifest=loaded.manifest,
+        coverage=multi_cov,
+        graph_sha256=loaded.graph_sha256,
+    )
+    prepared_multi = admit_and_prepare(
+        multi_loaded,
+        _base_request(
+            multi_loaded,
+            "Single",
+            single_boxes,
+            confirmations=saver_confirms,
+            variant="saver_credit",
+            variant_amounts=valid_saver_amounts,
+        ),
+    )
+    assert prepared_multi.node_inputs["us_1040_L10_adjustments"] == 0.0
 
 
 @pytest.mark.requires_graph
