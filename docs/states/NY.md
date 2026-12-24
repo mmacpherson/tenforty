@@ -148,7 +148,8 @@ Each is a field of `state_facts.NY(...)`.
   marginal rate (4% to 10.9%) on it; reported on graph as
   `ny.it201.line_28.us_obligation_interest_taxed`. tenforty-s48h.91.
 - **Capital loss carryovers.** There is no carryover input, federal or New
-  York, so a return with one overstates both.
+  York. A carryover left out of the gain totals can overstate both; net it
+  into `short_term_capital_gains` or `long_term_capital_gains`.
 - **Credit for tax paid to other states** (line 41) is 0. A commuter who works
   in another state can owe much less. tenforty-s48h.93.
 - **Dependent filers.** Nobody is taken to be claimable as a dependent. A
