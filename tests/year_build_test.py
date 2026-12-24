@@ -70,6 +70,12 @@ def test_development_2026_wage_contract():
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
+    assert coverage["box_descriptors"] == {
+        "wages_First": {"owner": "primary", "box": 1},
+        "wages_Second": {"owner": "spouse", "box": 1},
+        "wages_FirstMed": {"owner": "primary", "box": 5},
+        "wages_SecondMed": {"owner": "spouse", "box": 5},
+    }
     primary = ["wages_First", "wages_FirstMed"]
     both = [*primary, "wages_Second", "wages_SecondMed"]
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both)

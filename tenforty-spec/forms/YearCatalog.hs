@@ -84,6 +84,10 @@ compileCoverage forms resolved WageHouseholds = do
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
   unless (sort (map fst raw) == sort (boxInputs ++ excludedInputs) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  descriptors <- case filter ((== "wages") . formId) forms of
+    [wages] -> boxDescriptors wages
+    _ -> Left "Expected one wages form"
+  let describeBox (owner, number) = object ["owner" .= owner, "box" .= number]
   guards <- traverse (uncurry exported) zeroChecks
   total <- exported "us_1040" "L24a"
   case [k | k <- cgOutputs resolved, names [k] == [total]] of
@@ -93,6 +97,7 @@ compileCoverage forms resolved WageHouseholds = do
             [ "kind" .= ("wage_households" :: T.Text),
               "households" .= map describeHousehold [OneOwner, TwoOwners],
               "input_nodes" .= Map.fromList raw,
+              "box_descriptors" .= Map.map describeBox descriptors,
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
               "output" .= object ["form" .= ("us_1040" :: T.Text), "line" .= ("L24a" :: T.Text), "node" .= total]

@@ -4,7 +4,7 @@
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
 -- Rev. Proc. 2025-32 §4.14, basic standard deduction
 -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
-module WageForms2026 (wageForms, excludedInputs, boxInputs, requiredBoxes, connectInputs) where
+module WageForms2026 (wageForms, excludedInputs, boxInputs, boxDescriptors, requiredBoxes, connectInputs) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -53,11 +53,40 @@ wageForms =
 
 excludedInputs, boxInputs :: [Text]
 excludedInputs = ["us_1040_" <> k | k <- ["L10", "L12f", "L13a", "L13b", "L19", "L20", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8", "SE6"]]
-boxInputs = ["wages_First", "wages_Second", "wages_FirstMed", "wages_SecondMed"]
+boxInputs = requiredBoxes TwoOwners
+
+data Owner = Primary | Spouse deriving (Eq)
+
+data WageBox = Box1 | Box5
+
+-- Order matches the prepared amounts for each household. The logical keys
+-- stay separate from verbose node names, which the compiler may shorten.
+boxes :: [(LineId, Owner, WageBox)]
+boxes = [("First", Primary, Box1), ("Second", Spouse, Box1), ("FirstMed", Primary, Box5), ("SecondMed", Spouse, Box5)]
+
+boxKey :: LineId -> Text
+boxKey lid = "wages_" <> unLineId lid
 
 requiredBoxes :: Household -> [Text]
-requiredBoxes OneOwner = ["wages_First", "wages_FirstMed"]
-requiredBoxes TwoOwners = boxInputs
+requiredBoxes h = [boxKey lid | (lid, owner, _) <- boxes, h == TwoOwners || owner == Primary]
+
+boxDescriptors :: Form -> Either String (Map.Map Text (Text, Int))
+boxDescriptors wages = Map.fromList <$> traverse checked boxes
+  where
+    checked (lid, owner, box) = do
+      let who = case owner of
+            Primary -> "primary"
+            Spouse -> "spouse"
+          (number, name, target, other) = case box of
+            Box1 -> (1, who, "L9", "Medicare")
+            Box5 -> (5, who <> "_medicare", "Medicare", "L9")
+      unless
+        ( (lid, name) `elem` [(lineId ln, lineName ln) | ln <- formInputs wages]
+            && reachesLine wages lid target
+            && not (reachesLine wages lid other)
+        )
+        $ Left ("Invalid W-2 binding: " ++ show lid)
+      pure (boxKey lid, (who, number))
 
 wageLines :: Either FormError Form
 wageLines = form "wages" 2026 $ do
