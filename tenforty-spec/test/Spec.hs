@@ -86,6 +86,7 @@ import USScheduleEIC_2024
 import USScheduleEIC_2025
 import USScheduleSE_2024
 import USScheduleSE_2025
+import WageAdmissionSpec2026 qualified
 import WageReturnSpec2026 qualified
 
 data TaxYear = TaxYear
@@ -143,6 +144,7 @@ spec n = do
   OperationCorpusSpec.spec
   Ordinary1040Spec2026.spec
   WageReturnSpec2026.spec
+  WageAdmissionSpec2026.spec
 
   describe "Form obligations" $ do
     it "emits each declaration and reports only outputs reached by a stub" $ do
