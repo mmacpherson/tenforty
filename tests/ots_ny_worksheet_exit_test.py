@@ -19,10 +19,13 @@ docs/validation/derivations/ny-it201-worksheets-2021-2025.md.
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.requires_ots
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 YEARS = range(2021, 2026)
 STATUSES = ("Single", "Married/Sep")
@@ -36,8 +39,8 @@ _CHILD = """\
 import json, sys, warnings
 warnings.simplefilter("ignore")
 import tenforty.core as core
-from tenforty import evaluate_return
 from tenforty.models import UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return
 
 request = json.loads(sys.stdin.read())
 if request["lift_refusal"]:
@@ -63,6 +66,7 @@ print("SURVIVED", flush=True)
 def _run_child(cases, *, lift_refusal=False):
     completed = subprocess.run(
         [sys.executable, "-c", _CHILD],
+        cwd=REPO_ROOT,
         input=json.dumps({"cases": cases, "lift_refusal": lift_refusal}),
         capture_output=True,
         text=True,

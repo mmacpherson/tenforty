@@ -23,8 +23,8 @@ exact.
 
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.models import FederalItemized
+from tests.fixtures.ots_reference import evaluate_return
 
 ROUNDING = 0.50
 

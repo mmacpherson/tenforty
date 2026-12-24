@@ -1176,9 +1176,9 @@ def evaluate_components(case: dict, backend: str) -> dict[str, float]:
     the graph's own node, or on OTS (which exposes no line 12) AGI less the
     QBI deduction less taxable income, which holds only without Schedule 1-A.
     """
-    import tenforty
+    from tests.fixtures import ots_reference
 
-    r = tenforty.evaluate_return(
+    r = ots_reference.evaluate_return(
         backend=backend, **tenforty_inputs(case), allow_unvalidated=True
     )
     if backend == "graph":

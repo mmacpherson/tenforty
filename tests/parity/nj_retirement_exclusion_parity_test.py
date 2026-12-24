@@ -12,7 +12,7 @@ OTS taxes the excluded income and says so.
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = [pytest.mark.requires_graph, pytest.mark.requires_ots]
 

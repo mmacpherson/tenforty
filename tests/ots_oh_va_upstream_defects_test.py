@@ -8,7 +8,7 @@ with the arithmetic beside each case; neither backend produced them.
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_ots
 

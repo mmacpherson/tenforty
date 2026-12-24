@@ -31,6 +31,7 @@ from tenforty.models import (
     OTSState,
 )
 from tenforty.routing import OTS_REFUSED_RETURNS, ots_covers
+from tests.fixtures import ots_reference
 
 from .fixtures.helpers import out_of_scope_ots_state
 
@@ -102,7 +103,7 @@ def test_explicit_ots_refuses_nonzero_dependent_exemptions(case, on_error, ots_c
     """Every OTS return refuses it, naming the input, state and year."""
     year, state = case
     with pytest.raises(UnsupportedInputError) as raised:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year,
             state=state.value,
             w2_income=60_000,
@@ -149,7 +150,7 @@ def test_batch_preflight_refuses_before_any_ots_return_runs(
 ):
     """A later refused row stops the batch before the earlier rows compute."""
     with pytest.raises(UnsupportedInputError, match=f"{OUT_OF_SCOPE_2025.value} 2025"):
-        tenforty.evaluate_returns(
+        ots_reference.evaluate_returns(
             year=[2022, 2025],
             state=["NY", OUT_OF_SCOPE_2025.value],
             w2_income=[60_000.0, 60_000.0],
@@ -173,14 +174,14 @@ def test_zero_dependent_exemptions_is_accepted(case, backend):
     """Explicit zero computes the same return as omitting the field."""
     year, state = case
     kwargs = {"year": year, "state": state.value, "w2_income": 60_000}
-    explicit = tenforty.evaluate_return(
+    explicit = ots_reference.evaluate_return(
         **kwargs, dependent_exemptions=0, backend=backend, allow_unvalidated=True
     )
-    omitted = tenforty.evaluate_return(
+    omitted = ots_reference.evaluate_return(
         **kwargs, backend=backend, allow_unvalidated=True
     )
     assert explicit == omitted
-    frame = tenforty.evaluate_returns(
+    frame = ots_reference.evaluate_returns(
         **{key: [value] for key, value in kwargs.items()},
         dependent_exemptions=[0.0],
         backend=backend,
@@ -192,7 +193,7 @@ def test_zero_dependent_exemptions_is_accepted(case, backend):
 @pytest.mark.requires_graph
 def test_graph_still_accepts_dependent_exemptions_where_it_maps_them():
     """The refusal is OTS's; a graph program that maps the field computes it."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2025,
         state="NJ",
         w2_income=60_000,
@@ -252,8 +253,8 @@ ISO_RETURN = {"w2_income": 150_000, "incentive_stock_option_gains": 200_000}
 def test_ots_drops_iso_in_years_that_never_read_it(year, monkeypatch):
     """Without the refusal, the ISO adjustment changes nothing on these years."""
     monkeypatch.setattr(core, "_OTS_REFUSED_WHEN_UNREAD", {})
-    with_iso = tenforty.evaluate_return(year=year, **ISO_RETURN, backend="ots")
-    without = tenforty.evaluate_return(
+    with_iso = ots_reference.evaluate_return(year=year, **ISO_RETURN, backend="ots")
+    without = ots_reference.evaluate_return(
         year=year, w2_income=ISO_RETURN["w2_income"], backend="ots"
     )
     assert with_iso == without
@@ -269,7 +270,7 @@ def test_nonzero_iso_is_refused_where_ots_never_reads_it(
 ):
     """2018/2019 refuse it under every policy, on ots and auto alike."""
     with pytest.raises(UnsupportedInputError) as raised:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year,
             state=state,
             **ISO_RETURN,
@@ -288,7 +289,7 @@ def test_nonzero_iso_is_refused_where_ots_never_reads_it(
 def test_batch_preflight_refuses_a_later_iso_year(on_error, ots_calls):
     """A 2019 ISO row stops the batch before the 2020 row computes."""
     with pytest.raises(UnsupportedInputError, match="2019"):
-        tenforty.evaluate_returns(
+        ots_reference.evaluate_returns(
             year=[2020, 2019],
             w2_income=[150_000.0, 150_000.0],
             incentive_stock_option_gains=[200_000.0, 200_000.0],
@@ -303,8 +304,8 @@ def test_batch_preflight_refuses_a_later_iso_year(on_error, ots_calls):
 @pytest.mark.requires_ots
 def test_iso_is_accepted_and_used_from_2020(year):
     """From 2020 OTS reads the adjustment: it computes and raises the AMT."""
-    with_iso = tenforty.evaluate_return(year=year, **ISO_RETURN, backend="ots")
-    without = tenforty.evaluate_return(
+    with_iso = ots_reference.evaluate_return(year=year, **ISO_RETURN, backend="ots")
+    without = ots_reference.evaluate_return(
         year=year, w2_income=ISO_RETURN["w2_income"], backend="ots"
     )
     assert with_iso.federal_amt > without.federal_amt
@@ -314,10 +315,10 @@ def test_iso_is_accepted_and_used_from_2020(year):
 @pytest.mark.requires_ots
 def test_zero_iso_is_accepted_in_unread_years(year):
     """Zero, explicit or omitted, is unchanged."""
-    explicit = tenforty.evaluate_return(
+    explicit = ots_reference.evaluate_return(
         year=year, w2_income=150_000, incentive_stock_option_gains=0, backend="ots"
     )
-    assert explicit == tenforty.evaluate_return(
+    assert explicit == ots_reference.evaluate_return(
         year=year, w2_income=150_000, backend="ots"
     )
 
@@ -379,7 +380,7 @@ def test_nonzero_input_on_a_missing_line_is_refused(
 ):
     """A nonzero value is refused under every policy, before any engine runs."""
     with pytest.raises(UnsupportedInputError) as raised:
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=year,
             state=state,
             w2_income=60_000,
@@ -403,6 +404,6 @@ def test_nonzero_input_on_a_missing_line_is_refused(
 def test_zero_input_on_a_missing_line_is_accepted(year, state, name, ots_key, bead):
     """Zero computes the same return as omitting the input."""
     kwargs = {"year": year, "state": state, "w2_income": 60_000, "backend": "ots"}
-    assert tenforty.evaluate_return(**kwargs, **{name: 0}) == tenforty.evaluate_return(
-        **kwargs
-    )
+    assert ots_reference.evaluate_return(
+        **kwargs, **{name: 0}
+    ) == ots_reference.evaluate_return(**kwargs)

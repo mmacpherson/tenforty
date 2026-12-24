@@ -21,9 +21,10 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return, state_facts
+from tenforty import state_facts
 from tenforty.backends import GraphBackend
 from tenforty.models import TaxReturnInput
+from tests.fixtures.ots_reference import evaluate_return
 
 from .fixtures.planning_twin import linear_path_slope
 

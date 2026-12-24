@@ -15,11 +15,12 @@ from functools import lru_cache
 import pytest
 
 import tenforty
-from tenforty import FederalItemized, evaluate_return
+from tenforty import FederalItemized
 from tenforty.backends.graph import _load_resolved_graph
 from tenforty.graphlib import FilingStatus, Graph, Runtime
 from tenforty.models import UnsupportedInputError
 from tenforty.state_facts import OR
+from tests.fixtures.ots_reference import evaluate_return
 
 pytestmark = pytest.mark.requires_graph
 

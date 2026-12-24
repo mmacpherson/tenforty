@@ -8,10 +8,10 @@ state_official_batch2/az.py.
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import TaxReturnInput, UnsupportedInputError
 from tenforty.state_facts import AZ
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 pytestmark = pytest.mark.requires_graph
 

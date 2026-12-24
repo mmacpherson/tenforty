@@ -21,7 +21,7 @@ cent. Unlike 2025, 2024 has no MAGI phase-down: the cap is flat at every income.
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 CENTS = 0.01
 

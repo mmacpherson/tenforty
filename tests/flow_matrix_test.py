@@ -20,6 +20,7 @@ import pytest
 
 import tenforty
 from tenforty.backends.graph import FEDERAL_OUTPUT_NODES, GraphBackend
+from tests.fixtures import ots_reference
 
 # field name -> graph node name (the reverse of the backend's own output
 # contract), so output identifiers here stay in sync with FEDERAL_OUTPUT_NODES.
@@ -107,7 +108,7 @@ def _derivative(backend: str, wrt: str, output_field: str, case: dict) -> float:
         )
 
     def output_at(delta: float) -> float:
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             backend="ots", **{**case, wrt: case[wrt] + delta}
         )
         return getattr(result, output_field)

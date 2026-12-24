@@ -20,11 +20,11 @@ from __future__ import annotations
 
 import pytest
 
-import tenforty
 from tenforty.backends.graph import _load_resolved_graph
 from tenforty.graphlib import FilingStatus, Runtime
 from tenforty.models import UnsupportedInputError
 from tenforty.state_facts import PA
+from tests.fixtures import ots_reference
 
 from . import ots_pa_business_gains_test as business_gains
 from . import ots_pa_rental_test as rental
@@ -40,7 +40,7 @@ DEPENDENTS_ARE_CHILDREN = "pa.schedule_sp.dependents_are_children"
 
 
 def _graph(year: int, filing_status: str = "Single", **inputs):
-    return tenforty.evaluate_return(
+    return ots_reference.evaluate_return(
         year=year, state="PA", filing_status=filing_status, backend="graph", **inputs
     )
 
@@ -91,7 +91,7 @@ def test_every_whole_dollar_tie_under_a_million_rounds_up():
     forgiven = [t for t in EXACT_TIES if t <= SINGLE_TABLE_1_LAST_COLUMN]
     taxed = [t for t in EXACT_TIES if t > SINGLE_TABLE_1_LAST_COLUMN]
     for year in YEARS:
-        frame = tenforty.evaluate_returns(
+        frame = ots_reference.evaluate_returns(
             year=year,
             state="PA",
             filing_status="Single",
@@ -464,7 +464,7 @@ def test_zero_box_16_is_zero_compensation(year):
 )
 def test_federal_wages_and_gains_are_reported(backend, year, amounts, expected):
     """Both engines enter box 1 wages and the federal gains as given."""
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year, state="PA", filing_status="Single", backend=backend, **amounts
     )
     ids = {record.id for record in result.assumptions}

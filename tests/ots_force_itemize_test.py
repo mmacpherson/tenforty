@@ -2,7 +2,7 @@
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 
 @pytest.mark.requires_ots

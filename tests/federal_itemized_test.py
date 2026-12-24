@@ -19,7 +19,7 @@ import pytest
 from pydantic import ValidationError
 
 import tenforty
-from tenforty import core, evaluate_return, evaluate_returns
+from tenforty import core
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import (
     FederalItemized,
@@ -27,6 +27,7 @@ from tenforty.models import (
     UnsupportedInputError,
 )
 from tenforty.state_facts import DEFAULT_INVENTORY
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 LEGACY_ID = "federal.itemized_deductions.legacy_amt"
 requires_graph = pytest.mark.requires_graph

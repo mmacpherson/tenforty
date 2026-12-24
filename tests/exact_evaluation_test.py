@@ -30,7 +30,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import tenforty
-from tenforty import GraphInputError, evaluate_return, evaluate_returns
+from tenforty import GraphInputError
 from tenforty.backends.graph import (
     FEDERAL_OUTPUT_NODES,
     STATE_FORM_NAMES,
@@ -41,6 +41,7 @@ from tenforty.backends.graph import (
 from tenforty.core import _graph_facts
 from tenforty.models import FederalItemized, OTSState, TaxReturnInput
 from tenforty.state_facts import IN, NJ, OH, VA
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 pytestmark = pytest.mark.requires_graph
 

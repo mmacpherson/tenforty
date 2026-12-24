@@ -38,7 +38,7 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import evaluate_return
+from tests.fixtures.ots_reference import evaluate_return
 
 CENTS = 0.01
 
@@ -66,12 +66,13 @@ def _fresh_taxable_income(inputs):
     """Evaluate the return in a new interpreter, where OTS globals start at zero."""
     script = (
         "import json, sys\n"
-        "from tenforty import evaluate_return\n"
+        "from tests.fixtures.ots_reference import evaluate_return\n"
         "inputs = json.loads(sys.argv[1])\n"
         "print(evaluate_return(backend='ots', **inputs).federal_taxable_income)\n"
     )
     completed = subprocess.run(
         [sys.executable, "-c", script, json.dumps(inputs)],
+        cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
         check=True,

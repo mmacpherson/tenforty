@@ -1,7 +1,6 @@
 # ruff: noqa: D100, D103
 import pytest
 
-from tenforty import evaluate_return
 from tenforty.backends import OTSBackend
 from tenforty.core import prefix_keys
 from tenforty.models import (
@@ -9,6 +8,7 @@ from tenforty.models import (
     OTSState,
 )
 from tenforty.ots_state_gaps import ots_state_input_gap
+from tests.fixtures.ots_reference import evaluate_return
 
 from .fixtures.helpers import is_state_supported
 

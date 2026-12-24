@@ -39,6 +39,7 @@ import pytest
 import tenforty
 from tenforty import core
 from tenforty.models import NATURAL_FORM_CONFIG
+from tests.fixtures import ots_reference
 
 YEARS = (2023, 2024, 2025)
 CENT = 0.005
@@ -219,7 +220,7 @@ def _expect_row_edge_signature(case: Case, observed: float) -> None:
 def test_ots_nj_matches_the_independent_derivation(case, year, monkeypatch):
     """Evidence: independent derivation, RECORD section 3, case by case."""
     monkeypatch.setattr(core, "_OTS_REFUSED_INCOMPLETE_YEARS", {})
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="NJ",
         filing_status=case.filing_status,
@@ -257,7 +258,7 @@ depend on the federal Schedule SE tax, which is what OTS omits.
 def test_2023_self_employment_cases_are_refused_for_schedule_se(case, backend):
     """The nt4h refusal precedes the NJ computation for 2023 SE income."""
     with pytest.raises(tenforty.UnsupportedInputError, match=r"tenforty-nt4h"):
-        tenforty.evaluate_return(
+        ots_reference.evaluate_return(
             year=2023,
             state="NJ",
             filing_status=case.filing_status,

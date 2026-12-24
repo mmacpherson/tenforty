@@ -2,9 +2,10 @@
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns, state_facts
+from tenforty import state_facts
 from tenforty.backends import GraphBackend
 from tenforty.models import Assumption, TaxReturnInput, UnsupportedInputError
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 pytestmark = pytest.mark.requires_graph
 

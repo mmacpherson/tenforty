@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.state_facts import CTC_QUALIFYING_CHILDREN_ID
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 
 def _assumption_ids(result) -> list[str]:

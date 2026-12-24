@@ -12,8 +12,8 @@ where noted, against OTS driven directly).
 
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.models import SUBORDINATE_FORM_CONFIG
+from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
 
 def _graph_available() -> bool:

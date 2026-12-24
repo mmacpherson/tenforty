@@ -4,6 +4,7 @@ import pytest
 
 import tenforty
 from tenforty import state_facts
+from tests.fixtures import ots_reference
 
 pytestmark = pytest.mark.requires_graph
 
@@ -15,7 +16,9 @@ def _ids(result):
 
 
 def _evaluate(state, **inputs):
-    return tenforty.evaluate_return(year=2025, state=state, w2_income=60_000, **inputs)
+    return ots_reference.evaluate_return(
+        year=2025, state=state, w2_income=60_000, **inputs
+    )
 
 
 @pytest.mark.parametrize(
@@ -71,7 +74,7 @@ def test_oregon_graph_requires_its_addition_instead(backend):
 
 def test_batch_reports_by_row():
     """Each batch row carries its own record."""
-    frame = tenforty.evaluate_returns(
+    frame = ots_reference.evaluate_returns(
         year=2025,
         state=["WI", "TX", "WI"],
         w2_income=[60_000.0] * 3,
@@ -134,7 +137,7 @@ def test_virginia_taxable_exempt_interest_fact_suppresses_the_record(year):
             row, supplied, {"tax_exempt_interest": 5_000.0}
         )
         assert (record is not None) == reported
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="VA",
         w2_income=60_000,
@@ -189,14 +192,14 @@ def test_california_taxable_exempt_interest_fact_suppresses_the_record(year):
             row, supplied, {"tax_exempt_interest": 5_000.0}
         )
         assert (record is not None) == reported
-    without = tenforty.evaluate_return(
+    without = ots_reference.evaluate_return(
         year=year,
         state="CA",
         w2_income=60_000,
         backend="graph",
         state_facts=state_facts.CA(state_wages=60_000),
     )
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="CA",
         w2_income=60_000,
@@ -223,7 +226,7 @@ def test_arizona_taxable_exempt_interest_fact_suppresses_the_record(year):
             row, supplied, {"tax_exempt_interest": 5_000.0}
         )
         assert (record is not None) == reported
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="AZ",
         w2_income=60_000,
@@ -249,10 +252,10 @@ def test_indiana_taxable_exempt_interest_fact_suppresses_the_record(year):
         )
         assert (record is not None) == reported
     facts = state_facts.IN(county_code=0, rent_paid=0)
-    without = tenforty.evaluate_return(
+    without = ots_reference.evaluate_return(
         year=year, state="IN", w2_income=60_000, backend="graph", state_facts=facts
     )
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=year,
         state="IN",
         w2_income=60_000,

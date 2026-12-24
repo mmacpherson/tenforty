@@ -3,7 +3,6 @@ import pytest
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-import tenforty
 from tenforty.backends import OTSBackend
 from tenforty.backends.graph import GraphBackend
 from tenforty.core import ots_drops_input, ots_reads_input
@@ -13,6 +12,7 @@ from tenforty.models import (
     UnsupportedInputError,
 )
 from tenforty.ots_state_gaps import ots_state_input_gap
+from tests.fixtures import ots_reference
 
 from .fixtures.helpers import is_state_supported
 
@@ -50,14 +50,14 @@ def test_w2_monotonicity(
     year,
     filing_status,
 ):
-    result1 = tenforty.evaluate_return(
+    result1 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         w2_income=w2_income,
         backend="ots",
     )
 
-    result2 = tenforty.evaluate_return(
+    result2 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         w2_income=w2_income + w2_increment,
@@ -159,7 +159,7 @@ def test_federal_tax_monotonicity(
 ):
     if not ots_reads_input("incentive_stock_option_gains", year, OTSState.NONE):
         incentive_stock_option_gains = iso_gains_increment = 0.0
-    base_result = tenforty.evaluate_return(
+    base_result = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         w2_income=w2_income,
@@ -172,7 +172,7 @@ def test_federal_tax_monotonicity(
         backend="ots",
     )
 
-    incremented_result = tenforty.evaluate_return(
+    incremented_result = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         w2_income=w2_income + w2_increment,
@@ -308,7 +308,7 @@ def test_evaluate_return_properties(
         long_term_capital_gains = 0.0
     itemized_deductions = 0.0 if "itemized_deductions" in gaps else itemized_deductions
     try:
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=year,
             state=state,
             filing_status=filing_status,
@@ -394,14 +394,14 @@ def test_az_widow_standard_deduction():
     names no dependent: OTS AZ refuses num_dependents (tenforty-s48h.51), and
     the comparison is of the standard deduction, which dependents do not move.
     """
-    result = tenforty.evaluate_return(
+    result = ots_reference.evaluate_return(
         year=2024,
         state="AZ",
         filing_status="Widow(er)",
         w2_income=50000.0,
         backend="ots",
     )
-    hoh_result = tenforty.evaluate_return(
+    hoh_result = ots_reference.evaluate_return(
         year=2024,
         state="AZ",
         filing_status="Head_of_House",
@@ -438,7 +438,7 @@ def test_qualified_dividends_properly_taxed(
     assume(not ots_state_input_gap("ordinary_dividends", year, state))
     # Test with only qualified dividends
     try:
-        result = tenforty.evaluate_return(
+        result = ots_reference.evaluate_return(
             year=year,
             state=state,
             filing_status=filing_status,
@@ -452,7 +452,7 @@ def test_qualified_dividends_properly_taxed(
         raise
 
     # Compare with ordinary dividends explicitly set
-    result_with_ordinary = tenforty.evaluate_return(
+    result_with_ordinary = ots_reference.evaluate_return(
         year=year,
         state=state,
         filing_status=filing_status,
@@ -487,13 +487,13 @@ def test_qualified_dividends_properly_taxed(
 @pytest.mark.requires_ots
 def test_qualified_dividends_preferential_rates(year, filing_status, amount):
     """Verify qualified dividends are taxed at preferential rates vs ordinary income."""
-    qualified_result = tenforty.evaluate_return(
+    qualified_result = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         qualified_dividends=amount,
         backend="ots",
     )
-    ordinary_result = tenforty.evaluate_return(
+    ordinary_result = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         taxable_interest=amount,
@@ -587,14 +587,14 @@ MONOTONE_INCOME_FIELDS = [
 def test_federal_tax_continuity(
     backend, year, filing_status, income_field, base_income
 ):
-    r1 = tenforty.evaluate_return(
+    r1 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         backend=backend,
         **{income_field: base_income},
         allow_unvalidated=True,
     )
-    r2 = tenforty.evaluate_return(
+    r2 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         backend=backend,
@@ -636,14 +636,14 @@ def test_federal_tax_continuity(
 def test_federal_tax_monotone_in_each_income(
     backend, year, filing_status, income_field, base, increment
 ):
-    r1 = tenforty.evaluate_return(
+    r1 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         backend=backend,
         **{income_field: base},
         allow_unvalidated=True,
     )
-    r2 = tenforty.evaluate_return(
+    r2 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         backend=backend,
@@ -688,14 +688,14 @@ def test_federal_tax_monotone_in_each_income(
 def test_federal_tax_monotone_nonincreasing_in_deductions(
     backend, year, filing_status, income, deduction, increment
 ):
-    r1 = tenforty.evaluate_return(
+    r1 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         w2_income=income,
         itemized_deductions=deduction,
         backend=backend,
     )
-    r2 = tenforty.evaluate_return(
+    r2 = ots_reference.evaluate_return(
         year=year,
         filing_status=filing_status,
         w2_income=income,
@@ -728,7 +728,7 @@ def test_federal_tax_monotone_nonincreasing_in_deductions(
 )
 def test_cross_status_tax_ordering(backend, year, income_field, income):
     def tax(filing_status):
-        return tenforty.evaluate_return(
+        return ots_reference.evaluate_return(
             year=year,
             filing_status=filing_status,
             backend=backend,

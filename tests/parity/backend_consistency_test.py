@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 
 try:
-    from tenforty import evaluate_return
     from tenforty.backends import GraphBackend, OTSBackend
+    from tests.fixtures.ots_reference import evaluate_return
 except ImportError as e:
     print(f"Error: Could not import tenforty. {e}")
     sys.exit(1)
