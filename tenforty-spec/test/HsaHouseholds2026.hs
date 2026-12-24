@@ -43,7 +43,7 @@ request r = (primary, spouse, Hsa (yes hsaFacts) amounts)
     a = Just (number "wagesA")
     b = Just (number "wagesB")
     primary = WageRequest (Just (if joint then MarriedJoint else Single)) (Just Ordinary) (yes hsaConfirmations) (yes requiredExclusions) a a
-    spouse = if joint then Just (SpouseW2 (Just True) (Just True) (Just True) (Just True) b b) else Nothing
+    spouse = if joint then Just (SpouseW2 (Just True) (Just True) (Just True) (Just True) (Just True) b b) else Nothing
     flag x = if x then 1 else 0
     both = r Map.! "B_cov" /= ""
     family who = r Map.! (who ++ "_cov") == "family"

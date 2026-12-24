@@ -20,7 +20,7 @@ requests :: IO [(T.Text, WageRequest)]
 requests = do
   regular <- lines <$> readFile (directory ++ "cases.csv")
   amt <- lines <$> readFile "../tests/fixtures/form6251-2026/cases.csv"
-  let confirmed = Map.fromList [(x, True) | x <- [Under65, NotBlind, NotClaimable, NoDependents, OneW2, WagesOnly, StandardDeduction, NoAdjustments, NoAdditionalDeductions, NoCredits, NoOtherTaxes, NoForm1062]]
+  let confirmed = Map.fromList [(x, True) | x <- [Under65, NotBlind, NotClaimable, ResidentAllYear, NoDependents, OneW2, WagesOnly, StandardDeduction, NoAdjustments, NoAdditionalDeductions, NoCredits, NoOtherTaxes, NoForm1062]]
       ruledOut = Map.fromList [(x, True) | x <- [NoQualifyingChildForEIC, NoOtherAMTItems, NoForm2555, NoForm4972, NoForm8978, NoScheduleJ, NoSchedule2Line1z, NoForeignTaxCredit, NoForm4137Tips, NoForm8919Wages, NoRailroadCompensation]]
       request amount = WageRequest (Just Single) (Just Ordinary) confirmed ruledOut (Just amount) (Just (min amount 200000))
       control = request 50000
