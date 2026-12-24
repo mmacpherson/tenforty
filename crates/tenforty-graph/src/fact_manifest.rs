@@ -9,7 +9,7 @@
 
 use crate::exact_graph::ExactGraph;
 use crate::exact_limits::ExactLimits;
-use crate::fact::{Absence, FactSpec, FactUnit};
+use crate::fact::{Absence, ComparisonOp, FactSpec, FactUnit};
 use crate::graph::{FilingStatus, Graph, NodeId, Op};
 use crate::shipped::shipped;
 use serde::Deserialize;
@@ -59,14 +59,16 @@ pub(crate) enum ManifestError {
     ConditionError(String),
     #[error("incomplete form declaration: {0}")]
     IncompleteDeclaration(String),
+    #[cfg(test)]
     #[error("public semantic binding mismatch: {0}")]
     BindingMismatch(String),
 }
 
 // ---------------------------------------------------------------------------
-// SHA-256 helper backed by the standard `sha2` crate
+// SHA-256 helper backed by the standard `sha2` dev-dependency (tests only)
 // ---------------------------------------------------------------------------
 
+#[cfg(test)]
 fn sha256_hex(data: &[u8]) -> String {
     use sha2::{Digest as _, Sha256};
     use std::fmt::Write as _;
@@ -147,6 +149,71 @@ struct RawForm {
     jurisdiction: String,
     facts: Vec<RawFact>,
     outputs: Vec<RawOutput>,
+    #[serde(default)]
+    conventions: Vec<RawConvention>,
+    #[serde(default)]
+    line_conventions: Vec<RawLineConvention>,
+    #[serde(default)]
+    invariants: Vec<RawInvariant>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawConvention {
+    id: String,
+    input: String,
+    equals: String,
+    #[serde(default)]
+    unless_supplied: Vec<String>,
+    message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawLineConvention {
+    id: String,
+    input: String,
+    node: String,
+    eitc_undetermined_only: bool,
+    message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawInvariant {
+    id: String,
+    statuses: Vec<String>,
+    #[serde(default)]
+    when_present: Vec<String>,
+    #[serde(default)]
+    when_true: Vec<String>,
+    predicates: Vec<RawInvariantComparison>,
+    message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawInvariantComparison {
+    op: ComparisonOp,
+    left: RawInvariantQuantity,
+    right: RawInvariantQuantity,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum RawInvariantQuantity {
+    Integer {
+        integer: i64,
+    },
+    Node {
+        node: String,
+    },
+    Sum {
+        sum: Vec<RawInvariantQuantity>,
+    },
+    Subtract {
+        subtract: [Box<RawInvariantQuantity>; 2],
+    },
 }
 
 #[derive(Deserialize)]
@@ -291,6 +358,7 @@ pub(crate) struct ValidatedPolicy {
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum ValidatedRequiredWhen {
     ByConcepts {
         id: String,
@@ -308,6 +376,7 @@ pub(crate) enum ValidatedRequiredWhen {
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ValidatedPlanningRequiredWhen {
     pub(crate) id: String,
     pub(crate) statuses: Vec<FilingStatus>,
@@ -324,6 +393,7 @@ pub(crate) struct ValidatedPresence {
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ValidatedStateFact {
     pub(crate) field: String,
     pub(crate) node_name: String,
@@ -350,6 +420,7 @@ pub(crate) struct ValidatedBoundFact {
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ValidatedRawFact {
     pub(crate) node_name: String,
     pub(crate) node_id: NodeId,
@@ -359,17 +430,74 @@ pub(crate) struct ValidatedRawFact {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) struct ValidatedConvention {
+    pub(crate) id: String,
+    pub(crate) input: String,
+    pub(crate) equals: String,
+    pub(crate) unless_supplied: Vec<String>,
+    #[allow(dead_code)]
+    pub(crate) message: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ValidatedLineConvention {
+    pub(crate) id: String,
+    #[allow(dead_code)]
+    pub(crate) input: String,
+    pub(crate) node_name: String,
+    #[allow(dead_code)]
+    pub(crate) node_id: NodeId,
+    pub(crate) eitc_undetermined_only: bool,
+    #[allow(dead_code)]
+    pub(crate) message: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) enum ValidatedInvariantQuantity {
+    Integer(i64),
+    Node(NodeId),
+    Sum(Vec<ValidatedInvariantQuantity>),
+    Subtract(
+        Box<ValidatedInvariantQuantity>,
+        Box<ValidatedInvariantQuantity>,
+    ),
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ValidatedInvariantComparison {
+    pub(crate) op: ComparisonOp,
+    pub(crate) left: ValidatedInvariantQuantity,
+    pub(crate) right: ValidatedInvariantQuantity,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ValidatedInvariant {
+    pub(crate) id: String,
+    pub(crate) statuses: Vec<FilingStatus>,
+    pub(crate) when_present: Vec<(String, NodeId)>,
+    pub(crate) when_true: Vec<(String, NodeId)>,
+    pub(crate) predicates: Vec<ValidatedInvariantComparison>,
+    pub(crate) message: String,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) struct ValidatedForm {
     pub(crate) form: String,
     pub(crate) jurisdiction: String,
     pub(crate) admitted: bool,
     pub(crate) state_facts: Vec<ValidatedStateFact>,
     pub(crate) bound_facts: Vec<ValidatedBoundFact>,
+    #[allow(dead_code)]
     pub(crate) raw_facts: Vec<ValidatedRawFact>,
+    #[allow(dead_code)]
     pub(crate) outputs: BTreeMap<String, (String, NodeId)>,
+    pub(crate) conventions: Vec<ValidatedConvention>,
+    pub(crate) line_conventions: Vec<ValidatedLineConvention>,
+    pub(crate) invariants: Vec<ValidatedInvariant>,
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ValidatedNoTax {
     pub(crate) jurisdiction: String,
     pub(crate) form: String,
@@ -378,6 +506,7 @@ pub(crate) struct ValidatedNoTax {
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ValidatedConcept {
     pub(crate) field: String,
     pub(crate) unit: ConceptUnit,
@@ -386,6 +515,7 @@ pub(crate) struct ValidatedConcept {
 }
 
 #[derive(Debug, Clone)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) struct ValidatedManifest {
     pub(crate) year: u16,
     pub(crate) schema_version: u32,
@@ -397,6 +527,7 @@ pub(crate) struct ValidatedManifest {
 
 /// Canonical public semantic bindings that cannot be inferred from graph `Op::Fact`
 /// structure alone (e.g. two same-unit, same-policy fields on the same form).
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PublicBindingProjection {
     pub(crate) state_facts: BTreeMap<(String, String), String>,
@@ -406,6 +537,7 @@ pub(crate) struct PublicBindingProjection {
 }
 
 impl ValidatedManifest {
+    #[cfg(test)]
     pub(crate) fn public_bindings(&self) -> PublicBindingProjection {
         let mut state_facts = BTreeMap::new();
         let mut presence_nodes = BTreeMap::new();
@@ -443,14 +575,17 @@ impl ValidatedManifest {
             || self.no_tax.get(jurisdiction).is_some_and(|n| n.admitted)
     }
 
+    #[cfg(test)]
     pub(crate) fn admitted_forms(&self) -> impl Iterator<Item = &ValidatedForm> {
         self.forms.values().filter(|f| f.admitted)
     }
 
+    #[cfg(test)]
     pub(crate) fn excluded_forms(&self) -> impl Iterator<Item = &ValidatedForm> {
         self.forms.values().filter(|f| !f.admitted)
     }
 
+    #[cfg(test)]
     pub(crate) fn admitted_no_tax(&self) -> impl Iterator<Item = &ValidatedNoTax> {
         self.no_tax.values().filter(|n| n.admitted)
     }
@@ -460,7 +595,7 @@ impl ValidatedManifest {
 // Validation helpers
 // ---------------------------------------------------------------------------
 
-fn parse_status(label: &str) -> Result<FilingStatus, ManifestError> {
+pub(crate) fn parse_status(label: &str) -> Result<FilingStatus, ManifestError> {
     match label {
         "Single" => Ok(FilingStatus::Single),
         "Married/Joint" => Ok(FilingStatus::MarriedJoint),
@@ -673,6 +808,7 @@ fn parse_status_subset(
 /// authenticated projection `canonical`. Separated from structural validation
 /// so structural mutation tests remain non-vacuous while silent same-type
 /// field/node swaps are still rejected before public use.
+#[cfg(test)]
 pub(crate) fn verify_public_bindings(
     candidate: &ValidatedManifest,
     canonical: &ValidatedManifest,
@@ -704,14 +840,43 @@ pub(crate) fn verify_public_bindings(
     Ok(())
 }
 
+fn validate_invariant_quantity<S, T>(
+    graph: &Graph<S, T>,
+    form_name: &str,
+    qty: RawInvariantQuantity,
+) -> Result<ValidatedInvariantQuantity, ManifestError> {
+    match qty {
+        RawInvariantQuantity::Integer { integer } => {
+            Ok(ValidatedInvariantQuantity::Integer(integer))
+        }
+        RawInvariantQuantity::Node { node } => {
+            let node_id = resolve_graph_node(graph, form_name, &node)?;
+            Ok(ValidatedInvariantQuantity::Node(node_id))
+        }
+        RawInvariantQuantity::Sum { sum } => {
+            let terms = sum
+                .into_iter()
+                .map(|q| validate_invariant_quantity(graph, form_name, q))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(ValidatedInvariantQuantity::Sum(terms))
+        }
+        RawInvariantQuantity::Subtract { subtract: [l, r] } => {
+            Ok(ValidatedInvariantQuantity::Subtract(
+                Box::new(validate_invariant_quantity(graph, form_name, *l)?),
+                Box::new(validate_invariant_quantity(graph, form_name, *r)?),
+            ))
+        }
+    }
+}
+
 /// Authenticate `(year, graph_json, manifest_json)` against bundled shipped
 /// artifacts, load the exact graph under `ExactLimits::default()`, and validate
-/// the typed manifest against the loaded graph and actual SHA-256 digest.
-pub(crate) fn load_authenticated(
+/// the typed manifest against the loaded graph.
+pub(crate) fn load_authenticated_pair(
     year: u16,
     graph_json: &str,
     manifest_json: &str,
-) -> Result<ValidatedManifest, ManifestError> {
+) -> Result<(ExactGraph, ValidatedManifest), ManifestError> {
     let Some((_, expected_graph, expected_manifest)) = shipped(year) else {
         return Err(ManifestError::UnsupportedYear(year));
     };
@@ -726,17 +891,41 @@ pub(crate) fn load_authenticated(
             len: manifest_json.len(),
         });
     }
-    let actual_sha256 = sha256_hex(graph_json.as_bytes());
     let exact = ExactGraph::load(graph_json, ExactLimits::default())
         .map_err(|e| ManifestError::GraphLoad(format!("{e:?}")))?;
-    validate_manifest_against_graph(&exact.data, &actual_sha256, manifest_json)
+    #[cfg(test)]
+    let validated = {
+        let actual_sha256 = sha256_hex(graph_json.as_bytes());
+        validate_manifest_against_graph_inner(&exact.data, Some(&actual_sha256), manifest_json)?
+    };
+    #[cfg(not(test))]
+    let validated = validate_manifest_against_graph_inner(&exact.data, None, manifest_json)?;
+    Ok((exact, validated))
+}
+
+#[cfg(test)]
+pub(crate) fn load_authenticated(
+    year: u16,
+    graph_json: &str,
+    manifest_json: &str,
+) -> Result<ValidatedManifest, ManifestError> {
+    load_authenticated_pair(year, graph_json, manifest_json).map(|(_, manifest)| manifest)
 }
 
 /// Parse and structurally validate `manifest_json` against `graph` and its
 /// actual SHA-256 digest `actual_graph_sha256`.
+#[cfg(test)]
 pub(crate) fn validate_manifest_against_graph<S, T>(
     graph: &Graph<S, T>,
     actual_graph_sha256: &str,
+    manifest_json: &str,
+) -> Result<ValidatedManifest, ManifestError> {
+    validate_manifest_against_graph_inner(graph, Some(actual_graph_sha256), manifest_json)
+}
+
+fn validate_manifest_against_graph_inner<S, T>(
+    graph: &Graph<S, T>,
+    actual_graph_sha256: Option<&str>,
     manifest_json: &str,
 ) -> Result<ValidatedManifest, ManifestError> {
     if manifest_json.len() > MAX_MANIFEST_BYTES {
@@ -774,7 +963,9 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
             raw.predicate_value_domain
         )));
     }
-    if !is_valid_sha256_hex(&raw.graph_sha256) || raw.graph_sha256 != actual_graph_sha256 {
+    if !is_valid_sha256_hex(&raw.graph_sha256)
+        || actual_graph_sha256.is_some_and(|expected| raw.graph_sha256 != expected)
+    {
         return Err(ManifestError::MetadataMismatch(format!(
             "graph_sha256 {:?} does not match actual graph SHA-256 {:?}",
             raw.graph_sha256, actual_graph_sha256
@@ -1226,6 +1417,96 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
             }
         }
 
+        let state_field_set: HashSet<&str> =
+            state_facts.iter().map(|sf| sf.field.as_str()).collect();
+        let mut conventions = Vec::with_capacity(raw_form.conventions.len());
+        for conv in raw_form.conventions {
+            if conv.id.trim().is_empty() || conv.message.trim().is_empty() {
+                return Err(ManifestError::MetadataMismatch(format!(
+                    "convention in form {:?} requires non-empty id and message",
+                    raw_form.form
+                )));
+            }
+            for f in &conv.unless_supplied {
+                if !state_field_set.contains(f.as_str()) {
+                    return Err(ManifestError::InvalidReference(format!(
+                        "convention {:?} references unknown state fact {f:?}",
+                        conv.id
+                    )));
+                }
+            }
+            conventions.push(ValidatedConvention {
+                id: conv.id,
+                input: conv.input,
+                equals: conv.equals,
+                unless_supplied: conv.unless_supplied,
+                message: conv.message,
+            });
+        }
+
+        let mut line_conventions = Vec::with_capacity(raw_form.line_conventions.len());
+        for lc in raw_form.line_conventions {
+            if lc.id.trim().is_empty() || lc.message.trim().is_empty() {
+                return Err(ManifestError::MetadataMismatch(format!(
+                    "line_convention in form {:?} requires non-empty id and message",
+                    raw_form.form
+                )));
+            }
+            let lc_node_id = resolve_graph_node(graph, &raw_form.form, &lc.node)?;
+            line_conventions.push(ValidatedLineConvention {
+                id: lc.id,
+                input: lc.input,
+                node_name: lc.node,
+                node_id: lc_node_id,
+                eitc_undetermined_only: lc.eitc_undetermined_only,
+                message: lc.message,
+            });
+        }
+
+        let mut invariants = Vec::with_capacity(raw_form.invariants.len());
+        for inv in raw_form.invariants {
+            if inv.id.trim().is_empty() || inv.message.trim().is_empty() {
+                return Err(ManifestError::MetadataMismatch(format!(
+                    "invariant in form {:?} requires non-empty id and message",
+                    raw_form.form
+                )));
+            }
+            let statuses = inv
+                .statuses
+                .iter()
+                .map(|s| parse_status(s))
+                .collect::<Result<Vec<_>, _>>()?;
+            let when_present = inv
+                .when_present
+                .into_iter()
+                .map(|n| Ok((n.clone(), resolve_graph_node(graph, &raw_form.form, &n)?)))
+                .collect::<Result<Vec<_>, ManifestError>>()?;
+            let when_true = inv
+                .when_true
+                .into_iter()
+                .map(|n| Ok((n.clone(), resolve_graph_node(graph, &raw_form.form, &n)?)))
+                .collect::<Result<Vec<_>, ManifestError>>()?;
+            let predicates = inv
+                .predicates
+                .into_iter()
+                .map(|p| {
+                    Ok(ValidatedInvariantComparison {
+                        op: p.op,
+                        left: validate_invariant_quantity(graph, &raw_form.form, p.left)?,
+                        right: validate_invariant_quantity(graph, &raw_form.form, p.right)?,
+                    })
+                })
+                .collect::<Result<Vec<_>, ManifestError>>()?;
+            invariants.push(ValidatedInvariant {
+                id: inv.id,
+                statuses,
+                when_present,
+                when_true,
+                predicates,
+                message: inv.message,
+            });
+        }
+
         let admitted = admitted_form_set.contains(raw_form.jurisdiction.as_str());
         forms.insert(
             raw_form.jurisdiction.clone(),
@@ -1237,6 +1518,9 @@ pub(crate) fn validate_manifest_against_graph<S, T>(
                 bound_facts,
                 raw_facts,
                 outputs,
+                conventions,
+                line_conventions,
+                invariants,
             },
         );
     }
