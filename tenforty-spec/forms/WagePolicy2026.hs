@@ -1,5 +1,5 @@
 -- | Admission and the development manifest consume the same policy.
-module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys) where
+module WagePolicy2026 (Confirmation (..), Exclusion (..), Household (..), statusFor, requiredRoute, confirmations, requiredExclusions, spouseFacts, box1Floor, box1Ceiling, box5Floor, box5Ceiling, zeroChecks, SaverFact (..), saverFacts, saverSpouseFacts, saverConfirmations, saverAmounts, saverKeys, HsaFact (..), hsaFacts, hsaConfirmations, hsaAmounts, hsaKeys, DependentFact (..), dependentFacts, dependentConfirmations, dependentExclusions, dependentFloor, dependentAmounts, dependentKeys, dependentCountKeys, maxDependents, careFacts, careAmounts, careKeys, combinedCareFacts, combinedSaverFacts) where
 
 import Data.Text (Text)
 import TenForty
@@ -134,14 +134,22 @@ hsaKeys h = [key | (key, _, _) <- hsaAmounts h]
 
 -- Ages alone cannot establish eligibility. The counts are already
 -- classified, disjoint and exhaustive for the explicitly claimed dependents.
-data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation
+data DependentFact = FilingStatusConfirmed | EligibleDependentsOnly | RequiredIDsValid | NoDoubleCounting | NoOtherEICChildren | NoOtherCreditsClaimed | NoExcludedPuertoRicoIncome | NoForm4563 | ProvisionalLimitConfirmed | CareAndDependentCreditsOnly | QualifyingChildrenUnder13DuringCare | AllCarePersonsIncluded | EligibleUnrelatedLicensedCenter | ProviderNameAddressEINAndPaymentVerified | WorkRelatedCarePaidAndIncurredThisYear | NoReimbursementsOrCarryovers | NoPartIIIBenefits | ActualWagesOnlyNoDeemedIncome | NoCommunityAllocation | CareSaverAndDependentCreditsOnly
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 dependentFacts :: [DependentFact]
 dependentFacts = [minBound .. ProvisionalLimitConfirmed]
 
 careFacts :: [DependentFact]
-careFacts = filter (/= NoOtherCreditsClaimed) dependentFacts ++ [CareAndDependentCreditsOnly .. maxBound]
+careFacts = filter (/= NoOtherCreditsClaimed) dependentFacts ++ [CareAndDependentCreditsOnly .. NoCommunityAllocation]
+
+-- Only the combined variant permits all three credits. Preserve both
+-- spouses' eligibility checks, including when one contributes nothing.
+combinedCareFacts :: [DependentFact]
+combinedCareFacts = CareSaverAndDependentCreditsOnly : filter (/= CareAndDependentCreditsOnly) careFacts
+
+combinedSaverFacts :: [SaverFact]
+combinedSaverFacts = filter (/= NoOtherCredits) saverFacts
 
 careAmounts :: Household -> [(Text, Text, Text)]
 careAmounts h =
