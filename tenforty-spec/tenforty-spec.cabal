@@ -339,6 +339,7 @@ executable tenforty-compile
     WVIT140_2025
     WYNoTax_2024
     WYNoTax_2025
+    YearCatalog
 
   build-depends:
     aeson,
@@ -681,6 +682,7 @@ test-suite tenforty-spec-test
     WIForm1_2025
     WVIT140_2024
     WVIT140_2025
+    YearCatalog
 
   default-language: GHC2021
   default-extensions: OverloadedStrings

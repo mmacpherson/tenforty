@@ -19,8 +19,9 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (isLeft, lefts)
+import Data.Either (isLeft, isRight, lefts)
 import Data.Foldable (forM_, for_)
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
@@ -91,6 +92,7 @@ import USScheduleSE_2025
 import WageAdmissionSpec2026 qualified
 import WageReplay2026 qualified
 import WageReturnSpec2026 qualified
+import YearCatalog qualified as Years
 
 data TaxYear = TaxYear
   { tyYear :: Int,
@@ -136,6 +138,20 @@ main = do
 
 spec :: Int -> Spec
 spec n = do
+  describe "Year catalog" $ do
+    it "rejects unknown, empty, broken, duplicate and misdated form sets" $ do
+      isLeft (Years.selectYear "2099") `shouldBe` True
+      let validate = Years.validateYear . Years.YearSet 2026 Years.Development
+          filename = "us_test_2026.json"
+          valid = (filename, form "us_test" 2026 $ void $ keyOutput "X" "test" "Test" (dollars 1))
+          broken = (filename, form "us_test" 2026 $ outputs ["Missing"])
+          missing = (filename, form "us_test" 2026 $ void $ keyOutput "X" "test" "Test" (importForm (lineRef "us_other" "X" :: LineRef Dollars)))
+      validate [valid] `shouldSatisfy` isRight
+      mapM_ (\entries -> validate entries `shouldSatisfy` isLeft) [[], [broken], [valid, valid], [missing], [("other.json", snd valid)], [(filename, form "us_test" 2025 (pure ()))]]
+    it "validates each year and keeps allForms released-only" $ do
+      sets <- either fail pure Years.releasedSets
+      mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog
+      sort (map fst (concatMap Years.entries sets)) `shouldBe` sort (map fst allForms)
   EicTableSpec.spec
   ExprProperties.spec
   FederalChainsSpec2026.spec

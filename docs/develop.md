@@ -154,12 +154,24 @@ Local developer workflow:
 - `make spec-lint` runs `hlint` and prints suggestions (non-blocking).
 - `make spec-lint-strict` runs `hlint` and fails on any hints.
 
-Generating and syncing graphs:
+### Building a tax year
 
-- `make spec-graphs` compiles graphs into `tenforty-spec/forms/*.json`.
-- `make spec-graphs` also validates cross-form imports for each year and fails fast on missing targets (form/line/year).
-- `make forms-sync` syncs those graphs into `src/tenforty/forms/`.
-- These Haskell checks are local-dev only; CI remains agnostic to `tenforty-spec/`.
+[YearCatalog.hs](../tenforty-spec/forms/YearCatalog.hs) selects the ordered
+forms for each year and its destination. From the repository root, run
+`make spec-graphs` to compile released forms and resolve their imports.
+This writes `tenforty-spec/dist/` and the file list in
+`tenforty-spec/generated/released.json`. Run `make forms-sync` to check the
+complete list and graph identities before copying into `src/tenforty/forms/`.
+If sync reports unexpected files, inspect them and move any local experiments
+out of the build directory before retrying.
+
+Run `make spec-development` separately. Commit the resolved graph and
+manifest under `tenforty-spec/development/` for tests. The 2026 graph
+currently performs an ordinary tax lookup on supplied taxable income.
+That is one component of a return. Public callers still cannot select 2026.
+
+Spec CI regenerates both sets and checks freshness. Distribution jobs check
+the actual wheel and source archive against the released file list.
 
 The compiler emits graph JSON schema 3 (`meta.schema_version`). Current readers
 also accept schema 2 and retain its legacy input behavior. Both versions carry
