@@ -33,7 +33,9 @@ def _years_on_disk(pattern: str) -> frozenset[int]:
 def _shipped_rs_years() -> frozenset[int]:
     return frozenset(
         int(year)
-        for year in re.findall(r"^\s*(\d{4}) => Some\(", SHIPPED_RS.read_text(), re.M)
+        for year in re.findall(
+            r"us_tax_graph_(\d{4})\.", SHIPPED_RS.read_text(encoding="utf-8")
+        )
     )
 
 
@@ -75,7 +77,7 @@ CAPABILITY_YEARS = {
         _exact_ms_preflight_qa._PREPARED_MS_YEARS
     ),
     "browser_contract.json supported_years": lambda: json.loads(
-        BROWSER_CONTRACT.read_text()
+        BROWSER_CONTRACT.read_text(encoding="utf-8")
     )["supported_years"],
     "smoke_installed.REQUIRED_YEARS['graph']": _smoke_required_graph_years,
     "shipped.rs embedded years": _shipped_rs_years,
