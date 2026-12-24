@@ -61,12 +61,15 @@ def test_development_2026_wage_contract():
     assert coverage["require_zero"] == [
         "us_form_6251_A11",
         "us_form_8959_L12_additional_medicare_wages_rrta",
+        "us_form_8889_Invalid",
+        "us_form_8889_Excess",
+        "us_schedule_1_LowAGI_eic",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 26
+    assert len(inputs) == len(graph["inputs"]) == 35
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -80,6 +83,7 @@ def test_development_2026_wage_contract():
     both = [*primary, "wages_Second", "wages_SecondMed"]
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
         coverage["households"][0]["inactive_saver_zero"]
+        + coverage["households"][0]["inactive_hsa_zero"]
     )
     single, joint = coverage["households"]
     for policy, status, boxes, low, high in [

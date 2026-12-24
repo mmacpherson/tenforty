@@ -37,6 +37,7 @@ import Form2441Spec2026 qualified
 import Form6251Spec2026 qualified
 import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
+import HsaHouseholds2026 qualified
 import HsaSpec2026 qualified
 import JointWagesSpec2026 qualified
 import OperationCorpusSpec qualified
@@ -1617,6 +1618,7 @@ spec n = do
     it "2025 Head of Household is $11,412" $
       forStatus caStandardDeduction2025 HeadOfHousehold `shouldBe` 11412
 
+  HsaHouseholds2026.spec
   SaverHouseholds2026.spec
   ScheduleSE2026Spec.spec
 
