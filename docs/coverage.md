@@ -5,15 +5,18 @@ US residents. It is a calculator: you give it amounts you have already
 totalled, such as wages, net business profit or net capital gains, and it
 works out the return from there. It is not a return preparer: it does not
 read source documents or ask about your situation. It accepts a federal
-return that has an item tenforty has no input for, leaves that item out of
-the result and records nothing in `result.assumptions`. The federal result
-is total tax (`federal_total_tax`, Form 1040 line 24) plus the other fields
-in the [API reference](api-reference.md#outputs). It is not your refund or
+return that has an item tenforty has no input for and can leave that item
+out of the result without a warning or a record in `result.assumptions`.
+The federal result is total tax (`federal_total_tax`: Form 1040 line 24
+from 2020, line 16 for 2019 and line 15 for 2018) plus the other fields in
+the [API reference](api-reference.md#outputs). It is not your refund or
 balance due.
 
 **Before relying on a result, check the [list of items it does not
 compute](#what-it-does-not-compute).** If one of them applies to you, the
-estimate is off by roughly that item's effect, in the direction shown.
+estimate can be off by that item's effect, in the direction shown. An item
+does not always move total tax: a return with no taxable income, or a
+credit already limited by something else, can come out the same.
 
 ## What it computes
 
@@ -64,9 +67,10 @@ you arrived at it.
 - **Capital gains** (`short_term_capital_gains`, `long_term_capital_gains`):
   net totals by holding period. There is no separate input for a capital
   loss carryover; net it into the matching total. Federally that gives the
-  same Schedule D result. New Jersey and Pennsylvania allow no carryover and
-  take the federal totals as given, so a netted carryover understates their
-  tax; their pages report this.
+  same Schedule D result for the gain categories tenforty has. New Jersey
+  and Pennsylvania allow no carryover and take the federal totals as given,
+  so a netted carryover can understate their tax where it offsets gains
+  they would tax; their pages report this.
 - **Other income** (`schedule_1_income`): Schedule 1 line 8z. In the
   2024–2025 federal return it adds to adjusted gross income and nothing
   else: it is not earned income, investment income or business income.
@@ -85,8 +89,8 @@ without it.
 Social Security benefits, IRA distributions, pensions and annuities, the
 10% additional tax on early distributions, and unemployment compensation.
 
-- **Effect:** adjusted gross income and tax are understated when any of the
-  income is taxable. The 2025 senior deduction is phased out on adjusted
+- **Effect:** adjusted gross income is understated when any of the income
+  is taxable, and tax can be. The 2025 senior deduction is phased out on adjusted
   gross income, so it can be overstated too. The 10% additional tax is never
   added.
 - **Workaround, federal only, 2024 and 2025:** add the *taxable* amount you
@@ -96,12 +100,16 @@ Social Security benefits, IRA distributions, pensions and annuities, the
   (line 6b) and unemployment compensation (Schedule 1 line 7), the federal
   result is the same as if the amount were on its own line. You must work
   out the taxable amount yourself, including the Social Security worksheet.
+  This holds for those four taxable amounts only, not for an amount that
+  belongs with wages, such as employer disability pay before minimum
+  retirement age.
   This does not add the 10% additional tax. It is not exact for an annuity
   from a nonqualified plan, which counts toward the net investment income
   tax.
-- **States treat these items differently.** On 2024–2025 state returns
-  computed by tenforty's own engine, a nonzero `schedule_1_income` needs the
-  state's `taxable_other_income` fact: the part the state taxes. Most of
+- **States treat these items differently.** On 2024–2025 returns for a
+  state with an income tax, computed by tenforty's own engine, a nonzero
+  `schedule_1_income` needs the state's `taxable_other_income` fact: the
+  part the state taxes. Most of
   these states exempt Social Security, and many exclude some pension income;
   each state page lists what it subtracts and its known gaps, such as New
   York's pension exclusion. Open Tax Solver (2018–2023, or `backend="ots"`)
@@ -116,8 +124,8 @@ contributions, student loan interest, health savings account contributions,
 self-employed health insurance, self-employed retirement plans (SEP, SIMPLE),
 educator expenses, alimony paid and the rest of Schedule 1 Part II.
 
-- **Effect:** adjusted gross income and tax are overstated. Credits and
-  deductions that phase out with income can be understated.
+- **Effect:** adjusted gross income is overstated, and tax can be. Credits
+  and deductions that phase out with income can be understated.
 - **Workaround:** none exact.
 
 ### Credits
@@ -127,11 +135,13 @@ the foreign tax credit, energy and clean vehicle credits, and the other
 credits on Schedule 3. The premium tax credit, and the repayment of excess
 advance payments of it. The refundable part of the child tax credit.
 
-- **Effect:** total tax is overstated by any of the Schedule 3 credits you
-  could claim. A repayment of excess advance premium tax credit is part of
-  line 24, so leaving it out understates total tax. The refundable credits
-  (including the net premium tax credit and the additional child tax credit)
-  are payments, outside total tax.
+- **Effect:** total tax can be overstated. Only the nonrefundable credits
+  in Schedule 3 Part I reduce line 24, and only as far as you could use
+  them: they share the tax left after other credits. A repayment of excess
+  advance premium tax credit is part of line 24, so leaving it out
+  understates total tax. The refundable credits and payments in Schedule 3
+  Part II (including the net premium tax credit) and the additional child
+  tax credit go to Form 1040 line 31 or later, outside total tax.
 - **Workaround:** none exact.
 
 ### Other taxes on Schedule 2
@@ -146,10 +156,12 @@ taxes on Schedule 2.
 ### Situations
 
 - **Blind filer or spouse.** There is no input for the blind boxes, so the
-  additional standard deduction for blindness is missing. Tax is overstated.
+  additional standard deduction for blindness is missing. Tax can be
+  overstated.
 - **Someone can claim you as a dependent.** There is no input for it. The
   full standard deduction is given instead of the limited one, and the tax on
-  a child's unearned income (Form 8615) is not computed. Tax is understated.
+  a child's unearned income (Form 8615) is not computed. Tax can be
+  understated.
 - **Nonresident or dual-status alien.** The return is computed as a full-year
   resident's Form 1040. Out of scope.
 - **Married filing jointly with self-employment income.** `w2_income` and
@@ -159,6 +171,11 @@ taxes on Schedule 2.
   the self-employed spouse's own wages and self-employment earnings together
   exceed the wage base, and understated when both spouses were self-employed
   and their combined earnings exceed one wage base.
+- **W-2 boxes 3 and 5.** `w2_income` is box 1. On a return that is not
+  joint, Schedule SE takes it as the Social Security wages (box 3) that
+  count toward the wage base. Form 8959 takes it as Medicare wages (box 5)
+  and reports that in `result.assumptions`. Either can be off when
+  retirement deferrals or other pre-tax amounts make the boxes differ.
 - **28%-rate gain and unrecaptured section 1250 gain.** There is no input for
   either. All net long-term gain is taxed at the 0%, 15% and 20% rates, so
   tax can be understated.
@@ -193,6 +210,9 @@ and in addition:
 - **2018–2019: `standard_or_itemized="Itemized"` has no effect.** The larger
   of the standard and itemized deductions is taken. `"Standard"` still forces
   the standard deduction.
+- **2018–2019: incentive stock option gains are refused.** A nonzero
+  `incentive_stock_option_gains` raises `UnsupportedInputError`; it is
+  accepted from 2020.
 - **No net investment income tax or Additional Medicare Tax.** Both are
   reported as zero.
 - **No earned income credit.** `federal_earned_income_credit` is always
