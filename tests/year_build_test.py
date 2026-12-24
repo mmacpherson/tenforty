@@ -40,31 +40,76 @@ def test_release_inventory_and_development_pair():
     assert set(DEVELOPMENT.glob("*.json")) == expected
 
 
-def test_development_2026_covers_only_the_ordinary_lookup():
-    """Bind the declared lines to real input and output nodes, with no return claim."""
+def test_development_2026_wage_contract():
+    """Pin both admission policies independently of their Haskell representation.
+
+    Boundary derivations and IRS sources are in fixtures/wages-2026/admission.md
+    and fixtures/joint-wages-2026/evidence.md. The Haskell tests separately vary
+    each fact and adjacent cents through the real admission functions.
+    """
     path = DEVELOPMENT / "us_tax_graph_2026.json"
-    manifest = json.loads(path.with_suffix(".manifest.json").read_bytes())
+    coverage = json.loads(path.with_suffix(".manifest.json").read_bytes())["coverage"]
     graph = json.loads(path.read_bytes())
-    coverage = manifest["coverage"]
-    assert coverage == {
-        "kind": "ordinary_tax_lookup",
-        "form": "us_1040_tax_table",
-        "filing_statuses": [
-            "Single",
-            "Married/Joint",
-            "Married/Sep",
-            "Head_of_House",
-            "Widow(er)",
-        ],
-        "required_input": {
-            "line": "L15",
-            "node": "us_1040_tax_table_L15_taxable_income",
-        },
-        "output": {"line": "L16", "node": "us_1040_tax_table_L16_tax"},
+    assert coverage["kind"] == "wage_households"
+    (output,) = graph["outputs"]
+    assert coverage["output"] == {
+        "form": "us_1040",
+        "line": "L24a",
+        "node": "us_1040_L24a_total_tax",
     }
-    for role, nodes in (("required_input", "inputs"), ("output", "outputs")):
-        (node_id,) = graph[nodes]
-        assert graph["nodes"][str(node_id)]["name"] == coverage[role]["node"]
+    assert graph["nodes"][str(output)]["name"] == coverage["output"]["node"]
+    assert coverage["require_zero"] == [
+        "us_form_6251_A11",
+        "us_form_8959_L12_additional_medicare_wages_rrta",
+    ]
+    assert set(coverage["require_zero"]) <= {
+        node.get("name") for node in graph["nodes"].values()
+    }
+    inputs = coverage["input_nodes"]
+    assert len(inputs) == len(graph["inputs"]) == 15
+    assert set(inputs.values()) == {
+        graph["nodes"][str(i)]["name"] for i in graph["inputs"]
+    }
+    primary = ["wages_First", "wages_FirstMed"]
+    both = [*primary, "wages_Second", "wages_SecondMed"]
+    assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both)
+    single, joint = coverage["households"]
+    for policy, status, boxes, low, high in [
+        (single, "Single", primary, 19_540, 200_000),
+        (joint, "Married/Joint", both, 26_820, 250_000),
+    ]:
+        assert policy["filing_status"] == status
+        assert policy["required_route"] == "Ordinary"
+        assert (
+            policy["confirm_true"]
+            == (
+                "Under65 NotBlind NotClaimable NoDependents OneW2 WagesOnly "
+                "StandardDeduction NoAdjustments NoAdditionalDeductions NoCredits "
+                "NoOtherTaxes NoForm1062"
+            ).split()
+        )
+        assert (
+            policy["exclude_true"]
+            == (
+                "NoQualifyingChildForEIC NoOtherAMTItems NoForm2555 NoForm4972 "
+                "NoForm8978 NoScheduleJ NoSchedule2Line1z NoForeignTaxCredit "
+                "NoForm4137Tips NoForm8919Wages NoRailroadCompensation"
+            ).split()
+        )
+        assert policy["spouse_confirm_true"] == (
+            ["Under65", "NotBlind", "NotClaimable", "OneW2"] if policy is joint else []
+        )
+        assert sorted(policy["required_boxes"]) == sorted(boxes)
+        assert set(policy["inactive_boxes_zero"]) == set(both) - set(boxes)
+        assert policy["whole_cents"] is (policy is joint)
+        assert policy["box1"]["positive_per_owner"] is True
+        assert policy["box5"]["nonnegative_per_owner"] is True
+        for field, minimum in [("box1", low), ("box5", 0)]:
+            assert policy[field]["total_min_inclusive"] == minimum
+            assert policy[field]["total_max_inclusive"] == high
+        assert "rp-25-32.pdf" in policy["box1"]["min_source"]
+        assert "f6251.pdf" in policy["box1"]["max_source"]
+        assert "f8959.pdf" in policy["box5"]["source"]
 
 
 @pytest.mark.parametrize(

@@ -11,6 +11,7 @@ import Test.Hspec
 import US1040Core_2026 (TaxRoute (Ordinary))
 import USForm6251_2026 (prepare6251)
 import WageAdmission2026
+import WagePolicy2026 (Household (OneOwner))
 import WageReturn2026 (prepareWages)
 
 type Row = Map.Map String String
@@ -86,7 +87,7 @@ spec = describe "2026 Form 6251, Single, first rate band" $ do
             checkLine altered "us_schedule_2_L3" (amount row "A11")
             checkLine altered "us_1040_L17" (amount row "A11")
             checkLine altered "us_1040_L24a" (amount row "A9")
-            requireZeroAMT altered `shouldBe` Left "Nonzero Form 6251 line 11"
+            checkResults OneOwner altered `shouldBe` Left "Nonzero Form 6251 line 11"
 
   it "fails on cyclic or dangling operands instead of reading zero" $ do
     (g, values) <- either fail pure (admitWages (request 50000))

@@ -286,12 +286,14 @@ executable tenforty-compile
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040Core_2026
     US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
     USForm2441_2026
     USForm6251_2024
     USForm6251_2025
+    USForm6251_2026
     USForm8812_2024
     USForm8812_2025
     USForm8863_2024
@@ -331,6 +333,8 @@ executable tenforty-compile
     VirginiaForm760
     VTIN111_2024
     VTIN111_2025
+    WageForms2026
+    WagePolicy2026
     WANoTax_2024
     WANoTax_2025
     WIForm1_2024
@@ -346,6 +350,7 @@ executable tenforty-compile
     aeson-pretty >=0.8,
     base,
     bytestring,
+    containers,
     cryptohash-sha256 >=0.11,
     directory >=1.3,
     filepath,
@@ -673,6 +678,8 @@ test-suite tenforty-spec-test
     VTIN111_2025
     WageAdmission2026
     WageAdmissionSpec2026
+    WageForms2026
+    WagePolicy2026
     WageReplay2026
     WageReturn2026
     WageReturnSpec2026

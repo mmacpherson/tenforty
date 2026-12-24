@@ -1,29 +1,16 @@
 -- | Conservative test-only subset of the single W-2 arithmetic.
 -- We still require the caller to establish the ordinary route.
-module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, requireZeroAMT, checkExclusions, requireZeroLine) where
+module WageAdmission2026 (WageRequest (..), Exclusion (..), admitWages, checkExclusions, checkResults) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
-import TenForty (ComputationGraph (..), FilingStatus (Single))
+import TenForty (ComputationGraph (..), FilingStatus, unFormId, unLineId)
 import US1040Core_2026 (TaxRoute)
-import WageReturn2026 (Confirmation, prepareWages)
-
--- No dependents does not establish that the filer has no EIC child.
-data Exclusion
-  = NoQualifyingChildForEIC
-  | NoOtherAMTItems
-  | NoForm2555
-  | NoForm4972
-  | NoForm8978
-  | NoScheduleJ
-  | NoSchedule2Line1z
-  | NoForeignTaxCredit
-  | NoForm4137Tips
-  | NoForm8919Wages
-  | NoRailroadCompensation
-  deriving (Bounded, Enum, Eq, Ord, Show)
+import WagePolicy2026
+import WageReturn2026 (assembleWages, checkHousehold)
 
 data WageRequest = WageRequest
   { filingStatus :: Maybe FilingStatus,
@@ -36,25 +23,23 @@ data WageRequest = WageRequest
 
 admitWages :: WageRequest -> Either String (ComputationGraph, Map.Map Text Double)
 admitWages request = do
-  unless (filingStatus request == Just Single) (Left "Require Single filing status")
+  unless (filingStatus request == Just (statusFor OneOwner)) (Left "Require Single filing status")
   checkExclusions (exclusions request)
   wages <- maybe (Left "Missing W-2 box 1") Right (box1 request)
   medicare <- maybe (Left "Missing W-2 box 5") Right (box5 request)
   -- 2026 Publication 1040 EIC Table, no-child column, nonjoint footnote.
   -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf §4.06(1)
-  unless (wages >= 19540) (Left "Outside the verified zero-EIC range")
+  unless (wages >= fromIntegral (box1Floor OneOwner)) (Left "Outside the verified zero-EIC range")
   -- Test scope ceiling, independent of the Medicare wage threshold.
-  unless (wages <= 200000) (Left "Outside the verified box 1 range")
+  unless (wages <= fromIntegral (box1Ceiling OneOwner)) (Left "Outside the verified box 1 range")
   -- https://www.irs.gov/pub/irs-pdf/f8959.pdf lines 1–7.
   -- Box 6 withholding goes through Part V to line 25c, a payment
   -- outside our line 24a total tax endpoint.
-  unless (medicare >= 0 && medicare <= 200000) (Left "Outside the verified Medicare wage range")
-  prepared <- prepareWages (filingStatus request) (taxRoute request) (household request) (Just wages)
-  requireZeroAMT prepared
+  unless (medicare >= fromIntegral (box5Floor OneOwner) && medicare <= fromIntegral (box5Ceiling OneOwner)) (Left "Outside the verified Medicare wage range")
+  checkHousehold (taxRoute request) (household request)
+  prepared <- assembleWages OneOwner [wages, medicare]
+  checkResults OneOwner prepared
   pure prepared
-
-requireZeroAMT :: (ComputationGraph, Map.Map Text Double) -> Either String ()
-requireZeroAMT = requireZeroLine Single "us_form_6251_A11"
 
 requireZeroLine :: FilingStatus -> String -> (ComputationGraph, Map.Map Text Double) -> Either String ()
 requireZeroLine status label (g, values) = do
@@ -65,5 +50,9 @@ requireZeroLine status label (g, values) = do
 
 checkExclusions :: Map.Map Exclusion Bool -> Either String ()
 checkExclusions supplied =
-  forM_ [minBound .. maxBound] $ \item ->
+  forM_ requiredExclusions $ \item ->
     unless (Map.lookup item supplied == Just True) (Left ("Require confirmation: " ++ show item))
+
+checkResults :: Household -> (ComputationGraph, Map.Map Text Double) -> Either String ()
+checkResults h prepared = forM_ zeroChecks $ \(owner, lid) ->
+  requireZeroLine (statusFor h) (T.unpack (unFormId owner <> "_" <> unLineId lid)) prepared

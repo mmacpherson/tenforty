@@ -167,6 +167,13 @@ spec n = do
           check (lookupForm True True) "us_probe" "In" "Out",
           check (lookupForm False False) "us_probe" "In" "Out"
         ]
+    it "rejects undeclared wage inputs and a missing line 24a" $ do
+      entry <- either fail pure (Years.selectYear "2026")
+      let extra = ("extra_2026.json", form "extra" 2026 $ void $ keyInput "X" "extra" "Extra")
+          omitTotal frm = frm {formOutputIds = Set.delete "L24a" (formOutputIds frm)}
+          check entries = Years.validateYear entry {Years.entries = entries}
+      check (extra : Years.entries entry) `shouldSatisfy` isLeft
+      check [(file, fmap omitTotal frm) | (file, frm) <- Years.entries entry] `shouldSatisfy` isLeft
     it "validates each year and keeps allForms released-only" $ do
       sets <- either fail pure Years.releasedSets
       mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog

@@ -2,7 +2,7 @@
 -- Only the graph, prepared inputs and refusals cross this boundary.
 module WageReplay2026 (spec, writeReplay) where
 
-import Control.Monad (forM, forM_, unless)
+import Control.Monad (forM, unless)
 import Data.Aeson (Value, eitherDecodeFileStrict, encode, object, toJSON, (.=))
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
@@ -41,7 +41,7 @@ requests = do
            ("box5-zero", control {box5 = Just 0})
          ]
 
-replay :: IO [(FilePath, Value)]
+replay :: IO Value
 replay = do
   cases <- requests
   let prepared = [(key, req, admitWages req) | (key, req) <- cases]
@@ -58,15 +58,16 @@ replay = do
               Left reason -> "refusal" .= reason
               Right (_, values) -> "inputs" .= values
           ]
-  pure [("graph.json", shared), ("requests.json", toJSON (map record prepared))]
+  actual <- eitherDecodeFileStrict "development/us_tax_graph_2026.json"
+  actual `shouldBe` Right shared
+  pure (toJSON (map record prepared))
 
 writeReplay :: IO ()
-writeReplay = replay >>= mapM_ (\(name, value) -> BL.writeFile (directory ++ name) (encode value <> "\n"))
+writeReplay = replay >>= \value -> BL.writeFile (directory ++ "requests.json") (encode value <> "\n")
 
 spec :: Spec
 spec = describe "2026 W-2 Rust replay" $
   it "matches the live graph and every admission, prepared input and refusal" $ do
-    files <- replay
-    forM_ files $ \(name, expected) -> do
-      actual <- eitherDecodeFileStrict (directory ++ name)
-      actual `shouldBe` Right expected
+    expected <- replay
+    actual <- eitherDecodeFileStrict (directory ++ "requests.json")
+    actual `shouldBe` Right expected

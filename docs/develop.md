@@ -167,12 +167,17 @@ out of the build directory before retrying.
 
 Run `make spec-development` separately. Commit the resolved graph and
 manifest under `tenforty-spec/development/` for tests. Read the manifest's
-`coverage` field to see what the graph can do. For 2026, `ordinary_tax_lookup`
-requires a filing status and taxable income already determined on Form 1040
-line 15. It returns the ordinary tax on line 16. The compiler checks both
-line references against the form and derives their graph node names. Callers
-must establish that the ordinary method applies. This lookup cannot prepare
-a return or select a tax method. Public callers still cannot select 2026.
+`coverage` field to see what the graph can do. For 2026, `wage_households`
+describes Single and joint returns with one W-2 per filer. The only output
+is Form 1040 line 24a, total tax. Public callers still cannot select 2026.
+
+Use the [Single](../tests/fixtures/wages-2026/replay.md) and
+[joint](../tests/fixtures/joint-wages-2026/evidence.md) replays to exercise
+the graph. The raw graph computes arithmetic for prepared inputs. Admission
+separately requires the ordinary tax route, all confirmations and exclusions,
+each owner's boxes 1 and 5, totals within the declared bounds and zero tax
+on Form 6251 line 11 and Form 8959 line 12. The compiler checks the input
+and output bindings. A successful raw evaluation alone proves no eligibility.
 
 Spec CI regenerates both sets and checks freshness. Distribution jobs check
 the actual wheel and source archive against the released file list.

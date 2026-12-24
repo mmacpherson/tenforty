@@ -99,13 +99,13 @@ compileReleased opts includeResolved = do
     BL.writeFile "generated/released.json" (AP.encodePretty index <> "\n")
 
 writeResolved :: [Text] -> BuiltYear -> IO ()
-writeResolved states (BuiltYear yr destination forms) = do
+writeResolved states (BuiltYear yr destination forms resolved) = do
   let dir = case destination of
         Released -> "dist"
         Development _ -> "development"
       stem = if null states then "us_tax_graph_" ++ show yr else "resolve_" ++ show yr ++ "_" ++ T.unpack (T.intercalate "_" states)
       path = dir </> (stem ++ ".json")
-      graph = Aeson.encode (resolveForms (map compileForm forms)) <> "\n"
+      graph = Aeson.encode resolved <> "\n"
       digest = T.pack (concatMap hexByte (BS.unpack (SHA256.hashlazy graph)))
       hexByte byte = let hexadecimal = showHex byte "" in if byte < 16 then '0' : hexadecimal else hexadecimal
       manifest = compileManifest yr digest forms
