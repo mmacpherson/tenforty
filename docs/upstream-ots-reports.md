@@ -1383,8 +1383,8 @@ whole-dollar AGIs. There the credit is the next row's, so the difference is
 that row step, which depends on the table and the household size: $5 for a
 single filer at $20,000 ($45 against $40), $30 for a joint household of three
 at $32,000 ($30 against nothing), and, from the printed table 3, $3 for a
-separate household of two at $20,000 ($38 against $35). Where the credit
-exceeds the line 39 tax, line 44 is 0 either way and the tax does not change.
+separate household of two at $20,000 ($38 against $35). The tax difference is at most the credit
+step and is zero when both credits cover the remaining tax.
 
 **Minimal reproducer:** 2025 Single, wages $20,000, no other entries. Line 38
 is $12,000, line 39 $501 (tax table row 12,000-12,050). OTS reports line 40
