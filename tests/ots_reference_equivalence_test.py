@@ -190,6 +190,20 @@ def test_route_refusals_match(year, state):
 
 
 @pytest.mark.parametrize(
+    "year", [float("inf"), float("-inf"), float("nan"), 2024.5, "2024", None, True]
+)
+@pytest.mark.parametrize("on_error", ["raise", "abc"])
+def test_years_that_are_not_tax_years_match(year, on_error):
+    """A year that is no tax year fails the same way, scalar and batch."""
+    assert_scalar_equivalent(
+        year=year, w2_income=50_000, backend="ots", on_error=on_error
+    )
+    assert_batch_equivalent(
+        year=[2024, year], w2_income=50_000.0, backend="ots", on_error=on_error
+    )
+
+
+@pytest.mark.parametrize(
     "kwargs",
     [
         {"dependent_exemptions": 4_000, "state": "NY"},

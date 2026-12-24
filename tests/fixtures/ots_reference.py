@@ -44,7 +44,7 @@ _RETURNS_SIGNATURE = inspect.signature(tenforty.evaluate_returns)
 def _from_reference_year(year: object) -> bool:
     try:
         return int(getattr(year, "value", year)) >= OTS_REFERENCE_FROM_YEAR
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
