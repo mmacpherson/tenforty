@@ -1,0 +1,70 @@
+"""Keep the development manifest's provisional decisions discoverable."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+MANIFEST = (
+    Path(__file__).resolve().parents[1]
+    / "tenforty-spec/development/us_tax_graph_2026.manifest.json"
+)
+
+
+def _check_catalog(coverage):
+    bindings = {}
+    expected = {
+        "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
+        "se_scope_Supplied": ("BusinessDeduction", "provisional_line_13b"),
+    }
+    for i, household in enumerate(coverage["households"]):
+        root = f"/coverage/households/{i}"
+        assert household["required_route"] == "Ordinary"
+        bindings[f"{root}/required_route"] = "OrdinaryRoute"
+        for variant, policy in household.items():
+            if not isinstance(policy, dict):
+                continue
+            for key, descriptor in policy.get("required_amounts", {}).items():
+                item = descriptor.get("provisional_item")
+                field = descriptor["field"]
+                if key in expected:
+                    assert (item, field) == expected[key]
+                if field.startswith(("provisional_", "supplied_")):
+                    assert item
+                if item is not None:
+                    assert key in coverage["input_nodes"]
+                    bindings[f"{root}/{variant}/required_amounts/{key}"] = item
+
+    declared = {}
+    sources = {
+        "OrdinaryRoute": "i1040gi.pdf",
+        "ChildCreditLimit": "i1040s8.pdf",
+        "BusinessDeduction": "i8995.pdf",
+    }
+    items = coverage["provisional_items"]
+    assert sorted(item["id"] for item in items) == sorted(sources)
+    for item in items:
+        assert (
+            item["source"] == "https://www.irs.gov/pub/irs-pdf/" + sources[item["id"]]
+        )
+        assert item["replace_when"].strip() and item["paths"]
+        for path in item["paths"]:
+            assert path not in declared
+            declared[path] = item["id"]
+    assert declared == bindings
+
+
+def test_provisional_catalog():
+    """Check both directions, including a new provisional binding without a catalog entry."""
+    coverage = json.loads(MANIFEST.read_bytes())["coverage"]
+    _check_catalog(coverage)
+    coverage["households"][0]["new_variant"] = {
+        "required_amounts": {
+            "se_scope_Supplied": {
+                "field": "provisional_line_13b",
+                "provisional_item": "BusinessDeduction",
+            }
+        }
+    }
+    with pytest.raises(AssertionError):
+        _check_catalog(coverage)
