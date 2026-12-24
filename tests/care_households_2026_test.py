@@ -1,7 +1,9 @@
 """Check the explicit care variant in the development graph."""
 
+import csv
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -122,3 +124,50 @@ def test_care_policy_and_refusals():
             with pytest.raises(DevelopmentRefusalError) as exc:
                 admit_and_prepare(loaded, replace(req, variant_amounts=changed))
             assert exc.value.stage == "admit"
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("file", "count"), [("cases.csv", 102), ("below-floor.csv", 45)]
+)
+def test_care_households(file, count):
+    """Use independent cases, keeping isolated care checks outside the EIC floor."""
+    loaded = load_development_year(2026)
+    statuses = {"single": "Single", "hoh": "Head_of_House", "mfj": "Married/Joint"}
+    path = Path(__file__).parent / "fixtures/care-households-2026" / file
+    with path.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len({r["id"] for r in rows}) == count
+    for row in rows:
+        key = row["id"]
+        wages = {
+            owner: Decimal(row["W2_box1_" + owner])
+            for owner in ("primary", "spouse")
+            if row["W2_box1_" + owner]
+        }
+        assert all(w == Decimal(row["W2_box5_" + owner]) for owner, w in wages.items())
+        req = _request(
+            loaded,
+            statuses[row["status"]],
+            wages,
+            int(row["n_qualifying_children"]),
+            int(row["n_care_persons"]),
+            Decimal(row["total_qualified_expenses"]),
+            Decimal(row.get("S8812_L13", "0")),
+        )
+        if file == "below-floor.csv":
+            del req.variant_amounts["return"]["supplied_limit"]
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                admit_and_prepare(loaded, req)
+            assert (exc.value.stage, exc.value.field) == ("admit", "box1"), key
+            continue
+        result = evaluate_development_return(loaded, req)
+        assert result == pytest.approx(float(row["F1040_L24a"]), abs=1e-8, rel=0), key
+        # The full pre-credit tax omits the care credit offset.
+        req.variant_amounts["return"]["supplied_limit"] = Decimal(row["F1040_L18"])
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            evaluate_development_return(loaded, req)
+        assert (exc.value.stage, exc.value.field) == (
+            "evaluate",
+            "us_form_8812_Mismatch",
+        ), key

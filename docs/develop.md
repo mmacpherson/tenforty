@@ -192,7 +192,7 @@ both qualifying child and other dependent counts, even when one is zero.
 The counts must be disjoint and total one to three. The wage floor rules
 out EIC even with three qualifying children.
 
-Choose `care` to include Form 2441 Part II. This case covers eligible
+Choose [`care`](../tests/fixtures/care-households-2026/evidence.md) to include Form 2441 Part II. This case covers eligible
 children under 13 during care at one eligible unrelated licensed center.
 Confirm the provider details and payment without supplying identifiers.
 Supply each owner's W-2 box 10 as zero, the number of qualifying persons
