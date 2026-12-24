@@ -31,7 +31,7 @@ LINES = {
     "L24a": "us_1040_L24a_total_tax",
     "A2a": "wages_L12e_deduction",
     **{
-        key: f"us_1040_{key}"
+        key: f"us_form_6251_{key}"
         for key in ("A1a", "A1b", "A4", "A5", "A6", "A7", "A9", "A10", "A11")
     },
     "M4": "us_form_8959_L4_total_medicare_wages",

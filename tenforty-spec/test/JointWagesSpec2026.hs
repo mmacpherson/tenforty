@@ -72,7 +72,7 @@ spec = describe "Joint W-2 wages in 2026" $ do
   forM_ [(Single, 90100), (MarriedJoint, 140200), (MarriedSeparate, 70100), (HeadOfHousehold, 90100), (QualifyingWidow, 140200)] $ \(status, exemption) ->
     it ("uses the printed Form 6251 line 5 exemption for " ++ show status) $ do
       (g, values) <- either fail pure (admitJoint a b)
-      evalGraphWithInputs g status values "us_1040_A5" `shouldBe` exemption
+      evalGraphWithInputs g status values "us_form_6251_A5" `shouldBe` exemption
   it "requires both owners and all household facts" $ do
     admitJoint a b `shouldSatisfy` isRight
     forM_ [Nothing, Just Single, Just MarriedSeparate, Just HeadOfHousehold, Just QualifyingWidow] $ \s -> reject a {filingStatus = s} b
@@ -97,6 +97,7 @@ spec = describe "Joint W-2 wages in 2026" $ do
             "L1a" -> "wages_L1a"
             "L12e" -> "wages_L12e"
             "A2a" -> "wages_L12e"
+            'A' : _ -> "us_form_6251_" ++ k
             'M' : xs -> "us_form_8959_L" ++ xs
             _ -> "us_1040_" ++ k
       case runCase r of

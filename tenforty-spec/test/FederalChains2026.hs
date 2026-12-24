@@ -23,8 +23,7 @@ connect frm links = do
         Just src -> ln {lineType = LineComputed (importForm src), lineImportance = Interior}
   pure frm {formLineMap = Map.map redirect (formLineMap frm)}
 
--- Producers precede consumers because the reference evaluator runs in
--- node order. Validate dependencies before resolveForms removes imports.
+-- Validate dependencies before resolveForms removes imports.
 assemble :: [Form] -> Either String Chain
 assemble forms = do
   unless (all ((== 2026) . formYear) forms) (Left "Wrong form year")

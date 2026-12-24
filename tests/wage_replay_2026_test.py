@@ -39,16 +39,16 @@ AMT_LINES = {
     "L15": LINES["L15"],
     "L16": LINES["L16"],
     "L24a": LINES["L24a"],
-    "A1a": "us_1040_A1a",
-    "A1b": "us_1040_A1b",
+    "A1a": "us_form_6251_A1a",
+    "A1b": "us_form_6251_A1b",
     "A2a": LINES["L12e"],
-    "A4": "us_1040_A4",
-    "A5": "us_1040_A5",
-    "A6": "us_1040_A6",
-    "A7": "us_1040_A7",
-    "A9": "us_1040_A9",
-    "A10": "us_1040_A10",
-    "A11": "us_1040_A11",
+    "A4": "us_form_6251_A4",
+    "A5": "us_form_6251_A5",
+    "A6": "us_form_6251_A6",
+    "A7": "us_form_6251_A7",
+    "A9": "us_form_6251_A9",
+    "A10": "us_form_6251_A10",
+    "A11": "us_form_6251_A11",
 }
 
 
@@ -94,6 +94,17 @@ def _accepted():
     return accepted
 
 
+def _set_inputs(runtime, names, inputs):
+    assert len(inputs) == len(names)
+    assigned = set()
+    for label, amount in inputs.items():
+        (name,) = [n for n in names if n.startswith(label + "_")]
+        assert name not in assigned
+        assigned.add(name)
+        runtime.set(name, amount)
+    assert assigned == set(names)
+
+
 @pytest.mark.requires_graph
 def test_wage_replay_2026():
     """Check 22 refusals and the wage and AMT fields on admitted requests."""
@@ -105,17 +116,40 @@ def test_wage_replay_2026():
     assert len(names) == 9
     for key, inputs, case, lines in _accepted():
         runtime = Runtime(graph, FilingStatus.single())
-        assert len(inputs) == len(names)
-        assigned = set()
-        for label, amount in inputs.items():
-            (name,) = [n for n in names if n.startswith(label + "_")]
-            assert name not in assigned
-            assigned.add(name)
-            runtime.set(name, amount)
-        assert assigned == set(names)
+        _set_inputs(runtime, names, inputs)
         assert runtime.eval(AMT_LINES["A11"]) == 0
         assert runtime.eval("us_1040_L17_additional_income_tax") == 0
         for line, node in lines.items():
             assert runtime.eval(node) == pytest.approx(
                 float(case[line]), abs=1e-8, rel=0
             ), (key, line)
+
+
+@pytest.mark.requires_graph
+def test_synthetic_amt_flows_back_to_total_tax():
+    """S01 stipulates line 16 to make a dropped Schedule 2 edge observable."""
+    from tenforty.graphlib import FilingStatus, Graph, Runtime
+
+    with (FIXTURES.parent / "form6251-2026/synthetic.csv").open(
+        encoding="utf-8"
+    ) as stream:
+        (control,) = csv.DictReader(stream)
+    assert control["id"] == "S01"
+    raw = json.loads((FIXTURES / "graph.json").read_bytes())
+    (regular,) = [n for n in raw["nodes"].values() if n.get("name") == LINES["L16"]]
+    regular["op"] = {"type": "literal", "value": {"n": control["L16"], "d": "1"}}
+    graph = Graph.from_json(json.dumps(raw))
+    runtime = Runtime(graph, FilingStatus.single())
+    (inputs,) = [inputs for key, inputs, _, _ in _accepted() if key == "W21"]
+    _set_inputs(runtime, graph.input_names(), inputs)
+    assert runtime.eval(LINES["L1a"]) == float(control["wages"])
+    assert runtime.eval(LINES["L16"]) == float(control["L16"])
+    amt = float(control["A11"])
+    assert amt > 0
+    for name in (
+        AMT_LINES["A11"],
+        "us_schedule_2_L3_additional_tax",
+        "us_1040_L17_additional_income_tax",
+    ):
+        assert runtime.eval(name) == amt
+    assert runtime.eval(LINES["L24a"]) == float(control["A9"])
