@@ -30,9 +30,16 @@ import Data.Text qualified as T
 import Data.Vector qualified as V
 import EicTableSpec qualified
 import ExprProperties qualified
+import FederalChainsSpec2026 qualified
 import FederalTaxTable2026Spec qualified
+import Form2441Spec2026 qualified
+import Form6251Spec2026 qualified
+import Form8880Spec2026 qualified
 import Form8959Spec2026 qualified
+import HsaSpec2026 qualified
+import JointWagesSpec2026 qualified
 import OperationCorpusSpec qualified
+import Ordinary1040Spec2026 qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
 import ScheduleSE2026Spec qualified
 import System.Environment (lookupEnv)
@@ -81,6 +88,9 @@ import USScheduleEIC_2024
 import USScheduleEIC_2025
 import USScheduleSE_2024
 import USScheduleSE_2025
+import WageAdmissionSpec2026 qualified
+import WageReplay2026 qualified
+import WageReturnSpec2026 qualified
 
 data TaxYear = TaxYear
   { tyYear :: Int,
@@ -128,9 +138,19 @@ spec :: Int -> Spec
 spec n = do
   EicTableSpec.spec
   ExprProperties.spec
+  FederalChainsSpec2026.spec
   FederalTaxTable2026Spec.spec
+  Form2441Spec2026.spec
+  Form6251Spec2026.spec
+  Form8880Spec2026.spec
   Form8959Spec2026.spec
+  HsaSpec2026.spec
+  JointWagesSpec2026.spec
   OperationCorpusSpec.spec
+  Ordinary1040Spec2026.spec
+  WageReplay2026.spec
+  WageReturnSpec2026.spec
+  WageAdmissionSpec2026.spec
 
   describe "Form obligations" $ do
     it "emits each declaration and reports only outputs reached by a stub" $ do

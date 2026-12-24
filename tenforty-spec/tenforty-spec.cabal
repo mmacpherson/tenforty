@@ -289,12 +289,15 @@ executable tenforty-compile
     US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
+    USForm2441_2026
     USForm6251_2024
     USForm6251_2025
     USForm8812_2024
     USForm8812_2025
     USForm8863_2024
     USForm8863_2025
+    USForm8880_2026
+    USForm8889_2026
     USForm8959_2024
     USForm8959_2025
     USForm8959_2026
@@ -410,16 +413,22 @@ test-suite tenforty-spec-test
     DEFormPITRES_2025
     EicTableSpec
     ExprProperties
+    FederalChains2026
+    FederalChainsSpec2026
     FederalTaxTable
     FederalTaxTable2026Spec
     FLNoTax_2024
     FLNoTax_2025
+    Form2441Spec2026
+    Form6251Spec2026
+    Form8880Spec2026
     Form8959Spec2026
     FormRefs
     GAForm500_2024
     GAForm500_2025
     HIHIN11_2024
     HIHIN11_2025
+    HsaSpec2026
     IAIA1040_2024
     IAIA1040_2025
     IDFORM40_2024
@@ -430,6 +439,8 @@ test-suite tenforty-spec-test
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
+    JointWages2026
+    JointWagesSpec2026
     KSFormK40_2024
     KSFormK40_2025
     KYForm740_2024
@@ -485,6 +496,7 @@ test-suite tenforty-spec-test
     OK511_2025
     OperationCorpusReference
     OperationCorpusSpec
+    Ordinary1040Spec2026
     ORForm40_2024
     ORForm40_2025
     ORForm40Facts
@@ -611,15 +623,20 @@ test-suite tenforty-spec-test
     TXNoTax_2025
     US1040_2024
     US1040_2025
+    US1040Core_2026
     US1040TaxTable_2026
     USForm2441_2024
     USForm2441_2025
+    USForm2441_2026
     USForm6251_2024
     USForm6251_2025
+    USForm6251_2026
     USForm8812_2024
     USForm8812_2025
     USForm8863_2024
     USForm8863_2025
+    USForm8880_2026
+    USForm8889_2026
     USForm8959_2024
     USForm8959_2025
     USForm8959_2026
@@ -653,6 +670,11 @@ test-suite tenforty-spec-test
     VirginiaForm760
     VTIN111_2024
     VTIN111_2025
+    WageAdmission2026
+    WageAdmissionSpec2026
+    WageReplay2026
+    WageReturn2026
+    WageReturnSpec2026
     WANoTax_2024
     WANoTax_2025
     WIForm1_2024
