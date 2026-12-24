@@ -857,6 +857,11 @@ fn _qa_ms_prepared(py: Python<'_>, graph: &str, request: &str) -> PyResult<Strin
     }
 }
 
+#[pyfunction]
+fn _qa_shadow_prepare(request: &str) -> PyResult<String> {
+    crate::shadow_prep::shadow_prepare_json(request).map_err(PyValueError::new_err)
+}
+
 #[pymodule]
 fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<FilingStatus>()?;
@@ -871,6 +876,7 @@ fn graphlib(m: &Bound<'_, PyModule>) -> PyResult<()> {
     structured_error_py::register(m)?;
     m.add_function(wrap_pyfunction!(_qa_natural_federal, m)?)?;
     m.add_function(wrap_pyfunction!(_qa_ms_prepared, m)?)?;
+    m.add_function(wrap_pyfunction!(_qa_shadow_prepare, m)?)?;
     Ok(())
 }
 

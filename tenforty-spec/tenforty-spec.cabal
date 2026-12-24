@@ -512,6 +512,7 @@ test-suite tenforty-spec-test
     ReferenceEvaluator
     RIForm1040_2024
     RIForm1040_2025
+    SaverHouseholds2026
     SCForm1040_2024
     SCForm1040_2025
     ScheduleEICCommon
