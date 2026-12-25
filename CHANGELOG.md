@@ -36,6 +36,8 @@
   5), reported as `ma.form_1.line_11.covered_wages_as_medicare_wages` where
   it could matter. Without the split, the `one_earner` text no longer claims
   a maximum error or that the tax is never low.
+  Both states are checked against an independent derivation of 54 rows
+  (`tests/fixtures/joint-per-spouse-se-states/`).
 - The household sum of the pair, and the whole-dollar rounding of the OTS MA
   line 11 estimate and the OTS CA line 62 tax, no longer depend on the
   caller's ambient `decimal` context.

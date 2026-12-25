@@ -649,7 +649,7 @@ PA_LINE_4 = "pa_40_L4Net_business_income_line"
 def test_pa_line_4_adds_each_spouses_rounded_income(year, filer, spouse, line_4):
     """Structural: each owner is rounded, and only income is added.
 
-    The values are checked against the independent fixture once it lands.
+    Values: tests/joint_per_spouse_se_states_test.py (independent fixture).
     """
     assert _state_line("PA", PA_LINE_4, filer, spouse, year=year) == line_4
 
