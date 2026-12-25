@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28 and 29 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1404,6 +1404,61 @@ patched locally: it changes a computed figure. Recorded as strict xfails in
 `tests/parity/backend_parity_test.py` and as parity signature
 NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY.
 
+## 29. Schedule D Tax Worksheet and Form 6251 Part III with 28% rate gain or unrecaptured section 1250 gain
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (US_1040)
+**Files:** `sched_D_tax_worksheet()` in `src/taxsolve_US_1040_YYYY.c`
+(2018 :1017, 2019 :1056, 2020 :1075, 2022 :1390, 2025 :1436) and the Form 6251
+Part III block (2020 :375-388; the same `amtws[35]` test at :383 in 2018 and
+:391 in 2025).
+
+Found while adding 28% rate gain (Schedule D line 18) and unrecaptured section
+1250 gain (line 19) to tenforty. The expected figures are an independent
+hand derivation from the IRS Schedule D instructions (Schedule D Tax
+Worksheet) and the Form 6251 instructions (Part III), 496 returns over
+2018-2025, kept as `tests/fixtures/special-rate-gains/cases.csv`. As we read
+the source and the forms:
+
+1. **Form 6251 lines 35-37 are never computed (every release with line 19).**
+   The block is guarded by `if (amtws[35] != 0.0)`, and `amtws[35]` is still
+   zero there, so the 25% tax on unrecaptured section 1250 gain is dropped from
+   line 38. The form's condition is "If line 14 is zero or blank, skip lines
+   35 through 37"; we think the test was meant to be `amtws[14] != 0.0`.
+   Reproducer: 2020 Single, wages $150,000, long-term gain $50,000, all of
+   it unrecaptured section 1250 gain, ISO spread $250,000 (Form 6251 line 2i).
+   OTS line 11 (AMT) is $12,500 below the form's figure: 25% of the $50,000
+   that line 36 should hold. 2021, 2024 and 2025 give the same $12,500.
+2. **2022-2025: lines 33-43 of the worksheet run only when line 1 equals line
+   32** (`if (absolutev( ws[1] - ws[32] ) < 0.01)`, 2022 :1445). The worksheet
+   says "If lines 1 and 32 are the same, skip lines 33 through 43". With the
+   test reversed, the 20%, 25% and 28% taxes are left out of line 45. Reproducer:
+   2022 Single, wages $700,000, long-term gain $100,000, all 28% rate gain:
+   OTS regular tax is $28,000 below the worksheet's (the 28% tax on line 42).
+   2023, 2024 and 2025 give the same $28,000.
+3. **2019: line 1 reads wages** (`ws[1] = L[1];`, :1062) where the worksheet
+   says Form 1040 line 11b, and line 45 (`ws[45] = ws[31] + ws[34] + ws[40] +
+   ws[43] + ws[44];`, :1135) adds lines 31, 34, 40 and 43, which are gain
+   amounts, instead of the taxes on lines 29, 32, 38 and 41. 2019 Single,
+   wages $700,000, long-term gain $100,000, all 28% rate gain: OTS regular tax
+   is $23,486 below the worksheet's.
+4. **2018: the worksheet follows the 2017 layout** (for example line 19 is
+   `largerof( ws[17], ws[18] )`, :1048), without the 2018 lines that tax 28% rate
+   gain at ordinary rates up to the top of the 24% bracket. 2018 Single, wages
+   $162,000, long-term gain $100,000, all 28% rate gain: OTS regular tax is
+   $300 above the worksheet's.
+
+Not reported, because it is not a defect in a program that files one return
+per run: `Do_SDTW` is set once a worksheet runs and never cleared, which
+matters only when, as in tenforty, one process computes many returns. (2020
+and 2021 compute the worksheet itself correctly.)
+
+Offered tentatively: we may be misreading the source. Not patched locally: it
+changes computed figures. tenforty refuses both inputs on OTS in every year,
+and records each defect as a strict xfail in
+`tests/special_rate_gains_fixture_test.py` (`test_ots_special_rate_gain_defect`).
+
 ---
 
 ## Pending adjudication — do not send
@@ -1419,6 +1474,7 @@ claim about OTS yet.
 | `tenforty-ifa0` (OTS half) | 2025 Single; SE $212, short-term capital loss −$231,428, ISO $200,000, itemized $1,039 | OTS total tax $28,967.15 vs $28,098.98 from both Tax-Calculator and the graph backend: $868.17 higher, $489.52 beyond the known-defect signature allowances. |
 | `tenforty-w4m7` | 2024 HoH; ISO $200,000, itemized, SSTB QBI | OTS AMT $31 beyond tolerance. Form 6251 / 8995-A to check. Possibly the medical half of report 19 (OTS lower by 26% of 7.5% of a negative AGI); not yet checked. |
 | `tenforty-kji5` | 2025 MFS; wages $111,988, ordinary dividends $4,943 (qualified $2,471.50), SE $1,119 | OTS income tax $17,180.72 vs Tax-Calculator $17,183.85: $3.13 lower, past the $2 tolerance; the graph backend passes. QDCG worksheet / Tax Table rounding to check. |
+| (special-rate-gains fixture) | 2024 MFJ; wages $1,000,000, long-term gain $100,000, no special-rate gain (control row `2024-mfj-f_control-high`) | OTS regular tax $305,321.48 vs $305,321.50 in the hand derivation: $0.02 lower. Cause not established; recorded as a strict xfail. |
 | `tenforty-04c` | 2024 HoH; wages $98,094, ordinary = qualified dividends $29,711 | OTS income tax $14,574.65 vs Tax-Calculator $14,578.33: $3.68 lower, $1.68 past the $2 tolerance. Same family as kji5. |
 
 Not upstream, and so not listed: mapping-layer findings in our own OTS input

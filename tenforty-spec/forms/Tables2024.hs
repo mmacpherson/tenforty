@@ -11,6 +11,7 @@ module Tables2024
     -- * Qualified Dividends / Long-Term Capital Gains
     qualifiedDividend0PctMax2024,
     qualifiedDividend15PctMax2024,
+    scheduleDTaxWorksheetOrdinaryCap2024,
 
     -- * AMT Exemptions and Thresholds
     amtExemption2024,
@@ -139,6 +140,13 @@ qualifiedDividend0PctMax2024 = byStatus 47025 94050 47025 63000 94050
 
 qualifiedDividend15PctMax2024 :: ByStatus (Amount Dollars)
 qualifiedDividend15PctMax2024 = byStatus 518900 583750 291850 551350 583750
+
+-- | Schedule D Tax Worksheet line 19: "Enter the smaller of line 1 or" this
+-- amount (2024 Instructions for Schedule D, p.16), the top of the 24% bracket.
+-- It caps the part of 28% rate and unrecaptured section 1250 gain taxed at
+-- ordinary rates. Order: Single, MFJ, MFS, HoH, QW
+scheduleDTaxWorksheetOrdinaryCap2024 :: ByStatus (Amount Dollars)
+scheduleDTaxWorksheetOrdinaryCap2024 = byStatus 191950 383900 191950 191950 383900
 
 -- | 2024 AMT exemption amounts
 -- Order: Single, MFJ, MFS, HoH, QW

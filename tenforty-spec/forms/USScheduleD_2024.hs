@@ -60,6 +60,22 @@ usScheduleD_2024 = form "us_schedule_d" 2024 $ do
               bsQualifyingWidow = dollars (-3000)
             }
 
+  -- Lines 18 and 19: the 28% Rate Gain Worksheet line 7 and the
+  -- Unrecaptured Section 1250 Gain Worksheet line 18 (Instructions for
+  -- Schedule D). Each is a part of the long-term gain already on line 8a, not
+  -- an addition to it. Only the simplest entry is modeled: collectibles gain
+  -- on Form 8949 Part II (28% worksheet line 1) and unrecaptured section 1250
+  -- gain from a sale with no Form 4797 Part I entry (1250 worksheet line 12).
+  -- The netting lines are zero: the worksheets' section 1202, Form 4684 /
+  -- 6252 / 6781 / 8824, 1099-DIV box 2b/2d, K-1 and Form 2439 entries have no
+  -- input, and tenforty refuses a special amount alongside a short-term loss
+  -- (28% worksheet line 6, 1250 worksheet line 15) or a long-term gain smaller
+  -- than the special amounts. Both lines are zero unless supplied.
+  _l18 <- keyInput "L18" "collectibles_28_rate_gain" "28% rate gain (collectibles) included in long-term gain"
+  bindsConcept pythonInput "L18" "collectibles-gain"
+  _l19 <- keyInput "L19" "unrecaptured_section_1250_gain" "Unrecaptured section 1250 gain included in long-term gain"
+  bindsConcept pythonInput "L19" "unrecaptured-section-1250-gain"
+
   -- Schedule D lines 1a-6 and 8a-14: check each signed fact before netting.
   _capitalFactsMagnitude <-
     keyOutput "CapitalFactsMagnitude" "capital_facts_magnitude" "Magnitude of individual capital facts before netting" $
@@ -68,4 +84,4 @@ usScheduleD_2024 = form "us_schedule_d" 2024 $ do
           (\amount -> greaterOf amount (dollars 0 .-. amount))
           [l1a, l1b, l2, l3, l4, l5, l6, l8a, l8b, l9, l10, l11, l12, l13, l14]
 
-  outputs ["L1a", "L7", "L8a", "L15", "L16", "L21", "CapitalFactsMagnitude"]
+  outputs ["L1a", "L7", "L8a", "L15", "L16", "L18", "L19", "L21", "CapitalFactsMagnitude"]

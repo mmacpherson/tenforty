@@ -28,6 +28,7 @@ module Tables2025
     -- * Qualified Dividends / Long-Term Capital Gains
     qualifiedDividend0PctMax2025,
     qualifiedDividend15PctMax2025,
+    scheduleDTaxWorksheetOrdinaryCap2025,
 
     -- * AMT Exemptions and Thresholds
     amtExemption2025,
@@ -205,6 +206,13 @@ qualifiedDividend0PctMax2025 = byStatus 48350 96700 48350 64750 96700
 
 qualifiedDividend15PctMax2025 :: ByStatus (Amount Dollars)
 qualifiedDividend15PctMax2025 = byStatus 533400 600050 300000 566700 600050
+
+-- | Schedule D Tax Worksheet line 19: "Enter the smaller of line 1 or" this
+-- amount (2025 Instructions for Schedule D, p.15), the top of the 24% bracket.
+-- It caps the part of 28% rate and unrecaptured section 1250 gain taxed at
+-- ordinary rates. Order: Single, MFJ, MFS, HoH, QW
+scheduleDTaxWorksheetOrdinaryCap2025 :: ByStatus (Amount Dollars)
+scheduleDTaxWorksheetOrdinaryCap2025 = byStatus 197300 394600 197300 197300 394600
 
 amtExemption2025 :: ByStatus (Amount Dollars)
 amtExemption2025 = byStatus 88100 137000 68500 88100 137000

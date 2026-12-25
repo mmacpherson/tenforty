@@ -61,6 +61,8 @@ concepts =
     money "ordinary-dividends" "ordinary_dividends" Gross,
     money "short-term-gain" "short_term_capital_gains" Net,
     money "long-term-gain" "long_term_capital_gains" Net,
+    money "collectibles-gain" "collectibles_gain" Gross,
+    money "unrecaptured-section-1250-gain" "unrecaptured_section_1250_gain" Gross,
     money "business-income" "self_employment_income" Net,
     money "qbi-wages" "qbi_w2_wages" Gross,
     money "qbi-ubia" "qbi_ubia" Amount,
