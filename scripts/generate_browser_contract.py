@@ -113,7 +113,12 @@ INPUTS = {
     },
     "self_employment_income": {
         "label": "Self-employment income",
-        "description": "Net business profit subject to self-employment tax and QBI.",
+        "description": (
+            "Net business profit subject to self-employment tax and QBI. "
+            "On a joint return, we treat all business income as one spouse's "
+            "and all wages as the other's. Tax can be off if both run "
+            "businesses or the same spouse also earns wages."
+        ),
         "type": "money",
         "allows_negative": True,
     },

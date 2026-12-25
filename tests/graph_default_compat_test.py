@@ -38,6 +38,7 @@ from tenforty.state_facts import CTC_QUALIFYING_CHILDREN_ID as CTC_ID
 from tenforty.state_facts import (
     FEDERAL_MEDICARE_WAGES_ASSUMPTION,
     FEDERAL_MEDICARE_WAGES_YEARS,
+    JOINT_SCHEDULE_SE_ID,
     OR,
     WA_CAPITAL_GAINS_EXCISE_ASSUMPTION,
     WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR,
@@ -611,6 +612,8 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     shipped AMT treatment. It is reported exactly when the 1040 itemized, which
     a forced Itemized election guarantees and a forced Standard election rules
     out. Oregon returns also carry the records _oregon_records names, exactly.
+    A Married/Joint return with net earnings from self-employment of at least
+    $400 (Schedule SE lines 4a and 4c) carries the one-Schedule-SE record.
     """
     oregon = {record["id"] for record in assumptions if record["id"].startswith("or.")}
     assert oregon == _oregon_records(args, engine, result), assumptions
@@ -638,6 +641,17 @@ def _assert_metadata(args: dict, assumptions: tuple, engine: str, result: dict) 
     ] == ([medicare_notice] if expected_medicare else [])
     assumptions = tuple(
         record for record in assumptions if record["id"] != medicare_notice["id"]
+    )
+    joint_schedule_se = [
+        record for record in assumptions if record["id"] == JOINT_SCHEDULE_SE_ID
+    ]
+    expect_joint_schedule_se = (
+        args["filing_status"] == "Married/Joint"
+        and args.get("self_employment_income", 0) * 0.9235 >= 400
+    )
+    assert len(joint_schedule_se) == (1 if expect_joint_schedule_se else 0), assumptions
+    assumptions = tuple(
+        record for record in assumptions if record["id"] != JOINT_SCHEDULE_SE_ID
     )
     ctc = [record for record in assumptions if record["id"] == CTC_ID]
     expect_ctc = (
