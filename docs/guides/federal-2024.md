@@ -8,6 +8,7 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 
 - How are you filing? Choose from `Single`, `Married/Joint`, `Head_of_House`, `Married/Sep`, `Widow(er)`. (`filing_status`)
 - Who qualifies as 65 or older? (`filer_65_or_older`, `spouse_65_or_older`)
+- Was the filer or spouse blind at the end of the year (no better than 20/200 in the better eye with correction, or a field of vision of 20 degrees or less)? (`filer_blind`, `spouse_blind`)
 - How many dependents? How many qualify for the child tax credit? Give both counts, even if zero. (`num_dependents`, `num_ctc_dependents`)
 - Have you checked earned income credit eligibility and the separate qualifying child count? (`eitc_eligible`, `num_eitc_children`)
 - What wages appear in W-2 box 1? (`w2_income`)
@@ -30,8 +31,9 @@ Ask a few relevant questions at a time. Leave out names and identifying numbers.
 - `federal_total_tax` estimates Form 1040 line 24, including modeled self-employment, net investment income and Additional Medicare taxes. Ordinary employee payroll taxes are excluded.
 - Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.
 - Items with no input are left out of the result, without a warning or a record in `result.assumptions`. They include Social Security, pensions, IRA distributions and unemployment compensation; adjustments to income other than the deductible half of self-employment tax; and Schedule 3 credits such as the education, child and dependent care and saver's credits.
-- Some situations are computed without their special treatment, also without a warning: a blind filer or spouse gets no additional standard deduction; someone who can be claimed as a dependent gets the full standard deduction; a nonresident or dual-status alien is computed as a full-year resident, which is outside scope.
+- Some situations are computed without their special treatment, also without a warning: someone who can be claimed as a dependent gets the full standard deduction; a nonresident or dual-status alien is computed as a full-year resident, which is outside scope.
 - On a joint return, wages and self-employment income are household totals, so self-employment tax is not worked out per spouse and can be too high or too low. A joint return with at least $433.14 of self-employment income ($400 of net earnings) records federal.schedule_se.joint_one_schedule_se in result.assumptions. Below that, including a zero or negative total, no record appears, yet if one spouse's business loss offsets the other spouse's profit, self-employment tax on that profit is left out and tax can be understated. 28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains are taxed at the 0%, 15% and 20% rates.
+- A blind filer or spouse gets the federal additional standard deduction. State returns do not apply a state's own blindness exemption, deduction or credit; result.assumptions records each one the return's state has.
 - See docs/coverage.md (https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md) for each item's effect on the estimate, and for the federal-only workaround for some retirement income and unemployment, with its state caveat.
 
 ## Try a sample return

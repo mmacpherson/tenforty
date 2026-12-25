@@ -24,7 +24,8 @@ For 2024 and 2025, tenforty's own engine computes these federal forms from
 the [inputs](api-reference.md#arguments):
 
 - **Form 1040** through line 24 (total tax), with the standard deduction for
-  your filing status and the additional amount for age 65 or older.
+  your filing status and the additional amounts for age 65 or older and for
+  blindness (`filer_blind`, `spouse_blind`).
 - **Schedule 1**: the business, rental and other income you supply, and the
   deductible half of self-employment tax.
 - **Schedule 1-A** (2025): tips, overtime, car loan interest and the senior
@@ -155,9 +156,12 @@ taxes on Schedule 2.
 
 ### Situations
 
-- **Blind filer or spouse.** There is no input for the blind boxes, so the
-  additional standard deduction for blindness is missing. Tax can be
-  overstated.
+- **Blind filer or spouse: state provisions.** `filer_blind` and
+  `spouse_blind` give the federal additional standard deduction for
+  blindness, in every year 2018-2025. A state's own blindness exemption,
+  deduction or credit is not applied, so state tax can be overstated; the
+  return records each such provision of its state in `result.assumptions`
+  (see [State facts](state-facts.md#blindness)).
 - **Someone can claim you as a dependent.** There is no input for it. The
   full standard deduction is given instead of the limited one, and the tax on
   a child's unearned income (Form 8615) is not computed. Tax can be
