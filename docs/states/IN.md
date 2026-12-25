@@ -127,10 +127,12 @@ scalar and batch evaluations alike.
   two rates, up to 2.5% of that share (tenforty-s48h.100).
 - Perry County residents taxed by three Kentucky localities (CT-40 lines 5-6):
   the 1.4% offset is not taken (tenforty-s48h.101).
-- Blind (Schedule 3 line 4) and adopted-child (line 6) exemptions: no input;
-  $1,000 or $1,500 to $3,000 of exemption, about $30 to $90 of state tax plus
-  county tax. Pass the whole Schedule 3 total as `dependent_exemptions` to
-  include them (tenforty-s48h.101).
+- Blind (Schedule 3 line 4) and adopted-child (line 6) exemptions: not
+  applied; $1,000 or $1,500 to $3,000 of exemption, about $30 to $90 of state
+  tax plus county tax. Pass the whole Schedule 3 total as
+  `dependent_exemptions` to include them (tenforty-s48h.101). `filer_blind`,
+  or `spouse_blind` on a joint return, records
+  `in.it40.schedule_3_line_4.blind_exemption_not_applied`.
 - Military pay (Schedule 2 line 7, the full active-duty pay in federal AGI),
   military retirement, civil service annuities and other Schedule 2 line 11
   deductions: no input; each overstates tax by the state plus county rate on

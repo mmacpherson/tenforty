@@ -55,7 +55,7 @@ def test_federal_facts_reach_the_nodes_python_maps(year):
     manifest = manifest_for(year)
     facts = manifest["federal"]["facts"]
     nodes = [fact["node"] for fact in facts]
-    assert len(nodes) == len(set(nodes)) == (34 if year == 2025 else 31)
+    assert len(nodes) == len(set(nodes)) == (36 if year == 2025 else 33)
     assert nodes == sorted(nodes)
     assert manifest["federal"]["write"] == "nonzero"
 
@@ -191,6 +191,10 @@ def federal_returns(draw):
         naturals["filer_65_or_older"] = draw(st.booleans())
     if status in ("Married/Joint", "Married/Sep") and draw(st.booleans()):
         naturals["spouse_65_or_older"] = draw(st.booleans())
+    if draw(st.booleans()):
+        naturals["filer_blind"] = draw(st.booleans())
+    if status in ("Married/Joint", "Married/Sep") and draw(st.booleans()):
+        naturals["spouse_blind"] = draw(st.booleans())
     itemized = draw(st.sampled_from(["none", "legacy", "object"]))
     if itemized == "legacy":
         naturals["itemized_deductions"] = draw(_cents)

@@ -517,6 +517,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=st.booleans(),
     filer_65_or_older=st.booleans(),
     spouse_65_or_older=st.booleans(),
+    filer_blind=st.booleans(),
+    spouse_blind=st.booleans(),
     qualified_tips=st.integers(0, 30_000),
     qualified_overtime=st.integers(0, 30_000),
     vehicle_loan_interest=st.integers(0, 15_000),
@@ -531,6 +533,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=True,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=0,
@@ -543,6 +547,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=True,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=0,
@@ -555,6 +561,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=False,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=4_500,
@@ -567,6 +575,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=False,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=5_000,
@@ -581,6 +591,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=False,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=1,
@@ -593,6 +605,8 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     itemize=True,
     filer_65_or_older=False,
     spouse_65_or_older=False,
+    filer_blind=False,
+    spouse_blind=False,
     qualified_tips=0,
     qualified_overtime=0,
     vehicle_loan_interest=1,
@@ -608,11 +622,13 @@ def test_obbba_inputs_parity(
     itemize,
     filer_65_or_older,
     spouse_65_or_older,
+    filer_blind,
+    spouse_blind,
     qualified_tips,
     qualified_overtime,
     vehicle_loan_interest,
 ):
-    """SALT, the age-65 boxes and 2025 Schedule 1-A agree across backends.
+    """SALT, the age-65 and blind boxes and 2025 Schedule 1-A agree across backends.
 
     Where an OTS 2025 defect changes the deduction OTS takes (MFS SALT between
     $250,000 and $500,000; car loan line 28/29; MFS car loan), the return is still
@@ -625,6 +641,7 @@ def test_obbba_inputs_parity(
     """
     married = filing_status in ("Married/Joint", "Married/Sep")
     spouse = spouse_65_or_older and married
+    spouse_is_blind = spouse_blind and married
     tips = min(qualified_tips, w2_income) if year == 2025 else 0
     overtime = min(qualified_overtime, w2_income - tips) if year == 2025 else 0
     common = dict(
@@ -635,6 +652,8 @@ def test_obbba_inputs_parity(
         standard_or_itemized="Itemized" if itemize else "Auto",
         filer_65_or_older=filer_65_or_older,
         spouse_65_or_older=spouse,
+        filer_blind=filer_blind,
+        spouse_blind=spouse_is_blind,
         qualified_tips=tips,
         qualified_overtime=overtime,
         vehicle_loan_interest=vehicle_loan_interest if year == 2025 else 0,
@@ -645,7 +664,7 @@ def test_obbba_inputs_parity(
     shortfall = 0.0
     if year == 2025:
         std = _STD_2025[filing_status] + _AGE_BOX_2025[filing_status] * (
-            filer_65_or_older + spouse
+            filer_65_or_older + spouse + filer_blind + spouse_is_blind
         )
         shortfall = _ots_deduction_shortfall_2025(common, std)
 

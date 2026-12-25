@@ -229,6 +229,16 @@ def _federal(year: int) -> TaxGuide:
             ("filer_65_or_older", "spouse_65_or_older"), "Who qualifies as 65 or older?"
         ),
         Question(
+            ("filer_blind", "spouse_blind"),
+            (
+                "Was the filer or spouse blind at the end of the year (no better than 20/200 in the better eye "
+                "with correction, or a field of vision of 20 degrees or less)? Each yes is a box that increases "
+                "the standard deduction when it is taken. On a married-filing-separately return, count the "
+                "spouse's box only if the spouse had no gross income, is not filing a return, and cannot be "
+                "claimed as a dependent on another person's return."
+            ),
+        ),
+        Question(
             ("num_dependents", "num_ctc_dependents"),
             "How many dependents? How many qualify for the child tax credit? Give both counts, even if zero.",
         ),
@@ -294,7 +304,6 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "Some situations are computed without their special treatment, also without a warning: "
-                "a blind filer or spouse gets no additional standard deduction; "
                 "someone who can be claimed as a dependent gets the full standard deduction; "
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
             ),
@@ -308,6 +317,13 @@ def _federal(year: int) -> TaxGuide:
                 "self-employment tax on that profit is left out and tax can be understated. "
                 "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
                 "are taxed at the 0%, 15% and 20% rates."
+            ),
+            (
+                "A blind filer or spouse gets the federal additional standard deduction when the standard deduction is taken. "
+                "State returns do not apply a state's own blindness exemption, deduction or credit. "
+                "Where tenforty knows the return's state has one, result.assumptions records each such provision as not applied; "
+                "where the state's provisions for that year were not researched, it records state.blindness.provision_not_researched instead. "
+                "In Indiana, Maryland and New Jersey a dependent_exemptions total that includes the blind exemption applies it."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "

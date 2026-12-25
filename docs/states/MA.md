@@ -127,8 +127,10 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 
 Each is silent unless listed under assumptions above; sizes are rough.
 
-- **Blindness exemption** (line 2d, $2,200 per blind filer or spouse): no
-  input. A blind filer's tax is overstated by $110 per person.
+- **Blindness exemption** (line 2d, $2,200 per blind filer or spouse): not
+  applied. `filer_blind`, or `spouse_blind` on a joint return, records
+  `ma.form_1.line_2d.blindness_exemption_not_applied` (OTS years too). A
+  blind filer's tax is overstated by $110 per person.
 - **Massachusetts capital loss carryovers** (Schedule B and D): no input; the
   federal net gain is used as given. A carryover would lower tax by 5% to
   8.5% of the loss it absorbs.

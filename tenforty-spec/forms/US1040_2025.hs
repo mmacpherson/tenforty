@@ -71,15 +71,19 @@ us1040_2025 = form "us_1040" 2025 $ do
   -- Lines 12-14: Deductions
   l12 <- interior "L12" "itemized_deductions" $ importForm usScheduleAL17
 
-  -- Age-65 checkboxes (line 12a): born before January 2, 1961. One when
-  -- checked. The spouse box counts toward the standard deduction only for
-  -- married filing jointly or separately (the chart's MFS footnote: a spouse
-  -- with no income who is not filing and cannot be claimed as a dependent).
-  -- The blind boxes and the dependent-filer limit are not modeled.
+  -- Age/Blindness checkboxes: born before January 2, 1961, and
+  -- blind at the end of 2025. One when checked. The spouse boxes count toward
+  -- the standard deduction only for married filing jointly or separately (the
+  -- chart's MFS footnote: a spouse with no income who is not filing and cannot
+  -- be claimed as a dependent). The dependent-filer limit is not modeled.
   filer65 <- keyInput "Filer65" "filer_65_or_older" "Filer was born before January 2, 1961"
   bindsConcept pythonInput "Filer65" "filer-age-65"
   spouse65 <- keyInput "Spouse65" "spouse_65_or_older" "Spouse was born before January 2, 1961"
   bindsConcept pythonInput "Spouse65" "spouse-age-65"
+  filerBlind <- keyInput "FilerBlind" "filer_blind" "Filer was blind at the end of 2025"
+  bindsConcept pythonInput "FilerBlind" "filer-blind"
+  spouseBlind <- keyInput "SpouseBlind" "spouse_blind" "Spouse was blind at the end of 2025"
+  bindsConcept pythonInput "SpouseBlind" "spouse-blind"
 
   -- Additional standard deduction: the age-65/blind chart less the basic
   -- amount, a fixed amount per box checked.
@@ -89,10 +93,17 @@ us1040_2025 = form "us_1040" 2025 $ do
   spouseBox <-
     interior "SpouseBox65" "spouse_age_box_counts" $
       byStatusE (byStatus (dollars 0) spouse65 spouse65 (dollars 0) (dollars 0))
+  spouseBlindBox <-
+    interior "SpouseBoxBlind" "spouse_blind_box_counts" $
+      byStatusE (byStatus (dollars 0) spouseBlind spouseBlind (dollars 0) (dollars 0))
   additionalStdDed <-
     interior "AddStdDed" "additional_std_ded" $
-      ifPos filer65 additionalStdDedPerBox (dollars 0)
-        .+. ifPos spouseBox additionalStdDedPerBox (dollars 0)
+      sumOf
+        [ ifPos filer65 additionalStdDedPerBox (dollars 0),
+          ifPos spouseBox additionalStdDedPerBox (dollars 0),
+          ifPos filerBlind additionalStdDedPerBox (dollars 0),
+          ifPos spouseBlindBox additionalStdDedPerBox (dollars 0)
+        ]
 
   baseStdDed <-
     interior "BaseStdDed" "base_standard_deduction" $

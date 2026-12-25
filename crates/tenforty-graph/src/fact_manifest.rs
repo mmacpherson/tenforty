@@ -1776,11 +1776,11 @@ mod tests {
             assert_eq!(validated.year, year);
             assert_eq!(validated.schema_version, 3);
             assert_eq!(validated.graph_sha256, sha256_hex(graph_str.as_bytes()));
-            assert_eq!(validated.concepts.len(), 33);
+            assert_eq!(validated.concepts.len(), 35);
             assert_eq!(validated.derivations.ordered.len(), 9);
             assert_eq!(
                 validated.federal_facts.len(),
-                if year == 2025 { 34 } else { 31 }
+                if year == 2025 { 36 } else { 33 }
             );
             assert!(validated.federal_facts.iter().all(|f| {
                 f.form.starts_with("us_")

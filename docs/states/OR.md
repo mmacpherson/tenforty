@@ -269,8 +269,11 @@ Sizes are rough; the marginal rate is 4.75% to 9.9%.
 - **Blindness and disability** (tenforty-s48h.120): the line 17b and 17d
   blind boxes ($1,200 or $1,000 each, about $105 of tax) and the severe
   disability and qualifying-disabled-child exemptions (lines 6a, 6b and 6d,
-  $249 or $256 each when federal AGI is $100,000 or less) have no input; tax
-  is overstated by those amounts when they apply.
+  $249 or $256 each when federal AGI is $100,000 or less) are not applied;
+  tax is overstated by those amounts when they apply. `filer_blind` or
+  `spouse_blind` records
+  `or.or_40.line_17.blind_standard_deduction_not_applied` and
+  `or.or_40.line_6.severe_disability_exemption_not_applied`.
 - **Credit for tax paid to other states** (tenforty-s48h.93), a Schedule OR-ASC
   standard credit: not computed; up to the Oregon tax on the income taxed
   elsewhere.
