@@ -1326,9 +1326,9 @@ def require_modeled_special_rate_gains(tax_input: TaxReturnInput) -> None:
         f"tenforty cannot compute {given} with short_term_capital_gains="
         f"{tax_input.short_term_capital_gains!r}: the 28% Rate Gain Worksheet "
         "and the Unrecaptured Section 1250 Gain Worksheet reduce these gains by a "
-        "short-term loss, and that netting is not modeled. Pass the gains as "
-        "ordinary long_term_capital_gains only if the special-rate amounts are "
-        "zero after the worksheets.",
+        "short-term loss, and that netting is not modeled. Pass "
+        "collectibles_gain=0 and unrecaptured_section_1250_gain=0 only if those "
+        "worksheets reduce both to zero.",
         code="special_rate_gain_with_loss",
         identifier="short_term_capital_gains",
     )

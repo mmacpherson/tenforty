@@ -166,26 +166,27 @@ def _add_qbi_business_inputs(case, business_inputs):
     }
 
 
-def _with_special_rate_gains(case, collectibles_share, unrecaptured_share):
-    long_term = case["ltcg"]
-    collectibles = float(round(long_term * collectibles_share))
-    unrecaptured = float(round((long_term - collectibles) * unrecaptured_share))
+@st.composite
+def _special_rate_gain_case_strategy(draw):
+    case = draw(_case_strategy())
+    long_term = float(
+        draw(st.one_of(st.sampled_from((20_000, 100_000)), st.integers(1, 250_000)))
+    )
+    kind = draw(st.sampled_from(("collectibles", "unrec1250", "both")))
+    share = draw(st.sampled_from((0.25, 0.5, 1.0)))
+    special = float(max(1, round(long_term * share)))
+    collectibles = {
+        "collectibles": special,
+        "unrec1250": 0.0,
+        "both": float(round(special / 2)),
+    }[kind]
     return {
         **case,
         "stcg": abs(case["stcg"]),
+        "ltcg": long_term,
         "collectibles": collectibles,
-        "unrec1250": unrecaptured,
+        "unrec1250": special - collectibles,
     }
-
-
-def _special_rate_gain_case_strategy():
-    shares = st.sampled_from((0.0, 0.25, 0.5, 1.0))
-    return st.builds(
-        _with_special_rate_gains,
-        _case_strategy().filter(lambda case: case["ltcg"] > 0),
-        shares,
-        shares,
-    ).filter(lambda case: case["collectibles"] + case["unrec1250"] > 0)
 
 
 def _qbi_case_strategy():
