@@ -918,8 +918,9 @@ class TaxReturnInput(BaseModel):
             "deductions or credits. Where tenforty knows the state has one, "
             "result.assumptions records that provision as not applied; for a "
             "state-year whose provisions were not researched it records "
-            "state.blindness.provision_not_researched instead. In IN, MD and NJ a "
-            "dependent_exemptions total that includes the blind exemption applies it."
+            "state.blindness.provision_not_researched instead. In HI, IN, MD, NJ "
+            "and, for 2024, LA a dependent_exemptions total that includes the "
+            "blind exemption applies it."
         ),
     )
     spouse_blind: bool = Field(

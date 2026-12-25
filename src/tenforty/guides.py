@@ -323,7 +323,7 @@ def _federal(year: int) -> TaxGuide:
                 "State returns do not apply a state's own blindness exemption, deduction or credit. "
                 "Where tenforty knows the return's state has one, result.assumptions records each such provision as not applied; "
                 "where the state's provisions for that year were not researched, it records state.blindness.provision_not_researched instead. "
-                "In Indiana, Maryland and New Jersey a dependent_exemptions total that includes the blind exemption applies it."
+                "In Hawaii, Indiana, Maryland, New Jersey and, for 2024, Louisiana a dependent_exemptions total that includes the blind exemption applies it."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "
