@@ -9,7 +9,7 @@ used primarily for structuring and organizing configuration data.
 import json
 import math
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
 from functools import partial
@@ -1192,6 +1192,21 @@ class TaxReturnInput(BaseModel):
         if self.qualified_dividends > self.ordinary_dividends:
             self.ordinary_dividends = self.qualified_dividends
         return self
+
+
+def with_fields_set(
+    tax_input: TaxReturnInput, supplied: Iterable[str]
+) -> TaxReturnInput:
+    """Copy a validated input with ``model_fields_set`` the fields the caller passed.
+
+    A default the caller left out is then not an explicit value; an explicit 0
+    or False still is. The values are copied as validated, not revalidated.
+    """
+    fields = TaxReturnInput.model_fields
+    return TaxReturnInput.model_construct(
+        _fields_set={name for name in supplied if name in fields},
+        **{name: getattr(tax_input, name) for name in fields},
+    )
 
 
 TAX_RETURN_FLOAT_FIELDS = tuple(

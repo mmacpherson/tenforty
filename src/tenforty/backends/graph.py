@@ -51,6 +51,7 @@ from ..models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    with_fields_set,
 )
 from ..routing import select_backend
 
@@ -1472,12 +1473,15 @@ class GraphBackend:
         facts: list[dict[str, object]] | None = None,
         *,
         allow_unvalidated: bool = False,
+        supplied: frozenset[str] | None = None,
     ) -> dict[str, list[float | None]]:
         """Evaluate multiple scenarios efficiently using graph batch API.
 
         With mode="cross" (default), computes Cartesian product of inputs x statuses.
         With mode="zip", evaluates pre-formed scenarios by zipping input columns.
         ``facts`` (zip only) gives each row's active state facts.
+        ``supplied`` names the fields the public caller passed: each row's
+        ``model_fields_set``, so an omitted default is not an explicit value.
         """
         if facts is not None and mode != "zip":
             raise ValueError("Per-row state facts need mode='zip'")
@@ -1531,6 +1535,10 @@ class GraphBackend:
             )
             for i, status in enumerate(statuses)
         ]
+        if supplied is not None:
+            tax_inputs = [
+                with_fields_set(tax_input, supplied) for tax_input in tax_inputs
+            ]
         # Checked on the normalized rows, so a value the input model refuses
         # (a Schedule 1-A amount before 2025) raises its ValueError first, as
         # the single-return path does.
