@@ -79,6 +79,8 @@ concepts =
     Concept "spouse-age-65" "spouse_65_or_older" Boolean Person Indicator [] False,
     Concept "filer-blind" "filer_blind" Boolean Person Indicator [] False,
     Concept "spouse-blind" "spouse_blind" Boolean Person Indicator [] False,
+    Concept "filer-claimable-as-dependent" "filer_claimable_as_dependent" Boolean Person Indicator [] False,
+    Concept "spouse-claimable-as-dependent" "spouse_claimable_as_dependent" Boolean Person Indicator [] False,
     money "state-adjustment" "state_adjustment" Net,
     money "incentive-stock-option-gain" "incentive_stock_option_gains" Net,
     money "dependent-exemption-amount" "dependent_exemptions" Amount,

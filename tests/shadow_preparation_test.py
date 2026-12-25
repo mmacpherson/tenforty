@@ -1092,3 +1092,177 @@ def test_both_preparers_refuse_the_same_negative_inputs() -> None:
     )
     assert report["paired_ok"] == len(zeros)
     assert report["binding_diffs"] == []
+
+
+def _claimable_probe_cases() -> list[dict[str, Any]]:
+    """Federal and state returns with the dependent-filer flags, outside the pinned sample."""
+    probes = [
+        (
+            "fed_claimable_active",
+            "US",
+            "Single",
+            {
+                "w2_income": 8_000,
+                "taxable_interest": 2_000,
+                "filer_claimable_as_dependent": True,
+            },
+        ),
+        (
+            "fed_claimable_explicit_false",
+            "US",
+            "Single",
+            {"w2_income": 8_000, "filer_claimable_as_dependent": False},
+        ),
+        (
+            "fed_spouse_claimable_joint",
+            "US",
+            "Married/Joint",
+            {"w2_income": 3_000, "spouse_claimable_as_dependent": True},
+        ),
+        (
+            "ma_claimable_active",
+            "MA",
+            "Single",
+            {"w2_income": 8_000, "filer_claimable_as_dependent": True},
+        ),
+    ]
+    return [
+        {
+            "case_id": f"{case_id}_{year}",
+            "family": "claimable_dependent",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": status,
+            "standard_or_itemized": "Auto",
+            "naturals": naturals,
+            "state_facts": {},
+        }
+        for year in (2024, 2025)
+        for case_id, jurisdiction, status, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_claimable_flags_lower_to_the_same_federal_nodes() -> None:
+    """Rust lowers both dependent-filer flags to the nodes Python sets.
+
+    Each flag is a federal fact bound to its concept, so the manifest lowering
+    reaches us_1040_FilerClaimable and us_1040_SpouseClaimable as Python does;
+    a False flag sets no node on either side (the node's absence is zero).
+    The federal records agree; the state research-gap record is Python's.
+    """
+    cases = _claimable_probe_cases()
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(cases)
+    assert report["binding_diffs"] == []
+    rs_by_id = {row["case_id"]: row for row in rs_rows}
+    for year in (2024, 2025):
+        active = rs_by_id[f"fed_claimable_active_{year}"]["federal_inputs"]
+        explicit = rs_by_id[f"fed_claimable_explicit_false_{year}"]["federal_inputs"]
+        joint = rs_by_id[f"fed_spouse_claimable_joint_{year}"]["federal_inputs"]
+        assert active["us_1040_FilerClaimable"] == "1"
+        assert "us_1040_FilerClaimable" not in explicit
+        assert joint["us_1040_SpouseClaimable"] == "1"
+    not_researched = "state.claimable_dependent.provision_not_researched"
+    observed = {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    }
+    assert {case_id for case_id in observed} == {
+        case["case_id"] for case in cases if case["jurisdiction"] == "MA"
+    }
+    for python_only, rust_only in observed.values():
+        assert rust_only == []
+        assert not_researched in python_only
+
+
+def _claimable_gap_case(
+    case_id: str, status: str, naturals: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "case_id": case_id,
+        "family": "claimable_dependent",
+        "year": 2025,
+        "jurisdiction": "US",
+        "status": status,
+        "standard_or_itemized": "Auto",
+        "naturals": naturals,
+        "state_facts": {},
+    }
+
+
+@pytest.mark.requires_graph
+def test_claimable_refusals_and_records_are_python_only_in_the_shadow() -> None:
+    """Pin what the Rust shadow preparer does not yet reproduce for the flags.
+
+    Python refuses a claimable return with dependents, the spouse flag off a
+    joint return, the filer flag on Widow(er) and eitc_eligible=True with no
+    EIC child; the manifest declares no such conditional invariant (the Rust
+    exact solver refuses all four, the
+    shadow preparer does not, as for spouse_blind on a Single return). The
+    Form 8615 and joint-return-with-tax records are Python's: the first sums
+    exact decimals and branches by year and age box, the second reads the
+    computed tax, and neither is a manifest reported_when condition. This
+    test fails when the shadow learns either, so the pin can move
+    (tenforty-9dy0).
+    """
+    claimable = {"filer_claimable_as_dependent": True}
+    refused = [
+        _claimable_gap_case(
+            "with_dependents",
+            "Single",
+            {"w2_income": 8_000, "num_dependents": 1, **claimable},
+        ),
+        _claimable_gap_case(
+            "spouse_flag_separate",
+            "Married/Sep",
+            {"w2_income": 8_000, "spouse_claimable_as_dependent": True},
+        ),
+        _claimable_gap_case(
+            "qualifying_surviving_spouse",
+            "Widow(er)",
+            {"w2_income": 8_000, **claimable},
+        ),
+        _claimable_gap_case(
+            "eic_eligible_without_child",
+            "Single",
+            {
+                "w2_income": 8_000,
+                "eitc_eligible": True,
+                "num_eitc_children": 0,
+                **claimable,
+            },
+        ),
+    ]
+    recorded = [
+        _claimable_gap_case(
+            "form_8615",
+            "Single",
+            {"w2_income": 1_000, "taxable_interest": 5_000, **claimable},
+        ),
+        _claimable_gap_case(
+            "joint_with_tax",
+            "Married/Joint",
+            {"w2_income": 60_000, "spouse_claimable_as_dependent": True},
+        ),
+    ]
+    cases = refused + recorded
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(recorded)
+    assert sorted(d["case_id"] for d in report["outcome_diffs"]) == sorted(
+        case["case_id"] for case in refused
+    )
+    for diff in report["outcome_diffs"]:
+        assert diff["python"]["error"]["kind"] == "validation_error"
+        assert diff["rust"]["outcome"] == "ok"
+    assert {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    } == {
+        "form_8615": (["federal.form_8615.not_applied"], []),
+        "joint_with_tax": (["federal.dependent_filer.joint_return_with_tax"], []),
+    }

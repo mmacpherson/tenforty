@@ -127,6 +127,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **U.S. obligation interest** (line 28; tenforty-s48h.91). Treasury and
   savings-bond interest in `taxable_interest` is taxed; Arizona subtracts it.
   Tax is too high by 2.5% of that interest ($25 per $1,000). Reported as

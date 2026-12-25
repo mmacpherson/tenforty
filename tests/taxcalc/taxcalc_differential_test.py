@@ -45,6 +45,8 @@ from hypothesis import HealthCheck, example, given, settings, target  # noqa: E4
 from hypothesis import strategies as st  # noqa: E402
 
 from .taxcalc_policy import (  # noqa: E402
+    STANDARD_DEDUCTION,
+    basic_standard_deduction,
     comparison_bounds,
     election_violations,
     evaluate_components,
@@ -80,6 +82,12 @@ def _normalize_case(case):
     # blind box is drawn there only.
     if case["status"] != "Married/Joint":
         case.pop("spouse_blind", None)
+    # A claimable filer (TaxCalc's DSI) is drawn without self-employment
+    # income, so the policy's worksheet reads earned income as wages, and
+    # never as a qualifying surviving spouse, for whom the worksheet has no
+    # basic amount and tenforty refuses the flag.
+    if case["se"] or case["status"] == "Widow(er)":
+        case.pop("claimable", None)
     return case
 
 
@@ -111,6 +119,7 @@ def _case_strategy():
             ),
             "blind": st.booleans(),
             "spouse_blind": st.booleans(),
+            "claimable": st.booleans(),
         }
     ).map(_normalize_case)
 
@@ -159,11 +168,15 @@ _QBI_BUSINESS_INPUTS = st.one_of(
 
 
 def _add_qbi_business_inputs(case, business_inputs):
-    return {
+    case = {
         **case,
         "se": case["se"] or 100_000.0,
         **business_inputs,
     }
+    # Self-employment income makes earned income depend on SE tax, which the
+    # policy's dependents' worksheet does not model.
+    case.pop("claimable", None)
+    return case
 
 
 def _qbi_case_strategy():
@@ -383,7 +396,17 @@ def tenforty_components(case, backend):
     return evaluate_components(case, backend)
 
 
+def _ots_refuses(case) -> bool:
+    """OTS has no dependents' worksheet and refuses a case it limits."""
+    basic = STANDARD_DEDUCTION[(case["year"], case["status"])]
+    return bool(case.get("claimable")) and basic_standard_deduction(case) < basic
+
+
 def _assert_components_match_taxcalc(backend, cases):
+    if backend == "ots":
+        cases = [case for case in cases if not _ots_refuses(case)]
+        if not cases:
+            return
     expected = taxcalc_batch(cases)
     mfj_present = any(c["status"] == "Married/Joint" for c in cases)
     expected_alt = taxcalc_batch(cases, "spouse") if mfj_present else expected

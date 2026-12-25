@@ -47,6 +47,10 @@ NATURAL_TO_NODE = {
     # Form 1040 blindness boxes: the additional standard deduction only.
     "filer_blind": "us_1040_FilerBlind",
     "spouse_blind": "us_1040_SpouseBlind",
+    # Form 1040 "Someone can claim you / your spouse as a dependent" boxes: the
+    # Standard Deduction Worksheet for Dependents.
+    "filer_claimable_as_dependent": "us_1040_FilerClaimable",
+    "spouse_claimable_as_dependent": "us_1040_SpouseClaimable",
     # Schedule 1-A (2025 onward; see FEDERAL_NATURAL_FIRST_YEAR).
     "qualified_tips": "us_schedule_1a_L4a_qualified_tips",
     "qualified_overtime": "us_schedule_1a_L14a_qualified_overtime",

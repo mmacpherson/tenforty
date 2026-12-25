@@ -53,6 +53,8 @@ _FIXED = frozenset(
         "spouse_65_or_older",
         "filer_blind",
         "spouse_blind",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
         "qbi_is_sstb",
     }
 )
@@ -206,6 +208,8 @@ def _details(model: TaxReturnInput) -> dict:
         "spouse_65": model.spouse_65_or_older,
         "filer_blind": model.filer_blind,
         "spouse_blind": model.spouse_blind,
+        "filer_claimable": model.filer_claimable_as_dependent,
+        "spouse_claimable": model.spouse_claimable_as_dependent,
         "sstb": model.qbi_is_sstb,
     }
 
