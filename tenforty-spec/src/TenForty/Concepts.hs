@@ -75,6 +75,8 @@ concepts =
     money "vehicle-loan-interest" "vehicle_loan_interest" Amount,
     Concept "filer-age-65" "filer_65_or_older" Boolean Person Indicator [],
     Concept "spouse-age-65" "spouse_65_or_older" Boolean Person Indicator [],
+    Concept "filer-blind" "filer_blind" Boolean Person Indicator [],
+    Concept "spouse-blind" "spouse_blind" Boolean Person Indicator [],
     money "state-adjustment" "state_adjustment" Net,
     money "incentive-stock-option-gain" "incentive_stock_option_gains" Net,
     money "dependent-exemption-amount" "dependent_exemptions" Amount,
