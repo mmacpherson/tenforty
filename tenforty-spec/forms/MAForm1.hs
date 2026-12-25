@@ -152,19 +152,33 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- whole dollars. The statute names FICA and RRTA; the DOR instruction
   -- includes self-employment tax "as reported on your U.S. Form 1040", which
   -- this follows. w2_income is a household aggregate, so a joint return takes
-  -- the one-earner reading (11a = min(\$2,000, paid), 11b = 0), a reported
-  -- convention (ma.form_1.line_11.one_earner): a two-earner couple over-pays by
-  -- at most the marginal rate on \$2,000: 5%, or 9% once the 4% surtax
-  -- applies (\$100 / \$180).
+  -- the one-earner reading of the wage contributions, a reported convention
+  -- (ma.form_1.line_11.one_earner): a two-earner couple over-pays by at most
+  -- the marginal rate on \$2,000: 5%, or 9% once the 4% surtax applies
+  -- (\$100 / \$180). Each spouse's own Schedule SE tax is known, so each
+  -- spouse's line (11a, 11b) carries their own SE tax under their own cap.
+  -- With only the filer's Schedule SE (every return without the per-spouse
+  -- split) the wages join the filer's line, as before. With a spouse's
+  -- Schedule SE the wages join whichever line gives the smaller deduction,
+  -- which keeps the convention's direction: the tax is never low.
   -- Line 11 is estimated from federal wages (box 1), as before state_wages.
   let positiveWages = greaterOf (importForm us1040L1z) (dollars 0)
       socialSecurityWages = smallerOf positiveWages (lit (maSocialSecurityWageBase y))
   ficaPaid <-
     interior "L11_fica" "fica_paid" $
       dollars 1 .*. ((socialSecurityWages .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveWages .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000)
+  let capped amount = smallerOf (roundE amount) (lit (maContributionCap y))
+      filerSeTax = importForm usScheduleSeL10
+      spouseSeTax = importForm usScheduleSeBL10
+  wagesOnFilerLine <-
+    interior "L11_wages_on_11a" "contribution_deduction_wages_on_11a" $
+      capped (ficaPaid .+. filerSeTax) .+. capped spouseSeTax
+  wagesOnSpouseLine <-
+    interior "L11_wages_on_11b" "contribution_deduction_wages_on_11b" $
+      capped filerSeTax .+. capped (ficaPaid .+. spouseSeTax)
   l11 <-
     interior "L11" "contribution_deduction" $
-      smallerOf (roundE (ficaPaid .+. importForm usScheduleSeL10 .+. importForm usScheduleSeBL10)) (lit (maContributionCap y))
+      ifPos spouseSeTax (smallerOf wagesOnFilerLine wagesOnSpouseLine) wagesOnFilerLine
 
   -- Line 14: rental deduction, half the rent paid for a Massachusetts
   -- principal residence (line 14a), not more than \$4,000, or \$2,000

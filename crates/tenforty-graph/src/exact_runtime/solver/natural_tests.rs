@@ -562,6 +562,257 @@ fn exact_federal_point_and_solve_fan_out_raw_slots() {
     }
 }
 
+fn failure_code(failure: Failure) -> String {
+    failure.into_structured().unwrap().code().to_string()
+}
+
+#[test]
+fn exact_federal_split_prepares_each_owner_and_derives_the_household_total() {
+    use super::federal::*;
+    for year in [2024, 2025] {
+        let graph = federal_graph(year).ok().unwrap();
+        let id = |name| graph.data.node_id_by_name(name).unwrap();
+        let split = Details {
+            split: true,
+            ..Details::default()
+        };
+        let raw = [
+            ("w2_income", amount("0")),
+            ("schedule_se_filer_profit", amount("-50.25")),
+            ("spouse_self_employment_income", amount("30.5")),
+            ("schedule_se_ss_wages", amount("4")),
+            ("spouse_social_security_wages", amount("5")),
+        ];
+        let row = FederalRow {
+            graph: &graph,
+            year,
+            routes: fixture_routes(year),
+            ms: None,
+            formless_outputs: &[],
+            status: FilingStatus::MarriedJoint,
+            raw: &raw,
+            details: &split,
+            require: &[],
+        };
+        let at = |name| row.point(&[id(name)], u64::MAX).ok().unwrap().wire();
+        // Each owner's profit, of either sign, reaches only that owner's
+        // Schedule SE and Form 8995 line; the household is the exact sum.
+        for (name, value) in [
+            ("us_schedule_1_L3_business_income", ("-79", "4")),
+            ("us_schedule_se_L2_business_profit", ("-201", "4")),
+            ("us_form_8995_L1_qbi_business_1", ("-201", "4")),
+            ("us_schedule_se_b_L2_business_profit", ("61", "2")),
+            ("us_form_8995_L2_qbi_business_2", ("61", "2")),
+            ("us_schedule_se_L5_w2_ss_wages", ("4", "1")),
+            ("us_schedule_se_b_L5_w2_ss_wages", ("5", "1")),
+        ] {
+            let wire = at(name);
+            assert_eq!((wire.n.as_str(), wire.d.as_str()), value, "{name}");
+        }
+
+        let solve = |outputs: &[NodeId], axis, lower, upper, target| {
+            row.solve(outputs, axis, config(lower, upper, target, u64::MAX))
+        };
+        for (axis, output, lower, upper, target, root) in [
+            // The filer's profit moves the derived household total.
+            (
+                "filer_self_employment_income",
+                "us_schedule_1_L3_business_income",
+                -40.0,
+                0.0,
+                "10.5",
+                -20.0,
+            ),
+            (
+                "spouse_self_employment_income",
+                "us_schedule_1_L3_business_income",
+                0.0,
+                60.0,
+                "-20.25",
+                30.0,
+            ),
+            (
+                "spouse_self_employment_income",
+                "us_form_8995_L2_qbi_business_2",
+                -60.0,
+                0.0,
+                "-30",
+                -30.0,
+            ),
+            (
+                "filer_social_security_wages",
+                "us_schedule_se_L5_w2_ss_wages",
+                0.0,
+                12.0,
+                "6",
+                6.0,
+            ),
+            (
+                "spouse_social_security_wages",
+                "us_schedule_se_b_L5_w2_ss_wages",
+                0.0,
+                12.0,
+                "6",
+                6.0,
+            ),
+        ] {
+            let outcome = solve(&[id(output)], axis, lower, upper, target);
+            assert_eq!(outcome.result.ok().unwrap().candidate(), root, "{axis}");
+        }
+
+        // A negative covered-wage candidate is refused on both owners' axes.
+        for (axis, output) in [
+            (
+                "filer_social_security_wages",
+                "us_schedule_se_L5_w2_ss_wages",
+            ),
+            (
+                "spouse_social_security_wages",
+                "us_schedule_se_b_L5_w2_ss_wages",
+            ),
+        ] {
+            let outcome = solve(&[id(output)], axis, -12.0, 0.0, "-6");
+            assert_eq!(
+                failure_code(outcome.result.err().unwrap()),
+                "invalid_scalar",
+                "{axis}"
+            );
+        }
+
+        // The household and the preparation's own routes are never axes.
+        for axis in [
+            "self_employment_income",
+            "schedule_se_filer_profit",
+            "schedule_se_ss_wages",
+        ] {
+            let outcome = solve(&[id("us_1040_L11_agi")], axis, 0.0, 12.0, "6");
+            assert_eq!(outcome.stats.trials, 0, "{axis}");
+            assert_eq!(
+                failure_code(outcome.result.err().unwrap()),
+                "invalid_axis",
+                "{axis}"
+            );
+        }
+
+        // Negative covered wages are refused as raw amounts, and a household
+        // total sent with the pair is refused rather than replaced.
+        let agi = id("us_1040_L11_agi");
+        for refused in [
+            ("schedule_se_ss_wages", amount("-1"), "invalid_scalar"),
+            (
+                "spouse_social_security_wages",
+                amount("-1"),
+                "invalid_scalar",
+            ),
+            ("self_employment_income", amount("-19.75"), "invalid_config"),
+            ("self_employment_income", amount("0"), "invalid_config"),
+        ] {
+            let (field, value, code) = refused;
+            let mut raw = vec![
+                ("schedule_se_filer_profit", amount("-50.25")),
+                ("spouse_self_employment_income", amount("30.5")),
+            ];
+            raw.retain(|(name, _)| *name != field);
+            raw.push((field, value));
+            let row = FederalRow { raw: &raw, ..row };
+            assert_eq!(
+                failure_code(row.point(&[agi], u64::MAX).err().unwrap()),
+                code,
+                "{field}"
+            );
+        }
+
+        // Only a joint return splits.
+        let single = FederalRow {
+            status: FilingStatus::Single,
+            ..row
+        };
+        assert_eq!(
+            failure_code(single.point(&[agi], u64::MAX).err().unwrap()),
+            "invalid_config"
+        );
+    }
+}
+
+#[test]
+fn exact_federal_unsplit_keeps_the_legacy_fan_out_and_refuses_owner_fields() {
+    use super::federal::*;
+    for year in [2024, 2025] {
+        let graph = federal_graph(year).ok().unwrap();
+        let id = |name| graph.data.node_id_by_name(name).unwrap();
+        let details = Details::default();
+        let raw = [
+            ("w2_income", amount("8")),
+            ("self_employment_income", amount("-7")),
+        ];
+        let row = FederalRow {
+            graph: &graph,
+            year,
+            routes: fixture_routes(year),
+            ms: None,
+            formless_outputs: &[],
+            status: FilingStatus::MarriedJoint,
+            raw: &raw,
+            details: &details,
+            require: &[],
+        };
+        for (name, value) in [
+            ("us_schedule_1_L3_business_income", "-7"),
+            ("us_schedule_se_L2_business_profit", "-7"),
+            ("us_form_8995_L1_qbi_business_1", "-7"),
+            ("us_schedule_se_b_L2_business_profit", "0"),
+            ("us_form_8995_L2_qbi_business_2", "0"),
+            ("us_schedule_se_b_L5_w2_ss_wages", "0"),
+        ] {
+            assert_eq!(
+                row.point(&[id(name)], u64::MAX).ok().unwrap().wire().n,
+                value,
+                "{name}"
+            );
+        }
+        let outcome = row.solve(
+            &[id("us_schedule_se_L2_business_profit")],
+            "self_employment_income",
+            config(0.0, 12.0, "6", u64::MAX),
+        );
+        assert_eq!(outcome.result.ok().unwrap().candidate(), 6.0);
+
+        // Outside the split the owner routes are zero placeholders: never an
+        // axis, and never a raw input, whatever the sign or value.
+        let agi = id("us_1040_L11_agi");
+        for axis in [
+            "filer_self_employment_income",
+            "spouse_self_employment_income",
+            "filer_social_security_wages",
+            "spouse_social_security_wages",
+            "schedule_se_filer_profit",
+            "schedule_se_ss_wages",
+        ] {
+            let outcome = row.solve(&[agi], axis, config(0.0, 12.0, "6", u64::MAX));
+            assert_eq!(outcome.stats.trials, 0, "{axis}");
+            assert_eq!(
+                failure_code(outcome.result.err().unwrap()),
+                "invalid_axis",
+                "{axis}"
+            );
+        }
+        for field in [
+            "schedule_se_filer_profit",
+            "spouse_self_employment_income",
+            "schedule_se_ss_wages",
+            "spouse_social_security_wages",
+        ] {
+            let raw = [(field, amount("0"))];
+            let row = FederalRow { raw: &raw, ..row };
+            assert_eq!(
+                failure_code(row.point(&[agi], u64::MAX).err().unwrap()),
+                "invalid_config",
+                "{field}"
+            );
+        }
+    }
+}
+
 #[test]
 fn federal_itemized_difference_retains_precision_and_validates_raw_admission() {
     use super::federal::*;

@@ -220,7 +220,8 @@ def _raw(model: TaxReturnInput, names, original_ordinary: float) -> list:
     """List the raw amounts, and on a return split by spouse the filer's own two.
 
     The preparation computes the household business income from the pair, as
-    the model does, and reads the filer's covered wages as given.
+    the model does, so a split return sends no household total; it reads the
+    filer's covered wages as given.
     """
     values = {
         name: original_ordinary
@@ -229,6 +230,7 @@ def _raw(model: TaxReturnInput, names, original_ordinary: float) -> list:
         for name in names
     }
     if model.splits_self_employment:
+        values.pop("self_employment_income", None)
         values["schedule_se_filer_profit"] = model.filer_self_employment_income
         values["schedule_se_ss_wages"] = _amount(model.filer_social_security_wages)
     return [[name, _bits(values[name])] for name in sorted(values)]

@@ -12,6 +12,7 @@ import warnings
 from collections.abc import Callable, Iterable, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
+from fractions import Fraction
 from functools import partial
 from typing import Any
 
@@ -1317,10 +1318,12 @@ class TaxReturnInput(BaseModel):
         """Check the per-spouse pair and make the household total their sum.
 
         The household self_employment_income every other reader sees becomes
-        the exact decimal sum of the two amounts, as the manifest's
-        business-income normalization computes it. Refusing a nonzero aggregate
-        passed with the pair is the public API's job
-        (refuse_aggregate_with_owner_split): a validated model carries the sum.
+        the exact sum of the two amounts' decimal readings, rounded once to a
+        float, as the manifest's business-income normalization computes it.
+        Fractions keep it independent of the caller's decimal context.
+        Refusing a nonzero aggregate passed with the pair is the public API's
+        job (refuse_aggregate_with_owner_split): a validated model carries the
+        sum.
         """
         filer = self.filer_self_employment_income
         spouse = self.spouse_self_employment_income
@@ -1349,9 +1352,14 @@ class TaxReturnInput(BaseModel):
                 f"only to Married/Joint; filing status {self.filing_status.value!r} "
                 "has one Schedule SE. Pass self_employment_income instead."
             )
-        self.self_employment_income = float(
-            Decimal(repr(float(filer))) + Decimal(repr(float(spouse)))
-        )
+        total = Fraction(repr(float(filer))) + Fraction(repr(float(spouse)))
+        try:
+            self.self_employment_income = float(total)
+        except OverflowError:
+            raise ValueError(
+                "filer_self_employment_income plus spouse_self_employment_income "
+                "is too large to represent."
+            ) from None
         return self
 
     @model_validator(mode="after")

@@ -94,11 +94,9 @@ fn amount_sign(field: &str) -> Option<bool> {
         | "state_and_local_taxes"
         | "qualified_tips"
         | "qualified_overtime"
-        | "vehicle_loan_interest"
-        | "spouse_social_security_wages" => Some(true),
+        | "vehicle_loan_interest" => Some(true),
         "w2_income"
         | "self_employment_income"
-        | "spouse_self_employment_income"
         | "qualified_dividends"
         | "ordinary_dividends"
         | "taxable_interest"
@@ -112,12 +110,14 @@ fn amount_sign(field: &str) -> Option<bool> {
     }
 }
 
-/// The sign rule for a raw field the preparation owns on a return split by
-/// spouse: the filer's own profit and covered wages.
+/// The sign rule for a raw field that exists only on a return split by
+/// spouse: each owner's own Schedule SE profit (signed) and covered wages
+/// (nonnegative). Outside that mode these routes are zero placeholders, never
+/// inputs or axes.
 fn split_sign(field: &str) -> Option<bool> {
     match field {
-        "schedule_se_filer_profit" => Some(false),
-        "schedule_se_ss_wages" => Some(true),
+        "schedule_se_filer_profit" | "spouse_self_employment_income" => Some(false),
+        "schedule_se_ss_wages" | "spouse_social_security_wages" => Some(true),
         _ => None,
     }
 }
@@ -219,9 +219,14 @@ impl<'a> FederalRow<'a> {
                 None
             },
         };
+        let split = self.details.split;
         let amounts = primary
             .iter()
-            .filter_map(|(&field, node)| Some((field, ((*node)?, amount_sign(field)?))))
+            .filter_map(|(&field, node)| {
+                let sign =
+                    amount_sign(field).or_else(|| split.then(|| split_sign(field)).flatten());
+                Some((field, ((*node)?, sign?)))
+            })
             .collect();
         let mut seen = HashSet::new();
         let mut raw = Vec::new();
@@ -229,6 +234,11 @@ impl<'a> FederalRow<'a> {
             charge()?;
             let split_field = split_sign(field);
             if split_field.is_some() && !self.details.split {
+                return Err(invalid("invalid_config"));
+            }
+            // On a split return the household business income is derived
+            // from the pair; a sent total would be silently replaced.
+            if self.details.split && *field == "self_employment_income" {
                 return Err(invalid("invalid_config"));
             }
             let nonnegative = amount_sign(field)
@@ -493,9 +503,13 @@ impl<'a> FederalRow<'a> {
             "filer_social_security_wages" if bound.bindings.spouse_profit.is_some() => {
                 bound.bindings.se_wages
             }
+            // The preparation's own routes are never public axes: the filer's
+            // pair is named by its public fields above.
             "self_employment_income"
             | "filer_self_employment_income"
-            | "filer_social_security_wages" => {
+            | "filer_social_security_wages"
+            | "schedule_se_filer_profit"
+            | "schedule_se_ss_wages" => {
                 return Outcome {
                     result: Err(invalid("invalid_axis")),
                     stats: Stats::default(),

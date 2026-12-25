@@ -122,7 +122,12 @@ def test_text_names_the_reading_and_the_missing_inputs(year):
     assert "all self_employment_income is treated as one spouse's" in text
     assert "all w2_income as the other spouse's wages" in text
     assert "Schedule SE line 8a is 0" in text
-    assert "no per-spouse inputs" in text
+    assert "no per-spouse inputs" not in text
+    assert (
+        "To figure a Schedule SE for each spouse, pass filer_self_employment_income "
+        "and spouse_self_employment_income, with filer_social_security_wages and "
+        "spouse_social_security_wages when the return has wages." in text
+    )
     assert (
         "can be overstated if one spouse's net earnings are positive but under $400"
         in text
@@ -321,3 +326,54 @@ def test_batch_rows_agree_with_scalar(on_error):
         encoded = [json.loads(item)["id"] for item in row["assumptions"]]
         assert encoded == _ids(scalar)
         assert (JOINT_SCHEDULE_SE_ID in encoded) is recorded
+
+
+@pytest.mark.parametrize(
+    ("year", "engine", "remedy"),
+    [
+        (
+            2025,
+            "graph",
+            (
+                "To figure a Schedule SE for each spouse, pass "
+                "filer_self_employment_income"
+            ),
+        ),
+        (
+            2024,
+            "ots",
+            (
+                "OTS figures one Schedule SE. To figure one for each spouse, use "
+                "backend='graph' and pass filer_self_employment_income"
+            ),
+        ),
+        (
+            2026,
+            "graph",
+            (
+                "tenforty has no per-spouse inputs for this year: the graph backend "
+                "takes filer_self_employment_income"
+            ),
+        ),
+    ],
+)
+def test_text_names_the_per_spouse_route(year, engine, remedy, monkeypatch):
+    """The record names the inputs that remove it, and the backend that takes them.
+
+    No released graph or OTS year outside 2024-2025 records it today (no
+    wage base is read for 2026), so a stand-in base is supplied for it.
+    """
+    monkeypatch.setattr(
+        facts, "social_security_wage_base", lambda y: WAGE_BASE.get(y, 1_000_000)
+    )
+    row = facts.FactRow(year=year, state=None, status="Married/Joint", engine=engine)
+    record = facts.joint_schedule_se_assumption(
+        row, {"self_employment_income": 50_000.0, "w2_income": 0.0}
+    )
+    assert record is not None
+    assert remedy in record.text
+    assert record.text.endswith(
+        "spouse_social_security_wages when the return has wages."
+        if year != 2026
+        else "spouse_social_security_wages when the return has wages, for 2024-2025."
+    )

@@ -48,7 +48,11 @@ usForm8995_2025 = form "us_form_8995" 2025 $ do
   -- Form 8995-A uses taxable income before the QBI deduction to phase in the
   -- W-2 wage/UBIA limitation and phase out SSTB amounts. The public inputs
   -- describe one trade or business, or a valid aggregation of businesses.
-  l12 <- interior "L12" "taxable_income_before" $ importForm us1040L15PreQbi
+  -- Line 11 (graph L12): taxable income before the QBI deduction, signed.
+  -- 2025: "line 11a, minus lines 12e and 13b" (Instructions for Form
+  -- 8995, p.4); line 13b is Schedule 1-A line 38. Line 13 (graph L14)
+  -- floors the difference.
+  l12 <- interior "L12" "taxable_income_before" $ importForm us1040L11 .-. (importForm us1040L12final .+. importForm usSchedule1AL38)
   qbiW2Wages <- keyInput "A_W2" "qbi_w2_wages" "W-2 wages paid by the QBI business or aggregation"
   bindsConcept browserInput "A_W2" "qbi-wages"
   qbiUbia <- keyInput "A_UBIA" "qbi_ubia" "Unadjusted basis immediately after acquisition"
@@ -140,4 +144,4 @@ usForm8995_2025 = form "us_form_8995" 2025 $ do
     keyOutput "L16" "qbi_deduction" "Qualified business income deduction" $
       smallerOf l11 l15
 
-  outputs ["L5", "L6", "L9", "L10", "L11", "L14", "L15", "L16"]
+  outputs ["L5", "L6", "L9", "L10", "L11", "L12", "L14", "L15", "L16"]

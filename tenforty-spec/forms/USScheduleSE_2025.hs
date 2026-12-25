@@ -41,22 +41,25 @@ scheduleSE ident surfaces profitConcept wagesConcept = form ident 2025 $ do
     interior "L3" "net_se_earnings" $
       l1a .+. l1b .+. l2
 
-  -- Line 4a: Multiply line 3 by 92.35% (0.9235) - employer-equivalent adjustment
+  -- Line 4a: "If line 3 is more than zero, multiply line 3 by 92.35%
+  -- (0.9235). Otherwise, enter amount from line 3."
   l4a <-
     interior "L4a" "adjusted_se_earnings" $
-      l3 .*. lit seNetEarningsRate2025
+      ifPos l3 (l3 .*. lit seNetEarningsRate2025) l3
 
   -- Line 4b: If you elected optional methods, enter total from Part II, line 4b
   l4b <- keyInput "L4b" "optional_method" "Optional method SE income from Part II"
 
-  -- Line 4c: Combine lines 4a and 4b. If zero or less, do not continue.
+  -- Line 4c: Combine lines 4a and 4b, signed. "If less than $400, stop;
+  -- you don't owe self-employment tax."
   l4c <-
     interior "L4c" "total_se_earnings" $
-      max0 (l4a .+. l4b)
+      l4a .+. l4b
 
-  -- Line 4c stop rule: under $400 there is no self-employment tax and no
-  -- line 6, which is what Form 8959 line 8 reads (IRC 1402(b)(2)).
-  _l4cTaxable <-
+  -- The line 4c stop rule: under $400 there is no self-employment tax and
+  -- no line 6, which is what Form 8959 line 8 reads (IRC 1402(b)(2)). The
+  -- tax lines below read this stopped figure, never the signed line 4c.
+  l4cTaxable <-
     interior "L4c_taxable" "se_earnings_subject_to_tax" $
       ifGte l4c (lit 400) l4c (dollars 0)
 
@@ -77,7 +80,7 @@ scheduleSE ident surfaces profitConcept wagesConcept = form ident 2025 $ do
   -- Line 8a: Enter the smaller of line 4c or line 7
   l8a <-
     interior "L8a" "ss_taxable_se" $
-      smallerOf l4c l7
+      smallerOf l4cTaxable l7
 
   -- Line 8b: Multiply line 8a by 12.4% (0.124) - Social Security tax rate
   l8b <-
@@ -87,7 +90,7 @@ scheduleSE ident surfaces profitConcept wagesConcept = form ident 2025 $ do
   -- Line 9: Multiply line 4c by 2.9% (0.029) - Medicare tax rate
   l9 <-
     interior "L9" "medicare_tax" $
-      l4c .*. lit seMedicareRate2025
+      l4cTaxable .*. lit seMedicareRate2025
 
   -- Line 10: Total self-employment tax. Add lines 8b and 9
   l10 <-
@@ -101,4 +104,4 @@ scheduleSE ident surfaces profitConcept wagesConcept = form ident 2025 $ do
     keyOutput "L11" "se_tax_deduction" "Deductible part of self-employment tax" $
       l10 .*. lit 0.5
 
-  outputs ["L3", "L4a", "L4c", "L4c_taxable", "L8a", "L8b", "L9", "L10", "L11"]
+  outputs ["L2", "L3", "L4a", "L4c", "L4c_taxable", "L8a", "L8b", "L9", "L10", "L11"]

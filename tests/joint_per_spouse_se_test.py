@@ -57,7 +57,7 @@ RETURN_LINES = {
     "f1040_L10": "us_schedule_1_L26_total_adjustments",
     "agi": "us_1040_L11_agi",
     "std_deduction": "us_1040_L12Final_deduction_amount",
-    "f8995_L11_ti_before_qbi": "us_1040_L15_pre_qbi",
+    "f8995_L11_ti_before_qbi": "us_form_8995_L12_taxable_income_before",
     "f8995_L2": "us_form_8995_L5_total_qbi",
     # Line 4 is line 2 plus a zero prior-year loss (line 3), floored at zero:
     # the graph's applicable QBI, at 100% for a business that is not an SSTB.
@@ -132,29 +132,6 @@ MEDICARE_WAGE_LINES = {
 }
 
 TWO_BUSINESSES = "federal.form_8995a.two_businesses"
-
-
-def _graph_shows(column: str, expected: Decimal) -> Decimal:
-    """Give the figure the graph is known to show where it departs from the form.
-
-    Both departures are on a business loss and reach no tax:
-
-    - Schedule SE line 4a for a loss: the form says "Otherwise, enter amount
-      from line 3"; the graph multiplies the loss by 0.9235 as well, and its
-      line 4c floors at zero where the form carries the loss and stops under
-      $400. Found, not fixed: the graph is wrong on these two lines.
-    - Form 8995 line 11 when AGI is under the standard deduction: the graph's
-      node is Form 1040 line 15 before the QBI deduction, which the 1040 floors
-      at zero; the derivation carries the unfloored figure. Line 13, which
-      floors it, is compared as is.
-    """
-    if expected < 0 and column.endswith("_sse_L4a"):
-        return expected * Decimal("0.9235")
-    if expected < 0 and (
-        column.endswith("_sse_L4c") or column == "f8995_L11_ti_before_qbi"
-    ):
-        return Decimal(0)
-    return expected
 
 
 def _amount(text: str) -> float:
@@ -234,7 +211,7 @@ def test_every_exposed_line_matches_the_derivation(row):
         for column, node in _expected_lines(row).items()
         if not math.isclose(
             evaluator.eval(node),
-            float(_graph_shows(column, Decimal(row[column]))),
+            _amount(row[column]),
             rel_tol=0,
             abs_tol=TOLERANCE,
         )
