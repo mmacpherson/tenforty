@@ -96,7 +96,7 @@ def _validate_report_condition(
     elif kind == "not":
         _validate_report_condition(operand, request_concepts, state_fields)
         valid = True
-    elif kind == "nonzero":
+    elif kind in ("nonzero", "positive"):
         valid = (
             isinstance(operand, dict)
             and set(operand) == {"concept"}
@@ -112,14 +112,87 @@ def _validate_report_condition(
         raise ValueError("invalid reported_when condition")
 
 
+_INVARIANT_KEYS = frozenset(
+    {"id", "statuses", "when_present", "when_true", "predicates", "message"}
+)
+_STATUSES = frozenset(
+    {"Single", "Married/Joint", "Married/Sep", "Head_of_House", "Widow(er)"}
+)
+
+
+def _validate_entries(
+    entries: object,
+    request_concepts: frozenset[str],
+    state_fields: set[str],
+    inputs: set[str],
+) -> list[str]:
+    """Check reported_when entries; ``inputs`` are the paths they may name."""
+    if not isinstance(entries, list):
+        raise ValueError("invalid reported_when section")
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != _REPORTED_WHEN_KEYS:
+            raise ValueError("invalid reported_when entry")
+        value = entry["value"]
+        path = entry["input"]
+        if not (
+            _nonempty_text(entry["id"])
+            and _nonempty_text(entry["message"])
+            and (
+                _nonempty_text(value)
+                or (type(value) is int and abs(value) < INTEGER_SAFE_BOUND)
+            )
+            and isinstance(path, str)
+            and (path == "" or path in inputs)
+        ):
+            raise ValueError("invalid reported_when entry")
+        _validate_report_condition(entry["when"], request_concepts, state_fields)
+    return [entry["id"] for entry in entries]
+
+
+def _validate_federal_invariants(invariants: object, counts: frozenset[str]) -> None:
+    if not isinstance(invariants, list):
+        raise ValueError("invalid federal invariants")
+    ids = []
+    for invariant in invariants:
+        if not isinstance(invariant, dict) or set(invariant) != _INVARIANT_KEYS:
+            raise ValueError("invalid federal invariant")
+        statuses = invariant["statuses"]
+        predicates = invariant["predicates"]
+        if not (
+            _nonempty_text(invariant["id"])
+            and _nonempty_text(invariant["message"])
+            and isinstance(statuses, list)
+            and statuses
+            and len(statuses) == len(set(statuses))
+            and set(statuses) <= _STATUSES
+            and invariant["when_true"] == []
+            and isinstance(invariant["when_present"], list)
+            and set(invariant["when_present"]) <= counts
+            and isinstance(predicates, list)
+            and predicates
+            and all(
+                isinstance(p, dict)
+                and set(p) == {"left", "op", "right"}
+                and p["op"] == "le"
+                and all(
+                    isinstance(p[side], dict)
+                    and set(p[side]) == {"concept"}
+                    and p[side]["concept"] in counts
+                    for side in ("left", "right")
+                )
+                for p in predicates
+            )
+        ):
+            raise ValueError("invalid federal invariant")
+        ids.append(invariant["id"])
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate federal invariant")
+
+
 def _validate_reported_when(manifest: dict) -> None:
     federal = manifest["federal"]
-    if (
-        set(federal) != _FEDERAL_KEYS
-        or federal["reported_when"] != []
-        or federal["invariants"] != []
-    ):
-        raise ValueError("federal.reported_when and federal.invariants are reserved")
+    if set(federal) != _FEDERAL_KEYS:
+        raise ValueError("federal sections do not match this reader")
     normalized = {
         derivation["id"]
         for derivation in manifest["derivations"]
@@ -131,6 +204,18 @@ def _validate_reported_when(manifest: dict) -> None:
         if concept["meaning"] != "Derived"
         and (concept["id"] not in normalized or concept["id"] in _MODEL_NORMALIZED)
     )
+    counts = frozenset(
+        concept["id"]
+        for concept in manifest["concepts"]
+        if concept["meaning"] != "Derived" and concept["unit"] == "NumberOfPeople"
+    )
+    fields = {concept["field"] for concept in manifest["concepts"]}
+    federal_ids = _validate_entries(
+        federal["reported_when"], request_concepts, set(), fields
+    )
+    if len(federal_ids) != len(set(federal_ids)):
+        raise ValueError("duplicate reported assumption id")
+    _validate_federal_invariants(federal["invariants"], counts)
     for form in manifest["forms"]:
         state_fields = {
             fact["field"] for fact in form["facts"] if fact["kind"] == "state"
@@ -138,27 +223,12 @@ def _validate_reported_when(manifest: dict) -> None:
         prefix = f"state_facts.{form['jurisdiction']}."
         ids = [entry["id"] for entry in form["conventions"]]
         ids += [entry["id"] for entry in form.get("line_conventions", ())]
-        for entry in form["reported_when"]:
-            if set(entry) != _REPORTED_WHEN_KEYS:
-                raise ValueError("invalid reported_when entry")
-            value = entry["value"]
-            path = entry["input"]
-            if not (
-                _nonempty_text(entry["id"])
-                and _nonempty_text(entry["message"])
-                and (
-                    _nonempty_text(value)
-                    or (type(value) is int and abs(value) < INTEGER_SAFE_BOUND)
-                )
-                and isinstance(path, str)
-                and (
-                    path == ""
-                    or (path.startswith(prefix) and path[len(prefix) :] in state_fields)
-                )
-            ):
-                raise ValueError("invalid reported_when entry")
-            _validate_report_condition(entry["when"], request_concepts, state_fields)
-            ids.append(entry["id"])
+        ids += _validate_entries(
+            form["reported_when"],
+            request_concepts,
+            state_fields,
+            {prefix + field for field in state_fields},
+        )
         if len(ids) != len(set(ids)):
             raise ValueError("duplicate reported assumption id")
 

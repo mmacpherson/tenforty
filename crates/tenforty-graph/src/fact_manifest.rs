@@ -23,7 +23,9 @@ pub(crate) use lowering::{
     Condition, DerivationKind, DerivationTable, FederalFact, FederalSource, Quantity,
     COMPONENT_PARTS, DEDUCTION_ELECTIONS,
 };
-pub(crate) use reporting::{ReportCondition, ReportValue, ValidatedReportedWhen};
+pub(crate) use reporting::{
+    InputOp, ReportCondition, ReportValue, ValidatedInputInvariant, ValidatedReportedWhen,
+};
 
 const EXPECTED_MANIFEST_VERSION: u32 = 4;
 const EXPECTED_PREDICATE_DOMAIN: &str = "integer_within_binary64_safe_range";
@@ -544,6 +546,8 @@ pub(crate) struct ValidatedManifest {
     pub(crate) no_tax: BTreeMap<String, ValidatedNoTax>,
     pub(crate) derivations: DerivationTable,
     pub(crate) federal_facts: Vec<FederalFact>,
+    pub(crate) federal_reported_when: Vec<ValidatedReportedWhen>,
+    pub(crate) federal_invariants: Vec<ValidatedInputInvariant>,
 }
 
 /// Canonical public semantic bindings that cannot be inferred from graph `Op::Fact`
@@ -954,7 +958,7 @@ fn validate_manifest_against_graph_inner<S, T>(
             len: manifest_json.len(),
         });
     }
-    let raw: RawManifest = serde_json::from_str(manifest_json)?;
+    let mut raw: RawManifest = serde_json::from_str(manifest_json)?;
     let meta = graph
         .meta
         .as_ref()
@@ -1030,6 +1034,14 @@ fn validate_manifest_against_graph_inner<S, T>(
 
     let derivations =
         lowering::validate_derivations(raw.derivations, &concepts, &raw.context_fields)?;
+    let federal_reported_when = reporting::validate_federal_reported_when(
+        std::mem::take(&mut raw.federal.reported_when),
+        &concepts,
+    )?;
+    let federal_invariants = reporting::validate_federal_invariants(
+        std::mem::take(&mut raw.federal.invariants),
+        &concepts,
+    )?;
     let (federal_facts, federal_counts) =
         lowering::validate_federal(raw.federal, graph, &concepts, &derivations)?;
 
@@ -1689,6 +1701,8 @@ fn validate_manifest_against_graph_inner<S, T>(
         no_tax,
         derivations,
         federal_facts,
+        federal_reported_when,
+        federal_invariants,
     })
 }
 
@@ -2438,11 +2452,77 @@ mod tests {
             ("unknown_federal_section_key", |v| {
                 v["federal"]["reports"] = json!([]);
             }),
-            ("reserved_federal_reported_when_declared", |v| {
-                v["federal"]["reported_when"] = json!([{"id": "x", "input": "", "value": "v", "message": "m", "when": {"always": true}}]);
+            ("federal_reported_when_reads_state_fact", |v| {
+                v["federal"]["reported_when"][0]["when"] =
+                    json!({"not": {"state_present": "state_wages"}});
             }),
-            ("reserved_federal_invariants_declared", |v| {
-                v["federal"]["invariants"] = json!([{"id": "x"}]);
+            ("federal_reported_when_input_not_a_field", |v| {
+                v["federal"]["reported_when"][1]["input"] =
+                    json!("state_facts.NY.num_ctc_dependents");
+            }),
+            ("federal_reported_when_duplicate_id", |v| {
+                let id = v["federal"]["reported_when"][0]["id"].clone();
+                v["federal"]["reported_when"][1]["id"] = id;
+            }),
+            ("federal_reported_when_unknown_key", |v| {
+                v["federal"]["reported_when"][0]["state"] = json!(null);
+            }),
+            ("federal_reported_when_positive_extra_key", |v| {
+                v["federal"]["reported_when"][0]["when"] =
+                    json!({"positive": {"concept": "wages", "strict": true}});
+            }),
+            ("federal_reported_when_positive_derived", |v| {
+                v["federal"]["reported_when"][0]["when"] =
+                    json!({"positive": {"concept": "ctc-qualifying-children"}});
+            }),
+            ("reported_value_beyond_binary64_integers", |v| {
+                v["federal"]["reported_when"][0]["value"] = json!(9_007_199_254_740_992_i64);
+            }),
+            ("reported_value_negative_beyond_binary64_integers", |v| {
+                v["federal"]["reported_when"][0]["value"] = json!(-9_007_199_254_740_992_i64);
+            }),
+            ("federal_invariant_unknown_operator", |v| {
+                v["federal"]["invariants"][0]["predicates"][0]["op"] = json!("lt");
+            }),
+            ("federal_invariant_node_operand", |v| {
+                v["federal"]["invariants"][0]["predicates"][0]["left"] =
+                    json!({"node": "us_form_8812_L1_num_qualifying_children"});
+            }),
+            ("federal_invariant_money_operand", |v| {
+                v["federal"]["invariants"][0]["predicates"][0]["right"] =
+                    json!({"concept": "wages"});
+            }),
+            ("federal_invariant_derived_operand", |v| {
+                v["federal"]["invariants"][0]["predicates"][0]["right"] =
+                    json!({"concept": "ctc-other-dependents"});
+            }),
+            ("federal_invariant_when_present_not_a_count", |v| {
+                v["federal"]["invariants"][0]["when_present"] = json!(["wages"]);
+            }),
+            ("federal_invariant_when_true", |v| {
+                v["federal"]["invariants"][0]["when_true"] = json!(["eitc-eligibility"]);
+            }),
+            ("federal_invariant_unknown_key", |v| {
+                v["federal"]["invariants"][0]["field"] = json!("num_ctc_dependents");
+            }),
+            ("federal_invariant_no_predicates", |v| {
+                v["federal"]["invariants"][0]["predicates"] = json!([]);
+            }),
+            ("federal_invariant_no_statuses", |v| {
+                v["federal"]["invariants"][0]["statuses"] = json!([]);
+            }),
+            ("federal_invariant_unknown_status", |v| {
+                v["federal"]["invariants"][0]["statuses"][0] = json!("Joint");
+            }),
+            ("federal_invariant_duplicate_id", |v| {
+                let invariant = v["federal"]["invariants"][0].clone();
+                v["federal"]["invariants"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(invariant);
+            }),
+            ("missing_federal_invariants", |v| {
+                v["federal"].as_object_mut().unwrap().remove("invariants");
             }),
             ("missing_federal_reported_when", |v| {
                 v["federal"]
