@@ -1,5 +1,27 @@
 ## [Unreleased]
 
+### Added — a Schedule SE for each spouse on 2024–2025 joint returns
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `filer_self_employment_income` and
+  `spouse_self_employment_income` (Married/Joint, 2024–2025, graph engine),
+  passed together, zero allowed. Each spouse with $400 of net earnings gets
+  their own Schedule SE, with their own wage base, and the taxes add on
+  Schedule 2 line 4. Their sum is the household `self_employment_income`.
+- `filer_social_security_wages` and `spouse_social_security_wages` (W-2 box 3
+  plus box 7) set each spouse's Schedule SE line 8a. With nonzero
+  `w2_income` both are required (`UnsupportedInputError`, code
+  `required_fact`); they are never inferred from `w2_income`.
+- Form 8995 lists each spouse's business separately, both net of their own
+  deductible half of self-employment tax. Above the Form 8995 limit a return
+  with a business for each spouse is refused (identifier
+  `federal.form_8995a.two_businesses`). A net loss across the two records
+  `federal.form_8995.qbi_loss_carryforward_not_tracked`.
+- On a split return `federal.schedule_se.joint_one_schedule_se` is not
+  recorded. OTS refuses the new inputs for every year.
+- `federal_se_tax` now reads Schedule 2 line 4 (both schedules). Calls
+  without the new inputs give the same results and records as before.
+
 ### Added — `filer_blind` and `spouse_blind`
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and

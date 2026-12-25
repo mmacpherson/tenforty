@@ -470,6 +470,25 @@ def test_split_solves_and_rates_each_spouse():
         target, **inputs, for_input="filer_self_employment_income"
     )
     assert solved == pytest.approx(50_000.0, abs=0.05)
+    wages = solve_for_income(
+        target, **dict(SPLIT, w2_income=0.0), for_input="w2_income"
+    )
+    assert wages == pytest.approx(100_000.0, abs=0.05)
+    covered = solve_for_income(
+        evaluate_return(
+            **dict(SPLIT, filer_social_security_wages=150_000.0)
+        ).federal_total_tax,
+        **SPLIT,
+        for_input="filer_social_security_wages",
+    )
+    assert evaluate_return(
+        **dict(SPLIT, filer_social_security_wages=covered)
+    ).federal_total_tax == pytest.approx(
+        evaluate_return(
+            **dict(SPLIT, filer_social_security_wages=150_000.0)
+        ).federal_total_tax,
+        abs=0.01,
+    )
     with pytest.raises(UnsupportedInputError) as refused:
         marginal_rate(**SPLIT, wrt="self_employment_income")
     assert refused.value.code == "invalid_axis"

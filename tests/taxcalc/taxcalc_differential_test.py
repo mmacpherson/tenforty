@@ -314,6 +314,7 @@ def taxcalc_batch(cases, wage_attribution="primary"):
             c = cases[i]
             mars = MARS[c["status"]]
             wages_on_spouse = wage_attribution == "spouse" and mars == 2
+            split = "se_p" in c
             recs.append(
                 {
                     "RECID": i + 1,
@@ -321,11 +322,15 @@ def taxcalc_batch(cases, wage_attribution="primary"):
                     "XTOT": 2 if mars == 2 else 1,
                     **taxcalc_obbba_fields(c, mars),
                     "e00200": c["w2"],
-                    "e00200p": 0.0 if wages_on_spouse else c["w2"],
-                    "e00200s": c["w2"] if wages_on_spouse else 0.0,
+                    "e00200p": c["w2_p"]
+                    if split
+                    else (0.0 if wages_on_spouse else c["w2"]),
+                    "e00200s": c["w2_s"]
+                    if split
+                    else (c["w2"] if wages_on_spouse else 0.0),
                     "e00900": c["se"],
-                    "e00900p": c["se"],
-                    "e00900s": 0.0,
+                    "e00900p": c["se_p"] if split else c["se"],
+                    "e00900s": c["se_s"] if split else 0.0,
                     "PT_binc_w2_wages": c.get("qbi_w2_wages", 0.0),
                     "PT_ubia_property": c.get("qbi_ubia", 0.0),
                     "PT_SSTB_income": int(c.get("qbi_is_sstb", False)),
@@ -385,7 +390,7 @@ def tenforty_components(case, backend):
 
 def _assert_components_match_taxcalc(backend, cases):
     expected = taxcalc_batch(cases)
-    mfj_present = any(c["status"] == "Married/Joint" for c in cases)
+    mfj_present = any(c["status"] == "Married/Joint" and "se_p" not in c for c in cases)
     expected_alt = taxcalc_batch(cases, "spouse") if mfj_present else expected
 
     failures = []
@@ -484,3 +489,52 @@ def test_qbi_business_inputs_match_taxcalc(cases):
 def test_ots_qbi_business_inputs_match_taxcalc(cases):
     """Generated OTS wages, UBIA, and SSTB inputs agree with TaxCalc."""
     _assert_components_match_taxcalc("ots", cases)
+
+
+def _split_case(year, se_p, se_s, w2_p, w2_s):
+    """Build a joint return whose wages and business income are each spouse's own."""
+    return {
+        **_anchor(status="Married/Joint", year=year),
+        "w2": w2_p + w2_s,
+        "se": se_p + se_s,
+        "se_p": se_p,
+        "se_s": se_s,
+        "w2_p": w2_p,
+        "w2_s": w2_s,
+    }
+
+
+_SPLIT_DOLLARS = st.one_of(
+    st.sampled_from((0, 60_000, 150_000, 176_100, 190_688)),
+    st.integers(min_value=0, max_value=200_000),
+).map(float)
+
+
+# TaxCalc is an expensive oracle, so the split cases are batched and bounded.
+# Each spouse's wages are all Social Security wages (TaxCalc's e00200p/s), and
+# taxable income stays under the Form 8995 limit so both businesses are listed.
+@settings(
+    max_examples=30,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
+)
+@given(
+    cases=st.lists(
+        st.builds(
+            _split_case,
+            st.sampled_from((2024, 2025)),
+            _SPLIT_DOLLARS,
+            _SPLIT_DOLLARS,
+            _SPLIT_DOLLARS,
+            _SPLIT_DOLLARS,
+        ).filter(lambda c: c["w2"] + c["se"] < 330_000),
+        min_size=1,
+        max_size=30,
+    )
+)
+@example(cases=[_split_case(2025, 150_000.0, 0.0, 0.0, 150_000.0)])
+@example(cases=[_split_case(2025, 150_000.0, 0.0, 150_000.0, 0.0)])
+@example(cases=[_split_case(2025, 150_000.0, 150_000.0, 0.0, 0.0)])
+def test_split_joint_self_employment_matches_taxcalc(cases):
+    """Each spouse's Schedule SE agrees with TaxCalc's per-spouse SE tax."""
+    _assert_components_match_taxcalc("graph", cases)

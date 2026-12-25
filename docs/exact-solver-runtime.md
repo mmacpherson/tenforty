@@ -359,7 +359,13 @@ where the form binds none, the solve raises `invalid_axis`. Any raw amount
 field can be the axis. `w2_income`, `self_employment_income`
 and the two dividend fields have preparation of their own (the SE wage
 carrier and the dividend lift, re-derived on every candidate); the others are
-plain carriers that are fanned out like a supplied value. Prepared itemized
+plain carriers that are fanned out like a supplied value. On a 2024–2025
+joint return split by spouse, `filer_self_employment_income`,
+`spouse_self_employment_income`, `filer_social_security_wages` and
+`spouse_social_security_wages` are axes, and each candidate re-derives the
+household business income as the pair's sum; `self_employment_income` is
+then not an axis (`invalid_axis`), nor are the per-spouse inputs on a return
+without the split. Prepared itemized
 carriers stay fixed. A candidate the public path would refuse (a
 line-conditional fact it needs, a declared invariant) raises that refusal.
 

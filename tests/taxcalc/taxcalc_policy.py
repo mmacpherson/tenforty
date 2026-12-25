@@ -1153,7 +1153,16 @@ def tenforty_inputs(case: dict) -> dict:
         "year": case["year"],
         "filing_status": case["status"],
         "w2_income": case["w2"],
-        "self_employment_income": case["se"],
+        **(
+            {
+                "filer_self_employment_income": case["se_p"],
+                "spouse_self_employment_income": case["se_s"],
+                "filer_social_security_wages": case["w2_p"],
+                "spouse_social_security_wages": case["w2_s"],
+            }
+            if "se_p" in case
+            else {"self_employment_income": case["se"]}
+        ),
         "qbi_w2_wages": case.get("qbi_w2_wages", 0.0),
         "qbi_ubia": case.get("qbi_ubia", 0.0),
         "qbi_is_sstb": case.get("qbi_is_sstb", False),

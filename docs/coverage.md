@@ -35,7 +35,9 @@ the [inputs](api-reference.md#arguments):
 - **Schedule D**: netting of your short- and long-term totals, the $3,000
   ($1,500 married filing separately) loss limit, and the qualified dividends
   and capital gain tax worksheet.
-- **Schedule SE**: self-employment tax for one person.
+- **Schedule SE**: self-employment tax for one person, or on a 2024–2025
+  joint return given each spouse's business income, one Schedule SE for each
+  spouse.
 - **Form 8995 or 8995-A**: the qualified business income deduction for one
   business, or one aggregation of businesses.
 - **Schedule 8812**: the child tax credit and the credit for other
@@ -173,7 +175,14 @@ taxes on Schedule 2.
   understated.
 - **Nonresident or dual-status alien.** The return is computed as a full-year
   resident's Form 1040. Out of scope.
-- **Married filing jointly with self-employment income.** `w2_income` and
+- **Married filing jointly with self-employment income.** For 2024–2025,
+  pass `filer_self_employment_income` and `spouse_self_employment_income`,
+  and with wages `filer_social_security_wages` and
+  `spouse_social_security_wages` (W-2 box 3 plus box 7), to get a Schedule SE
+  for each spouse; none of what follows applies then. A return with a
+  business for each spouse over the Form 8995 limit is refused, and a net
+  qualified business loss across the two records that its carryforward is
+  not tracked. Otherwise `w2_income` and
   `self_employment_income` are household totals, and Schedule SE is computed
   once, for one person, with none of the household's wages counted toward
   the Social Security wage base. Self-employment tax can be overstated when
@@ -190,11 +199,12 @@ taxes on Schedule 2.
   Below that point (a household total under $433.14, zero or negative) no
   record appears, but a loss in one spouse's business can still hide the
   other spouse's profit, whose self-employment tax is then left out, so tax
-  can be understated with no record. There are no per-spouse inputs yet. See [State facts](state-facts.md) for
-  the exact trigger.
+  can be understated with no record. Before 2024 there are no per-spouse
+  inputs. See [State facts](state-facts.md) for the exact trigger.
 - **W-2 boxes 3 and 5.** `w2_income` is box 1. On a return that is not
   joint, Schedule SE takes it as the Social Security wages (box 3) that
-  count toward the wage base. Form 8959 takes it as Medicare wages (box 5)
+  count toward the wage base; on a joint return split by spouse, each
+  spouse's own box 3 is an input. Form 8959 takes it as Medicare wages (box 5)
   and reports that in `result.assumptions`. Either can be off when
   retirement deferrals or other pre-tax amounts make the boxes differ.
 - **28%-rate gain and unrecaptured section 1250 gain.** There is no input for

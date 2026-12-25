@@ -202,6 +202,28 @@ class TaxGuide:
         return "\n".join(lines)
 
 
+SE_SPLIT_YEARS = (2024, 2025)
+
+
+def _joint_se_limitation(year: int) -> str:
+    split = (
+        "Passing each spouse's self-employment income and Social Security wages instead computes a "
+        "Schedule SE for each spouse, and no such record appears. "
+        if year in SE_SPLIT_YEARS
+        else ""
+    )
+    return (
+        "On a joint return given only self_employment_income, wages and self-employment income are "
+        "household totals, so self-employment tax is not worked out per spouse and can be too high or too low. "
+        "A joint return with at least $433.14 of self-employment income ($400 of net earnings) "
+        "records federal.schedule_se.joint_one_schedule_se in result.assumptions. "
+        "Below that, including a zero or negative total, no record appears, "
+        "yet if one spouse's business loss offsets the other spouse's profit, "
+        "self-employment tax on that profit is left out and tax can be understated. "
+        + split
+    )
+
+
 def _example(year: int, state: str | None) -> str:
     extra = ""
     if state:
@@ -268,6 +290,26 @@ def _federal(year: int) -> TaxGuide:
             "Itemizing? Prepare allowable non-tax deductions for regular tax and AMT with `tf.FederalItemized(regular_tax=..., amt=...)`. Enter state and local taxes separately.",
         ),
     )
+    if year in SE_SPLIT_YEARS:
+        questions += (
+            Question(
+                (
+                    "filer_self_employment_income",
+                    "spouse_self_employment_income",
+                    "filer_social_security_wages",
+                    "spouse_social_security_wages",
+                ),
+                (
+                    "Married filing jointly with self-employment income? Ask which spouse earned it: each "
+                    "spouse with a business files their own Schedule SE. Pass each spouse's net profit "
+                    "(Schedule C line 31) as filer_self_employment_income and spouse_self_employment_income, "
+                    "zero allowed, instead of self_employment_income. With W-2 wages on the return, also ask "
+                    "each spouse's own Social Security wages (W-2 box 3 plus box 7, zero allowed) as "
+                    "filer_social_security_wages and spouse_social_security_wages: only a spouse's own wages "
+                    "use up that spouse's Social Security wage base."
+                ),
+            ),
+        )
     if year == 2025:
         questions += (
             Question(
@@ -308,14 +350,8 @@ def _federal(year: int) -> TaxGuide:
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
             ),
             (
-                "On a joint return, wages and self-employment income are household totals, "
-                "so self-employment tax is not worked out per spouse and can be too high or too low. "
-                "A joint return with at least $433.14 of self-employment income ($400 of net earnings) "
-                "records federal.schedule_se.joint_one_schedule_se in result.assumptions. "
-                "Below that, including a zero or negative total, no record appears, "
-                "yet if one spouse's business loss offsets the other spouse's profit, "
-                "self-employment tax on that profit is left out and tax can be understated. "
-                "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
+                _joint_se_limitation(year)
+                + "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
                 "are taxed at the 0%, 15% and 20% rates."
             ),
             (

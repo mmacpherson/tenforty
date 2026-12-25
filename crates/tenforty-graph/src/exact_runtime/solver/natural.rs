@@ -222,8 +222,13 @@ impl NaturalRow<'_> {
                 let float = sum
                     .to_f64(meter)
                     .map_err(|kind| Failure::Invalid(kind, Some(bindings.self_employment)))?;
-                let value = crate::exact_point::exact_from_f64(float, meter)
-                    .map_err(|kind| Failure::Invalid(kind, Some(bindings.self_employment)))?;
+                let decimal =
+                    crate::canonical_float::canonical_f64_decimal(float).map_err(|_| {
+                        Failure::Invalid("nonfinite_input", Some(bindings.self_employment))
+                    })?;
+                let value = Exact::from_decimal(decimal, meter).map_err(|_| {
+                    Failure::Invalid("resource_limit", Some(bindings.self_employment))
+                })?;
                 (bindings.self_employment, value)
             }
             None => (
