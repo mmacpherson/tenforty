@@ -13,8 +13,8 @@ use crate::exact_number::Exact;
 use crate::fact::{Absence, FactUnit, INTEGER_LIMIT};
 use crate::fact_manifest::{
     load_authenticated_pair, parse_status, ConceptUnit, Condition, DerivationKind, FederalSource,
-    PolicyProvenance, Quantity, ValidatedForm, ValidatedInvariantQuantity, ValidatedManifest,
-    ValidatedRequiredWhen, COMPONENT_PARTS,
+    PolicyProvenance, Quantity, ReportCondition, ValidatedForm, ValidatedInvariantQuantity,
+    ValidatedManifest, ValidatedRequiredWhen, COMPONENT_PARTS,
 };
 use crate::graph::{FilingStatus, NodeId};
 use crate::operation_math::Scalar;
@@ -595,7 +595,7 @@ impl<'a> Lowering<'a> {
 
     /// The `federal.facts` writes as (node name, node, value): only nonzero
     /// values, after derivation.
-    fn federal_writes(&mut self) -> Result<Vec<(String, NodeId, Exact)>, ShadowError> {
+    fn federal_writes(&mut self) -> Result<FederalWrites, ShadowError> {
         let manifest = self.manifest;
         let mut writes = Vec::new();
         for fact in &manifest.federal_facts {
@@ -611,13 +611,51 @@ impl<'a> Lowering<'a> {
     }
 
     /// The `federal.facts` writes, formatted by node name.
+    #[cfg(test)]
     fn federal_inputs(&mut self) -> Result<BTreeMap<String, String>, ShadowError> {
-        Ok(self
-            .federal_writes()?
-            .into_iter()
-            .map(|(name, _, value)| (name, format_exact(&value)))
-            .collect())
+        Ok(format_writes(&self.federal_writes()?))
     }
+
+    /// Whether a reported assumption's condition holds for this request;
+    /// `supplied_fields` holds the state facts the caller supplied.
+    fn reported(
+        &mut self,
+        condition: &ReportCondition,
+        supplied_fields: &BTreeSet<String>,
+    ) -> Result<bool, ShadowError> {
+        Ok(match condition {
+            ReportCondition::Always => true,
+            ReportCondition::All(items) => {
+                for item in items {
+                    if !self.reported(item, supplied_fields)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            ReportCondition::Any(items) => {
+                for item in items {
+                    if self.reported(item, supplied_fields)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            ReportCondition::Not(inner) => !self.reported(inner, supplied_fields)?,
+            ReportCondition::Nonzero(concept) => !exact_is_zero(&self.value(concept)?),
+            ReportCondition::Present(concept) => self.raw_present(concept),
+            ReportCondition::StatePresent(field) => supplied_fields.contains(field),
+        })
+    }
+}
+
+type FederalWrites = Vec<(String, NodeId, Exact)>;
+
+fn format_writes(writes: &FederalWrites) -> BTreeMap<String, String> {
+    writes
+        .iter()
+        .map(|(name, _, value)| (name.clone(), format_exact(value)))
+        .collect()
 }
 
 fn natural_is_nonzero(value: &Value) -> bool {
@@ -656,8 +694,9 @@ fn prepare_form(
     status: FilingStatus,
     request: &ShadowRequest,
     lowering: &mut Lowering<'_>,
-    federal_inputs: BTreeMap<String, String>,
+    federal_writes: FederalWrites,
 ) -> Result<ShadowOutput, ShadowError> {
+    let federal_inputs = format_writes(&federal_writes);
     let meter = lowering.meter;
     // Reject any unknown state fact key.
     let known_fields: BTreeSet<&str> = form
@@ -684,8 +723,7 @@ fn prepare_form(
     let mut bound_facts = BTreeMap::new();
     // The lowered federal values come first, so state line conventions read
     // the same normalized federal nodes Python's runtime holds.
-    let mut runtime_inputs: HashMap<NodeId, Exact> = lowering
-        .federal_writes()?
+    let mut runtime_inputs: HashMap<NodeId, Exact> = federal_writes
         .into_iter()
         .map(|(_, id, value)| (id, value))
         .collect();
@@ -883,7 +921,14 @@ fn prepare_form(
         }
     }
 
-    // 5. Manifest line_conventions (evaluated on exact graph)
+    // 5. Assumptions reported from the request alone
+    for reported in &form.reported_when {
+        if lowering.reported(&reported.condition, &supplied_fields)? {
+            assumptions.insert(reported.id.clone());
+        }
+    }
+
+    // 6. Manifest line_conventions (evaluated on exact graph)
     if !form.line_conventions.is_empty() {
         let eval_meter = WorkMeter::new(graph.limits, graph.limits.eval_work);
         let mut rt = Runtime::with_inputs(&graph.data, status, runtime_inputs, &eval_meter);
@@ -961,10 +1006,10 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
         Err(err) => return ShadowOutput::err(err),
     };
     let meter = WorkMeter::new(graph.limits, graph.limits.set_work);
-    let lowered = |request| -> Result<(Lowering<'_>, BTreeMap<String, String>), ShadowError> {
+    let lowered = |request| -> Result<(Lowering<'_>, FederalWrites), ShadowError> {
         let mut lowering = Lowering::new(manifest, request, status, &meter)?;
-        let federal_inputs = lowering.federal_inputs()?;
-        Ok((lowering, federal_inputs))
+        let writes = lowering.federal_writes()?;
+        Ok((lowering, writes))
     };
 
     if request.jurisdiction == "US" {
@@ -977,7 +1022,7 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
             ));
         }
         let federal_inputs = match lowered(request) {
-            Ok((_, federal_inputs)) => federal_inputs,
+            Ok((_, writes)) => format_writes(&writes),
             Err(err) => return ShadowOutput::err(err),
         };
         return ShadowOutput {
@@ -1017,7 +1062,7 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
             ));
         }
         let federal_inputs = match lowered(request) {
-            Ok((_, federal_inputs)) => federal_inputs,
+            Ok((_, writes)) => format_writes(&writes),
             Err(err) => return ShadowOutput::err(err),
         };
         return ShadowOutput {
@@ -1031,8 +1076,8 @@ pub(crate) fn shadow_prepare_request(request: &ShadowRequest) -> ShadowOutput {
         };
     };
 
-    let result = lowered(request).and_then(|(mut lowering, federal_inputs)| {
-        prepare_form(graph, form, status, request, &mut lowering, federal_inputs)
+    let result = lowered(request).and_then(|(mut lowering, writes)| {
+        prepare_form(graph, form, status, request, &mut lowering, writes)
     });
     match result {
         Ok(out) => out,
@@ -1664,6 +1709,100 @@ mod tests {
                 let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
                 expected.sort();
                 assert_eq!(assumptions, expected, "{year} {naturals}");
+            }
+        }
+    }
+
+    fn reported_ids(
+        jurisdiction: &str,
+        year: u16,
+        naturals: Value,
+        state_facts: Value,
+    ) -> Vec<String> {
+        let supplied: Vec<String> = naturals.as_object().unwrap().keys().cloned().collect();
+        let manifest = &authenticated_pair(year).unwrap().1;
+        let declared: BTreeSet<&str> = manifest.forms[jurisdiction]
+            .reported_when
+            .iter()
+            .map(|r| r.id.as_str())
+            .collect();
+        let out = run(json!({
+            "year": year, "jurisdiction": jurisdiction, "status": "Single",
+            "naturals": naturals, "supplied_naturals": supplied, "state_facts": state_facts
+        }));
+        assert_eq!(out.outcome, "ok", "{jurisdiction} {year}: {:?}", out.error);
+        out.assumptions
+            .unwrap()
+            .into_iter()
+            .filter(|id| declared.contains(id.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn reported_when_reads_normalized_values_and_supplied_state_facts() {
+        let ny_city = "ny.it201.city_resident_tax_not_included";
+        let ny_414h = "ny.it201.line_21.no_414h_contributions";
+        let mi_city = "mi.city_income_tax_not_included";
+        let mi_interest = "mi.schedule_1.line_10.us_obligation_interest_taxed";
+        let pa_wages = "pa.pa_40.line_1a.federal_wages";
+        for year in [2024u16, 2025u16] {
+            let cases: Vec<(&str, Value, Value, Vec<&str>)> = vec![
+                ("NY", json!({}), json!({}), vec![ny_city]),
+                (
+                    "NY",
+                    json!({"w2_income": 90000}),
+                    json!({}),
+                    vec![ny_city, ny_414h],
+                ),
+                (
+                    "NY",
+                    json!({"w2_income": 90000}),
+                    json!({"public_employee_414h_contributions": 0}),
+                    vec![ny_city],
+                ),
+                ("NY", json!({"w2_income": 0}), json!({}), vec![ny_city]),
+                ("MI", json!({"w2_income": 90000}), json!({}), vec![mi_city]),
+                (
+                    "MI",
+                    json!({"w2_income": 90000, "qualified_dividends": 500}),
+                    json!({}),
+                    vec![mi_city, mi_interest],
+                ),
+                (
+                    "MI",
+                    json!({"taxable_interest": 100}),
+                    json!({}),
+                    vec![mi_city, mi_interest],
+                ),
+                (
+                    "MI",
+                    json!({"taxable_interest": 100}),
+                    json!({"subtractions": 0}),
+                    vec![mi_city],
+                ),
+                (
+                    "MI",
+                    json!({"taxable_interest": 100}),
+                    json!({"subtractions": null}),
+                    vec![mi_city, mi_interest],
+                ),
+                ("PA", json!({"w2_income": 75000}), json!({}), vec![pa_wages]),
+                (
+                    "PA",
+                    json!({"w2_income": 75000}),
+                    json!({"state_wages": 0}),
+                    vec![],
+                ),
+                ("PA", json!({"taxable_interest": 100}), json!({}), vec![]),
+            ];
+            for (jurisdiction, naturals, state_facts, expected) in cases {
+                let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
+                expected.sort();
+                assert_eq!(
+                    reported_ids(jurisdiction, year, naturals.clone(), state_facts.clone()),
+                    expected,
+                    "{jurisdiction} {year} {naturals} {state_facts}"
+                );
             }
         }
     }

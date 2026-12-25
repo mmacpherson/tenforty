@@ -48,6 +48,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import TenForty.Concepts (Concept (..), Unit (..), concepts, contextFields)
+import TenForty.Concepts qualified as Concepts
 import TenForty.Derivation (Derivation (..), DerivationKind (..), componentParts, derivations)
 import TenForty.Expr hiding (Line)
 import TenForty.Expr qualified as E
@@ -260,6 +261,7 @@ checkObligations form =
     ++ [InvalidObligation "Multiple declarations for a fact or stub" | duplicate (map factLine (facts ++ bindings) ++ stubLines)]
     ++ [InvalidObligation "Duplicate federal binding" | duplicate [show (factKind b) | b <- bindings]]
     ++ [InvalidObligation "Duplicate state fact field" | duplicate stateFields]
+    ++ [InvalidObligation "Duplicate reported assumption id" | duplicate reportedIds]
     ++ [InvalidObligation "Duplicate public output field" | duplicate publicFields]
     ++ [InvalidObligation "Duplicate concept binding" | duplicate bound]
     ++ [InvalidObligation "Migrated form has an unclassified input" | not (null facts), any (\ln -> lineId ln `notElem` classified) (formInputs form)]
@@ -273,6 +275,10 @@ checkObligations form =
     publicIds = [lid | PublicOutput _ lid <- formObligations form]
     publicFields = [field | PublicOutput field _ <- formObligations form]
     stateFields = [field | Fact {factKind = StateFact field} <- facts]
+    reportedIds =
+      [ident | ReportedConvention ident _ _ _ _ <- formObligations form]
+        ++ [ident | ReportedWhenLine ident _ _ _ _ <- formObligations form]
+        ++ [ident | ReportedWhen ident _ _ _ _ <- formObligations form]
     classified = map factLine facts
     bound = [concept | Fact {factKind = Bound concept} <- facts]
     forbidden = concat [cs | DeclaredRejection (WhenNonzero _ cs _) <- formObligations form]
@@ -347,6 +353,16 @@ checkObligations form =
           ]
       ReportedWhenLine ident _ lid _ message ->
         complain "Invalid line-conditional assumption" [hasContent ident, hasContent message, Map.member lid (formLineMap form)]
+      ReportedWhen ident path value condition message ->
+        complain
+          "Invalid reported assumption"
+          [ not federalForm,
+            hasContent ident,
+            hasContent message,
+            Text.null path || path `elem` [statePath field | field <- stateFields],
+            validReportValue value,
+            validReportCondition condition
+          ]
       RequiredWhenLine field ident statuses lid message ->
         complain
           "Invalid line-conditional fact requirement"
@@ -385,6 +401,19 @@ checkObligations form =
             null (formInputs form),
             all isNoTaxDeclaration (formObligations form)
           ]
+    jurisdiction = Text.toUpper (Text.takeWhile (/= '_') (unFormId (formId form)))
+    statePath field = "state_facts." <> jurisdiction <> "." <> field
+    validReportValue (ReportText t) = hasContent t
+    validReportValue (ReportInteger _) = True
+    requestConcept c = maybe False ((/= Concepts.Derived) . conceptMeaning) (Map.lookup c catalogue)
+    validReportCondition condition = case condition of
+      ReportAlways -> True
+      ReportAll cs -> not (null cs) && all validReportCondition cs
+      ReportAny cs -> not (null cs) && all validReportCondition cs
+      ReportNot x -> validReportCondition x
+      ReportNonzero c -> requestConcept c
+      ReportPresent c -> requestConcept c
+      ReportStatePresent field -> field `elem` stateFields
     isNoTaxDeclaration NoIndividualIncomeTax {} = True
     isNoTaxDeclaration _ = False
     conditionalFactConcepts =

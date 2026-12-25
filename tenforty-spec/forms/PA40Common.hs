@@ -11,6 +11,7 @@ module PA40Common
 where
 
 import Data.Text (Text)
+import ReportedAssumptions
 import TenForty
 
 paSource :: Text
@@ -49,6 +50,7 @@ spouseIncomeNeededDescription =
 
 pa40 :: Int -> Either FormError Form
 pa40 year = form "pa_40" year $ do
+  pennsylvaniaReportedAssumptions
   -- PA-40 IN p. 4: show money amounts in whole dollars, $0.50 and over up.
   -- Each entry is rounded before the line sums.
   w2 <- fact DollarsUnit "L1a" "gross_compensation" "wages" "Gross compensation from W-2"

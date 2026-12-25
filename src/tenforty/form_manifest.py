@@ -11,7 +11,7 @@ from pathlib import Path
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
 
 FORMS_DIR = Path(__file__).with_name("forms")
-MANIFEST_VERSION = 3
+MANIFEST_VERSION = 4
 _MANIFEST_KEYS = frozenset(
     {
         "manifest_version",
@@ -70,8 +70,102 @@ def _validate_line_conventions(form: dict) -> None:
             raise ValueError("invalid line-conditional assumption")
 
 
+_REPORTED_WHEN_KEYS = frozenset({"id", "input", "value", "message", "when"})
+_FEDERAL_KEYS = frozenset({"write", "facts", "reported_when", "invariants"})
+# Concepts whose manifest normalization TaxReturnInput itself applies, so the
+# validated input holds the value every graph reader sees.
+_MODEL_NORMALIZED = frozenset({"ordinary-dividends"})
+
+
+def _nonempty_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _validate_report_condition(
+    condition: object, request_concepts: frozenset[str], state_fields: set[str]
+) -> None:
+    if not isinstance(condition, dict) or len(condition) != 1:
+        raise ValueError("invalid reported_when condition")
+    ((kind, operand),) = condition.items()
+    if kind == "always":
+        valid = operand is True
+    elif kind in ("all", "any"):
+        valid = isinstance(operand, list) and bool(operand)
+        for item in operand if valid else ():
+            _validate_report_condition(item, request_concepts, state_fields)
+    elif kind == "not":
+        _validate_report_condition(operand, request_concepts, state_fields)
+        valid = True
+    elif kind == "nonzero":
+        valid = (
+            isinstance(operand, dict)
+            and set(operand) == {"concept"}
+            and operand["concept"] in request_concepts
+        )
+    elif kind == "present":
+        valid = isinstance(operand, str) and operand in request_concepts
+    elif kind == "state_present":
+        valid = isinstance(operand, str) and operand in state_fields
+    else:
+        valid = False
+    if not valid:
+        raise ValueError("invalid reported_when condition")
+
+
+def _validate_reported_when(manifest: dict) -> None:
+    federal = manifest["federal"]
+    if (
+        set(federal) != _FEDERAL_KEYS
+        or federal["reported_when"] != []
+        or federal["invariants"] != []
+    ):
+        raise ValueError("federal.reported_when and federal.invariants are reserved")
+    normalized = {
+        derivation["id"]
+        for derivation in manifest["derivations"]
+        if derivation["kind"] == "normalize"
+    }
+    request_concepts = frozenset(
+        concept["id"]
+        for concept in manifest["concepts"]
+        if concept["meaning"] != "Derived"
+        and (concept["id"] not in normalized or concept["id"] in _MODEL_NORMALIZED)
+    )
+    for form in manifest["forms"]:
+        state_fields = {
+            fact["field"] for fact in form["facts"] if fact["kind"] == "state"
+        }
+        prefix = f"state_facts.{form['jurisdiction']}."
+        ids = [entry["id"] for entry in form["conventions"]]
+        ids += [entry["id"] for entry in form.get("line_conventions", ())]
+        for entry in form["reported_when"]:
+            if set(entry) != _REPORTED_WHEN_KEYS:
+                raise ValueError("invalid reported_when entry")
+            value = entry["value"]
+            path = entry["input"]
+            if not (
+                _nonempty_text(entry["id"])
+                and _nonempty_text(entry["message"])
+                and (
+                    _nonempty_text(value)
+                    or (type(value) is int and abs(value) < INTEGER_SAFE_BOUND)
+                )
+                and isinstance(path, str)
+                and (
+                    path == ""
+                    or (path.startswith(prefix) and path[len(prefix) :] in state_fields)
+                )
+            ):
+                raise ValueError("invalid reported_when entry")
+            _validate_report_condition(entry["when"], request_concepts, state_fields)
+            ids.append(entry["id"])
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate reported assumption id")
+
+
 def _validate_conditional_facts(manifest: dict) -> None:
     concepts = {concept["id"] for concept in manifest["concepts"]}
+    _validate_reported_when(manifest)
     for form in manifest["forms"]:
         _validate_line_conventions(form)
         for fact in form["facts"]:

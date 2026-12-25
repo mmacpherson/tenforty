@@ -39,7 +39,7 @@ from pydantic import (
 )
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
-from .form_manifest import FORMS_DIR, jurisdiction_form
+from .form_manifest import FORMS_DIR, concept_fields, jurisdiction_form
 from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
 from .models import (
     Assumption,
@@ -377,7 +377,6 @@ class Convention:
 
 NY_CITY_TAX_ID = "ny.it201.city_resident_tax_not_included"
 MI_CITY_TAX_ID = "mi.city_income_tax_not_included"
-MI_CITY_TAX_BEAD = "tenforty-s48h.98"
 
 WA_CAPITAL_GAINS_EXCISE_FIRST_YEAR = 2022
 WA_CAPITAL_GAINS_EXCISE_ASSUMPTION = Assumption(
@@ -413,32 +412,6 @@ _CONVENTIONS: tuple[Convention, ...] = (
         future_input="tenforty-r6ap",
     ),
     Convention(
-        id=MI_CITY_TAX_ID,
-        state="MI",
-        statuses=(
-            "Single",
-            "Married/Joint",
-            "Married/Sep",
-            "Head_of_House",
-            "Widow(er)",
-        ),
-        years=(2024, 2025),
-        engines=("graph",),
-        value="not_included",
-        text=(
-            "Michigan state_total_tax is the state income tax only (MI-1040 "
-            "line 21, plus use tax). Michigan city income taxes, levied by "
-            "Detroit and about two dozen other cities on their residents and on "
-            "nonresidents who work there, are filed on a separate city return "
-            "and are not computed or included: the return is figured as if the "
-            "filer owed no city income tax. A Detroit resident owes 2.4% of "
-            "city taxable income on top of it (1.2% for a nonresident who works "
-            "in Detroit); the other cities' resident rates are 1% to 2%."
-        ),
-        input_path=None,
-        future_input=MI_CITY_TAX_BEAD,
-    ),
-    Convention(
         id=NY_CITY_TAX_ID,
         state="NY",
         statuses=(
@@ -449,7 +422,7 @@ _CONVENTIONS: tuple[Convention, ...] = (
             "Widow(er)",
         ),
         years=(2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025),
-        engines=("ots", "graph"),
+        engines=("ots",),
         value="not_included",
         text=(
             "New York state_total_tax is New York State tax only (Form IT-201 "
@@ -727,13 +700,10 @@ _PA_FEDERAL_WAGES_TEXT = (
     "compensation (PA-40 IN, Line 1a). With such deferrals, PA tax is "
     "understated. "
 )
-_PA_FEDERAL_WAGES_REMEDY: dict[Engine, str] = {
-    "graph": "Pass state_facts.PA(state_wages=...) with W-2 box 16.",
-    "ots": (
-        "OTS cannot take box 16; backend='graph' takes it as "
-        "state_facts.PA(state_wages=...)."
-    ),
-}
+_PA_FEDERAL_WAGES_OTS_REMEDY = (
+    "OTS cannot take box 16; backend='graph' takes it as "
+    "state_facts.PA(state_wages=...)."
+)
 PA_FEDERAL_GAINS_ID = "pa.pa_40.line_5.federal_gains"
 _PA_FEDERAL_GAINS_TEXT = (
     "PA-40 line 5 takes short_term_capital_gains plus long_term_capital_gains "
@@ -769,16 +739,14 @@ def pa_line_assumptions(
     if not (row.state == "PA" and row.engine and row.year in _PA_JOINT_CLASSES_YEARS):
         return ()
     records = []
-    if inputs.get("w2_income") and (
-        row.engine == "ots" or supplied.get("state_wages") is None
-    ):
+    if row.engine == "ots" and inputs.get("w2_income"):
         records.append(
             Assumption(
                 id=PA_FEDERAL_WAGES_ID,
                 state="PA",
                 input_path="state_facts.PA.state_wages",
                 value="w2_box_1",
-                text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_REMEDY[row.engine],
+                text=_PA_FEDERAL_WAGES_TEXT + _PA_FEDERAL_WAGES_OTS_REMEDY,
             )
         )
     if inputs.get("short_term_capital_gains") or inputs.get("long_term_capital_gains"):
@@ -1395,7 +1363,6 @@ def nj_line_assumptions(
 
 NY_414H_ID = "ny.it201.line_21.no_414h_contributions"
 NY_414H_FACT = "public_employee_414h_contributions"
-_NY_414H_GRAPH_YEARS: tuple[int, ...] = (2024, 2025)
 _NY_414H_TEXT = (
     "New York Form IT-201 line 21 is 0: no public-employee 414(h) retirement "
     "contributions are added back. A public employee of New York State or its "
@@ -1405,32 +1372,21 @@ _NY_414H_TEXT = (
 )
 
 
-def ny_414h_assumption(
-    row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
-) -> Assumption | None:
-    """Return the no-414(h) reading on a NY return with wages and no such fact.
+def ny_414h_assumption(row: FactRow, inputs: Mapping[str, object]) -> Assumption | None:
+    """Return the OTS no-414(h) reading on a NY return with wages.
 
-    Graph 2024-2025 takes the amount as state_facts.NY.public_employee_414h_contributions;
     OTS has no input for line 21, so every OTS NY return with wages reports it.
     """
-    if not (row.state == "NY" and inputs.get("w2_income")):
+    if not (row.state == "NY" and row.engine != "graph" and inputs.get("w2_income")):
         return None
-    graph_fact = row.engine == "graph" and row.year in _NY_414H_GRAPH_YEARS
-    if graph_fact and supplied.get(NY_414H_FACT) is not None:
-        return None
-    remedy = (
-        f"Pass state_facts.NY({NY_414H_FACT}=...) with the W-2 amount, or 0 to "
-        "state that there are none."
-        if graph_fact
-        else "This backend cannot add them; graph 2024-2025 takes them as "
-        f"state_facts.NY({NY_414H_FACT}=...)."
-    )
     return Assumption(
         id=NY_414H_ID,
         state="NY",
-        input_path=f"state_facts.NY.{NY_414H_FACT}" if graph_fact else None,
+        input_path=None,
         value=0,
-        text=_NY_414H_TEXT + remedy,
+        text=_NY_414H_TEXT
+        + "This backend cannot add them; graph 2024-2025 takes them as "
+        f"state_facts.NY({NY_414H_FACT}=...).",
     )
 
 
@@ -1846,43 +1802,20 @@ def ots_separate_spouse_assumption(row: FactRow) -> Assumption | None:
 MI_US_INTEREST_ID = "mi.schedule_1.line_10.us_obligation_interest_taxed"
 MI_NET_OF_ENTERED_ID = "mi.schedule_1.line_31.net_of_entered_amounts"
 _MI_YEARS: tuple[int, ...] = (2024, 2025)
-_MI_US_INTEREST_TEXT = (
-    "Michigan Schedule 1 line 10 subtracts income from U.S. government "
-    "obligations (Series EE bonds, Treasury bills, notes and bonds, and fund "
-    "dividends from them) included in federal AGI. No input separates it from "
-    "taxable_interest or ordinary_dividends, so none was subtracted: Michigan "
-    "tax is too high by 4.25% of any such income (tenforty-s48h.91). Include "
-    "it in state_facts.MI(subtractions=...), the rest of Schedule 1 line 31; "
-    "supplying that fact, 0 included, settles Schedule 1 and ends this record."
-)
 
 
 def mi_line_assumptions(
     row: FactRow, inputs: Mapping[str, object], supplied: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
-    """Return the MI readings of U.S. obligation income and Schedule 1 line 31.
+    """Return the MI reading of Schedule 1 line 31.
 
-    Graph only (OTS refuses every Michigan return). U.S. obligation income is
-    reported on a return with interest or dividends while
-    state_facts.MI.subtractions is absent. A nonzero supplied subtractions is
-    read net of the exempt part of schedule_1_income tenforty subtracts itself,
-    which is reported where that part is nonzero.
+    Graph only (OTS refuses every Michigan return). A nonzero supplied
+    subtractions is read net of the exempt part of schedule_1_income tenforty
+    subtracts itself, which is reported where that part is nonzero.
     """
     if not (row.state == "MI" and row.engine == "graph" and row.year in _MI_YEARS):
         return ()
     records = []
-    if (inputs.get("taxable_interest") or inputs.get("ordinary_dividends")) and (
-        supplied.get("subtractions") is None
-    ):
-        records.append(
-            Assumption(
-                id=MI_US_INTEREST_ID,
-                state="MI",
-                input_path="state_facts.MI.subtractions",
-                value="taxed",
-                text=_MI_US_INTEREST_TEXT,
-            )
-        )
     other_income = max(_whole_dollars(inputs.get("schedule_1_income")), 0)
     exempt_other = max(
         other_income - _whole_dollars(supplied.get("taxable_other_income")), 0
@@ -3290,11 +3223,40 @@ def _eitc_determined(inputs: Mapping[str, object]) -> bool:
     )
 
 
+def _report_condition_holds(
+    condition: Mapping[str, object],
+    fields: Mapping[str, tuple[str, ...]],
+    inputs: Mapping[str, object],
+    present: frozenset[str],
+    supplied: Mapping[str, object],
+) -> bool:
+    ((kind, operand),) = condition.items()
+
+    def holds(inner: object) -> bool:
+        return _report_condition_holds(inner, fields, inputs, present, supplied)
+
+    if kind == "always":
+        return True
+    if kind == "all":
+        return all(holds(item) for item in operand)
+    if kind == "any":
+        return any(holds(item) for item in operand)
+    if kind == "not":
+        return not holds(operand)
+    if kind == "nonzero":
+        return bool(inputs.get(fields[operand["concept"]][0]))
+    if kind == "present":
+        field = fields[operand][0]
+        return field in present and inputs.get(field) is not None
+    return supplied.get(operand) is not None
+
+
 def recorded_assumptions(
     row: FactRow,
     supplied: Mapping[str, object],
     inputs: Mapping[str, object] | None = None,
     reported_lines: tuple[str, ...] = (),
+    present: frozenset[str] = frozenset(),
 ) -> tuple[Assumption, ...]:
     """Return the conventions and declared reported baselines used by this row.
 
@@ -3303,7 +3265,10 @@ def recorded_assumptions(
     reported only while the inputs leave the federal earned income credit
     undetermined. On OTS it holds the graph form's line-conditional ids that
     the same test applied to the OTS result selected (ca_ots_reported_lines),
-    reported with the graph's text.
+    reported with the graph's text. On the graph, each ``reported_when``
+    entry whose condition holds is reported: ``inputs`` are the validated
+    (normalized) inputs, ``present`` the input fields the caller supplied
+    non-null and ``supplied`` the active state facts.
     """
     records = [
         convention.record()
@@ -3355,6 +3320,20 @@ def recorded_assumptions(
                         text=convention["message"],
                     )
                 )
+        fields = concept_fields(row.year)
+        records.extend(
+            Assumption(
+                id=entry["id"],
+                state=row.state,
+                input_path=entry["input"] or None,
+                value=entry["value"],
+                text=entry["message"],
+            )
+            for entry in form["reported_when"]
+            if _report_condition_holds(
+                entry["when"], fields, inputs or {}, present, supplied
+            )
+        )
         for convention in form.get("line_conventions", ()):
             if convention["id"] not in reported_lines or (
                 convention["eitc_undetermined_only"] and _eitc_determined(inputs or {})

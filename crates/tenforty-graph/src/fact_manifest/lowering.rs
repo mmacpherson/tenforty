@@ -1,4 +1,4 @@
-//! Federal input lowering declared in the manifest (manifest version 3).
+//! Federal input lowering declared in the manifest (manifest version 4).
 //!
 //! `derivations` holds the closed expressions that compute derived and
 //! normalized concepts and internal federal quantities; `federal.facts` binds
@@ -94,6 +94,8 @@ enum RawCondition {
 pub(super) struct RawFederal {
     write: RawWriteRule,
     facts: Vec<RawFederalFact>,
+    reported_when: Vec<serde_json::Value>,
+    invariants: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -526,6 +528,11 @@ pub(super) fn validate_federal<S, T>(
     table: &DerivationTable,
 ) -> Result<(Vec<FederalFact>, FederalCounts), ManifestError> {
     let RawWriteRule::Nonzero = raw.write;
+    if !raw.reported_when.is_empty() || !raw.invariants.is_empty() {
+        return Err(ManifestError::MetadataMismatch(
+            "federal.reported_when and federal.invariants are reserved and must be empty".into(),
+        ));
+    }
     let graph_inputs: HashSet<NodeId> = graph.inputs.iter().copied().collect();
     let mut seen_nodes = HashSet::new();
     let mut counts: FederalCounts = HashMap::new();
