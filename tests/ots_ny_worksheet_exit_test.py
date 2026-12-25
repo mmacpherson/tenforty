@@ -23,7 +23,8 @@ from pathlib import Path
 
 import pytest
 
-pytestmark = pytest.mark.requires_ots
+# The cases span 2021-2025 in one child, so they need the tests' OTS reference.
+pytestmark = [pytest.mark.requires_ots, pytest.mark.requires_ots_reference]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

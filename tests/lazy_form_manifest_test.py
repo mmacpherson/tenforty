@@ -62,6 +62,7 @@ VERIFY_IN_FRESH_PROCESS = dedent(
 
 @pytest.mark.requires_graph
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 @pytest.mark.parametrize(
     "scenario",
     ["missing", "malformed", "tampered_declaration", "wrong_year", "wrong_schema"],

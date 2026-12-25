@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from tenforty.routing import OTS_YEARS
 from tests.fixtures.ots_reference import REFERENCE_OTS
 
 OTS_FORM_CONFIG = REFERENCE_OTS.forms
@@ -37,6 +38,25 @@ pytestmark = pytest.mark.requires_ots
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 YEARS = tuple(range(2018, 2026))
+REFERENCE_FROM_YEAR = min(
+    year for year, _ in REFERENCE_OTS.forms if year not in OTS_YEARS
+)
+
+
+def _year_params(years):
+    """Year cases; a year the package does not ship needs the tests' OTS reference."""
+    return [
+        pytest.param(
+            year,
+            id=str(year),
+            marks=pytest.mark.requires_ots_reference
+            if year >= REFERENCE_FROM_YEAR
+            else (),
+        )
+        for year in years
+    ]
+
+
 CAPS_SETTERS = ("NC_D400", "OH_IT1040", "PA_40")
 MIXED_CASE_NAMES = {"Your1stName:": "Mixedcase", "YourLastName:": "Lower-name"}
 
@@ -144,20 +164,21 @@ def _assert_each_step_matches_a_fresh_process(tmp_dir, steps):
         assert outcome == fresh, step
 
 
-@pytest.mark.parametrize("year", YEARS)
+@pytest.mark.parametrize("year", _year_params(YEARS))
 def test_names_keep_their_case_after_a_caps_setting_state(year, mixed_case_tmp):
     """Every caps-setting state that year, each followed by a raw 1040 with names."""
     steps = _interleave(_setter_steps(year), [_names_step(year)])
     _assert_each_step_matches_a_fresh_process(mixed_case_tmp, steps)
 
 
+@pytest.mark.requires_ots_reference
 def test_the_witness_sees_a_name_in_its_original_case(mixed_case_tmp):
     """Controls the comparison: a fresh 1040 keeps the mixed-case name."""
     (outcome,) = _run_in_child(mixed_case_tmp, [_names_step(2024)])
     assert "Your1stName: Mixedcase" in outcome["ok"]
 
 
-@pytest.mark.parametrize("year", (2024, 2025))
+@pytest.mark.parametrize("year", _year_params((2024, 2025)))
 def test_oregon_reads_its_federal_return_after_a_caps_setting_state(
     year, mixed_case_tmp
 ):
@@ -171,10 +192,12 @@ def test_oregon_reads_its_federal_return_after_a_caps_setting_state(
 
 @pytest.mark.parametrize(
     "year",
-    sorted(
-        year
-        for year, configs in SUBORDINATE_FORM_CONFIG.items()
-        if any(config.form_id == "Form_8995" for config in configs)
+    _year_params(
+        sorted(
+            year
+            for year, configs in SUBORDINATE_FORM_CONFIG.items()
+            if any(config.form_id == "Form_8995" for config in configs)
+        )
     ),
 )
 def test_form_8995_reads_its_1040_after_a_caps_setting_state(year, mixed_case_tmp):

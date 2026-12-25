@@ -34,7 +34,6 @@ from tenforty import core
 from tenforty._ots_catalog import SHIPPED_OTS, OtsCatalog, use_ots_catalog
 from tenforty._ots_extension import _is_extension_module, ots_extension_installed
 from tenforty.models import (
-    BackendUnavailableError,
     InterpretedTaxReturn,
     NaturalFormMapping,
     _ots_form,
@@ -83,14 +82,12 @@ def reference_installed() -> bool:
 
 @contextmanager
 def reference() -> Iterator[OtsCatalog]:
-    """Run the block with OTS covering the reference years, or raise if not built."""
-    if not reference_installed():
-        missing = ", ".join(REFERENCE_MODULE_YEARS)
-        raise BackendUnavailableError(
-            f"The tests' OTS reference ({missing}) is not built in this install: "
-            "a development checkout builds it (uv sync, or make env-full); a "
-            "wheel never carries it."
-        )
+    """Run the block with OTS covering the reference years.
+
+    Routing, validation and every refusal that comes before a native call work
+    without the test-only extension; a native call for a reference year raises
+    ``BackendUnavailableError`` where it is not built, as on a wheel.
+    """
     with use_ots_catalog(REFERENCE_OTS) as catalog:
         yield catalog
 
