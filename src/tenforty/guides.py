@@ -239,6 +239,15 @@ def _federal(year: int) -> TaxGuide:
             ),
         ),
         Question(
+            ("filer_claimable_as_dependent", "spouse_claimable_as_dependent"),
+            (
+                "Can someone claim you as a dependent, or your spouse if you file jointly? If so, the standard "
+                "deduction is limited to earned income plus a small add-on (the Standard Deduction Worksheet for "
+                "Dependents), and you cannot claim dependents yourself. On a joint return, answer yes only if the "
+                "return is filed just to get back withheld or estimated tax."
+            ),
+        ),
+        Question(
             ("num_dependents", "num_ctc_dependents"),
             "How many dependents? How many qualify for the child tax credit? Give both counts, even if zero.",
         ),
@@ -304,7 +313,6 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "Some situations are computed without their special treatment, also without a warning: "
-                "someone who can be claimed as a dependent gets the full standard deduction; "
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
             ),
             (
@@ -324,6 +332,14 @@ def _federal(year: int) -> TaxGuide:
                 "Where tenforty knows the return's state has one, result.assumptions records each such provision as not applied; "
                 "where the state's provisions for that year were not researched, it records state.blindness.provision_not_researched instead. "
                 "In Indiana, Maryland and New Jersey a dependent_exemptions total that includes the blind exemption applies it."
+            ),
+            (
+                "A filer who can be claimed as a dependent gets the limited standard deduction of the Standard Deduction Worksheet for Dependents. "
+                "The tax on a child's unearned income at the parent's rate (Form 8615) is not computed: "
+                "result.assumptions records federal.form_8615.not_applied when unearned income is over the year's threshold. "
+                "A state's own rule for a dependent filer is not applied; each state return records "
+                "state.claimable_dependent.provision_not_researched, or state.claimable_dependent.follows_federal_figure "
+                "where the state reads the federal deduction or taxable income."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "

@@ -66,6 +66,7 @@ OBBBA_CASE_KEYS = {
     "spouse65": "spouse_65_or_older",
     "blind": "filer_blind",
     "spouse_blind": "spouse_blind",
+    "claimable": "filer_claimable_as_dependent",
 }
 # Age that makes TaxCalc treat a person as 65 or older at the end of the year;
 # 40 keeps the adapter's historical under-65 default.
@@ -99,8 +100,9 @@ def taxcalc_obbba_fields(case: dict, mars: int) -> dict:
     where tenforty enters state_and_local_taxes); tip_income, overtime_income and
     auto_loan_interest are the OBBBA-qualified amounts, already inside e00200 as
     tenforty's are inside w2_income. TaxCalc reads ages, so the 65+ flags become
-    age 65; the blind flags are blind_head and blind_spouse. A spouse exists
-    only on a joint return (MARS 2).
+    age 65; the blind flags are blind_head and blind_spouse, and a filer
+    someone can claim as a dependent is DSI. A spouse exists only on a joint
+    return (MARS 2).
     """
     joint = mars == 2
     spouse_age = (_AGE_65 if case.get("spouse65") else _AGE_UNDER_65) if joint else 0
@@ -109,6 +111,7 @@ def taxcalc_obbba_fields(case: dict, mars: int) -> dict:
         "age_spouse": spouse_age,
         "blind_head": int(bool(case.get("blind"))),
         "blind_spouse": int(bool(case.get("spouse_blind")) and joint),
+        "DSI": int(bool(case.get("claimable"))),
         "e18400": taxcalc_schedule_a_fields(case)["e18400"],
         "tip_income": case.get("tips", 0.0),
         "overtime_income": case.get("overtime", 0.0),
@@ -695,11 +698,34 @@ def standard_deduction_boxes(case: dict) -> int:
     )
 
 
+# Standard Deduction Worksheet for Dependents, line 2: (add-on, minimum)
+# (i1040gi 2024 printed p.34, 2025 PDF p.35; see
+# tests/fixtures/claimable-dependent/evidence.md).
+_DEPENDENT_WORKSHEET = {2024: (450.0, 1_300.0), 2025: (450.0, 1_350.0)}
+
+
+def basic_standard_deduction(case: dict) -> float:
+    """Line 12's basic amount, limited by the dependents' worksheet for a claimable filer.
+
+    The differential draws a claimable filer only without self-employment
+    income, so earned income is the wages (worksheet line 1).
+    """
+    year, status = case.get("year", 2024), case.get("status", "")
+    basic = STANDARD_DEDUCTION[(year, status)]
+    if not case.get("claimable"):
+        return basic
+    assert not case.get("se"), "claimable cases carry no self-employment income"
+    add_on, minimum = _DEPENDENT_WORKSHEET[year]
+    return min(max(case.get("w2", 0.0) + add_on, minimum), basic)
+
+
 def _standard_deduction_2025(case: dict) -> float:
     """f1040 2025 line 12e for the case's age-65 and blind boxes (i1040gi 2025 PDF p.35)."""
     status = case.get("status", "")
     boxes = standard_deduction_boxes(case)
-    return STANDARD_DEDUCTION[(2025, status)] + _AGE_BOX_2025[status] * boxes
+    return (
+        basic_standard_deduction({**case, "year": 2025}) + _AGE_BOX_2025[status] * boxes
+    )
 
 
 def _line_12e_2025(case: dict, schedule_a: float) -> float:
@@ -1241,7 +1267,7 @@ def standard_deduction(case: dict) -> float | None:
     if year == 2025:
         return _standard_deduction_2025(case)
     boxes = standard_deduction_boxes(case)
-    return STANDARD_DEDUCTION[(year, status)] + _AGE_BOX_2024[status] * boxes
+    return basic_standard_deduction(case) + _AGE_BOX_2024[status] * boxes
 
 
 def schedule_a_total(case: dict, magi: float) -> float:

@@ -1050,3 +1050,89 @@ def test_indiana_conventions_read_lowered_federal_values() -> None:
         if "taxable_interest" in case["naturals"]:
             expected.add(IN_US_INTEREST)
         assert set(row["assumptions"]) == expected, case["case_id"]
+
+
+def _claimable_probe_cases() -> list[dict[str, Any]]:
+    """Federal and state returns with the dependent-filer flags, outside the pinned sample."""
+    probes = [
+        (
+            "fed_claimable_active",
+            "US",
+            "Single",
+            {
+                "w2_income": 8_000,
+                "taxable_interest": 2_000,
+                "filer_claimable_as_dependent": True,
+            },
+        ),
+        (
+            "fed_claimable_explicit_false",
+            "US",
+            "Single",
+            {"w2_income": 8_000, "filer_claimable_as_dependent": False},
+        ),
+        (
+            "fed_spouse_claimable_joint",
+            "US",
+            "Married/Joint",
+            {"w2_income": 3_000, "spouse_claimable_as_dependent": True},
+        ),
+        (
+            "ma_claimable_active",
+            "MA",
+            "Single",
+            {"w2_income": 8_000, "filer_claimable_as_dependent": True},
+        ),
+    ]
+    return [
+        {
+            "case_id": f"{case_id}_{year}",
+            "family": "claimable_dependent",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": status,
+            "standard_or_itemized": "Auto",
+            "naturals": naturals,
+            "state_facts": {},
+        }
+        for year in (2024, 2025)
+        for case_id, jurisdiction, status, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_claimable_flags_lower_to_the_same_federal_nodes() -> None:
+    """Rust lowers both dependent-filer flags to the nodes Python sets.
+
+    Each flag is a federal fact bound to its concept, so the manifest lowering
+    reaches us_1040_FilerClaimable and us_1040_SpouseClaimable as Python does;
+    a False flag sets no node on either side (the node's absence is zero).
+    The dependent-filer records, like the Form 8959 one, are Python's alone.
+    """
+    cases = _claimable_probe_cases()
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(cases)
+    assert report["binding_diffs"] == []
+    rs_by_id = {row["case_id"]: row for row in rs_rows}
+    for year in (2024, 2025):
+        active = rs_by_id[f"fed_claimable_active_{year}"]["federal_inputs"]
+        explicit = rs_by_id[f"fed_claimable_explicit_false_{year}"]["federal_inputs"]
+        joint = rs_by_id[f"fed_spouse_claimable_joint_{year}"]["federal_inputs"]
+        assert active["us_1040_FilerClaimable"] == "1"
+        assert "us_1040_FilerClaimable" not in explicit
+        assert joint["us_1040_SpouseClaimable"] == "1"
+    f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    not_researched = "state.claimable_dependent.provision_not_researched"
+    observed = {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    }
+    for case in cases:
+        python_only, rust_only = observed[case["case_id"]]
+        assert rust_only == [], case["case_id"]
+        if case["jurisdiction"] == "US":
+            assert python_only == [f8959], case["case_id"]
+        else:
+            assert {f8959, not_researched} <= set(python_only), case["case_id"]

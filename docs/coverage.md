@@ -25,7 +25,9 @@ the [inputs](api-reference.md#arguments):
 
 - **Form 1040** through line 24 (total tax), with the standard deduction for
   your filing status and the additional amounts for age 65 or older and for
-  blindness (`filer_blind`, `spouse_blind`).
+  blindness (`filer_blind`, `spouse_blind`), and the Standard Deduction
+  Worksheet for Dependents for a filer someone can claim as a dependent
+  (`filer_claimable_as_dependent`, `spouse_claimable_as_dependent`).
 - **Schedule 1**: the business, rental and other income you supply, and the
   deductible half of self-employment tax.
 - **Schedule 1-A** (2025): tips, overtime, car loan interest and the senior
@@ -167,10 +169,29 @@ taxes on Schedule 2.
   instead, which says only that nothing was checked. In IN, MD and NJ a
   `dependent_exemptions` total that includes the blind exemption applies it.
   See [State facts](state-facts.md#blindness).
-- **Someone can claim you as a dependent.** There is no input for it. The
-  full standard deduction is given instead of the limited one, and the tax on
-  a child's unearned income (Form 8615) is not computed. Tax can be
-  understated.
+- **Someone can claim you as a dependent.** `filer_claimable_as_dependent`
+  (and `spouse_claimable_as_dependent` on a joint return) applies the
+  Standard Deduction Worksheet for Dependents on the graph (2024-2025): the
+  basic standard deduction is limited to earned income plus an add-on, with a
+  minimum, and the `"Auto"` itemizing choice compares against that limited
+  amount. Such a filer cannot claim dependents, so `num_dependents` above 0
+  is refused. What remains:
+  - **Form 8615** (a child's unearned income taxed at the parent's rate) is
+    not computed, nor the AMT exemption limit for a child who files it.
+    `federal.form_8615.not_applied` is recorded when unearned income is over
+    the year's threshold. Tax can be understated.
+  - **OTS years (2018-2023)** have no such worksheet. Where it would lower the
+    deduction, the OTS return is refused with `UnsupportedInputError`; where
+    earned income is high enough that it gives the full amount, the return
+    is computed.
+  - **State rules** for a dependent filer are not applied. A state that reads
+    federal taxable income or the federal deduction takes the federal limit
+    with it; every taxing state records
+    `state.claimable_dependent.follows_federal_figure` or
+    `state.claimable_dependent.provision_not_researched`. See
+    [State facts](state-facts.md#dependent-filers).
+  - **Joint returns** with tax: neither spouse can normally be claimed then,
+    and `federal.dependent_filer.joint_return_with_tax` says so.
 - **Nonresident or dual-status alien.** The return is computed as a full-year
   resident's Form 1040. Out of scope.
 - **Married filing jointly with self-employment income.** `w2_income` and

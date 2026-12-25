@@ -877,8 +877,9 @@ class TaxReturnInput(BaseModel):
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
             "deduction is taken with either the standard or itemized deduction and "
-            "is added back for the AMT. The dependent-filer limit is not "
-            "modeled. The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
+            "is added back for the AMT. A filer who can be claimed as a dependent "
+            "takes the box on line 4b of the Standard Deduction Worksheet for "
+            "Dependents (see filer_claimable_as_dependent). The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
             "OTS NJ does. The IL graph also adds the $1,000 age-65 exemption allowance, "
             "subject to its federal-AGI limit. The MS graph adds the $1,500 "
             "age exemption before the MFS half-share rule. The VA graph adds the "
@@ -913,8 +914,10 @@ class TaxReturnInput(BaseModel):
             "married filing jointly or separately or qualifying surviving spouse "
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
             "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
-            "deduction, which is for age only. The dependent-filer limit is not "
-            "modeled. State returns do not apply their own blindness exemptions, "
+            "deduction, which is for age only. A filer who can be claimed as a "
+            "dependent takes the box on line 4b of the Standard Deduction "
+            "Worksheet for Dependents (see filer_claimable_as_dependent). State "
+            "returns do not apply their own blindness exemptions, "
             "deductions or credits. Where tenforty knows the state has one, "
             "result.assumptions records that provision as not applied; for a "
             "state-year whose provisions were not researched it records "
@@ -931,6 +934,53 @@ class TaxReturnInput(BaseModel):
             "the IRS allows when the spouse had no income, is not filing and cannot "
             "be claimed as a dependent. Any other filing status has no spouse box, "
             "so True raises ValueError, as for spouse_65_or_older."
+        ),
+    )
+    filer_claimable_as_dependent: bool = Field(
+        default=False,
+        description=(
+            "Someone else can claim the filer as a dependent (the Form 1040 "
+            '"Someone can claim you as a dependent" box). The basic standard '
+            "deduction is then the Standard Deduction Worksheet for Dependents: "
+            "the larger of earned income plus $450 and $1,300 for 2024 ($450 and "
+            "$1,350 for 2025), but no more than the basic amount for the filing "
+            "status, plus the age and blindness boxes in full. Earned income is "
+            "Form 1040 line 1z and Schedule 1 lines 3, 6 and 8r, less the "
+            "deductible part of self-employment tax (Schedule 1 line 15); from "
+            "the public inputs, w2_income plus self_employment_income less half "
+            "the self-employment tax. Itemizing under standard_or_itemized='Auto' "
+            "compares Schedule A with the limited amount. Applied on the graph "
+            "for 2024-2025. OTS has no such worksheet: an OTS return (2018-2023) "
+            "is refused with UnsupportedInputError where the worksheet would "
+            "lower the deduction (w2_income, plus any self-employment loss, plus "
+            "the add-on below the basic amount) and computed otherwise, since the "
+            "worksheet then gives the full amount. A filer who can be claimed "
+            "cannot claim dependents, so a positive num_dependents raises "
+            "ValueError, as does eitc_eligible=True with num_eitc_children=0, "
+            "whose conditions include being nobody's dependent. Not on "
+            "Widow(er): the worksheet gives no amount for a qualifying surviving "
+            "spouse, so True raises ValueError there. result.assumptions records "
+            "federal.form_8615.not_applied when unearned income is over the "
+            "year's Form 8615 threshold (the tax on a child's unearned income at "
+            "the parent's rate is not computed) and, on a joint return with "
+            "tax, federal.dependent_filer.joint_return_with_tax. A state "
+            "return's own rule for a dependent filer is not applied: each state "
+            "return records state.claimable_dependent.provision_not_researched, "
+            "or state.claimable_dependent.follows_federal_figure where the state "
+            "reads the federal deduction, taxable income or tax."
+        ),
+    )
+    spouse_claimable_as_dependent: bool = Field(
+        default=False,
+        description=(
+            "On a Married/Joint return, someone else can claim the spouse as a "
+            'dependent ("Someone can claim your spouse as a dependent"). The '
+            "worksheet applies to a joint return if either spouse can be "
+            "claimed, with the joint basic amount and both spouses' earned "
+            "income; see filer_claimable_as_dependent. On any other filing "
+            "status the spouse's status does not enter the filer's worksheet "
+            "(it applies 'if someone can claim you, or your spouse if filing "
+            "jointly'), so True raises ValueError."
         ),
     )
     state_adjustment: float = Field(
@@ -1198,6 +1248,67 @@ class TaxReturnInput(BaseModel):
                     f"{name} applies only to Married/Joint and Married/Sep; "
                     f"filing status {self.filing_status.value!r} has no spouse box."
                 )
+        return self
+
+    @property
+    def claimable_as_dependent(self) -> bool:
+        """Whether the Standard Deduction Worksheet for Dependents applies.
+
+        It applies "if someone can claim you, or your spouse if filing jointly,
+        as a dependent" (Form 1040 instructions, line 12).
+        """
+        return self.filer_claimable_as_dependent or (
+            self.spouse_claimable_as_dependent
+            and self.filing_status == OTSFilingStatus.MARRIED_JOINT
+        )
+
+    @model_validator(mode="after")
+    def refuse_dependent_filer_conflicts(self) -> "TaxReturnInput":
+        """Reject what a return claimable as a dependent cannot have."""
+        if (
+            self.spouse_claimable_as_dependent
+            and self.filing_status != OTSFilingStatus.MARRIED_JOINT
+        ):
+            raise ValueError(
+                "spouse_claimable_as_dependent applies only to Married/Joint: the "
+                "Standard Deduction Worksheet for Dependents applies 'if someone "
+                "can claim you, or your spouse if filing jointly', so on filing "
+                f"status {self.filing_status.value!r} the spouse's status does not "
+                "enter this return."
+            )
+        if (
+            self.filer_claimable_as_dependent
+            and self.filing_status == OTSFilingStatus.WIDOW_WIDOWER
+        ):
+            raise ValueError(
+                "filer_claimable_as_dependent is not supported for Widow(er): the "
+                "Standard Deduction Worksheet for Dependents gives a basic amount "
+                "only for single or married filing separately, married filing "
+                "jointly and head of household, not for a qualifying surviving "
+                "spouse."
+            )
+        if not self.claimable_as_dependent:
+            return self
+        flag = (
+            "filer_claimable_as_dependent"
+            if self.filer_claimable_as_dependent
+            else "spouse_claimable_as_dependent"
+        )
+        if self.num_dependents > 0:
+            raise ValueError(
+                f"{flag}=True with num_dependents={self.num_dependents}: a filer "
+                "who can be claimed as a dependent, or whose spouse can on a joint "
+                "return, cannot claim any dependents (Form 1040 instructions, "
+                "Who Qualifies as Your Dependent, Steps 2 and 4). Pass num_dependents=0, or the flag False if "
+                "nobody can claim you."
+            )
+        if self.eitc_eligible is True and self.num_eitc_children == 0:
+            raise ValueError(
+                f"{flag}=True with eitc_eligible=True and num_eitc_children=0: "
+                "eitc_eligible asserts that a filer with no qualifying child is "
+                "nobody's dependent (Pub 596 Rule 12; Form 1040 instructions, "
+                "line 27, Step 4), so the two contradict. Pass eitc_eligible=False."
+            )
         return self
 
     @model_validator(mode="after")

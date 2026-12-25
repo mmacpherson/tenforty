@@ -2,3 +2,6 @@
 # committed files byte for byte (the browser contract records each graph
 # JSON's SHA-256), so a CRLF checkout would read as stale.
 * text=auto eol=lf
+# The claimable-dependent fixture is kept byte for byte as derived (CRLF);
+# its test checks the SHA-256.
+tests/fixtures/claimable-dependent/cases.csv -text
