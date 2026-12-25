@@ -351,6 +351,30 @@ def test_derivatives_refuse_an_undetermined_federal_credit(year):
             {"taxable_other_income": 0},
             False,
         ),
+        ("Single", {"pensions": 10_000, "taxable_pensions": 10_000}, {}, True),
+        (
+            "Single",
+            {
+                "ira_distributions": 300,
+                "taxable_ira_distributions": 300,
+                "schedule_1_income": 201,
+            },
+            {"taxable_other_income": 201},
+            True,
+        ),
+        (
+            "Single",
+            {"ira_distributions": 500, "taxable_ira_distributions": 500},
+            {},
+            False,
+        ),
+        (
+            "Single",
+            {"pensions": 10_000, "taxable_pensions": 10_000},
+            {"retirement_income": 10_000},
+            False,
+        ),
+        ("Single", {"pensions": 10_000, "taxable_pensions": 0}, {}, False),
     ],
     ids=[
         "aged",
@@ -362,14 +386,20 @@ def test_derivatives_refuse_an_undetermined_federal_credit(year):
         "wages-only",
         "below-table-2",
         "other-income-not-in-ohio-agi",
+        "taxable-pension",
+        "ira-plus-other-income",
+        "ira-below-table-2",
+        "pension-given",
+        "pension-not-taxable",
     ],
 )
 def test_missing_retirement_income_is_reported(year, status, inputs, facts, reported):
     """Schedule of Credits line 2 needs the retirement income; absent is 0.
 
-    Retirement income reaches Ohio AGI only through the Ohio-taxed part of
-    schedule_1_income, and Table 2 starts at $501, so a return without $501 of
-    it, such as wages only, cannot have the credit and is not reported.
+    Retirement income reaches Ohio AGI only through taxable_ira_distributions,
+    taxable_pensions and the Ohio-taxed part of schedule_1_income, and Table 2
+    starts at $501, so a return without $501 of them, such as wages only,
+    cannot have the credit and is not reported.
     """
     inputs = {"w2_income": 40_000, **inputs}
     result = _oh(year, status, state_facts=OH(**facts) if facts else None, **inputs)

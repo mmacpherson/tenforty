@@ -260,11 +260,12 @@ ohIT1040_2024 = form "oh_it1040" 2024 $ do
       afterJoint = jointCreditBase `subtractNotBelowZero` l13
   _ <- interior "ReportUsObligationIncome" "report_us_obligation_income" (ifPos (importForm us1040L2b .+. importForm us1040L3b) (ifPos l22 (dollars 1) (dollars 0)) (dollars 0))
   _ <- interior "ReportEicUndetermined" "report_eic_undetermined" (ifPos (asDollars dependents .+. headOfHousehold) (ifGte l1 eitcLimit (dollars 0) (ifPos afterJoint (dollars 1) (dollars 0))) (dollars 0))
-  -- Retirement income can be in Ohio AGI only through the Ohio-taxable part of
-  -- schedule_1_income (no other input carries a pension, annuity or IRA
-  -- distribution), and Table 2 starts at $501. The credit has no age test
+  -- Retirement income reaches Ohio AGI through taxable_ira_distributions and
+  -- taxable_pensions (Form 1040 lines 4b and 5b) and the Ohio-taxable part of
+  -- schedule_1_income, and Table 2 starts at $501. The credit has no age test
   -- (IT 1040 booklet, Schedule of Credits line 2), so neither has the record.
-  _ <- interior "ReportRetirementIncome" "report_retirement_income" (ifTrue (present "RetirementIncome") (dollars 0) (ifGte taxableOtherRounded (dollars 501) (ifNeg (magi .-. l8 .-. dollars 100000) (ifPos jointCreditBase (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)))
+  taxableDistributionsRounded <- interior "TaxableDistributionsRounded" "taxable_distributions_rounded" (roundE (importForm us1040L4b .+. importForm us1040L5b))
+  _ <- interior "ReportRetirementIncome" "report_retirement_income" (ifTrue (present "RetirementIncome") (dollars 0) (ifGte (taxableOtherRounded .+. taxableDistributionsRounded) (dollars 501) (ifNeg (magi .-. l8 .-. dollars 100000) (ifPos jointCreditBase (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)))
   reportedWhenLine "oh.schedule_of_adjustments.us_obligation_interest_taxed" "" "ReportUsObligationIncome" False usObligationText
   reportedWhenLine "oh.schedule_of_credits.earned_income_credit.federal_eic_not_determined" "eitc_eligible" "ReportEicUndetermined" True eicUndeterminedText
   reportedWhenLine "oh.schedule_of_credits.retirement_income_credit.not_claimed" "state_facts.OH.retirement_income" "ReportRetirementIncome" False retirementIncomeAbsentText

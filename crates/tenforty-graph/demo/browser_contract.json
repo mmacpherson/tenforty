@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "d16ab639181950e757a08a4b1e8f3fbd2e468c418b9807cb599d73c40aef6b5c",
-        "manifest_sha256": "f397cdc7566c67b3145b34bd93ada9ec8591154840bc0ba095256e1dff30a95b"
+        "sha256": "56c8a5e5b982518003fcb7c36c60d28e26f19358f106c2157e3f46c2af6b0faa",
+        "manifest_sha256": "e79956a0a1ba17d283ebf3771569178757394315d77a88900844e5f3bbcf1e3b"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "fae0bc30b8c0ebb163207997ac76d4699adb12edd3b04929ffbc01379358455a",
-        "manifest_sha256": "702fee954323584b9e41a20458214ad27ded7fd89ea8946788c18f8af07cdc35"
+        "sha256": "da9754d1e0a01e56dec0b0784faa05c0371422412c5afb629bdfe5d202820b2f",
+        "manifest_sha256": "62fa5e69e84d78df878bba158970e25ee1f7a07cbc4e6609d20c0f1e17c5f27b"
       }
     }
   },
@@ -2865,7 +2865,7 @@
           {
             "id": "oh.schedule_of_credits.retirement_income_credit.not_claimed",
             "node": "oh_it1040_ReportRetirementIncome",
-            "text": "No Ohio retirement income credit is computed (Schedule of Credits line 2, Table 2: $25 to $200 per return). The credit is for income from a pension, profit-sharing or retirement plan (such as a traditional IRA or 401(k)) received on account of retirement and included in Ohio AGI, at any age; Social Security and other amounts deducted on the Schedule of Adjustments do not count. No input carries such income except schedule_1_income, and this return keeps $501 or more of it in Ohio AGI (taxable_other_income), which may instead be unemployment compensation, gambling winnings or other income that earns no credit. MAGI less exemptions is under $100,000 and Ohio tax remains, so the credit would lower the tax if part of that income is retirement income. Pass state_facts.OH(retirement_income=...) with the retirement income included in Ohio AGI (both spouses together on a joint return), or 0 if none of it is or a lump sum retirement credit was ever taken."
+            "text": "No Ohio retirement income credit is computed (Schedule of Credits line 2, Table 2: $25 to $200 per return). The credit is for income from a pension, profit-sharing or retirement plan (such as a traditional IRA or 401(k)) received on account of retirement and included in Ohio AGI, at any age; Social Security and other amounts deducted on the Schedule of Adjustments do not count. Such income can come from taxable_ira_distributions, taxable_pensions and schedule_1_income, and this return keeps $501 or more of them in Ohio AGI (taxable_other_income may instead be unemployment compensation, gambling winnings or other income that earns no credit, and a distribution may not be on account of retirement). MAGI less exemptions is under $100,000 and Ohio tax remains, so the credit would lower the tax if part of that income is retirement income. Pass state_facts.OH(retirement_income=...) with the retirement income included in Ohio AGI (both spouses together on a joint return), or 0 if none of it is or a lump sum retirement credit was ever taken."
           }
         ],
         "2025": [
@@ -2882,7 +2882,7 @@
           {
             "id": "oh.schedule_of_credits.retirement_income_credit.not_claimed",
             "node": "oh_it1040_ReportRetirementIncome",
-            "text": "No Ohio retirement income credit is computed (Schedule of Credits line 2, Table 2: $25 to $200 per return). The credit is for income from a pension, profit-sharing or retirement plan (such as a traditional IRA or 401(k)) received on account of retirement and included in Ohio AGI, at any age; Social Security and other amounts deducted on the Schedule of Adjustments do not count. No input carries such income except schedule_1_income, and this return keeps $501 or more of it in Ohio AGI (taxable_other_income), which may instead be unemployment compensation, gambling winnings or other income that earns no credit. MAGI less exemptions is under $100,000 and Ohio tax remains, so the credit would lower the tax if part of that income is retirement income. Pass state_facts.OH(retirement_income=...) with the retirement income included in Ohio AGI (both spouses together on a joint return), or 0 if none of it is or a lump sum retirement credit was ever taken."
+            "text": "No Ohio retirement income credit is computed (Schedule of Credits line 2, Table 2: $25 to $200 per return). The credit is for income from a pension, profit-sharing or retirement plan (such as a traditional IRA or 401(k)) received on account of retirement and included in Ohio AGI, at any age; Social Security and other amounts deducted on the Schedule of Adjustments do not count. Such income can come from taxable_ira_distributions, taxable_pensions and schedule_1_income, and this return keeps $501 or more of them in Ohio AGI (taxable_other_income may instead be unemployment compensation, gambling winnings or other income that earns no credit, and a distribution may not be on account of retirement). MAGI less exemptions is under $100,000 and Ohio tax remains, so the credit would lower the tax if part of that income is retirement income. Pass state_facts.OH(retirement_income=...) with the retirement income included in Ohio AGI (both spouses together on a joint return), or 0 if none of it is or a lump sum retirement credit was ever taken."
           }
         ]
       },

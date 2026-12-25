@@ -514,13 +514,23 @@ def _graph_elderly_credit(common: dict) -> float:
 
     OTS takes Schedule 3 line 6d only as an input and tenforty sends none, so
     OTS's total tax is the graph's plus this credit wherever it is positive
-    (a 65-or-older filer whose small tax the credit offsets).
+    (a 65-or-older filer whose small tax the credit offsets). The adjustment
+    holds only where no other credit competes for the tax: these returns have
+    no dependents, education, care or foreign-tax inputs. The credit is 0
+    without an age box and never exceeds Form 1040 line 18.
     """
     from tenforty.backends.graph import SCHEDULE_R_CREDIT_NODE, GraphBackend
     from tenforty.models import TaxReturnInput
 
+    competing = {"num_dependents", "num_ctc_dependents", "dependent_care_expenses"}
+    assert not competing & {key for key, value in common.items() if value}
     evaluator, _ = GraphBackend()._create_evaluator(TaxReturnInput(**common))
-    return evaluator.eval(SCHEDULE_R_CREDIT_NODE)
+    credit = evaluator.eval(SCHEDULE_R_CREDIT_NODE)
+    if not (common.get("filer_65_or_older") or common.get("spouse_65_or_older")):
+        assert credit == 0
+    tax = evaluator.eval("us_1040_L18_total_tax_before_credits")
+    assert 0 <= credit <= max(0.0, tax) + EXACT_TOLERANCE
+    return credit
 
 
 @pytest.mark.requires_ots
