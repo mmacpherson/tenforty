@@ -11,6 +11,7 @@ module PA40Common
 where
 
 import Data.Text (Text)
+import FormRefs
 import ReportedAssumptions
 import TenForty
 
@@ -78,6 +79,22 @@ pa40 year = form "pa_40" year $ do
 
   l3 <- fact DollarsUnit "L3" "dividend_income" "ordinary-dividends" "Dividend income"
   l4 <- fact DollarsUnit "L4" "business_income" "business-income" "Net income or loss from business operations"
+  -- On a joint return whose self-employment income is split by spouse, each
+  -- spouse's business is that spouse's own, and one spouse's loss may not
+  -- offset the other spouse's income within a class (PA DFO-02, p.15, joint
+  -- returns and loss offsets). Line 4 then adds each spouse's positive
+  -- result, or carries the combined loss when neither has income. Without a
+  -- spouse's Schedule SE amount, line 4 is the household figure as before.
+  spouseProfit <- interior "L4SpouseProfit" "spouse_business_profit" $ importForm usScheduleSeBL2
+  filerBusiness <- interior "L4FilerBusiness" "filer_business_income" $ roundE (importForm usScheduleSeL2)
+  spouseBusiness <- interior "L4SpouseBusiness" "spouse_business_income" $ roundE spouseProfit
+  let perSpousePositive = max0 filerBusiness .+. max0 spouseBusiness
+  businessLine <-
+    interior "L4Net" "business_income_line" $
+      ifPos
+        (greaterOf spouseProfit (dollars 0 .-. spouseProfit))
+        (ifPos perSpousePositive perSpousePositive (filerBusiness .+. spouseBusiness))
+        (roundE l4)
   -- PA-40 IN p. 17: PA does not distinguish long- and short-term gains.
   shortTerm <- fact DollarsUnit "L5ShortTerm" "short_term_gain" "short-term-gain" "Net short-term gain or loss"
   longTerm <- fact DollarsUnit "L5LongTerm" "long_term_gain" "long-term-gain" "Net long-term gain or loss"
@@ -98,7 +115,7 @@ pa40 year = form "pa_40" year $ do
   -- never reduces another (PA-40 IN pp. 15 and 20).
   l9 <-
     keyOutput "L9" "total_pa_taxable_income" "Total PA taxable income" $
-      sumOf [max0 l1c, max0 l2, max0 (roundE l3), max0 (roundE l4), max0 l5, max0 (roundE l6), max0 (roundE l7), max0 l8]
+      sumOf [max0 l1c, max0 l2, max0 (roundE l3), max0 businessLine, max0 l5, max0 (roundE l6), max0 (roundE l7), max0 l8]
   l10 <- rawFact DollarsUnit "L10" "other_deductions" "Other deductions from Schedule O"
   l11 <-
     keyOutput "L11" "adjusted_pa_taxable_income" "Adjusted PA taxable income" $

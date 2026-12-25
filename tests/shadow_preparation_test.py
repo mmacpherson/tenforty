@@ -136,6 +136,29 @@ def build_shadow_cases() -> list[dict[str, Any]]:
         )
 
     for year in (2024, 2025):
+        # 0. Joint self-employment: split by spouse, and the household total
+        add(
+            f"fed_se_split_{year}",
+            "federal_self_employment",
+            year,
+            "US",
+            "Married/Joint",
+            {
+                "w2_income": 150_000,
+                "filer_self_employment_income": 150_000,
+                "spouse_self_employment_income": 20_000.25,
+                "filer_social_security_wages": 150_000,
+                "spouse_social_security_wages": 0,
+            },
+        )
+        add(
+            f"fed_se_household_{year}",
+            "federal_self_employment",
+            year,
+            "US",
+            "Married/Joint",
+            {"w2_income": 150_000, "self_employment_income": 170_000.25},
+        )
         # 1. Federal child counts: omitted, explicit zero, active, refusal
         add(
             f"fed_ctc_omitted_{year}",
@@ -743,8 +766,8 @@ def test_live_shadow_preparation_sample() -> None:
     rs_rows = run_rust_shadow(cases)
 
     report = compare_shadow_runs(cases, py_rows, rs_rows)
-    assert report["total_cases"] == 50
-    assert report["paired_ok"] == 36
+    assert report["total_cases"] == 54
+    assert report["paired_ok"] == 40
     assert report["paired_error"] == 14
 
     # 1. State-declared normalized_inputs and presence_flags captured from Python's
@@ -793,6 +816,17 @@ def test_live_shadow_preparation_sample() -> None:
         assert omitted_fed["us_form_8959_L1_medicare_wages"] == "100000"
         assert interest_fed["us_1040_L2b_taxable_interest"] == "5000"
         assert interest_fed["us_form_8960_L1_taxable_interest"] == "5000"
+        split_fed = rs_by_id[f"fed_se_split_{year}"]["federal_inputs"]
+        household_fed = rs_by_id[f"fed_se_household_{year}"]["federal_inputs"]
+        assert split_fed["us_schedule_1_L3_business_income"] == "680001/4"
+        assert split_fed["us_schedule_se_L2_business_profit"] == "150000"
+        assert split_fed["us_form_8995_L1_qbi_business_1"] == "150000"
+        assert split_fed["us_schedule_se_b_L2_business_profit"] == "80001/4"
+        assert split_fed["us_form_8995_L2_qbi_business_2"] == "80001/4"
+        assert split_fed["us_schedule_se_L5_w2_ss_wages"] == "150000"
+        assert household_fed["us_schedule_1_L3_business_income"] == "680001/4"
+        assert household_fed["us_schedule_se_L2_business_profit"] == "680001/4"
+        assert "us_schedule_se_b_L2_business_profit" not in household_fed
         special_fed = rs_by_id[f"fed_special_gains_{year}"]["federal_inputs"]
         assert special_fed["us_schedule_d_L8a_long_term_totals"] == "50000"
         assert special_fed["us_schedule_d_L18_collectibles_28_rate_gain"] == "20000"
@@ -818,13 +852,18 @@ def test_live_shadow_preparation_sample() -> None:
     # 3. No outcome differences: both sides refuse the federal child-count case.
     assert report["outcome_diffs"] == []
 
-    # 4. No assumption differences in either direction: the federal and state
-    # assumptions are manifest declarations both readers evaluate.
-    assert report["assumption_diffs"] == []
+    # 4. One assumption difference: the joint one-Schedule-SE record is
+    # Python's alone, not a manifest declaration. Every other federal and state
+    # assumption is a manifest declaration both readers evaluate.
+    joint_se = "federal.schedule_se.joint_one_schedule_se"
+    assert {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    } == {f"fed_se_household_{y}": ([joint_se], []) for y in (2024, 2025)}
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
     ok_ids = [row["case_id"] for row in py_rows if row["outcome"] == "ok"]
-    assert len(ok_ids) == 36
+    assert len(ok_ids) == 40
     for rows in (py_rows, rs_rows):
         for row in rows:
             if row["outcome"] != "ok":

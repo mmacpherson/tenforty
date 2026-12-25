@@ -9,8 +9,8 @@ used primarily for structuring and organizing configuration data.
 import json
 import math
 import warnings
-from collections.abc import Callable, Iterable
-from decimal import ROUND_HALF_UP, Decimal
+from collections.abc import Callable, Iterable, Mapping
+from decimal import ROUND_HALF_UP, Context, Decimal
 from enum import Enum
 from fractions import Fraction
 from functools import partial
@@ -36,6 +36,11 @@ except ImportError:
     class StrEnum(str, Enum):
         def __str__(self):  # noqa: D105
             return self.value
+
+
+DECIMAL_CONTEXT = Context(prec=60, rounding=ROUND_HALF_UP)
+"""A fixed context for whole-dollar rounding, so no result depends on the
+caller's ambient decimal context (precision, rounding or traps)."""
 
 
 class OTSErrorPolicy(StrEnum):
@@ -475,6 +480,31 @@ SCHEDULE_1A_INPUTS = ("qualified_tips", "qualified_overtime", "vehicle_loan_inte
 _SPOUSE_BOX_STATUSES = frozenset(
     {OTSFilingStatus.MARRIED_JOINT, OTSFilingStatus.MARRIED_SEPARATE}
 )
+SE_OWNER_PROFIT_INPUTS = (
+    "filer_self_employment_income",
+    "spouse_self_employment_income",
+)
+SE_OWNER_WAGE_INPUTS = ("filer_social_security_wages", "spouse_social_security_wages")
+SE_OWNER_INPUTS = SE_OWNER_PROFIT_INPUTS + SE_OWNER_WAGE_INPUTS
+"""The per-spouse Schedule SE inputs: a Married/Joint return's self-employment
+income split by owner, and each owner's covered wages."""
+
+
+def refuse_aggregate_with_owner_split(values: Mapping[str, object]) -> None:
+    """Refuse self_employment_income passed with the per-spouse pair.
+
+    The pair replaces the household aggregate, so both together would count the
+    same income twice or contradict it. A zero aggregate adds nothing and passes.
+    """
+    owners = [name for name in SE_OWNER_PROFIT_INPUTS if values.get(name) is not None]
+    aggregate = values.get("self_employment_income") or 0.0
+    if owners and aggregate:
+        raise ValueError(
+            "Pass self_employment_income or the per-spouse pair "
+            "filer_self_employment_income and spouse_self_employment_income, not "
+            f"both (self_employment_income={aggregate!r}): the pair replaces the "
+            "household total, which tenforty computes as their sum."
+        )
 
 
 class TaxReturnInput(BaseModel):
@@ -778,7 +808,12 @@ class TaxReturnInput(BaseModel):
             "adjustments are not modeled, and on a joint return one spouse's "
             "business loss is netted against the other's profit, which PA does "
             "not allow (reported as pa.pa_40.joint_class_household_totals). "
-            "The PA graph enters it the same way."
+            "The PA graph enters it the same way. On a Married/Joint return this "
+            "household total is figured as one Schedule SE; pass "
+            "filer_self_employment_income and spouse_self_employment_income "
+            "instead to figure one Schedule SE for each spouse (2024-2025, graph "
+            "backend), with which the PA graph also figures line 4 per spouse. "
+            "A nonzero value cannot be combined with that pair."
         ),
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
@@ -1002,6 +1037,52 @@ class TaxReturnInput(BaseModel):
             "me.form_1040me.line_13.spouse_exemption_not_included."
         ),
     )
+    filer_self_employment_income: float | None = Field(
+        default=None,
+        description=(
+            "On a Married/Joint return, the filer's own net profit or loss from "
+            "self-employment (their Schedule C line 31), for their own Schedule SE. "
+            "Pass it with spouse_self_employment_income (both or neither; zero "
+            "allowed) instead of self_employment_income: each spouse then has their "
+            "own Schedule SE, with their own $400 floor and Social Security wage "
+            "base, and the return combines the two (Schedule 2 line 4, Schedule 1 "
+            "line 15, Form 8959 line 8). Every other reader of business income, "
+            "Schedule 1 line 3 and the state returns included, takes the sum. "
+            "Form 8995 lists the two businesses and subtracts each spouse's "
+            "deductible half of self-employment tax from that spouse's business. "
+            "Graph backend, 2024-2025 only; OTS refuses it. None: not supplied."
+        ),
+    )
+    spouse_self_employment_income: float | None = Field(
+        default=None,
+        description=(
+            "On a Married/Joint return, the spouse's own net profit or loss from "
+            "self-employment, for the spouse's own Schedule SE (see "
+            "filer_self_employment_income)."
+        ),
+    )
+    filer_social_security_wages: float | None = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "With filer_self_employment_income: the filer's own wages subject to "
+            "Social Security tax (W-2 box 3 plus box 7 for every W-2 the filer "
+            "received), which fill the filer's Social Security wage base before "
+            "self-employment earnings do (Schedule SE line 8a). Not W-2 box 1, "
+            "and never taken from the other spouse's wages. When w2_income is "
+            "nonzero both spouses' amounts are required, zero allowed; with no "
+            "w2_income an omitted amount is 0."
+        ),
+    )
+    spouse_social_security_wages: float | None = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "With spouse_self_employment_income: the spouse's own W-2 box 3 plus "
+            "box 7, for the spouse's Schedule SE line 8a (see "
+            "filer_social_security_wages)."
+        ),
+    )
     filer_claimable_as_dependent: bool = Field(
         default=False,
         description=(
@@ -1160,7 +1241,11 @@ class TaxReturnInput(BaseModel):
         deduction = min(2_000.0, wage_tax + self_employment_tax)
         if self.year.value < 2024:
             return deduction
-        return float(Decimal(str(deduction)).quantize(Decimal(1), ROUND_HALF_UP))
+        return float(
+            Decimal(str(deduction)).quantize(
+                Decimal(1), ROUND_HALF_UP, context=DECIMAL_CONTEXT
+            )
+        )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1173,6 +1258,23 @@ class TaxReturnInput(BaseModel):
         line 20 but no gain.
         """
         return float(self.taxable_interest) + float(self.ordinary_dividends)
+
+    @property
+    def splits_self_employment(self) -> bool:
+        """Whether self-employment income is given per spouse (one Schedule SE each)."""
+        return self.filer_self_employment_income is not None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def schedule_se_filer_profit(self) -> float:
+        """The filer's Schedule SE line 2 and Form 8995 line 1 business.
+
+        The household self_employment_income, or the filer's own amount when the
+        caller splits self-employment income by owner.
+        """
+        if self.filer_self_employment_income is not None:
+            return float(self.filer_self_employment_income)
+        return float(self.self_employment_income)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1192,12 +1294,23 @@ class TaxReturnInput(BaseModel):
 
         Zero when there is no self-employment income, so that this never causes Schedule SE
         to be resolved or evaluated for a return that would not otherwise have filed one.
+
+        When the caller splits self-employment income by owner, it is the filer's own
+        covered wages, filer_social_security_wages (0 when omitted).
         """
+        if self.splits_self_employment:
+            return float(self.filer_social_security_wages or 0.0)
         if not self.self_employment_income:
             return 0.0
         if self.filing_status == OTSFilingStatus.MARRIED_JOINT:
             return 0.0
         return float(self.w2_income)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def schedule_se_split(self) -> float:
+        """1 when self-employment income and covered wages are given per spouse; else 0."""
+        return 1.0 if self.splits_self_employment else 0.0
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1415,6 +1528,55 @@ class TaxReturnInput(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def split_self_employment_by_owner(self) -> "TaxReturnInput":
+        """Check the per-spouse pair and make the household total their sum.
+
+        The household self_employment_income every other reader sees becomes
+        the exact sum of the two amounts' decimal readings, rounded once to a
+        float, as the manifest's business-income normalization computes it.
+        Fractions keep it independent of the caller's decimal context.
+        Refusing a nonzero aggregate passed with the pair is the public API's
+        job (refuse_aggregate_with_owner_split): a validated model carries the
+        sum.
+        """
+        filer = self.filer_self_employment_income
+        spouse = self.spouse_self_employment_income
+        if filer is None and spouse is None:
+            for name in SE_OWNER_WAGE_INPUTS:
+                if getattr(self, name) is not None:
+                    raise ValueError(
+                        f"{name} applies only with filer_self_employment_income and "
+                        "spouse_self_employment_income, which split self-employment "
+                        "income by spouse on a Married/Joint return."
+                    )
+            return self
+        if filer is None or spouse is None:
+            missing = (
+                "filer_self_employment_income"
+                if filer is None
+                else "spouse_self_employment_income"
+            )
+            raise ValueError(
+                "Pass filer_self_employment_income and spouse_self_employment_income "
+                f"together (zero allowed): {missing} is missing."
+            )
+        if self.filing_status != OTSFilingStatus.MARRIED_JOINT:
+            raise ValueError(
+                "filer_self_employment_income and spouse_self_employment_income apply "
+                f"only to Married/Joint; filing status {self.filing_status.value!r} "
+                "has one Schedule SE. Pass self_employment_income instead."
+            )
+        total = Fraction(repr(float(filer))) + Fraction(repr(float(spouse)))
+        try:
+            self.self_employment_income = float(total)
+        except OverflowError:
+            raise ValueError(
+                "filer_self_employment_income plus spouse_self_employment_income "
+                "is too large to represent."
+            ) from None
+        return self
+
+    @model_validator(mode="after")
     def warn_deprecated_state_adjustment(self) -> "TaxReturnInput":
         """Warn on a nonzero state_adjustment, whose meaning is backend-specific."""
         if self.state_adjustment:
@@ -1569,6 +1731,9 @@ class InterpretedTaxReturn(BaseModel):
     Internal: it decides whether the legacy itemized convention was applied."""
     _reported_lines: tuple[str, ...] = PrivateAttr(default=())
     """Ids of the graph's line-conditional assumptions whose line was 1."""
+    _net_qbi: float | None = PrivateAttr(default=None)
+    """Form 8995's total qualified business income, net of the deductible
+    halves of self-employment tax, on a return split by spouse; else None."""
 
     total_tax: float = 0.0
 

@@ -61,13 +61,15 @@
     "schedule_eic_qualifying_children": [
       "us_schedule_eic_NUM_QC"
     ],
+    "schedule_se_filer_profit": [
+      "us_schedule_se_L2_business_profit",
+      "us_form_8995_L1_qbi_business_1"
+    ],
     "schedule_se_ss_wages": [
       "us_schedule_se_L5_w2_ss_wages"
     ],
     "self_employment_income": [
-      "us_schedule_1_L3_business_income",
-      "us_schedule_se_L2_business_profit",
-      "us_form_8995_L1_qbi_business_1"
+      "us_schedule_1_L3_business_income"
     ],
     "short_term_capital_gains": [
       "us_schedule_d_L1a_short_term_totals"
@@ -80,6 +82,13 @@
     ],
     "spouse_claimable_as_dependent": [
       "us_1040_SpouseClaimable"
+    ],
+    "spouse_self_employment_income": [
+      "us_schedule_se_b_L2_business_profit",
+      "us_form_8995_L2_qbi_business_2"
+    ],
+    "spouse_social_security_wages": [
+      "us_schedule_se_b_L5_w2_ss_wages"
     ],
     "standard_or_itemized": [
       "us_1040_DeductionChoice"
@@ -169,13 +178,15 @@
     "schedule_eic_qualifying_children": [
       "us_schedule_eic_NUM_QC"
     ],
+    "schedule_se_filer_profit": [
+      "us_schedule_se_L2_business_profit",
+      "us_form_8995_L1_qbi_business_1"
+    ],
     "schedule_se_ss_wages": [
       "us_schedule_se_L5_w2_ss_wages"
     ],
     "self_employment_income": [
-      "us_schedule_1_L3_business_income",
-      "us_schedule_se_L2_business_profit",
-      "us_form_8995_L1_qbi_business_1"
+      "us_schedule_1_L3_business_income"
     ],
     "short_term_capital_gains": [
       "us_schedule_d_L1a_short_term_totals"
@@ -188,6 +199,13 @@
     ],
     "spouse_claimable_as_dependent": [
       "us_1040_SpouseClaimable"
+    ],
+    "spouse_self_employment_income": [
+      "us_schedule_se_b_L2_business_profit",
+      "us_form_8995_L2_qbi_business_2"
+    ],
+    "spouse_social_security_wages": [
+      "us_schedule_se_b_L5_w2_ss_wages"
     ],
     "standard_or_itemized": [
       "us_1040_DeductionChoice"

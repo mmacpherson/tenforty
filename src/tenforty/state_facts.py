@@ -363,6 +363,8 @@ class Convention:
     text: str
     input_path: str | None
     future_input: str | None
+    unless_supplied: tuple[str, ...] = ()
+    """Inputs whose presence makes the convention unnecessary: none is made."""
 
     def record(self) -> Assumption:
         """Return the assumption record this convention reports."""
@@ -402,14 +404,23 @@ _CONVENTIONS: tuple[Convention, ...] = (
         value="all_wages_to_filer",
         text=(
             "Massachusetts Form 1 line 11 (Social Security, Medicare and "
-            "self-employment tax paid, up to $2,000 per person) is computed as if "
-            "one spouse earned all the household's wages: w2_income is a household "
-            "total, so line 11 is capped at $2,000 rather than up to $2,000 per "
-            "earning spouse. A two-earner couple's Massachusetts tax is then at most "
-            "$100 high, or $180 with the 4% surtax."
+            "self-employment tax paid, up to $2,000 per person) is figured on one "
+            "line, as if one spouse paid it all: w2_income and "
+            "self_employment_income are household totals that do not say whose "
+            "they are. Social Security and Medicare are estimated from w2_income "
+            "(federal wages, W-2 box 1) and, with the household's self-employment "
+            "tax, capped at $2,000. Where both spouses paid, each spouse's own "
+            "line can reach $2,000, so the deduction can be understated and "
+            "Massachusetts tax overstated. Box 1 can also differ from the "
+            "Social Security and Medicare wages (boxes 3 and 5) the contributions "
+            "are paid on, which moves the estimate either way. On the graph "
+            "backend for 2024 and 2025, filer_self_employment_income and "
+            "spouse_self_employment_income, with each spouse's covered wages, "
+            "figure each spouse's line instead."
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+        unless_supplied=("filer_self_employment_income",),
     ),
     Convention(
         id=NY_CITY_TAX_ID,
@@ -514,6 +525,31 @@ def _decimal_amount(inputs: Mapping[str, object], name: str) -> Fraction:
     return Fraction(str(amount))
 
 
+SE_SPLIT_YEARS: tuple[int, ...] = (2024, 2025)
+_SE_SPLIT_INPUTS_TEXT = (
+    "filer_self_employment_income and spouse_self_employment_income, with "
+    "filer_social_security_wages and spouse_social_security_wages when the "
+    "return has wages"
+)
+
+
+def _joint_schedule_se_remedy(row: FactRow) -> str:
+    """Name the per-spouse inputs that figure a Schedule SE for each spouse."""
+    if row.year not in SE_SPLIT_YEARS:
+        return (
+            " tenforty has no per-spouse inputs for this year: the graph backend "
+            f"takes {_SE_SPLIT_INPUTS_TEXT}, for 2024-2025."
+        )
+    if row.engine == "graph":
+        return (
+            f" To figure a Schedule SE for each spouse, pass {_SE_SPLIT_INPUTS_TEXT}."
+        )
+    return (
+        " OTS figures one Schedule SE. To figure one for each spouse, use "
+        f"backend='graph' and pass {_SE_SPLIT_INPUTS_TEXT}."
+    )
+
+
 def joint_schedule_se_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -539,6 +575,8 @@ def joint_schedule_se_assumption(
     """
     if row.status != OTSFilingStatus.MARRIED_JOINT.value:
         return None
+    if inputs.get("filer_self_employment_income") is not None:
+        return None
     net_profit = _decimal_amount(inputs, "self_employment_income")
     net_earnings = net_profit * SCHEDULE_SE_NET_EARNINGS_RATE
     engine_net_earnings = float(net_profit) * float(SCHEDULE_SE_NET_EARNINGS_RATE)
@@ -555,7 +593,7 @@ def joint_schedule_se_assumption(
         "household: all self_employment_income is treated as one spouse's net "
         "profit and all w2_income as the other spouse's wages, so no wages "
         "reduce the self-employed spouse's social security wage base (Schedule "
-        "SE line 8a is 0). tenforty has no per-spouse inputs for this yet."
+        "SE line 8a is 0)."
     )
     if net_earnings > wage_base:
         text += (
@@ -576,12 +614,54 @@ def joint_schedule_se_assumption(
         "if one spouse's business had a loss, since each spouse's Schedule SE "
         "counts only their own business."
     )
+    text += _joint_schedule_se_remedy(row)
     return Assumption(
         id=JOINT_SCHEDULE_SE_ID,
         state=None,
         input_path=None,
         value="one_spouse",
         text=text,
+    )
+
+
+QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
+QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
+"""Form 8995's taxable income limit for a joint return: "Use this form if your
+taxable income, before your qualified business income deduction, is at or below
+$191,950 ($383,900 if married filing jointly)" (2024 Form 8995, p. 1) and
+"$197,300 ($394,600 if married filing jointly)" (2025). Above it Form 8995-A
+applies (i8995 2025 p. 1, Exception 2)."""
+
+
+def qbi_loss_carryforward_assumption(
+    row: FactRow, inputs: Mapping[str, object], net_qbi: float | None
+) -> Assumption | None:
+    """Report a qualified business net loss whose carryforward is not tracked.
+
+    Only on a return whose self-employment income is split by spouse, where the
+    businesses are listed separately on Form 8995: their QBI, net of each
+    spouse's deductible half of self-employment tax, sums to a loss (line 2).
+    The year's deduction is then 0, and the loss carries forward to next year
+    (line 16; i8995, line 4: "The loss will be carried forward to next year").
+    """
+    if inputs.get("filer_self_employment_income") is None:
+        return None
+    if net_qbi is None or net_qbi >= 0:
+        return None
+    return Assumption(
+        id=QBI_LOSS_CARRYFORWARD_ID,
+        state=None,
+        input_path=None,
+        value="not_tracked",
+        text=(
+            "The spouses' businesses have a qualified business net loss: their "
+            "profits less each spouse's deductible half of self-employment tax sum "
+            "to less than zero (Form 8995 line 2), so the qualified business income "
+            "deduction is 0 this year. The loss carries forward to next year (Form "
+            "8995 line 16). tenforty does not track that carryforward, and "
+            "omitting it can overstate a later year's deduction: a later year's "
+            "qualified business income is reduced by it."
+        ),
     )
 
 
@@ -671,6 +751,23 @@ _PA_JOINT_CLASSES_TEXT = (
     "loss against the other's income (PA-40 instructions). If the spouses' "
     "amounts in a class have opposite signs, PA tax is understated."
 )
+_PA_JOINT_CLASSES_SPLIT_TEXT = (
+    "Pennsylvania PA-40 lines 5 (gains from the sale of property) and 6 "
+    "(rents, royalties, patents and copyrights) are computed from household "
+    "totals: the capital gains and rental_income are not split by spouse, so "
+    "on this joint return one spouse's loss in a class is netted against the "
+    "other spouse's income in that class. PA does not allow that netting; it "
+    "ignores one spouse's class loss against the other's income (PA-40 "
+    "instructions). If the spouses' amounts in a class have opposite signs, PA "
+    "tax is understated. Line 4 (business income) is figured for each spouse "
+    "from filer_self_employment_income and spouse_self_employment_income, so "
+    "no business loss offsets the other spouse's business income."
+)
+PA_SPLIT_CLASS_INPUTS: tuple[str, ...] = (
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "rental_income",
+)
 
 
 def pa_joint_class_assumption(
@@ -680,13 +777,17 @@ def pa_joint_class_assumption(
 
     It applies to a PA Married/Joint return with a nonzero business,
     capital-gain or rental amount, on OTS and on the graph alike: both enter
-    those on PA-40 lines 4, 5 and 6 as household totals.
+    those on PA-40 lines 4, 5 and 6 as household totals. With self-employment
+    income split by spouse, line 4 is figured per spouse, so only the gain
+    and rental classes can bring the record, and its text says so.
     """
+    split = inputs.get("filer_self_employment_income") is not None
+    classes = PA_SPLIT_CLASS_INPUTS if split else PA_CLASS_INPUTS
     if not (
         row.state == "PA"
         and row.status == "Married/Joint"
         and row.year in _PA_JOINT_CLASSES_YEARS
-        and any(inputs.get(name) for name in PA_CLASS_INPUTS)
+        and any(inputs.get(name) for name in classes)
     ):
         return None
     return Assumption(
@@ -694,7 +795,7 @@ def pa_joint_class_assumption(
         state="PA",
         input_path=None,
         value="household_totals",
-        text=_PA_JOINT_CLASSES_TEXT,
+        text=_PA_JOINT_CLASSES_SPLIT_TEXT if split else _PA_JOINT_CLASSES_TEXT,
     )
 
 
@@ -3640,6 +3741,16 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "different split can change the tax, until per-spouse inputs exist.",
     ),
     DefaultDecision(
+        QBI_LOSS_CARRYFORWARD_ID,
+        "transition",
+        None,
+        "2026-12-24 per-spouse Schedule SE design: when the businesses of a "
+        "return split by spouse sum to a qualified business net loss, the year's "
+        "deduction is 0 and the Form 8995 line 16 carryforward to next year is "
+        "not tracked; reported on every such return until a carryforward input "
+        "exists.",
+    ),
+    DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,
         "transition",
         "num_ctc_dependents",
@@ -4063,7 +4174,8 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "transition",
         None,
         "Shipped in #425 on OTS and in the graph spec; reported on every MA joint "
-        "return until per-spouse earnings (tenforty-r6ap) exist.",
+        "return that does not split self-employment income and covered wages by "
+        "spouse (graph, 2024-2025), until per-spouse wages (tenforty-r6ap) exist.",
     ),
 )
 
@@ -4398,6 +4510,9 @@ def recorded_assumptions(
         and row.status in convention.statuses
         and row.year in convention.years
         and row.engine in convention.engines
+        and not any(
+            (inputs or {}).get(name) is not None for name in convention.unless_supplied
+        )
     ]
     long_term_gains = (inputs or {}).get("long_term_capital_gains")
     if (

@@ -80,7 +80,7 @@ pub(crate) fn run_federal(graph: &str, payload: &str) -> Result<String, Box<Stru
 }
 
 fn run(graph: &str, request: Request) -> Result<String, Failure> {
-    if request.raw.len() > 32
+    if request.raw.len() > 48
         || request.routes.len() > ROUTES
         || request.require.len() > 32
         || !(1..=16).contains(&request.outputs.len())

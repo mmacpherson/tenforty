@@ -68,7 +68,7 @@ def test_nonnegative_concepts_are_the_amounts_the_model_refuses_below_zero(year)
     refused = {
         name
         for name, field in TaxReturnInput.model_fields.items()
-        if field.annotation is float and _refuses_negative(field)
+        if field.annotation in (float, float | None) and _refuses_negative(field)
     }
     assert declared == refused
     assert all(
