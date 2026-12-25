@@ -1678,6 +1678,9 @@ def recorded_assumptions(
     medicare_wages = _facts.federal_medicare_wages_assumption(row, inputs)
     if medicare_wages is not None:
         records.append(medicare_wages)
+    joint_schedule_se = _facts.joint_schedule_se_assumption(row, inputs)
+    if joint_schedule_se is not None:
+        records.append(joint_schedule_se)
     ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
     if ctc_children is not None:
         records.append(ctc_children)

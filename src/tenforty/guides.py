@@ -301,6 +301,11 @@ def _federal(year: int) -> TaxGuide:
             (
                 "On a joint return, wages and self-employment income are household totals, "
                 "so self-employment tax is not worked out per spouse and can be too high or too low. "
+                "A joint return with at least $433.14 of self-employment income ($400 of net earnings) "
+                "records federal.schedule_se.joint_one_schedule_se in result.assumptions. "
+                "Below that, including a zero or negative total, no record appears, "
+                "yet if one spouse's business loss offsets the other spouse's profit, "
+                "self-employment tax on that profit is left out and tax can be understated. "
                 "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
                 "are taxed at the 0%, 15% and 20% rates."
             ),

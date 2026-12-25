@@ -89,7 +89,7 @@ it into your project. The Python guides work offline without any extra tools.
 | `ordinary_dividends`         | float                    | 0.0                 | Total ordinary dividends, including qualified |
 | `short_term_capital_gains`   | float                    | 0.0                 |                                    |
 | `long_term_capital_gains`    | float                    | 0.0                 |                                    |
-| `self_employment_income`     | float                    | 0.0                 | Schedule C profit used by Schedule SE and QBI |
+| `self_employment_income`     | float                    | 0.0                 | Schedule C profit used by Schedule SE and QBI. On a Married/Joint return it is a household total: Schedule SE is figured once, as one spouse's, with all `w2_income` taken as the other spouse's wages, and `federal.schedule_se.joint_one_schedule_se` is recorded in `result.assumptions` from $400 of net earnings ([coverage](coverage.md#situations)) |
 | `qbi_w2_wages`               | float                    | 0.0                 | W-2 wages paid by the QBI business or aggregation |
 | `qbi_ubia`                   | float                    | 0.0                 | UBIA of qualified property for that business or aggregation |
 | `qbi_is_sstb`                | bool                     | False               | Whether that business or aggregation is an SSTB |
@@ -190,7 +190,7 @@ orchestration layer before rerunning Form 1040.
 | state_total_tax                 | Total state tax liability                             |
 | state_tax_bracket               | Rate-schedule bracket (percent) holding state taxable income; None when not defined (no state, or not reported for that state) |
 | state_effective_tax_rate        | State tax as a percent of state taxable income; None when not defined |
-| assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; Federal records have `state` null: `federal.itemized_deductions.legacy_amt` for the deprecated `itemized_deductions`, and records where an OTS 2018-2023 return leaves out a credit, an election or a tax (listed in [State facts](state-facts.md)). In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
+| assumptions                     | Recorded conventions this computation used because no input supplied them, as `Assumption` records (`()` if none were recorded; `None` on a failed return). Most are state conventions; Federal records have `state` null: `federal.itemized_deductions.legacy_amt` for the deprecated `itemized_deductions`, records where an OTS 2018-2023 return leaves out a credit, an election or a tax, and `federal.schedule_se.joint_one_schedule_se` for a joint return's one Schedule SE (listed in [State facts](state-facts.md)). In `evaluate_returns`, a list of each record's JSON. See [State facts](state-facts.md) and [Itemized deductions](itemized-deductions.md) |
 
 The bracket fields are the rate schedule's own bracket, not `marginal_rate()`,
 which is the graph's planning sensitivity (see

@@ -20,10 +20,12 @@ supplyable input are reported per return in
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from functools import cache
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import (
@@ -37,7 +39,7 @@ from pydantic import (
 )
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
-from .form_manifest import jurisdiction_form
+from .form_manifest import FORMS_DIR, jurisdiction_form
 from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
 from .models import (
     Assumption,
@@ -505,6 +507,106 @@ def federal_medicare_wages_assumption(
     ):
         return None
     return FEDERAL_MEDICARE_WAGES_ASSUMPTION
+
+
+JOINT_SCHEDULE_SE_ID = "federal.schedule_se.joint_one_schedule_se"
+SCHEDULE_SE_NET_EARNINGS_RATE = Fraction(9235, 10_000)
+"""Schedule SE line 4a: net profit times 92.35%."""
+SCHEDULE_SE_MINIMUM_NET_EARNINGS = 400
+"""Schedule SE line 4c: below $400 of net earnings there is no self-employment tax."""
+
+
+@cache
+def social_security_wage_base(year: int) -> int | None:
+    """Schedule SE line 7 for ``year``, read from the year's Schedule SE graph."""
+    path = FORMS_DIR / f"us_schedule_se_{year}.json"
+    if not path.is_file():
+        return None
+    nodes = json.loads(path.read_text(encoding="utf-8"))["nodes"].values()
+    (literal,) = [node for node in nodes if node.get("name") == "L6_ss_wage_base"]
+    value = literal["op"]["value"]
+    return int(Fraction(int(value["n"]), int(value["d"])))
+
+
+def _decimal_amount(inputs: Mapping[str, object], name: str) -> Fraction:
+    """Return the amount as the decimal the caller wrote, without binary float noise."""
+    amount = inputs.get(name)
+    if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+        return Fraction(0)
+    if isinstance(amount, float) and not math.isfinite(amount):
+        return Fraction(0)
+    return Fraction(str(amount))
+
+
+def joint_schedule_se_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report the one Schedule SE a Married/Joint return files for the household.
+
+    ``self_employment_income`` and ``w2_income`` are household totals, so
+    Schedule SE is figured once: all net profit as one spouse's, all wages as
+    the other spouse's (line 8a is 0). The record appears when the net earnings
+    (line 4a) reach the $400 of line 4c, because from there a different split
+    between spouses can change the tax: a share under $400 owes nothing, and a
+    business loss of one spouse does not reduce the other's earnings. Below
+    $400 no split into two profits owes self-employment tax. Amounts are read
+    as the decimals the caller wrote (dollars and cents), and net earnings are
+    92.35% of the profit exactly, unrounded. The $400 test also takes the
+    engines' floating-point product, so a rounding at the stop cannot leave a
+    taxed return silent; the wage-base comparisons are exact, so wages plus net
+    earnings equal to the base add no clause and one cent more does. Two
+    clauses are
+    added only where the inputs make them possible: understated when the net
+    earnings exceed one wage base (line 7, each spouse has their own), and
+    overstated when wages plus net earnings exceed it (the self-employed
+    spouse's wages fill lines 8a and 9 first).
+    """
+    if row.status != OTSFilingStatus.MARRIED_JOINT.value:
+        return None
+    net_profit = _decimal_amount(inputs, "self_employment_income")
+    net_earnings = net_profit * SCHEDULE_SE_NET_EARNINGS_RATE
+    engine_net_earnings = float(net_profit) * float(SCHEDULE_SE_NET_EARNINGS_RATE)
+    if net_profit <= 0 or max(net_earnings, Fraction(engine_net_earnings)) < (
+        SCHEDULE_SE_MINIMUM_NET_EARNINGS
+    ):
+        return None
+    wage_base = social_security_wage_base(row.year)
+    if wage_base is None:
+        return None
+    wages = max(Fraction(0), _decimal_amount(inputs, "w2_income"))
+    text = (
+        "On a Married/Joint return tenforty computes one Schedule SE for the "
+        "household: all self_employment_income is treated as one spouse's net "
+        "profit and all w2_income as the other spouse's wages, so no wages "
+        "reduce the self-employed spouse's social security wage base (Schedule "
+        "SE line 8a is 0). tenforty has no per-spouse inputs for this yet."
+    )
+    if net_earnings > wage_base:
+        text += (
+            " If both spouses had self-employment income, federal_total_tax can "
+            f"be understated: each spouse has their own ${wage_base:,} wage base "
+            "(line 7), and these net earnings (line 4a) are over one base."
+        )
+    if wages > 0 and wages + net_earnings > wage_base:
+        text += (
+            " If the self-employed spouse earned some of the wages, "
+            "federal_total_tax can be overstated: those wages use up that "
+            "spouse's wage base first (lines 8a and 9)."
+        )
+    text += (
+        " federal_total_tax can be overstated if one spouse's net earnings are "
+        "positive but under $400, which owe no self-employment tax (line 4c), "
+        "and understated "
+        "if one spouse's business had a loss, since each spouse's Schedule SE "
+        "counts only their own business."
+    )
+    return Assumption(
+        id=JOINT_SCHEDULE_SE_ID,
+        state=None,
+        input_path=None,
+        value="one_spouse",
+        text=text,
+    )
 
 
 def ctc_qualifying_children_assumption(
@@ -2506,6 +2608,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "8959 Additional Medicare Tax on 2024-2025 returns, and report the "
         "assumption whenever w2_income > 0 until a separate Medicare wages "
         "input is exposed.",
+    ),
+    DefaultDecision(
+        JOINT_SCHEDULE_SE_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24: a Married/Joint return files one Schedule SE for "
+        "the household (all self-employment income one spouse's, all wages the "
+        "other's); reported wherever net earnings reach $400, from which a "
+        "different split can change the tax, until per-spouse inputs exist.",
     ),
     DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,
