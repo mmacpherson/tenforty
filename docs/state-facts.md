@@ -427,6 +427,20 @@ joint-return contract.
   A federal-only solve does not supply updated MS facts for its prospective
   income; those must be provided before computing the resulting MS return.
 
+## Blindness
+
+`filer_blind` and `spouse_blind` give the federal additional standard
+deduction. No state return applies its own blindness exemption, deduction or
+credit. A blind flag on a state return records one assumption per provision
+the state has and tenforty does not apply (see the table under
+[Reported assumptions](#reported-assumptions)). Colorado and South Carolina
+start from federal taxable income, which already includes the federal amount,
+so they need no record (Colorado still records its uncomputed line 4 addback
+above $300,000 of income). Connecticut, Georgia, New York, North Carolina,
+Ohio and Pennsylvania have no blindness provision for 2024-2025, and states
+without an income tax have nothing to apply. A state whose provisions were
+not researched records `state.blindness.provision_not_researched`.
+
 ## Which defaults are acceptable
 
 - **Acceptable:** a documented default that describes the *no special
@@ -467,6 +481,26 @@ does not mean the return makes no assumptions.
 | Convention | Where | Backends | Replaced by |
 |---|---|---|---|
 | `ma.form_1.line_11.one_earner` | MA Married/Joint, every year | OTS and graph | per-spouse earnings, tenforty-r6ap (not yet an input) |
+| `az.form_140.line_39.blind_exemption_not_applied` | AZ, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint or Married/Sep return: the $1,500 blind exemption (box 9, line 39) is not applied; Arizona tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
+| `ca.form_540.line_8.blind_exemption_credit_not_applied` | CA, 2018-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind exemption credit (line 8; $149 for 2024, $153 for 2025; amounts for 2018-2023 not checked) is not applied; California tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
+| `co.dr_0104.line_4.deduction_addback_not_computed` | CO, 2024-2025, with a blind flag counted on the return and positive income inputs (the `federal.form_8960` upper bound on AGI) over $300,000: the federal additional standard deduction for blindness reaches Colorado through federal taxable income, but the line 4 addback of a federal deduction over $12,000 ($16,000 joint) above $300,000 of federal AGI is not computed; Colorado tax can be understated | graph (`not_computed`) | not yet an input |
+| `il.il_1040.line_10c.blind_exemption_not_applied` | IL, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the $1,000 blind exemption (line 10c) is not applied; Illinois tax can be overstated | graph (`not_applied`) | not yet an input |
+| `in.it40.schedule_3_line_4.blind_exemption_not_applied` | IN, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the $1,000 blind exemption (Schedule 3 line 4) is not applied unless `dependent_exemptions` gives a Schedule 3 total that includes it; Indiana tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (Schedule 3 total) |
+| `ks.k40.line_4.blind_standard_deduction_not_applied` | KS, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the K-40 line 4 standard deduction ($850 per box single and head of household, $700 married) are not applied; Kansas tax can be overstated | graph (`not_applied`) | not yet an input |
+| `ky.form_740.blind_personal_tax_credit_not_applied` | KY, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the personal tax credit for blind filers (Schedule ITC Section B, Form 740 line 17) is not applied. The credit amount, and for 2024 the provision itself, were not established from the instructions | graph (`not_applied`) | not yet an input |
+| `ma.form_1.line_2d.blindness_exemption_not_applied` | MA, 2018-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blindness exemption ($2,200 for 2024-2025, line 2d; amounts for 2018-2023 not checked) is not applied; Massachusetts tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
+| `md.form_502.line_19.blind_exemption_not_applied` | MD, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $1,000 blind exemption (line 19) is not applied unless `dependent_exemptions` gives a line 19 total that includes it; Maryland tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (line 19 total) |
+| `me.form_1040me.line_17.blind_standard_deduction_not_applied` | ME, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the line 17 standard deduction are not applied (2024: Maine's deduction is the federal line 12 amount, but tenforty adds only the age boxes; 2025: $2,000 or $1,600 per box); Maine tax can be overstated | graph (`not_applied`) | not yet an input |
+| `mi.mi_1040.line_9b.special_exemption_not_applied` | MI, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the special exemption for a blind person ($3,300 for 2024, $3,400 for 2025, line 9b) is not applied; Michigan tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
+| `mn.form_m1.line_4.blind_standard_deduction_not_applied` | MN, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the Form M1 line 4 standard deduction table are not applied; Minnesota tax can be overstated | graph (`not_applied`) | not yet an input |
+| `mo.mo_1040.line_14.blind_standard_deduction_not_applied` | MO, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the additional standard deduction for blindness (line 14) is not applied; Missouri tax can be overstated | graph (`not_applied`) | not yet an input |
+| `ms.form_80_105.line_8.blind_exemption_not_applied` | MS, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $1,500 additional exemption per blind box (lines 8-10) is not applied; Mississippi tax can be overstated | graph (`not_applied`) | not yet an input |
+| `nj.nj_1040.line_8.blind_exemption_not_applied` | NJ, 2023-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the $1,000 blind or disabled exemption (line 8; 2023 amount not checked) is not applied unless `dependent_exemptions` gives a line 13 total that includes it; New Jersey tax can be overstated | OTS and graph (`not_applied`) | `dependent_exemptions` (line 13 total) |
+| `or.or_40.line_17.blind_standard_deduction_not_applied` | OR, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes (lines 17b and 17d, $1,200 or $1,000 each) are not applied; Oregon tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
+| `or.or_40.line_6.severe_disability_exemption_not_applied` | OR, 2024-2025, on the same returns: the severe disability exemption credit for a permanently blind filer or spouse ($249 for 2024, $256 for 2025, lines 6a-6b, none above $100,000 of federal AGI) is not applied; Oregon tax can be overstated if the blindness is permanent | OTS and graph (`not_applied`) | not yet an input |
+| `va.form_760.line_12.blind_exemption_not_applied` | VA, 2023-2025, with `filer_blind`, or `spouse_blind` on a married return: the $800 blind exemption (Section B, line 12; 2023 amount not checked) is not applied; Virginia tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
+| `wi.form_1.line_15.blind_worker_transportation_credit_not_computed` | WI, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blind worker transportation services credit (line 15) depends on transportation expenses tenforty has no input for, so it is not computed | graph (`not_computed`) | not yet an input |
+| `state.blindness.provision_not_researched` | A state return with a blind flag set where the state's blindness provisions were not researched: 2024-2025 AL, AR, DC, DE, HI, IA, ID, LA, MT, ND, NE, NH, NM, OK, RI, UT, VT and WV; NY 2018-2023; NC, OH and PA 2023. tenforty applies none of the state's own; the federal additional standard deduction reaches the state only through federal figures the state return reads | OTS and graph (`not_researched`) | not yet an input |
 | `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS and graph (`household_totals`) | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
 | `pa.pa_40.line_1a.federal_wages` | PA, 2023-2025, with nonzero `w2_income` (on graph, while `state_facts.PA.state_wages` is absent): line 1a is federal W-2 box 1, so elective deferrals PA taxes are missing | OTS and graph (`w2_box_1`) | `state_facts.PA.state_wages` (graph) |
 | `pa.pa_40.line_5.federal_gains` | PA, 2023-2025, with a nonzero `short_term_capital_gains` or `long_term_capital_gains`: line 5 is the federal figure as given; a federal loss carryover, capital gain distributions (PA dividends) and PA basis differences are not adjusted | OTS and graph (`federal_figures`) | PA Schedule D inputs (not yet an input) |

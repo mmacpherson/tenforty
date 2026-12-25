@@ -68,8 +68,9 @@ up to $20,000 (single), $30,000 (head of household) or $40,000 (joint or
 qualifying surviving spouse), falling by $500 per step to $0 above $70,000,
 $105,000 or $140,000 (D-401 p. 13). Line 10a is `num_ctc_dependents`, which
 defaults to `num_dependents` (see Known gaps). Line 11 has no extra amount for
-age 65 or blindness (D-401 p. 14), so `filer_65_or_older` and
-`spouse_65_or_older` do not change North Carolina tax.
+age 65 or blindness (D-401 p. 14), so `filer_65_or_older`,
+`spouse_65_or_older`, `filer_blind` and `spouse_blind` do not change North
+Carolina tax and record nothing for 2024-2025.
 
 ## Required facts
 

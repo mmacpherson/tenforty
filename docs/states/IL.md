@@ -69,7 +69,7 @@ Line 10, the exemption allowance, is:
 The whole of line 10 is 0 when federal AGI is greater than $250,000
 ($500,000 married filing jointly); exactly $250,000 or $500,000 keeps it
 (instructions p. 8, Income Exceptions). The test uses federal AGI, not
-Illinois base income. Line 10c (blindness) has no input; see Known gaps.
+Illinois base income. Line 10c (blindness) is not applied; see Known gaps.
 
 Line 2 adds back **all** federally tax-exempt interest and dividends (federal
 Form 1040 line 2a), including interest on Illinois's own state and local
@@ -192,8 +192,9 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
-- **Blindness** (line 10c): no input. A blind filer or spouse misses $1,000 of
-  exemption, about $50 of tax each.
+- **Blindness** (line 10c): not applied. `filer_blind`, or `spouse_blind` on a
+  joint return, records `il.il_1040.line_10c.blind_exemption_not_applied`; a
+  blind filer or spouse misses $1,000 of exemption, about $50 of tax each.
 - **A filer someone else can claim as a dependent** (Step 1 line C): the line
   10a amount depends on base income; not modelled (an unsupported regime).
 - **Credit for tax paid to other states** (line 15, Schedule CR;

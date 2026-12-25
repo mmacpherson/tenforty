@@ -175,7 +175,8 @@ Sizes are rough.
 - **Special exemptions** (lines 9b-9e; tenforty-s48h.99):
   - deaf, blind, hemiplegic, paraplegic, quadriplegic or totally and
     permanently disabled: $3,300 (2024) or $3,400 (2025) each, worth $140 to
-    $145 of tax;
+    $145 of tax; `filer_blind` or `spouse_blind` records
+    `mi.mi_1040.line_9b.special_exemption_not_applied`;
   - qualified disabled veteran: $500, worth $21;
   - stillbirth: $5,600 or $5,800, worth $238 to $247.
 

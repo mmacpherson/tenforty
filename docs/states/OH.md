@@ -147,8 +147,9 @@ dividends). Tax-exempt interest on OTS is reported as
   `tax_exempt_interest` without `taxable_exempt_interest`.
 - Not read for Ohio beyond federal AGI: itemized deductions,
   `state_and_local_taxes`, the federal tips, overtime and vehicle-loan
-  deductions, and the QBI inputs. `filer_blind` and `spouse_blind` do not
-  exist as inputs; Ohio has no blindness exemption or credit.
+  deductions, and the QBI inputs. `filer_blind` and `spouse_blind` change
+  Ohio tax only through federal AGI, which they do not change; Ohio has no
+  blindness exemption or credit, so 2024-2025 returns record nothing.
 - Other Schedule of Adjustments additions and deductions (lines 2a and 2b),
   other Schedule of Credits lines (lump sum, child care, displaced worker and
   the rest), use tax, school district tax and payments are raw graph inputs

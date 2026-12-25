@@ -47,7 +47,9 @@ optional (NJ-1040 instructions p. 4; decision 8). `num_dependents` gives $1,500 
 `filer_65_or_older` and, on a joint return, `spouse_65_or_older` give $1,000
 each (line 7). `dependent_exemptions` is the line 13 total, used when it is
 higher than what the inputs establish, for the blind, disabled, veteran or
-student exemptions.
+student exemptions. `filer_blind`, or `spouse_blind` on a joint return, does
+not add the $1,000 blind exemption (line 8); the return records
+`nj.nj_1040.line_8.blind_exemption_not_applied` (OTS years too).
 
 ## Retirement exclusions (lines 28a to 28c)
 
