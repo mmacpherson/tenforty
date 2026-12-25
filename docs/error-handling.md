@@ -398,3 +398,28 @@ from tenforty import evaluate_return
 # Raises ValidationError with helpful message about valid states
 evaluate_return(state="ZZ", w2_income=50000)
 ```
+
+A count of people cannot be negative: `num_dependents`, `num_ctc_dependents`
+and `num_eitc_children` below 0 raise `ValidationError` on every entry point
+(`evaluate_return`, `evaluate_returns`, `marginal_rate`, `marginal_rates`,
+`solve_for_income`), on both backends and in every year, whatever `on_error`
+says. A batch with one such row is refused whole. The state fact counts in
+`tenforty.state_facts` (such as `IN(additional_exemption_children=...)` and
+`NY(spouse_dependents=...)`) are refused below 0 the same way. 0 is accepted.
+
+W-2 wages cannot be negative either: `w2_income` below 0 (W-2 box 1, Form
+1040 line 1a) raises the same `ValidationError` on every entry point. 0 and
+-0.0 are accepted. A loss belongs in `self_employment_income`,
+`rental_income`, `schedule_1_income` or the capital gain inputs, which stay
+signed. `solve_for_income` searches wages within [0, ...] as it always has:
+a target only a negative wage would reach is reported as no solution
+(`GraphSolverError` with code `no_bracket`, or `no_progress` on the float
+solver), never as a negative wage.
+
+```python
+evaluate_return(num_dependents=-1, w2_income=50000)
+# ValidationError: 1 validation error for TaxReturnInput
+# num_dependents
+#   Input should be greater than or equal to 0
+#   [type=greater_than_equal, input_value=-1, input_type=int]
+```
