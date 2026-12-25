@@ -95,7 +95,8 @@ and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
 
 ## What is covered
 
-- **Tax years:** federal returns for 2018–2025.
+- **Tax years:** federal returns for 2018–2025, for
+  [US citizens and resident aliens][coverage] (Form 1040, not 1040-NR).
 - **States, 2024–2025 (full-year residents):** [Arizona][az], [California][ca], [Illinois][il],
   [Indiana][in], [Maine][me], [Massachusetts][ma], [Michigan][mi],
   [Mississippi][ms], [New Jersey][nj], [New York][ny], [North Carolina][nc],
