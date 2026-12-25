@@ -99,6 +99,16 @@ Two Schedule 1 additions are computed from the inputs:
   other-state bond interest untaxed, the second taxed Social Security and
   Michigan refunds in full.
 
+## Retirement income
+
+The MI-1040 starts from federal adjusted gross income. The Schedule 1
+subtraction of taxable Social Security (line 14) and the retirement and
+pension deduction (lines 25-27) are not applied to `social_security_benefits`,
+`taxable_ira_distributions` or `taxable_pensions`; they and
+`unemployment_compensation` record `state.retirement_income.not_applied`, and
+the Michigan figure is provisional. Give such amounts on their own inputs,
+not in `schedule_1_income`.
+
 ## Required facts
 
 | Fact | When | Why |

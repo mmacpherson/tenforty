@@ -2387,6 +2387,172 @@ def state_tax_exempt_interest_assumption(
     )
 
 
+RETIREMENT_DISTRIBUTIONS_ID = "federal.retirement_distributions.no_additional_tax"
+RETIREMENT_DISTRIBUTIONS_ASSUMPTION = Assumption(
+    id=RETIREMENT_DISTRIBUTIONS_ID,
+    state=None,
+    input_path=None,
+    value="qualified",
+    text=(
+        "taxable_ira_distributions and taxable_pensions are taken as ordinary "
+        "income only: tenforty assumes no additional tax applies (the 10% tax "
+        "on early distributions, Form 5329 or Schedule 2 line 8), as for a "
+        "recipient 59 1/2 or older or one meeting another exception. If a "
+        "distribution was early or was a required minimum distribution not "
+        "taken, the federal tax is understated."
+    ),
+)
+
+
+def retirement_distributions_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report that a taxable IRA or pension distribution owes no additional tax."""
+    if row.year not in (2024, 2025):
+        return None
+    if any(
+        _positive_amount(inputs, name) > 0
+        for name in ("taxable_ira_distributions", "taxable_pensions")
+    ):
+        return RETIREMENT_DISTRIBUTIONS_ASSUMPTION
+    return None
+
+
+STATE_RETIREMENT_INCOME_ID = "state.retirement_income.not_applied"
+_RETIREMENT_INCOME_INPUTS: tuple[str, ...] = (
+    "social_security_benefits",
+    "taxable_ira_distributions",
+    "taxable_pensions",
+    "unemployment_compensation",
+)
+_STATE_APPLIES_RETIREMENT_RULE: dict[str, frozenset[str]] = {
+    # IT-201 line 27 subtracts federal Form 1040 line 6b.
+    "NY": frozenset({"social_security_benefits"}),
+    # Form 1 builds income from its own lines and has none for Social Security.
+    "MA": frozenset({"social_security_benefits"}),
+    # Form 80-105 builds income from its own lines and exempts all three in
+    # total (instructions, Line 46); unemployment is refused instead.
+    "MS": frozenset(
+        {"social_security_benefits", "taxable_ira_distributions", "taxable_pensions"}
+    ),
+    # NJ-1040 builds income from its own lines and has none for Social
+    # Security; taxable IRA and pension amounts are refused instead.
+    "NJ": frozenset(
+        {"social_security_benefits", "taxable_ira_distributions", "taxable_pensions"}
+    ),
+}
+_STATE_BUILDS_OWN_INCOME = frozenset({"MS", "NJ", "PA"})
+"""Graph state returns that never read federal AGI, so a federal input not
+carried to one of their own lines is left out of state income."""
+
+
+def state_retirement_income_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report retirement and unemployment income whose state treatment is not applied."""
+    if not (row.state and row.year in (2024, 2025)):
+        return None
+    if OTSState(row.state) in NO_INCOME_TAX_STATES:
+        return None
+    applied = (
+        _STATE_APPLIES_RETIREMENT_RULE.get(row.state, frozenset())
+        if row.engine == "graph"
+        else frozenset()
+    )
+    names = [
+        name
+        for name in _RETIREMENT_INCOME_INPUTS
+        if name not in applied and _positive_amount(inputs, name) > 0
+    ]
+    if not names:
+        return None
+    listed = ", ".join(names)
+    if row.engine == "graph" and row.state in _STATE_BUILDS_OWN_INCOME:
+        text = (
+            f"{listed} not included in {row.state} income: the {row.state} return "
+            "builds income from its own lines, and no input carries this income "
+            f"to them. {row.state}'s treatment of it was not researched, so "
+            "state tax may be understated or overstated. Treat the state figures "
+            "as provisional."
+        )
+    else:
+        text = (
+            f"{listed} reach {row.state} income only as federally taxed, through "
+            f"federal adjusted gross income. {row.state}'s own provisions for "
+            "Social Security, pensions, IRA distributions or unemployment "
+            "compensation (exclusions, subtractions or credits) were not applied "
+            "or researched, so state tax may be overstated. Treat the state "
+            "figures as provisional."
+        )
+    return Assumption(
+        id=STATE_RETIREMENT_INCOME_ID,
+        state=row.state,
+        input_path=None,
+        value="federal_treatment",
+        text=text,
+    )
+
+
+_STATE_RETIREMENT_REFUSALS: dict[str, tuple[tuple[str, ...], str]] = {
+    "NJ": (
+        ("taxable_ira_distributions", "taxable_pensions"),
+        (
+            "NJ-1040 line 20a (taxable pensions, annuities and IRA withdrawals) has "
+            "no input that carries them, and the New Jersey taxable amount can "
+            "differ from the federal one, so New Jersey tax would leave the income "
+            "out."
+        ),
+    ),
+    "MS": (
+        ("unemployment_compensation",),
+        (
+            "Form 80-105 builds Mississippi income from its own lines and taxes "
+            "unemployment compensation (line 47), but tenforty carries it there "
+            "only through schedule_1_income and state_facts.MS.taxable_other_income, "
+            "so Mississippi tax would leave it out. Pass the unemployment in "
+            "schedule_1_income and state_facts.MS.taxable_other_income instead."
+        ),
+    ),
+}
+
+
+def state_retirement_income_refusal(
+    state: str | None, year: int, inputs: Mapping[str, object]
+) -> str | None:
+    """Say why a graph state return cannot carry a positive retirement input."""
+    if state is None or year not in (2024, 2025):
+        return None
+    refusal = _STATE_RETIREMENT_REFUSALS.get(state)
+    if refusal is None:
+        return None
+    names, reason = refusal
+    positive = [name for name in names if _positive_amount(inputs, name) > 0]
+    if not positive:
+        return None
+    amounts = ", ".join(f"{name}={inputs[name]!r}" for name in positive)
+    return f"{state} {year} cannot take {amounts}: {reason}"
+
+
+def va_social_security_conflict(
+    state: str | None, inputs: Mapping[str, object], supplied: Mapping[str, object]
+) -> str | None:
+    """Say why Social Security in both social_security_benefits and VA facts conflicts."""
+    if state != "VA" or not _positive_amount(inputs, "social_security_benefits"):
+        return None
+    taxable = supplied.get("taxable_social_security")
+    if not _positive_amount(supplied, "taxable_social_security"):
+        return None
+    return (
+        f"social_security_benefits={inputs['social_security_benefits']!r} and "
+        f"state_facts.VA.taxable_social_security={taxable!r} both carry Social "
+        "Security: taxable_social_security is the Social Security part of "
+        "schedule_1_income, for returns that put taxable benefits there. Pass "
+        "benefits once: as social_security_benefits (Form SSA-1099 box 5) with "
+        "taxable_social_security=0 and no benefits in schedule_1_income, or "
+        "only through schedule_1_income."
+    )
+
+
 @dataclass(frozen=True)
 class BlindnessProvision:
     """A state's own provision for a blind filer or spouse that tenforty does not apply.
@@ -2971,6 +3137,24 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "applied. Owner: tenforty-75 under tenforty-nuc6. Removed in the first "
         "release after the NC, MD and ME itemized slices and the OTS AZ/CA/NY "
         "Schedule A follow-ups land.",
+    ),
+    DefaultDecision(
+        RETIREMENT_DISTRIBUTIONS_ID,
+        "transition",
+        None,
+        "Take taxable IRA and pension distributions as owing no additional tax "
+        "(early distribution, Form 5329) on 2024-2025 returns, and report it "
+        "whenever either taxable amount is positive, until inputs for the "
+        "distribution code and Form 5329 exist.",
+    ),
+    DefaultDecision(
+        STATE_RETIREMENT_INCOME_ID,
+        "transition",
+        None,
+        "Design brief 2026-12-24 (retirement income): state retirement-income "
+        "provisions are not researched in the first tier; a served state that "
+        "does not demonstrably apply the rule from a federal line reports this "
+        "record whenever a new retirement or unemployment input is positive.",
     ),
     DefaultDecision(
         FEDERAL_MEDICARE_WAGES_ID,

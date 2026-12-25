@@ -911,6 +911,42 @@ _OTS_REFUSED_WHEN_DROPPED = {
 # the return would omit them (tenforty-nt4h). Maps a name to the years OTS
 # cannot compute it for and the remedy the refusal offers.
 _OTS_REFUSED_INCOMPLETE_YEARS = {
+    "social_security_benefits": (
+        range(2018, 2024),
+        (
+            "OTS is not used for retirement income before 2024 in this "
+            "integration: no independent evidence checks its Social Security "
+            "worksheet for those years, and the graph backend computes 2024-2025 "
+            "only. Pass social_security_benefits=0 to compute without it."
+        ),
+    ),
+    "ira_distributions": (
+        range(2018, 2024),
+        (
+            "OTS is not used for retirement income before 2024 in this "
+            "integration: no independent evidence checks its Social Security "
+            "worksheet for those years, and the graph backend computes 2024-2025 "
+            "only. Pass ira_distributions=0 to compute without it."
+        ),
+    ),
+    "pensions": (
+        range(2018, 2024),
+        (
+            "OTS is not used for retirement income before 2024 in this "
+            "integration: no independent evidence checks its Social Security "
+            "worksheet for those years, and the graph backend computes 2024-2025 "
+            "only. Pass pensions=0 to compute without it."
+        ),
+    ),
+    "unemployment_compensation": (
+        range(2018, 2024),
+        (
+            "OTS is not used for retirement income before 2024 in this "
+            "integration: no independent evidence checks its Social Security "
+            "worksheet for those years, and the graph backend computes 2024-2025 "
+            "only. Pass unemployment_compensation=0 to compute without it."
+        ),
+    ),
     "self_employment_income": (
         range(2018, 2024),
         (
@@ -1019,6 +1055,7 @@ def _require_ots_reads_inputs(
                 f"{_ots_return_where(year, state)}, so it would compute the "
                 f"return without what it requires. {remedy}"
             )
+    _require_ots_social_security_inputs(year, state, natural_form_values)
     for name, remedy in _OTS_REFUSED_WHEN_DROPPED.items():
         value = natural_form_values.get(name, 0.0)
         if value and ots_drops_input(name, year, state):
@@ -1026,6 +1063,36 @@ def _require_ots_reads_inputs(
                 f"OTS does not use {name}={value!r} on {_ots_return_where(year, state)}"
                 f", so it would compute the return without it. {remedy}"
             )
+
+
+def _require_ots_social_security_inputs(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    """Refuse Social Security inputs OTS's own worksheet would not honour."""
+    benefits = natural_form_values.get("social_security_benefits") or 0.0
+    if not benefits:
+        return
+    where = _ots_return_where(year, state)
+    separate = (
+        natural_form_values.get("filing_status") == OTSFilingStatus.MARRIED_SEPARATE
+    )
+    if separate and natural_form_values.get("lived_with_spouse") is None:
+        raise UnsupportedInputError(
+            "A Married/Sep return with social_security_benefits needs "
+            "lived_with_spouse: the Social Security Benefits Worksheet's base "
+            "amount is $25,000 if the filer lived apart from the spouse all year "
+            "and $0 if they lived together at any time. Pass lived_with_spouse.",
+            code="required_fact",
+            identifier="lived_with_spouse",
+        )
+    if natural_form_values.get("lived_with_spouse"):
+        raise UnsupportedInputError(
+            "OTS gives every married-filing-separately return the $25,000 "
+            f"Social Security base amount on {where} and has no input for a "
+            "filer who lived with the spouse, whose base amount is $0, so it "
+            "would understate the taxable benefits (upstream OTS report 30). "
+            "Use backend='graph'."
+        )
 
 
 def _ots_return_where(year: int, state: OTSState) -> str:
@@ -1685,6 +1752,11 @@ def recorded_assumptions(
             )
         if itemizes:
             records.append(_facts.legacy_itemized_assumption(engine))
+    retirement_records = (
+        _facts.retirement_distributions_assumption(row, inputs),
+        _facts.state_retirement_income_assumption(row, inputs),
+    )
+    records.extend(record for record in retirement_records if record is not None)
     medicare_wages = _facts.federal_medicare_wages_assumption(row, inputs)
     if medicare_wages is not None:
         records.append(medicare_wages)
@@ -1906,6 +1978,13 @@ def evaluate_return(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    social_security_benefits: float = 0.0,
+    ira_distributions: float = 0.0,
+    taxable_ira_distributions: float | None = None,
+    pensions: float = 0.0,
+    taxable_pensions: float | None = None,
+    unemployment_compensation: float = 0.0,
+    lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -1984,6 +2063,13 @@ def _evaluate_return(
     spouse_65_or_older: bool,
     filer_blind: bool,
     spouse_blind: bool,
+    social_security_benefits: float,
+    ira_distributions: float,
+    taxable_ira_distributions: float | None,
+    pensions: float,
+    taxable_pensions: float | None,
+    unemployment_compensation: float,
+    lived_with_spouse: bool | None,
     num_ctc_dependents: int | None,
     tax_exempt_interest: float,
     num_eitc_children: int | None,
@@ -2029,6 +2115,13 @@ def _evaluate_return(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        social_security_benefits=social_security_benefits,
+        ira_distributions=ira_distributions,
+        taxable_ira_distributions=taxable_ira_distributions,
+        pensions=pensions,
+        taxable_pensions=taxable_pensions,
+        unemployment_compensation=unemployment_compensation,
+        lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
     )
     if supplied is not None:
@@ -2088,6 +2181,13 @@ def evaluate_returns(
     spouse_65_or_older: list[bool] | bool = False,
     filer_blind: list[bool] | bool = False,
     spouse_blind: list[bool] | bool = False,
+    social_security_benefits: list[float] | float = 0.0,
+    ira_distributions: list[float] | float = 0.0,
+    taxable_ira_distributions: list[float | None] | float | None = None,
+    pensions: list[float] | float = 0.0,
+    taxable_pensions: list[float | None] | float | None = None,
+    unemployment_compensation: list[float] | float = 0.0,
+    lived_with_spouse: list[bool | None] | bool | None = None,
     num_ctc_dependents: list[int | None] | int | None = None,
     tax_exempt_interest: list[float] | float = 0.0,
     num_eitc_children: list[int | None] | int | None = None,
@@ -2165,6 +2265,13 @@ def _evaluate_returns(
     spouse_65_or_older: list[bool] | bool,
     filer_blind: list[bool] | bool,
     spouse_blind: list[bool] | bool,
+    social_security_benefits: list[float] | float,
+    ira_distributions: list[float] | float,
+    taxable_ira_distributions: list[float | None] | float | None,
+    pensions: list[float] | float,
+    taxable_pensions: list[float | None] | float | None,
+    unemployment_compensation: list[float] | float,
+    lived_with_spouse: list[bool | None] | bool | None,
     num_ctc_dependents: list[int | None] | int | None,
     tax_exempt_interest: list[float] | float,
     num_eitc_children: list[int | None] | int | None,
@@ -2231,6 +2338,13 @@ def _evaluate_returns(
     spouse_65_or_older_values = ensure_list(spouse_65_or_older)
     filer_blind_values = ensure_list(filer_blind)
     spouse_blind_values = ensure_list(spouse_blind)
+    social_security_benefits_values = ensure_list(social_security_benefits)
+    ira_distributions_values = ensure_list(ira_distributions)
+    taxable_ira_distributions_values = ensure_list(taxable_ira_distributions)
+    pensions_values = ensure_list(pensions)
+    taxable_pensions_values = ensure_list(taxable_pensions)
+    unemployment_compensation_values = ensure_list(unemployment_compensation)
+    lived_with_spouse_values = ensure_list(lived_with_spouse)
 
     if mode == "zip":
         all_lists = [
@@ -2264,6 +2378,13 @@ def _evaluate_returns(
             ("spouse_65_or_older", spouse_65_or_older_values),
             ("filer_blind", filer_blind_values),
             ("spouse_blind", spouse_blind_values),
+            ("social_security_benefits", social_security_benefits_values),
+            ("ira_distributions", ira_distributions_values),
+            ("taxable_ira_distributions", taxable_ira_distributions_values),
+            ("pensions", pensions_values),
+            ("taxable_pensions", taxable_pensions_values),
+            ("unemployment_compensation", unemployment_compensation_values),
+            ("lived_with_spouse", lived_with_spouse_values),
             ("tax_exempt_interest", tax_exempt_interests),
             ("num_eitc_children", nums_eitc_children),
             ("eitc_eligible", eitc_eligibles),
@@ -2314,6 +2435,13 @@ def _evaluate_returns(
         spouse_65_or_older_values = broadcast(spouse_65_or_older_values)
         filer_blind_values = broadcast(filer_blind_values)
         spouse_blind_values = broadcast(spouse_blind_values)
+        social_security_benefits_values = broadcast(social_security_benefits_values)
+        ira_distributions_values = broadcast(ira_distributions_values)
+        taxable_ira_distributions_values = broadcast(taxable_ira_distributions_values)
+        pensions_values = broadcast(pensions_values)
+        taxable_pensions_values = broadcast(taxable_pensions_values)
+        unemployment_compensation_values = broadcast(unemployment_compensation_values)
+        lived_with_spouse_values = broadcast(lived_with_spouse_values)
         tax_exempt_interests = broadcast(tax_exempt_interests)
         nums_eitc_children = broadcast(nums_eitc_children)
         eitc_eligibles = broadcast(eitc_eligibles)
@@ -2349,6 +2477,13 @@ def _evaluate_returns(
         "spouse_65_or_older",
         "filer_blind",
         "spouse_blind",
+        "social_security_benefits",
+        "ira_distributions",
+        "taxable_ira_distributions",
+        "pensions",
+        "taxable_pensions",
+        "unemployment_compensation",
+        "lived_with_spouse",
         "num_ctc_dependents",
         "tax_exempt_interest",
         "num_eitc_children",
@@ -2385,6 +2520,13 @@ def _evaluate_returns(
         spouse_65_or_older_values,
         filer_blind_values,
         spouse_blind_values,
+        social_security_benefits_values,
+        ira_distributions_values,
+        taxable_ira_distributions_values,
+        pensions_values,
+        taxable_pensions_values,
+        unemployment_compensation_values,
+        lived_with_spouse_values,
         nums_ctc_dependents,
         tax_exempt_interests,
         nums_eitc_children,
@@ -2898,6 +3040,13 @@ def marginal_rate(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    social_security_benefits: float = 0.0,
+    ira_distributions: float = 0.0,
+    taxable_ira_distributions: float | None = None,
+    pensions: float = 0.0,
+    taxable_pensions: float | None = None,
+    unemployment_compensation: float = 0.0,
+    lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -2957,6 +3106,13 @@ def marginal_rate(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        social_security_benefits=social_security_benefits,
+        ira_distributions=ira_distributions,
+        taxable_ira_distributions=taxable_ira_distributions,
+        pensions=pensions,
+        taxable_pensions=taxable_pensions,
+        unemployment_compensation=unemployment_compensation,
+        lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -3005,6 +3161,13 @@ def marginal_rates(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    social_security_benefits: float = 0.0,
+    ira_distributions: float = 0.0,
+    taxable_ira_distributions: float | None = None,
+    pensions: float = 0.0,
+    taxable_pensions: float | None = None,
+    unemployment_compensation: float = 0.0,
+    lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3063,6 +3226,13 @@ def marginal_rates(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        social_security_benefits=social_security_benefits,
+        ira_distributions=ira_distributions,
+        taxable_ira_distributions=taxable_ira_distributions,
+        pensions=pensions,
+        taxable_pensions=taxable_pensions,
+        unemployment_compensation=unemployment_compensation,
+        lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -3110,6 +3280,13 @@ def solve_for_income(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    social_security_benefits: float = 0.0,
+    ira_distributions: float = 0.0,
+    taxable_ira_distributions: float | None = None,
+    pensions: float = 0.0,
+    taxable_pensions: float | None = None,
+    unemployment_compensation: float = 0.0,
+    lived_with_spouse: bool | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3233,6 +3410,13 @@ def solve_for_income(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        social_security_benefits=social_security_benefits,
+        ira_distributions=ira_distributions,
+        taxable_ira_distributions=taxable_ira_distributions,
+        pensions=pensions,
+        taxable_pensions=taxable_pensions,
+        unemployment_compensation=unemployment_compensation,
+        lived_with_spouse=lived_with_spouse,
         federal_itemized=federal_itemized,
     )
 

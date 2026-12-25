@@ -49,6 +49,7 @@ from .taxcalc_policy import (  # noqa: E402
     election_violations,
     evaluate_components,
     taxcalc_obbba_fields,
+    taxcalc_retirement_fields,
     taxcalc_schedule_a_fields,
     zero_taxable_income_drift,
 )
@@ -113,6 +114,56 @@ def _case_strategy():
             "spouse_blind": st.booleans(),
         }
     ).map(_normalize_case)
+
+
+def _retirement_case(draw_case):
+    case = dict(draw_case)
+    for gross, taxable, fraction in (
+        ("ira", "ira_taxable", "ira_frac"),
+        ("pension", "pension_taxable", "pension_frac"),
+    ):
+        share = case.pop(fraction)
+        if case[gross] > 0:
+            case[taxable] = round(share * case[gross], 2)
+        else:
+            case.pop(gross)
+    if case["status"] != "Married/Joint":
+        case.pop("spouse65", None)
+    return case
+
+
+def _retirement_case_strategy():
+    """Retirement income where the worksheet and Schedule R move: modest incomes."""
+    modest = st.one_of(st.just(0), st.integers(0, 90_000)).map(float)
+    return (
+        st.fixed_dictionaries(
+            {
+                "year": st.sampled_from((2024, 2025)),
+                "status": st.sampled_from(sorted(MARS)),
+                "w2": modest,
+                "se": st.one_of(st.just(0), st.integers(0, 40_000)).map(float),
+                "stcg": st.just(0.0),
+                "ltcg": st.one_of(st.just(0), st.integers(0, 30_000)).map(float),
+                "interest": st.one_of(st.just(0), st.integers(0, 10_000)).map(float),
+                "ord_div": st.just(0.0),
+                "qual_frac": st.just(0.0),
+                "itemized": st.just(0.0),
+                "std_or_item": st.just("Auto"),
+                "iso": st.just(0.0),
+                "ss": st.one_of(st.just(0), st.integers(0, 60_000)).map(float),
+                "ira": modest,
+                "ira_frac": st.sampled_from((0.0, 0.5, 1.0)),
+                "pension": modest,
+                "pension_frac": st.sampled_from((0.0, 0.5, 1.0)),
+                "unemp": st.one_of(st.just(0), st.integers(0, 20_000)).map(float),
+                "exempt_int": st.one_of(st.just(0), st.integers(0, 10_000)).map(float),
+                "age65": st.booleans(),
+                "spouse65": st.booleans(),
+            }
+        )
+        .map(_normalize_case)
+        .map(_retirement_case)
+    )
 
 
 _QBI_WAGES = st.one_of(
@@ -320,6 +371,7 @@ def taxcalc_batch(cases, wage_attribution="primary"):
                     "MARS": mars,
                     "XTOT": 2 if mars == 2 else 1,
                     **taxcalc_obbba_fields(c, mars),
+                    **taxcalc_retirement_fields(c),
                     "e00200": c["w2"],
                     "e00200p": 0.0 if wages_on_spouse else c["w2"],
                     "e00200s": c["w2"] if wages_on_spouse else 0.0,
@@ -453,6 +505,38 @@ def _assert_components_match_taxcalc(backend, cases):
 def test_components_match_taxcalc(backend, cases):
     """Every quantity falls within its modeled TaxCalc range and tolerance."""
     _assert_components_match_taxcalc(backend, cases)
+
+
+# TaxCalc is an expensive oracle, so randomized retirement cases are batched
+# and bounded. Graph only: OTS computes no Schedule R, and its Social Security
+# worksheet is checked against the retirement income fixture
+# (tests/retirement_income_fixture_test.py).
+@settings(
+    max_examples=30,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
+)
+@given(cases=st.lists(_retirement_case_strategy(), min_size=1, max_size=40))
+@example(
+    cases=[
+        _anchor(status="Single", w2=20_000.0, ss=15_000.0, age65=True),
+        _anchor(status="Married/Sep", w2=30_000.0, ss=12_000.0, age65=True),
+        _anchor(
+            status="Married/Joint",
+            pension=30_000.0,
+            pension_taxable=30_000.0,
+            ss=36_000.0,
+            exempt_int=4_000.0,
+            age65=True,
+            spouse65=True,
+        ),
+        _anchor(status="Single", ira=8_000.0, ira_taxable=8_000.0, age65=True),
+        _anchor(status="Head_of_House", w2=30_000.0, unemp=9_000.0, ss=20_000.0),
+    ]
+)
+def test_retirement_income_matches_taxcalc(cases):
+    """Social Security, IRA, pension and unemployment returns agree with TaxCalc."""
+    _assert_components_match_taxcalc("graph", cases)
 
 
 # TaxCalc is an expensive oracle, so randomized QBI cases are batched and bounded.

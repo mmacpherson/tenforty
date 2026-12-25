@@ -444,6 +444,31 @@ research gap, not a known omission; the state may or may not have a
 provision. In IN, MD and NJ a `dependent_exemptions` total that includes the
 blind exemption applies it.
 
+## Retirement income
+
+Social Security benefits, IRA distributions, pensions and unemployment
+compensation reach a state return as federally taxed. **State figures with
+retirement income are provisional:** tenforty has not researched each state's
+own exclusions, subtractions and credits for this income and applies none of
+them, except where the state return reads a federal line that already
+applies the rule. Each 2024-2025 state return with an income tax and a
+positive retirement or unemployment input records
+`state.retirement_income.not_applied` (see the table under
+[Reported assumptions](#reported-assumptions)).
+
+| Class | States | What happens |
+|---|---|---|
+| Applies the rule from a federal line | NY (IT-201 line 27 subtracts Form 1040 line 6b); MA (Form 1 has no Social Security line; line 4 takes Form 1040 lines 4b and 5b) | Social Security needs no record; other inputs record it |
+| Starts from federal AGI or taxable income | AL, AR, AZ, CA, CO, CT, DC, DE, GA, HI, IA, ID, IL, IN, KS, KY, LA, MD, ME, MI, MN, MO, MT, NC, ND, NE, NM, OH, OK, OR, RI, SC, UT, VA, VT, WI, WV | The income is taxed as federally; the record says the state's provisions are not applied |
+| Builds its own income | MS (exempts Social Security, pensions and IRA distributions, line 46; unemployment is refused); NJ (no Social Security line; taxable IRA and pension amounts are refused); PA (none of the four reaches the return) | Left-out income is refused where the state taxes it, recorded otherwise |
+| No individual income tax | AK, FL, NV, SD, TN, TX, WA, WY; NH (interest and dividends only) | Nothing to apply |
+
+Conflicting amounts are refused: a Virginia return that gives
+`social_security_benefits` and also `state_facts.VA(taxable_social_security=...)`
+(the Social Security part of `schedule_1_income`) carries the benefits twice.
+Pass benefits on `social_security_benefits` only, and keep them out of
+`schedule_1_income` and its state `taxable_other_income` facts.
+
 ## Which defaults are acceptable
 
 - **Acceptable:** a documented default that describes the *no special
@@ -504,6 +529,8 @@ does not mean the return makes no assumptions.
 | `va.form_760.line_12.blind_exemption_not_applied` | VA, 2023-2025, with `filer_blind`, or `spouse_blind` on a married return: the $800 blind exemption (Section B, line 12; 2023 amount not checked) is not applied; Virginia tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
 | `wi.form_1.line_15.blind_worker_transportation_credit_not_computed` | WI, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blind worker transportation services credit (line 15) depends on transportation expenses tenforty has no input for, so it is not computed | graph (`not_computed`) | not yet an input |
 | `state.blindness.provision_not_researched` | A state return with a blind flag set where the state's blindness provisions were not researched: 2024-2025 AL, AR, DC, DE, HI, IA, ID, LA, MT, ND, NE, NH, NM, OK, RI, UT, VT and WV; NY 2018-2023; NC, OH and PA 2023. tenforty applies none of the state's own; the federal additional standard deduction reaches the state only through federal figures the state return reads | OTS and graph (`not_researched`) | not yet an input |
+| `state.retirement_income.not_applied` | A 2024-2025 return for a state with an income tax where `social_security_benefits`, `taxable_ira_distributions`, `taxable_pensions` or `unemployment_compensation` is positive and the state return does not apply its own rule from a federal line; the text names the inputs. Not recorded for Social Security in NY (IT-201 line 27 subtracts line 6b), MA (Form 1 has no Social Security line) or NJ and MS (their returns build income without it), nor for IRA and pension income in MS. State figures with this record are provisional | OTS and graph (`federal_treatment`) | not yet an input |
+| `federal.retirement_distributions.no_additional_tax` | A 2024-2025 return with a positive `taxable_ira_distributions` or `taxable_pensions`: no 10% additional tax on early distributions (Form 5329) and no excise tax on a missed required minimum distribution is added | OTS and graph (`qualified`) | not yet an input |
 | `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS and graph (`household_totals`) | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
 | `pa.pa_40.line_1a.federal_wages` | PA, 2023-2025, with nonzero `w2_income` (on graph, while `state_facts.PA.state_wages` is absent): line 1a is federal W-2 box 1, so elective deferrals PA taxes are missing | OTS and graph (`w2_box_1`) | `state_facts.PA.state_wages` (graph) |
 | `pa.pa_40.line_5.federal_gains` | PA, 2023-2025, with a nonzero `short_term_capital_gains` or `long_term_capital_gains`: line 5 is the federal figure as given; a federal loss carryover, capital gain distributions (PA dividends) and PA basis differences are not adjusted | OTS and graph (`federal_figures`) | PA Schedule D inputs (not yet an input) |

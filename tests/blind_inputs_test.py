@@ -559,6 +559,12 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
     - before: the legacy itemized_deductions convention on the graph counts
       the whole 30,751 as reducing AMTI (reported in result.assumptions), so
       AMTI is 133,301 - 30,751 = 102,550, under the exemption: 0.00.
+
+    The spouse is 65 and AGI is 0, so the credit for the elderly (Schedule R
+    box 7, tentative credit 15% of 5,000) is limited only by line 18, which
+    includes the AMT (Credit Limit Worksheet line 1), and takes the 0.26 back
+    to 0. The rise is therefore asserted on federal_amt, the line the election
+    moves; total tax keeps the forced-election equalities.
     """
 
     def run(election, blind):
@@ -576,6 +582,6 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
             run(election, True).federal_total_tax
             <= run(election, False).federal_total_tax
         )
-    before = run("Auto", False).federal_total_tax
-    after = run("Auto", True).federal_total_tax
+    before = run("Auto", False).federal_amt
+    after = run("Auto", True).federal_amt
     assert after > before

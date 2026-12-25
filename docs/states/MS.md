@@ -106,11 +106,14 @@ Mississippi facts: `taxpayer_adjusted_gross_income`,
 | `state_facts.MS(itemized_deductions=...)` | `itemized_deductions`, `federal_itemized` or `state_and_local_taxes` is nonzero | Mississippi itemized deductions (Form 80-108 Schedule A line 8) leave out state income taxes, taxes in lieu of them and Mississippi gaming losses. Line 14 takes the larger of this and the standard deduction; 0 is valid and means the standard deduction |
 
 A missing fact raises `UnsupportedInputError` naming the field, the reason
-and that 0 is valid. Inputs where a filer has Social Security or a pension:
-pass them in `schedule_1_income` as for the federal return, and pass
-`taxable_other_income` without them. For example, $8,000 of taxable Social
-Security, a $12,000 state retirement pension and $3,000 of unemployment are
-`schedule_1_income=23_000` with `taxable_other_income=3_000`.
+and that 0 is valid. Social Security, IRA and pension income go on their own
+inputs (`social_security_benefits`, `taxable_ira_distributions`,
+`taxable_pensions`): Form 80-105 builds income without them, as Mississippi
+exempts them in total (instructions, Line 46). A positive
+`unemployment_compensation` is refused, because no input carries it to line
+47: pass unemployment in `schedule_1_income` and include it in
+`taxable_other_income`. For example, $3,000 of unemployment and nothing else
+on Schedule 1 is `schedule_1_income=3_000` with `taxable_other_income=3_000`.
 
 ## Optional facts
 

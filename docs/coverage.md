@@ -26,6 +26,18 @@ the [inputs](api-reference.md#arguments):
 - **Form 1040** through line 24 (total tax), with the standard deduction for
   your filing status and the additional amounts for age 65 or older and for
   blindness (`filer_blind`, `spouse_blind`).
+- **Retirement income and unemployment** (Form 1040 lines 4a-6b, Schedule 1
+  line 7): IRA distributions and pensions as the taxable amounts you give
+  (`taxable_ira_distributions`, `taxable_pensions`), unemployment
+  compensation, and taxable Social Security benefits from the Social Security
+  Benefits Worksheet, worked line by line from box 5
+  (`social_security_benefits`), the rest of the return, tax-exempt interest
+  and the Schedule 1 adjustments the worksheet names. A married-filing-
+  separately filer with benefits must say whether they lived with the spouse
+  at any time in the year (`lived_with_spouse`).
+- **Schedule R**: the credit for the elderly for a filer or spouse 65 or older
+  (boxes 1, 3, 7 and 8), limited by the Credit Limit Worksheet, to Schedule 3
+  line 6d.
 - **Schedule 1**: the business, rental and other income you supply, and the
   deductible half of self-employment tax.
 - **Schedule 1-A** (2025): tips, overtime, car loan interest and the senior
@@ -85,38 +97,46 @@ you arrived at it.
 tenforty has no input for these items. A return that has one is computed
 without it.
 
-### Retirement income and unemployment compensation
+### Retirement income: what is not computed
 
-Social Security benefits, IRA distributions, pensions and annuities, the
-10% additional tax on early distributions, and unemployment compensation.
+Social Security, IRA, pension and unemployment income is computed for
+2024 and 2025 (see [What it computes](#what-it-computes)); 2018-2023 refuse
+these inputs. These parts of it are not computed:
 
-- **Effect:** adjusted gross income is understated when any of the income
-  is taxable, and tax can be. The 2025 senior deduction is phased out on adjusted
-  gross income, so it can be overstated too. The 10% additional tax is never
-  added.
-- **Workaround, federal only, 2024 and 2025:** add the *taxable* amount you
-  have worked out to `schedule_1_income`. For taxable IRA distributions
-  (Form 1040 line 4b), taxable pensions and annuities from employer plans
-  (line 5b), taxable Social Security benefits from the IRS worksheet
-  (line 6b) and unemployment compensation (Schedule 1 line 7), the federal
-  result is the same as if the amount were on its own line. You must work
-  out the taxable amount yourself, including the Social Security worksheet.
-  This holds for those four taxable amounts only, not for an amount that
-  belongs with wages, such as employer disability pay before minimum
-  retirement age.
-  This does not add the 10% additional tax. It is not exact for an annuity
-  from a nonqualified plan, which counts toward the net investment income
-  tax.
-- **States treat these items differently.** On 2024–2025 returns for a
-  state with an income tax, computed by tenforty's own engine, a nonzero
-  `schedule_1_income` needs the state's `taxable_other_income` fact: the
-  part the state taxes. Most of
-  these states exempt Social Security, and many exclude some pension income;
-  each state page lists what it subtracts and its known gaps, such as New
-  York's pension exclusion. Open Tax Solver (2018–2023, or `backend="ots"`)
-  does not take that fact: for example, Arizona, California, New York and
-  Virginia tax `schedule_1_income` in full there, and Massachusetts ignores
-  it. [State facts](state-facts.md) has the table.
+- **The 10% additional tax on early distributions** (Form 5329), the excise
+  tax on a missed required minimum distribution, and Form 4972 lump-sum
+  averaging. A positive taxable IRA or pension amount records
+  `federal.retirement_distributions.no_additional_tax`.
+  **Effect:** total tax is understated by the tax.
+- **How much of a distribution is taxable.** Form 8606 basis, the Simplified
+  Method, Roth distributions, conversions, rollovers and qualified charitable
+  distributions all change the taxable amount; give the amount you worked
+  out. tenforty never takes a distribution as fully taxable.
+- **Social Security cases that change the worksheet:** a lump-sum payment for
+  an earlier year (the Pub. 915 election), repayments larger than the year's
+  benefits (box 5 below zero is refused), and returns filing Form 2555, 4563
+  or 8815 or excluding employer adoption benefits or Puerto Rico income.
+  **Effect:** taxable benefits can be overstated.
+- **A traditional IRA deduction while covered by a workplace plan** (Pub.
+  590-A): there is no IRA deduction input, and the deduction and the
+  Social Security worksheet depend on each other.
+- **Schedule R:** the under-65 disability route (boxes 2, 4, 5, 6 and 9);
+  line 13b, nontaxable veterans' and other non-Code pensions, which is taken
+  as 0 and can only lower the credit; and a filer someone can claim as a
+  dependent, whose smaller standard deduction can make the credit usable.
+  **Effect:** total tax can be overstated for the disability route.
+- **State retirement provisions.** State returns take this income as
+  federally taxed: no state's own Social Security, pension, IRA or
+  unemployment exclusion, subtraction or credit is applied, except that New
+  York subtracts the federally taxable benefits (IT-201 line 27) and
+  Massachusetts and Mississippi build income without them. Each served
+  state with an income tax records `state.retirement_income.not_applied`,
+  and **state figures with retirement income are provisional**. New Jersey
+  refuses positive taxable IRA or pension amounts, and Mississippi refuses
+  unemployment compensation, which their returns would otherwise leave out.
+  [State facts](state-facts.md) has the table.
+- **Do not also put this income in `schedule_1_income`:** it would count
+  twice.
 
 ### Adjustments to income
 
@@ -224,6 +244,10 @@ and in addition:
 - **Self-employment income is refused.** A nonzero `self_employment_income`
   raises `UnsupportedInputError`, because self-employment tax and the
   qualified business income deduction would be left out.
+- **Retirement income and unemployment are refused.** A positive
+  `social_security_benefits`, `ira_distributions`, `pensions` or
+  `unemployment_compensation` raises `UnsupportedInputError` naming the year
+  and engine. The credit for the elderly (Schedule R) is not computed.
 - **2018–2022: dependents get no credit.** `num_dependents` is accepted, but
   neither the child tax credit nor the credit for other dependents is
   applied, and `federal_child_tax_credit` is 0. A return with

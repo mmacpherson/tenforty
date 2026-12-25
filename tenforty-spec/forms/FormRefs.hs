@@ -225,3 +225,24 @@ usSchedule1AL21 = lineRef "us_schedule_1a" "L21"
 
 usSchedule1AL30 :: LineRef Dollars
 usSchedule1AL30 = lineRef "us_schedule_1a" "L30"
+
+-- | Schedule 1 lines 11-20, 23 and 25: the Social Security Benefits
+-- Worksheet's line 6.
+usSchedule1SocialSecurityAdjustments :: LineRef Dollars
+usSchedule1SocialSecurityAdjustments = lineRef "us_schedule_1" "SSWorksheetAdjustments"
+
+us1040L6a :: LineRef Dollars
+us1040L6a = lineRef "us_1040" "L6a"
+
+us1040LivedWithSpouse :: LineRef Dollars
+us1040LivedWithSpouse = lineRef "us_1040" "LivedWithSpouse"
+
+-- | Schedule R line 22, the credit for the elderly or the disabled.
+usScheduleRL22 :: LineRef Dollars
+usScheduleRL22 = lineRef "us_schedule_r" "L22"
+
+usSchedule3L1 :: LineRef Dollars
+usSchedule3L1 = lineRef "us_schedule_3" "L1"
+
+usSchedule3L2 :: LineRef Dollars
+usSchedule3L2 = lineRef "us_schedule_3" "L2"

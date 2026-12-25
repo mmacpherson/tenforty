@@ -113,6 +113,32 @@ married-filing-separately graph return without
 `state_facts.NC(spouse_claims_itemized_deductions=...)` raises
 `UnsupportedInputError` naming it (`tenforty-nbkr`).
 
+Retirement income (2024-2025) has these refusals:
+
+- Input model (`ValueError`, before any backend): a positive
+  `ira_distributions` or `pensions` without its taxable amount ("taxable_pensions
+  is required when pensions is positive (pensions=1000.0): tenforty does not
+  assume a distribution is fully taxable. ..."), a taxable amount without its
+  gross ("taxable_ira_distributions=5.0 has no ira_distributions: ..."), a
+  taxable amount above its gross ("taxable_pensions=2000.0 exceeds
+  pensions=1000.0: ..."), a negative amount, and `lived_with_spouse` on any
+  status but Married/Sep ("lived_with_spouse applies only to Married/Sep;
+  filing status 'Single' does not use it.").
+- `UnsupportedInputError` with code `required_fact` and identifier
+  `lived_with_spouse`: a Married/Sep return with `social_security_benefits`
+  and no `lived_with_spouse`; and a Married/Sep return with
+  `filer_65_or_older`, no `lived_with_spouse`, and a positive credit for the
+  elderly if the filer lived apart all year (the only case where the fact
+  changes the figures).
+- `UnsupportedInputError`: OTS 2018-2023 with a positive retirement or
+  unemployment input; OTS 2024-2025 with Social Security on a Married/Sep
+  return that lived with the spouse (OTS has no input for the $0 base
+  amount); a New Jersey return with a positive taxable IRA or pension amount
+  and a Mississippi return with unemployment compensation (their returns
+  would leave the income out); and a Virginia return giving Social Security
+  both as `social_security_benefits` and as
+  `state_facts.VA(taxable_social_security=...)`.
+
 `backend="graph"` applies scope too. A state outside graph scope raises
 `UnsupportedReturnError` before computing, naming the same reasons, unless the
 caller passes `allow_unvalidated=True`; then the graph computes it. Pass it

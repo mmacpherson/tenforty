@@ -53,6 +53,7 @@ _FIXED = frozenset(
         "spouse_65_or_older",
         "filer_blind",
         "spouse_blind",
+        "lived_with_spouse",
         "qbi_is_sstb",
     }
 )
@@ -206,6 +207,7 @@ def _details(model: TaxReturnInput) -> dict:
         "spouse_65": model.spouse_65_or_older,
         "filer_blind": model.filer_blind,
         "spouse_blind": model.spouse_blind,
+        "lived_with_spouse": bool(model.lived_with_spouse),
         "sstb": model.qbi_is_sstb,
     }
 
@@ -217,7 +219,7 @@ def _raw(model: TaxReturnInput, names, original_ordinary: float) -> list:
             _bits(
                 original_ordinary
                 if name == "ordinary_dividends"
-                else getattr(model, name)
+                else getattr(model, name) or 0.0
             ),
         ]
         for name in sorted(names)

@@ -76,8 +76,8 @@ pub(crate) fn run_federal(graph: &str, payload: &str) -> Result<String, Box<Stru
 }
 
 fn run(graph: &str, request: Request) -> Result<String, Failure> {
-    if request.raw.len() > 32
-        || request.routes.len() > 32
+    if request.raw.len() > 64
+        || request.routes.len() > 64
         || request.require.len() > 32
         || !(1..=16).contains(&request.outputs.len())
         || request.routes.values().any(|list| list.len() > 8)
@@ -555,7 +555,7 @@ fn complete_require<'a>(
 fn ms_prepared(source: &str, request: MsPreparedRequest) -> Result<String, Failure> {
     let form = authenticated_ms_form(source, request.year)?;
     let require = complete_require(&form, &request.require)?;
-    if request.inputs.len() > 32
+    if request.inputs.len() > 64
         || request.outputs.len() != 1
         || !matches!(
             request.outputs[0].as_str(),

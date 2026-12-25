@@ -45,6 +45,15 @@ dollars, rounded half up, as the form requires; income lines and the Schedule B
 and D amounts are rounded before the No Tax Status and Limited Income Credit
 tests, so wages of $8,000.40 for a single filer are $8,000 and qualify.
 
+## Retirement income
+
+Form 1 has no line for Social Security, so `social_security_benefits` does
+not reach Massachusetts income. `taxable_ira_distributions`,
+`taxable_pensions` and `unemployment_compensation` reach it as federally
+taxed; Massachusetts's own treatment (for example of contributory pensions)
+is not applied, and they record `state.retirement_income.not_applied`. The
+Massachusetts figure with them is provisional.
+
 ## Required facts
 
 | Fact | When | Why |

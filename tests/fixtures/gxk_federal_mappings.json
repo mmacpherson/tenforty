@@ -9,11 +9,17 @@
     "incentive_stock_option_gains": [
       "us_form_6251_L2k_iso_adjustment"
     ],
+    "ira_distributions": [
+      "us_1040_L4a_ira_distributions_gross"
+    ],
     "itemized_amt_difference": [
       "us_form_6251_ItemizedAmtDifference"
     ],
     "itemized_deductions": [
       "us_schedule_a_L16_other_deductions"
+    ],
+    "lived_with_spouse": [
+      "us_1040_LivedWithSpouse_lived_with_spouse"
     ],
     "long_term_capital_gains": [
       "us_schedule_d_L8a_long_term_totals"
@@ -21,6 +27,9 @@
     "ordinary_dividends": [
       "us_1040_L3b_ordinary_dividends",
       "us_form_8960_L2_ordinary_dividends"
+    ],
+    "pensions": [
+      "us_1040_L5a_pensions_gross"
     ],
     "qbi_is_sstb": [
       "us_form_8995_A_SSTB"
@@ -66,6 +75,9 @@
     "short_term_capital_gains": [
       "us_schedule_d_L1a_short_term_totals"
     ],
+    "social_security_benefits": [
+      "us_1040_L6a_social_security_gross"
+    ],
     "spouse_65_or_older": [
       "us_1040_Spouse65"
     ],
@@ -85,6 +97,15 @@
       "us_1040_L2b_taxable_interest",
       "us_form_8960_L1_taxable_interest"
     ],
+    "taxable_ira_distributions": [
+      "us_1040_L4b_ira_distributions_taxable"
+    ],
+    "taxable_pensions": [
+      "us_1040_L5b_pensions_taxable"
+    ],
+    "unemployment_compensation": [
+      "us_schedule_1_L7_unemployment"
+    ],
     "vehicle_loan_interest": [],
     "w2_income": [
       "us_1040_L1a_wages",
@@ -101,11 +122,17 @@
     "incentive_stock_option_gains": [
       "us_form_6251_L2k_iso_adjustment"
     ],
+    "ira_distributions": [
+      "us_1040_L4a_ira_distributions_gross"
+    ],
     "itemized_amt_difference": [
       "us_form_6251_ItemizedAmtDifference"
     ],
     "itemized_deductions": [
       "us_schedule_a_L16_other_deductions"
+    ],
+    "lived_with_spouse": [
+      "us_1040_LivedWithSpouse_lived_with_spouse"
     ],
     "long_term_capital_gains": [
       "us_schedule_d_L8a_long_term_totals"
@@ -113,6 +140,9 @@
     "ordinary_dividends": [
       "us_1040_L3b_ordinary_dividends",
       "us_form_8960_L2_ordinary_dividends"
+    ],
+    "pensions": [
+      "us_1040_L5a_pensions_gross"
     ],
     "qbi_is_sstb": [
       "us_form_8995_A_SSTB"
@@ -162,6 +192,9 @@
     "short_term_capital_gains": [
       "us_schedule_d_L1a_short_term_totals"
     ],
+    "social_security_benefits": [
+      "us_1040_L6a_social_security_gross"
+    ],
     "spouse_65_or_older": [
       "us_1040_Spouse65"
     ],
@@ -180,6 +213,15 @@
     "taxable_interest": [
       "us_1040_L2b_taxable_interest",
       "us_form_8960_L1_taxable_interest"
+    ],
+    "taxable_ira_distributions": [
+      "us_1040_L4b_ira_distributions_taxable"
+    ],
+    "taxable_pensions": [
+      "us_1040_L5b_pensions_taxable"
+    ],
+    "unemployment_compensation": [
+      "us_schedule_1_L7_unemployment"
     ],
     "vehicle_loan_interest": [
       "us_schedule_1a_L23_qualified_car_loan_interest"

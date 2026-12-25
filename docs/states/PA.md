@@ -42,6 +42,15 @@ Every entry and line 12 are whole dollars, 50 cents and over rounded up, as
 the form requires (PA-40 IN p. 4). `num_dependents` is the Schedule SP count
 of dependent children (line 19b).
 
+## Retirement income
+
+`social_security_benefits`, `taxable_ira_distributions`, `taxable_pensions`
+and `unemployment_compensation` do not reach the PA-40, which builds income
+from its own classes; Pennsylvania's treatment of them was not researched.
+A positive amount records `state.retirement_income.not_applied`, and
+Schedule SP eligibility income can be understated. The Pennsylvania figure is
+provisional.
+
 ## Required facts
 
 | Fact | When | Why |

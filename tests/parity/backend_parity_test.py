@@ -509,6 +509,20 @@ def _tax_effect_bound_2025(graph_taxable, ots_taxable):
     return 0.37, 50.0
 
 
+def _graph_elderly_credit(common: dict) -> float:
+    """Return the graph's Schedule R credit, which OTS does not compute.
+
+    OTS takes Schedule 3 line 6d only as an input and tenforty sends none, so
+    OTS's total tax is the graph's plus this credit wherever it is positive
+    (a 65-or-older filer whose small tax the credit offsets).
+    """
+    from tenforty.backends.graph import SCHEDULE_R_CREDIT_NODE, GraphBackend
+    from tenforty.models import TaxReturnInput
+
+    evaluator, _ = GraphBackend()._create_evaluator(TaxReturnInput(**common))
+    return evaluator.eval(SCHEDULE_R_CREDIT_NODE)
+
+
 @pytest.mark.requires_ots
 @given(
     year=st.sampled_from([2024, 2025]),
@@ -661,8 +675,11 @@ def test_obbba_inputs_parity(
         qualified_overtime=overtime,
         vehicle_loan_interest=vehicle_loan_interest if year == 2025 else 0,
     )
+    if filing_status == "Married/Sep":
+        common["lived_with_spouse"] = False
     ots = evaluate_return(**common, backend="ots")
     graph = evaluate_return(**common, backend="graph", allow_unvalidated=True)
+    elderly_credit = _graph_elderly_credit(common)
 
     shortfall = 0.0
     if year == 2025:
@@ -693,10 +710,11 @@ def test_obbba_inputs_parity(
         tax_effect = 0.0
     low = min(0.0, tax_effect) - tolerance
     high = max(0.0, tax_effect) + tolerance
-    diff = ots.federal_total_tax - graph.federal_total_tax
+    diff = ots.federal_total_tax - graph.federal_total_tax - elderly_credit
     assert low <= diff <= high, (
         f"Tax diff ${diff:.2f} for {common} (OTS=${ots.federal_total_tax:.2f}, "
-        f"Graph=${graph.federal_total_tax:.2f}, shortfall {shortfall})"
+        f"Graph=${graph.federal_total_tax:.2f}, shortfall {shortfall}, "
+        f"credit for the elderly {elderly_credit:.2f})"
     )
 
 

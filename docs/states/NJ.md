@@ -87,6 +87,12 @@ partnership and S corporation income) total $3,000 or less (Worksheet D line
   raw caller checks it with `check_invariants(["nj_joint_pension_owner"])`;
   `evaluate_return` checks it always, though no public input reaches line
   20a.
+- **Federal retirement inputs.** A positive `taxable_ira_distributions` or
+  `taxable_pensions` is refused: line 20a has no input that carries it, and
+  the New Jersey taxable amount can differ from the federal one.
+  `social_security_benefits` does not reach the return (New Jersey has no
+  line for it), and `unemployment_compensation` does not either; the latter
+  records `state.retirement_income.not_applied`.
 - **Pensions (line 20a) and line 28a.** No public input carries pension,
   annuity or IRA income, so line 20a and line 28a are 0 and the whole maximum
   goes to line 28b. When Worksheet D's $3,000 test is met, this gives the same

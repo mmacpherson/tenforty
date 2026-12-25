@@ -107,8 +107,12 @@ and W-2 box 5 Medicare wages were taken to equal box 1 for Form 8959. The
   [Backends][states-before-2024] lists them.
 - **Other states:** still in progress, so not computed unless you ask; see
   [Backends][backends].
-- **Not computed:** retirement income, most adjustments and credits, and some
-  situations; see [what tenforty leaves out][coverage].
+- **Retirement income, 2024–2025:** Social Security benefits, IRA
+  distributions, pensions and unemployment compensation federally, with the
+  credit for the elderly; state figures with them are provisional.
+- **Not computed:** the 10% additional tax on early distributions, most
+  adjustments and credits, and some situations; see
+  [what tenforty leaves out][coverage].
 
 
 ## Compare many scenarios at once

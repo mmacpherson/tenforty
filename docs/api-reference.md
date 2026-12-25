@@ -106,6 +106,13 @@ it into your project. The Python guides work offline without any extra tools.
 | `spouse_65_or_older`         | bool                     | False               | As above for the spouse; Married/Joint or Married/Sep only (MFS: standard deduction box only) |
 | `filer_blind`                | bool                     | False               | Keyword-only. The filer was blind at year end (totally blind, no better than 20/200 in the better eye with correction, or a field of vision of 20 degrees or less). Adds one box of the additional standard deduction, the same amount as an age-65 box; never the 2025 senior deduction. A state's own blindness exemption, deduction or credit is not applied. Where tenforty knows the state has one, `assumptions` records it as not applied; where the state-year was not researched, it records `state.blindness.provision_not_researched` instead. In IN, MD and NJ a `dependent_exemptions` total that includes the exemption applies it ([State facts](state-facts.md#blindness)) |
 | `spouse_blind`               | bool                     | False               | Keyword-only. As above for the spouse; Married/Joint or Married/Sep only (MFS: the IRS counts the box when the spouse had no income, is not filing and cannot be claimed as a dependent); any other status raises `ValueError` |
+| `social_security_benefits`   | float                    | 0.0                 | Keyword-only. Box 5 (net benefits) of all Forms SSA-1099 and RRB-1099, Form 1040 line 6a; at least 0. The taxable part (line 6b) comes from the Social Security Benefits Worksheet, line by line and unrounded. 2024-2025; OTS years refuse a positive amount |
+| `ira_distributions`          | float                    | 0.0                 | Keyword-only. Form 1040 line 4a, gross IRA distributions (Form 1099-R box 1); at least 0. A positive amount requires `taxable_ira_distributions` |
+| `taxable_ira_distributions`  | float \| None            | None                | Keyword-only. Form 1040 line 4b: box 2a or the amount you worked out (Form 8606 basis, Roth, rollover, conversion, qualified charitable distribution); 0 if none is taxable. Required when `ira_distributions` is positive, refused without it, at most it. Never assumed fully taxable. A positive amount records `federal.retirement_distributions.no_additional_tax` |
+| `pensions`                   | float                    | 0.0                 | Keyword-only. Form 1040 line 5a, gross pension and annuity distributions (Form 1099-R box 1); at least 0. A positive amount requires `taxable_pensions` |
+| `taxable_pensions`           | float \| None            | None                | Keyword-only. Form 1040 line 5b, by the same rules as `taxable_ira_distributions` (box 2a, or as worked out, for example by the Simplified Method) |
+| `unemployment_compensation`  | float                    | 0.0                 | Keyword-only. Schedule 1 line 7 (Form 1099-G box 1, less any repaid in the same year); at least 0. OTS years refuse a positive amount |
+| `lived_with_spouse`          | bool \| None             | None                | Keyword-only. Married/Sep only: True if the filer lived with the spouse at any time during the year. Required, with no default, on a Married/Sep return with `social_security_benefits` (worksheet base amount $0 or $25,000), and where a Married/Sep filer 65 or older would have a credit for the elderly if they lived apart; any other status raises `ValueError` |
 | `federal_itemized`           | `FederalItemized` \| None | None                | Keyword-only. Itemized deductions other than taxes, net of federal limits, as allowed for the regular tax and for the AMT: `FederalItemized(regular_tax=..., amt=...)`; see [Itemized deductions](itemized-deductions.md) |
 | `state_facts`                | model or tuple           | None                | Keyword-only. State-specific facts from `tenforty.state_facts`, e.g. `state_facts=tenforty.state_facts.OH(spouses_both_have_qualifying_income=False)`; one model, or a tuple for distinct states. `tenforty.state_facts.available(state, year)` lists them. Some are required where no default would be right: graph Indiana returns (`county_code`), Ohio, Virginia and Mississippi Married/Joint returns, North Carolina Married/Sep returns and Mississippi Widow(er) returns raise until the facts are given. See [State facts](state-facts.md) |
 | `on_error`                   | str                      | raise               | "raise", "warn" or "ignore". Under warn/ignore a failed return has NaN in every numeric output and `assumptions` of None, never $0; see [Failures and on_error](error-handling.md#failures-and-on_error) |
@@ -135,12 +142,15 @@ partly failed, or mixed engines under `backend="auto"`:
 
 - the inputs, in the order of the `evaluate_returns` signature (`year`
   through `spouse_65_or_older`, then the keyword-only `filer_blind`,
-  `spouse_blind`, `num_ctc_dependents`,
+  `spouse_blind`, `social_security_benefits`, `ira_distributions`,
+  `taxable_ira_distributions`, `pensions`, `taxable_pensions`,
+  `unemployment_compensation`, `lived_with_spouse`, `num_ctc_dependents`,
   `tax_exempt_interest`, `num_eitc_children`, `eitc_eligible`,
   `federal_itemized_regular_tax`, `federal_itemized_amt` and `state_facts`),
   then the return fields of `InterpretedTaxReturn`;
 - `year`, `num_dependents` and `num_ctc_dependents` are Int64; `num_eitc_children`
-  is a nullable Int64, `eitc_eligible` a nullable Boolean, and the two
+  is a nullable Int64, `eitc_eligible` and `lived_with_spouse` nullable Booleans,
+  `taxable_ira_distributions` and `taxable_pensions` nullable Float64, and the two
   `federal_itemized_*` echoes nullable Float64 (null when not supplied); `state`,
   `filing_status`, `standard_or_itemized` and `state_facts` are String (`state`
   is null for a federal-only return, `state_facts` the canonical JSON of the

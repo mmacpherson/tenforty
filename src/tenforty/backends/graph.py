@@ -46,6 +46,7 @@ from ..models import (
     FederalItemized,
     InterpretedTaxReturn,
     OTSDeductionType,
+    OTSFilingStatus,
     OTSState,
     SolveResult,
     TaxReturnInput,
@@ -101,6 +102,9 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     values["standard_or_itemized"] = DEDUCTION_CHOICE_ENCODING[
         tax_input.standard_or_itemized
     ]
+    for name in _ABSENT_READS_AS_ZERO:
+        if values.get(name) is None:
+            values[name] = 0.0
     model = tax_input.federal_itemized
     values["itemized_amt_difference"] = 0.0
     if model is not None:
@@ -109,6 +113,93 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
         # sets the node itself from the two amounts (_set_exact_differences).
         values["itemized_amt_difference"] = model.regular_tax - model.amt
     return values
+
+
+_ABSENT_READS_AS_ZERO = (
+    "taxable_ira_distributions",
+    "taxable_pensions",
+    "lived_with_spouse",
+)
+"""Optional inputs whose absence the graph reads as 0. The input model already
+refuses an absent taxable amount beside a positive gross one, and
+_require_retirement_facts an absent lived_with_spouse where it matters."""
+
+SCHEDULE_R_CREDIT_NODE = "us_schedule_r_L22_elderly_disabled_credit"
+_SCHEDULE_R_COLUMN = "__schedule_r_credit__"
+
+
+def _lived_with_spouse_error(
+    detail: str, row_index: int | None
+) -> UnsupportedInputError:
+    row = "" if row_index is None else f"Row {row_index}: "
+    return UnsupportedInputError(
+        f"{row}{detail} Pass lived_with_spouse=True if the filer lived with the "
+        "spouse at any time during the year, or False if they lived apart all "
+        "year. It has no default.",
+        code="required_fact",
+        identifier="lived_with_spouse",
+        details={"row_index": row_index},
+    )
+
+
+def _require_retirement_facts(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Require lived_with_spouse on a Married/Sep return with Social Security benefits."""
+    if (
+        tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
+        and tax_input.social_security_benefits > 0
+        and tax_input.lived_with_spouse is None
+    ):
+        raise _lived_with_spouse_error(
+            "A Married/Sep return with social_security_benefits needs "
+            "lived_with_spouse: the Social Security Benefits Worksheet's base "
+            "amount is $25,000 if the filer lived apart from the spouse all year "
+            "and $0 if they lived together at any time.",
+            row_index,
+        )
+
+
+def _require_state_retirement_inputs(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Refuse retirement income a graph state return would drop or count twice."""
+    state = (
+        tax_input.state.value
+        if tax_input.state and tax_input.state != OTSState.NONE
+        else None
+    )
+    inputs = tax_input.model_dump()
+    reason = _facts.state_retirement_income_refusal(
+        state, tax_input.year.value, inputs
+    ) or _facts.va_social_security_conflict(state, inputs, tax_input._state_facts)
+    if reason is None:
+        return
+    row = "" if row_index is None else f"Row {row_index}: "
+    raise UnsupportedInputError(f"{row}{reason}", details={"row_index": row_index})
+
+
+def _schedule_r_needs_lived_with_spouse(tax_input: TaxReturnInput) -> bool:
+    """Whether the computed credit for the elderly assumed a lived-apart filer."""
+    return (
+        tax_input.filing_status == OTSFilingStatus.MARRIED_SEPARATE
+        and tax_input.filer_65_or_older
+        and tax_input.lived_with_spouse is None
+    )
+
+
+def _require_schedule_r_fact(
+    tax_input: TaxReturnInput, credit: float, row_index: int | None = None
+) -> None:
+    """Refuse a Married/Sep 65+ return whose credit depends on lived_with_spouse."""
+    if credit > 0 and _schedule_r_needs_lived_with_spouse(tax_input):
+        raise _lived_with_spouse_error(
+            "A Married/Sep return with filer_65_or_older has a credit for the "
+            f"elderly (Schedule R) of {credit:.2f} if the filer lived apart from "
+            "the spouse all year and none if they lived together at any time, "
+            "so it needs lived_with_spouse.",
+            row_index,
+        )
 
 
 _EXACT_DIFFERENCES = {"itemized_amt_difference"}
@@ -542,6 +633,8 @@ def _require_supported_inputs_before_invariants(
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
         _require_eic_facts(tax_input)
+        _require_retirement_facts(tax_input, row_index)
+        _require_state_retirement_inputs(tax_input, row_index)
         _facts.require_facts_for(
             _facts.fact_row(
                 tax_input.year, tax_input.state, tax_input.filing_status, "graph"
@@ -1437,6 +1530,7 @@ class GraphBackend:
             field: evaluator.eval(node) for node, field in FEDERAL_OUTPUT_NODES.items()
         }
         itemizes = evaluator.eval(USES_ITEMIZED_NODE) > 0
+        _require_schedule_r_fact(tax_input, evaluator.eval(SCHEDULE_R_CREDIT_NODE))
 
         if not tax_input.eitc_determined:
             result["federal_earned_income_credit"] = None
@@ -1597,6 +1691,7 @@ class GraphBackend:
         output_pairs: list[tuple[str, str]] = list(FEDERAL_OUTPUT_NODES.items())
         output_pairs.append((FEDERAL_BRACKET_RATE_NODE, "federal_tax_bracket"))
         output_pairs.append((USES_ITEMIZED_NODE, FEDERAL_ITEMIZES))
+        output_pairs.append((SCHEDULE_R_CREDIT_NODE, _SCHEDULE_R_COLUMN))
         if state and state != OTSState.NONE:
             state_form = STATE_FORM_NAMES.get(state)
             if state_form:
@@ -1663,6 +1758,11 @@ class GraphBackend:
         # Map each (node, field) pair back — a node feeding two fields sets both.
         for node_name, field in output_pairs:
             final_results[field] = output_cols[node_name]
+
+        for row_index, (tax_input, credit) in enumerate(
+            zip(tax_inputs, final_results.pop(_SCHEDULE_R_COLUMN), strict=True)
+        ):
+            _require_schedule_r_fact(tax_input, credit, row_index)
 
         count = len(status_col)
         final_results["federal_earned_income_credit"] = [
@@ -1905,7 +2005,7 @@ class GraphBackend:
         natural_names = [
             name
             for name, field in TaxReturnInput.model_fields.items()
-            if field.annotation is float
+            if field.annotation in (float, float | None)
             and (federal_nodes_for(name, year) or name in state_mapping)
             and not (
                 name == "itemized_deductions" and tax_input.federal_itemized is not None

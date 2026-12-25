@@ -471,6 +471,20 @@ OTS_FORM_CONFIG = dict(
 
 SCHEDULE_1A_FIRST_YEAR = 2025
 SCHEDULE_1A_INPUTS = ("qualified_tips", "qualified_overtime", "vehicle_loan_interest")
+RETIREMENT_DISTRIBUTION_PAIRS = (
+    ("ira_distributions", "taxable_ira_distributions"),
+    ("pensions", "taxable_pensions"),
+)
+RETIREMENT_INCOME_INPUTS = (
+    "social_security_benefits",
+    "ira_distributions",
+    "taxable_ira_distributions",
+    "pensions",
+    "taxable_pensions",
+    "unemployment_compensation",
+)
+"""The public retirement and unemployment income amounts (Form 1040 lines
+4a-6a, Schedule 1 line 7), computed on the graph backend only."""
 _SPOUSE_BOX_STATUSES = frozenset(
     {OTSFilingStatus.MARRIED_JOINT, OTSFilingStatus.MARRIED_SEPARATE}
 )
@@ -933,6 +947,99 @@ class TaxReturnInput(BaseModel):
             "so True raises ValueError, as for spouse_65_or_older."
         ),
     )
+    social_security_benefits: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "Net Social Security and tier 1 railroad retirement benefits: the "
+            "total of box 5 of every Form SSA-1099 and RRB-1099 (on a joint "
+            "return, both spouses' benefits), Form 1040 line 6a. The taxable "
+            "part, line 6b, is computed with the Social Security Benefits "
+            "Worksheet in the Form 1040 instructions, and a married-filing-"
+            "separately return with benefits requires lived_with_spouse. Not "
+            "handled: a repayment larger than the benefits (box 5 negative), "
+            "the lump-sum election for benefits for an earlier year (line 6c), "
+            "and Forms 2555, 4563 or 8815, excluded adoption benefits or "
+            "Puerto Rico income, which need Pub. 915's worksheet; see "
+            "docs/coverage.md. Graph backend, 2024-2025; OTS refuses a nonzero "
+            "value. State returns do not apply a state's own Social Security "
+            "subtraction except New York's (IT-201 line 27, from line 6b); a "
+            "state return with benefits records that in assumptions."
+        ),
+    )
+    ira_distributions: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "Total IRA distributions, Form 1099-R box 1 (Form 1040 line 4a). "
+            "A positive amount requires taxable_ira_distributions; tenforty "
+            "never assumes a distribution is fully taxable. Graph backend, "
+            "2024-2025; OTS refuses a nonzero value."
+        ),
+    )
+    taxable_ira_distributions: float | None = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "The taxable part of ira_distributions (Form 1040 line 4b): the "
+            "whole distribution when it is fully taxable, otherwise the amount "
+            "after Form 8606 basis, a rollover, a qualified charitable "
+            "distribution or a qualified Roth distribution, worked out by the "
+            "caller. Required when ira_distributions is positive (0 is allowed); "
+            "must not exceed it, and a value without ira_distributions is "
+            "refused. The distributions are taken to be made at age 59 1/2 or "
+            "older with no additional tax on early distributions (Form 5329), "
+            "which is recorded in assumptions."
+        ),
+    )
+    pensions: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "Total pension and annuity payments, Form 1099-R box 1 (Form 1040 "
+            "line 5a). A positive amount requires taxable_pensions. Graph "
+            "backend, 2024-2025; OTS refuses a nonzero value."
+        ),
+    )
+    taxable_pensions: float | None = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "The taxable part of pensions (Form 1040 line 5b): usually Form "
+            "1099-R box 2a; when the 1099-R shows no taxable amount, the "
+            "caller works it out (Simplified Method or General Rule). Required "
+            "when pensions is positive (0 is allowed); must not exceed it, and "
+            "a value without pensions is refused. Taken to be paid at age "
+            "59 1/2 or older with no additional tax, recorded in assumptions."
+        ),
+    )
+    unemployment_compensation: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "Unemployment compensation, Form 1099-G box 1, less any repayment "
+            "in the same year and, for a filer who does not itemize, any "
+            "contributions to a governmental unemployment program (Schedule 1 "
+            "line 7). Do not also include it in schedule_1_income: tenforty "
+            "cannot tell the two apart and would count it twice. Graph backend, "
+            "2024-2025; OTS refuses a nonzero value."
+        ),
+    )
+    lived_with_spouse: bool | None = Field(
+        default=None,
+        description=(
+            "Married/Sep only: whether the filer lived with the spouse at any "
+            "time during the year. True makes the Social Security base amount "
+            "$0 (85% of the worksheet's line 7 is taxable, up to 85% of the "
+            "benefits) and bars the credit for the elderly (Schedule R); "
+            "False (lived apart all year) gives the $25,000 base amount and "
+            "Schedule R box 8. Required, with no default, on a Married/Sep "
+            "return with social_security_benefits, and on a Married/Sep "
+            "return with filer_65_or_older whose credit for the elderly would "
+            "be positive if the filer lived apart. Any other filing status "
+            "raises ValueError."
+        ),
+    )
     state_adjustment: float = Field(
         default=0.0,
         description=(
@@ -1201,6 +1308,42 @@ class TaxReturnInput(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def refuse_incomplete_retirement_income(self) -> "TaxReturnInput":
+        """Each positive gross distribution needs its taxable part, within it."""
+        for gross_name, taxable_name in RETIREMENT_DISTRIBUTION_PAIRS:
+            gross = getattr(self, gross_name)
+            taxable = getattr(self, taxable_name)
+            if taxable is None:
+                if gross > 0:
+                    raise ValueError(
+                        f"{taxable_name} is required when {gross_name} is positive "
+                        f"({gross_name}={gross!r}): tenforty does not assume a "
+                        "distribution is fully taxable. Pass the taxable amount "
+                        "(Form 1099-R box 2a, or as worked out), 0 if none is "
+                        "taxable."
+                    )
+                continue
+            if taxable > 0 and gross == 0:
+                raise ValueError(
+                    f"{taxable_name}={taxable!r} has no {gross_name}: pass the "
+                    f"gross distribution (Form 1099-R box 1) as {gross_name}."
+                )
+            if taxable > gross:
+                raise ValueError(
+                    f"{taxable_name}={taxable!r} exceeds {gross_name}={gross!r}: "
+                    "the taxable amount is part of the gross distribution."
+                )
+        if (
+            self.lived_with_spouse is not None
+            and self.filing_status != OTSFilingStatus.MARRIED_SEPARATE
+        ):
+            raise ValueError(
+                "lived_with_spouse applies only to Married/Sep; filing status "
+                f"{self.filing_status.value!r} does not use it."
+            )
+        return self
+
+    @model_validator(mode="after")
     def warn_deprecated_state_adjustment(self) -> "TaxReturnInput":
         """Warn on a nonzero state_adjustment, whose meaning is backend-specific."""
         if self.state_adjustment:
@@ -1447,6 +1590,15 @@ def _spouse_blind_box(value):
     return ("Spouse_Blind?", "Y" if value else "N")
 
 
+def _absent_as_zero(line: str) -> Callable[[float | None], tuple[str, str]]:
+    """Send an optional amount to an OTS line, an absent one as zero."""
+
+    def to_line(value: float | None) -> tuple[str, str]:
+        return (line, str(0.0 if value is None else value))
+
+    return to_line
+
+
 def _summed_line(line: str) -> Callable[[float], tuple[str, str]]:
     """Send a natural to a line OTS reads with GetLine, which sums every value.
 
@@ -1637,6 +1789,15 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "S1_3",
             "rental_income": "S1_5",
             "schedule_1_income": "S1_8z",
+            # Form 1040 lines 2a, 4a-6a and Schedule 1 line 7; OTS computes line 6b
+            # and reads line 2a only in its Social Security Benefits Worksheet.
+            "tax_exempt_interest": "L2a",
+            "social_security_benefits": "L6a",
+            "ira_distributions": "L4a",
+            "taxable_ira_distributions": _absent_as_zero("L4b"),
+            "pensions": "L5a",
+            "taxable_pensions": _absent_as_zero("L5b"),
+            "unemployment_compensation": "S1_7",
             "schedule_a_other_deductions": "A6",
             "schedule_a_other_itemized": "A16",
             # Schedule A line 5d is reached through line 5a; OTS sums 5a-5c and
@@ -1826,6 +1987,15 @@ _NATURAL_FORM_CONFIG = [
             "self_employment_income": "S1_3",
             "rental_income": "S1_5",
             "schedule_1_income": "S1_8z",
+            # Form 1040 lines 2a, 4a-6a and Schedule 1 line 7; OTS computes line 6b
+            # and reads line 2a only in its Social Security Benefits Worksheet.
+            "tax_exempt_interest": "L2a",
+            "social_security_benefits": "L6a",
+            "ira_distributions": "L4a",
+            "taxable_ira_distributions": _absent_as_zero("L4b"),
+            "pensions": "L5a",
+            "taxable_pensions": _absent_as_zero("L5b"),
+            "unemployment_compensation": "S1_7",
             "schedule_a_other_deductions": "A6",
             "schedule_a_other_itemized": "A16",
             # Schedule A line 5d is reached through line 5a; OTS sums 5a-5c and
