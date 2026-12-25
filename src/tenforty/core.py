@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Literal
+from typing import Any, Literal, ParamSpec, TypeVar
 
 import dotenv
 import polars as pl
@@ -59,6 +59,7 @@ from .models import (
     UnsupportedInputError,
     UnsupportedReturnError,
     validate_on_error,
+    with_fields_set,
 )
 from .ots_state_gaps import require_ots_state_inputs
 from .routing import (
@@ -1809,49 +1810,51 @@ def _effective_rate(tax: float | None, taxable_income: float | None) -> float | 
 
 
 ## LEVEL 2: Map from validated user models to natural description.
-def _with_fields_set(
-    tax_input: TaxReturnInput, supplied: frozenset[str]
-) -> TaxReturnInput:
-    """Copy the validated input with ``model_fields_set`` the fields passed."""
-    return TaxReturnInput.model_construct(
-        _fields_set={name for name in supplied if name in TaxReturnInput.model_fields},
-        **{name: getattr(tax_input, name) for name in TaxReturnInput.model_fields},
-    )
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
 
 
-def _evaluates_supplied(
-    public: Callable[..., InterpretedTaxReturn],
-) -> Callable[..., InterpretedTaxReturn]:
-    """Serve ``public``'s signature with ``_evaluate_return``, knowing what was passed.
+def _records_supplied(
+    serve: Callable[[], Callable[..., _R]],
+) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
+    """Evaluate a public call through ``serve()``, telling it the names passed.
 
-    The names the caller passed become the input's ``model_fields_set``; a
-    default the caller left out is not an explicit value, while an explicit
-    0 still is. ``public`` declares the signature and documentation only: its
-    body runs only on a call its signature refuses, to raise Python's own
-    ``TypeError``. The wrapper stands in ``public``'s frame, so the warnings
-    raised below keep their stack levels.
+    ``serve`` returns the function that evaluates, which is defined below the
+    public one. That function receives the route, ``supplied`` (the names the caller passed,
+    before defaults) and every argument. A default the caller left out is
+    then not an explicit value; an explicit 0 still is. A body cannot tell
+    an omitted numeric default from the same value passed, so the capture
+    happens here. ``public`` stays an operational function that treats every
+    argument as supplied, as ``inspect.unwrap`` exposes it. A call the
+    signature refuses goes to ``public`` for Python's own ``TypeError``. The
+    wrapper takes ``public``'s place in the stack, so the warnings raised
+    below keep their stack levels.
     """
-    signature = inspect.signature(public)
 
-    @functools.wraps(public)
-    def evaluate(*args: Any, **kwargs: Any) -> InterpretedTaxReturn:
-        try:
-            bound = signature.bind(*args, **kwargs)
-        except TypeError:
-            public(*args, **kwargs)
-            raise
-        supplied = frozenset(bound.arguments)
-        bound.apply_defaults()
-        arguments = dict(bound.arguments)
-        route = _choice_route(
-            arguments.pop("backend"), arguments.pop("allow_unvalidated")
-        )
-        return _evaluate_return(route, supplied=supplied, **arguments)
+    def adapt(public: Callable[_P, _R]) -> Callable[_P, _R]:
+        signature = inspect.signature(public)
 
-    return evaluate
+        @functools.wraps(public)
+        def call(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+            try:
+                bound = signature.bind(*args, **kwargs)
+            except TypeError:
+                return public(*args, **kwargs)
+            supplied = frozenset(bound.arguments)
+            bound.apply_defaults()
+            arguments = dict(bound.arguments)
+            route = _choice_route(
+                arguments.pop("backend"), arguments.pop("allow_unvalidated")
+            )
+            return serve()(route, supplied=supplied, **arguments)
+
+        call.__signature__ = signature  # type: ignore[attr-defined]
+        return call
+
+    return adapt
 
 
-@_evaluates_supplied
+@_records_supplied(lambda: _evaluate_return)
 def evaluate_return(
     year: int = 2025,
     state: str | None = None,
@@ -1923,7 +1926,9 @@ def evaluate_return(
     federal limit, as allowed for the regular tax and for the AMT. It replaces
     the deprecated ``itemized_deductions``; passing both raises ``ValueError``.
     """
-    raise AssertionError("evaluate_return is served by _evaluates_supplied")
+    arguments = dict(locals())
+    route = _choice_route(arguments.pop("backend"), arguments.pop("allow_unvalidated"))
+    return _evaluate_return(route, **arguments)
 
 
 def _evaluate_return(
@@ -2004,7 +2009,7 @@ def _evaluate_return(
         federal_itemized=federal_itemized,
     )
     if supplied is not None:
-        input_data = _with_fields_set(input_data, supplied)
+        input_data = with_fields_set(input_data, supplied)
 
     row = _facts.fact_row(
         input_data.year, input_data.state, input_data.filing_status, None
@@ -2025,6 +2030,7 @@ def _evaluate_return(
     return _evaluate_with_engine(input_data, engine, policy, row)
 
 
+@_records_supplied(lambda: _evaluate_returns)
 def evaluate_returns(
     year: list[int] | int = 2025,
     state: list[str | None] | str | None = None,
@@ -2102,6 +2108,7 @@ def evaluate_returns(
 def _evaluate_returns(
     route: Route,
     *,
+    supplied: frozenset[str] | None = None,
     year: list[int] | int,
     state: list[str | None] | str | None,
     filing_status: list[str] | str,
@@ -2412,7 +2419,7 @@ def _evaluate_returns(
             offset += size
     else:
         row_indices = zip_groups
-    validated_groups = _preflight(group_params, engines, models, row_indices)
+    validated_groups = _preflight(group_params, engines, models, row_indices, supplied)
 
     def evaluate_group(group: tuple) -> list[dict]:
         rows = group_params[group]
@@ -2425,7 +2432,7 @@ def _evaluate_returns(
                 _facts.active_facts(models.get(row.state or ""), row)
                 for row in row_facts
             ]
-            outputs = _graph_batch_outputs(*group, rows, policy, active_facts)
+            outputs = _graph_batch_outputs(*group, rows, policy, active_facts, supplied)
             if outputs is not None:
                 evaluated = [
                     params
@@ -2454,7 +2461,7 @@ def _evaluate_returns(
                     )
                 ]
         if evaluated is None:
-            evaluated = _scalar_rows(rows, engine, policy, models, row_facts)
+            evaluated = _scalar_rows(rows, engine, policy, models, row_facts, supplied)
         return [
             result | {"state_facts": _echo_facts(models, row)}
             for result, row in zip(evaluated, row_facts, strict=True)
@@ -2472,11 +2479,18 @@ def _evaluate_returns(
     return _batch_frame(results)
 
 
+def _batch_row(params: dict, supplied: frozenset[str] | None) -> TaxReturnInput:
+    """Validate one batch row; its fields set is what the caller passed."""
+    tax_input = TaxReturnInput(**params)
+    return tax_input if supplied is None else with_fields_set(tax_input, supplied)
+
+
 def _preflight(
     group_params: dict[tuple, list[dict]],
     engines: dict[tuple, Engine],
     models: dict[str, StateFacts],
     row_indices: dict,
+    supplied: frozenset[str] | None = None,
 ) -> dict[tuple, list[TaxReturnInput]]:
     """Refuse the whole batch before any return is computed.
 
@@ -2485,7 +2499,7 @@ def _preflight(
     a later group cannot follow, or be masked by, an earlier group's work.
     """
     validated = {
-        group: [TaxReturnInput(**params) for params in rows]
+        group: [_batch_row(params, supplied) for params in rows]
         for group, rows in group_params.items()
     }
     for group, tax_inputs in validated.items():
@@ -2660,6 +2674,7 @@ def _graph_batch_outputs(
     rows: list[dict],
     policy: OTSErrorPolicy,
     facts: list[dict[str, object]],
+    supplied: frozenset[str] | None = None,
 ) -> list[dict] | None:
     """Evaluate one (year, state) group's rows as a graph batch; None on failure.
 
@@ -2684,6 +2699,7 @@ def _graph_batch_outputs(
             mode="zip",
             facts=facts,
             allow_unvalidated=True,
+            supplied=supplied,
         )
         return [
             {
@@ -2715,10 +2731,15 @@ def _evaluate_row(
     params: dict,
     policy: OTSErrorPolicy,
     state_facts: StateFactsArgument,
+    supplied: frozenset[str] | None = None,
 ) -> InterpretedTaxReturn:
     """Evaluate one batch row on the engine the batch already routed it to."""
     return _evaluate_return(
-        lambda year, state: engine, **params, on_error=policy, state_facts=state_facts
+        lambda year, state: engine,
+        supplied=supplied,
+        **params,
+        on_error=policy,
+        state_facts=state_facts,
     )
 
 
@@ -2728,6 +2749,7 @@ def _scalar_rows(
     policy: OTSErrorPolicy,
     models: dict[str, StateFacts],
     fact_rows: list[_facts.FactRow],
+    supplied: frozenset[str] | None = None,
 ) -> list[dict]:
     """Evaluate rows one by one, each with only the facts active on it.
 
@@ -2746,6 +2768,7 @@ def _scalar_rows(
                 params,
                 policy,
                 type(model)(**active) if active else None,
+                supplied,
             )
         output = result.model_dump(exclude={"assumptions"})
         output["assumptions"] = (
