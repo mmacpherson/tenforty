@@ -5,12 +5,14 @@ module USForm8812_2024
   )
 where
 
+import FederalReportedAssumptions
 import FormRefs
 import Tables2024
 import TenForty
 
 usForm8812_2024 :: Either FormError Form
 usForm8812_2024 = form "us_form_8812" 2024 $ do
+  childTaxCreditAssumptions
   -- Schedule 8812: Credits for Qualifying Children and Other Dependents
 
   -- Part I: Child Tax Credit and Credit for Other Dependents

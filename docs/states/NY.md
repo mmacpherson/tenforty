@@ -165,6 +165,10 @@ Each is a field of `state_facts.NY(...)`.
 - **Dependent filers.** Nobody is taken to be claimable as a dependent. A
   dependent filer's standard deduction is $3,100, not $8,000, and gets no
   household credit.
+- **Blindness.** New York has no blindness deduction or exemption: the
+  line 34 standard deduction table is by filing status only (IT-201
+  instructions 2018-2025). `filer_blind` and `spouse_blind` do not change New
+  York tax, which starts from federal AGI, and record nothing.
 - **Separate filers' deduction.** Separate filers both take the standard
   deduction unless both itemize (IT-201 instructions, line 34). Computed from
   `spouse_claims_itemized_deductions` when given; reported when absent.

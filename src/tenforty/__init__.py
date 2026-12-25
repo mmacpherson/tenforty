@@ -1,5 +1,10 @@
 """Estimate US federal and state income tax and compare scenarios.
 
+Estimates are resident returns: Form 1040 for US citizens and resident
+aliens all year, and state returns for full-year residents. Form 1040-NR
+and dual-status returns, and part-year resident and nonresident state
+returns, are not computed.
+
 Start with the installed checklist. No connection is needed.
 
     import tenforty as tf

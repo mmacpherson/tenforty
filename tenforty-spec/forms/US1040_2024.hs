@@ -5,6 +5,7 @@ module US1040_2024
   )
 where
 
+import FederalReportedAssumptions
 import FederalTaxTable
 import FormRefs
 import SocialSecurityWorksheet
@@ -13,6 +14,7 @@ import TenForty
 
 us1040_2024 :: Either FormError Form
 us1040_2024 = form "us_1040" 2024 $ do
+  retirementDistributionsAssumption
   defineTable federalBracketsTable2024
 
   -- Section: Income (Lines 1-8)

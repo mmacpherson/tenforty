@@ -123,7 +123,9 @@ Each appears in `result.assumptions` when it applies.
   `qualified_dividends` (already inside `ordinary_dividends`), itemized
   deductions and `state_and_local_taxes`, the federal tips, overtime and
   vehicle-loan deductions (tips and overtime are compensation inside
-  `w2_income`), the age flags and the QBI inputs.
+  `w2_income`), the age and blindness flags and the QBI inputs. PA has no
+  standard deduction or personal exemption and no blindness allowance
+  (2023-2025), so `filer_blind` and `spouse_blind` record nothing.
 - Lines 1b, 7, 8, 10, 13 to 17, 22, 23, 25 and 27, and other Schedule SP
   eligibility income (Section III lines 3 to 10), are raw graph inputs only.
 

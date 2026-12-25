@@ -356,12 +356,25 @@ checkObligations form =
       ReportedWhen ident path value condition message ->
         complain
           "Invalid reported assumption"
-          [ not federalForm,
-            hasContent ident,
+          [ hasContent ident,
             hasContent message,
-            Text.null path || path `elem` [statePath field | field <- stateFields],
+            Text.null path
+              || (federalForm && path `elem` map conceptField (Map.elems catalogue))
+              || (not federalForm && path `elem` [statePath field | field <- stateFields]),
             validReportValue value,
             validReportCondition condition
+          ]
+      DeclaredInputInvariant req ->
+        complain
+          "Invalid input invariant"
+          [ federalForm,
+            hasContent (inputRequireId req),
+            hasContent (inputRequireMessage req),
+            not (null (inputRequireStatuses req)),
+            not (duplicate (map show (inputRequireStatuses req))),
+            not (null (inputRequirePredicates req)),
+            all countConcept (inputRequirePresent req),
+            and [countConcept a && countConcept b | InputLessEqual a b <- inputRequirePredicates req]
           ]
       RequiredWhenLine field ident statuses lid message ->
         complain
@@ -404,7 +417,8 @@ checkObligations form =
     jurisdiction = Text.toUpper (Text.takeWhile (/= '_') (unFormId (formId form)))
     statePath field = "state_facts." <> jurisdiction <> "." <> field
     validReportValue (ReportText t) = hasContent t
-    validReportValue (ReportInteger _) = True
+    validReportValue (ReportInteger n) = abs n < 9007199254740992
+    countConcept c = maybe False (\x -> conceptUnit x == NumberOfPeople && conceptMeaning x /= Concepts.Derived) (Map.lookup c catalogue)
     requestConcept c = maybe False ((/= Concepts.Derived) . conceptMeaning) (Map.lookup c catalogue)
     validReportCondition condition = case condition of
       ReportAlways -> True
@@ -412,8 +426,9 @@ checkObligations form =
       ReportAny cs -> not (null cs) && all validReportCondition cs
       ReportNot x -> validReportCondition x
       ReportNonzero c -> requestConcept c
+      ReportPositive c -> requestConcept c && maybe False ((/= Boolean) . conceptUnit) (Map.lookup c catalogue)
       ReportPresent c -> requestConcept c
-      ReportStatePresent field -> field `elem` stateFields
+      ReportStatePresent field -> not federalForm && field `elem` stateFields
     isNoTaxDeclaration NoIndividualIncomeTax {} = True
     isNoTaxDeclaration _ = False
     conditionalFactConcepts =
