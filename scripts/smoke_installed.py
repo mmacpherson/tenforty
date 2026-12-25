@@ -5,8 +5,11 @@ Run against a wheel or sdist install, never the source tree:
     python scripts/smoke_installed.py
     python scripts/smoke_installed.py --expect-backends graph   # graph-only build
 
-A graph-only build must also ship no OTS module (``otslib*``) at all and refuse every OTS
-route with ``BackendUnavailableError``, whatever ``on_error`` says.
+Every install refuses OTS for the graph-only tax years (2024 on) on every
+public route, with ``UnsupportedReturnError`` code ``"graph_only_year"``,
+whatever ``on_error`` says, and ships no OTS module for those years. A
+graph-only build must also ship no OTS module (``otslib*``) at all and refuse
+every other OTS route with ``BackendUnavailableError``.
 
 Every year a backend advertises is evaluated on a federal-only and a state
 return through the explicit ``backend=`` API. The checks are structural (finite,
@@ -32,8 +35,11 @@ EXPECTED_BACKENDS = {
 }
 REQUIRED_YEARS = {
     "graph": frozenset({2024, 2025}),
-    "ots": frozenset(range(2018, 2026)),
+    "ots": frozenset(range(2018, 2024)),
 }
+GRAPH_ONLY_YEARS = (2024, 2025)
+GRAPH_ONLY_YEAR_CODE = "graph_only_year"
+ON_ERROR_POLICIES = ("raise", "warn", "ignore")
 SMOKE_STATES = {"ots": "CA", "graph": "IL"}
 """A state each backend computes; IL is in graph scope, so graph takes it as is."""
 SMOKE_RETURN = {"filing_status": "Single", "w2_income": 75_000.0}
@@ -103,9 +109,16 @@ def _check_backend(backend_name: str) -> list[str]:
     from tenforty import evaluate_return
     from tenforty.backends import get_backend
 
-    advertised = frozenset(get_backend(backend_name).supported_years)
-    missing = REQUIRED_YEARS[backend_name] - advertised
+    required = REQUIRED_YEARS[backend_name]
+    advertised = frozenset(
+        get_backend(backend_name, year=max(required)).supported_years
+    )
+    missing = required - advertised
     _require(not missing, f"{backend_name} no longer advertises {sorted(missing)}")
+    _require(
+        backend_name == "graph" or not advertised & set(GRAPH_ONLY_YEARS),
+        f"{backend_name} advertises a graph-only year: {sorted(advertised)}",
+    )
 
     checked = []
     for year in sorted(advertised):
@@ -162,8 +175,81 @@ def _check_default_route(backends: frozenset[str]) -> str:
     return f"default route: omitted backend matches {choice!r} for scalar, batch and get_backend"
 
 
+def _graph_only_routes(year: int) -> dict[str, Callable[[str], object]]:
+    """Every public way into OTS for a year, each called with an ``on_error`` policy."""
+    import tenforty
+    from tenforty.backends import OTSBackend, get_backend
+    from tenforty.core import evaluate_form, evaluate_natural_input_form
+    from tenforty.models import OTSState, OTSYear, TaxReturnInput
+
+    return {
+        f"backend='ots' {year}": lambda on_error: tenforty.evaluate_return(
+            year=year, backend="ots", on_error=on_error, **SMOKE_RETURN
+        ),
+        f"backend='ots' {year} batch": lambda on_error: tenforty.evaluate_returns(
+            year=[2023, year],
+            w2_income=[75_000.0, 75_000.0],
+            backend="ots",
+            on_error=on_error,
+        ),
+        f"get_backend('ots', {year})": lambda on_error: get_backend("ots", year),
+        f"OTSBackend().evaluate {year}": lambda on_error: OTSBackend().evaluate(
+            TaxReturnInput(year=year, **SMOKE_RETURN)
+        ),
+        f"evaluate_form {year}": lambda on_error: evaluate_form(
+            year=year, federal_form_values={"L1a": 75_000}, on_error=on_error
+        ),
+        f"evaluate_natural_input_form {year}": lambda on_error: (
+            evaluate_natural_input_form(
+                OTSYear(year), OTSState.NONE, {"w2_income": 75_000.0}
+            )
+        ),
+    }
+
+
+def _check_graph_only_years_refused(allow_source_tree: bool) -> list[str]:
+    """Check that every install refuses OTS for the graph-only years, typed.
+
+    An installed artifact must also ship no OTS module for those years; a
+    development checkout builds one for its tests, so only an installed
+    artifact is held to that.
+    """
+    import tenforty
+    from tenforty import UnsupportedReturnError
+
+    if not allow_source_tree:
+        package = Path(tenforty.__file__).parent
+        shipped = sorted(path.name for path in package.glob("otslib_from*"))
+        _require(not shipped, f"the install ships test-only OTS files: {shipped}")
+        _require(
+            importlib.util.find_spec("tenforty.otslib_from2024") is None,
+            "the install still finds tenforty.otslib_from2024",
+        )
+    refused = []
+    for year in GRAPH_ONLY_YEARS:
+        for name, route in _graph_only_routes(year).items():
+            for on_error in ON_ERROR_POLICIES:
+                try:
+                    route(on_error)
+                except UnsupportedReturnError as error:
+                    _require(
+                        error.code == GRAPH_ONLY_YEAR_CODE,
+                        f"{name} (on_error={on_error!r}) refused with code "
+                        f"{error.code!r}, not {GRAPH_ONLY_YEAR_CODE!r}: {error}",
+                    )
+                    continue
+                except Exception as error:
+                    raise SmokeFailure(
+                        f"{name} (on_error={on_error!r}) raised {error!r}, "
+                        "not UnsupportedReturnError"
+                    ) from error
+                raise SmokeFailure(f"{name} (on_error={on_error!r}) computed")
+            refused.append(name)
+    return refused
+
+
 def _refusals() -> dict[str, Callable[[str], object]]:
-    """Every way into OTS, each called with an ``on_error`` policy."""
+    """Every way into OTS for a year it computes, each called with an ``on_error``."""
     import tenforty
     from tenforty.backends import get_backend
     from tenforty.core import evaluate_form
@@ -172,16 +258,16 @@ def _refusals() -> dict[str, Callable[[str], object]]:
         "auto 2023": lambda on_error: tenforty.evaluate_return(
             year=2023, on_error=on_error, **SMOKE_RETURN
         ),
-        "backend='ots' 2025": lambda on_error: tenforty.evaluate_return(
-            year=2025, backend="ots", on_error=on_error, **SMOKE_RETURN
+        "backend='ots' 2023": lambda on_error: tenforty.evaluate_return(
+            year=2023, backend="ots", on_error=on_error, **SMOKE_RETURN
         ),
         "mixed-year batch": lambda on_error: tenforty.evaluate_returns(
             year=[2023, 2025], w2_income=[75_000.0, 75_000.0], on_error=on_error
         ),
         "evaluate_form": lambda on_error: evaluate_form(
-            year=2024, federal_form_values={"L1a": 75_000}, on_error=on_error
+            year=2023, federal_form_values={"L1a": 75_000}, on_error=on_error
         ),
-        "get_backend('ots')": lambda on_error: get_backend("ots"),
+        "get_backend('ots', 2023)": lambda on_error: get_backend("ots", 2023),
     }
 
 
@@ -209,7 +295,7 @@ def _check_ots_refused(allow_source_tree: bool) -> list[str]:
             )
     refused = []
     for name, route in _refusals().items():
-        for on_error in ("raise", "warn", "ignore"):
+        for on_error in ON_ERROR_POLICIES:
             try:
                 route(on_error)
             except BackendUnavailableError:
@@ -260,6 +346,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"evaluated {len(checked)} returns: {', '.join(checked)}")
     print(_check_auto_route(expected))
     print(_check_default_route(expected))
+    refused = _check_graph_only_years_refused(args.allow_source_tree)
+    print(
+        f"refused graph-only years on OTS, typed, under every on_error: {', '.join(refused)}"
+    )
     if "ots" not in expected:
         print(
             f"refused OTS, typed, under every on_error: {', '.join(_check_ots_refused(args.allow_source_tree))}"

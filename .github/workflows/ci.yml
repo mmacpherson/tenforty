@@ -158,7 +158,7 @@ jobs:
         esac
         wheel_install=$(jq -c '[.[] | {os: ., "venv-python": (if . == "windows-latest" then ".venv/Scripts/python.exe" else ".venv/bin/python" end),
           backends: (if . == "windows-latest" then "graph" else "ots graph" end),
-          "pytest-args": (if . == "windows-latest" then "--graph-only" else "" end)}]' <<<"$wheel_os")
+          "pytest-args": (if . == "windows-latest" then "--graph-only" else "--without-ots-reference" end)}]' <<<"$wheel_os")
         # The release wheels, built only by the full tier. Each runner builds
         # its native architecture: ubuntu-latest x86_64, ubuntu-24.04-arm
         # aarch64, macos-latest arm64, macos-15-intel x86_64, windows-latest
@@ -347,8 +347,12 @@ jobs:
         assert sys.version_info[:2] == (3, 15), sys.version
         assert Path(tenforty.__file__).is_relative_to(Path(sys.prefix)), tenforty.__file__
         assert set(available_backends()) == expected, available_backends()
+        shipped = sorted(p.name for p in Path(tenforty.__file__).parent.glob("otslib_from*"))
+        assert not shipped, f"the wheel ships test-only OTS: {shipped}"
         PY
 
+    # A wheel never carries the tests' OTS reference (tenforty.otslib_from2024),
+    # so the tests that run it are deselected; the dev-checkout jobs run them.
     - name: Run tests against the installed wheel
       run: uv run --no-sync pytest --hypothesis-profile=ci ${{ matrix.pytest-args }}
 
@@ -502,8 +506,14 @@ jobs:
         from tenforty.backends import available_backends, get_backend
 
         assert available_backends() == ["ots"], available_backends()
-        result = tenforty.evaluate_return(year=2024, w2_income=75_000, backend="ots")
+        result = tenforty.evaluate_return(year=2023, w2_income=75_000, backend="ots")
         assert math.isfinite(result.federal_total_tax) and result.federal_total_tax > 0
+        try:
+            tenforty.evaluate_return(year=2024, w2_income=75_000, backend="ots")
+        except tenforty.UnsupportedReturnError as error:
+            assert error.code == "graph_only_year", error
+        else:
+            raise AssertionError("the OTS-only install computed 2024 on OTS")
         for route in (
             lambda: get_backend("graph"),
             lambda: tenforty.evaluate_return(year=2024, w2_income=75_000, backend="graph"),
@@ -628,6 +638,13 @@ jobs:
 
     - name: Build sdist
       run: pipx run build --sdist
+
+    - name: Check the sdist carries no test-only OTS
+      run: |
+        if tar -tzf dist/*.tar.gz | grep -E 'otslib_from|tests/fixtures/ots_reference'; then
+          echo "::error::the sdist carries the tests' OTS reference"
+          exit 1
+        fi
 
     - name: Check the metadata PyPI will render
       run: pipx run twine check --strict dist/*
