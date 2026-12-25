@@ -82,7 +82,7 @@ def _nonempty_text(value: object) -> bool:
 
 
 def _validate_report_condition(
-    condition: object, request_concepts: frozenset[str], state_fields: set[str]
+    condition: object, request_concepts: dict[str, str], state_fields: set[str]
 ) -> None:
     if not isinstance(condition, dict) or len(condition) != 1:
         raise ValueError("invalid reported_when condition")
@@ -101,6 +101,7 @@ def _validate_report_condition(
             isinstance(operand, dict)
             and set(operand) == {"concept"}
             and operand["concept"] in request_concepts
+            and (kind == "nonzero" or request_concepts[operand["concept"]] != "Boolean")
         )
     elif kind == "present":
         valid = isinstance(operand, str) and operand in request_concepts
@@ -122,7 +123,7 @@ _STATUSES = frozenset(
 
 def _validate_entries(
     entries: object,
-    request_concepts: frozenset[str],
+    request_concepts: dict[str, str],
     state_fields: set[str],
     inputs: set[str],
 ) -> list[str]:
@@ -198,12 +199,12 @@ def _validate_reported_when(manifest: dict) -> None:
         for derivation in manifest["derivations"]
         if derivation["kind"] == "normalize"
     }
-    request_concepts = frozenset(
-        concept["id"]
+    request_concepts = {
+        concept["id"]: concept["unit"]
         for concept in manifest["concepts"]
         if concept["meaning"] != "Derived"
         and (concept["id"] not in normalized or concept["id"] in _MODEL_NORMALIZED)
-    )
+    }
     counts = frozenset(
         concept["id"]
         for concept in manifest["concepts"]

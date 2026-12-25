@@ -152,6 +152,22 @@ REFUSED = {
     "positive_derived": lambda m: _federal_entry(m, 0).update(
         when={"positive": {"concept": "ctc-qualifying-children"}}
     ),
+    "positive_boolean": lambda m: _federal_entry(m, 0).update(
+        when={"positive": {"concept": "filer-blind"}}
+    ),
+    "nested_positive_boolean": lambda m: _federal_entry(m, 1).update(
+        when={
+            "all": [
+                {"positive": {"concept": "dependent-count"}},
+                {"not": {"positive": {"concept": "spouse-blind"}}},
+            ]
+        }
+    ),
+    "state_positive_boolean": lambda m: next(
+        f for f in m["forms"] if f["jurisdiction"] == "NY"
+    )["reported_when"][0].update(
+        when={"any": [{"positive": {"concept": "filer-blind"}}]}
+    ),
     "federal_section_missing": lambda m: m["federal"].pop("invariants"),
     "invariant_unknown_operator": lambda m: _predicate(m).update(op="lt"),
     "invariant_node_operand": lambda m: _predicate(m).update(
@@ -206,6 +222,16 @@ def test_shipped_federal_sections_pass_the_reader():
         }
     ]
     _validate_conditional_facts(manifest)
+
+
+def test_positive_is_refused_only_on_booleans():
+    """A Boolean is never positive or not; nonzero over one stays allowed."""
+    manifest = deepcopy(manifest_for(2025))
+    _federal_entry(manifest, 0).update(when={"nonzero": {"concept": "filer-blind"}})
+    _validate_conditional_facts(manifest)
+    _federal_entry(manifest, 0).update(when={"positive": {"concept": "filer-blind"}})
+    with pytest.raises(ValueError, match="invalid reported_when condition"):
+        _validate_conditional_facts(manifest)
 
 
 @pytest.mark.parametrize("mutation", sorted(REFUSED))

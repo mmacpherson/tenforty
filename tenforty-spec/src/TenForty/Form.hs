@@ -426,7 +426,7 @@ checkObligations form =
       ReportAny cs -> not (null cs) && all validReportCondition cs
       ReportNot x -> validReportCondition x
       ReportNonzero c -> requestConcept c
-      ReportPositive c -> requestConcept c
+      ReportPositive c -> requestConcept c && maybe False ((/= Boolean) . conceptUnit) (Map.lookup c catalogue)
       ReportPresent c -> requestConcept c
       ReportStatePresent field -> not federalForm && field `elem` stateFields
     isNoTaxDeclaration NoIndividualIncomeTax {} = True

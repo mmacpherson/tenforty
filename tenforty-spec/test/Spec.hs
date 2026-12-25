@@ -336,6 +336,10 @@ spec n = do
       lefts [toy "state_facts.US.num_ctc_dependents" (ReportText "all") omitted] `shouldBe` invalid
       lefts [toy "" (ReportText "taken") (ReportNot (ReportStatePresent "state_wages"))] `shouldBe` invalid
       lefts [toy "" (ReportText "taken") (ReportPositive "ctc-qualifying-children")] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportPositive "filer-blind")] `shouldBe` invalid
+      lefts [toy "" (ReportText "taken") (ReportNonzero "filer-blind")] `shouldBe` []
+      let stateToy = form "xy_toy" 2025 $ reportedWhen "xy.toy" "" (ReportText "taken") (ReportAny [ReportPositive "filer-blind"]) "State reading."
+      lefts [stateToy] `shouldBe` invalid
       lefts [toy "" (ReportInteger (2 ^ (53 :: Int))) ReportAlways] `shouldBe` invalid
       lefts [toy "" (ReportInteger (2 ^ (53 :: Int) - 1)) ReportAlways] `shouldBe` []
     it "accepts an input invariant only on a federal form over supplied counts" $ do

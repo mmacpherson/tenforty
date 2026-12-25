@@ -179,6 +179,12 @@ impl Scope<'_> {
             }
             RawReportCondition::Positive(RawConceptRef { concept }) => {
                 self.request_concept(&concept)?;
+                if self.concepts[&concept].unit == ConceptUnit::Boolean {
+                    return Err(ManifestError::UnitMismatch(format!(
+                        "reported_when in {} reads Boolean {concept:?} as positive",
+                        self.owner
+                    )));
+                }
                 ReportCondition::Positive(concept)
             }
             RawReportCondition::Present(concept) => {

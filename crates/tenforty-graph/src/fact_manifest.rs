@@ -2475,6 +2475,25 @@ mod tests {
                 v["federal"]["reported_when"][0]["when"] =
                     json!({"positive": {"concept": "ctc-qualifying-children"}});
             }),
+            ("federal_reported_when_positive_boolean", |v| {
+                v["federal"]["reported_when"][0]["when"] =
+                    json!({"positive": {"concept": "filer-blind"}});
+            }),
+            ("federal_reported_when_nested_positive_boolean", |v| {
+                v["federal"]["reported_when"][1]["when"] = json!({"all": [
+                    {"positive": {"concept": "dependent-count"}},
+                    {"not": {"positive": {"concept": "spouse-blind"}}}
+                ]});
+            }),
+            ("state_reported_when_positive_boolean", |v| {
+                let forms = v["forms"].as_array_mut().unwrap();
+                let ny = forms
+                    .iter_mut()
+                    .find(|f| f["jurisdiction"] == "NY")
+                    .unwrap();
+                ny["reported_when"][0]["when"] =
+                    json!({"any": [{"positive": {"concept": "filer-blind"}}]});
+            }),
             ("reported_value_beyond_binary64_integers", |v| {
                 v["federal"]["reported_when"][0]["value"] = json!(9_007_199_254_740_992_i64);
             }),
@@ -2808,6 +2827,12 @@ mod tests {
                 !err.to_string().is_empty(),
                 "empty error message for mutation {label}"
             );
+            if label.ends_with("positive_boolean") {
+                assert!(
+                    err.to_string().contains("as positive"),
+                    "mutation {label} refused for another reason: {err}"
+                );
+            }
         }
     }
 }
