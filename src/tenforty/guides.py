@@ -112,7 +112,7 @@ _IN_COUNTY_CODES = (
 
 @dataclass(frozen=True)
 class Question:
-    """A question to ask and the inputs its answers inform."""
+    """A question to ask and the inputs its answers inform. A scope question informs none."""
 
     inputs: tuple[str, ...]
     prompt: str
@@ -178,7 +178,9 @@ class TaxGuide:
         ]
         for question in self.questions:
             fields = ", ".join(f"`{name}`" for name in question.inputs)
-            lines.append(f"- {question.prompt} ({fields})")
+            lines.append(
+                f"- {question.prompt} ({fields})" if fields else f"- {question.prompt}"
+            )
         for heading, items in (
             ("Defaults to check", self.assumptions),
             ("What the estimate covers", self.limitations),
@@ -224,6 +226,26 @@ for note in result.assumptions:
 def _federal(year: int) -> TaxGuide:
     statuses = ", ".join(f"`{s.value}`" for s in OTSFilingStatus)
     questions = (
+        Question(
+            (),
+            (
+                f"Was the filer a US citizen or resident alien (green card test or substantial presence test) for all of {year}? "
+                "On a joint return, was the spouse too? If you and your spouse chose to be treated as US residents "
+                "for the entire year (Publication 519, chapter 1), count both as residents. "
+                "A nonresident spouse on a separate return, or a nonresident dependent, does not by itself put the "
+                "return out of scope. "
+                "If the filer, or on a joint return either spouse, was otherwise a nonresident alien or a dual-status "
+                "alien, stop: tenforty computes only a resident Form 1040, not Form 1040-NR or a dual-status return. "
+                "Those returns generally get no standard "
+                "deduction and cannot use the joint or head of household status. For a nonresident, they tax only "
+                "US-source income and certain income connected with a US trade or business, tax certain US-source income not "
+                "connected with one at a flat 30% or a lower treaty rate, and can apply treaty exemptions. "
+                "A resident estimate can be too high or too low. "
+                "For a state estimate, was each person filing the state return a full-year resident of that state "
+                "for its income tax? "
+                "Part-year resident and nonresident state returns are not computed."
+            ),
+        ),
         Question(("filing_status",), f"How are you filing? Choose from {statuses}."),
         Question(
             ("filer_65_or_older", "spouse_65_or_older"), "Who qualifies as 65 or older?"
@@ -287,7 +309,8 @@ def _federal(year: int) -> TaxGuide:
     return TaxGuide(
         year,
         None,
-        "Start here for a federal estimate. Add a state guide for local questions.",
+        "Start here for a federal estimate on Form 1040 for US citizens and resident aliens. "
+        "Add a state guide for local questions.",
         questions,
         (),
         (),
@@ -333,7 +356,10 @@ def _federal(year: int) -> TaxGuide:
                 "State returns do not apply a state's own blindness exemption, deduction or credit. "
                 "Where tenforty knows the return's state has one, result.assumptions records each such provision as not applied; "
                 "where the state's provisions for that year were not researched, it records state.blindness.provision_not_researched instead. "
-                "In Indiana, Maryland and New Jersey a dependent_exemptions total that includes the blind exemption applies it."
+                "In Hawaii, Indiana, Maryland, New Jersey and, for 2024, Louisiana a dependent_exemptions total that includes the blind exemption applies it. "
+                "For Hawaii that is the final Form N-11 line 25 total, in which a blind person's $7,000 disability exemption replaces that person's personal exemption and no dependents' exemptions or own age exemption are added (a non-disabled spouse's amounts still count). "
+                "For Louisiana 2024 it is the full exemption dollar total, the $4,500 or $9,000 base included, never a count or the $1,000 additional amounts alone. "
+                "On a married-filing-separately return, include a spouse's amount only if the state's rules allow it for that spouse, not because the federal spouse box is checked."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "
