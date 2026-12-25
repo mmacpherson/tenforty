@@ -2396,7 +2396,11 @@ class BlindnessProvision:
     the text for 2018-2023, the OTS years, where OTS's own state template has a
     blindness line but the year's instructions were not read; None when
     tenforty computes no earlier year of the state. ``spouse_joint_only``: the
-    spouse's blindness counts only on a joint return.
+    spouse's blindness counts only on a joint return. ``federal_box``: the
+    provision is the federal additional standard deduction itself, so a spouse's
+    box on a separate return counts as the federal return counts it; otherwise a
+    record raised by the spouse's box alone on a separate return is a possible
+    omission that depends on the state's own rule for that spouse.
     """
 
     ident: str
@@ -2405,6 +2409,7 @@ class BlindnessProvision:
     spouse_joint_only: bool
     texts: Mapping[int, str]
     earlier: str | None = None
+    federal_box: bool = False
 
     def text(self, year: int) -> str | None:
         """Return the record text for ``year``, or None when the provision is not recorded."""
@@ -2422,6 +2427,17 @@ def _per_year(template: str, amounts: Mapping[int, str]) -> dict[int, str]:
 _NOT_CHECKED = "The instructions for this year were not checked; "
 
 BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
+    BlindnessProvision(
+        "ar.ar1000f.line_7a.blind_personal_credit_not_applied",
+        "AR",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Arkansas's $29 personal tax credit for each blind filer or spouse "
+            "(AR1000F line 7A) is not applied, so Arkansas tax can be overstated.",
+        ),
+    ),
     BlindnessProvision(
         "az.form_140.line_39.blind_exemption_not_applied",
         "AZ",
@@ -2468,6 +2484,81 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
             "is not computed, so Colorado tax can be understated if federal AGI "
             "exceeds $300,000.",
         ),
+        federal_box=True,
+    ),
+    BlindnessProvision(
+        "dc.d40.line_18.blind_standard_deduction_not_applied",
+        "DC",
+        "not_applied",
+        False,
+        _per_year(
+            "The District's additional standard deduction for blindness "
+            "({amount} per box; Schedule S Calculation G-1, D-40 line 18) is not "
+            "applied, so DC tax can be overstated. On a separate return the "
+            "spouse's box counts only if the spouse had no gross income, is not "
+            "filing and cannot be claimed as a dependent.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "de.pit_res.line_21.blind_standard_deduction_not_applied",
+        "DE",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Delaware's $2,500 additional standard deduction for each blind box "
+            "(PIT-RES line 21; only with the Delaware standard deduction) is not "
+            "applied, so Delaware tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "hi.n11.line_25.disability_exemption_not_applied",
+        "HI",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Hawaii's disability exemption for a blind filer or spouse ($7,000 "
+            "each in place of that person's $1,144 personal exemption, Form N-11 "
+            "line 25, with Form N-172 certification; with it no dependents' "
+            "exemptions or age exemption for the disabled person are claimed, "
+            "while a non-disabled spouse's amounts still count) is not applied "
+            "unless dependent_exemptions gives the final line 25 total that "
+            "includes it, so Hawaii tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "ia.ia_1040.line_8.blind_exemption_credit_not_applied",
+        "IA",
+        "not_applied",
+        True,
+        dict.fromkeys(
+            (2024, 2025),
+            "The federal additional standard deduction for blindness reaches Iowa "
+            "through federal taxable income (IA 1040 line 2). Iowa's $20 exemption "
+            "credit for each blind filer or, on a joint return, spouse (Step 3 "
+            "line b, line 8) is not applied, so Iowa tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "id.form_40.line_16.blind_standard_deduction_not_applied",
+        "ID",
+        "not_applied",
+        True,
+        _per_year(
+            "Idaho's additional standard deduction for blindness ({amount} per "
+            "box for a blind filer or, on a joint return, spouse; Form 40 line "
+            "12b, Standard Deduction Worksheet line 5, line 16) is not applied, "
+            "so Idaho tax can be overstated.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
     ),
     BlindnessProvision(
         "il.il_1040.line_10c.blind_exemption_not_applied",
@@ -2513,15 +2604,24 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         "KY",
         "not_applied",
         False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Kentucky's $40 personal tax credit for each legally blind filer or "
+            "spouse (Schedule ITC Section B, Form 740 line 17) is not applied, so "
+            "Kentucky tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "la.it540.line_6.blind_exemption_not_applied",
+        "LA",
+        "not_applied",
+        False,
         {
-            2024: "Kentucky allows a personal tax credit for blind filers "
-            "(Schedule ITC Section B, Form 740 line 17, in the 2025 "
-            "instructions). It is not applied. The 2024 instructions and the "
-            "credit amount were not checked, so Kentucky tax can be overstated "
-            "by an amount not stated here.",
-            2025: "Kentucky's personal tax credit for blind filers (Schedule ITC "
-            "Section B, Form 740 line 17) is not applied, so Kentucky tax can be "
-            "overstated. The credit amount was not checked.",
+            2024: "Louisiana's additional exemption for a blind filer or spouse "
+            "(IT-540 lines 6A and 6B, which set the tax table column) is not "
+            "applied unless dependent_exemptions gives the full exemption dollar "
+            "total, status base included, that includes it, so Louisiana tax can "
+            "be overstated.",
         },
     ),
     BlindnessProvision(
@@ -2628,6 +2728,54 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         ),
     ),
     BlindnessProvision(
+        "nd.nd_1.line_1b.federal_blind_deduction_not_applied",
+        "ND",
+        "not_applied",
+        False,
+        _per_year(
+            "North Dakota starts from federal taxable income (Form ND-1 line 1b), "
+            "which includes the federal additional standard deduction for "
+            "blindness, but tenforty's ND-1 subtracts a standard deduction by "
+            "filing status from federal AGI, so the blind amount ({amount} per "
+            "box) is not applied and North Dakota tax can be overstated.",
+            {
+                2024: "$1,950 single and head of household, $1,550 otherwise",
+                2025: "$2,000 single and head of household, $1,600 otherwise",
+            },
+        ),
+        federal_box=True,
+    ),
+    BlindnessProvision(
+        "ne.form_1040n.line_6.blind_standard_deduction_not_applied",
+        "NE",
+        "not_applied",
+        False,
+        _per_year(
+            "Nebraska's standard deduction chart adds {amount} per blind box "
+            "(Form 1040N line 2a, line 6); those boxes are not applied, so "
+            "Nebraska tax can be overstated. On a separate return the spouse's "
+            "box counts only if you can claim an exemption for the spouse.",
+            {
+                2024: "$1,950 (single, head of household) or $1,600 (married, "
+                "qualifying surviving spouse)",
+                2025: "$2,000 (single, head of household) or $1,650 (married, "
+                "qualifying surviving spouse)",
+            },
+        ),
+    ),
+    BlindnessProvision(
+        "nh.dp10.line_8.blind_exemption_not_applied",
+        "NH",
+        "not_applied",
+        False,
+        {
+            2024: "New Hampshire's $1,200 exemption for each blind filer or "
+            "spouse, at any age (Form DP-10 line 8), is not applied, and "
+            "dependent_exemptions is refused for New Hampshire, so the interest "
+            "and dividends tax can be overstated.",
+        },
+    ),
+    BlindnessProvision(
         "nj.nj_1040.line_8.blind_exemption_not_applied",
         "NJ",
         "not_applied",
@@ -2645,6 +2793,32 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
             "applied, so New Jersey tax can be overstated. "
             + _NOT_CHECKED
             + "the amount is not stated here."
+        ),
+    ),
+    BlindnessProvision(
+        "nm.pit_adj.line_13.blind_exemption_not_applied",
+        "NM",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "The federal standard deduction, which includes the additional amount "
+            "for blindness, reaches New Mexico on PIT-1 line 12. New Mexico's own "
+            "exemption for a person 65 or older or blind (PIT-ADJ line 13, PIT-1 "
+            "line 15: up to $8,000 per person, falling to $0 as federal AGI rises; "
+            "one per person) is not applied, so New Mexico tax can be overstated.",
+        ),
+    ),
+    BlindnessProvision(
+        "ok.form_511.line_11.blind_exemption_not_applied",
+        "OK",
+        "not_applied",
+        False,
+        dict.fromkeys(
+            (2024, 2025),
+            "Oklahoma's $1,000 additional exemption for each legally blind filer "
+            "or spouse (Form 511 line 11) is not applied, so Oklahoma tax can be "
+            "overstated.",
         ),
     ),
     BlindnessProvision(
@@ -2690,6 +2864,19 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         ),
     ),
     BlindnessProvision(
+        "vt.in111.line_4.blind_standard_deduction_not_applied",
+        "VT",
+        "not_applied",
+        False,
+        _per_year(
+            "Vermont's standard deduction adds {amount} for each standard "
+            "deduction box checked on the federal Form 1040, blind boxes included "
+            "(IN-111 line 4); the blind boxes are not applied, so Vermont tax can "
+            "be overstated.",
+            {2024: "$1,200", 2025: "$1,250"},
+        ),
+    ),
+    BlindnessProvision(
         "wi.form_1.line_15.blind_worker_transportation_credit_not_computed",
         "WI",
         "not_computed",
@@ -2706,17 +2893,26 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
 """Each state blindness provision that tenforty does not apply."""
 
 BLINDNESS_NO_PROVISION: frozenset[tuple[str, int]] = frozenset(
-    (state, year)
-    for state in ("CT", "GA", "NC", "NY", "OH", "PA")
-    for year in (2024, 2025)
+    {
+        (state, year)
+        for state in ("AL", "CT", "GA", "NC", "NY", "OH", "PA", "RI", "WV")
+        for year in (2024, 2025)
+    }
+    | {("LA", 2025), ("NH", 2025)}
+    | {(state, 2023) for state in ("NC", "OH", "PA")}
+    | {("NY", year) for year in range(2018, 2024)}
 )
-"""(state, year) whose instructions have no blindness provision."""
+"""(state, year) whose instructions have no blindness provision: Louisiana
+repealed its exemption for 2025, and New Hampshire repealed its interest and
+dividends tax from 2025."""
 
 BLINDNESS_THROUGH_FEDERAL: frozenset[tuple[str, int]] = frozenset(
-    (state, year) for state in ("CO", "SC") for year in (2024, 2025)
+    (state, year) for state in ("CO", "MT", "SC", "UT") for year in (2024, 2025)
 )
-"""(state, year) whose return starts from federal taxable income, which already
-carries the federal additional standard deduction for blindness."""
+"""(state, year) whose return reads a federal figure that already carries the
+federal additional standard deduction for blindness and has no provision of its
+own: federal taxable income (CO, MT, SC), or Utah's taxpayer credit base (TC-40
+line 12)."""
 
 BLINDNESS_NOT_RESEARCHED_ID = "state.blindness.provision_not_researched"
 CO_ADDBACK_AGI_THRESHOLD = 300_000
@@ -2736,6 +2932,27 @@ def _blind_boxes(row: FactRow, inputs: Mapping[str, object], joint_only: bool) -
     )
 
 
+SEPARATE_SPOUSE_CAVEAT = (
+    " Only the spouse's box is set on this separate return: the amount is "
+    "missing only if the state's rules allow it for that spouse on a separate "
+    "return, which the federal box alone does not establish."
+)
+
+
+def _with_separate_spouse_caveat(
+    row: FactRow, inputs: Mapping[str, object], provision: BlindnessProvision
+) -> str:
+    text = provision.text(row.year) or ""
+    spouse_only_separate = (
+        row.status == OTSFilingStatus.MARRIED_SEPARATE.value
+        and not inputs.get("filer_blind")
+        and inputs.get("spouse_blind")
+    )
+    if spouse_only_separate and not provision.federal_box:
+        return text + SEPARATE_SPOUSE_CAVEAT
+    return text
+
+
 def state_blindness_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> list[Assumption]:
@@ -2743,8 +2960,8 @@ def state_blindness_assumptions(
 
     Neither engine applies a state's own exemption, deduction or credit for a
     blind filer or spouse. A state with such a provision records each one; a
-    state whose return starts from federal taxable income takes the federal
-    additional standard deduction with it (Colorado also records its
+    state whose return reads a federal figure that carries the federal
+    additional standard deduction takes it with that figure (Colorado also records its
     uncomputed line 4 addback where federal AGI can exceed $300,000, judged by
     the positive income inputs, an upper bound); a state whose instructions
     have no provision records nothing; and a state not yet researched records
@@ -2794,7 +3011,7 @@ def state_blindness_assumptions(
                 state=row.state,
                 input_path=None,
                 value=provision.value,
-                text=provision.text(row.year) or "",
+                text=_with_separate_spouse_caveat(row, inputs, provision),
             )
         )
     return records

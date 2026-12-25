@@ -229,10 +229,12 @@ taxes on Schedule 2.
   blindness, in every year 2018-2025. A state's own blindness exemption,
   deduction or credit is not applied, so state tax can be overstated. Where
   tenforty knows the state has such a provision, the return records it in
-  `result.assumptions` as not applied. Where the state's provisions for that
-  year were not researched (some states in 2024-2025, and NY, NC, OH and PA
-  on OTS years), it records `state.blindness.provision_not_researched`
-  instead, which says only that nothing was checked. In IN, MD and NJ a
+  `result.assumptions` as not applied. Montana and Utah, and Iowa and New
+  Mexico for the federal part, take the federal amount through a federal
+  figure their return reads. Where the state's provisions for that year were
+  not researched, it would record
+  `state.blindness.provision_not_researched` instead, which says only that
+  nothing was checked; no served state-year does now. In HI, IN, MD, NJ and, for 2024, LA a
   `dependent_exemptions` total that includes the blind exemption applies it.
   See [State facts](state-facts.md#blindness).
 - **Someone can claim you as a dependent.** There is no input for it. The
