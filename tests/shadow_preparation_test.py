@@ -1024,6 +1024,76 @@ def test_indiana_conventions_read_lowered_federal_values() -> None:
         assert set(row["assumptions"]) == expected, case["case_id"]
 
 
+NEGATIVE_INPUT_KINDS = {"validation_error": "unsupported_input"}
+"""Python's pydantic refusal and the Rust preparer's refusal of the same input."""
+
+
+def _negative_input_cases() -> list[dict[str, Any]]:
+    """Negative counts and amounts, outside the pinned sample."""
+    probes = [
+        ("num_dependents", {"num_dependents": -1}),
+        ("num_ctc_dependents", {"num_dependents": 1, "num_ctc_dependents": -1}),
+        ("num_eitc_children", {"num_eitc_children": -1}),
+        ("tax_exempt_interest", {"tax_exempt_interest": -1.0}),
+        ("qbi_w2_wages", {"qbi_w2_wages": -1.0}),
+        ("state_and_local_taxes", {"state_and_local_taxes": -1.0}),
+        ("w2_income", {"w2_income": -1.0}),
+    ]
+    return [
+        {
+            "case_id": f"negative_{field}_{jurisdiction}_{year}",
+            "family": "negative_inputs",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": "Single",
+            "standard_or_itemized": "Auto",
+            "naturals": {"w2_income": 50_000} | naturals,
+            "state_facts": {},
+            "refused_field": field,
+        }
+        for year in (2024, 2025)
+        for jurisdiction in ("US", "NY")
+        for field, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_both_preparers_refuse_the_same_negative_inputs() -> None:
+    """Python and Rust refuse each negative count and nonnegative amount alike.
+
+    Both name the input. Python raises pydantic's ValidationError while it
+    validates the public model; the Rust preparer reports unsupported_input
+    while it parses the natural. Zero of each is accepted by both.
+    """
+    cases = _negative_input_cases()
+    report = compare_shadow_runs(
+        cases, run_python_shadow(cases), run_rust_shadow(cases)
+    )
+    assert report["outcome_diffs"] == []
+    assert report["paired_error"] == len(cases)
+    assert {d["case_id"] for d in report["error_diffs"]} == {
+        c["case_id"] for c in cases
+    }
+    for diff, case in zip(report["error_diffs"], cases, strict=True):
+        python, rust = diff["python_error"], diff["rust_error"]
+        assert python["field"] == rust["field"] == case["refused_field"]
+        assert NEGATIVE_INPUT_KINDS[python["kind"]] == rust["kind"]
+
+    zeros = [
+        case
+        | {
+            "case_id": case["case_id"].replace("negative", "zero"),
+            "naturals": case["naturals"] | {case["refused_field"]: 0},
+        }
+        for case in cases
+    ]
+    report = compare_shadow_runs(
+        zeros, run_python_shadow(zeros), run_rust_shadow(zeros)
+    )
+    assert report["paired_ok"] == len(zeros)
+    assert report["binding_diffs"] == []
+
+
 def _claimable_probe_cases() -> list[dict[str, Any]]:
     """Federal and state returns with the dependent-filer flags, outside the pinned sample."""
     probes = [
@@ -1128,13 +1198,15 @@ def test_claimable_refusals_and_records_are_python_only_in_the_shadow() -> None:
     """Pin what the Rust shadow preparer does not yet reproduce for the flags.
 
     Python refuses a claimable return with dependents, the spouse flag off a
-    joint return and the filer flag on Widow(er); the manifest declares no
-    such conditional invariant (the Rust exact solver refuses all three, the
+    joint return, the filer flag on Widow(er) and eitc_eligible=True with no
+    EIC child; the manifest declares no such conditional invariant (the Rust
+    exact solver refuses all four, the
     shadow preparer does not, as for spouse_blind on a Single return). The
     Form 8615 and joint-return-with-tax records are Python's: the first sums
     exact decimals and branches by year and age box, the second reads the
     computed tax, and neither is a manifest reported_when condition. This
-    test fails when the shadow learns either, so the pin can move.
+    test fails when the shadow learns either, so the pin can move
+    (tenforty-9dy0).
     """
     claimable = {"filer_claimable_as_dependent": True}
     refused = [
@@ -1152,6 +1224,16 @@ def test_claimable_refusals_and_records_are_python_only_in_the_shadow() -> None:
             "qualifying_surviving_spouse",
             "Widow(er)",
             {"w2_income": 8_000, **claimable},
+        ),
+        _claimable_gap_case(
+            "eic_eligible_without_child",
+            "Single",
+            {
+                "w2_income": 8_000,
+                "eitc_eligible": True,
+                "num_eitc_children": 0,
+                **claimable,
+            },
         ),
     ]
     recorded = [

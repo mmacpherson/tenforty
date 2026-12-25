@@ -158,6 +158,8 @@ struct RawConcept {
     meaning: ConceptMeaning,
     #[allow(dead_code)]
     aliases: Vec<String>,
+    #[serde(default)]
+    nonnegative_public_amount: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -533,6 +535,8 @@ pub(crate) struct ValidatedConcept {
     pub(crate) unit: ConceptUnit,
     pub(crate) ownership: ConceptOwnership,
     pub(crate) meaning: ConceptMeaning,
+    /// The public input refuses a negative amount.
+    pub(crate) nonnegative_public_amount: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -1007,6 +1011,16 @@ fn validate_manifest_against_graph_inner<S, T>(
                 "concept id and field must be non-empty".into(),
             ));
         }
+        let nonnegative = match concept.nonnegative_public_amount {
+            None => false,
+            Some(true) if concept.unit == ConceptUnit::Money => true,
+            Some(_) => {
+                return Err(ManifestError::UnitMismatch(format!(
+                    "concept {:?} may declare nonnegative_public_amount only as true on a Money concept",
+                    concept.id
+                )));
+            }
+        };
         if concepts
             .insert(
                 concept.id.clone(),
@@ -1015,6 +1029,7 @@ fn validate_manifest_against_graph_inner<S, T>(
                     unit: concept.unit,
                     ownership: concept.ownership,
                     meaning: concept.meaning,
+                    nonnegative_public_amount: nonnegative,
                 },
             )
             .is_some()
@@ -1739,6 +1754,15 @@ mod tests {
         &mut form_mut(manifest, jurisdiction)["reported_when"][index]
     }
 
+    fn find_concept_mut<'a>(manifest: &'a mut Value, id: &str) -> &'a mut Value {
+        manifest["concepts"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|c| c["id"] == id)
+            .unwrap()
+    }
+
     fn find_state_fact_mut<'a>(
         manifest: &'a mut Value,
         jurisdiction: &str,
@@ -2388,6 +2412,13 @@ mod tests {
             ("nonnegative_on_bool_fact", |v| {
                 find_state_fact_mut(v, "NJ", "filer_62_or_older")["nonnegative_public_amount"] =
                     json!(true);
+            }),
+            ("nonnegative_on_count_concept", |v| {
+                find_concept_mut(v, "dependent-count")["nonnegative_public_amount"] = json!(true);
+            }),
+            ("nonnegative_concept_declared_false", |v| {
+                find_concept_mut(v, "tax-exempt-interest")["nonnegative_public_amount"] =
+                    json!(false);
             }),
             ("no_tax_overlap_with_declared_form", |v| {
                 v["inventory"].as_array_mut().unwrap().push(json!({

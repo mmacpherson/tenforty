@@ -488,10 +488,12 @@ class TaxReturnInput(BaseModel):
     filing_status: OTSFilingStatus = OTSFilingStatus.SINGLE
     num_dependents: int = Field(
         default=0,
+        ge=0,
         description=(
             "Total number of dependents claimed on the return (the Form 1040 "
             "Dependents section): qualifying children and qualifying relatives "
-            "alike. Each is either a child tax credit qualifying child (see "
+            "alike; a count, so at least 0 (a negative count raises "
+            "ValidationError). Each is either a child tax credit qualifying child (see "
             "num_ctc_dependents) or gets the $500 credit for other dependents "
             "(Schedule 8812 lines 6-7). Both credits share the phase-out and the "
             "tax-liability limit, and together are federal_child_tax_credit (Form "
@@ -619,8 +621,11 @@ class TaxReturnInput(BaseModel):
     )
     w2_income: float = Field(
         default=0.0,
+        ge=0.0,
         description=(
-            "Wages, salaries and tips (federal W-2 box 1). Pennsylvania returns "
+            "Wages, salaries and tips (federal W-2 box 1), at least 0: box 1 "
+            "cannot be negative, so a negative amount raises ValidationError "
+            "(0 and -0.0 are accepted). Pennsylvania returns "
             "take it as PA-40 line 1a compensation and report "
             "pa.pa_40.line_1a.federal_wages, since PA also taxes elective "
             "deferrals box 1 leaves out; the PA graph takes W-2 box 16 instead "

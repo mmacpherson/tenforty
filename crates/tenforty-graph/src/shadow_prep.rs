@@ -363,6 +363,26 @@ impl<'a> Lowering<'a> {
             meter,
             values: HashMap::new(),
         };
+        // Every supplied natural is parsed against its concept's unit and
+        // domain, read or not, as the public model validates every field.
+        for id in manifest.concepts.keys() {
+            if lowering.is_derived(id) {
+                continue;
+            }
+            match COMPONENT_PARTS
+                .iter()
+                .find(|(component, _)| component == id)
+            {
+                Some((_, parts)) => {
+                    for part in *parts {
+                        lowering.component(id, part)?;
+                    }
+                }
+                None => {
+                    lowering.raw(id)?;
+                }
+            }
+        }
         lowering.check_federal_invariants()?;
         for derivation in &manifest.derivations.ordered {
             let value = lowering.derive(&derivation.id)?;
@@ -425,7 +445,7 @@ impl<'a> Lowering<'a> {
             raw,
             concept_fact_unit(meta.unit),
             false,
-            false,
+            meta.nonnegative_public_amount,
             self.meter,
         )?;
         Ok(Some(exact))
@@ -1372,6 +1392,32 @@ mod tests {
     }
 
     #[test]
+    fn a_nonnegative_concept_refuses_a_negative_amount_and_keeps_zero() {
+        let lower = |naturals: Value| lower_2025_edited(|_| {}, naturals, "Single", "Auto");
+        for field in [
+            "tax_exempt_interest",
+            "qbi_w2_wages",
+            "state_and_local_taxes",
+            "w2_income",
+        ] {
+            let err = lower(json!({ field: -1 })).expect_err("negative amount refuses");
+            assert_eq!(
+                (err.kind.as_str(), err.field.as_deref()),
+                ("unsupported_input", Some(field))
+            );
+            assert!(
+                err.message.contains("must be non-negative"),
+                "{}",
+                err.message
+            );
+            lower(json!({ field: 0 })).expect("zero lowers");
+            lower(json!({ field: -0.0 })).expect("negative zero lowers");
+        }
+        lower(json!({"taxable_interest": -1})).expect("a net concept keeps its sign");
+        lower(json!({"num_dependents": -1})).expect_err("a negative count refuses");
+    }
+
+    #[test]
     fn every_expression_form_evaluates_as_declared() {
         let some = |s: &str| Some(s.to_owned());
         assert_eq!(probe(json!({"integer": 7}), json!({}), "Single"), some("7"));
@@ -1415,8 +1461,8 @@ mod tests {
         );
         assert_eq!(
             probe(
-                json!({"max": [{"integer": -2}, {"concept": "wages"}, {"integer": 1}]}),
-                json!({"w2_income": -5}),
+                json!({"max": [{"integer": -2}, {"concept": "business-income"}, {"integer": 1}]}),
+                json!({"self_employment_income": -5}),
                 "Single"
             ),
             some("1")
@@ -1628,8 +1674,17 @@ mod tests {
             for (jurisdiction, state_facts) in
                 [("US", json!({})), ("WA", json!({})), ("NY", json!({}))]
             {
+                let negative = run(json!({
+                    "year": year, "jurisdiction": jurisdiction, "status": "Single",
+                    "naturals": {"w2_income": -5000}, "supplied_naturals": ["w2_income"],
+                    "state_facts": state_facts,
+                }));
+                assert_eq!(negative.outcome, "error", "a negative wage is refused");
+                assert_eq!(
+                    negative.error.as_ref().and_then(|e| e.field.as_deref()),
+                    Some("w2_income")
+                );
                 for (naturals, expected) in [
-                    (json!({"w2_income": -5000}), vec![]),
                     (json!({"w2_income": 0}), vec![]),
                     (json!({"w2_income": 0.01}), vec![f8959]),
                     (json!({"w2_income": 40000}), vec![f8959]),
@@ -1681,6 +1736,17 @@ mod tests {
     }
 
     #[test]
+    fn the_positive_predicate_is_strict_on_signed_amounts() {
+        let meter = WorkMeter::new(
+            crate::exact_limits::ExactLimits::default(),
+            crate::exact_limits::ExactLimits::default().set_work,
+        );
+        assert!(!exact_is_positive(&exact_from_i64(-5000, &meter)));
+        assert!(!exact_is_positive(&exact_from_i64(0, &meter)));
+        assert!(exact_is_positive(&exact_from_i64(1, &meter)));
+    }
+
+    #[test]
     fn invalid_derived_counts_refuse_with_the_derivation_id() {
         let err = lower_2025_edited(
             |manifest| manifest["federal"]["invariants"] = json!([]),
@@ -1704,7 +1770,7 @@ mod tests {
             .iter_mut()
             .find(|d| d["id"] == "ctc-other-dependents")
             .unwrap();
-        slot["value"] = json!({"concept": "wages"});
+        slot["value"] = json!({"concept": "business-income"});
         let sha = {
             use sha2::{Digest as _, Sha256};
             Sha256::digest(graph_json.as_bytes())
@@ -1716,10 +1782,10 @@ mod tests {
             validate_manifest_against_graph(&graph, &sha, &manifest.to_string()).unwrap();
         let limits = crate::exact_limits::ExactLimits::default();
         let meter = WorkMeter::new(limits, limits.set_work);
-        for wages in [json!(1.5), json!(-3)] {
+        for business in [json!(1.5), json!(-3)] {
             let request: ShadowRequest = serde_json::from_value(json!({
                 "year": 2025, "jurisdiction": "US", "status": "Single",
-                "naturals": {"w2_income": wages},
+                "naturals": {"self_employment_income": business},
             }))
             .unwrap();
             let err = Lowering::new(&validated, &request, FilingStatus::Single, &meter)
