@@ -383,15 +383,24 @@ def test_ots_ma_reports_state_agi_for_every_status(year, filing_status):
 MA_WORKSHEET_STATUSES = {"Single", "Married/Joint", "Head_of_House"}
 
 
-def _ma_rental_loss_mapped(year: int) -> bool:
-    return "rental_income" in NATURAL_FORM_CONFIG[(year, "MA_1")].input_map
+MA_RENTAL_LOSS_YEARS = (2024, 2025)
+"""Years whose OTS MA_1 template carries Form 1 line 7 (rental, royalty and
+REMIC income), the only signed input that reaches line 10 on OTS. Stated
+from the templates, not read from the mapping under test (tenforty-r91.14
+tracks the earlier years)."""
+
+
+@pytest.mark.parametrize("year", MA_RENTAL_LOSS_YEARS)
+def test_ma_rental_loss_route_is_mapped(year):
+    """The negative-line-10 probes below need rental_income mapped to line 7."""
+    assert NATURAL_FORM_CONFIG[(year, "MA_1")].input_map["rental_income"] == "L7"
 
 
 MA_WORKSHEET_INCOMES = [
     (year, income)
     for year in MA_1_YEARS
     for income in (-1_000.0, -1.0, 0.0, 1.0, 4_401.0, 60_000.0)
-    if income >= 0 or _ma_rental_loss_mapped(year)
+    if income >= 0 or year in MA_RENTAL_LOSS_YEARS
 ]
 
 
@@ -442,11 +451,15 @@ def test_ots_ma_state_agi_is_the_worksheet_agi(
 
 
 @pytest.mark.parametrize(
-    "year", [y for y in MA_1_YEARS if not _ma_rental_loss_mapped(y)]
+    "year", [y for y in MA_1_YEARS if y not in MA_RENTAL_LOSS_YEARS]
 )
 @pytest.mark.requires_ots
 def test_ots_ma_negative_line_10_has_no_wage_route_before_2024(year):
-    """A negative line 10 was reached with negative wages, which are refused."""
+    """A negative line 10 was reached with negative wages, which are refused.
+
+    If negative wages are ever accepted again, restore them here as the
+    negative worksheet-floor probes for these years.
+    """
     with pytest.raises(ValueError, match="w2_income"):
         evaluate_return(year=year, state="MA", w2_income=-1.0, backend="ots")
 
