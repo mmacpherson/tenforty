@@ -890,3 +890,74 @@ def test_moving_covered_wages_onto_the_owner_never_raises_se_tax(
         **_split(year, profit, 0.0, filer_wages + moved, spouse_wages - moved)
     )
     assert after.federal_se_tax <= before.federal_se_tax + 1e-9
+
+
+# With other features ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_split_with_a_claimable_spouse_uses_both_schedules_earned_income(year):
+    """The dependent worksheet reads Schedule 1 line 15 across both schedules.
+
+    No wage base binds, so the split and the household return agree, and the
+    worksheet's limited deduction applies to both.
+    """
+    common = dict(
+        year=year,
+        filing_status="Married/Joint",
+        eitc_eligible=False,
+        taxable_interest=10_000.0,
+        spouse_claimable_as_dependent=True,
+    )
+    split = evaluate_return(
+        filer_self_employment_income=10_000.0,
+        spouse_self_employment_income=6_000.0,
+        **common,
+    )
+    household = evaluate_return(self_employment_income=16_000.0, **common)
+    assert split.federal_taxable_income == household.federal_taxable_income
+    assert split.federal_total_tax == household.federal_total_tax
+    unlimited = evaluate_return(
+        filer_self_employment_income=10_000.0,
+        spouse_self_employment_income=6_000.0,
+        **(common | {"spouse_claimable_as_dependent": False}),
+    )
+    assert split.federal_taxable_income > unlimited.federal_taxable_income
+    ids = {r.id for r in split.assumptions}
+    assert "federal.dependent_filer.joint_return_with_tax" in ids
+    assert JOINT_SCHEDULE_SE_ID not in ids
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_split_with_special_rate_gains_keeps_both_features(year):
+    """Special-rate gains and the split compute together, each with its rules."""
+    common = dict(
+        year=year,
+        filing_status="Married/Joint",
+        eitc_eligible=False,
+        w2_income=40_000.0,
+        filer_self_employment_income=30_000.0,
+        spouse_self_employment_income=10_000.0,
+        filer_social_security_wages=40_000.0,
+        spouse_social_security_wages=0.0,
+        long_term_capital_gains=50_000.0,
+        spouse_claimable_as_dependent=True,
+    )
+    special = evaluate_return(
+        collectibles_gain=20_000.0, unrecaptured_section_1250_gain=10_000.0, **common
+    )
+    plain = evaluate_return(**common)
+    assert special.federal_se_tax == plain.federal_se_tax
+    assert special.federal_total_tax >= plain.federal_total_tax
+    ids = {r.id for r in special.assumptions}
+    assert "federal.schedule_d.lines_18_19.final_amounts_as_supplied" in ids
+    assert "federal.dependent_filer.joint_return_with_tax" in ids
+    assert JOINT_SCHEDULE_SE_ID not in ids
+    with pytest.raises(UnsupportedInputError) as refused:
+        evaluate_return(
+            collectibles_gain=20_000.0,
+            **(common | {"short_term_capital_gains": -1_000.0}),
+        )
+    assert refused.value.code == "special_rate_gain_with_loss"
+    with pytest.raises(ValueError, match="cannot claim any dependents"):
+        evaluate_return(num_dependents=1, **common)

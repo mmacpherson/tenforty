@@ -93,7 +93,9 @@ the [inputs](api-reference.md#arguments):
 
 - **Form 1040** through line 24 (total tax), with the standard deduction for
   your filing status and the additional amounts for age 65 or older and for
-  blindness (`filer_blind`, `spouse_blind`).
+  blindness (`filer_blind`, `spouse_blind`), and the Standard Deduction
+  Worksheet for Dependents for a filer someone can claim as a dependent
+  (`filer_claimable_as_dependent`, `spouse_claimable_as_dependent`).
 - **Schedule 1**: the business, rental and other income you supply, and the
   deductible half of self-employment tax.
 - **Schedule 1-A** (2025): tips, overtime, car loan interest and the senior
@@ -101,8 +103,11 @@ the [inputs](api-reference.md#arguments):
 - **Schedule A**: the state and local tax cap. Your other itemized deductions
   are a total you supply.
 - **Schedule D**: netting of your short- and long-term totals, the $3,000
-  ($1,500 married filing separately) loss limit, and the qualified dividends
-  and capital gain tax worksheet.
+  ($1,500 married filing separately) loss limit, the qualified dividends
+  and capital gain tax worksheet, and the Schedule D Tax Worksheet for
+  28% rate gain (`collectibles_gain`) and unrecaptured section 1250 gain
+  (`unrecaptured_section_1250_gain`), with Form 6251 Part III taxing them
+  the same way.
 - **Schedule SE**: self-employment tax for one person, or on a 2024–2025
   joint return given each spouse's business income, one Schedule SE for each
   spouse.
@@ -136,9 +141,16 @@ you arrived at it.
   income. It is never treated as qualified business income, so a rental that
   qualifies under section 199A gets no deduction for it.
 - **Capital gains** (`short_term_capital_gains`, `long_term_capital_gains`):
-  net totals by holding period. There is no separate input for a capital
+  net totals by holding period. `collectibles_gain` (28% rate gain,
+  Schedule D line 18) and `unrecaptured_section_1250_gain` (Schedule D line
+  19) are the parts of `long_term_capital_gains` taxed at those rates; they
+  never add to it, and together they may not exceed it. There is no separate input for a capital
   loss carryover; net it into the matching total. Federally that gives the
-  same Schedule D result for the gain categories tenforty has. New Jersey
+  same Schedule D result only when no special-rate gain is involved. A
+  carryover can also reduce lines 18 and 19 (through the 28% Rate Gain
+  Worksheet and the Unrecaptured Section 1250 Gain Worksheet), so with either
+  amount positive, netting into the total alone is not enough: pass lines 18
+  and 19 as those worksheets give them, after the carryover. New Jersey
   and Pennsylvania allow no carryover and take the federal totals as given,
   so a netted carryover can understate their tax where it offsets gains
   they would tax; their pages report this.
@@ -241,10 +253,32 @@ taxes on Schedule 2.
   nothing was checked; no served state-year does now. In HI, IN, MD, NJ and, for 2024, LA a
   `dependent_exemptions` total that includes the blind exemption applies it.
   See [State facts](state-facts.md#blindness).
-- **Someone can claim you as a dependent.** There is no input for it. The
-  full standard deduction is given instead of the limited one, and the tax on
-  a child's unearned income (Form 8615) is not computed. Tax can be
-  understated.
+- **Someone can claim you as a dependent.** `filer_claimable_as_dependent`
+  (and `spouse_claimable_as_dependent` on a joint return) applies the
+  Standard Deduction Worksheet for Dependents on the graph (2024-2025): the
+  basic standard deduction is limited to earned income plus an add-on, with a
+  minimum, and the `"Auto"` itemizing choice compares against that limited
+  amount. Such a filer cannot claim dependents, so `num_dependents` above 0
+  is refused. What remains:
+  - **Form 8615** (tax for certain children who have unearned income) is not
+    computed. From 2020 it taxes part of the unearned income at the parent's
+    rate and can limit the child's AMT exemption; for 2018 and 2019 it used
+    the rates for estates and trusts, or the parent's rate by election, and
+    the AMT limit was suspended. `federal.form_8615.not_applied` is recorded
+    when the unearned-income inputs are over the year's threshold, unless
+    `filer_65_or_older=True`. Tax can be understated.
+  - **OTS years (2018-2023)** have no such worksheet. Where it would lower the
+    deduction, the OTS return is refused with `UnsupportedInputError`; where
+    earned income is high enough that it gives the full amount, the return
+    is computed.
+  - **State rules** for a dependent filer are not applied. A state that reads
+    federal taxable income or the federal deduction takes the federal limit
+    with it; every taxing state records
+    `state.claimable_dependent.follows_federal_figure` or
+    `state.claimable_dependent.provision_not_researched`. See
+    [State facts](state-facts.md#dependent-filers).
+  - **Joint returns** with tax: neither spouse can normally be claimed then,
+    and `federal.dependent_filer.joint_return_with_tax` says so.
 - **Nonresident or dual-status alien, or a part-year or nonresident state
   return.** The return is computed as a full-year resident's return. Out of
   scope; see [Residency](#residency).
@@ -280,9 +314,31 @@ taxes on Schedule 2.
   spouse's own box 3 is an input. Form 8959 takes it as Medicare wages (box 5)
   and reports that in `result.assumptions`. Either can be off when
   retirement deferrals or other pre-tax amounts make the boxes differ.
-- **28%-rate gain and unrecaptured section 1250 gain.** There is no input for
-  either. All net long-term gain is taxed at the 0%, 15% and 20% rates, so
-  tax can be understated.
+- **28% rate gain and unrecaptured section 1250 gain: what is not
+  modeled.** The two inputs are the amounts on Schedule D lines 18 and 19,
+  taken as given; every graph return with either positive records
+  `federal.schedule_d.lines_18_19.final_amounts_as_supplied` to say so. That
+  record is generic: it does not mean tenforty found any particular source or
+  loss, and it detects none of those listed below. tenforty does not work the 28% Rate Gain Worksheet or the
+  Unrecaptured Section 1250 Gain Worksheet, so it refuses either input
+  (`UnsupportedInputError`, code `special_rate_gain_with_loss`) when
+  `short_term_capital_gains` is negative, because those worksheets would
+  reduce the gain by the loss. Not modeled, with no input, so the tax can be
+  understated or overstated with no record: the section 1202 exclusion
+  (which adds to line 18 and is an AMT item); capital gain distributions in
+  1099-DIV boxes 2b and 2d, Schedule K-1 and Form 2439 amounts, installment
+  sales and Form 4797 property, except as part of the totals you supply;
+  losses and carryovers netted against the 28% and section 1250 groups;
+  Form 4952 investment interest elected on line 4g; and Form 2555.
+- **28% rate gain and unrecaptured section 1250 gain: states.** No state
+  applies its own treatment of these gains. Oregon and Missouri allow a
+  deduction or subtraction for federal tax, so the higher federal tax these
+  gains produce can increase that deduction and lower their state tax. Massachusetts (Schedule B collectibles) and Montana (Form 2 line 2)
+  record what they leave out in `result.assumptions`. Missouri's 2025
+  capital gain subtraction is not computed for any gain. Vermont's capital
+  gain exclusion leaves these two groups out of the gain it excludes, but
+  tenforty's Vermont return takes its subtractions as one supplied amount,
+  so a return mixing them with other gains can differ.
 - **Other qualified business income.** Section 199A REIT dividends,
   publicly traded partnership income, a second unaggregated business and a
   prior-year qualified business loss carryforward have no input.
@@ -323,6 +379,12 @@ and in addition:
 - **2018–2019: incentive stock option gains are refused.** A nonzero
   `incentive_stock_option_gains` raises `UnsupportedInputError`; it is
   accepted from 2020.
+- **28% rate gain and unrecaptured section 1250 gain are refused.** A
+  positive `collectibles_gain` or `unrecaptured_section_1250_gain` raises
+  `UnsupportedInputError` (code `ots_special_rate_gain`) in every OTS year:
+  each year's Schedule D Tax Worksheet or Form 6251 Part III miscomputes
+  them ([upstream report 30](upstream-ots-reports.md)). No backend computes
+  them for 2018–2023.
 - **No net investment income tax or Additional Medicare Tax.** Both are
   reported as zero. A return where either can apply records
   `federal.form_8960.niit_not_computed_ots_pre_2024` or

@@ -75,7 +75,8 @@ us1040_2025 = form "us_1040" 2025 $ do
   -- blind at the end of 2025. One when checked. The spouse boxes count toward
   -- the standard deduction only for married filing jointly or separately (the
   -- chart's MFS footnote: a spouse with no income who is not filing and cannot
-  -- be claimed as a dependent). The dependent-filer limit is not modeled.
+  -- be claimed as a dependent). The dependent-filer limit is the
+  -- Standard Deduction Worksheet for Dependents, below.
   filer65 <- keyInput "Filer65" "filer_65_or_older" "Filer was born before January 2, 1961"
   bindsConcept pythonInput "Filer65" "filer-age-65"
   spouse65 <- keyInput "Spouse65" "spouse_65_or_older" "Spouse was born before January 2, 1961"
@@ -84,6 +85,10 @@ us1040_2025 = form "us_1040" 2025 $ do
   bindsConcept pythonInput "FilerBlind" "filer-blind"
   spouseBlind <- keyInput "SpouseBlind" "spouse_blind" "Spouse was blind at the end of 2025"
   bindsConcept pythonInput "SpouseBlind" "spouse-blind"
+  filerClaimable <- keyInput "FilerClaimable" "filer_claimable_as_dependent" "Someone can claim the filer as a dependent for 2025"
+  bindsConcept pythonInput "FilerClaimable" "filer-claimable-as-dependent"
+  spouseClaimable <- keyInput "SpouseClaimable" "spouse_claimable_as_dependent" "Someone can claim the spouse, on a joint return, as a dependent for 2025"
+  bindsConcept pythonInput "SpouseClaimable" "spouse-claimable-as-dependent"
 
   -- Additional standard deduction: the age-65/blind chart less the basic
   -- amount, a fixed amount per box checked.
@@ -109,9 +114,41 @@ us1040_2025 = form "us_1040" 2025 $ do
     interior "BaseStdDed" "base_standard_deduction" $
       byStatusE (fmap lit standardDeduction2025)
 
+  -- Standard Deduction Worksheet for Dependents (2025 Instructions for Form
+  -- 1040, PDF p.35): "Use this worksheet only if someone can claim you, or
+  -- your spouse if filing jointly, as a dependent." A spouse who can be
+  -- claimed counts only on a joint return. Line 1 is earned income: per the
+  -- worksheet's footnote, Form 1040 line 1z and Schedule 1 lines 3, 6, 8r,
+  -- 8t and 8u, minus Schedule 1 line 15 (lines 8t and 8u are not modeled).
+  -- Line 2 is the larger of line 1 plus the add-on and the minimum, line 3
+  -- the basic standard deduction, line 4a the smaller of lines 2 and 3, and
+  -- line 4b the same age/blind boxes as the chart (line 4c = 4a + 4b).
+  spouseClaimableCounts <-
+    interior "SpouseClaimableCounts" "spouse_claimable_counts" $
+      byStatusE (byStatus (dollars 0) spouseClaimable (dollars 0) (dollars 0) (dollars 0))
+  dependentWorksheetApplies <-
+    interior "DependentWorksheetApplies" "dependent_worksheet_applies" $
+      ifPos (filerClaimable .+. spouseClaimableCounts) (dollars 1) (dollars 0)
+  depWsBusinessIncome <- interior "DepWs_Sch1L3" "business_income" $ importForm usSchedule1L3
+  depWsFarmIncome <- interior "DepWs_Sch1L6" "farm_income" $ importForm usSchedule1L6
+  depWsScholarship <- interior "DepWs_Sch1L8r" "taxable_scholarship" $ importForm usSchedule1L8r
+  depWsSeDeduction <- interior "DepWs_Sch1L15" "self_employment_tax_deduction" $ importForm usSchedule1L15
+  depWsL1 <-
+    interior "DepWs_L1" "dependent_worksheet_earned_income" $
+      sumOf [l1z, depWsBusinessIncome, depWsFarmIncome, depWsScholarship] .-. depWsSeDeduction
+  depWsL2 <-
+    interior "DepWs_L2" "dependent_worksheet_line_2" $
+      greaterOf (depWsL1 .+. lit dependentStdDedAddOn2025) (lit dependentStdDedMinimum2025)
+  depWsL4a <-
+    interior "DepWs_L4a" "dependent_worksheet_line_4a" $
+      minE depWsL2 baseStdDed
+  basicStdDed <-
+    interior "BasicStdDedAllowed" "basic_standard_deduction_allowed" $
+      ifPos dependentWorksheetApplies depWsL4a baseStdDed
+
   stdDed <-
     interior "StdDed" "standard_deduction" $
-      baseStdDed .+. additionalStdDed
+      basicStdDed .+. additionalStdDed
 
   -- The itemize election (IRC 63(e)): negative elects the standard deduction
   -- even when Schedule A is larger; positive elects Schedule A even when it
@@ -236,9 +273,80 @@ us1040_2025 = form "us_1040" 2025 $ do
 
   hasPreferential <- interior "has_preferential_income" "Has preferential income" qcgws4
 
+  -- Schedule D Tax Worksheet (2025 Instructions for Schedule D). "Complete this
+  -- worksheet only if line 18 or line 19 of Schedule D is more than zero and
+  -- lines 15 and 16 of Schedule D are gains"; otherwise the Qualified
+  -- Dividends and Capital Gain Tax Worksheet above applies, unchanged. Form
+  -- 4952 has no input, so lines 3, 4, 5 and 8 are zero and line 6 is line 2.
+  -- Form 2555 has no input, so line 1 is Form 1040 line 15.
+  schD15 <- interior "sdtw_sched_d_15" "Schedule D line 15" $ importForm usScheduleDL15
+  schD16 <- interior "sdtw_sched_d_16" "Schedule D line 16" $ importForm usScheduleDL16
+  schD18 <- interior "sdtw_sched_d_18" "Schedule D line 18" $ importForm usScheduleDL18
+  schD19 <- interior "sdtw_sched_d_19" "Schedule D line 19" $ importForm usScheduleDL19
+  usesSdtw <-
+    keyOutput "UsesScheduleDTaxWorksheet" "uses_schedule_d_tax_worksheet" "Whether line 16 comes from the Schedule D Tax Worksheet" $
+      ifPos (schD18 .+. schD19) (ifPos (smallerOf schD15 schD16) (dollars 1) (dollars 0)) (dollars 0)
+  let sdtw1 = l15
+  let sdtw6 = l3a
+  sdtw7 <- interior "sdtw_7" "sdtw_l7" $ smallerOf schD15 schD16
+  sdtw9 <- interior "sdtw_9" "sdtw_l9" $ max0 sdtw7
+  sdtw10 <- interior "sdtw_10" "sdtw_l10" $ sdtw6 .+. sdtw9
+  sdtw11 <- interior "sdtw_11" "sdtw_l11" $ schD18 .+. schD19
+  sdtw12 <- interior "sdtw_12" "sdtw_l12" $ smallerOf sdtw9 sdtw11
+  sdtw13 <- interior "sdtw_13" "sdtw_l13" $ sdtw10 .-. sdtw12
+  sdtw14 <- interior "sdtw_14" "sdtw_l14" $ sdtw1 `subtractNotBelowZero` sdtw13
+  sdtw15 <- interior "sdtw_15" "sdtw_l15" $ byStatusE (fmap lit qualifiedDividend0PctMax2025)
+  sdtw16 <- interior "sdtw_16" "sdtw_l16" $ smallerOf sdtw1 sdtw15
+  sdtw17 <- interior "sdtw_17" "sdtw_l17" $ smallerOf sdtw14 sdtw16
+  sdtw18 <- interior "sdtw_18" "sdtw_l18" $ sdtw1 `subtractNotBelowZero` sdtw10
+  sdtw19 <-
+    interior "sdtw_19" "sdtw_l19" $
+      smallerOf sdtw1 (byStatusE (fmap lit scheduleDTaxWorksheetOrdinaryCap2025))
+  sdtw20 <- interior "sdtw_20" "sdtw_l20" $ smallerOf sdtw14 sdtw19
+  sdtw21 <- interior "sdtw_21" "sdtw_l21" $ greaterOf sdtw18 sdtw20
+  sdtw22 <- interior "sdtw_22" "sdtw_l22" $ sdtw16 .-. sdtw17
+  -- "If lines 1 and 16 are the same, skip lines 23 through 43": a skipped
+  -- line is zero. Line 16 is the smaller of line 1 and line 15, so the two
+  -- differ exactly when line 1 exceeds line 15.
+  let past0Band = sdtw1 .-. sdtw15
+      unlessSkipped gate amount = ifPos gate amount (dollars 0)
+  sdtw23 <- interior "sdtw_23" "sdtw_l23" $ unlessSkipped past0Band (smallerOf sdtw1 sdtw13)
+  sdtw24 <- interior "sdtw_24" "sdtw_l24" $ unlessSkipped past0Band sdtw22
+  sdtw25 <- interior "sdtw_25" "sdtw_l25" $ sdtw23 `subtractNotBelowZero` sdtw24
+  sdtw26 <- interior "sdtw_26" "sdtw_l26" $ byStatusE (fmap lit qualifiedDividend15PctMax2025)
+  sdtw27 <- interior "sdtw_27" "sdtw_l27" $ unlessSkipped past0Band (smallerOf sdtw1 sdtw26)
+  sdtw28 <- interior "sdtw_28" "sdtw_l28" $ unlessSkipped past0Band (sdtw21 .+. sdtw22)
+  sdtw29 <- interior "sdtw_29" "sdtw_l29" $ sdtw27 `subtractNotBelowZero` sdtw28
+  sdtw30 <- interior "sdtw_30" "sdtw_l30" $ smallerOf sdtw25 sdtw29
+  sdtw31 <- interior "sdtw_31" "sdtw_l31" $ sdtw30 .*. lit 0.15
+  sdtw32 <- interior "sdtw_32" "sdtw_l32" $ sdtw24 .+. sdtw30
+  -- "If lines 1 and 32 are the same, skip lines 33 through 43."
+  let past15Band = ifPos past0Band (sdtw1 .-. sdtw32) (dollars 0)
+  sdtw33 <- interior "sdtw_33" "sdtw_l33" $ unlessSkipped past15Band (sdtw23 .-. sdtw32)
+  sdtw34 <- interior "sdtw_34" "sdtw_l34" $ sdtw33 .*. lit 0.20
+  -- "If Schedule D, line 19, is zero or blank, skip lines 35 through 40."
+  let with1250 = ifPos schD19 past15Band (dollars 0)
+  sdtw35 <- interior "sdtw_35" "sdtw_l35" $ unlessSkipped with1250 (smallerOf sdtw9 schD19)
+  sdtw36 <- interior "sdtw_36" "sdtw_l36" $ unlessSkipped with1250 (sdtw10 .+. sdtw21)
+  sdtw37 <- interior "sdtw_37" "sdtw_l37" $ unlessSkipped with1250 sdtw1
+  sdtw38 <- interior "sdtw_38" "sdtw_l38" $ sdtw36 `subtractNotBelowZero` sdtw37
+  sdtw39 <- interior "sdtw_39" "sdtw_l39" $ sdtw35 `subtractNotBelowZero` sdtw38
+  sdtw40 <- interior "sdtw_40" "sdtw_l40" $ sdtw39 .*. lit 0.25
+  -- "If Schedule D, line 18, is zero or blank, skip lines 41 through 43."
+  let with28 = ifPos schD18 past15Band (dollars 0)
+  sdtw41 <-
+    interior "sdtw_41" "sdtw_l41" $
+      unlessSkipped with28 (sumOf [sdtw21, sdtw22, sdtw30, sdtw33, sdtw39])
+  sdtw42 <- interior "sdtw_42" "sdtw_l42" $ unlessSkipped with28 (sdtw1 .-. sdtw41)
+  sdtw43 <- interior "sdtw_43" "sdtw_l43" $ sdtw42 .*. lit 0.28
+  sdtw44 <- interior "sdtw_44" "sdtw_l44" $ form1040TaxOnAmount "federal_brackets_2025" sdtw21
+  sdtw45 <- interior "sdtw_45" "sdtw_l45" $ sumOf [sdtw31, sdtw34, sdtw40, sdtw43, sdtw44]
+  let sdtw46 = qcgws24
+  sdtw47 <- interior "sdtw_47" "sdtw_l47" $ smallerOf sdtw45 sdtw46
+
   l16 <-
     keyOutput "L16" "tax" "Tax from tax tables or Schedule D" $
-      ifPos hasPreferential qcgws25 qcgws24
+      ifPos usesSdtw sdtw47 (ifPos hasPreferential qcgws25 qcgws24)
 
   l17 <- interior "L17" "schedule_2_tax" $ importForm usSchedule2L3
 
@@ -354,5 +462,10 @@ us1040_2025 = form "us_1040" 2025 $ do
       "L34",
       "L37",
       "qcgws_4",
-      "qcgws_5"
+      "qcgws_5",
+      "UsesScheduleDTaxWorksheet",
+      "sdtw_10",
+      "sdtw_13",
+      "sdtw_14",
+      "sdtw_21"
     ]

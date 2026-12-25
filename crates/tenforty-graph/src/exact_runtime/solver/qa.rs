@@ -2,6 +2,10 @@ use super::{federal::*, *};
 use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
 
 const REQUEST_BYTES: usize = 64 * 1024;
+/// At most this many routed natural inputs per request. Every federal input
+/// the request routes counts (34 since the special-rate gains and the
+/// dependent-filer flags), so the cap leaves room above the shipped set.
+const ROUTES: usize = 64;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -77,7 +81,7 @@ pub(crate) fn run_federal(graph: &str, payload: &str) -> Result<String, Box<Stru
 
 fn run(graph: &str, request: Request) -> Result<String, Failure> {
     if request.raw.len() > 48
-        || request.routes.len() > 48
+        || request.routes.len() > ROUTES
         || request.require.len() > 32
         || !(1..=16).contains(&request.outputs.len())
         || request.routes.values().any(|list| list.len() > 8)
@@ -177,6 +181,18 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
         let upper = decode_bits(&upper_bits)?;
+        check_special_gain_domain(
+            &raw,
+            &request.axis,
+            lower,
+            upper,
+            OperationSite {
+                node: outputs[0],
+                meter: Some(&meter),
+            },
+            &meter,
+        )
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         let (seed, mode, max_trials) = match request.seed.as_deref() {
             // Outward probes double to the domain edge on each side; bisection
             // can then halve down to adjacent floats, through subnormals at zero.

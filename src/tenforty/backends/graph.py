@@ -53,6 +53,7 @@ from ..models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    require_modeled_special_rate_gains,
     with_fields_set,
 )
 from ..routing import select_backend
@@ -665,6 +666,7 @@ def _require_supported_inputs_before_invariants(
     returns = tuple(tax_inputs)
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
+        require_modeled_special_rate_gains(tax_input)
         _require_eic_facts(tax_input)
         _require_self_employment_split(tax_input, row_index)
         _facts.require_facts_for(
@@ -1072,6 +1074,7 @@ def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
     from ..graphlib import FilingStatus, Runtime
     from ..graphlib import graphlib as native
 
+    require_modeled_special_rate_gains(tax_input)
     inputs_dict = _natural_values(tax_input)
     year = tax_input.year.value
     graph = _load_resolved_graph(year)
@@ -1300,6 +1303,90 @@ def _held_fact_refusal(
         identifier=error.identifier,
         details={"input": var},
     )
+
+
+_SPECIAL_GAIN_PARTNER = {
+    "collectibles_gain": "unrecaptured_section_1250_gain",
+    "unrecaptured_section_1250_gain": "collectibles_gain",
+}
+
+
+def _exact(value: float) -> Fraction:
+    """Read a float amount as the input model reads it: its shortest decimal."""
+    return Fraction(str(value))
+
+
+def _largest_within(bound: Fraction) -> float:
+    """Return the largest float the model reads as no more than ``bound``."""
+    value = float(bound)
+    while _exact(value) > bound:
+        value = math.nextafter(value, -math.inf)
+    return value
+
+
+def _smallest_within(bound: Fraction) -> float:
+    """Return the smallest float the model reads as no less than ``bound``."""
+    value = float(bound)
+    while _exact(value) < bound:
+        value = math.nextafter(value, math.inf)
+    return value
+
+
+def _solve_domain(
+    tax_input: TaxReturnInput, var: str, seed: float
+) -> tuple[float, float]:
+    """Return the exact solve's search interval for ``var``: values the model accepts.
+
+    Every amount axis is searched in [0, max(2**50, seed)]. The special-rate
+    gains are parts of the long-term gain, so collectibles_gain and
+    unrecaptured_section_1250_gain stop at the long-term gain less the other
+    part (rounded inward, read as the model reads decimals), and at 0 when the
+    short-term total is a loss, which the model refuses beside either part.
+    long_term_capital_gains starts at their sum.
+    """
+    upper = max(_SOLVE_DOMAIN_UPPER, seed)
+    if var in _SPECIAL_GAIN_PARTNER:
+        if tax_input.short_term_capital_gains < 0:
+            return (0.0, 0.0)
+        room = _exact(tax_input.long_term_capital_gains) - _exact(
+            getattr(tax_input, _SPECIAL_GAIN_PARTNER[var])
+        )
+        return (0.0, max(0.0, _largest_within(room)))
+    if var == "long_term_capital_gains":
+        special = _exact(tax_input.collectibles_gain) + _exact(
+            tax_input.unrecaptured_section_1250_gain
+        )
+        if special > 0:
+            return (_smallest_within(special), upper)
+    return (0.0, upper)
+
+
+def _require_float_solve_bounded(
+    tax_input: TaxReturnInput, var: str, input_nodes: list[str]
+) -> None:
+    """Refuse a float-solver axis whose legal range the float solver cannot hold.
+
+    The float solver has no domain: on a special-rate gain, or on a capital
+    gain total beside a positive special-rate gain, it can answer with an
+    amount the input model refuses.
+    """
+    special = tax_input.collectibles_gain > 0 or (
+        tax_input.unrecaptured_section_1250_gain > 0
+    )
+    names = {*_SPECIAL_GAIN_PARTNER}
+    if special:
+        names |= {"long_term_capital_gains", "short_term_capital_gains"}
+    nodes = {node for name in names for node in NATURAL_TO_NODES.get(name, ())}
+    if var in names or nodes & set(input_nodes):
+        raise GraphInputError(
+            f"{var} cannot be solved for on this return: it uses the float "
+            "solver (a line alias or graph node as the input, or a state outside "
+            "graph scope), which cannot keep collectibles_gain and "
+            "unrecaptured_section_1250_gain within long_term_capital_gains.",
+            code="invalid_axis",
+            stage="prepare",
+            details={"input": var},
+        )
 
 
 def _float_solve_exception(tax_input: TaxReturnInput, var: str) -> bool:
@@ -2156,6 +2243,7 @@ class GraphBackend:
 
         _require_planning_facts(tax_input, output_nodes)
         if _float_solve_exception(tax_input, var):
+            _require_float_solve_bounded(tax_input, var, input_nodes)
             if eic_open:
                 _require_eic_determined_for(tax_input, output_nodes, output)
             if on_step != "raise":
@@ -2332,7 +2420,7 @@ class GraphBackend:
             # the graph's input for a filer who cannot claim it. The answer is
             # replayed on the caller's own return and checked for every fact.
             tax_input = _with_eic_facts(tax_input, False)
-        domain = (0.0, max(_SOLVE_DOMAIN_UPPER, seed))
+        domain = _solve_domain(tax_input, var, seed)
         row = functools.partial(
             solve_row,
             tax_input,
