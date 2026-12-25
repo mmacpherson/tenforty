@@ -115,13 +115,13 @@ the PDF:
 | ID | 2025 | Form 40 instructions (03-02-2026) pp. 10-12 | $1,600 ($2,000) per box; PBF waived |
 | KY | 2024 | Schedule ITC (10-24) pp. 2, 7 | $40 personal tax credit per legally blind person, Form 740 line 17 |
 | KY | 2025 | Schedule ITC pp. 2, 7; 740 packet (10-25) p. 14 | $40, the same |
-| LA | 2024 | IT-540 instructions p. 3 (lines 6A, 6B, 10) | Additional exemption for blindness, read through the tax table column. The $1,000 amount is stated only in the 2025 instructions' repeal note (2025 p. 1); the 2024 tax table PDF was not located (medium-high confidence) |
+| LA | 2024 | IT-540 instructions p. 3 (lines 6A, 6B, 10); 2024 tax table (IT540(2024)D13 TT) pp. 1, 3 | Additional exemption for blindness, read through the tax table column. The first review took the $1,000 from the 2025 instructions' repeal note (2025 p. 1) and did not locate the 2024 table. The PR #651 reviewer read the 2024 table (SHA-256 `f6be874f6ed059ebcbd6415a9ba2006364c29c9319727801daa4e657e365d986`): p. 1, $4,500 plus $1,000 per exemption over one (Single, Married/Sep); p. 3, $9,000 plus $1,000 per exemption over two (joint) |
 | LA | 2025 | IT-540 instructions p. 1 | Repealed by Act 11 of the 2024 Third Extraordinary Session |
 | MT | 2024, 2025 | Form 2 instructions 2024 p. 15, 2025 pp. 12-13 | No Montana provision; line 2 is the federal standard deduction |
 | ND | 2024, 2025 | ND-1 booklet p. 13 (line 1b) | No North Dakota provision; starts from federal taxable income |
 | NE | 2024 | 1040N booklet pp. 8-10 | Chart adds $1,950 single, head of household, $1,600 married per box (line 6) |
 | NE | 2025 | 1040N booklet pp. 12-13 | $2,000 and $1,650 |
-| NH | 2024 | not obtained | revenue.nh.gov refused the download; not established |
+| NH | 2024 | DRA interest and dividends FAQ (exemptions); DP-10 (2024) p. 3 line 8 | The first review could not download either (revenue.nh.gov refused). The PR #651 reviewer read the FAQ ($1,200 for a blind resident, regardless of age) and the indexed DP-10 text (separate blind and spouse blind boxes on line 8) |
 | NH | 2025 | RSA chapter 77 | Repealed effective January 1, 2025; no tax |
 | NM | 2024, 2025 | PIT-ADJ instructions pp. 4-5; PIT-1 instructions pp. 21, 25 | PIT-1 line 12 is the federal standard deduction; PIT-ADJ line 13 exemption up to $8,000 per person 65 or older or blind, phased out by federal AGI |
 | OK | 2024, 2025 | Form 511 packet pp. 8-10, 43 | $1,000 additional exemption per legally blind filer or spouse (line 11) |

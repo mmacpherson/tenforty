@@ -2396,7 +2396,11 @@ class BlindnessProvision:
     the text for 2018-2023, the OTS years, where OTS's own state template has a
     blindness line but the year's instructions were not read; None when
     tenforty computes no earlier year of the state. ``spouse_joint_only``: the
-    spouse's blindness counts only on a joint return.
+    spouse's blindness counts only on a joint return. ``federal_box``: the
+    provision is the federal additional standard deduction itself, so a spouse's
+    box on a separate return counts as the federal return counts it; otherwise a
+    record raised by the spouse's box alone on a separate return is a possible
+    omission that depends on the state's own rule for that spouse.
     """
 
     ident: str
@@ -2405,6 +2409,7 @@ class BlindnessProvision:
     spouse_joint_only: bool
     texts: Mapping[int, str]
     earlier: str | None = None
+    federal_box: bool = False
 
     def text(self, year: int) -> str | None:
         """Return the record text for ``year``, or None when the provision is not recorded."""
@@ -2479,6 +2484,7 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
             "is not computed, so Colorado tax can be understated if federal AGI "
             "exceeds $300,000.",
         ),
+        federal_box=True,
     ),
     BlindnessProvision(
         "dc.d40.line_18.blind_standard_deduction_not_applied",
@@ -2517,10 +2523,12 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         dict.fromkeys(
             (2024, 2025),
             "Hawaii's disability exemption for a blind filer or spouse ($7,000 "
-            "each in place of the $1,144 personal exemption, Form N-11 line 25, "
-            "with Form N-172 certification; it replaces the dependent and age "
-            "exemptions) is not applied unless dependent_exemptions gives a line "
-            "25 total that includes it, so Hawaii tax can be overstated.",
+            "each in place of that person's $1,144 personal exemption, Form N-11 "
+            "line 25, with Form N-172 certification; with it no dependents' "
+            "exemptions or age exemption for the disabled person are claimed, "
+            "while a non-disabled spouse's amounts still count) is not applied "
+            "unless dependent_exemptions gives the final line 25 total that "
+            "includes it, so Hawaii tax can be overstated.",
         ),
     ),
     BlindnessProvision(
@@ -2611,8 +2619,9 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         {
             2024: "Louisiana's additional exemption for a blind filer or spouse "
             "(IT-540 lines 6A and 6B, which set the tax table column) is not "
-            "applied unless dependent_exemptions gives an exemption total that "
-            "includes it, so Louisiana tax can be overstated.",
+            "applied unless dependent_exemptions gives the full exemption dollar "
+            "total, status base included, that includes it, so Louisiana tax can "
+            "be overstated.",
         },
     ),
     BlindnessProvision(
@@ -2734,6 +2743,7 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
                 2025: "$2,000 single and head of household, $1,600 otherwise",
             },
         ),
+        federal_box=True,
     ),
     BlindnessProvision(
         "ne.form_1040n.line_6.blind_standard_deduction_not_applied",
@@ -2752,6 +2762,18 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
                 "qualifying surviving spouse)",
             },
         ),
+    ),
+    BlindnessProvision(
+        "nh.dp10.line_8.blind_exemption_not_applied",
+        "NH",
+        "not_applied",
+        False,
+        {
+            2024: "New Hampshire's $1,200 exemption for each blind filer or "
+            "spouse, at any age (Form DP-10 line 8), is not applied, and "
+            "dependent_exemptions is refused for New Hampshire, so the interest "
+            "and dividends tax can be overstated.",
+        },
     ),
     BlindnessProvision(
         "nj.nj_1040.line_8.blind_exemption_not_applied",
@@ -2910,6 +2932,27 @@ def _blind_boxes(row: FactRow, inputs: Mapping[str, object], joint_only: bool) -
     )
 
 
+SEPARATE_SPOUSE_CAVEAT = (
+    " Only the spouse's box is set on this separate return: the amount is "
+    "missing only if the state's rules allow it for that spouse on a separate "
+    "return, which the federal box alone does not establish."
+)
+
+
+def _with_separate_spouse_caveat(
+    row: FactRow, inputs: Mapping[str, object], provision: BlindnessProvision
+) -> str:
+    text = provision.text(row.year) or ""
+    spouse_only_separate = (
+        row.status == OTSFilingStatus.MARRIED_SEPARATE.value
+        and not inputs.get("filer_blind")
+        and inputs.get("spouse_blind")
+    )
+    if spouse_only_separate and not provision.federal_box:
+        return text + SEPARATE_SPOUSE_CAVEAT
+    return text
+
+
 def state_blindness_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> list[Assumption]:
@@ -2968,7 +3011,7 @@ def state_blindness_assumptions(
                 state=row.state,
                 input_path=None,
                 value=provision.value,
-                text=provision.text(row.year) or "",
+                text=_with_separate_spouse_caveat(row, inputs, provision),
             )
         )
     return records

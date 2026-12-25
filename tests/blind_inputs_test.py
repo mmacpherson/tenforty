@@ -440,7 +440,7 @@ _GRAPH_RECORDS = {
 _GRAPH_RECORDS_BY_YEAR = {
     ("LA", 2024): ["la.it540.line_6.blind_exemption_not_applied"],
     ("LA", 2025): [],
-    ("NH", 2024): [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+    ("NH", 2024): ["nh.dp10.line_8.blind_exemption_not_applied"],
     ("NH", 2025): [],
 }
 
@@ -517,6 +517,7 @@ _PROVISION_CITES = {
     "la.it540.line_6.blind_exemption_not_applied": ("6A", "6B"),
     "nd.nd_1.line_1b.federal_blind_deduction_not_applied": ("federal", "line 1b"),
     "ne.form_1040n.line_6.blind_standard_deduction_not_applied": ("2a", "line 6"),
+    "nh.dp10.line_8.blind_exemption_not_applied": ("$1,200", "line 8"),
     "nm.pit_adj.line_13.blind_exemption_not_applied": ("$8,000", "line 13"),
     "ok.form_511.line_11.blind_exemption_not_applied": ("$1,000", "line 11"),
     "vt.in111.line_4.blind_standard_deduction_not_applied": ("federal", "line 4"),
@@ -550,7 +551,7 @@ _PER_YEAR_AMOUNTS = {
 def test_researched_record_text_names_the_provision(ident):
     """Structural: each researched record names its form line and amount for its years."""
     (provision,) = [p for p in state_facts.BLINDNESS_PROVISIONS if p.ident == ident]
-    years = [2024] if provision.state == "LA" else [2024, 2025]
+    years = [2024] if provision.state in ("LA", "NH") else [2024, 2025]
     assert sorted(provision.texts) == years
     for year in years:
         text = provision.text(year)
@@ -573,8 +574,8 @@ def _served_state_years() -> set[tuple[str, int]]:
     }
 
 
-def test_only_new_hampshire_2024_is_unresearched():
-    """Structural: the served state-years that still carry the not-researched record."""
+def test_no_served_state_year_is_unresearched():
+    """Structural: no served state-year carries the not-researched record."""
     unresearched = set()
     for state, year in _served_state_years():
         for status in ("Single", "Married/Joint"):
@@ -586,7 +587,7 @@ def test_only_new_hampshire_2024_is_unresearched():
             )
             if any(r.id == state_facts.BLINDNESS_NOT_RESEARCHED_ID for r in records):
                 unresearched.add((state, year))
-    assert unresearched == {("NH", 2024)}
+    assert unresearched == set()
 
 
 def test_no_provision_and_federal_flow_states_record_nothing():
@@ -703,3 +704,38 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
     before = run("Auto", False).federal_total_tax
     after = run("Auto", True).federal_total_tax
     assert after > before
+
+
+@pytest.mark.parametrize(
+    ("state", "ident"),
+    [
+        ("AR", "ar.ar1000f.line_7a.blind_personal_credit_not_applied"),
+        ("HI", "hi.n11.line_25.disability_exemption_not_applied"),
+        ("NM", "nm.pit_adj.line_13.blind_exemption_not_applied"),
+        ("ND", "nd.nd_1.line_1b.federal_blind_deduction_not_applied"),
+    ],
+)
+def test_spouse_only_separate_return_is_a_possible_omission(state, ident):
+    """Structural: a spouse-only box on a separate return is conditional on state rules.
+
+    North Dakota's record concerns the federal deduction itself, so it carries
+    no such caveat.
+    """
+    row = state_facts.FactRow(year=2025, state=state, status="Married/Sep", engine=None)
+    (spouse_only,) = state_facts.state_blindness_assumptions(
+        row, {"spouse_blind": True}
+    )
+    (with_filer,) = state_facts.state_blindness_assumptions(
+        row, {"filer_blind": True, "spouse_blind": True}
+    )
+    joint = state_facts.FactRow(
+        year=2025, state=state, status="Married/Joint", engine=None
+    )
+    (joint_spouse,) = state_facts.state_blindness_assumptions(
+        joint, {"spouse_blind": True}
+    )
+    assert spouse_only.id == with_filer.id == joint_spouse.id == ident
+    caveat = state_facts.SEPARATE_SPOUSE_CAVEAT
+    assert caveat not in with_filer.text
+    assert caveat not in joint_spouse.text
+    assert (caveat in spouse_only.text) == (state != "ND")

@@ -442,9 +442,11 @@ it with that figure and needs no record:
   still records its uncomputed line 4 addback above $300,000 of income).
 - Montana: Form 2 line 2 is the federal standard deduction; tenforty starts
   from federal taxable income, which carries the same amount.
-- Utah: the taxpayer tax credit is 6% of the Utah exemptions plus the federal
-  standard deduction (TC-40 line 12), so a blind box raises the credit by 6%
-  of the federal per-box amount. Utah has no provision of its own, and the
+- Utah: the taxpayer tax credit starts at 6% of the Utah exemptions plus the
+  federal standard or itemized deduction (TC-40 lines 12-16), so when the
+  standard deduction is taken a blind box raises the initial credit by 6% of
+  the federal per-box amount; an itemizing return's base does not change.
+  Utah has no provision of its own, and the
   line 21 qualified-exempt test, which leaves the blind amount out, is not
   computed. tenforty does not phase the credit out (TC-40 lines 17-19) for
   any return, so above the phase-out base the credit, the blind part
@@ -469,16 +471,46 @@ dividends. States without an income tax have nothing to apply. Idaho also
 waives its $10 Permanent Building Fund tax for a blind filer or spouse;
 tenforty computes that tax for no return, so there is nothing to waive.
 
-For Louisiana 2024 the record names the provision without an amount: the 2024
-instructions fold the exemption into the tax table columns, and the $1,000
-per person is stated only in the 2025 instructions' note on its repeal.
+For Louisiana 2024 the record names the provision without an amount. The
+2024 instructions fold the exemption into the tax table columns; the 2024
+tax table (IT-540 (2024) D13 TT, p. 1 for Single and Married/Sep, p. 3 for
+joint) states $4,500 or $9,000 plus $1,000 per exemption beyond the first
+one or two, so a blind filer or spouse adds $1,000. That table reading is the
+PR #651 reviewer's, from the same table the LA 2024 spec cites; the 2025
+instructions' repeal note gives the same $1,000. To apply it, pass
+`dependent_exemptions` as the full exemption dollar total with the status
+base included, never a line 6F count or the $1,000 alone.
 
-A state whose provisions were not researched records
+For Hawaii, pass `dependent_exemptions` as the final Form N-11 line 25 total.
+A blind filer or spouse who claims the $7,000 disability exemption takes it in
+place of that person's personal exemption; dependents' exemptions and the
+disabled person's age exemption are then not added, while a non-disabled
+spouse's personal and age exemptions still count (N-11 instructions p. 20: at
+most $7,000 for one person, $8,144 with a non-disabled spouse under 65, $9,288
+with one 65 or older, $14,000 if both are disabled).
+
+On a married-filing-separately return where only `spouse_blind` is set, a
+state record adds that the amount is missing only if the state's rules allow
+it for that spouse on a separate return. The federal spouse box does not
+establish that: AR, DE, HI, LA 2024, NM and the other states each condition
+it on their own rules, and some (NM) describe the amount only for joint
+returns. Do not add a spouse's amount to `dependent_exemptions` on a
+separate return from the federal box alone. Colorado's addback and North
+Dakota's record concern the federal deduction itself and carry no such
+caveat.
+
+New Hampshire 2024 allows a $1,200 exemption for each blind filer or spouse,
+at any age (Form DP-10 line 8). It is not applied, and New Hampshire refuses
+a nonzero `dependent_exemptions`, so the return records
+`nh.dp10.line_8.blind_exemption_not_applied`. The source is the PR #651
+reviewer's reading of the DRA interest and dividends FAQ and the DP-10 form
+text; the first review could not download it.
+
+A state whose provisions were not researched would record
 `state.blindness.provision_not_researched`: a research gap, not a known
-omission; the state may or may not have a provision. Only New Hampshire 2024
-remains: its Form DP-10 instructions could not be obtained. In HI, IN, MD, NJ
-and, for 2024, LA a `dependent_exemptions` total that includes the blind
-exemption applies it.
+omission. No served state-year carries it now. In HI, IN, MD, NJ and, for
+2024, LA a `dependent_exemptions` total that includes the blind exemption
+applies it.
 
 ## Which defaults are acceptable
 
@@ -526,14 +558,14 @@ does not mean the return makes no assumptions.
 | `co.dr_0104.line_4.deduction_addback_not_computed` | CO, 2024-2025, with a blind flag counted on the return and positive income inputs (the `federal.form_8960` upper bound on AGI) over $300,000: the federal additional standard deduction for blindness reaches Colorado through federal taxable income, but the line 4 addback of a federal deduction over $12,000 ($16,000 joint) above $300,000 of federal AGI is not computed; Colorado tax can be understated | graph (`not_computed`) | not yet an input |
 | `dc.d40.line_18.blind_standard_deduction_not_applied` | DC, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the additional standard deduction for blindness (Schedule S Calculation G-1, D-40 line 18; $1,950 single and head of household or $1,550 otherwise for 2024, $2,000 or $1,600 for 2025) is not applied; DC tax can be overstated | graph (`not_applied`) | not yet an input |
 | `de.pit_res.line_21.blind_standard_deduction_not_applied` | DE, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $2,500 additional standard deduction per blind box (PIT-RES line 21, standard deduction only) is not applied; Delaware tax can be overstated | graph (`not_applied`) | not yet an input |
-| `hi.n11.line_25.disability_exemption_not_applied` | HI, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $7,000 disability exemption for a blind person, in place of the $1,144 personal exemption (N-11 line 25, Form N-172 certification), is not applied unless `dependent_exemptions` gives a line 25 total that includes it; Hawaii tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (line 25 total) |
+| `hi.n11.line_25.disability_exemption_not_applied` | HI, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $7,000 disability exemption for a blind person, in place of that person's $1,144 personal exemption (N-11 line 25, Form N-172 certification), is not applied unless `dependent_exemptions` gives the final line 25 total that includes it (no dependents' or own age exemption beside it; a non-disabled spouse's amounts still count); Hawaii tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (final line 25 total) |
 | `ia.ia_1040.line_8.blind_exemption_credit_not_applied` | IA, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the federal additional standard deduction reaches Iowa through federal taxable income (line 2), but the $20 exemption credit per blind filer or spouse (Step 3 line b, line 8) is not applied; Iowa tax can be overstated | graph (`not_applied`) | not yet an input |
 | `id.form_40.line_16.blind_standard_deduction_not_applied` | ID, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the additional standard deduction for blindness (line 12b, Standard Deduction Worksheet line 5, line 16; $1,950 or $1,550 per box for 2024, $2,000 or $1,600 for 2025) is not applied; Idaho tax can be overstated | graph (`not_applied`) | not yet an input |
 | `il.il_1040.line_10c.blind_exemption_not_applied` | IL, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the $1,000 blind exemption (line 10c) is not applied; Illinois tax can be overstated | graph (`not_applied`) | not yet an input |
 | `in.it40.schedule_3_line_4.blind_exemption_not_applied` | IN, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the $1,000 blind exemption (Schedule 3 line 4) is not applied unless `dependent_exemptions` gives a Schedule 3 total that includes it; Indiana tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (Schedule 3 total) |
 | `ks.k40.line_4.blind_standard_deduction_not_applied` | KS, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the K-40 line 4 standard deduction ($850 per box single and head of household, $700 married) are not applied; Kansas tax can be overstated | graph (`not_applied`) | not yet an input |
 | `ky.form_740.blind_personal_tax_credit_not_applied` | KY, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $40 personal tax credit per legally blind filer or spouse (Schedule ITC Section B, Form 740 line 17) is not applied; Kentucky tax can be overstated | graph (`not_applied`) | not yet an input |
-| `la.it540.line_6.blind_exemption_not_applied` | LA, 2024, with `filer_blind`, or `spouse_blind` on a married return: the additional exemption for a blind filer or spouse (IT-540 lines 6A and 6B, which set the tax table column; $1,000 per person per the 2025 instructions' repeal note, not a 2024 table) is not applied unless `dependent_exemptions` gives an exemption total that includes it; Louisiana tax can be overstated. Repealed for 2025 | graph (`not_applied`) | `dependent_exemptions` (exemption total) |
+| `la.it540.line_6.blind_exemption_not_applied` | LA, 2024, with `filer_blind`, or `spouse_blind` on a married return: the $1,000 additional exemption for a blind filer or spouse (IT-540 lines 6A and 6B, which set the tax table column; 2024 tax table pp. 1 and 3) is not applied unless `dependent_exemptions` gives the full exemption dollar total, the $4,500 or $9,000 base included, that includes it; Louisiana tax can be overstated. Repealed for 2025 | graph (`not_applied`) | `dependent_exemptions` (full exemption total) |
 | `ma.form_1.line_2d.blindness_exemption_not_applied` | MA, 2018-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blindness exemption ($2,200 for 2024-2025, line 2d; amounts for 2018-2023 not checked) is not applied; Massachusetts tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
 | `md.form_502.line_19.blind_exemption_not_applied` | MD, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $1,000 blind exemption (line 19) is not applied unless `dependent_exemptions` gives a line 19 total that includes it; Maryland tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (line 19 total) |
 | `me.form_1040me.line_17.blind_standard_deduction_not_applied` | ME, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the line 17 standard deduction are not applied (2024: Maine's deduction is the federal line 12 amount, but tenforty adds only the age boxes; 2025: $2,000 or $1,600 per box); Maine tax can be overstated | graph (`not_applied`) | not yet an input |
@@ -543,6 +575,7 @@ does not mean the return makes no assumptions.
 | `ms.form_80_105.line_8.blind_exemption_not_applied` | MS, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $1,500 additional exemption per blind box (lines 8-10) is not applied; Mississippi tax can be overstated | graph (`not_applied`) | not yet an input |
 | `nd.nd_1.line_1b.federal_blind_deduction_not_applied` | ND, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: North Dakota starts from federal taxable income (ND-1 line 1b), which carries the federal additional standard deduction for blindness, but tenforty's ND-1 subtracts a standard deduction by filing status from federal AGI, so the federal blind amount is not applied; North Dakota tax can be overstated | graph (`not_applied`) | ND-1 from federal taxable income (not yet computed) |
 | `ne.form_1040n.line_6.blind_standard_deduction_not_applied` | NE, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the Nebraska standard deduction chart (line 2a, line 6; $1,950 or $1,600 per box for 2024, $2,000 or $1,650 for 2025) are not applied; Nebraska tax can be overstated | graph (`not_applied`) | not yet an input |
+| `nh.dp10.line_8.blind_exemption_not_applied` | NH, 2024, with `filer_blind`, or `spouse_blind` on a married return: the $1,200 exemption for each blind filer or spouse, at any age (DP-10 line 8), is not applied, and `dependent_exemptions` is refused for NH; the interest and dividends tax can be overstated. No tax from 2025 | graph (`not_applied`) | not yet an input |
 | `nj.nj_1040.line_8.blind_exemption_not_applied` | NJ, 2023-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the $1,000 blind or disabled exemption (line 8; 2023 amount not checked) is not applied unless `dependent_exemptions` gives a line 13 total that includes it; New Jersey tax can be overstated | OTS and graph (`not_applied`) | `dependent_exemptions` (line 13 total) |
 | `nm.pit_adj.line_13.blind_exemption_not_applied` | NM, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the federal standard deduction, blind amount included, reaches PIT-1 line 12, but the PIT-ADJ line 13 exemption for a person 65 or older or blind (up to $8,000 per person, phased out by federal AGI) is not applied; New Mexico tax can be overstated | graph (`not_applied`) | not yet an input |
 | `ok.form_511.line_11.blind_exemption_not_applied` | OK, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $1,000 additional exemption per legally blind filer or spouse (Form 511 line 11) is not applied; Oklahoma tax can be overstated | graph (`not_applied`) | not yet an input |
@@ -551,7 +584,7 @@ does not mean the return makes no assumptions.
 | `va.form_760.line_12.blind_exemption_not_applied` | VA, 2023-2025, with `filer_blind`, or `spouse_blind` on a married return: the $800 blind exemption (Section B, line 12; 2023 amount not checked) is not applied; Virginia tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
 | `vt.in111.line_4.blind_standard_deduction_not_applied` | VT, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the Vermont standard deduction ($1,200 per federal box for 2024, $1,250 for 2025, IN-111 line 4) are not applied; Vermont tax can be overstated | graph (`not_applied`) | not yet an input |
 | `wi.form_1.line_15.blind_worker_transportation_credit_not_computed` | WI, 2024-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blind worker transportation services credit (line 15) depends on transportation expenses tenforty has no input for, so it is not computed | graph (`not_computed`) | not yet an input |
-| `state.blindness.provision_not_researched` | A state return with a blind flag set where the state's blindness provisions were not researched: NH 2024 only (the Form DP-10 instructions could not be obtained). tenforty applies none of the state's own; the federal additional standard deduction reaches the state only through federal figures the state return reads | graph (`not_researched`) | not yet an input |
+| `state.blindness.provision_not_researched` | A state return with a blind flag set where the state's blindness provisions were not researched. No served state-year carries it now; it remains for a state-year added without research. tenforty applies none of the state's own; the federal additional standard deduction reaches the state only through federal figures the state return reads | graph (`not_researched`) | not yet an input |
 | `pa.pa_40.joint_class_household_totals` | PA Married/Joint, 2023-2025, with a nonzero `self_employment_income`, `short_term_capital_gains`, `long_term_capital_gains` or `rental_income`: PA-40 lines 4, 5 and 6 take household totals, so one spouse's class loss is netted against the other's income, which PA does not allow | OTS and graph (`household_totals`) | per-spouse PA class inputs, tenforty-s48h.75 (not yet an input) |
 | `pa.pa_40.line_1a.federal_wages` | PA, 2023-2025, with nonzero `w2_income` (on graph, while `state_facts.PA.state_wages` is absent): line 1a is federal W-2 box 1, so elective deferrals PA taxes are missing | OTS and graph (`w2_box_1`) | `state_facts.PA.state_wages` (graph) |
 | `pa.pa_40.line_5.federal_gains` | PA, 2023-2025, with a nonzero `short_term_capital_gains` or `long_term_capital_gains`: line 5 is the federal figure as given; a federal loss carryover, capital gain distributions (PA dividends) and PA basis differences are not adjusted | OTS and graph (`federal_figures`) | PA Schedule D inputs (not yet an input) |

@@ -164,9 +164,9 @@ taxes on Schedule 2.
   `result.assumptions` as not applied. Montana and Utah, and Iowa and New
   Mexico for the federal part, take the federal amount through a federal
   figure their return reads. Where the state's provisions for that year were
-  not researched (only New Hampshire 2024), it records
+  not researched, it would record
   `state.blindness.provision_not_researched` instead, which says only that
-  nothing was checked. In HI, IN, MD, NJ and, for 2024, LA a
+  nothing was checked; no served state-year does now. In HI, IN, MD, NJ and, for 2024, LA a
   `dependent_exemptions` total that includes the blind exemption applies it.
   See [State facts](state-facts.md#blindness).
 - **Someone can claim you as a dependent.** There is no input for it. The
