@@ -1245,11 +1245,17 @@ class TaxReturnInput(BaseModel):
 
     @model_validator(mode="after")
     def refuse_special_rate_gains_beyond_long_term_gain(self) -> "TaxReturnInput":
-        """collectibles_gain and unrecaptured_section_1250_gain are parts of long_term_capital_gains."""
-        special = self.collectibles_gain + self.unrecaptured_section_1250_gain
-        if special > 0 and special > self.long_term_capital_gains:
+        """collectibles_gain and unrecaptured_section_1250_gain are parts of long_term_capital_gains.
+
+        The amounts are compared as the decimals written, so 0.16 + 1.48 fits
+        in 1.64 although the binary float sum is 1.6400000000000001.
+        """
+        special = Decimal(str(self.collectibles_gain)) + Decimal(
+            str(self.unrecaptured_section_1250_gain)
+        )
+        if special > 0 and special > Decimal(str(self.long_term_capital_gains)):
             raise ValueError(
-                f"collectibles_gain + unrecaptured_section_1250_gain = {special!r} "
+                f"collectibles_gain + unrecaptured_section_1250_gain = {float(special)!r} "
                 f"exceeds long_term_capital_gains={self.long_term_capital_gains!r}: "
                 "both are parts of the long-term gain, which must include them."
             )

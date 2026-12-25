@@ -260,6 +260,15 @@ def _federal(year: int) -> TaxGuide:
             "Was the sale in a taxable account or a retirement account? For taxable sales, ask for net proceeds after fees, adjusted basis, holding period and other gains or losses. Enter net gains or losses by holding period. Never enter the sale price as the gain.",
         ),
         Question(
+            ("collectibles_gain", "unrecaptured_section_1250_gain"),
+            (
+                "Does the long-term gain include 28% rate gain (Schedule D line 18: collectibles such as art, coins, "
+                "precious metals, or a collectibles fund) or unrecaptured section 1250 gain (line 19: depreciation "
+                "taken on real property sold at a gain)? Enter each as the part of the long-term gain it is; "
+                "it is not added again. Zero if none."
+            ),
+        ),
+        Question(
             ("self_employment_income", "rental_income", "schedule_1_income"),
             "Any net business, rental or other Schedule 1 income? Count each amount once.",
         ),
@@ -315,8 +324,9 @@ def _federal(year: int) -> TaxGuide:
                 "Below that, including a zero or negative total, no record appears, "
                 "yet if one spouse's business loss offsets the other spouse's profit, "
                 "self-employment tax on that profit is left out and tax can be understated. "
-                "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
-                "are taxed at the 0%, 15% and 20% rates."
+                "28% rate gain and unrecaptured section 1250 gain are taken as the Schedule D line 18 and 19 amounts: "
+                "losses netted against them, the section 1202 exclusion and Form 4952 line 4g are not modeled, "
+                "and either amount with a short-term loss is refused."
             ),
             (
                 "A blind filer or spouse gets the federal additional standard deduction when the standard deduction is taken. "

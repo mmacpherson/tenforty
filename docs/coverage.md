@@ -33,8 +33,11 @@ the [inputs](api-reference.md#arguments):
 - **Schedule A**: the state and local tax cap. Your other itemized deductions
   are a total you supply.
 - **Schedule D**: netting of your short- and long-term totals, the $3,000
-  ($1,500 married filing separately) loss limit, and the qualified dividends
-  and capital gain tax worksheet.
+  ($1,500 married filing separately) loss limit, the qualified dividends
+  and capital gain tax worksheet, and the Schedule D Tax Worksheet for
+  28% rate gain (`collectibles_gain`) and unrecaptured section 1250 gain
+  (`unrecaptured_section_1250_gain`), with Form 6251 Part III taxing them
+  the same way.
 - **Schedule SE**: self-employment tax for one person.
 - **Form 8995 or 8995-A**: the qualified business income deduction for one
   business, or one aggregation of businesses.
@@ -66,7 +69,10 @@ you arrived at it.
   income. It is never treated as qualified business income, so a rental that
   qualifies under section 199A gets no deduction for it.
 - **Capital gains** (`short_term_capital_gains`, `long_term_capital_gains`):
-  net totals by holding period. There is no separate input for a capital
+  net totals by holding period. `collectibles_gain` (28% rate gain,
+  Schedule D line 18) and `unrecaptured_section_1250_gain` (Schedule D line
+  19) are the parts of `long_term_capital_gains` taxed at those rates; they
+  never add to it, and together they may not exceed it. There is no separate input for a capital
   loss carryover; net it into the matching total. Federally that gives the
   same Schedule D result for the gain categories tenforty has. New Jersey
   and Pennsylvania allow no carryover and take the federal totals as given,
@@ -197,9 +203,19 @@ taxes on Schedule 2.
   count toward the wage base. Form 8959 takes it as Medicare wages (box 5)
   and reports that in `result.assumptions`. Either can be off when
   retirement deferrals or other pre-tax amounts make the boxes differ.
-- **28%-rate gain and unrecaptured section 1250 gain.** There is no input for
-  either. All net long-term gain is taxed at the 0%, 15% and 20% rates, so
-  tax can be understated.
+- **28% rate gain and unrecaptured section 1250 gain: what is not
+  modeled.** The two inputs are the amounts on Schedule D lines 18 and 19,
+  taken as given. tenforty does not work the 28% Rate Gain Worksheet or the
+  Unrecaptured Section 1250 Gain Worksheet, so it refuses either input
+  (`UnsupportedInputError`, code `special_rate_gain_with_loss`) when
+  `short_term_capital_gains` is negative, because those worksheets would
+  reduce the gain by the loss. Not modeled, with no input, so the tax can be
+  understated or overstated with no record: the section 1202 exclusion
+  (which adds to line 18 and is an AMT item); capital gain distributions in
+  1099-DIV boxes 2b and 2d, Schedule K-1 and Form 2439 amounts, installment
+  sales and Form 4797 property, except as part of the totals you supply;
+  losses and carryovers netted against the 28% and section 1250 groups;
+  Form 4952 investment interest elected on line 4g; and Form 2555.
 - **Other qualified business income.** Section 199A REIT dividends,
   publicly traded partnership income, a second unaggregated business and a
   prior-year qualified business loss carryforward have no input.
@@ -240,6 +256,12 @@ and in addition:
 - **2018–2019: incentive stock option gains are refused.** A nonzero
   `incentive_stock_option_gains` raises `UnsupportedInputError`; it is
   accepted from 2020.
+- **28% rate gain and unrecaptured section 1250 gain are refused.** A
+  positive `collectibles_gain` or `unrecaptured_section_1250_gain` raises
+  `UnsupportedInputError` (code `ots_special_rate_gain`) in every OTS year:
+  each year's Schedule D Tax Worksheet or Form 6251 Part III miscomputes
+  them ([upstream report 30](upstream-ots-reports.md)). No backend computes
+  them for 2018–2023.
 - **No net investment income tax or Additional Medicare Tax.** Both are
   reported as zero. A return where either can apply records
   `federal.form_8960.niit_not_computed_ots_pre_2024` or

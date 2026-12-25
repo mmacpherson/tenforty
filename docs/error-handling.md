@@ -146,6 +146,11 @@ maps to lines those years' OTS templates do not have. Since 2025.14 OTS also ref
 the state program (for example capital gains on MA_1, NJ_1040 and PA_40); the
 list is in
 [Migrating between backends](./migrating-to-graph-default.md#ots-refuses-state-inputs-its-maps-do-not-deliver).
+A positive `collectibles_gain` or `unrecaptured_section_1250_gain` raises it
+with code `ots_special_rate_gain` on every OTS return (the message names the
+year and the OTS defect), and with code `special_rate_gain_with_loss` on any
+backend when `short_term_capital_gains` is negative, since the worksheets that
+net a short-term loss against those gains are not modeled.
 It is raised under every `on_error` policy, before any return in
 a batch is computed. It is also a `NotImplementedError`, which is what that
 refusal raised before.

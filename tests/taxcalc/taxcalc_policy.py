@@ -1159,6 +1159,8 @@ def tenforty_inputs(case: dict) -> dict:
         "qbi_is_sstb": case.get("qbi_is_sstb", False),
         "short_term_capital_gains": case["stcg"],
         "long_term_capital_gains": case["ltcg"],
+        "collectibles_gain": case.get("collectibles", 0.0),
+        "unrecaptured_section_1250_gain": case.get("unrec1250", 0.0),
         "taxable_interest": case["interest"],
         "ordinary_dividends": case["ord_div"],
         "qualified_dividends": case["qual_div"],

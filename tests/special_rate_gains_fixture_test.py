@@ -13,9 +13,10 @@ positive-AMT rows take their Form 6251 line 2i incentive stock option spread
 through the public ``incentive_stock_option_gains`` input.
 
 OTS: 2018-2023 on the public route and 2024-2025 through the tests' reference
-entry. A row with a special-rate amount OTS computes wrongly is refused; the
-refusal is checked, and the defect itself is witnessed by strict expected
-failures that bypass the refusal (docs/upstream-ots-reports.md).
+entry. OTS refuses every row with a special-rate amount; the refusal is
+checked, the control rows are compared, and each OTS defect is witnessed by a
+strict expected failure that bypasses the refusal (docs/upstream-ots-reports.md
+report 30).
 
 Tolerance: the derivation keeps cents. Tax Table rows and the thresholds are
 whole dollars and every other step is an exact product of cents and a

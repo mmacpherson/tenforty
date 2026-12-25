@@ -87,6 +87,10 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
   U.S. obligations; tax is overstated by 5% of any such interest, which also
   counts toward No Tax Status and the credit limit (tenforty-s48h.91). There is
   no input yet. Both backends report it on 2024-2025 returns with interest.
+- `ma.form_1.line_23b.collectibles_taxed_at_5_percent` (graph): a positive
+  `collectibles_gain` is taxed with the other long-term gain at 5%, though
+  Massachusetts taxes long-term gain on collectibles at 12% (line 23b); tax
+  can be understated by up to 7% of it. There is no Massachusetts input yet.
 
 ## Inputs refused or not read
 
