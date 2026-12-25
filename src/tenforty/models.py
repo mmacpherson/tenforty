@@ -899,7 +899,9 @@ class TaxReturnInput(BaseModel):
             "so True raises ValueError. The IL graph adds the spouse's $1,000 "
             "age allowance only for MFJ, subject to its federal-AGI limit. "
             "The MS graph counts the spouse's $1,500 age exemption for MFJ "
-            "and MFS, applying the form's half-share rule for MFS."
+            "and MFS, applying the form's half-share rule for MFS. On a Maine "
+            "MFS return the spouse's box also needs dependent_exemptions for the "
+            "spouse's exemption (see spouse_blind)."
         ),
     )
     filer_blind: bool = Field(
@@ -932,7 +934,13 @@ class TaxReturnInput(BaseModel):
             "deduction for blindness. Married filing separately: adds it too, which "
             "the IRS allows when the spouse had no income, is not filing and cannot "
             "be claimed as a dependent. Any other filing status has no spouse box, "
-            "so True raises ValueError, as for spouse_65_or_older."
+            "so True raises ValueError, as for spouse_65_or_older. Maine counts "
+            "the spouse's box on Form 1040ME line 17 too; on a Maine "
+            "married-filing-separately return that requires the spouse's "
+            "exemption, which line 13 counts only when dependent_exemptions gives "
+            "the two-exemption total (10000 for 2024, 10300 for 2025); until then "
+            "result.assumptions reports "
+            "me.form_1040me.line_13.spouse_exemption_not_included."
         ),
     )
     state_adjustment: float = Field(

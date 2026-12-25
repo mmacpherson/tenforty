@@ -89,8 +89,13 @@ for each year, for corroboration only.
 
 - A 2025 filer who can be claimed as a dependent: the chart has no limited
   amount (no such rows here).
-- The 2025 booklet is contingent on Maine conformity legislation; a later
-  enactment could change the 2025 amounts.
+- The 2025 booklet is contingent on Maine conformity legislation. The
+  derivation left that open. The reviewer of the change (2026-12-25) reads
+  it as settled: [36 M.R.S. §5124-C(1-B)](https://web.legislature.maine.gov/statutes/36/title36sec5124-C.html),
+  as amended by P.L. 2025 c.650 Part K and c.752 §1, specifies the $15,000
+  base, its multipliers and the federal additional deduction amounts, which
+  is what the chart prints. tenforty did not download the statute; this is
+  the reviewer's reading. Claimable (dependent) filers stay outside scope.
 - Line 19 has no printed floor: the derivation reports it negative for the
   group e rows and the tax as 0.
 - The 2025 standalone table prints one "0-100 -> 3" row where the booklet

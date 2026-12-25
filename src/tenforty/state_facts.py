@@ -1924,6 +1924,64 @@ _ME_EARNED_INCOME_CREDIT_TEXT = (
 )
 
 
+ME_SEPARATE_SPOUSE_EXEMPTION_ID = "me.form_1040me.line_13.spouse_exemption_not_included"
+ME_TWO_EXEMPTIONS: dict[int, int] = {2024: 10_000, 2025: 10_300}
+"""Form 1040ME line 18 for two line 13 exemptions ($5,000 or $5,150 each)."""
+
+
+_ME_SPOUSE_BOX_SOURCE = {
+    2024: "line 17 is federal Form 1040 line 12, whose chart counts the box "
+    "only if the spouse had no income, is not filing and cannot be claimed as "
+    "a dependent",
+    2025: "the Maine Standard Deduction Chart note",
+}
+
+
+def _me_separate_spouse_exemption_text(year: int) -> str:
+    total = ME_TWO_EXEMPTIONS[year]
+    return (
+        "On a married-filing-separately return, a spouse box (spouse_65_or_older "
+        "or spouse_blind) counts on Form 1040ME line 17 only if you can claim an "
+        f"exemption for your spouse ({_ME_SPOUSE_BOX_SOURCE[year]}), and that "
+        "same exemption makes line 13 two exemptions. The spouse's box is "
+        "applied to line 17, but line 13 still counts one exemption, so Maine "
+        f"taxable income can be too high by up to ${total // 2:,}. Pass "
+        "dependent_exemptions="
+        f"{total} (the line 18 total for two exemptions) to include the "
+        "spouse's exemption."
+    )
+
+
+def me_separate_spouse_exemption_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Record a Maine separate return that takes a spouse box without the spouse's exemption.
+
+    Graph only (OTS has no Maine program). The chart counts boxes 12c and 12d
+    on a separate return only when the spouse's exemption can be claimed,
+    which also gives line 13 two exemptions; tenforty counts one unless
+    dependent_exemptions reaches the two-exemption total.
+    """
+    if not (
+        row.state == "ME"
+        and row.engine == "graph"
+        and row.year in ME_TWO_EXEMPTIONS
+        and row.status == OTSFilingStatus.MARRIED_SEPARATE.value
+        and (inputs.get("spouse_65_or_older") or inputs.get("spouse_blind"))
+    ):
+        return None
+    supplied = inputs.get("dependent_exemptions") or 0
+    if isinstance(supplied, (int, float)) and supplied >= ME_TWO_EXEMPTIONS[row.year]:
+        return None
+    return Assumption(
+        id=ME_SEPARATE_SPOUSE_EXEMPTION_ID,
+        state="ME",
+        input_path="dependent_exemptions",
+        value="one_exemption",
+        text=_me_separate_spouse_exemption_text(row.year),
+    )
+
+
 def me_line_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
@@ -1943,6 +2001,9 @@ def me_line_assumptions(
     ):
         return ()
     records = []
+    separate_spouse = me_separate_spouse_exemption_assumption(row, inputs)
+    if separate_spouse is not None:
+        records.append(separate_spouse)
     if inputs.get("num_dependents"):
         records.append(
             Assumption(
@@ -3292,6 +3353,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "exemption tax credit, which is refundable for residents and so not in "
         "state_total_tax (net tax); reported on graph ME returns with "
         "dependents, not computed (2025 needs each dependent's age).",
+    ),
+    DefaultDecision(
+        ME_SEPARATE_SPOUSE_EXEMPTION_ID,
+        "transition",
+        "dependent_exemptions",
+        "Review decision, 2026-12-25: a Maine married-filing-separately return "
+        "with a spouse box takes it on line 17 while line 13 keeps one exemption; "
+        "the default count is the owner's decision, so the omitted spouse "
+        "exemption is reported until dependent_exemptions supplies it.",
     ),
     DefaultDecision(
         ME_EARNED_INCOME_CREDIT_ID,

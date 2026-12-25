@@ -657,3 +657,54 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
     before = run("Auto", False).federal_total_tax
     after = run("Auto", True).federal_total_tax
     assert after > before
+
+
+_ME_SPOUSE_EXEMPTION_ID = "me.form_1040me.line_13.spouse_exemption_not_included"
+_ME_TWO_EXEMPTIONS = {2024: 10_000.0, 2025: 10_300.0}
+"""Form 1040ME line 18 for two line 13 exemptions, $5,000 or $5,150 each
+(2024 instructions p.4, 2025 p.4); docs/states/ME.md gives the same totals."""
+
+
+def _me_records(**kwargs) -> list[str]:
+    result = _graph(year=kwargs.pop("year"), state="ME", w2_income=70_000, **kwargs)
+    return [a.id for a in result.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("flag", ["spouse_blind", "spouse_65_or_older"])
+def test_maine_separate_spouse_box_reports_the_missing_exemption(year, flag):
+    """Structural: a Maine MFS spouse box without the two-exemption total is reported."""
+    common = dict(year=year, filing_status="Married/Sep", **{flag: True})
+    assert _me_records(**common) == [_ME_SPOUSE_EXEMPTION_ID]
+    supplied = dict(common, dependent_exemptions=_ME_TWO_EXEMPTIONS[year])
+    assert _me_records(**supplied) == []
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_spouse_exemption_record_only_on_a_separate_spouse_box(year):
+    """Structural: no record on a joint return or a separate return with no spouse box."""
+    joint = dict(year=year, filing_status="Married/Joint")
+    assert _me_records(**joint, spouse_blind=True, spouse_65_or_older=True) == []
+    assert _me_records(year=year, filing_status="Married/Sep", filer_blind=True) == []
+    for status in NOT_MARRIED:
+        assert _me_records(year=year, filing_status=status, filer_blind=True) == []
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_separate_spouse_exemption_total_lowers_taxable_income(year):
+    """Structural: the documented total adds exactly the spouse's exemption."""
+    common = dict(
+        year=year,
+        state="ME",
+        filing_status="Married/Sep",
+        w2_income=70_000,
+        spouse_blind=True,
+    )
+    one = _graph(**common)
+    two = _graph(**common, dependent_exemptions=_ME_TWO_EXEMPTIONS[year])
+    assert one.state_taxable_income - two.state_taxable_income == pytest.approx(
+        _ME_TWO_EXEMPTIONS[year] / 2, abs=1e-6
+    )
