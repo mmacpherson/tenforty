@@ -31,7 +31,9 @@ the [federal guide](api-reference.md#preparation-guides) asks it first.
 - **Federal.** Every return is a Form 1040 for a filer who was a US citizen
   or resident alien for the whole year and, on a joint return, a spouse who
   was too. A resident alien meets the green card test or the substantial
-  presence test (Publication 519, p. 4). A couple who chose to be treated
+  presence test (Publication 519, p. 4). A green card holder who claims
+  foreign residency under a tax treaty's tie-breaker rule is treated as a
+  nonresident for figuring tax (same page). A couple who chose to be treated
   as US residents for the entire year counts as residents (Publication 519,
   "Choosing Resident Alien Status", p. 11, and "Nonresident Spouse Treated
   as a Resident", p. 13).
