@@ -140,13 +140,14 @@ def test_interview_asks_about_residency_first(year):
         f"US citizen or resident alien (green card test or substantial presence test) for all of {year}?",
         "On a joint return, was the spouse too?",
         "chose to be treated as US residents for the entire year",
-        "nonresident alien or a dual-status alien, stop",
+        "If the filer, or on a joint return either spouse, was otherwise a nonresident alien or a dual-status alien, stop",
+        "A nonresident spouse on a separate return, or a nonresident dependent, does not by itself put the return out of scope.",
         "not Form 1040-NR or a dual-status return",
         "no standard deduction",
         "joint or head of household status",
         "flat 30% or a lower treaty rate",
         "too high or too low",
-        "live in that state all year?",
+        "was each person filing the state return a full-year resident of that state for its income tax?",
         "Part-year resident and nonresident state returns are not computed.",
     ):
         assert phrase in first.prompt
@@ -161,6 +162,8 @@ def test_interview_asks_about_residency_first(year):
         "Part-year resident and nonresident state returns are not computed.",
         "https://www.irs.gov/pub/irs-prior/p519--2025.pdf",
         "https://www.irs.gov/pub/irs-prior/i1040nr--2025.pdf",
+        "Certain US-source income that is not effectively connected with a US trade or business is taxed at a flat 30% or a lower treaty rate (Publication 519, p. 30)",
+        "deliberately does not yet admit a couple relying on a section 6013(g) or (h) election",
     ):
         assert phrase in coverage
     reference = (PAGES.parent / "api-reference.md").read_text("utf-8")

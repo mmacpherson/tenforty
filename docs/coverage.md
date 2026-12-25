@@ -36,18 +36,25 @@ the [federal guide](api-reference.md#preparation-guides) asks it first.
   nonresident for figuring tax (same page). A couple who chose to be treated
   as US residents for the entire year counts as residents (Publication 519,
   "Choosing Resident Alien Status", p. 11, and "Nonresident Spouse Treated
-  as a Resident", p. 13).
+  as a Resident", p. 13). The 2026 development path's `ResidentAllYear`
+  confirmation deliberately does not yet admit a couple relying on a
+  section 6013(g) or (h) election: that is a conservative admission rule
+  until the election, its effective year and worldwide-income coverage are
+  separately confirmed, not a statement that electing couples are
+  ineligible.
   - A **nonresident alien** files Form 1040-NR, which cannot use married
     filing jointly or head of household (Form 1040-NR instructions, p. 2).
     Nonresident aliens cannot claim the standard deduction, except students
     and business apprentices eligible for Article 21(2) of the US–India tax
     treaty (Publication 519, p. 39; Form 1040-NR instructions, line 12,
-    p. 20). They are taxed only on US-source income and certain income
-    connected with a US trade or business (Publication 519, p. 15). Income
-    effectively connected with a US trade or business is taxed at the
-    graduated rates; income that is not is taxed at a flat 30% or a lower
-    treaty rate (Publication 519, p. 26). A treaty can also exempt income
-    (Publication 519, p. 65).
+    pp. 20–21). They are taxed only on US-source income and certain income
+    connected with a US trade or business, and not every item of US-source
+    income is taxable (Publication 519, p. 15). Income effectively
+    connected with a US trade or business is taxed at the graduated rates
+    (Publication 519, p. 26). Certain US-source income that is not
+    effectively connected with a US trade or business is taxed at a flat
+    30% or a lower treaty rate (Publication 519, p. 30). A treaty can also
+    exempt income (Publication 519, p. 65).
   - A **dual-status alien**, resident for only part of the year, cannot take
     the standard deduction, even for the resident part, cannot use head of
     household, and cannot file jointly without choosing resident status for
@@ -60,8 +67,8 @@ the [federal guide](api-reference.md#preparation-guides) asks it first.
     that a nonresident return taxes at a flat 30%, at a lower treaty rate or
     not at all.
 - **States.** Every state return is the state's resident return for a
-  full-year resident, as each [state page](../README.md#what-is-covered)
-  says. Part-year resident and nonresident state returns are not computed.
+  person who was a full-year resident of that state for its income tax, as
+  each [state page](../README.md#what-is-covered) says. Part-year resident and nonresident state returns are not computed.
   `tenforty.state_facts.DEFAULT_INVENTORY` records this as the
   `full_year_resident` baseline.
 
@@ -69,11 +76,11 @@ Sources, retrieved 2026-12-24 (PDF page numbers; the 2024 editions carry
 the same rules):
 
 - [Publication 519 (2025)](https://www.irs.gov/pub/irs-prior/p519--2025.pdf),
-  US Tax Guide for Aliens: pp. 4, 11, 13, 15, 26, 39, 46, 65. In the
+  US Tax Guide for Aliens: pp. 4, 11, 13, 15, 26, 30, 39, 46, 65. In the
   [2024 edition](https://www.irs.gov/pub/irs-prior/p519--2024.pdf): pp. 4,
-  12, 13, 15, 27, 41, 47, 68.
+  12, 13, 15, 27, 31, 41, 47, 68.
 - [Form 1040-NR instructions (2025)](https://www.irs.gov/pub/irs-prior/i1040nr--2025.pdf):
-  pp. 2, 14, 20. [2024](https://www.irs.gov/pub/irs-prior/i1040nr--2024.pdf):
+  pp. 2, 14, 20–21. [2024](https://www.irs.gov/pub/irs-prior/i1040nr--2024.pdf):
   pp. 2, 13, 19.
 - [Form 1040 instructions (2025)](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf):
   line 12c, p. 34. [2024](https://www.irs.gov/pub/irs-prior/i1040gi--2024.pdf):
