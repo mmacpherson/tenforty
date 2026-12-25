@@ -39,7 +39,7 @@ from pydantic import (
 )
 
 from .form_declarations_generated import DECLARATIONS_BY_YEAR
-from .form_manifest import FORMS_DIR, concept_fields, jurisdiction_form
+from .form_manifest import FORMS_DIR, concept_fields, jurisdiction_form, manifest_for
 from .graph_scope import NO_INCOME_TAX_STATES, graph_state_in_scope
 from .models import (
     Assumption,
@@ -469,8 +469,11 @@ def federal_medicare_wages_assumption(
     row: FactRow,
     inputs: Mapping[str, object],
 ) -> Assumption | None:
-    """Report when W-2 box 1 wages are taken as box 5 Medicare wages for Form 8959."""
-    if row.year not in FEDERAL_MEDICARE_WAGES_YEARS:
+    """Report when W-2 box 1 wages are taken as box 5 Medicare wages for Form 8959.
+
+    The graph declares this record in its manifest's federal.reported_when.
+    """
+    if row.engine == "graph" or row.year not in FEDERAL_MEDICARE_WAGES_YEARS:
         return None
     w2_income = inputs.get("w2_income")
     if (
@@ -586,8 +589,11 @@ def ctc_qualifying_children_assumption(
     row: FactRow,
     inputs: Mapping[str, object],
 ) -> Assumption | None:
-    """Report when omitted num_ctc_dependents defaults to all dependents."""
-    if row.year not in _CTC_QUALIFYING_CHILDREN_YEARS:
+    """Report when omitted num_ctc_dependents defaults to all dependents.
+
+    The graph declares this record in its manifest's federal.reported_when.
+    """
+    if row.engine == "graph" or row.year not in _CTC_QUALIFYING_CHILDREN_YEARS:
         return None
     num_dependents = inputs.get("num_dependents")
     if (
@@ -3903,6 +3909,13 @@ def _report_condition_holds(
         return not holds(operand)
     if kind == "nonzero":
         return bool(inputs.get(fields[operand["concept"]][0]))
+    if kind == "positive":
+        value = inputs.get(fields[operand["concept"]][0])
+        return (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and value > 0
+        )
     if kind == "present":
         field = fields[operand][0]
         return field in present and inputs.get(field) is not None
@@ -3928,7 +3941,22 @@ def recorded_assumptions(
     (normalized) inputs, ``present`` the input fields the caller supplied
     non-null and ``supplied`` the active state facts.
     """
-    records = [
+    if row.engine == "graph" and (manifest := manifest_for(row.year)):
+        fields = concept_fields(row.year)
+        records = [
+            Assumption(
+                id=entry["id"],
+                state=None,
+                input_path=entry["input"] or None,
+                value=entry["value"],
+                text=entry["message"],
+            )
+            for entry in manifest["federal"]["reported_when"]
+            if _report_condition_holds(entry["when"], fields, inputs or {}, present, {})
+        ]
+    else:
+        records = []
+    records += [
         convention.record()
         for convention in _CONVENTIONS
         if convention.state == row.state

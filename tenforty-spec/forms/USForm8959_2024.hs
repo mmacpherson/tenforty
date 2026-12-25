@@ -5,12 +5,14 @@ module USForm8959_2024
   )
 where
 
+import FederalReportedAssumptions
 import FormRefs
 import Tables2024
 import TenForty
 
 usForm8959_2024 :: Either FormError Form
 usForm8959_2024 = form "us_form_8959" 2024 $ do
+  medicareWagesAssumption
   -- Part I: Additional Medicare Tax on Medicare Wages
   l1 <- keyInput "L1" "medicare_wages" "Medicare wages and tips from Form W-2, box 5"
   bindsConcept browserInput "L1" "wages"

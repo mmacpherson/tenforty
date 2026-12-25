@@ -14,6 +14,8 @@ module TenForty.Obligation
     Ignored (..),
     ReportValue (..),
     ReportCondition (..),
+    InputInvariant (..),
+    InputComparison (..),
     Obligation (..),
   )
 where
@@ -93,7 +95,8 @@ data ReportValue = ReportText Text | ReportInteger Integer
   deriving stock (Eq, Show)
 
 -- | When a reported assumption applies, read from the request alone.
--- 'ReportNonzero' reads a concept's normalized value, 'ReportPresent' whether
+-- 'ReportNonzero' and 'ReportPositive' read a concept's normalized value,
+-- 'ReportPresent' whether
 -- the caller supplied a concept (non-null) and 'ReportStatePresent' whether
 -- the caller supplied one of this form's state facts, 0 or false included.
 data ReportCondition
@@ -102,8 +105,25 @@ data ReportCondition
   | ReportAny [ReportCondition]
   | ReportNot ReportCondition
   | ReportNonzero Text
+  | ReportPositive Text
   | ReportPresent Text
   | ReportStatePresent Text
+  deriving stock (Eq, Show)
+
+-- | A comparison of two count concepts' raw supplied values.
+data InputComparison = InputLessEqual Text Text
+  deriving stock (Eq, Show)
+
+-- | A bound on the request's own counts, checked before any derivation. A
+-- concept in 'inputRequirePresent' must be supplied for the bound to apply;
+-- an omitted operand reads its default, 0.
+data InputInvariant = InputRequire
+  { inputRequireId :: Text,
+    inputRequireStatuses :: [FilingStatus],
+    inputRequirePresent :: [Text],
+    inputRequirePredicates :: [InputComparison],
+    inputRequireMessage :: Text
+  }
   deriving stock (Eq, Show)
 
 data Obligation
@@ -115,6 +135,8 @@ data Obligation
   | DeclaredRejection Rejection
   | DeclaredPlanning Planning
   | DeclaredInvariant Invariant
+  | -- | A federal bound on the request's counts, refused as invalid input.
+    DeclaredInputInvariant InputInvariant
   | DeclaredIgnored Ignored
   | ReportedConvention Text Text Text [Text] Text
   | UnavailableStatus FilingStatus Text Text
