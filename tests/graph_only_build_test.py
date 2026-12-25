@@ -1,8 +1,11 @@
-"""A graph-only build ships no OTS file, whatever an earlier build left behind.
+"""A wheel ships only the OTS its build mode carries, whatever a build left behind.
 
-The packaging commands run in-process against a ``build_lib`` seeded with what
-a full build leaves: every OTS package's sources and compiled extensions. CI's
-graph-only sdist job repeats the check end to end, through a real wheel.
+A graph-only wheel ships no OTS file; a full wheel ships the shipped OTS
+package and never the test-only one (``tenforty.otslib_from2024``), which an
+in-place development build compiles. The packaging commands run in-process
+against a ``build_lib`` seeded with what an in-place build leaves: every OTS
+package's sources and compiled extensions. CI's graph-only sdist job repeats
+the check end to end, through a real wheel.
 """
 
 from pathlib import Path
@@ -16,16 +19,19 @@ import build_commands
 # "setup.py install" is deprecated; nothing here runs setup.py install.
 pytestmark = pytest.mark.filterwarnings("ignore:setup.py install is deprecated")
 
-LEFT_BY_A_FULL_BUILD = (
+SHIPPED_OTS_FILES = (
     "tenforty/otslib/ots.pyx",
     "tenforty/otslib/ots_amalgamation.cpp",
     "tenforty/otslib.cpython-315-x86_64-linux-gnu.so",
     "tenforty/otslib.cp315-win_amd64.pyd",
+)
+TEST_ONLY_OTS_FILES = (
     "tenforty/otslib_from2024/ots.pyx",
     "tenforty/otslib_from2024/ots_amalgamation_from2024.cpp",
     "tenforty/otslib_from2024.cpython-315-x86_64-linux-gnu.so",
     "tenforty/otslib_from2024.cp315-win_amd64.pyd",
 )
+LEFT_BY_A_FULL_BUILD = (*SHIPPED_OTS_FILES, *TEST_ONLY_OTS_FILES)
 GRAPH_FILES = ("tenforty/__init__.py", "tenforty/graphlib/__init__.py")
 
 
@@ -68,12 +74,17 @@ def test_graph_only_wheel_contents_have_no_ots(tmp_path, seed_install_dir):
     assert not {name for name in shipped if "otslib" in name}, shipped
 
 
-def test_a_full_build_keeps_its_ots_files(tmp_path):
-    """Only a graph-only build drops OTS; a full build ships what it built."""
+@pytest.mark.parametrize("seed_install_dir", [False, True])
+def test_a_full_build_ships_only_the_shipped_ots(tmp_path, seed_install_dir):
+    """A full build ships the shipped OTS package and drops the test-only one."""
     build_lib, install_dir = tmp_path / "lib", tmp_path / "wheel"
     _seed(build_lib)
+    if seed_install_dir:
+        _seed(install_dir)
     _install_lib(False, build_lib, install_dir).run()
-    assert set(LEFT_BY_A_FULL_BUILD) <= _files(install_dir)
+    shipped = _files(install_dir)
+    assert set(SHIPPED_OTS_FILES) | set(GRAPH_FILES) <= shipped
+    assert not {name for name in shipped if "otslib_from" in name}, shipped
 
 
 def test_purge_reports_what_it_removed(tmp_path):

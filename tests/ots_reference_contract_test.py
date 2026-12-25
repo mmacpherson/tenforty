@@ -1,15 +1,12 @@
-"""The tests' OTS entry equals the public ``backend="ots"`` route, while both exist.
+"""The tests' OTS entry computes what the public ``backend="ots"`` route refuses.
 
-EQUIVALENCE CHECK FOR THE OTS RETIREMENT CUT. ``tests/fixtures/ots_reference``
-runs OTS on tax years from ``OTS_REFERENCE_FROM_YEAR`` without the public
-routing decision, so the comparison tests keep their OTS reference once the
-public route refuses those years. This file holds the entry to the public route
-it replaces: the same figures, assumptions, warnings and ``on_error`` behaviour,
-and the same exception type and message for every refusal, scalar and batch.
-The one difference is the public route's ``OTSBackendDeprecationWarning``, at
-most one per call, which the entry never emits.
-The cut that makes ``evaluate_return(year>=2024, backend="ots")`` refuse deletes
-this file together with the public route; nothing else depends on it.
+From ``OTS_REFERENCE_FROM_YEAR`` the graph backend is the only engine tenforty
+runs: every public ``backend="ots"`` call on those years refuses with
+``UnsupportedReturnError`` code ``"graph_only_year"``, unless validation refuses
+the call first in the same words either way. ``tests/fixtures/ots_reference``
+keeps OTS on those years for the comparison tests, and its outcome is OTS's
+own: a return, or an OTS refusal, never the graph-only one. Each case runs both
+ways over the grid that held the two routes equal while both computed.
 """
 
 from __future__ import annotations
@@ -25,8 +22,9 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import tenforty
-from tenforty import FederalItemized, core, routing
-from tenforty.models import OTSBackendDeprecationWarning, OTSState
+from tenforty import FederalItemized, UnsupportedReturnError, core, routing
+from tenforty._ots_catalog import use_ots_catalog
+from tenforty.models import OTSState
 from tests.fixtures import ots_reference
 from tests.fixtures.required_facts import credit_neutral_facts
 
@@ -122,55 +120,70 @@ def _assert_same(left: object, right: object, path: str = "") -> None:
         assert _same_value(left, right), f"{path}: {left!r} != {right!r}"
 
 
-def _without_the_deprecation(outcome: tuple) -> tuple:
-    result, caught = outcome
-    deprecations = [w for w in caught if w[0] is OTSBackendDeprecationWarning]
-    assert len(deprecations) <= 1, deprecations
-    return result, [w for w in caught if w[0] is not OTSBackendDeprecationWarning]
+GRAPH_ONLY = "is graph-only:"
 
 
-def assert_equivalent(public: Callable, reference: Callable, **kwargs: Any) -> tuple:
-    """Run one call both ways and require the same outcome; return it.
+def _is_graph_only(outcome: tuple) -> bool:
+    return (
+        outcome[0] == "raise"
+        and outcome[1] is UnsupportedReturnError
+        and GRAPH_ONLY in outcome[2]
+    )
 
-    The public route's deprecation warning is set aside before comparing.
+
+def assert_public_refuses(
+    public: Callable, reference: Callable, **kwargs: Any
+) -> tuple:
+    """Run one call both ways; the public route refuses, the entry runs OTS.
+
+    The public call refuses as graph-only, or with the entry's own refusal when
+    validation refuses the call before the year is routed. Returns the entry's
+    outcome.
     """
-    public_outcome = _without_the_deprecation(_outcome(public, **kwargs))
+    public_outcome, _ = _outcome(public, **kwargs)
     reference_outcome = _outcome(reference, **kwargs)
-    _assert_same(public_outcome, reference_outcome)
-    return public_outcome
+    assert public_outcome[0] == "raise", public_outcome
+    if not _is_graph_only(public_outcome):
+        _assert_same(public_outcome, reference_outcome[0])
+    assert not _is_graph_only(reference_outcome[0]), reference_outcome
+    return reference_outcome
 
 
-def assert_scalar_equivalent(**kwargs: Any) -> tuple:
+def assert_scalar_refused(**kwargs: Any) -> tuple:
     """Compare one ``evaluate_return`` call both ways."""
-    return assert_equivalent(
+    return assert_public_refuses(
         tenforty.evaluate_return, ots_reference.evaluate_return, **kwargs
     )
 
 
-def assert_batch_equivalent(**kwargs: Any) -> tuple:
+def assert_batch_refused(**kwargs: Any) -> tuple:
     """Compare one ``evaluate_returns`` call both ways."""
-    return assert_equivalent(
+    return assert_public_refuses(
         tenforty.evaluate_returns, ots_reference.evaluate_returns, **kwargs
     )
 
 
-def test_the_reference_years_start_at_the_second_ots_module():
+def test_the_reference_years_start_at_the_test_only_ots_module():
     """The entry's first year is the from-2024 module's, from the generated map."""
     from tenforty._ots_modules import OTS_MODULE_YEARS
+    from tests.fixtures.ots_reference._ots_modules import (
+        OTS_MODULE_YEARS as REFERENCE_MODULE_YEARS,
+    )
 
     assert ots_reference.OTS_REFERENCE_FROM_YEAR == min(
-        OTS_MODULE_YEARS["tenforty.otslib_from2024"]
+        REFERENCE_MODULE_YEARS["tenforty.otslib_from2024"]
     )
+    assert "tenforty.otslib_from2024" not in OTS_MODULE_YEARS
 
 
 @pytest.mark.parametrize("state", STATES)
 @pytest.mark.parametrize("year", YEARS)
-def test_every_state_status_and_profile_matches_the_public_route(year, state):
-    """Every state, status and input profile: same return, or same refusal."""
+def test_every_state_status_and_profile_is_refused_publicly(year, state):
+    """Every state, status and input profile: the public route refuses it."""
     outcomes = {"result": 0, "raise": 0}
     for filing_status in FILING_STATUSES:
         for profile in PROFILES.values():
-            (kind, *_), _ = assert_scalar_equivalent(
+            (kind, *_), _ = assert_scalar_refused(
                 year=year,
                 state=state,
                 filing_status=filing_status,
@@ -179,22 +192,24 @@ def test_every_state_status_and_profile_matches_the_public_route(year, state):
             )
             outcomes[kind] += 1
     assert sum(outcomes.values()) == len(FILING_STATUSES) * len(PROFILES)
-    if routing.ots_serves(year, OTSState(state) if state else None):
+    with use_ots_catalog(ots_reference.REFERENCE_OTS):
+        served = routing.ots_serves(year, OTSState(state) if state else None)
+    if served:
         assert outcomes["result"], "OTS serves this return, so some profile computes"
 
 
 @pytest.mark.parametrize("year", YEARS)
 def test_federal_wage_returns_compute_rather_than_refuse(year):
     """The comparison is between computed returns, not only between refusals."""
-    (kind, *_), _ = assert_scalar_equivalent(year=year, w2_income=50_000, backend="ots")
+    (kind, *_), _ = assert_scalar_refused(year=year, w2_income=50_000, backend="ots")
     assert kind == "result"
 
 
 @pytest.mark.parametrize("state", ["MI", "WA", "XX", ""])
 @pytest.mark.parametrize("year", YEARS)
-def test_route_refusals_match(year, state):
-    """A return OTS refuses or has no program for is refused in the same words."""
-    (kind, *_), _ = assert_scalar_equivalent(
+def test_route_refusals_stay_the_entrys(year, state):
+    """A return OTS refuses or has no program for is refused by the entry too."""
+    (kind, *_), _ = assert_scalar_refused(
         year=year, state=state, w2_income=50_000, backend="ots"
     )
     if state in ("MI", "XX"):
@@ -205,12 +220,10 @@ def test_route_refusals_match(year, state):
     "year", [float("inf"), float("-inf"), float("nan"), 2024.5, "2024", None, True]
 )
 @pytest.mark.parametrize("on_error", ["raise", "abc"])
-def test_years_that_are_not_tax_years_match(year, on_error):
-    """A year that is no tax year fails the same way, scalar and batch."""
-    assert_scalar_equivalent(
-        year=year, w2_income=50_000, backend="ots", on_error=on_error
-    )
-    assert_batch_equivalent(
+def test_years_that_are_not_tax_years_are_refused(year, on_error):
+    """A year that is no tax year fails, scalar and batch, on either route."""
+    assert_scalar_refused(year=year, w2_income=50_000, backend="ots", on_error=on_error)
+    assert_batch_refused(
         year=[2024, year], w2_income=50_000.0, backend="ots", on_error=on_error
     )
 
@@ -236,14 +249,14 @@ def test_years_that_are_not_tax_years_match(year, on_error):
     ids=lambda kwargs: ",".join(sorted(kwargs)),
 )
 @pytest.mark.parametrize("year", YEARS)
-def test_refused_and_invalid_inputs_match(year, kwargs):
-    """Input refusals, validation errors and state facts behave the same."""
+def test_refused_and_invalid_inputs_are_refused_publicly(year, kwargs):
+    """Input refusals, validation errors and state facts: the public route refuses."""
     kwargs = dict(kwargs)
     if kwargs.get("state_facts") == "credit":
         kwargs["state_facts"] = credit_neutral_facts("OH", "Married/Joint")
     elif kwargs.get("state_facts") == "credit_va":
         kwargs["state_facts"] = credit_neutral_facts("VA", "Married/Joint")
-    assert_scalar_equivalent(year=year, backend="ots", **{"w2_income": 70_000} | kwargs)
+    assert_scalar_refused(year=year, backend="ots", **{"w2_income": 70_000} | kwargs)
 
 
 @pytest.fixture
@@ -260,14 +273,14 @@ def ots_fails(monkeypatch):
     "on_error", ["raise", "warn", "ignore", tenforty.OTSErrorPolicy.WARN]
 )
 @pytest.mark.parametrize("year", YEARS)
-def test_failure_policies_match(ots_fails, year, on_error):
-    """A failed evaluation raises, warns or returns NaN alike, scalar and batch."""
-    (kind, *_), caught = assert_scalar_equivalent(
+def test_failure_policies_apply_in_the_entry_alone(ots_fails, year, on_error):
+    """The entry raises, warns or returns NaN; the public route refuses first."""
+    (kind, *_), caught = assert_scalar_refused(
         year=year, state="NY", w2_income=50_000, on_error=on_error, backend="ots"
     )
     assert kind == ("raise" if on_error == "raise" else "result")
     assert bool(caught) == (on_error in ("warn", tenforty.OTSErrorPolicy.WARN))
-    (kind, *_), _ = assert_batch_equivalent(
+    (kind, *_), _ = assert_batch_refused(
         year=[year, year - 1],
         state=["NY", None],
         w2_income=[10_000, 50_000],
@@ -278,8 +291,8 @@ def test_failure_policies_match(ots_fails, year, on_error):
 
 
 @pytest.mark.parametrize("mode", ["cross", "zip"])
-def test_batches_across_years_states_and_statuses_match(mode):
-    """Batches mixing earlier and reference years give the same frame."""
+def test_batches_across_years_states_and_statuses_are_refused_publicly(mode):
+    """A batch mixing earlier and reference years: refused publicly, framed by the entry."""
     years = [2023, *YEARS, YEARS[-1]] if mode == "zip" else [2023, *YEARS]
     count = len(years)
     columns = {
@@ -296,7 +309,7 @@ def test_batches_across_years_states_and_statuses_match(mode):
         "long_term_capital_gains": 5_000.0,
         "num_dependents": 1,
     }
-    (kind, payload), _ = assert_batch_equivalent(backend="ots", mode=mode, **columns)
+    (kind, payload), _ = assert_batch_refused(backend="ots", mode=mode, **columns)
     assert kind == "result"
     assert payload[1]
 
@@ -325,23 +338,21 @@ def test_batches_across_years_states_and_statuses_match(mode):
     ids=lambda kwargs: ",".join(sorted(kwargs)),
 )
 @pytest.mark.parametrize("year", YEARS)
-def test_batch_refusals_and_conventions_match(year, kwargs):
-    """Whole-batch refusals, empty batches and per-row conventions match."""
+def test_batch_refusals_and_conventions_are_refused_publicly(year, kwargs):
+    """Whole-batch refusals, empty batches and per-row conventions: refused publicly."""
     kwargs = dict(kwargs)
     if kwargs.get("state_facts") == "credit":
         kwargs["state_facts"] = credit_neutral_facts("OH", "Married/Joint")
-    assert_batch_equivalent(
-        year=year, backend="ots", **{"w2_income": 60_000.0} | kwargs
-    )
+    assert_batch_refused(year=year, backend="ots", **{"w2_income": 60_000.0} | kwargs)
 
 
-def test_positional_and_enum_year_calls_match():
-    """Enum years and the old positional call take the same path."""
+def test_positional_and_enum_year_calls_are_refused_publicly():
+    """Enum years and the old positional call: refused publicly, run by the entry."""
     from tenforty.models import OTSYear
 
     year = OTSYear(YEARS[0])
-    assert_scalar_equivalent(year=year, state="NC", w2_income=40_000, backend="ots")
-    assert_equivalent(
+    assert_scalar_refused(year=year, state="NC", w2_income=40_000, backend="ots")
+    assert_public_refuses(
         lambda **_: tenforty.evaluate_return(
             YEARS[0], "VA", "Single", 0, 0.0, "Auto", 55_000.0, backend="ots"
         ),
@@ -349,9 +360,7 @@ def test_positional_and_enum_year_calls_match():
             YEARS[0], "VA", "Single", 0, 0.0, "Auto", 55_000.0, backend="ots"
         ),
     )
-    assert_batch_equivalent(
-        year=[year], state="NC", w2_income=[40_000.0], backend="ots"
-    )
+    assert_batch_refused(year=[year], state="NC", w2_income=[40_000.0], backend="ots")
 
 
 def test_non_ots_and_earlier_calls_go_to_the_public_functions(monkeypatch):
@@ -401,6 +410,6 @@ def _inputs() -> st.SearchStrategy[dict[str, Any]]:
 
 @given(kwargs=_inputs())
 @settings(max_examples=300)
-def test_random_returns_match(kwargs):
-    """A value-agreement oracle, bounded: more examples add runtime, not coverage."""
-    assert_scalar_equivalent(backend="ots", **kwargs)
+def test_random_returns_are_refused_publicly(kwargs):
+    """Bounded, as each example runs OTS: more examples add runtime, not coverage."""
+    assert_scalar_refused(backend="ots", **kwargs)

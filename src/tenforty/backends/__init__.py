@@ -11,7 +11,6 @@ from ..routing import (
     Engine,
     explain_graph_route,
     select_backend,
-    warn_explicit_ots,
 )
 from .ots import OTSBackend
 from .protocol import TaxBackend
@@ -93,13 +92,10 @@ def get_backend(
     Raises:
         ValueError: If ``backend`` is not a known backend name.
         UnsupportedReturnError: If the backend cannot compute this year/state,
-            or "graph" was asked for a return outside graph scope without
+            "ots" was asked for 2024 or later (code "graph_only_year"), or
+            "graph" was asked for a return outside graph scope without
             ``allow_unvalidated=True``.
         BackendUnavailableError: If the selected backend is not installed.
-
-    Warns:
-        OTSBackendDeprecationWarning: ``backend="ots"`` for 2024 or later,
-            which stops working in the first release that supports tax year 2026.
 
     """
     engine = select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
@@ -111,5 +107,4 @@ def get_backend(
         raise BackendUnavailableError(
             f"{error}. {explain_graph_route([(year, state)])}"
         ) from None
-    warn_explicit_ots(backend, {(year, state): engine}, stacklevel=3)
     return selected

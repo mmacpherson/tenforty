@@ -24,7 +24,6 @@ from dataclasses import dataclass, replace
 import polars as pl
 import pytest
 
-from tenforty import evaluate_return, evaluate_returns
 from tenforty.graph_scope import IN_SCOPE, exclusion_reasons
 from tenforty.models import (
     METADATA_OUTPUT_FIELDS,
@@ -33,7 +32,6 @@ from tenforty.models import (
     UnsupportedInputError,
     UnsupportedReturnError,
 )
-from tenforty.routing import ots_covers
 from tenforty.state_facts import CTC_QUALIFYING_CHILDREN_ID as CTC_ID
 from tenforty.state_facts import (
     FEDERAL_MEDICARE_WAGES_ASSUMPTION,
@@ -50,8 +48,8 @@ from tests.parity.state_parity_policy import (
     OR_TAX_TABLE_TOLERANCE,
 )
 
-from .fixtures.helpers import out_of_scope_ots_state
-from .fixtures.ots_deprecation import explicit_ots_warning
+from .fixtures.helpers import ots_covers, out_of_scope_ots_state
+from .fixtures.ots_reference import evaluate_return, evaluate_returns
 from .fixtures.required_facts import credit_neutral_facts
 
 pytestmark = pytest.mark.requires_graph
@@ -504,9 +502,8 @@ def _unexplained(case, ots, auto, ledger=LEDGER) -> list[str]:
 
 
 def _explicit_ots(**args) -> dict:
-    """Return the public explicit-OTS result, expecting its deprecation warning."""
-    with explicit_ots_warning("ots", args["year"]):
-        return evaluate_return(**args, backend="ots").model_dump()
+    """Return the tests' OTS result for the return."""
+    return evaluate_return(**args, backend="ots").model_dump()
 
 
 def _assert_identities(result: dict, label: str, state: str | None) -> None:
@@ -687,28 +684,20 @@ def test_auto_differs_from_ots_only_as_the_ledger_explains(
 # --- Scalar: routing ----------------------------------------------------------
 
 
-@pytest.mark.filterwarnings("ignore::tenforty.models.OTSBackendDeprecationWarning")
 @pytest.mark.parametrize("year,state", OTS_ROUTED_CASES)
 @pytest.mark.parametrize("status", ("Single", "Married/Joint"))
-@pytest.mark.requires_ots
 @pytest.mark.usefixtures("held_out_ots_witness")
-def test_auto_equals_ots_outside_graph_scope(year, state, status):
-    """A state outside graph scope computes on OTS under auto: identical results.
+def test_auto_refuses_outside_graph_scope(year, state, status):
+    """A state outside graph scope has no engine under auto from 2024: it refuses.
 
-    Where OTS refuses the return or an input (MI; num_dependents on AZ, NJ and
-    VA, tenforty.ots_state_gaps), auto refuses it identically. Explicit OTS
-    warns only where it routes; the warning is checked in
-    explicit_ots_deprecation_test, and auto never emits it.
+    The graph is the only engine for these years, so auto never computes an
+    unvalidated return; backend="graph" with the opt-in computes it.
     """
-    args = _case_args(year, state, status, {"w2_income": 85_000, "num_dependents": 1})
-
-    def outcome(backend):
-        try:
-            return evaluate_return(**args, backend=backend)
-        except ValueError as refusal:
-            return (type(refusal), str(refusal))
-
-    assert outcome("auto") == outcome("ots")
+    args = _case_args(year, state, status, {"w2_income": 85_000})
+    with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
+        evaluate_return(**args, backend="auto")
+    computed = evaluate_return(**args, backend="graph", allow_unvalidated=True)
+    assert computed.federal_total_tax > 0
 
 
 @pytest.mark.parametrize("year", (2018, 2021, 2023))
@@ -741,10 +730,8 @@ def test_auto_computes_states_ots_cannot(year, state):
 def test_auto_refuses_inputs_ots_silently_ignored(state):
     """OTS drops state_adjustment on graph-routed returns; auto refuses it."""
     args = _case_args(2025, state, "Single", {"w2_income": 80_000})
-    with explicit_ots_warning("ots", 2025):
-        adjusted = evaluate_return(**args, state_adjustment=3_000, backend="ots")
-    with explicit_ots_warning("ots", 2025):
-        plain = evaluate_return(**args, backend="ots")
+    adjusted = evaluate_return(**args, state_adjustment=3_000, backend="ots")
+    plain = evaluate_return(**args, backend="ots")
     assert adjusted == plain
     with pytest.raises(UnsupportedInputError):
         evaluate_return(**args, state_adjustment=3_000, backend="auto")
@@ -756,8 +743,7 @@ def test_both_backends_refuse_dependent_exemptions_neither_reads(state, backend)
     """Neither engine reads dependent_exemptions here; both refuse a nonzero one."""
     args = _case_args(2025, state, "Single", {"w2_income": 80_000})
     with pytest.raises(UnsupportedInputError, match="dependent_exemptions"):
-        with explicit_ots_warning(backend, 2025):
-            evaluate_return(**args, dependent_exemptions=3_000, backend=backend)
+        evaluate_return(**args, dependent_exemptions=3_000, backend=backend)
 
 
 # --- Batch --------------------------------------------------------------------
@@ -834,26 +820,21 @@ def test_batch_frames_share_schema_and_match_scalars(mode):
                 key: [values[i] for i in supported_rows]
                 for key, values in kwargs.items()
             }
-            with explicit_ots_warning(backend, ots_kwargs["year"]):
-                frames[backend] = evaluate_returns(
-                    **ots_kwargs, mode=mode, backend=backend
-                )
+            frames[backend] = evaluate_returns(**ots_kwargs, mode=mode, backend=backend)
         else:
-            with explicit_ots_warning(backend, kwargs["year"]):
-                frames[backend] = evaluate_returns(**kwargs, mode=mode, backend=backend)
+            frames[backend] = evaluate_returns(**kwargs, mode=mode, backend=backend)
     assert frames["ots"].schema == frames["auto"].schema
     for backend, frame in frames.items():
         for row in _frame_rows(frame):
-            with explicit_ots_warning(backend, row["year"]):
-                scalar = evaluate_return(
-                    year=row["year"],
-                    state=row["state"],
-                    filing_status=row["filing_status"],
-                    w2_income=row["w2_income"],
-                    num_dependents=row["num_dependents"],
-                    num_ctc_dependents=row["num_ctc_dependents"],
-                    backend=backend,
-                ).model_dump()
+            scalar = evaluate_return(
+                year=row["year"],
+                state=row["state"],
+                filing_status=row["filing_status"],
+                w2_income=row["w2_income"],
+                num_dependents=row["num_dependents"],
+                num_ctc_dependents=row["num_ctc_dependents"],
+                backend=backend,
+            ).model_dump()
             for field, value in scalar.items():
                 if value is None:
                     assert row[field] is None, (backend, field)

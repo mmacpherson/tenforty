@@ -12,7 +12,7 @@ exceed the statutory caps and understate taxable income.
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tests.fixtures.ots_reference import evaluate_form
 
 
 @pytest.mark.requires_ots

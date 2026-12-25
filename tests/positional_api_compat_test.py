@@ -17,8 +17,6 @@ from tenforty import (
     solve_for_income,
 )
 
-from .fixtures.ots_deprecation import explicit_ots_warning
-
 OBBBA_INPUTS = (
     "state_and_local_taxes",
     "qualified_tips",
@@ -113,15 +111,13 @@ def _old_positional_values(function, **overrides):
 def test_evaluate_return_accepts_the_old_positional_call():
     """A call positional through `backend` binds as it did before."""
     args = _old_positional_values(
-        evaluate_return, year=2024, w2_income=80_000.0, on_error="raise", backend="ots"
+        evaluate_return, year=2023, w2_income=80_000.0, on_error="raise", backend="ots"
     )
 
-    with explicit_ots_warning():
-        by_position = evaluate_return(*args)
-    with explicit_ots_warning():
-        by_keyword = evaluate_return(
-            year=2024, w2_income=80_000.0, on_error="raise", backend="ots"
-        )
+    by_position = evaluate_return(*args)
+    by_keyword = evaluate_return(
+        year=2023, w2_income=80_000.0, on_error="raise", backend="ots"
+    )
 
     assert by_position == by_keyword
 
@@ -131,22 +127,20 @@ def test_evaluate_returns_accepts_the_old_positional_call():
     """A call positional through `mode` binds as it did before."""
     args = _old_positional_values(
         evaluate_returns,
-        year=2024,
+        year=2023,
         w2_income=[60_000.0, 80_000.0],
         on_error="raise",
         backend="ots",
         mode="zip",
     )
-    with explicit_ots_warning():
-        by_keyword = evaluate_returns(
-            year=2024,
-            w2_income=[60_000.0, 80_000.0],
-            on_error="raise",
-            backend="ots",
-            mode="zip",
-        )
-    with explicit_ots_warning():
-        by_position = evaluate_returns(*args)
+    by_keyword = evaluate_returns(
+        year=2023,
+        w2_income=[60_000.0, 80_000.0],
+        on_error="raise",
+        backend="ots",
+        mode="zip",
+    )
+    by_position = evaluate_returns(*args)
 
     assert by_position.equals(by_keyword)
 

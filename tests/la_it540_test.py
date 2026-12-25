@@ -310,7 +310,7 @@ def test_2025_exemption_amount_is_refused_on_both_paths():
         with pytest.raises(NotImplementedError, match="dependent_exemptions") as exc:
             call()
         assert "backend='ots'" not in str(exc.value)
-        assert "OTS backend does not compute them" in str(exc.value)
+        assert "no tenforty backend computes them" in str(exc.value)
 
 
 @pytest.mark.parametrize("w2_income", [0.0, 50_000.0])

@@ -38,10 +38,7 @@ from tenforty.mappings import (
     state_output_lines,
 )
 from tenforty.models import (
-    NATURAL_FORM_CONFIG,
-    OTS_FORM_CONFIG,
     STATE_TO_FORM,
-    SUBORDINATE_FORM_CONFIG,
     NaturalFormMapping,
     OTSFilingStatus,
     OTSState,
@@ -49,7 +46,15 @@ from tenforty.models import (
     UnsupportedInputError,
 )
 from tenforty.state_facts import IN
-from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import (
+    REFERENCE_OTS,
+    evaluate_return,
+    evaluate_returns,
+)
+
+NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
+SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
 
 OTS_FORM_IDS = {
     "schedule_se": "US_1040_Sched_SE",

@@ -27,8 +27,10 @@ from pathlib import Path
 
 import pytest
 
-from tenforty.core import OTS_FORM_CONFIG
-from tenforty.models import SUBORDINATE_FORM_CONFIG
+from tests.fixtures.ots_reference import REFERENCE_OTS
+
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
+SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
 
 pytestmark = pytest.mark.requires_ots
 
@@ -41,10 +43,12 @@ MIXED_CASE_NAMES = {"Your1stName:": "Mixedcase", "YourLastName:": "Lower-name"}
 _CHILD = """\
 import json, sys, tempfile
 tempfile.tempdir = sys.argv[1]
-from tests.fixtures.ots_reference import evaluate_return
+from tests.fixtures.ots_reference import REFERENCE_OTS, reference
+from tenforty import evaluate_return
 from tenforty.core import otslib
-from tenforty.core import evaluate_form
-from tenforty.core import OTS_FORM_CONFIG, generate_ots_return
+from tests.fixtures.ots_reference import evaluate_form
+from tenforty.core import generate_ots_return
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
 
 def run(step):
     kind = step["kind"]
@@ -63,11 +67,12 @@ def run(step):
     return evaluate_return(backend="ots", **step["inputs"]).model_dump()
 
 outcomes = []
-for step in json.loads(sys.argv[2]):
-    try:
-        outcomes.append({"ok": run(step)})
-    except Exception as error:
-        outcomes.append({"error": f"{type(error).__name__}: {error}"})
+with reference():
+    for step in json.loads(sys.argv[2]):
+        try:
+            outcomes.append({"ok": run(step)})
+        except Exception as error:
+            outcomes.append({"error": f"{type(error).__name__}: {error}"})
 print(json.dumps(outcomes))
 """
 

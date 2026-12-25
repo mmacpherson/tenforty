@@ -1,16 +1,17 @@
-"""The tests' OTS entry runs reference years without the public routing decision.
+"""The tests' OTS entry runs reference years the public route refuses.
 
 ``tests/fixtures/ots_reference`` is how the comparison tests reach OTS on tax
-years from ``OTS_REFERENCE_FROM_YEAR``. Here the public selector refuses
-``backend="ots"`` on those years, as it will once the shipped library stops
-running OTS there, and the entry must still compute, scalar and batch.
+years from ``OTS_REFERENCE_FROM_YEAR``. The public selector refuses
+``backend="ots"`` on those years, and the entry must still compute, scalar,
+batch and raw form.
 """
 
 import math
 
 import pytest
 
-from tenforty import UnsupportedReturnError, core, routing
+from tenforty import UnsupportedReturnError, core
+from tenforty._ots_catalog import ots_catalog
 from tests.fixtures import ots_reference
 
 pytestmark = pytest.mark.requires_ots
@@ -18,23 +19,7 @@ pytestmark = pytest.mark.requires_ots
 REFERENCE_YEAR = ots_reference.OTS_REFERENCE_FROM_YEAR
 
 
-@pytest.fixture
-def public_route_refuses_reference_years(monkeypatch):
-    """Refuse ``backend="ots"`` from the reference year in every public selector."""
-    select_backend = routing.select_backend
-
-    def refusing(backend, year, state, **kwargs):
-        if backend == "ots" and routing._year_value(year) >= REFERENCE_YEAR:
-            raise UnsupportedReturnError("public route refuses this year")
-        return select_backend(backend, year, state, **kwargs)
-
-    monkeypatch.setattr(routing, "select_backend", refusing)
-    monkeypatch.setattr(core, "select_backend", refusing)
-
-
-def test_scalar_reference_year_computes_off_the_public_route(
-    public_route_refuses_reference_years,
-):
+def test_scalar_reference_year_computes_off_the_public_route():
     """A refused public route does not reach the entry's scalar call."""
     result = ots_reference.evaluate_return(
         year=REFERENCE_YEAR, state="NY", w2_income=80_000, backend="ots"
@@ -44,9 +29,7 @@ def test_scalar_reference_year_computes_off_the_public_route(
 
 
 @pytest.mark.parametrize("mode", ["cross", "zip"])
-def test_batch_reference_years_compute_off_the_public_route(
-    public_route_refuses_reference_years, mode
-):
+def test_batch_reference_years_compute_off_the_public_route(mode):
     """Every batch row, including one evaluated row by row, avoids it too."""
     frame = ots_reference.evaluate_returns(
         year=[REFERENCE_YEAR - 1, REFERENCE_YEAR],
@@ -58,9 +41,7 @@ def test_batch_reference_years_compute_off_the_public_route(
     assert frame["state_total_tax"].min() > 0
 
 
-def test_earlier_years_still_take_the_public_route(
-    public_route_refuses_reference_years,
-):
+def test_earlier_years_still_take_the_public_route():
     """The refusal applies to reference years only, so earlier years still compute."""
     result = ots_reference.evaluate_return(
         year=REFERENCE_YEAR - 1, w2_income=80_000, backend="ots"
@@ -68,11 +49,26 @@ def test_earlier_years_still_take_the_public_route(
     assert result.federal_total_tax > 0
 
 
-def test_the_public_route_is_what_the_fixture_refuses(
-    public_route_refuses_reference_years,
-):
-    """The fixture does take effect: the public call refuses the reference year."""
+def test_the_public_route_refuses_the_reference_year():
+    """The public call refuses the reference year, so the entry is what computes."""
     import tenforty
 
-    with pytest.raises(UnsupportedReturnError, match="public route refuses"):
+    with pytest.raises(UnsupportedReturnError) as refusal:
         tenforty.evaluate_return(year=REFERENCE_YEAR, w2_income=1.0, backend="ots")
+    assert refusal.value.code == "graph_only_year"
+
+
+def test_raw_form_reference_year_computes_off_the_public_route():
+    """The entry's evaluate_form runs the year the public evaluate_form refuses."""
+    with pytest.raises(UnsupportedReturnError):
+        core.evaluate_form(REFERENCE_YEAR, federal_form_values={"L1a": 50_000})
+    result = ots_reference.evaluate_form(
+        REFERENCE_YEAR, federal_form_values={"L1a": 50_000}
+    )
+    assert result["federal"]["L1a"] == 50_000
+
+
+def test_the_entry_leaves_the_shipped_catalog_in_place():
+    """After an entry call the active catalog is the package's again."""
+    ots_reference.evaluate_return(year=REFERENCE_YEAR, w2_income=1.0, backend="ots")
+    assert REFERENCE_YEAR not in ots_catalog().years

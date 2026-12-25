@@ -4,12 +4,26 @@ import re
 from tenforty.core import map_natural_to_ots_input
 from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
 from tenforty.models import (
-    NATURAL_FORM_CONFIG,
     STATE_TO_FORM,
     OTSFilingStatus,
     OTSState,
 )
-from tenforty.routing import OTS_REFUSED_RETURNS, graph_covers, ots_covers
+from tenforty.routing import graph_covers
+
+from .ots_reference import REFERENCE_OTS
+
+NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+"""tenforty's OTS maps for every year the tests run OTS, the reference years included."""
+OTS_REFUSED_RETURNS = REFERENCE_OTS.refused_returns
+
+
+def ots_covers(year: int, state: OTSState | None) -> bool:
+    """Whether the tests' OTS (shipped and reference years) maps this return."""
+    if year not in REFERENCE_OTS.years:
+        return False
+    state_form = STATE_TO_FORM.get(state) if state is not None else None
+    return state_form is None or (year, state_form) in NATURAL_FORM_CONFIG
+
 
 _OTS_CRASH_FORMS = {"PA_40"}
 
@@ -124,8 +138,8 @@ def hold_out_ots_witness(monkeypatch, years=(2024, 2025)) -> None:
 
     Routing reads ``graph_scope.IN_SCOPE`` and ``POLICY_EXCLUSIONS`` on each
     call, so removing the witness from one and naming it in the other gives an
-    OTS-served state that ``auto`` routes to OTS and ``backend="graph"``
-    refuses, exactly as for a state held out by a real decision. Nothing
+    OTS-served state that ``auto`` and ``backend="graph"`` refuse, exactly as
+    for a state held out by a real decision. Nothing
     changes when a real out-of-scope state exists.
     """
     from tenforty import graph_scope

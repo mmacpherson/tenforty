@@ -5,8 +5,8 @@ DEFAULT_GOAL: help
 generated: amalgamate.py ots_patches.py ots-releases/OpenTaxSolver*.tgz ## >> generate wrapper files from OTS source
 	python amalgamate.py ots-releases/OpenTaxSolver*.tgz
 
-install: ## >> copy files over to main source directory
-	cp -R generated/* ../src/tenforty
+install: ## >> copy files over to their places in the repository
+	cp -R generated/* ..
 
 clean: ## >> remove all generated files
 	rm -rf generated

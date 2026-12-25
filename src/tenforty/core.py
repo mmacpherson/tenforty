@@ -20,19 +20,17 @@ import polars as pl
 from pydantic import TypeAdapter
 
 from . import state_facts as _facts
+from ._ots_catalog import ots_catalog
 from ._ots_extension import load_otslib
 from .errors import GraphInputError
 from .graph_scope import graph_state_in_scope
 from .models import (
     FINITE_FLOAT_COLUMNS,
     LEGACY_ITEMIZED_MESSAGE,
-    NATURAL_FORM_CONFIG,
     NUMERIC_OUTPUT_FIELDS,
-    OTS_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
     OTS_UNREAD_INPUT_KEYS,
     STATE_TO_FORM,
-    SUBORDINATE_FORM_CONFIG,
     TAX_RETURN_FLOAT_FIELDS,
     Assumption,
     BackendUnavailableError,
@@ -67,8 +65,8 @@ from .routing import (
     explain_ots_route,
     graph_covers,
     require_ots_serves,
+    require_ots_year,
     select_backend,
-    warn_explicit_ots,
 )
 from .state_facts import StateFacts
 
@@ -569,6 +567,8 @@ def evaluate_form(
 
     Raises:
     ------
+        UnsupportedReturnError: Before any native call, when the year is
+            graph-only (code "graph_only_year"): OTS runs 2018-2023 only.
         OTSInputError: Before any native call, when a key is not a line of the
             form's template or OTS cannot read its value (see
             ``prepare_ots_form_values``), whatever ``on_error`` says.
@@ -621,6 +621,7 @@ def _evaluate_forms(
     *,
     from_typed_mapping: bool,
 ) -> dict[str, dict[str, Any] | None]:
+    require_ots_year(year)
     load_otslib()
     if federal_form_values is None:
         federal_form_values = {}
@@ -629,7 +630,7 @@ def _evaluate_forms(
         state_form_values = {}
 
     key = (year, federal_form_id)
-    federal_form_config = OTS_FORM_CONFIG.get(key)
+    federal_form_config = ots_catalog().forms.get(key)
     if federal_form_config is None:
         raise ValueError(f"No form available under key: [{key}]")
     federal_form_values = prepare_ots_form_values(
@@ -641,7 +642,7 @@ def _evaluate_forms(
     state_form_config = None
     if state_form_id is not None:
         key = (year, state_form_id)
-        state_form_config = OTS_FORM_CONFIG.get(key)
+        state_form_config = ots_catalog().forms.get(key)
         if state_form_config is None:
             raise ValueError(f"No form available under key: [{key}]")
         state_form_values = prepare_ots_form_values(
@@ -695,11 +696,6 @@ _FORM_DISPATCH_ALIASES = {
     "Form_8960": "f8960",
 }
 
-_QBI_THRESHOLDS = {
-    2024: {"joint": 383_900.0, "other": 191_950.0},
-    2025: {"joint": 394_600.0, "other": 197_300.0},
-}
-
 
 def _form_8995_input_values(
     year: int,
@@ -737,7 +733,7 @@ def _form_8995a_deduction(
     threshold_kind = (
         "joint" if filing_status == OTSFilingStatus.MARRIED_JOINT else "other"
     )
-    threshold = _QBI_THRESHOLDS[year][threshold_kind]
+    threshold = ots_catalog().qbi_thresholds[year][threshold_kind]
     phase_range = 100_000.0 if threshold_kind == "joint" else 50_000.0
     taxable_income_before_qbi = federal_return.get("L15", 0.0)
     phase = min(
@@ -769,7 +765,7 @@ def _evaluate_subordinate(
 ) -> dict[str, Any]:
     """Evaluate a single subordinate form (Schedule SE, Form 8959, etc.)."""
     key = (year, form_id)
-    form_config = OTS_FORM_CONFIG.get(key)
+    form_config = ots_catalog().forms.get(key)
     if form_config is None:
         raise ValueError(f"No form available under key: [{key}]")
     form_text = generate_ots_return(form_values, form_config)
@@ -933,11 +929,11 @@ def _ots_return_input_maps(
     maps = [
         (form_id, config.input_map)
         for form_id in form_ids
-        if (config := NATURAL_FORM_CONFIG.get((year, form_id))) is not None
+        if (config := ots_catalog().natural.get((year, form_id))) is not None
     ]
     maps += [
         (sub_cfg.form_id, sub_cfg.input_map)
-        for sub_cfg in SUBORDINATE_FORM_CONFIG.get(year, [])
+        for sub_cfg in ots_catalog().subordinate.get(year, [])
     ]
     return maps
 
@@ -950,7 +946,7 @@ def ots_drops_input(name: str, year: int, state: OTSState) -> bool:
     """
     return any(
         isinstance(ots_key := input_map.get(name), str)
-        and (year, form_id) in OTS_FORM_CONFIG
+        and (year, form_id) in ots_catalog().forms
         and ots_key not in _ots_template_keys(year, form_id)
         for form_id, input_map in _ots_return_input_maps(year, state)
     )
@@ -972,9 +968,9 @@ def ots_reads_input(name: str, year: int, state: OTSState) -> bool:
     maps = [
         (form_id, config.input_map)
         for form_id in form_ids
-        if (config := NATURAL_FORM_CONFIG.get((year, form_id))) is not None
+        if (config := ots_catalog().natural.get((year, form_id))) is not None
     ]
-    for sub_cfg in SUBORDINATE_FORM_CONFIG.get(year, []):
+    for sub_cfg in ots_catalog().subordinate.get(year, []):
         if name in sub_cfg.activation_naturals:
             return True
         maps.append((sub_cfg.form_id, sub_cfg.input_map))
@@ -986,7 +982,7 @@ def ots_reads_input(name: str, year: int, state: OTSState) -> bool:
         if not isinstance(ots_key, str):
             return True
         unread = OTS_UNREAD_INPUT_KEYS.get((year, form_id), frozenset())
-        on_template = (year, form_id) not in OTS_FORM_CONFIG or ots_key in (
+        on_template = (year, form_id) not in ots_catalog().forms or ots_key in (
             _ots_template_keys(year, form_id)
         )
         return on_template and ots_key not in unread
@@ -1293,7 +1289,7 @@ def _require_ots_ny_tax_worksheets(
 
 
 def _ots_template_keys(year: int, form_id: str) -> frozenset[str]:
-    return frozenset(field.key for field in OTS_FORM_CONFIG[(year, form_id)].fields)
+    return frozenset(field.key for field in ots_catalog().forms[(year, form_id)].fields)
 
 
 def _ots_template_lines_only(
@@ -1341,11 +1337,19 @@ def evaluate_natural_input_form(
     natural_form_values: dict[str, Any],
     on_error: str = "raise",
 ) -> dict[str, Any]:
-    """Evaluate OTS return, starting from natural input."""
+    """Evaluate OTS return, starting from natural input.
+
+    Raises:
+        UnsupportedReturnError: The year is graph-only (code
+            "graph_only_year"), or OTS refuses the return.
+        BackendUnavailableError: This install has no OTS extension.
+
+    """
+    require_ots_year(year)
     load_otslib()
     require_ots_supports(year.value, state, natural_form_values)
     federal_form_id = "US_1040"
-    federal_natural_config = NATURAL_FORM_CONFIG.get((year.value, federal_form_id))
+    federal_natural_config = ots_catalog().natural.get((year.value, federal_form_id))
     if federal_natural_config is None:
         raise ValueError(f"OTS does not support {year.value}/{federal_form_id}")
     federal_form_values = _ots_template_lines_only(
@@ -1354,14 +1358,14 @@ def evaluate_natural_input_form(
         map_natural_to_ots_input(natural_form_values, federal_natural_config.input_map),
     )
 
-    subordinate_configs = SUBORDINATE_FORM_CONFIG.get(year.value, [])
+    subordinate_configs = ots_catalog().subordinate.get(year.value, [])
     subordinate_natural_outputs: dict[str, Any] = {}
 
     # Phase 1: Evaluate subordinate forms that don't need federal results.
     for sub_cfg in subordinate_configs:
         if sub_cfg.phase != 1:
             continue
-        if (year.value, sub_cfg.form_id) not in OTS_FORM_CONFIG:
+        if (year.value, sub_cfg.form_id) not in ots_catalog().forms:
             continue
         if not subordinate_form_applies(sub_cfg, natural_form_values):
             continue
@@ -1384,7 +1388,7 @@ def evaluate_natural_input_form(
         state_natural_config = None
         state_form_values = None
     else:
-        state_natural_config = NATURAL_FORM_CONFIG.get((year.value, state_form_id))
+        state_natural_config = ots_catalog().natural.get((year.value, state_form_id))
         if state_natural_config is None:
             raise ValueError(f"OTS does not support {year.value}/{state_form_id}")
         state_form_values = _ots_template_lines_only(
@@ -1402,12 +1406,12 @@ def evaluate_natural_input_form(
     for sub_cfg in subordinate_configs:
         if sub_cfg.phase != 2:
             continue
-        if (year.value, sub_cfg.form_id) not in OTS_FORM_CONFIG:
+        if (year.value, sub_cfg.form_id) not in ots_catalog().forms:
             continue
         if not subordinate_form_applies(sub_cfg, natural_form_values):
             continue
 
-        federal_form_config = OTS_FORM_CONFIG[(year.value, federal_form_id)]
+        federal_form_config = ots_catalog().forms[(year.value, federal_form_id)]
         preliminary_form_text = generate_ots_return(
             federal_form_values, federal_form_config
         )
@@ -1493,7 +1497,7 @@ def evaluate_natural_input_form(
     for sub_cfg in subordinate_configs:
         if sub_cfg.phase != 3:
             continue
-        if (year.value, sub_cfg.form_id) not in OTS_FORM_CONFIG:
+        if (year.value, sub_cfg.form_id) not in ots_catalog().forms:
             continue
         if not subordinate_form_applies(sub_cfg, natural_form_values):
             continue
@@ -1717,16 +1721,6 @@ def _choice_route(backend: str, allow_unvalidated: bool) -> Route:
     return _ChoiceRoute(backend, allow_unvalidated)
 
 
-def _warn_routed(route: Route, engines: Mapping[tuple[object, object], Engine]) -> None:
-    """Warn at the public caller's line if it asked for OTS on a deprecated year.
-
-    Called once per public call, after every group is routed and its engine
-    found installed, from ``_evaluate_return`` or ``_evaluate_returns``.
-    """
-    if isinstance(route, _ChoiceRoute):
-        warn_explicit_ots(route.backend, engines, stacklevel=5)
-
-
 def _evaluate_with_engine(
     tax_input: TaxReturnInput,
     engine: Engine,
@@ -1853,16 +1847,16 @@ def evaluate_return(
     See ``tenforty.guide(year=2025)`` for a federal checklist and example.
     Add ``state="IN"`` to the guide for Indiana facts.
 
-    ``backend`` is "auto" (the default), "ots", or "graph". "auto" computes a
-    2024-2025 return on graph when it is federal-only or its state is in graph
-    scope (``tenforty.graph_scope``), and on OTS otherwise; "ots" computes on
-    OTS, as releases before the default changed did. "graph" computes a
+    ``backend`` is "auto" (the default), "ots", or "graph". The year picks the
+    engine: OTS for 2018-2023, graph from 2024. "auto" computes a 2018-2023
+    return on OTS and a 2024-2025 return on graph when it is federal-only or
+    its state is in graph scope (``tenforty.graph_scope``). "ots" computes a
+    2018-2023 return on OTS; for 2024 or later it raises
+    ``UnsupportedReturnError`` with code "graph_only_year". "graph" computes a
     2024-2025 return on graph; a state return outside graph scope, which graph
     is not yet validated for, raises ``UnsupportedReturnError`` naming the
     reasons, unless ``allow_unvalidated=True``. An explicit backend is never
-    reinterpreted. "ots" for 2024 or later is deprecated: it emits
-    ``OTSBackendDeprecationWarning`` and stops working in the first release
-    that supports tax year 2026. A request no backend can serve raises
+    reinterpreted. A request no backend can serve raises
     ``UnsupportedReturnError`` before evaluation, whatever ``on_error`` says. A
     computation that fails raises under ``on_error="raise"``; under "warn" or
     "ignore" it returns ``InterpretedTaxReturn.failed()``, whose every field is
@@ -1969,7 +1963,6 @@ def _evaluate_return(
     row = replace(row, engine=engine)
     _check_routed_facts(models, [row])
     _require_available(engine, [(input_data.year, input_data.state)])
-    _warn_routed(route, {(input_data.year, input_data.state): engine})
     if engine == "ots":
         require_ots_supports(
             input_data.year.value,
@@ -2026,7 +2019,7 @@ def evaluate_returns(
     for element-wise evaluation with scalar broadcasting. ``backend`` is chosen
     as in ``evaluate_return``: "ots" or "graph" forces one engine, and
     "auto" (the default) splits the batch by year and picks the engine per year and state.
-    "ots" for 2024 or later warns once per call, as in ``evaluate_return``.
+    "ots" for 2024 or later refuses the whole batch, as in ``evaluate_return``.
     ``allow_unvalidated`` is as in ``evaluate_return``. Every row is routed
     before any is evaluated, so one refused row refuses the whole batch.
 
@@ -2341,7 +2334,6 @@ def _evaluate_returns(
         _require_available(
             engine, [group for group, routed in engines.items() if routed == engine]
         )
-    _warn_routed(route, engines)
 
     if mode == "cross":
         group_params = {

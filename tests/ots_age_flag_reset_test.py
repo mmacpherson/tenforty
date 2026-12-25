@@ -156,7 +156,10 @@ _SEQUENCES = {
 
 def _ots_input(path: Path, inputs: dict) -> Path:
     from tenforty.core import generate_ots_return, map_natural_to_ots_input
-    from tenforty.models import NATURAL_FORM_CONFIG, OTS_FORM_CONFIG, TaxReturnInput
+    from tenforty.models import TaxReturnInput
+    from tests.fixtures.ots_reference import REFERENCE_OTS
+
+    NATURAL_FORM_CONFIG, OTS_FORM_CONFIG = REFERENCE_OTS.natural, REFERENCE_OTS.forms
 
     natural = TaxReturnInput(**inputs).model_dump(exclude={"year", "state"})
     values = map_natural_to_ots_input(

@@ -40,7 +40,6 @@ from ..mappings import (
 )
 from ..models import (
     DEDUCTION_CHOICE_ENCODING,
-    NATURAL_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
     STATE_TO_FORM,
     FederalItemized,
@@ -247,24 +246,6 @@ def _require_input_nodes(
         )
 
 
-def _ots_maps_inputs(names: list[str], state: OTSState | None, year: int) -> bool:
-    """Whether OTS computes this year's return for the state and reads every input."""
-    forms = ["US_1040"]
-    state_form = STATE_TO_FORM.get(state) if state is not None else None
-    if state_form is not None:
-        forms.append(state_form)
-    configs = [NATURAL_FORM_CONFIG.get((year, form)) for form in forms]
-    if any(config is None for config in configs):
-        return False
-    return all(
-        any(
-            name in config.input_map or OTS_INPUT_CARRIERS.get(name) in config.input_map
-            for config in configs
-        )
-        for name in names
-    )
-
-
 def _form_for(state: OTSState | None, year: int) -> dict | None:
     return jurisdiction_form(year, state.value if state else None)
 
@@ -307,13 +288,7 @@ def _raise_unsupported(
                 identifier=rejection["id"],
                 details=dict(unsupported),
             )
-    if _ots_maps_inputs([name for name, _ in unsupported], state, year):
-        remedy = "Provide these as 0 for now, or use backend='ots'."
-    else:
-        remedy = (
-            "Provide these as 0; the OTS backend does not compute them for this "
-            "return either."
-        )
+    remedy = "Provide these as 0; no tenforty backend computes them for this return."
     raise UnsupportedInputError(
         "Graph backend does not yet support some non-zero inputs.\n"
         f"{remedy}\n"

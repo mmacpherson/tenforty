@@ -12,8 +12,11 @@ where noted, against OTS driven directly).
 
 import pytest
 
-from tenforty.models import SUBORDINATE_FORM_CONFIG
-from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import (
+    REFERENCE_OTS,
+    evaluate_return,
+    evaluate_returns,
+)
 
 
 def _graph_available() -> bool:
@@ -199,7 +202,7 @@ def test_business_property_gain_can_be_excluded_from_nii():
     omission harmless today and wrong the moment such an input is added, so
     this pins the two changes together.
     """
-    cfg = next(c for c in SUBORDINATE_FORM_CONFIG[2024] if c.form_id == "Form_8960")
+    cfg = next(c for c in REFERENCE_OTS.subordinate[2024] if c.form_id == "Form_8960")
     wired = set(cfg.input_map.values()) | set(cfg.fed_import_map.values())
     assert "L5b" in wired
 

@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 import tenforty
 from tenforty import FederalItemized, core, state_facts
+from tenforty._ots_catalog import use_ots_catalog
 from tenforty.backends import graph as graph_backend
 from tenforty.backends.graph import GraphBackend
 from tenforty.models import (
@@ -21,9 +22,14 @@ from tenforty.models import (
     NUMERIC_OUTPUT_FIELDS,
     InterpretedTaxReturn,
     UnsupportedInputError,
+    UnsupportedReturnError,
 )
 from tenforty.state_facts import OH, Assumption
-from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import (
+    REFERENCE_OTS,
+    evaluate_return,
+    evaluate_returns,
+)
 
 OH_FIELD = "spouses_both_have_qualifying_income"
 MA_ONE_EARNER = "ma.form_1.line_11.one_earner"
@@ -322,12 +328,20 @@ def test_ots_routed_oh_mfj_needs_no_fact():
 @pytest.mark.parametrize("value", [True, False])
 @pytest.mark.without_ots
 def test_ots_routed_oh_with_a_fact_is_refused_not_rerouted(engine_calls, value):
-    """OTS cannot honour the OH fact: capability error, no fallback to graph."""
-    with pytest.raises(UnsupportedInputError, match="never change which backend"):
-        tenforty.evaluate_return(
-            **_oh(backend="ots"),
-            state_facts=OH(spouses_both_have_qualifying_income=value),
-        )
+    """OTS cannot honour the OH fact: capability error, no fallback to graph.
+
+    The public route refuses OTS for 2024 outright; the tests' OTS catalog,
+    where OTS maps 2024, gives the capability error.
+    """
+    facts = OH(spouses_both_have_qualifying_income=value)
+    with pytest.raises(UnsupportedReturnError) as refusal:
+        tenforty.evaluate_return(**_oh(backend="ots"), state_facts=facts)
+    assert refusal.value.code == "graph_only_year"
+    with (
+        use_ots_catalog(REFERENCE_OTS),
+        pytest.raises(UnsupportedInputError, match="never change which backend"),
+    ):
+        tenforty.evaluate_return(**_oh(backend="ots"), state_facts=facts)
     assert engine_calls == []
 
 
@@ -338,7 +352,10 @@ def test_ots_error_names_graph_for_both_computed_values(value):
 
     OH is in graph scope, so the remedy needs no opt-in.
     """
-    with pytest.raises(UnsupportedInputError) as refusal:
+    with (
+        use_ots_catalog(REFERENCE_OTS),
+        pytest.raises(UnsupportedInputError) as refusal,
+    ):
         tenforty.evaluate_return(
             **_oh(backend="ots"),
             state_facts=OH(spouses_both_have_qualifying_income=value),

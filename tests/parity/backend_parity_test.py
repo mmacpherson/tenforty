@@ -1,13 +1,14 @@
 """Property-based parity testing between OTS and Graph backends."""
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-from tenforty import routing
+from tests.fixtures import ots_reference
 from tests.fixtures.ots_reference import evaluate_return
 from tests.fixtures.required_facts import credit_neutral_facts
 from tests.parity.state_parity_policy import (
@@ -1350,7 +1351,11 @@ def test_mi_state_parity_2024(w2_income, filing_status):
     spouse, line 17 is 4.25% in whole dollars (book pages 5 and 10).
     """
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(routing, "OTS_REFUSED_RETURNS", {})
+        patch.setattr(
+            ots_reference,
+            "REFERENCE_OTS",
+            replace(ots_reference.REFERENCE_OTS, refused_returns={}),
+        )
         ots = evaluate_return(
             year=2024,
             state="MI",
@@ -1705,7 +1710,11 @@ def test_mi_state_parity(w2_income, filing_status):
     spouse, line 17 is 4.25% in whole dollars (book pages 5 and 10).
     """
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(routing, "OTS_REFUSED_RETURNS", {})
+        patch.setattr(
+            ots_reference,
+            "REFERENCE_OTS",
+            replace(ots_reference.REFERENCE_OTS, refused_returns={}),
+        )
         ots = evaluate_return(
             year=2025,
             state="MI",
@@ -2231,7 +2240,7 @@ def _ots_ny_line_40(year, status, wages, household_size):
     Goes through ``evaluate_form`` so OTS's ``Exemptions`` (its household
     count) can be set: the typed map does not pass it (tenforty-r91.5).
     """
-    from tenforty.core import evaluate_form
+    from tests.fixtures.ots_reference import evaluate_form
 
     wage_line = "L1" if year < 2022 else "L1a"
     state = evaluate_form(

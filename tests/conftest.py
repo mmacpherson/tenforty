@@ -4,6 +4,8 @@ See tests/fixtures/scenarios.py for test data definitions.
 """
 
 import os
+import sys
+import types
 
 import pytest
 from hypothesis import HealthCheck, settings
@@ -61,6 +63,12 @@ def pytest_configure(config):
         "without_ots: the test runs without the OTS extension; overrides "
         "requires_ots from a module, a parameter or the backend='ots' convention",
     )
+    config.addinivalue_line(
+        "markers",
+        "requires_ots_reference: the test runs OTS for a year the package does "
+        "not ship (tests/fixtures/ots_reference), which only a development "
+        "checkout builds; --without-ots-reference deselects it",
+    )
 
 
 def pytest_addoption(parser):
@@ -82,6 +90,13 @@ def pytest_addoption(parser):
         help="test a graph-only install: deselect requires_ots tests; refused "
         "when the OTS extension is installed",
     )
+    parser.addoption(
+        "--without-ots-reference",
+        action="store_true",
+        help="test an installed wheel, which carries no OTS for 2024 on: "
+        "deselect requires_ots_reference tests; refused when the tests' OTS "
+        "reference is built",
+    )
 
 
 _OTS_PARAMETERS = ("backend", "engine")
@@ -102,13 +117,61 @@ def needs_ots(item) -> bool:
     )
 
 
+_REFERENCE_PACKAGE = "tests.fixtures.ots_reference"
+
+
+def _is_reference(name: str | None) -> bool:
+    return bool(name) and (
+        name == _REFERENCE_PACKAGE or name.startswith(f"{_REFERENCE_PACKAGE}.")
+    )
+
+
+def _module_of(value) -> str | None:
+    if isinstance(value, types.ModuleType):
+        return value.__name__
+    return getattr(value, "__module__", None)
+
+
+def _imports_reference(module) -> bool:
+    """Whether a module, or a test helper module it imports from, uses the reference."""
+    names = {_module_of(value) for value in vars(module).values()}
+    if any(map(_is_reference, names)):
+        return True
+    helpers = (
+        sys.modules.get(name)
+        for name in names
+        if name and name.startswith("tests.") and name != module.__name__
+    )
+    return any(
+        helper is not None
+        and any(_is_reference(_module_of(value)) for value in vars(helper).values())
+        for helper in helpers
+    )
+
+
+def needs_ots_reference(item) -> bool:
+    """Whether this collected test needs the tests' OTS reference to run.
+
+    A test needs it when it needs OTS and its module reaches the reference,
+    directly or through a test helper, or when it is marked
+    ``requires_ots_reference``.
+    """
+    if item.get_closest_marker("requires_ots_reference"):
+        return True
+    module = getattr(item, "module", None)
+    return needs_ots(item) and module is not None and _imports_reference(module)
+
+
 def pytest_collection_modifyitems(config, items):
-    """Mark OTS-parametrized cases; deselect, not skip, OTS tests when graph-only.
+    """Mark OTS-parametrized cases; deselect, not skip, OTS tests an install lacks.
 
     A case parametrized with ``backend="ots"`` or ``engine="ots"`` is
     ``requires_ots`` by convention; anything else that needs OTS carries the
     marker explicitly. ``without_ots`` overrides both, for a test that takes
-    ``backend="ots"`` but is refused or routed before any evaluation.
+    ``backend="ots"`` but is refused or routed before any evaluation. A test
+    that needs OTS through the tests' reference is ``requires_ots_reference``
+    (``needs_ots_reference``); ``--without-ots-reference`` deselects those,
+    for an installed wheel, and ``--graph-only`` deselects every OTS test.
 
     A deselected test is not a skip, so --require-graph's skip accounting is
     unchanged. The option is refused on an install that has OTS, so the marker
@@ -117,6 +180,26 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if _runs_on_ots(item):
             item.add_marker(pytest.mark.requires_ots)
+        if needs_ots_reference(item):
+            item.add_marker(pytest.mark.requires_ots_reference)
+            item.add_marker(pytest.mark.requires_ots)
+    if config.getoption("--without-ots-reference"):
+        from .fixtures.ots_reference import reference_installed
+
+        if reference_installed():
+            raise pytest.UsageError(
+                "--without-ots-reference: the tests' OTS reference is built; "
+                "run without --without-ots-reference"
+            )
+        deselected = [
+            item
+            for item in items
+            if item.get_closest_marker("requires_ots_reference")
+            and not item.get_closest_marker("without_ots")
+        ]
+        if deselected:
+            config.hook.pytest_deselected(items=deselected)
+            items[:] = [item for item in items if item not in deselected]
     if not config.getoption("--graph-only"):
         return
     from tenforty._ots_extension import ots_extension_installed

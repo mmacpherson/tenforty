@@ -27,8 +27,9 @@ from dataclasses import dataclass
 
 import pytest
 
-from tenforty.models import NATURAL_FORM_CONFIG
 from tests.fixtures import ots_reference
+
+NATURAL_FORM_CONFIG = ots_reference.REFERENCE_OTS.natural
 
 CENT = 0.005
 RECORD = "docs/validation/derivations/pa-rental-2024-2025.md"

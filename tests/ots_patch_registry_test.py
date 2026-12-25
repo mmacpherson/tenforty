@@ -33,7 +33,6 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 OTS_DIR = REPO / "ots"
 TARBALLS = sorted((OTS_DIR / "ots-releases").glob("OpenTaxSolver*.tgz"))
-PACKAGE_DIR = REPO / "src" / "tenforty"
 TEMPLATE = OTS_DIR / "ots.template.pyx"
 REGISTRY_DOC = REPO / "docs" / "ots-patches.md"
 UPSTREAM_REPORTS = REPO / "docs" / "upstream-ots-reports.md"
@@ -48,9 +47,7 @@ OUTPUTS = amalgamate.OTS_OUTPUTS
 
 
 def _committed_amalgamation(output: amalgamate.OtsOutput) -> str:
-    return (PACKAGE_DIR / output.package / output.amalgamation).read_text(
-        encoding="utf-8"
-    )
+    return (REPO / output.directory / output.amalgamation).read_text(encoding="utf-8")
 
 
 @cache
@@ -358,7 +355,7 @@ def test_the_binding_clears_the_caps_flag_of_every_year_that_declares_it(output)
     assert years == _tracked_years()
     held = [year for year in years if output.holds(year)]
     assert held
-    binding = (PACKAGE_DIR / output.package / "ots.pyx").read_text(encoding="utf-8")
+    binding = (REPO / output.directory / "ots.pyx").read_text(encoding="utf-8")
     reset_body = binding.partition("cdef void _restore_fresh_process_state(")[2]
     reset_body = reset_body.partition("\ndef ")[0]
     for year in held:
@@ -492,9 +489,9 @@ def _patched_source_groups() -> dict:
 
 
 def _regenerate_outputs() -> dict[str, str]:
-    """Every file the generator writes for the OTS outputs, keyed by package path."""
+    """Every source and module map the generator writes, keyed by repository path."""
     split = amalgamate.split_source_groups(_patched_source_groups())
-    files = {"_ots_modules.py": amalgamate.build_module_map(split)}
+    files = amalgamate.build_module_maps(split)
     for output, groups in split.items():
         files |= amalgamate.build_output_files(output, groups, str(TEMPLATE))
     return files
@@ -513,7 +510,7 @@ def _regenerated_outputs() -> dict[str, str]:
 @pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
 def test_committed_amalgamation_is_what_the_registry_generates(output):
     """Regenerating applies every registered patch and reproduces the committed file."""
-    regenerated = _regenerated_outputs()[f"{output.package}/{output.amalgamation}"]
+    regenerated = _regenerated_outputs()[f"{output.directory}/{output.amalgamation}"]
     assert _normalized(regenerated) == _normalized(_committed_amalgamation(output))
 
 
@@ -525,24 +522,34 @@ def test_committed_bindings_are_what_the_generator_writes(output):
     only the files it writes are compared.
     """
     regenerated = {
-        path.removeprefix(f"{output.package}/"): text
+        path.removeprefix(f"{output.directory}/"): text
         for path, text in _regenerated_outputs().items()
-        if path.startswith(f"{output.package}/") and not path.endswith(".cpp")
+        if path.startswith(f"{output.directory}/") and not path.endswith(".cpp")
     }
     assert "ots.pyx" in regenerated
     for name, text in regenerated.items():
-        committed = (PACKAGE_DIR / output.package / name).read_text(encoding="utf-8")
+        committed = (REPO / output.directory / name).read_text(encoding="utf-8")
         assert _normalized(text) == _normalized(committed), name
 
 
-def test_committed_module_map_is_what_the_generator_writes():
-    """``_ots_modules.OTS_MODULE_YEARS`` names each output's module and its years."""
+@pytest.mark.parametrize(
+    "python_dir", sorted({output.python_dir for output in OUTPUTS})
+)
+def test_committed_module_map_is_what_the_generator_writes(python_dir):
+    """Each ``_ots_modules.OTS_MODULE_YEARS`` names its outputs' modules and years.
+
+    The package's map names the shipped outputs; the tests' OTS reference map
+    names the test-only ones.
+    """
+    path = f"{python_dir}/_ots_modules.py"
     generated: dict = {}
-    exec(_regenerated_outputs()["_ots_modules.py"], generated)
+    exec(_regenerated_outputs()[path], generated)
     committed: dict = {}
-    exec((PACKAGE_DIR / "_ots_modules.py").read_text(encoding="utf-8"), committed)
+    exec((REPO / path).read_text(encoding="utf-8"), committed)
     assert committed["OTS_MODULE_YEARS"] == generated["OTS_MODULE_YEARS"]
-    assert list(generated["OTS_MODULE_YEARS"]) == [o.module for o in OUTPUTS]
+    assert list(generated["OTS_MODULE_YEARS"]) == [
+        output.module for output in OUTPUTS if output.python_dir == python_dir
+    ]
 
 
 def _year_namespaces(amalgamation: str) -> dict[int, str]:
@@ -567,7 +574,7 @@ def test_each_year_namespace_is_byte_identical_to_a_single_amalgamation():
     split: dict[int, str] = {}
     for output in OUTPUTS:
         blocks = _year_namespaces(
-            _regenerated_outputs()[f"{output.package}/{output.amalgamation}"]
+            _regenerated_outputs()[f"{output.directory}/{output.amalgamation}"]
         )
         assert all(output.holds(year) for year in blocks), output.package
         assert not set(blocks) & set(split)
@@ -582,7 +589,7 @@ def test_each_committed_year_namespace_is_one_regeneration_writes():
     for output in OUTPUTS:
         committed = _year_namespaces(_committed_amalgamation(output))
         regenerated = _year_namespaces(
-            _regenerated_outputs()[f"{output.package}/{output.amalgamation}"]
+            _regenerated_outputs()[f"{output.directory}/{output.amalgamation}"]
         )
         assert sorted(committed) == sorted(regenerated), output.package
         for year, block in regenerated.items():

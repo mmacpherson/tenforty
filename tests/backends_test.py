@@ -5,9 +5,7 @@ import pytest
 from tenforty.backends import OTSBackend, available_backends, get_backend
 from tenforty.backends.protocol import TaxBackend
 from tenforty.mappings import state_natural_to_node
-from tenforty.models import OTSState, TaxReturnInput
-
-from .fixtures.ots_deprecation import explicit_ots_warning
+from tenforty.models import OTSState, TaxReturnInput, UnsupportedReturnError
 
 
 class TestOTSBackend:
@@ -26,18 +24,17 @@ class TestOTSBackend:
 
     @pytest.mark.requires_ots
     def test_ots_backend_evaluate(self):
-        """OTS backend should evaluate tax returns."""
+        """OTS backend evaluates its years and refuses the graph-only ones."""
         backend = OTSBackend()
-        tax_input = TaxReturnInput(year=2024, w2_income=100_000)
-        with explicit_ots_warning("ots", 2024):
-            result = backend.evaluate(tax_input)
+        result = backend.evaluate(TaxReturnInput(year=2023, w2_income=100_000))
         assert result.federal_total_tax > 5000
+        with pytest.raises(UnsupportedReturnError, match="graph-only"):
+            backend.evaluate(TaxReturnInput(year=2024, w2_income=100_000))
 
     def test_ots_backend_supported_years(self):
-        """OTS backend should support years 2018-2024."""
+        """OTS backend supports 2018-2023; from 2024 the graph is the only engine."""
         backend = OTSBackend()
-        assert 2018 in backend.supported_years
-        assert 2024 in backend.supported_years
+        assert backend.supported_years == (2018, 2019, 2020, 2021, 2022, 2023)
 
     def test_ots_backend_gradient_returns_none(self):
         """OTS backend does not support autodiff."""
@@ -65,10 +62,10 @@ class TestBackendSelection:
 
     @pytest.mark.requires_ots
     def test_get_backend_ots(self):
-        """Should be able to get OTS backend explicitly."""
-        with explicit_ots_warning("ots", 2024):
-            backend = get_backend("ots")
-        assert backend.name == "ots"
+        """OTS is selected explicitly for its years; its default year is graph-only."""
+        assert get_backend("ots", year=2023).name == "ots"
+        with pytest.raises(UnsupportedReturnError, match="graph-only"):
+            get_backend("ots")
 
     @pytest.mark.requires_graph
     @pytest.mark.requires_ots

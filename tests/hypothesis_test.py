@@ -3,7 +3,6 @@ import pytest
 from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
-from tenforty.backends import OTSBackend
 from tenforty.backends.graph import GraphBackend
 from tenforty.core import ots_drops_input, ots_reads_input
 from tenforty.models import (
@@ -16,7 +15,7 @@ from tests.fixtures import ots_reference
 
 from .fixtures.helpers import is_state_supported
 
-SUPPORTED_YEARS = list(OTSBackend.supported_years)
+SUPPORTED_YEARS = list(ots_reference.REFERENCE_YEARS)
 SUPPORTED_STATES = [e.value for e in OTSState]
 
 

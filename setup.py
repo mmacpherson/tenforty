@@ -1,10 +1,14 @@
 """Build configuration for tenforty's native extensions (OTS and the graph backend).
 
 Build modes:
-- Default: build the OTS Cython extensions (one per group of tax years, listed in
-  ``build_commands.OTS_PACKAGES``) and the Rust graph extension. The
-  graph extension is required: a build without setuptools-rust or a Rust
-  toolchain fails with an explanation instead of installing without it.
+- Default: build the shipped OTS Cython extension (``build_commands.OTS_PACKAGES``,
+  tax years 2018-2023) and the Rust graph extension. The graph extension is
+  required: a build without setuptools-rust or a Rust toolchain fails with an
+  explanation instead of installing without it.
+- An in-place build of a development checkout (an editable install, or
+  ``build_ext --inplace``) also builds the test-only OTS extension
+  (``build_commands.OTS_TEST_PACKAGES``, 2024 on) that the tests use as a
+  reference for the graph backend. No wheel or sdist carries it.
 - TENFORTY_WITHOUT_GRAPH=1: legacy OTS-only build. No graph backend; routing a
   return to the graph backend raises.
 - TENFORTY_GRAPH_ONLY=1: skip OTS, graph backend only. A graph-only wheel also
@@ -27,7 +31,7 @@ from Cython.Build import cythonize
 from setuptools import Extension, setup
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_commands import OTS_PACKAGES, graph_only_commands
+from build_commands import OTS_PACKAGES, OTS_TEST_PACKAGES, graph_only_commands
 
 WITHOUT_GRAPH_ENV = "TENFORTY_WITHOUT_GRAPH"
 GRAPH_ONLY_ENV = "TENFORTY_GRAPH_ONLY"
@@ -75,6 +79,28 @@ COMPILING_COMMANDS = frozenset(
 )
 
 
+IN_PLACE_COMMANDS = frozenset({"develop", "editable_wheel"})
+
+
+def _builds_in_place() -> bool:
+    """Whether this build compiles into the source tree, as a development checkout does."""
+    arguments = sys.argv[1:]
+    return bool(IN_PLACE_COMMANDS.intersection(arguments)) or (
+        "build_ext" in arguments and bool({"--inplace", "-i"}.intersection(arguments))
+    )
+
+
+def _test_packages() -> list[str]:
+    """Return the test-only OTS packages to build: in place, if their sources exist."""
+    if not _builds_in_place():
+        return []
+    return [
+        package
+        for package in OTS_TEST_PACKAGES
+        if os.path.isfile(f"src/tenforty/{package}/ots.pyx")
+    ]
+
+
 def _require_rust_toolchain() -> None:
     cargo = os.environ.get("CARGO", "cargo")
     missing = [tool for tool in (cargo, "rustc") if shutil.which(tool) is None]
@@ -114,7 +140,7 @@ else:
             language="c++",
             extra_compile_args=extra_compile_args,
         )
-        for package in OTS_PACKAGES
+        for package in (*OTS_PACKAGES, *_test_packages())
     ]
 
 

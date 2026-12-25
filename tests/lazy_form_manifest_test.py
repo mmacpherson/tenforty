@@ -34,7 +34,8 @@ VERIFY_IN_FRESH_PROCESS = dedent(
         return original(self)
     Path.read_bytes = read_bytes
 
-    from tenforty import evaluate_return, evaluate_returns, state_facts
+    from tenforty import state_facts
+    from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
     assert state_facts.MS(taxpayer_adjusted_gross_income=1).supplied() == {
         "taxpayer_adjusted_gross_income": 1

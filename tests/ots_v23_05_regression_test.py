@@ -10,7 +10,7 @@ v23.05 also adds the new Form 6781 (Section 1256 Contracts and Straddles).
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tests.fixtures.ots_reference import evaluate_form
 
 
 @pytest.mark.requires_ots
@@ -87,9 +87,9 @@ class TestForm6781:
 
     def test_f6781_config_exists(self):
         """Form 6781 config should be registered for 2025."""
-        from tenforty.models import OTS_FORM_CONFIG
+        from tests.fixtures.ots_reference import REFERENCE_OTS
 
-        assert (2025, "Form_6781") in OTS_FORM_CONFIG
+        assert (2025, "Form_6781") in REFERENCE_OTS.forms
 
     def test_f6781_dispatch_alias(self):
         """Form 6781 should have a dispatch alias mapping."""

@@ -18,13 +18,15 @@ import types
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tenforty._ots_catalog import use_ots_catalog
 from tenforty.models import (
-    OTS_FORM_CONFIG,
     FederalItemized,
     OTSFieldKind,
     OTSInputError,
 )
+from tests.fixtures.ots_reference import REFERENCE_OTS, evaluate_form
+
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
 
 POLICIES = ("raise", "warn", "ignore")
 
@@ -174,7 +176,7 @@ def test_parent_interpreter_survives_the_witness():
     """The witness run in a child process returns instead of exiting."""
     script = textwrap.dedent(
         """
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         from tenforty.models import OTSInputError
         for policy in ("raise", "warn", "ignore"):
             try:
@@ -235,7 +237,7 @@ def test_witness_is_refused_in_a_child_before_any_engine_call(key, value):
     script = textwrap.dedent(
         f"""
         from tenforty.core import otslib
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         from tenforty.models import OTSInputError
         calls = []
         real = otslib._evaluate_form
@@ -405,7 +407,9 @@ def _typed_samples(annotation):
 
 
 def _ots_returns():
-    from tenforty.models import NATURAL_FORM_CONFIG, STATE_TO_FORM, OTSState
+    from tenforty.models import STATE_TO_FORM, OTSState
+
+    NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
 
     for year, form_id in NATURAL_FORM_CONFIG:
         if form_id != "US_1040":
@@ -416,6 +420,14 @@ def _ots_returns():
                 yield year, state
 
 
+@pytest.fixture
+def reference_catalog():
+    """Run the test with the reference years in the OTS catalog."""
+    with use_ots_catalog(REFERENCE_OTS) as catalog:
+        yield catalog
+
+
+@pytest.mark.usefixtures("reference_catalog")
 def test_every_typed_mapping_value_passes_the_validator():
     """What the typed path sends for each input value is what OTS can read.
 
@@ -431,12 +443,10 @@ def test_every_typed_mapping_value_passes_the_validator():
         map_natural_to_ots_input,
         prepare_ots_form_values,
     )
-    from tenforty.models import (
-        NATURAL_FORM_CONFIG,
-        STATE_TO_FORM,
-        SUBORDINATE_FORM_CONFIG,
-        TaxReturnInput,
-    )
+    from tenforty.models import STATE_TO_FORM, TaxReturnInput
+
+    NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+    SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
 
     samples = {
         name: _typed_samples(info.annotation)
@@ -535,7 +545,7 @@ def test_canonical_spellings_round_trip_the_native_parser_in_a_child():
     values = SPELLINGS + [repr(v) for v in BOUNDARY_NUMBERS]
     script = textwrap.dedent(
         f"""
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         for value in {values!r}:
             result = evaluate_form(2024, federal_form_values={{"L1a": value}})
             print(repr(result["federal"].get("L1z", 0.0)))
@@ -631,7 +641,7 @@ def test_every_yes_no_alias_round_trips_every_reader_in_a_child():
     script = textwrap.dedent(
         f"""
         import json
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         from tenforty.models import OTSError
 
         def run(year, keys, value):

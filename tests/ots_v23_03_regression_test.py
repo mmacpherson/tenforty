@@ -7,7 +7,7 @@ v23.03 fixed two bugs:
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tests.fixtures.ots_reference import evaluate_form
 
 
 @pytest.mark.requires_ots
