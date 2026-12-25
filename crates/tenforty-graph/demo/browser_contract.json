@@ -13,7 +13,7 @@
         "schema_version": 3,
         "year": 2024,
         "sha256": "bdf71e87fb504827b3175c823e2048bd05c5dba2f8a1b2424cf71d9df3a9559d",
-        "manifest_sha256": "5494018e5946c1cb6f57b847f57bb972a5af9b9959d0068646456b538e112589"
+        "manifest_sha256": "360ee6526efde22828c5404f09872147d317a91ecc96cbbcbd8188bcb15fdbf7"
       },
       "2025": {
         "form_id": "resolved",
@@ -21,7 +21,7 @@
         "schema_version": 3,
         "year": 2025,
         "sha256": "8d90787801484392dec902b09edb3306a4190c66ca0c03fd51a32d9f7e9c69c2",
-        "manifest_sha256": "9be920ade047efa7aef1cfc7871261acbb9c1441f4f27cddf9c3c0f269af9b72"
+        "manifest_sha256": "3d6db478b6c86ae300fefcaaf1e4a675b4727c90936f171bb2bd3c633924106b"
       }
     }
   },
