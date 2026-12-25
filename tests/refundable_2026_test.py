@@ -73,7 +73,15 @@ def test_refundable_lines_and_stops():
     loaded = load_development_year(2026)
     rows = _records("cases.csv")
     branches = _records("branches.csv")
-    assert len(rows) == len({r["id"] for r in rows}) == 75
+    assert len(rows) == len({r["id"] for r in rows}) == 200
+    assert {
+        (r["status"], int(r["child_count"])) for r in rows if r["admit"] == "yes"
+    } == {
+        (status, count)
+        for status in ("single", "mfj", "hoh", "qss")
+        for count in range(4)
+        if count or status in ("single", "mfj")
+    }
     assert [r["W"] for r in rows if r["admit"] == "no"] == ["0.99"]
     for row, branch in zip(rows, branches, strict=True):
         assert row["id"] == branch["id"]
@@ -98,6 +106,10 @@ def test_refundable_lines_and_stops():
         assert runtime.eval("refunds_IIB") == int(
             row["s8812_partIIB_taken"] == "yes"
         ), row["id"]
+        for line in ("4", "6", "7", "10", "11"):
+            assert runtime.eval("us_form_6251_A" + line) == pytest.approx(
+                float(row["f6251_L" + line]), abs=1e-8, rel=0
+            ), (row["id"], "6251", line)
         for line, node in {
             "16a": "unused",
             "16b": "cap",

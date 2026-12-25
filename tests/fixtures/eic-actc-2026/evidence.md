@@ -5,7 +5,11 @@ An independent Claude subagent without repository access derived the examples on
 - **Independent derivation** applies to the household returns and to each synthetic arithmetic control.
 - **Published table row** applies to the EIC cells. The graph emulates the printed table with a midpoint formula and two empirical edge rules in ScheduleEICCommon.tableEntry. The IRS does not state those rules. Both ends of each of the 1,413 transcribed intervals are checked for four statuses and four child counts, including rows spanning the maximum.
 
-## References Blank cells mean the form skipped a line. The one 99-cent request falls below the first table interval.
+The 200 cases include 199 admitted households across all 14 status and child-count combinations. They cover wages where EIC has stopped but the additional child tax credit is still positive. With three children the Part II-B branch switches off at $33,900 for Single and $36,500 for joint, Head of Household and qualifying surviving spouse. At $95,000 for Single and Head of Household, [Form 6251](https://www.irs.gov/pub/irs-pdf/f6251.pdf) line 6 is $4,900. Line 7 is $1,274, below regular tax on line 10, so line 11 is zero.
+
+## References
+
+Blank cells mean the form skipped a line. The one 99-cent request falls below the first table interval.
 
 - [Publication 596](https://www.irs.gov/pub/irs-pdf/p596.pdf), rules 1–15 and chapter 4, including the $1 test on page 24. Both owners must independently meet the residency and identification requirements. Childless households require at least one filer aged 25–64. In the child variants the same one to three children qualify for both credits.
 - [Publication 1040](https://www.irs.gov/pub/irs-pdf/p1040.pdf), Tax Table pages 2–13 and EIC Table pages 16–27. Use wages for both AGI and earned income. Read the printed column and starred cutoffs. Only joint uses the joint EIC column. The existing lookup has a separate exhaustive test against the transcription, including rows spanning the maximum. The $95,000 ceiling is a development scope choice.
@@ -23,3 +27,5 @@ For three children when line 20 is below line 17, sum the stipulated W-2 boxes 4
 | Publication 15 | b46c3622439d8521e3a0faca4cd5b5ece3451b526f65f06a5e38d5c9f804c88b |
 | Schedule 8812 | 05b96bd809b37cfd0c223ac0909d2d82645eb8bfd6244701189f40ab8a4ab45c |
 | Draft Schedule 8812 instructions | d1b1893ee232e2cd909a94ac2ef3ba9f2bb2a9591f8f238a6c61b75db3bf4335 |
+| Form 1040 | b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef |
+| Form 6251 | e5fda128e9345ae30e3ac45d21abb093303018882e378b39b80303280d60d38c |

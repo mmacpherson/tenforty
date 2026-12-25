@@ -30,9 +30,9 @@ spec :: Spec
 spec = describe "2026 refundable credits" $ do
   it "matches both credit lines and unchanged total tax for the admitted wage returns" $ do
     BuiltYear _ _ _ graph <- either fail pure (selectYear "2026" >>= validateYear)
-    rows <- cases "cases" 75
+    rows <- cases "cases" 200
     let admitted = filter ((== "yes") . (Map.! "admit")) rows
-    length admitted `shouldBe` 74
+    length admitted `shouldBe` 199
     forM_ admitted $ \row -> do
       let field k = row Map.! k
           number :: String -> Double
@@ -46,7 +46,7 @@ spec = describe "2026 refundable credits" $ do
             let result = evalGraphWithInputs graph status inputs node
             unless (abs (result - number k) <= 1e-8) (expectationFailure (show (field "id", k, number k, result)))
       evalGraphWithInputs graph status inputs "refunds_IIB" `shouldBe` (if field "s8812_partIIB_taken" == "yes" then 1 else 0)
-      mapM_ check ([("us_1040_L24a", "f1040_L24a"), ("refunds_L27a", "f1040_L27a"), ("refunds_L28", "f1040_L28")] ++ [("refunds_L" ++ k, "s8812_L" ++ k) | k <- ["16a", "16b", "17", "19", "20", "21", "22", "23", "24", "25", "26", "27"]])
+      mapM_ check ([("us_1040_L24a", "f1040_L24a"), ("refunds_L27a", "f1040_L27a"), ("refunds_L28", "f1040_L28")] ++ [("us_form_6251_A" ++ k, "f6251_L" ++ k) | k <- ["4", "6", "7", "10", "11"]] ++ [("refunds_L" ++ k, "s8812_L" ++ k) | k <- ["16a", "16b", "17", "19", "20", "21", "22", "23", "24", "25", "26", "27"]])
   it "exercises the payroll alternative, cap and tie from stipulated lines" $ do
     probe <- either (fail . show) pure $ form "probe" 2026 $ do
       let amountInput k = keyInput k "amount" "Stipulated line"
