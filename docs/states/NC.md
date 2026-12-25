@@ -119,7 +119,7 @@ Each appears in `result.assumptions` only where it can change the result.
 - Federal itemized expenses are refused without `itemized_deductions`.
 - Married filing separately without `spouse_claims_itemized_deductions` is
   refused on the graph, naming the fact (see Required facts).
-- OTS (2023, or `backend="ots"`) refuses `num_dependents` when any dependent
+- OTS (2023) refuses `num_dependents` when any dependent
   is a child-tax-credit child (`num_ctc_dependents`, or `num_dependents` when
   that is unset): the OTS map does not pass line 10a, so earlier releases
   computed no child deduction and overstated tax by up to $142.50 per child

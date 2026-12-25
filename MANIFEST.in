@@ -6,3 +6,6 @@ recursive-include crates/tenforty-graph/src *.rs
 recursive-include crates/tenforty-graph/benches *.rs
 # setup.py imports the build commands that keep OTS out of a graph-only wheel.
 include build_commands.py
+# The test-only OTS extension (tax years 2024 on) is built only in a
+# development checkout; no sdist or wheel carries its sources.
+prune src/tenforty/otslib_from2024

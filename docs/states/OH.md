@@ -124,8 +124,7 @@ Each appears in `result.assumptions` only where it can change the result.
   pass `state_facts.OH(retirement_income=...)` with that amount, or 0, to
   settle it (review decisions, 2026-12-18 and the maintainer, 2026-12-19).
 
-On `backend="ots"` (2024 and 2025 when asked for, and earlier years by
-default) Ohio reports what OTS leaves out, each where the inputs show it can
+On OTS (2023) Ohio reports what OTS leaves out, each where the inputs show it can
 apply: `oh.ots.schedule_1_income.not_deducted` (nonzero
 `schedule_1_income`), `oh.ots.business_income_deduction.not_taken`
 (Schedule C or rental income), `oh.ots.joint_filing_credit.not_taken` (every
@@ -259,8 +258,7 @@ dividends). Tax-exempt interest on OTS is reported as
     `state_total_tax`, so an assumption record would say nothing about the
     result.
 11. **OTS returns report what OTS leaves out** (review decision, 2026-12-18).
-    OTS is still the default for Ohio before 2024 and its vendored logic is
-    not changed; each record says graph computes the rule for 2024 and 2025.
+    OTS computes Ohio before 2024 and its vendored logic is not changed; each record says graph computes the rule for 2024 and 2025.
 
 Evidence: [official fixtures](../validation/state-fixtures/OH-2024-2025.md),
 [age-65 credit](../validation/derivations/oh-2024-2025-age-65.md),

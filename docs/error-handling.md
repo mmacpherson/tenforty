@@ -61,14 +61,14 @@ The default is `"auto"`, on every install. The choices mean:
 
 | `backend` | 2018-2023 | 2024-2025 |
 |-----------|-----------|-----------|
-| `"ots"` | OTS | OTS, deprecated: emits `OTSBackendDeprecationWarning` ([details](backends.md#explicit-ots-for-2024-and-later-is-deprecated)) |
+| `"ots"` | OTS | raises `UnsupportedReturnError` with code `"graph_only_year"` ([details](backends.md#tax-years-2024-and-later-are-graph-only)) |
 | `"graph"` | raises `UnsupportedReturnError` | graph for federal-only returns and states in graph scope; another state raises `UnsupportedReturnError` unless `allow_unvalidated=True` |
-| `"auto"` (default) | OTS | graph for federal-only returns and states in graph scope; otherwise OTS, or `UnsupportedReturnError` |
+| `"auto"` (default) | OTS | graph for federal-only returns and states in graph scope; another state raises `UnsupportedReturnError` |
 
 `"auto"` picks the backend per return: graph for a 2024 or 2025 return that
-is federal-only or whose state is in graph scope (below), OTS otherwise. It
-became the default after 2025.14, which computed on OTS by default (see
-[Migrating to the graph default](./migrating-to-graph-default.md)).
+is federal-only or whose state is in graph scope (below), OTS for 2018–2023.
+[Migrating to the graph default](./migrating-to-graph-default.md) lists where
+the graph's 2024 and 2025 figures differ from OTS's.
 
 An explicit `"ots"` or `"graph"` is never reinterpreted: it is honoured or
 refused before evaluation. `"auto"` splits a mixed-year batch by year and
@@ -89,10 +89,10 @@ fixtures support it. For 2024 and 2025 that is currently:
 
 A federal-only return (`state=None`) is always in scope.
 
-For any other state, `"auto"` uses OTS if OTS computes that state's return
-(for 2024 and 2025 none remains outside graph scope: Michigan is in graph scope, and OTS
-Michigan, which applies no personal exemption, is refused). Otherwise it raises
-`UnsupportedReturnError`, and the message names the reason: the open defect
+For any other state, `"auto"` raises `UnsupportedReturnError`, since the graph
+backend is the only engine for 2024 and later. The message names the reason,
+and `backend="graph"` with `allow_unvalidated=True` as the way to compute the
+return anyway: the open defect
 (a `tenforty-...` issue), `evidence: tenforty-b72.12` (no official-value
 fixtures yet), or a `policy: ...` decision.
 
@@ -131,10 +131,15 @@ before any row runs), `marginal_rate`, `marginal_rates`, `solve_for_income` and
 
 A `ValueError` raised before evaluation when the selected backend cannot
 compute the requested return: for example `backend="graph"` for 2023, a
-state the backend has no return for, `backend="graph"` for a state outside
-graph scope without `allow_unvalidated=True`, or a Michigan return on OTS,
-which 2025.14 refuses because OTS Michigan applies no personal exemption. The message names what is
+state the backend has no return for, or `backend="graph"` for a state outside
+graph scope without `allow_unvalidated=True`. The message names what is
 supported and which backend to use instead.
+
+`backend="ots"` for 2024 or later raises it with `code == "graph_only_year"`
+and `details == {"tax_year": <year>}`, on every public entry point and
+whatever `on_error` says: from 2024 the graph backend is the only engine
+tenforty runs. [Tax years 2024 and later are graph-only](backends.md#tax-years-2024-and-later-are-graph-only)
+has the message and the remedy.
 
 `UnsupportedInputError` is the subclass raised when a backend does not compute
 a nonzero input it was given: for example `dependent_exemptions`, which OTS
@@ -159,13 +164,14 @@ an `ImportError`, and also a `RuntimeError` for callers that caught the earlier
 The OTS-only package (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend, so it
 raises this for `backend="graph"` and for any 2024 or 2025 return that
 `"auto"` routes to graph, including a 2024 or 2025 return that names no
-backend; it never falls back to OTS. Pass `backend="ots"` with that package.
+backend; it never falls back to OTS. That package computes 2018–2023 only.
 
 A graph-only install (`TENFORTY_GRAPH_ONLY=1`, and every Windows build) has no
 OTS extension. Supported 2024–2025 federal-only and in-scope state returns
 compute on graph, by default as on every install. A valid request routed
-to OTS raises `BackendUnavailableError`: an explicit `backend="ots"`, a
-2018–2023 return, a state `"auto"` keeps on OTS, or `core.evaluate_form`.
+to OTS raises `BackendUnavailableError`: a 2018–2023 return, under the
+default or an explicit `backend="ots"`, or `core.evaluate_form` for those
+years.
 Unsupported or known-defective routes retain their `UnsupportedReturnError`,
 and unsupported inputs retain their input errors; those checks can precede
 availability. `on_error` does not suppress these preflight refusals.
@@ -187,7 +193,7 @@ indicates a problem with the input data that OTS couldn't process.
 from tenforty import OTSError, evaluate_return
 
 try:
-    result = evaluate_return(w2_income=50000, backend="ots")
+    result = evaluate_return(year=2023, w2_income=50000, backend="ots")
 except OTSError as e:
     print(f"Exit code: {e.exit_code}")
     print(f"Year: {e.year}")
@@ -222,9 +228,9 @@ from tenforty import OTSInputError
 from tenforty.core import evaluate_form
 
 try:
-    evaluate_form(2024, federal_form_values={"L1a": "not-a-number"})
+    evaluate_form(2023, federal_form_values={"L1a": "not-a-number"})
 except OTSInputError as e:
-    print(e.year, e.form_id, e.key)  # 2024 US_1040 L1a
+    print(e.year, e.form_id, e.key)  # 2023 US_1040 L1a
 ```
 
 ### `OTSParseError`
@@ -236,7 +242,7 @@ output format from OTS.
 from tenforty import OTSParseError, evaluate_return
 
 try:
-    result = evaluate_return(w2_income=50000, backend="ots")
+    result = evaluate_return(year=2023, w2_income=50000, backend="ots")
 except OTSParseError as e:
     print(f"Message: {e}")
     if e.raw_output:

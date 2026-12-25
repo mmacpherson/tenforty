@@ -3,11 +3,11 @@
 This page lists, for each kind of return and the engine that computes it, what
 the tests check against independent published values and what they only check
 structurally. The default, `backend="auto"`, computes 2024–2025 federal returns and states in
-graph scope on graph, computes OTS-covered returns (such as 2018–2023 federal
-and OTS-supported state returns) on OTS, and refuses unsupported state-year
-combinations with `UnsupportedReturnError`. `backend="graph"` refuses a state
-outside graph scope unless `allow_unvalidated=True`, and `backend="ots"`
-computes returns covered by OTS and refuses the rest. The suite's headline test count does not certify a typical
+graph scope on graph, computes 2018–2023 federal and OTS-supported state
+returns on OTS, and refuses unsupported state-year combinations with
+`UnsupportedReturnError`. `backend="graph"` refuses a state outside graph scope
+unless `allow_unvalidated=True`, and `backend="ots"` computes 2018–2023 returns
+covered by OTS and refuses the rest, including every 2024 and later return. The suite's headline test count does not certify a typical
 return. Many tests repeat one regime at many points, and many check agreement
 or shape rather than dollar values.
 
@@ -37,9 +37,9 @@ both directions.
 ## Federal, 2024–2025 (graph)
 
 The value evidence below is established on the graph engine, which computes
-these returns by default. On `backend="ots"`, federal 2024–2025 returns are
-checked against graph by parity
-(`tests/parity/`), and some value suites also run on OTS (for example
+these returns. The test suite also checks federal 2024–2025 returns against a
+test-only OTS reference by parity
+(`tests/parity/`), and some value suites also run on it (for example
 `tests/deduction_choice_values_test.py` and `tests/obbba_2025_test.py`).
 
 | Regime | Independent value evidence | Beyond it, structural only |
@@ -70,10 +70,7 @@ other than the EIC, and retirement and benefit income. See the [API reference](a
 
 ## Returns on OTS
 
-The default sends 2018–2023 returns to OTS; every state OTS covers for
-2024–2025 is in graph scope, so those returns reach OTS only under
-`backend="ots"` (which refuses Michigan: OTS Michigan applies no personal
-exemption). Its evidence is older and mostly federal:
+OTS computes 2018–2023 returns. Its evidence is older and mostly federal:
 
 - IRS Direct File scenarios for 2022–2023 ([IRS Validation](irs-validation.md),
   a historical record) and formula-derived bracket checks.

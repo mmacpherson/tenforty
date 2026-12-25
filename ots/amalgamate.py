@@ -9,6 +9,7 @@ import pathlib
 import re
 import tarfile
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +26,9 @@ cdef extern from "{fname}" namespace "{outer_ns}::{inner_ns}":
 
 SPLIT_YEAR = 2024
 
+SHIPPED_PYTHON_DIR = "src/tenforty"
+TEST_ONLY_PYTHON_DIR = "tests/fixtures/ots_reference"
+
 
 @dataclass(frozen=True)
 class OtsOutput:
@@ -32,18 +36,31 @@ class OtsOutput:
 
     Each output is complete on its own: an amalgamation, the ``.pxd`` files that
     point into it and an ``ots.pyx``, all in ``otslib``-style directory
-    ``package``, built as the extension module ``tenforty.<package>``.
+    ``package`` under ``src/tenforty``, built as the extension module
+    ``tenforty.<package>``. A shipped output is built into every wheel and sdist;
+    the other is built only in a development checkout, for the tests.
     """
 
     package: str
     amalgamation: str
     first_year: int | None
     last_year: int | None
+    shipped: bool
 
     @property
     def module(self) -> str:
         """Name the extension module built from this output."""
         return f"tenforty.{self.package}"
+
+    @property
+    def directory(self) -> str:
+        """The output's source directory, relative to the repository root."""
+        return f"{SHIPPED_PYTHON_DIR}/{self.package}"
+
+    @property
+    def python_dir(self) -> str:
+        """Where the form templates and module map for this output's years go."""
+        return SHIPPED_PYTHON_DIR if self.shipped else TEST_ONLY_PYTHON_DIR
 
     def holds(self, year: int) -> bool:
         """Whether this output's extension carries the tax year."""
@@ -58,12 +75,14 @@ OTS_OUTPUTS = (
         amalgamation="ots_amalgamation.cpp",
         first_year=None,
         last_year=SPLIT_YEAR - 1,
+        shipped=True,
     ),
     OtsOutput(
         package=f"otslib_from{SPLIT_YEAR}",
         amalgamation=f"ots_amalgamation_from{SPLIT_YEAR}.cpp",
         first_year=SPLIT_YEAR,
         last_year=None,
+        shipped=False,
     ),
 )
 
@@ -1342,7 +1361,49 @@ def build_output_files(
     """Generate one output's amalgamation, ``.pxd`` files and ``ots.pyx``."""
     files = {output.amalgamation: build_amalgamation(source_groups)}
     files |= build_cython_sources(source_groups, template_file, output.amalgamation)
-    return {f"{output.package}/{fname}": content for fname, content in files.items()}
+    return {f"{output.directory}/{fname}": content for fname, content in files.items()}
+
+
+def _outputs_by_python_dir(outputs: Iterable[OtsOutput]) -> dict[str, list[OtsOutput]]:
+    by_dir: dict[str, list[OtsOutput]] = {}
+    for output in outputs:
+        by_dir.setdefault(output.python_dir, []).append(output)
+    return by_dir
+
+
+def build_module_maps(
+    split: dict[OtsOutput, dict[str, dict[str, dict[str, list[str]]]]],
+) -> dict[str, str]:
+    """Write one module map per Python directory, naming that directory's outputs."""
+    return {
+        f"{python_dir}/_ots_modules.py": build_module_map(
+            {output: split[output] for output in outputs}
+        )
+        for python_dir, outputs in _outputs_by_python_dir(split).items()
+    }
+
+
+def build_python_files(
+    split: dict[OtsOutput, dict[str, dict[str, dict[str, list[str]]]]],
+    configs: list[dict[str, Any]],
+) -> dict[str, str]:
+    """Write the form templates and module map beside the code that loads them.
+
+    The shipped outputs' years go to ``src/tenforty``; the test-only outputs'
+    years go to the tests' OTS reference package, so the shipped package
+    carries no template, map or module name for a year it does not ship.
+    """
+    files = {
+        f"{python_dir}/_ots_form_models.py": build_config_file(
+            [
+                config
+                for config in configs
+                if any(output.holds(config["year"]) for output in outputs)
+            ]
+        )
+        for python_dir, outputs in _outputs_by_python_dir(split).items()
+    }
+    return files | build_module_maps(split)
 
 
 @click.command()
@@ -1354,7 +1415,9 @@ def main(ots_tarballs, template_file, gen_dir):
 
     Each output in ``OTS_OUTPUTS`` gets its own amalgamated C++ source, Cython
     form-executor module and ``.pxd`` interface files, for the years it holds.
-    The form configuration and the module-to-years map cover every year.
+    The form templates and module-to-years map are written once for the
+    shipped outputs and once for the test-only ones. Paths under ``gen_dir``
+    mirror the repository root.
     """
     # Pull source files out of each supplied OTS tarball, and lightly sparse
     # structure.
@@ -1369,13 +1432,8 @@ def main(ots_tarballs, template_file, gen_dir):
         postprocess_source_groups(k, v) for (k, v) in source_groups.items()
     )
 
-    generated_files = dict()
-
-    # Generate per-form configuration module.
-    generated_files["_ots_form_models.py"] = build_config_file(configs)
-
     split = split_source_groups(source_groups)
-    generated_files["_ots_modules.py"] = build_module_map(split)
+    generated_files = build_python_files(split, configs)
     for output, output_groups in split.items():
         generated_files |= build_output_files(output, output_groups, template_file)
 

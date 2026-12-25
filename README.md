@@ -222,11 +222,9 @@ evaluate_return(year=2025, state="IL", w2_income=100_000).state_total_tax
 4809.0
 ```
 
-Returns it does not support, including every year before 2024, go to
-[Open Tax Solver][ots], a long-running open-source tax program, where that
-program covers them. Pass `backend="ots"` to compute a return on Open Tax
-Solver instead; for 2024 and later this is
-[deprecated][ots-deprecation].
+Returns before 2024 go to [Open Tax Solver][ots], a long-running open-source
+tax program, where that program covers them. From 2024 the graph engine is the
+only one, so `backend="ots"` for those years [raises][graph-only-years].
 
 [Backends][backends] says which engine computes each return and how the two
 differ.
@@ -354,7 +352,7 @@ how tests use official sources.
 [states-before-2024]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#states-before-2024
 [state-exclusions]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#state-tax-exclusions
 [backends]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md
-[ots-deprecation]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#explicit-ots-for-2024-and-later-is-deprecated
+[graph-only-years]: https://github.com/mmacpherson/tenforty/blob/main/docs/backends.md#tax-years-2024-and-later-are-graph-only
 [coverage]: https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md
 [polars]: https://pola.rs
 [examples]: https://github.com/mmacpherson/tenforty/blob/main/docs/examples.md

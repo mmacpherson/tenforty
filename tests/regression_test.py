@@ -2179,6 +2179,7 @@ def test_wv_tax_ranges(scenario):
         pytest.param("WI", "graph", marks=pytest.mark.requires_graph),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_state_tax_increases_with_income(state, backend):
     """Verify that state tax increases monotonically with income."""
     incomes = [50000, 100000, 150000, 200000]

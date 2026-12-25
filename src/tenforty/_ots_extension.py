@@ -1,12 +1,13 @@
 """Find the compiled OTS extensions, which a graph-only install does not have.
 
-OTS is compiled into one extension module per group of tax years, listed in
-the generated ``_ots_modules.OTS_MODULE_YEARS``; ``tenforty.otslib`` is the
-first. Each module's sources live in a same-named directory under
-``src/tenforty/`` with no ``__init__.py``. Without the compiled module,
-``import tenforty.otslib`` still succeeds: it imports that directory as an
-empty namespace package. So availability is decided by each module's loader,
-never by whether the import succeeds.
+The package ships OTS compiled into the extension modules listed in the
+generated ``_ots_modules.OTS_MODULE_YEARS``: ``tenforty.otslib``, for tax years
+2018-2023. An evaluation finds the module for its year in the active OTS
+catalog (``_ots_catalog``). Each module's sources live in a same-named
+directory under ``src/tenforty/`` with no ``__init__.py``. Without the compiled
+module, ``import tenforty.otslib`` still succeeds in a source tree: it imports
+that directory as an empty namespace package. So availability is decided by
+each module's loader, never by whether the import succeeds.
 """
 
 from __future__ import annotations
@@ -19,22 +20,11 @@ from functools import cache
 from types import ModuleType
 from typing import Any
 
+from ._ots_catalog import ots_catalog
 from ._ots_modules import OTS_MODULE_YEARS
 from .models import BackendUnavailableError
 
 OTS_MODULE = "tenforty.otslib"
-
-OTS_RETIRING_FROM_YEAR = min(
-    year
-    for name, years in OTS_MODULE_YEARS.items()
-    if name != OTS_MODULE
-    for year in years
-)
-"""The first tax year of the second OTS module: explicit OTS from it is deprecated.
-
-The first release that supports tax year 2026 stops running OTS for this year
-and later; ``backend="ots"`` for them warns until then.
-"""
 
 WINDOWS_REASON = (
     "tenforty on Windows ships the graph backend only, because OpenTaxSolver "
@@ -77,21 +67,24 @@ def _require_ots() -> None:
 
 
 def ots_module_name(year: Any) -> str:
-    """Name the OTS extension module that holds ``year``.
+    """Name the OTS extension module that holds ``year`` in the active catalog.
 
     A year no module holds goes to ``tenforty.otslib``, whose
     ``_evaluate_form`` rejects it as an unknown year/form combination.
     """
-    for name, years in OTS_MODULE_YEARS.items():
-        if year in years:
-            return name
-    return OTS_MODULE
+    return ots_catalog().module_name(year) or OTS_MODULE
 
 
 def load_ots_module(year: Any) -> ModuleType:
     """Return the compiled OTS extension that holds ``year``, or raise if absent."""
     _require_ots()
-    return importlib.import_module(ots_module_name(year))
+    name = ots_module_name(year)
+    if name not in OTS_MODULE_YEARS and not _is_extension_module(name):
+        raise BackendUnavailableError(
+            f"The OTS extension module {name} for tax year {year} is not built "
+            "in this install."
+        )
+    return importlib.import_module(name)
 
 
 class OtsLibrary:

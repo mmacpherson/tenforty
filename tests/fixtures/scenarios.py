@@ -19,7 +19,7 @@ Three tiers of test scenarios:
 import pytest
 
 from tenforty.state_facts import MODELS
-from tests.fixtures.ots_reference import evaluate_return
+from tests.fixtures.ots_reference import REFERENCE_ONLY_YEARS, evaluate_return
 
 from .helpers import graph_backend_available
 from .tax_scenario import KnownDefect, TaxScenario
@@ -30,15 +30,23 @@ def scenario_backend(scenario: TaxScenario) -> str:
     return scenario.backend or "ots"
 
 
+def _scenario_marks(scenario: TaxScenario) -> tuple:
+    if scenario_backend(scenario) != "ots":
+        return ()
+    if scenario.year in REFERENCE_ONLY_YEARS:
+        return (pytest.mark.requires_ots, pytest.mark.requires_ots_reference)
+    return (pytest.mark.requires_ots,)
+
+
 def scenario_params(scenarios) -> list:
-    """Parametrize scenarios, marking each one that runs on OTS ``requires_ots``."""
+    """Parametrize scenarios, marking each that runs on OTS ``requires_ots``.
+
+    A scenario that runs OTS for a reference year is also
+    ``requires_ots_reference``.
+    """
     return [
         pytest.param(
-            scenario,
-            id=scenario_id(scenario),
-            marks=pytest.mark.requires_ots
-            if scenario_backend(scenario) == "ots"
-            else (),
+            scenario, id=scenario_id(scenario), marks=_scenario_marks(scenario)
         )
         for scenario in scenarios
     ]

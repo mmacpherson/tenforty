@@ -18,13 +18,15 @@ import types
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tenforty._ots_catalog import use_ots_catalog
 from tenforty.models import (
-    OTS_FORM_CONFIG,
     FederalItemized,
     OTSFieldKind,
     OTSInputError,
 )
+from tests.fixtures.ots_reference import REFERENCE_OTS, evaluate_form
+
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
 
 POLICIES = ("raise", "warn", "ignore")
 
@@ -93,6 +95,7 @@ def test_amount_lines_require_one_finite_number(value):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("value", [50_000, 50_000.5, "50000", "50,000", "-12.5", "1e3"])
+@pytest.mark.requires_ots_reference
 def test_amount_lines_accept_finite_numbers(value):
     """Ints, floats and numeric strings (commas allowed) reach OTS."""
     result = evaluate_form(2024, federal_form_values={"L1a": value})
@@ -101,6 +104,7 @@ def test_amount_lines_accept_finite_numbers(value):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize(("value", "total"), [("", 0.0), ("100 250.5", 350.5)])
+@pytest.mark.requires_ots_reference
 def test_semicolon_amount_lines_take_an_empty_or_summed_entry(value, total):
     """A ';' line takes no entry (zero) or several summed."""
     result = evaluate_form(2024, federal_form_values={"L1a": value})
@@ -125,6 +129,7 @@ def test_boolean_lines_reject_non_boolean_values(value):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("value", ["Y", "n", "Yes", "no", "TRUE", "false", True, 0, 1])
+@pytest.mark.requires_ots_reference
 def test_boolean_lines_accept_what_ots_parses(value):
     """Every spelling OTS's boolean reader takes is accepted."""
     evaluate_form(2024, federal_form_values={"You_Blind?": value})
@@ -146,6 +151,7 @@ def test_text_lines_reject_values_that_break_the_input_file(value):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_text_lines_accept_an_ordinary_line():
     """Ordinary text with spaces is a valid text line."""
     evaluate_form(2024, federal_form_values={"Your1stName:": "Ada Lovelace"})
@@ -174,7 +180,7 @@ def test_parent_interpreter_survives_the_witness():
     """The witness run in a child process returns instead of exiting."""
     script = textwrap.dedent(
         """
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         from tenforty.models import OTSInputError
         for policy in ("raise", "warn", "ignore"):
             try:
@@ -207,6 +213,7 @@ def test_parent_interpreter_survives_the_witness():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_numpy_scalars_are_numbers():
     """A numpy integer or float on an amount line is a number, as before."""
     np = pytest.importorskip("numpy")
@@ -235,7 +242,7 @@ def test_witness_is_refused_in_a_child_before_any_engine_call(key, value):
     script = textwrap.dedent(
         f"""
         from tenforty.core import otslib
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         from tenforty.models import OTSInputError
         calls = []
         real = otslib._evaluate_form
@@ -289,6 +296,7 @@ def test_amount_lines_take_only_the_ascii_grammar_ots_reads(value, monkeypatch):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("value", ["1,000", "12,345.67", "1e3", "5.", ".5", "-0"])
+@pytest.mark.requires_ots_reference
 def test_amount_lines_accept_ascii_numbers(value):
     """Grouped thousands and the decimal forms OTS's valid_float takes."""
     evaluate_form(2024, federal_form_values={"L1a": value})
@@ -318,6 +326,7 @@ def test_unresolved_lines_fail_closed_for_raw_callers(key, value, monkeypatch):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_unresolved_lines_accept_their_template_default():
     """Passing the default explicitly is the same as omitting the line."""
     assert evaluate_form(
@@ -347,7 +356,13 @@ def test_declared_schemas_for_status_and_force_itemize(year, key, value, ok):
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize(("value", "ok"), [("é" * 200, True), ("é" * 300, False)])
+@pytest.mark.parametrize(
+    ("value", "ok"),
+    [
+        pytest.param("é" * 200, True, marks=pytest.mark.requires_ots_reference),
+        ("é" * 300, False),
+    ],
+)
 def test_text_is_bounded_in_utf8_bytes(value, ok):
     """400 bytes fit OTS's buffers; 600 bytes (300 characters) do not."""
     if ok:
@@ -405,7 +420,9 @@ def _typed_samples(annotation):
 
 
 def _ots_returns():
-    from tenforty.models import NATURAL_FORM_CONFIG, STATE_TO_FORM, OTSState
+    from tenforty.models import STATE_TO_FORM, OTSState
+
+    NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
 
     for year, form_id in NATURAL_FORM_CONFIG:
         if form_id != "US_1040":
@@ -416,6 +433,14 @@ def _ots_returns():
                 yield year, state
 
 
+@pytest.fixture
+def reference_catalog():
+    """Run the test with the reference years in the OTS catalog."""
+    with use_ots_catalog(REFERENCE_OTS) as catalog:
+        yield catalog
+
+
+@pytest.mark.usefixtures("reference_catalog")
 def test_every_typed_mapping_value_passes_the_validator():
     """What the typed path sends for each input value is what OTS can read.
 
@@ -431,12 +456,10 @@ def test_every_typed_mapping_value_passes_the_validator():
         map_natural_to_ots_input,
         prepare_ots_form_values,
     )
-    from tenforty.models import (
-        NATURAL_FORM_CONFIG,
-        STATE_TO_FORM,
-        SUBORDINATE_FORM_CONFIG,
-        TaxReturnInput,
-    )
+    from tenforty.models import STATE_TO_FORM, TaxReturnInput
+
+    NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+    SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
 
     samples = {
         name: _typed_samples(info.annotation)
@@ -509,6 +532,7 @@ def test_canonical_spelling_is_fixed_point_with_a_leading_digit(value):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("value", SPELLINGS)
+@pytest.mark.requires_ots_reference
 def test_spellings_python_reads_are_written_canonically(value, monkeypatch):
     """'-.5' and its kin reach OTS as '-0.5', which valid_float accepts."""
     from tenforty.core import otslib
@@ -530,12 +554,13 @@ def test_spellings_python_reads_are_written_canonically(value, monkeypatch):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_canonical_spellings_round_trip_the_native_parser_in_a_child():
     """Boundary values written canonically are read back by OTS, not exited on."""
     values = SPELLINGS + [repr(v) for v in BOUNDARY_NUMBERS]
     script = textwrap.dedent(
         f"""
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         for value in {values!r}:
             result = evaluate_form(2024, federal_form_values={{"L1a": value}})
             print(repr(result["federal"].get("L1z", 0.0)))
@@ -619,6 +644,7 @@ def test_not_applicable_is_not_a_general_yes_no_answer(key):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_every_yes_no_alias_round_trips_every_reader_in_a_child():
     """Every alias on every resolved yes/no line, every year, as Y/N computes.
 
@@ -631,7 +657,7 @@ def test_every_yes_no_alias_round_trips_every_reader_in_a_child():
     script = textwrap.dedent(
         f"""
         import json
-        from tenforty.core import evaluate_form
+        from tests.fixtures.ots_reference import evaluate_form
         from tenforty.models import OTSError
 
         def run(year, keys, value):

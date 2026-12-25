@@ -108,8 +108,8 @@ Each is a field of `state_facts.NY(...)`.
 - A negative or non-finite amount for any fact.
 - `dependent_exemptions` and `state_adjustment` when nonzero. Line 36 counts
   dependents from `num_dependents`.
-- On `backend="ots"`, the returns OTS's tax computation worksheets cannot
-  compute (tenforty-s48h.94, upstream report 9): 2021-2025 Single or
+- On OTS, the returns OTS's tax computation worksheets cannot
+  compute (tenforty-s48h.94, upstream report 9): 2021-2023 Single or
   Married/Sep with New York AGI over $5,008,000 (taxable income over
   $5,000,000, where OTS used to end the Python process, or AGI over
   $25,000,000, where it gave a tenth of the tax), and the three 2021 ranges in

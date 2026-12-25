@@ -2366,8 +2366,10 @@ def or_ots_assumptions(
 ) -> tuple[Assumption, ...]:
     """Return the Oregon rules an OTS return leaves out, where they apply.
 
-    OTS reaches Oregon only with backend='ots'; its map passes none of these
-    lines. Each is reported where the inputs show the return could have it.
+    OTS has an Oregon return only from 2024, which the package computes on the
+    graph backend; the tests run OTS Oregon as a reference. Its map passes none
+    of these lines. Each is reported where the inputs show the return could
+    have it.
     """
     if not (row.engine == "ots" and row.state == "OR"):
         return ()

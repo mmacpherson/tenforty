@@ -38,10 +38,7 @@ from tenforty.mappings import (
     state_output_lines,
 )
 from tenforty.models import (
-    NATURAL_FORM_CONFIG,
-    OTS_FORM_CONFIG,
     STATE_TO_FORM,
-    SUBORDINATE_FORM_CONFIG,
     NaturalFormMapping,
     OTSFilingStatus,
     OTSState,
@@ -49,7 +46,15 @@ from tenforty.models import (
     UnsupportedInputError,
 )
 from tenforty.state_facts import IN
-from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
+from tests.fixtures.ots_reference import (
+    REFERENCE_OTS,
+    evaluate_return,
+    evaluate_returns,
+)
+
+NATURAL_FORM_CONFIG = REFERENCE_OTS.natural
+OTS_FORM_CONFIG = REFERENCE_OTS.forms
+SUBORDINATE_FORM_CONFIG = REFERENCE_OTS.subordinate
 
 OTS_FORM_IDS = {
     "schedule_se": "US_1040_Sched_SE",
@@ -340,6 +345,7 @@ def test_status_guard_fails_when_the_mapping_is_removed(monkeypatch, year, form_
 
 @pytest.mark.parametrize(("state", "status"), [("MA", "Widow(er)")])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_refuses_a_filing_status_the_state_program_cannot_compute(state, status):
     """MA_1 has no Widow(er) case, and Form 1 no such status to lower it to.
 

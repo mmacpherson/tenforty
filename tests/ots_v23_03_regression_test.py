@@ -7,7 +7,7 @@ v23.03 fixed two bugs:
 
 import pytest
 
-from tenforty.core import evaluate_form
+from tests.fixtures.ots_reference import evaluate_form
 
 
 @pytest.mark.requires_ots
@@ -31,18 +31,21 @@ class TestSchedule1AMFS:
             },
         )
 
+    @pytest.mark.requires_ots_reference
     def test_mfs_excludes_schedule_1a_deductions(self):
         """MFS should get zero Schedule 1-A deduction (Parts II-V excluded)."""
         result = self._evaluate_with_s1a("Married/Sep")
         federal = result["federal"]
         assert federal.get("S1A_38", 0) == 0
 
+    @pytest.mark.requires_ots_reference
     def test_single_gets_schedule_1a_deductions(self):
         """Non-MFS filers should get Schedule 1-A deductions from Parts II-V."""
         result = self._evaluate_with_s1a("Single")
         federal = result["federal"]
         assert federal.get("S1A_38", 0) > 0
 
+    @pytest.mark.requires_ots_reference
     def test_mfs_pays_more_tax_than_if_s1a_applied(self):
         """MFS tax should equal a baseline with no S1A inputs (deductions excluded)."""
         with_s1a = self._evaluate_with_s1a("Married/Sep")
@@ -67,6 +70,7 @@ class TestCASALTCap:
     v23.02 used the old $10K/$5K caps; v23.03 corrects them to $40K/$20K.
     """
 
+    @pytest.mark.requires_ots_reference
     def test_ca_salt_not_capped_at_10k(self):
         """CA should allow SALT deductions above $10K (up to $40K for non-MFS)."""
         salt_amount = 25_000
@@ -88,6 +92,7 @@ class TestCASALTCap:
             f"(would be $10,000 with old v23.02 cap)"
         )
 
+    @pytest.mark.requires_ots_reference
     def test_ca_salt_mfs_not_capped_at_5k(self):
         """MFS CA filers should allow SALT above $5K (up to $20K)."""
         salt_amount = 15_000
@@ -109,6 +114,7 @@ class TestCASALTCap:
             f"(would be $5,000 with old v23.02 cap)"
         )
 
+    @pytest.mark.requires_ots_reference
     def test_ca_salt_capped_at_40k(self):
         """SALT above $40K should still be capped for non-MFS."""
         result = evaluate_form(
@@ -126,6 +132,7 @@ class TestCASALTCap:
         ca_salt = ca.get("SchedCA540_Part2_5ea", 0)
         assert ca_salt == 40_000
 
+    @pytest.mark.requires_ots_reference
     def test_ca_salt_mfs_capped_at_20k(self):
         """SALT above $20K should still be capped for MFS."""
         result = evaluate_form(

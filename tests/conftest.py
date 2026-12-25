@@ -61,6 +61,12 @@ def pytest_configure(config):
         "without_ots: the test runs without the OTS extension; overrides "
         "requires_ots from a module, a parameter or the backend='ots' convention",
     )
+    config.addinivalue_line(
+        "markers",
+        "requires_ots_reference: the test runs OTS for a year the package does "
+        "not ship (tests/fixtures/ots_reference), which only a development "
+        "checkout builds; --without-ots-reference deselects it",
+    )
 
 
 def pytest_addoption(parser):
@@ -82,6 +88,13 @@ def pytest_addoption(parser):
         help="test a graph-only install: deselect requires_ots tests; refused "
         "when the OTS extension is installed",
     )
+    parser.addoption(
+        "--without-ots-reference",
+        action="store_true",
+        help="test an installed wheel, which carries no OTS for 2024 on: "
+        "deselect requires_ots_reference tests; refused when the tests' OTS "
+        "reference is built",
+    )
 
 
 _OTS_PARAMETERS = ("backend", "engine")
@@ -102,13 +115,67 @@ def needs_ots(item) -> bool:
     )
 
 
+def _names_reference_year(value) -> bool:
+    from .fixtures.ots_reference import REFERENCE_ONLY_YEARS
+
+    value = getattr(value, "value", value)
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return value in REFERENCE_ONLY_YEARS
+    if isinstance(value, tuple | list):
+        return any(map(_names_reference_year, value))
+    if isinstance(value, dict):
+        return _names_reference_year(value.get("year"))
+    return False
+
+
+def _reference_year_case(item) -> bool:
+    callspec = getattr(item, "callspec", None)
+    return callspec is not None and any(
+        map(_names_reference_year, callspec.params.values())
+    )
+
+
+def _is_ots_case(item) -> bool:
+    callspec = getattr(item, "callspec", None)
+    chooses_backend = callspec is not None and any(
+        name in callspec.params for name in _OTS_PARAMETERS
+    )
+    return needs_ots(item) or not chooses_backend
+
+
+def needs_ots_reference(item) -> bool:
+    """Whether this collected test runs OTS for a year the package does not ship.
+
+    Decided per test and per parametrized case, never per module:
+
+    - an OTS case parametrized with a reference year (a ``year`` value, or a
+      tuple or row holding one) needs the reference;
+    - a test or case marked ``requires_ots_reference`` needs it in its OTS
+      cases, for a reference year chosen inside the test. A test that takes no
+      ``backend``/``engine`` parameter is wholly an OTS case; in one that does,
+      the graph and auto cases run on an installed wheel.
+
+    A test that reaches the reference only for shipped years, or only for
+    refusals made before any native call, runs against an installed wheel.
+    """
+    if item.get_closest_marker("requires_ots_reference") and _is_ots_case(item):
+        return True
+    return needs_ots(item) and _reference_year_case(item)
+
+
 def pytest_collection_modifyitems(config, items):
-    """Mark OTS-parametrized cases; deselect, not skip, OTS tests when graph-only.
+    """Mark OTS-parametrized cases; deselect, not skip, OTS tests an install lacks.
 
     A case parametrized with ``backend="ots"`` or ``engine="ots"`` is
     ``requires_ots`` by convention; anything else that needs OTS carries the
     marker explicitly. ``without_ots`` overrides both, for a test that takes
-    ``backend="ots"`` but is refused or routed before any evaluation.
+    ``backend="ots"`` but is refused or routed before any evaluation. A case
+    that runs OTS for a reference year (``needs_ots_reference``) also
+    ``requires_ots``; ``--without-ots-reference`` deselects exactly those
+    cases, for an installed wheel, and ``--graph-only`` deselects every OTS
+    test.
 
     A deselected test is not a skip, so --require-graph's skip accounting is
     unchanged. The option is refused on an install that has OTS, so the marker
@@ -117,6 +184,25 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if _runs_on_ots(item):
             item.add_marker(pytest.mark.requires_ots)
+    reference_cases = [item for item in items if needs_ots_reference(item)]
+    for item in reference_cases:
+        item.add_marker(pytest.mark.requires_ots)
+    if config.getoption("--without-ots-reference"):
+        from .fixtures.ots_reference import reference_installed
+
+        if reference_installed():
+            raise pytest.UsageError(
+                "--without-ots-reference: the tests' OTS reference is built; "
+                "run without --without-ots-reference"
+            )
+        deselected = [
+            item
+            for item in reference_cases
+            if not item.get_closest_marker("without_ots")
+        ]
+        if deselected:
+            config.hook.pytest_deselected(items=deselected)
+            items[:] = [item for item in items if item not in deselected]
     if not config.getoption("--graph-only"):
         return
     from tenforty._ots_extension import ots_extension_installed

@@ -1,8 +1,10 @@
 """Every public way to compute a return applies the 2025.14 refusals.
 
 Graph: a state outside graph scope is refused unless ``allow_unvalidated=True``,
-which must be a real bool. OTS: every Michigan return, and a nonzero state input
-the OTS map does not deliver, are refused. Entry points are enumerated from the
+which must be a real bool. OTS: every tax year from 2024 is refused, being
+graph-only; in the tests' OTS reference, every Michigan return, and a nonzero
+state input the OTS map does not deliver, are refused. Entry points are
+enumerated from the
 package and the backend classes, so a new public method fails here until it is
 listed with its witness.
 """
@@ -18,8 +20,8 @@ from tenforty.backends.graph import GraphBackend
 from tenforty.backends.ots import OTSBackend
 from tenforty.models import OTSState, TaxReturnInput
 
+from .fixtures import ots_reference
 from .fixtures.helpers import out_of_scope_ots_state
-from .fixtures.ots_deprecation import explicit_ots_warning
 
 UNVALIDATED_STATE, UNVALIDATED_REASON = out_of_scope_ots_state(2025)
 
@@ -166,9 +168,9 @@ OTS_ENTRY_POINTS = {
     "evaluate_return": lambda **kw: tenforty.evaluate_return(backend="ots", **kw),
     "evaluate_returns": lambda **kw: tenforty.evaluate_returns(backend="ots", **kw),
     "OTSBackend().evaluate": lambda **kw: OTSBackend().evaluate(TaxReturnInput(**kw)),
-    "get_backend('ots').evaluate": lambda **kw: get_backend("ots").evaluate(
-        TaxReturnInput(**kw)
-    ),
+    "get_backend('ots').evaluate": lambda **kw: get_backend(
+        "ots", year=kw["year"]
+    ).evaluate(TaxReturnInput(**kw)),
     "core.evaluate_natural_input_form": lambda **kw: core.evaluate_natural_input_form(
         TaxReturnInput(**kw).year,
         TaxReturnInput(**kw).state,
@@ -176,23 +178,26 @@ OTS_ENTRY_POINTS = {
     ),
 }
 
-DEPRECATION_SILENT_OTS_ENTRY_POINTS = {"core.evaluate_natural_input_form"}
-"""Raw OTS entry points that take no backend choice and so never warn."""
 
-
-def _entry_warning(warns: bool):
-    """Expect the explicit-OTS deprecation warning, or require that there is none."""
-    return explicit_ots_warning("ots" if warns else "auto")
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("name", sorted(OTS_ENTRY_POINTS))
+def test_ots_entry_point_refuses_a_graph_only_year(name, year):
+    """No public OTS path computes a tax year from 2024: the graph is its engine."""
+    with pytest.raises(UnsupportedReturnError) as refusal:
+        OTS_ENTRY_POINTS[name](year=year, state="MA", w2_income=60_000.0)
+    assert refusal.value.code == "graph_only_year"
+    assert refusal.value.details == {"tax_year": year}
 
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("name", sorted(OTS_ENTRY_POINTS))
 def test_ots_entry_point_refuses_michigan(name):
-    """No public OTS path computes a Michigan return."""
-    warns = name in {"OTSBackend().evaluate", "get_backend('ots').evaluate"}
-    with pytest.raises(UnsupportedReturnError, match="OTS Michigan applies no"):
-        with _entry_warning(warns):
-            OTS_ENTRY_POINTS[name](year=2025, state="MI", w2_income=85_000.0)
+    """No OTS path computes a Michigan return, in the tests' OTS reference."""
+    with (
+        ots_reference.reference(),
+        pytest.raises(UnsupportedReturnError, match="OTS Michigan applies no"),
+    ):
+        OTS_ENTRY_POINTS[name](year=2025, state="MI", w2_income=85_000.0)
 
 
 @pytest.mark.requires_ots
@@ -202,12 +207,10 @@ def test_ots_entry_point_refuses_an_undelivered_state_input(name):
 
     MA 2023 is OTS-only, so auto reaches the same OTS refusal.
     """
-    warns = name == "get_backend('ots').evaluate"
     with pytest.raises(UnsupportedInputError, match=r"tenforty-r91\.14"):
-        with _entry_warning(warns):
-            OTS_ENTRY_POINTS[name](
-                year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
-            )
+        OTS_ENTRY_POINTS[name](
+            year=2023, state="MA", w2_income=60_000.0, long_term_capital_gains=1.0
+        )
 
 
 @pytest.mark.requires_graph
@@ -230,10 +233,11 @@ def test_the_default_reaches_the_ots_refusals_where_it_routes_to_ots():
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("name", sorted(OTS_ENTRY_POINTS))
+@pytest.mark.requires_ots_reference
 def test_ots_entry_point_still_computes_a_served_return(name):
     """The refusals are narrow: an ordinary MA return computes everywhere."""
-    warns = name not in DEPRECATION_SILENT_OTS_ENTRY_POINTS
-    with _entry_warning(warns):
+    assert OTS_ENTRY_POINTS[name](year=2023, state="MA", w2_income=60_000.0) is not None
+    with ots_reference.reference():
         result = OTS_ENTRY_POINTS[name](year=2025, state="MA", w2_income=60_000.0)
     assert result is not None
 

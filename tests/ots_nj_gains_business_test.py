@@ -38,8 +38,9 @@ import pytest
 
 import tenforty
 from tenforty import core
-from tenforty.models import NATURAL_FORM_CONFIG
 from tests.fixtures import ots_reference
+
+NATURAL_FORM_CONFIG = ots_reference.REFERENCE_OTS.natural
 
 YEARS = (2023, 2024, 2025)
 CENT = 0.005

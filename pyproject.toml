@@ -80,9 +80,6 @@ language_level = "3"
 
 [tool.pytest.ini_options]
 addopts = "-v --tb=short"
-# A test that runs explicit OTS on a deprecated year through the public route
-# expects the warning; the rest reach OTS through tests/fixtures/ots_reference.
-filterwarnings = ["error::tenforty.models.OTSBackendDeprecationWarning"]
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -140,13 +137,12 @@ unfixable = []
 [tool.setuptools]
 include-package-data = false
 package-dir = { "" = "src" }
-packages = ["tenforty", "tenforty.otslib", "tenforty.otslib_from2024", "tenforty.backends", "tenforty.forms", "tenforty.graphlib"]
+packages = ["tenforty", "tenforty.otslib", "tenforty.backends", "tenforty.forms", "tenforty.graphlib"]
 
 [tool.setuptools.package-data]
 "tenforty" = [".agents/skills/tenforty/SKILL.md"]
 "tenforty.forms" = ["*.json", "*.md"]
 "tenforty.otslib" = ["*.pyx", "*.pxd", "*.cpp"]
-"tenforty.otslib_from2024" = ["*.pyx", "*.pxd", "*.cpp"]
 
 # uv reuses a built tenforty unless one of these changes. The build-mode
 # variables decide which extensions setup.py compiles, so switching mode

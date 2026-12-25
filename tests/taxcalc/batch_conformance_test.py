@@ -91,6 +91,7 @@ backends = pytest.mark.parametrize(
 
 
 @backends
+@pytest.mark.requires_ots_reference
 def test_zip_batch_matches_scalar(backend):
     """A multi-row zip batch must reproduce scalar results row for row."""
     cases = _sample_cases()
@@ -116,6 +117,7 @@ def test_zip_batch_matches_scalar(backend):
 
 
 @backends
+@pytest.mark.requires_ots_reference
 def test_cross_grid_matches_scalar(backend):
     """A 2-status x 3-income cross grid must contain exactly the 6 scalar results."""
     statuses = ["Single", "Head_of_House"]

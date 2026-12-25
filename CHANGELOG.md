@@ -1,22 +1,40 @@
 ## [Unreleased]
 
-### Deprecated — explicit `backend="ots"` for 2024 and later
+### Breaking change — OpenTaxSolver computes tax years 2018–2023 only
 
-**The first release that supports tax year 2026 stops running OTS for tax
-years 2024 and later.** From then, `backend="ots"` for those years raises an
-error. The `backend` argument stays, and OTS remains for 2018–2023.
+**`backend="ots"` for 2024 or later now raises.** The graph engine is the only
+engine for 2024 and later; OTS remains for 2018–2023. Omitting `backend` (or
+passing `"auto"` or `"graph"`) gives the same results as 2025.15.
 
-- `backend="ots"` for 2024 or 2025 now emits
-  `tenforty.OTSBackendDeprecationWarning`, a `FutureWarning`, once per
-  call. A batch warns once and names its 2024-and-later years.
-  `tenforty.backends.get_backend("ots", ...)` and `OTSBackend.evaluate` warn
-  the same way. Results are unchanged.
+- `evaluate_return`, `evaluate_returns` (one 2024-or-later row refuses the
+  whole batch), `tenforty.backends.get_backend("ots", year)`,
+  `OTSBackend.evaluate`, `tenforty.core.evaluate_form` and
+  `tenforty.core.evaluate_natural_input_form` raise
+  `tenforty.UnsupportedReturnError` (a `ValueError`) with
+  `code == "graph_only_year"` and `details == {"tax_year": <year>}`, before
+  evaluating anything and whatever `on_error` says. The message reads:
+  "Tax year 2024 is graph-only: from 2024 the graph backend is the only
+  engine tenforty runs, so backend='ots' cannot compute it. Omit backend, or
+  pass backend='auto' or backend='graph'. OTS computes tax years 2018-2023.
+  See docs/backends.md." For a state outside graph scope it names
+  `backend='graph'` with `allow_unvalidated=True` instead.
 - **To move off it, omit `backend`.** The graph engine is already the default
-  for every 2024 and 2025 return OTS computes. Check the
+  for every 2024 and 2025 return OTS computed. Check the
   [migration guide](docs/migrating-to-graph-default.md) for your state.
-- The deprecated `state_adjustment` for California is read only by OTS. Pass
-  California itemized deductions as `state_facts.CA(itemized_deductions=...)`.
-- See [Explicit OTS for 2024 and later is deprecated](docs/backends.md#explicit-ots-for-2024-and-later-is-deprecated).
+- `get_backend("ots")` with no year uses its default year, 2024, so it now
+  raises. Pass a year from 2018 to 2023.
+- `tenforty.OTSBackendDeprecationWarning` stays importable, so warning filters
+  that name it keep working, but nothing emits it.
+- California's `state_adjustment` for 2024 and later was read only by OTS;
+  the graph refuses it with `UnsupportedInputError`. Pass California itemized
+  deductions as `state_facts.CA(itemized_deductions=...)`.
+- Wheels and the sdist ship OTS for 2018–2023 only. The OTS-only install
+  (`TENFORTY_WITHOUT_GRAPH=1`) computes 2018–2023; 2024 and later need the
+  graph backend. A development checkout still builds OTS for 2024 and later
+  as a test-only reference (`tenforty.otslib_from2024`); the new pytest marker
+  `requires_ots_reference` and option `--without-ots-reference` select the
+  tests that need it.
+- See [Tax years 2024 and later are graph-only](docs/backends.md#tax-years-2024-and-later-are-graph-only).
 
 ## [2025.15] - 2026-12-23
 

@@ -27,15 +27,12 @@ def smoke():
     "graph" not in available_backends(), reason="graph backend not built"
 )
 @pytest.mark.requires_ots
-@pytest.mark.filterwarnings("ignore::tenforty.models.OTSBackendDeprecationWarning")
 def test_smoke_passes_against_dev_install(smoke, capsys):
-    """Both backends evaluate every advertised year on this install.
-
-    The script evaluates each OTS year through explicit ``backend="ots"``, so
-    the 2024-and-later deprecation warning is expected and not its subject.
-    """
+    """Both backends evaluate every advertised year; OTS refuses graph-only years."""
     assert smoke.main(["--allow-source-tree"]) == 0
-    assert "evaluated" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "evaluated" in out
+    assert "refused graph-only years on OTS" in out
 
 
 def test_smoke_rejects_source_tree_import(smoke, monkeypatch, tmp_path):
@@ -65,7 +62,9 @@ def test_smoke_graph_only_mode_passes_on_a_graph_only_install(
 ):
     """--expect-backends graph evaluates graph and checks every OTS refusal."""
     assert smoke.main(["--allow-source-tree", "--expect-backends", "graph"]) == 0
-    assert "refused OTS, typed, under every on_error" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "refused OTS, typed, under every on_error" in out
+    assert "refused graph-only years on OTS" in out
 
 
 @pytest.mark.requires_ots

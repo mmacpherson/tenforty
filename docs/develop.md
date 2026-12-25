@@ -16,10 +16,12 @@ calculating US taxes.
    another for processing California state taxes (CA 540), and so on. `tenforty`
    includes some code that amalgamates the code for each of those individual
    form binaries, for each supported tax year, into C++/Cython extension
-   modules, one per group of tax years: `tenforty.otslib` (2018-2023) and
-   `tenforty.otslib_from2024` (2024 on). Each module exposes
-   `_evaluate_form` for its own years, and `tenforty.core.otslib._evaluate_form`
-   passes each call to the module that holds its year:
+   modules, one per group of tax years: `tenforty.otslib` (2018-2023), which
+   ships, and `tenforty.otslib_from2024` (2024 on), which a development
+   checkout builds as a test-only reference (see [Testing](#testing)). Each
+   module exposes `_evaluate_form` for its own years, and
+   `tenforty.core.otslib._evaluate_form` passes each call to the shipped module
+   that holds its year:
 
        _evaluate_form(year: int, form: str, form_text: str) -> str
 
@@ -119,10 +121,14 @@ pytest
 |-------------------------|-------------------------------------------------------------------|
 | `core.py`               | Business logic for layers 2 and 3 above.                          |
 | `models.py`             | Pydantic models and natural-language mappings.                    |
-| `_ots_form_models.py`   | Programmatically-generated representations of required fields for all OTS forms. |
-| `otslib/`, `otslib_from2024/` | Cython module source code, one module per group of tax years. See [`ots/README.md`](../ots/README.md). |
-| `_ots_modules.py`       | Programmatically-generated map from each OTS module to the tax years it holds. |
-| `_ots_extension.py`     | Finds the OTS modules and dispatches each call to the one holding its year. |
+| `_ots_form_models.py`   | Programmatically-generated representations of required fields for the shipped OTS years' forms (2018-2023). |
+| `otslib/`, `otslib_from2024/` | Cython module source code, one module per group of tax years; `otslib_from2024/` is test-only. See [`ots/README.md`](../ots/README.md). |
+| `_ots_modules.py`       | Programmatically-generated map from each shipped OTS module to the tax years it holds. |
+| `_ots_extension.py`     | Finds the shipped OTS modules and dispatches each call to the one holding its year. |
+
+The test-only OTS for 2024 on keeps its Python side under
+`tests/fixtures/ots_reference/`: its generated `_ots_form_models.py` and
+`_ots_modules.py`, and the input maps the tests use to run it.
 
 
 The Cython interface to OTS under `otslib/` and `otslib_from2024/` is generated
@@ -292,6 +298,28 @@ interpreter that the virtual environment is configured with. (So far) we've
 found that if the tests pass in one interpreter, they tend to pass in the others
 in CI/CD; and this structure avoids the complexity of e.g. a local `tox`
 configuration.
+
+#### The test-only OTS reference
+
+From 2024 the graph backend is the only engine tenforty runs: wheels and the
+sdist ship OTS for 2018-2023 only. A development checkout also builds
+`tenforty.otslib_from2024`, OTS for 2024 on, which the test suite uses as a
+reference: the cross-backend parity tests, the taxcalc differential, the
+known-defect strict xfails and the [patch registry](ots-patches.md) run it.
+Nothing in the shipped package imports it.
+
+Two pytest options select tests for a partial install. `tests/conftest.py`
+marks a case parametrized with `backend="ots"` as `requires_ots`, and a test
+whose module reaches the reference as `requires_ots_reference` as well; other
+tests carry the marker explicitly.
+
+| Marker | Option that deselects it | Used for |
+|---|---|---|
+| `requires_ots` | `--graph-only` | A graph-only install, which has no OTS at all (every Windows build). |
+| `requires_ots_reference` | `--without-ots-reference` | An installed wheel, which has OTS for 2018-2023 but not the test-only reference. |
+
+Each option refuses to run when the install has what it deselects, so a lane
+cannot skip tests it could run.
 
 
 ## Runbook

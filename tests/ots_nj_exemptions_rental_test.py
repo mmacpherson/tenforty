@@ -27,8 +27,9 @@ from dataclasses import dataclass
 
 import pytest
 
-from tenforty.models import NATURAL_FORM_CONFIG
 from tests.fixtures import ots_reference
+
+NATURAL_FORM_CONFIG = ots_reference.REFERENCE_OTS.natural
 
 CENT = 0.005
 RECORD = "docs/validation/derivations/nj-exemptions-rental-2024-2025.md"
@@ -262,12 +263,14 @@ def test_an_age_flag_that_reaches_line_7_is_reported(year, filing_status, flags)
         ("Married/Sep", {"spouse_65_or_older": True}),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_no_age_flag_reaching_line_7_reports_nothing(filing_status, flags):
     """No flag, or a spouse flag on a return OTS does not count it for, is silent."""
     assert NJ_AGE_65 not in _nj_ids(_nj_return(filing_status, **flags))
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_another_state_never_reports_the_nj_record():
     """A federal age flag on NC carries no NJ line 7 convention."""
     other_state = ots_reference.evaluate_return(
@@ -282,6 +285,7 @@ def test_another_state_never_reports_the_nj_record():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_batch_rows_carry_the_record_exactly_where_the_scalar_does():
     """The frame's assumptions column agrees with evaluate_return row by row."""
     import json

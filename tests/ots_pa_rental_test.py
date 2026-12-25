@@ -27,8 +27,9 @@ from dataclasses import dataclass
 
 import pytest
 
-from tenforty.models import NATURAL_FORM_CONFIG
 from tests.fixtures import ots_reference
+
+NATURAL_FORM_CONFIG = ots_reference.REFERENCE_OTS.natural
 
 CENT = 0.005
 RECORD = "docs/validation/derivations/pa-rental-2024-2025.md"
@@ -141,6 +142,7 @@ def _ids(result):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("amount", [20_000.0, -8_000.0])
+@pytest.mark.requires_ots_reference
 def test_joint_return_with_rental_reports_household_totals(amount):
     """Scenario 4's gap: the household rental total hides each spouse's share."""
     (record,) = [
@@ -163,12 +165,14 @@ def test_joint_return_with_rental_reports_household_totals(amount):
         ("Married/Sep", {"rental_income": -8_000.0}),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_no_rental_or_no_joint_return_reports_nothing(filing_status, amounts):
     """Only a joint return with a rental amount carries the record."""
     assert PA_JOINT_CLASSES not in _ids(_pa_return(filing_status, **amounts))
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_batch_rows_carry_the_record_exactly_where_the_scalar_does():
     """The frame's assumptions column agrees with evaluate_return row by row."""
     frame = ots_reference.evaluate_returns(

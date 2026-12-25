@@ -1,11 +1,13 @@
 """OTS is compiled into one extension per group of tax years, and they agree.
 
 ``ots/amalgamate.py`` splits the tracked releases into the outputs in
-``OTS_OUTPUTS``. Each output becomes one extension module; the generated
-``_ots_modules.OTS_MODULE_YEARS`` maps each module to its years, and the build
-files name the same packages. These tests hold the modules, the map, the build
-files and the generator to one another, and check that every year and form the
-tracked releases carry is served by exactly one module.
+``OTS_OUTPUTS``. Each output becomes one extension module. A shipped output's
+module is named in the package's generated ``_ots_modules.OTS_MODULE_YEARS``
+and its build files; a test-only output's module is named in the tests' OTS
+reference map, and only a development checkout builds it. These tests hold the
+modules, the maps, the build files and the generator to one another, and check
+that every year and form the tracked releases carry is served by exactly one
+module.
 """
 
 import importlib
@@ -25,7 +27,12 @@ except ModuleNotFoundError:  # pragma: no cover - Python 3.10 compatibility
 
 import build_commands
 from tenforty import _ots_extension, core
+from tenforty._ots_catalog import use_ots_catalog
 from tenforty._ots_modules import OTS_MODULE_YEARS
+from tests.fixtures.ots_reference import REFERENCE_OTS
+from tests.fixtures.ots_reference._ots_modules import (
+    OTS_MODULE_YEARS as REFERENCE_MODULE_YEARS,
+)
 
 REPO = Path(__file__).resolve().parent.parent
 OTS_DIR = REPO / "ots"
@@ -33,6 +40,19 @@ TARBALLS = sorted((OTS_DIR / "ots-releases").glob("OpenTaxSolver*.tgz"))
 
 sys.path.insert(0, str(OTS_DIR))
 import amalgamate  # noqa: E402
+
+ALL_MODULE_YEARS = OTS_MODULE_YEARS | REFERENCE_MODULE_YEARS
+SHIPPED_OUTPUTS = [output for output in amalgamate.OTS_OUTPUTS if output.shipped]
+TEST_ONLY_OUTPUTS = [output for output in amalgamate.OTS_OUTPUTS if not output.shipped]
+
+
+def _module_param(name: str):
+    """Return a module case, marking a test-only module as needing the reference."""
+    marks = () if name in OTS_MODULE_YEARS else pytest.mark.requires_ots_reference
+    return pytest.param(name, id=name, marks=marks)
+
+
+MODULE_PARAMS = [_module_param(name) for name in ALL_MODULE_YEARS]
 
 
 @cache
@@ -55,42 +75,60 @@ def _tracked_years() -> set[int]:
 
 def test_module_years_are_disjoint_and_cover_every_tracked_year():
     """Each tracked year is in exactly one module, and each module holds a year."""
-    held = [year for years in OTS_MODULE_YEARS.values() for year in years]
+    held = [year for years in ALL_MODULE_YEARS.values() for year in years]
     assert len(held) == len(set(held))
     assert set(held) == _tracked_years()
-    assert all(OTS_MODULE_YEARS.values())
+    assert all(ALL_MODULE_YEARS.values())
 
 
 def test_module_map_follows_the_generator_outputs():
-    """The map lists each output's module with exactly the years the output holds."""
-    assert list(OTS_MODULE_YEARS) == [o.module for o in amalgamate.OTS_OUTPUTS]
+    """Each map lists its outputs' modules with exactly the years each holds.
+
+    The package's map names the shipped outputs alone, the reference's map the
+    test-only ones.
+    """
+    assert list(OTS_MODULE_YEARS) == [o.module for o in SHIPPED_OUTPUTS]
+    assert list(REFERENCE_MODULE_YEARS) == [o.module for o in TEST_ONLY_OUTPUTS]
     for output in amalgamate.OTS_OUTPUTS:
-        assert set(OTS_MODULE_YEARS[output.module]) == {
+        assert set(ALL_MODULE_YEARS[output.module]) == {
             year for year in _tracked_years() if output.holds(year)
         }
 
 
 def test_the_split_year_divides_the_outputs():
-    """The first output ends the year before ``SPLIT_YEAR``; the second starts at it."""
+    """The shipped output ends the year before ``SPLIT_YEAR``; the test-only starts it."""
     first, second = amalgamate.OTS_OUTPUTS
+    assert first.shipped and not second.shipped
     assert max(OTS_MODULE_YEARS[first.module]) < amalgamate.SPLIT_YEAR
-    assert min(OTS_MODULE_YEARS[second.module]) == amalgamate.SPLIT_YEAR
+    assert min(REFERENCE_MODULE_YEARS[second.module]) == amalgamate.SPLIT_YEAR
     assert first.module == _ots_extension.OTS_MODULE == "tenforty.otslib"
     assert first.amalgamation == "ots_amalgamation.cpp"
 
 
 def test_build_files_name_every_ots_package():
-    """setup.py, the graph-only purge, pyproject and .gitignore cover each module."""
-    packages = tuple(output.package for output in amalgamate.OTS_OUTPUTS)
-    assert build_commands.OTS_PACKAGES == packages
+    """setup.py, the wheel purge, pyproject, MANIFEST.in and .gitignore agree.
+
+    pyproject packages and package data name the shipped modules only; the sdist
+    prunes each test-only package's sources.
+    """
+    assert build_commands.OTS_PACKAGES == tuple(o.package for o in SHIPPED_OUTPUTS)
+    assert build_commands.OTS_TEST_PACKAGES == tuple(
+        o.package for o in TEST_ONLY_OUTPUTS
+    )
     assert build_commands.OTS_MODULES == set(OTS_MODULE_YEARS)
     setuptools = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))[
         "tool"
     ]["setuptools"]
     gitignore = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
-    for output in amalgamate.OTS_OUTPUTS:
+    manifest = (REPO / "MANIFEST.in").read_text(encoding="utf-8").splitlines()
+    for output in SHIPPED_OUTPUTS:
         assert output.module in setuptools["packages"]
         assert setuptools["package-data"][output.module] == ["*.pyx", "*.pxd", "*.cpp"]
+    for output in TEST_ONLY_OUTPUTS:
+        assert output.module not in setuptools["packages"]
+        assert output.module not in setuptools["package-data"]
+        assert f"prune src/tenforty/{output.package}" in manifest
+    for output in amalgamate.OTS_OUTPUTS:
         assert f"src/tenforty/{output.package}/ots.cpp" in gitignore
         sources = REPO / "src" / "tenforty" / output.package
         assert (sources / "ots.pyx").is_file()
@@ -111,12 +149,21 @@ def test_each_binding_dispatches_exactly_its_years(output):
 
 
 def test_ots_module_name_routes_each_year():
-    """A held year goes to its module; any other year goes to ``tenforty.otslib``."""
+    """A held year goes to its module; any other year goes to ``tenforty.otslib``.
+
+    The package holds the shipped years; the tests' reference catalog adds the
+    test-only module's years.
+    """
     for name, years in OTS_MODULE_YEARS.items():
         for year in years:
             assert _ots_extension.ots_module_name(year) == name
-    for year in (1999, 2017, 2099):
-        assert _ots_extension.ots_module_name(year) == "tenforty.otslib"
+    for year in (1999, 2017, *REFERENCE_OTS.years[-2:], 2099):
+        if year not in OTS_MODULE_YEARS[_ots_extension.OTS_MODULE]:
+            assert _ots_extension.ots_module_name(year) == "tenforty.otslib"
+    with use_ots_catalog(REFERENCE_OTS):
+        for name, years in ALL_MODULE_YEARS.items():
+            for year in years:
+                assert _ots_extension.ots_module_name(year) == name
 
 
 def test_every_module_must_be_a_compiled_extension(monkeypatch):
@@ -138,7 +185,7 @@ def test_every_module_must_be_a_compiled_extension(monkeypatch):
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("name", list(OTS_MODULE_YEARS))
+@pytest.mark.parametrize("name", MODULE_PARAMS)
 def test_each_module_serves_exactly_its_years(name):
     """A compiled module's dispatch table holds its years' release keys, no others."""
     module = importlib.import_module(name)
@@ -146,17 +193,18 @@ def test_each_module_serves_exactly_its_years(name):
         tuple(importlib.machinery.EXTENSION_SUFFIXES)
     )
     served = set(module._OTS_KEY_TO_INDEX)
-    years = set(OTS_MODULE_YEARS[name])
+    years = set(ALL_MODULE_YEARS[name])
     assert {year for year, _ in served} == years
     assert served == {key for key in _release_keys() if key[0] in years}
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_modules_together_serve_every_release_key_once():
     """The compiled modules' dispatch tables are disjoint and cover every key."""
     tables = [
         set(importlib.import_module(name)._OTS_KEY_TO_INDEX)
-        for name in OTS_MODULE_YEARS
+        for name in ALL_MODULE_YEARS
     ]
     union = set().union(*tables)
     assert sum(len(table) for table in tables) == len(union)
@@ -164,7 +212,7 @@ def test_modules_together_serve_every_release_key_once():
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("name", list(OTS_MODULE_YEARS))
+@pytest.mark.parametrize("name", MODULE_PARAMS)
 def test_the_library_dispatches_each_year_to_its_module(name, monkeypatch):
     """``core.otslib._evaluate_form`` reaches the module holding the year, unchanged."""
     module = importlib.import_module(name)
@@ -175,10 +223,11 @@ def test_the_library_dispatches_each_year_to_its_module(name, monkeypatch):
         return "recorded"
 
     monkeypatch.setattr(module, "_evaluate_form", record)
-    year = OTS_MODULE_YEARS[name][0]
-    result = core.otslib._evaluate_form(
-        year, "US_1040", "text", fed_form_text="fed", on_error="warn"
-    )
+    year = ALL_MODULE_YEARS[name][0]
+    with use_ots_catalog(REFERENCE_OTS):
+        result = core.otslib._evaluate_form(
+            year, "US_1040", "text", fed_form_text="fed", on_error="warn"
+        )
     assert result == "recorded"
     assert calls == [
         ((year, "US_1040", "text"), {"fed_form_text": "fed", "on_error": "warn"})
@@ -187,11 +236,28 @@ def test_the_library_dispatches_each_year_to_its_module(name, monkeypatch):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize(
-    ("year", "form"), [(1999, "US_1040"), (2023, "INVALID"), (2025, "INVALID")]
+    ("year", "form"),
+    [
+        (1999, "US_1040"),
+        (2023, "INVALID"),
+        pytest.param(2025, "INVALID", marks=pytest.mark.requires_ots_reference),
+    ],
 )
 def test_the_library_rejects_unknown_keys_as_each_module_does(year, form):
     """An unknown year or form raises the modules' own ValueError."""
-    with pytest.raises(
-        ValueError, match=rf"^Unknown year/form combination: {year}/{form}$"
+    with (
+        use_ots_catalog(REFERENCE_OTS),
+        pytest.raises(
+            ValueError, match=rf"^Unknown year/form combination: {year}/{form}$"
+        ),
     ):
         core.otslib._evaluate_form(year, form, "Title: Test")
+
+
+@pytest.mark.requires_ots
+def test_the_package_rejects_a_year_it_does_not_ship():
+    """Outside the tests' catalog a test-only year reaches no compiled module."""
+    with pytest.raises(
+        ValueError, match=r"^Unknown year/form combination: 2025/US_1040$"
+    ):
+        core.otslib._evaluate_form(2025, "US_1040", "Title: Test")

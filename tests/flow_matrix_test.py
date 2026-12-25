@@ -122,6 +122,7 @@ def _derivative(backend: str, wrt: str, output_field: str, case: dict) -> float:
     FLOW_MATRIX,
     ids=[f"{wrt}-{output}" for wrt, output, _ in FLOW_MATRIX],
 )
+@pytest.mark.requires_ots_reference
 def test_flow_matrix(backend: str, wrt: str, output_field: str, relationship: str):
     """A law-connected pair has a nonzero derivative; an unconnected pair is flat."""
     derivative = _derivative(backend, wrt, output_field, ACTIVE_CASE)

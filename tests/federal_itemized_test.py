@@ -163,6 +163,7 @@ def test_batch_refuses_both_representations_whole(engine_calls, mode, on_error):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_explicit_zero_legacy_amount_is_not_a_conflict():
     """Explicit zero legacy amount is not a conflict."""
     evaluate_return(
@@ -177,6 +178,7 @@ def test_explicit_zero_legacy_amount_is_not_a_conflict():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_legacy_amount_warns_without_prescribing_amt():
     """Legacy amount warns without prescribing amt."""
     with pytest.warns(LegacyItemizedDeductionsWarning) as caught:
@@ -189,6 +191,7 @@ def test_legacy_amount_warns_without_prescribing_amt():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_batch_warns_once_per_call():
     """Batch warns once per call."""
     with pytest.warns(LegacyItemizedDeductionsWarning) as caught:
@@ -203,6 +206,7 @@ def test_batch_warns_once_per_call():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_no_warning_without_a_legacy_amount():
     """No warning without a legacy amount."""
     with warnings.catch_warnings():
@@ -227,6 +231,7 @@ def test_the_transition_is_an_inventory_decision_with_owner_and_release():
     ("backend", "value"),
     [("ots", "added_back"), pytest.param("graph", "allowed", marks=requires_graph)],
 )
+@pytest.mark.requires_ots_reference
 def test_legacy_convention_is_reported_where_applied(backend, value):
     """Legacy convention is reported where applied."""
     with pytest.warns(LegacyItemizedDeductionsWarning):
@@ -251,6 +256,7 @@ def test_legacy_convention_is_reported_where_applied(backend, value):
     [(2_000, "Auto"), (30_000, "Standard")],
     ids=["standard-is-larger", "standard-forced"],
 )
+@pytest.mark.requires_ots_reference
 def test_legacy_convention_is_not_reported_when_the_return_does_not_itemize(
     backend, amount, choice
 ):
@@ -269,6 +275,7 @@ def test_legacy_convention_is_not_reported_when_the_return_does_not_itemize(
 @pytest.mark.parametrize(
     "backend", ["ots", pytest.param("graph", marks=requires_graph)]
 )
+@pytest.mark.requires_ots_reference
 def test_new_model_reports_no_legacy_convention(backend):
     """New model reports no legacy convention."""
     result = evaluate_return(
@@ -284,6 +291,7 @@ def test_new_model_reports_no_legacy_convention(backend):
 @pytest.mark.parametrize(
     "backend", ["ots", pytest.param("graph", marks=requires_graph)]
 )
+@pytest.mark.requires_ots_reference
 def test_batch_reports_the_legacy_convention_per_row(backend, mode):
     """Batch reports the legacy convention per row."""
     with pytest.warns(LegacyItemizedDeductionsWarning):
@@ -325,6 +333,7 @@ REPRODUCTION = [
 
 @pytest.mark.parametrize(("backend", "recipe", "state"), REPRODUCTION)
 @pytest.mark.parametrize("iso", [0.0, 200_000.0])
+@pytest.mark.requires_ots_reference
 def test_legacy_numbers_equal_the_backends_reproduction_recipe(
     backend, recipe, state, iso
 ):
@@ -388,6 +397,7 @@ def test_ots_refuses_new_model_for_states_reading_schedule_a(
 
 @pytest.mark.parametrize("state", ["AZ", "CA", "NY"])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_accepts_a_zero_model_for_states_reading_schedule_a(state):
     """Ots accepts a zero model for states reading schedule a."""
     evaluate_return(
@@ -430,6 +440,7 @@ def test_ots_forced_standard_refusal_counts_the_new_carriers():
 
 @pytest.mark.parametrize("amounts", [(30_000, 30_000), (30_000, 0), (30_000, 12_000)])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_federal_years_accept_the_new_model(amounts):
     """Ots federal years accept the new model."""
     regular, amt = amounts
@@ -449,6 +460,7 @@ ECHO = ["federal_itemized_regular_tax", "federal_itemized_amt"]
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_echo_columns_sit_at_the_parameter_position():
     """Echo columns sit at the parameter position."""
     parameters = [
@@ -466,6 +478,7 @@ def test_echo_columns_sit_at_the_parameter_position():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_echo_is_null_when_not_supplied_and_keeps_explicit_zero():
     """Echo is null when not supplied and keeps explicit zero."""
     frame = evaluate_returns(
@@ -478,6 +491,7 @@ def test_echo_is_null_when_not_supplied_and_keeps_explicit_zero():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_a_model_is_one_cross_axis_value():
     """A model is one cross axis value."""
     models = [
@@ -500,6 +514,7 @@ def test_a_model_is_one_cross_axis_value():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_a_model_broadcasts_in_zip_mode():
     """A model broadcasts in zip mode."""
     model = FederalItemized(regular_tax=30_000, amt=12_000)
@@ -641,6 +656,7 @@ DICT_MODEL = {"regular_tax": 30_000, "amt": 12_000}
 @pytest.mark.parametrize(
     "backend", ["ots", pytest.param("graph", marks=requires_graph)]
 )
+@pytest.mark.requires_ots_reference
 def test_batch_accepts_a_dictionary_and_echoes_it_as_the_model(backend, mode, on_error):
     """A dict validates to the model before evaluation; the echo holds its amounts."""
     frame = evaluate_returns(
@@ -665,6 +681,7 @@ def test_batch_accepts_a_dictionary_and_echoes_it_as_the_model(backend, mode, on
 @pytest.mark.parametrize(
     "backend", ["ots", pytest.param("graph", marks=requires_graph)]
 )
+@pytest.mark.requires_ots_reference
 def test_batch_mixes_dictionaries_models_and_none(backend, mode):
     """Each list element is validated on its own; None stays not supplied."""
     values = [DICT_MODEL, FederalItemized(regular_tax=30_000, amt=30_000), None]

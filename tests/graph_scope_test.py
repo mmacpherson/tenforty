@@ -175,7 +175,7 @@ def test_no_income_tax_states_levy_no_state_tax(state, year, w2_income, filing_s
 @pytest.mark.usefixtures("held_out_ots_witness")
 @pytest.mark.parametrize("year", GRAPH_SCOPE_YEARS)
 def test_auto_routes_by_scope(year):
-    """In scope goes to graph; out of scope to OTS where OTS has the state."""
+    """In scope goes to graph; out of scope is refused, graph being the only engine."""
     if year == 2024:
         assert routing.select_backend("auto", year, "MS") == "graph"
     assert routing.select_backend("auto", year, "OR") == "graph"
@@ -183,9 +183,8 @@ def test_auto_routes_by_scope(year):
     assert routing.select_backend("auto", year, "NC") == "graph"
     assert routing.select_backend("auto", year, "TX") == "graph"
     assert routing.select_backend("auto", year, "CA") == "graph"
-    assert (
-        routing.select_backend("auto", year, out_of_scope_ots_state(year)[0]) == "ots"
-    )
+    with pytest.raises(UnsupportedReturnError, match="allow_unvalidated=True"):
+        routing.select_backend("auto", year, out_of_scope_ots_state(year)[0])
     assert routing.select_backend("auto", year, None) == "graph"
 
 

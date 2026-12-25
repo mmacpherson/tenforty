@@ -10,6 +10,7 @@ expected tax value comes from tenforty.
 """
 
 import warnings
+from dataclasses import replace
 
 import pytest
 
@@ -20,7 +21,6 @@ from tenforty import (
     UnsupportedReturnError,
     core,
     ots_state_gaps,
-    routing,
 )
 from tenforty.graph_scope import graph_state_in_scope
 from tenforty.models import STATE_TO_FORM, OTSState
@@ -336,6 +336,7 @@ def test_an_unaffected_input_still_computes_and_moves_the_state(
 
 @pytest.mark.parametrize("form_id", ["VA_760", "NC_D400"])
 @pytest.mark.parametrize("name", ITEMIZING_INPUTS)
+@pytest.mark.requires_ots_reference
 def test_itemizing_inputs_pass_when_the_standard_deduction_is_forced(form_id, name):
     """With standard_or_itemized='Standard', the state's standard deduction holds."""
     state = FORM_STATE[form_id].value
@@ -424,12 +425,12 @@ def test_each_gap_still_drops_its_input(monkeypatch, gap, year):
 
 # --- Michigan: the whole OTS return is refused -------------------------------
 
-MI_YEARS = sorted(year for (state, year) in routing.OTS_REFUSED_RETURNS)
+MI_YEARS = sorted(year for (state, year) in ots_reference.REFERENCE_OTS.refused_returns)
 
 
 def test_only_michigan_is_refused_whole():
     """Refusing a whole OTS return is a decision; adding one fails here."""
-    assert set(routing.OTS_REFUSED_RETURNS) == {
+    assert set(ots_reference.REFERENCE_OTS.refused_returns) == {
         (OTSState.MI, 2024),
         (OTSState.MI, 2025),
     }
@@ -498,7 +499,11 @@ def test_ots_michigan_still_applies_no_exemption(monkeypatch, year):
     joint return at the same income owes less than a single one. When the map
     passes exemptions, this fails: remove the MI entry.
     """
-    monkeypatch.setattr(routing, "OTS_REFUSED_RETURNS", {})
+    monkeypatch.setattr(
+        ots_reference,
+        "REFERENCE_OTS",
+        replace(ots_reference.REFERENCE_OTS, refused_returns={}),
+    )
     single = ots_reference.evaluate_return(
         year=year, state="MI", w2_income=60_000.0, backend="ots"
     )

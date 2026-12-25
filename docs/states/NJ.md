@@ -250,8 +250,7 @@ The tests: `tests/ots_nj_gains_business_test.py` and
 - **U.S. Treasury interest.** `taxable_interest` goes to line 16a whole. New
   Jersey exempts interest on direct federal obligations, so a return with
   Treasury interest is taxed too much; graph reports
-  `nj.nj_1040.line_16a.us_obligation_interest_taxed`, OTS (2023, or
-  `backend="ots"`) does not. Tracked in tenforty-s48h.91.
+  `nj.nj_1040.line_16a.us_obligation_interest_taxed`, OTS (2023) does not. Tracked in tenforty-s48h.91.
 - **Pensions** (line 20a) are a raw graph input only; see Retirement
   exclusions for what that means for line 28a.
 - **Capital loss carryover and NJ basis** (line 19): reported, not adjusted.

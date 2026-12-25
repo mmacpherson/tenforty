@@ -993,6 +993,7 @@ def test_f36_withholds_auto_when_ots_takes_the_standard_deduction(year):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_auto_itemizing_matches_forced_itemizing_live():
     """Astra's probe: OTS itemizes under Auto exactly as when forced (AST-59)."""
     from tests.fixtures.ots_reference import evaluate_return
@@ -1024,6 +1025,7 @@ ZERO_TI_CASES = [
 
 @pytest.mark.parametrize(("update", "zero"), ZERO_TI_CASES)
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_zero_taxable_income_classifier_matches_ots(update, zero):
     """2025 Single, wages 25,000 (tips inside them), dividends 5,000, ISO 200,000."""
     from tests.fixtures.ots_reference import evaluate_return
@@ -1091,6 +1093,7 @@ MFS_SALT_WITNESSES = [
 
 @pytest.mark.parametrize("update", MFS_SALT_WITNESSES)
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_mfs_salt_worksheet_keeps_line_15_positive(update):
     """The classifier and F27 follow OTS's MFS worksheet, not a $500,000 base."""
     from tests.fixtures.ots_reference import evaluate_return
