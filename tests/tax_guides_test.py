@@ -124,6 +124,8 @@ def test_interview_asks_about_blindness_beside_age():
     blind = next(q for q in questions if "filer_blind" in q.inputs)
     assert blind.inputs == ("filer_blind", "spouse_blind")
     assert "20/200" in blind.prompt and "20 degrees" in blind.prompt
+    assert "no gross income" in blind.prompt and "not filing a return" in blind.prompt
+    assert "cannot be claimed as a dependent" in blind.prompt
     age = next(q for q in questions if "filer_65_or_older" in q.inputs)
     assert questions.index(blind) == questions.index(age) + 1
 
@@ -149,7 +151,8 @@ def test_federal_guide_says_what_is_left_out(year):
         "Social Security, pensions, IRA distributions and unemployment compensation",
         "other than the deductible half of self-employment tax",
         "education, child and dependent care and saver's credits",
-        "result.assumptions records each one the return's state has",
+        "records each such provision as not applied",
+        "state.blindness.provision_not_researched",
         "someone who can be claimed as a dependent gets the full standard deduction",
         "a nonresident or dual-status alien is computed as a full-year resident",
         "self-employment tax is not worked out per spouse and can be too high or too low",

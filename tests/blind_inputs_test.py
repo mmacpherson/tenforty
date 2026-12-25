@@ -258,11 +258,20 @@ def test_solve_for_income_refuses_a_spouse_box_without_a_spouse():
 
 @pytest.mark.requires_graph
 def test_marginal_rate_reads_the_blind_box():
-    """marginal_rate accepts the blind flags."""
-    rate = tenforty.marginal_rate(
-        year=2025, filing_status="Single", w2_income=60_000, filer_blind=True
-    )
-    assert rate > 0
+    """The blind box moves taxable income across a bracket edge, so the rate drops.
+
+    2025 Single, wages 65,000: taxable income is 49,250 without the box and
+    47,250 with it, on either side of the 48,475 edge between the 12% and 22%
+    brackets (2025 Form 1040 instructions, Tax Computation Worksheet). Only a
+    flag that reaches the computation can change the rate.
+    """
+    common = dict(year=2025, filing_status="Single", w2_income=65_000)
+    sighted = tenforty.marginal_rate(**common)
+    blind = tenforty.marginal_rate(**common, filer_blind=True)
+    assert blind < sighted
+    sighted_all = tenforty.marginal_rates(**common)
+    blind_all = tenforty.marginal_rates(**common, filer_blind=True)
+    assert blind_all["w2_income"] < sighted_all["w2_income"]
 
 
 # --- properties (inherit the profile's example count) ------------------------
@@ -296,7 +305,7 @@ def test_marginal_rate_reads_the_blind_box():
     spouse=False,
 )
 @pytest.mark.requires_graph
-def test_a_blind_box_never_raises_federal_tax(
+def test_a_blind_box_never_raises_taxable_income_or_forced_election_tax(
     year,
     filing_status,
     w2_income,
@@ -311,13 +320,9 @@ def test_a_blind_box_never_raises_federal_tax(
 ):
     """A blind box raises line 12 only: AGI holds and taxable income never rises.
 
-    Total tax never rises under a forced election. Under "Auto" it can: the
-    extra box can make the standard deduction the larger one, Form 6251 adds
-    the standard deduction back, and AMT can then exceed what the itemized
-    return owed (2024 MFJ, spouse 65, ISO 133,301, legacy itemized 30,751:
-    0.00 -> 0.26; an age box does the same). That is "Auto" taking the larger
-    regular-tax deduction, the open deduction-choice contract (tenforty-z31),
-    not the blind box.
+    Total tax never rises under a forced election. Under "Auto" it can (see
+    test_auto_switches_election_when_a_blind_box_makes_the_standard_larger),
+    so the tax assertion is scoped to forced elections.
     """
     married = filing_status in MARRIED
     common = dict(
@@ -518,3 +523,59 @@ def test_batch_rows_carry_the_blindness_record_as_json():
     assert not any(
         state_facts.Assumption.from_json(item).id in BLINDNESS_IDS for item in sighted
     )
+
+
+_AUTO_SWITCH = dict(
+    year=2024,
+    filing_status="Married/Joint",
+    spouse_65_or_older=True,
+    incentive_stock_option_gains=133_301.0,
+    itemized_deductions=30_751.0,
+)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
+    """Pin the published "Auto" contract where the box raises total tax.
+
+    Structural: no tax value here comes from an oracle. "Auto" takes the
+    larger deduction. 2024 MFJ with the spouse's age box: the standard
+    deduction is 29,200 + 1,550 = 30,750 (2024 Form 1040 instructions, chart
+    p.34), below the 30,751 itemized, so Auto itemizes; the blind box adds
+    1,550, the standard deduction (32,300) becomes larger, and Auto switches.
+    Form 6251 line 2a adds the standard deduction back, so AMTI rises and
+    total tax goes up. Choosing the minimum-tax election instead would be a
+    separate product decision (tenforty-z31).
+
+    The two totals are an independent derivation from the 2024 Form 6251
+    instructions (exemption 133,300 MFJ; 26% rate), not observed output:
+    - after: line 1 is 0 - 32,300 = -32,300 (wages 0); line 2a adds back the
+      32,300 standard deduction; line 2i adds the 133,301 ISO spread; AMTI
+      133,301 less the 133,300 exemption is 1; 26% of 1 is 0.26; regular tax 0.
+    - before: the legacy itemized_deductions convention on the graph counts
+      the whole 30,751 as reducing AMTI (reported in result.assumptions), so
+      AMTI is 133,301 - 30,751 = 102,550, under the exemption: 0.00.
+    Tolerance 0.005: whole-dollar inputs, the result is in cents.
+    """
+
+    def run(election, blind):
+        return _graph(**_AUTO_SWITCH, standard_or_itemized=election, filer_blind=blind)
+
+    for blind in (False, True):
+        forced = {e: run(e, blind) for e in ("Itemized", "Standard")}
+        auto = run("Auto", blind)
+        chosen = "Standard" if blind else "Itemized"
+        assert auto.federal_total_tax == forced[chosen].federal_total_tax
+        assert auto.federal_taxable_income == forced[chosen].federal_taxable_income
+
+    for election in ("Itemized", "Standard"):
+        assert (
+            run(election, True).federal_total_tax
+            <= run(election, False).federal_total_tax
+        )
+    before = run("Auto", False).federal_total_tax
+    after = run("Auto", True).federal_total_tax
+    assert after > before
+    assert before == pytest.approx(0.0, abs=0.005)
+    assert after == pytest.approx(0.26, abs=0.005)

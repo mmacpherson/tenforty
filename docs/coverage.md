@@ -159,9 +159,14 @@ taxes on Schedule 2.
 - **Blind filer or spouse: state provisions.** `filer_blind` and
   `spouse_blind` give the federal additional standard deduction for
   blindness, in every year 2018-2025. A state's own blindness exemption,
-  deduction or credit is not applied, so state tax can be overstated; the
-  return records each such provision of its state in `result.assumptions`
-  (see [State facts](state-facts.md#blindness)).
+  deduction or credit is not applied, so state tax can be overstated. Where
+  tenforty knows the state has such a provision, the return records it in
+  `result.assumptions` as not applied. Where the state's provisions for that
+  year were not researched (some states in 2024-2025, and NY, NC, OH and PA
+  on OTS years), it records `state.blindness.provision_not_researched`
+  instead, which says only that nothing was checked. In IN, MD and NJ a
+  `dependent_exemptions` total that includes the blind exemption applies it.
+  See [State facts](state-facts.md#blindness).
 - **Someone can claim you as a dependent.** There is no input for it. The
   full standard deduction is given instead of the limited one, and the tax on
   a child's unearned income (Form 8615) is not computed. Tax can be

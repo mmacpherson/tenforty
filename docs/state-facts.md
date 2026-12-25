@@ -439,7 +439,10 @@ so they need no record (Colorado still records its uncomputed line 4 addback
 above $300,000 of income). Connecticut, Georgia, New York, North Carolina,
 Ohio and Pennsylvania have no blindness provision for 2024-2025, and states
 without an income tax have nothing to apply. A state whose provisions were
-not researched records `state.blindness.provision_not_researched`.
+not researched records `state.blindness.provision_not_researched`: a
+research gap, not a known omission; the state may or may not have a
+provision. In IN, MD and NJ a `dependent_exemptions` total that includes the
+blind exemption applies it.
 
 ## Which defaults are acceptable
 

@@ -2771,8 +2771,9 @@ def state_blindness_assumptions(
                 value="not_researched",
                 text=(
                     f"Whether {row.state} has its own exemption, deduction or credit "
-                    f"for a blind filer or spouse for {row.year} was not checked, and "
-                    "tenforty applies none. The federal additional standard "
+                    f"for a blind filer or spouse for {row.year} was not researched; "
+                    "this is a research gap, not a known omission, and tenforty "
+                    "applies no state blindness provision. The federal additional standard "
                     "deduction for blindness reaches the state return only through "
                     "federal figures the state return reads."
                 ),
