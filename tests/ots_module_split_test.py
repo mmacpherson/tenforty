@@ -145,7 +145,7 @@ def test_each_module_serves_exactly_its_years(name):
     assert module.__spec__.origin.endswith(
         tuple(importlib.machinery.EXTENSION_SUFFIXES)
     )
-    served = set(module._OTS_KEY_TO_INDEX)
+    served = set(module._served_forms())
     years = set(OTS_MODULE_YEARS[name])
     assert {year for year, _ in served} == years
     assert served == {key for key in _release_keys() if key[0] in years}
@@ -155,8 +155,7 @@ def test_each_module_serves_exactly_its_years(name):
 def test_modules_together_serve_every_release_key_once():
     """The compiled modules' dispatch tables are disjoint and cover every key."""
     tables = [
-        set(importlib.import_module(name)._OTS_KEY_TO_INDEX)
-        for name in OTS_MODULE_YEARS
+        set(importlib.import_module(name)._served_forms()) for name in OTS_MODULE_YEARS
     ]
     union = set().union(*tables)
     assert sum(len(table) for table in tables) == len(union)

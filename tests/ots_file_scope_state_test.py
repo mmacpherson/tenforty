@@ -9,7 +9,9 @@ the source three ways:
 - the scan knows every kind of file-scope statement in the tracked releases
   and stops on one it does not, and on a ``static`` inside a function, which
   is state the restore cannot reach by name;
-- the committed binding lists every variable the scan finds;
+- the committed binding lists every variable the scan finds, asserts at
+  compile time that a byte copy restores each one, and reads its native
+  tables only through indexes it has checked;
 - the compiled extension's own symbol table agrees: every writable object
   the linker placed in an OTS namespace is in the list. This check does not
   share the scan's reading of the source.
@@ -71,6 +73,8 @@ static unsigned int num_L10_losses = 0;
 static FORM_IMPORT_DEF f1040_imp_defs[] = { {"L11", &f1040i.L11} };
 int f1040_imp_defs_size = sizeof(f1040_imp_defs)/sizeof(FORM_IMPORT_DEF);
 FILE *infile=0, *outfile=0;
+int counts[(1+2)], grid[sizeof(double)][MAX_LINES];
+struct Pair pair = {0,0};
 """
     assert amalgamate.file_scope_variables(source.splitlines()) == [
         "thisversion",
@@ -92,6 +96,9 @@ FILE *infile=0, *outfile=0;
         "f1040_imp_defs_size",
         "infile",
         "outfile",
+        "counts",
+        "grid",
+        "pair",
     ]
 
 
@@ -103,6 +110,7 @@ struct date_rec { int month, day, year; };
 enum { ONE, TWO };
 const double EXEMPTION_CREDIT = 256.0;
 void consume_leading_trailing_whitespace( char *line );
+static void decode_command_line_args( int argc, char* argv[] );
 static double checked_strtod( const char* const word, const unsigned int idx );
 double smallerof( double a, double b ) { double local = a; if (a < b) return local; else return b; }
 int main( int argc, char *argv[] )
@@ -123,8 +131,22 @@ int main( int argc, char *argv[] )
         "const char *label = 0;",
         "extern int shared_elsewhere;",
         "int unterminated = 0",
+        "int (counts)[3];",
+        "int tally( int amount ) = 0;",
+        "struct Pair pair {};",
+        "std::string owner;",
     ],
-    ids=["static-local", "function-pointer", "pointer-to-const", "extern", "no-end"],
+    ids=[
+        "static-local",
+        "function-pointer",
+        "pointer-to-const",
+        "extern",
+        "no-end",
+        "parenthesised-declarator",
+        "initialised-prototype",
+        "brace-initialised-without-equals",
+        "scoped-type",
+    ],
 )
 def test_the_scan_stops_on_a_statement_it_does_not_know(source):
     """Regeneration fails rather than restore less than the source declares."""
@@ -181,10 +203,94 @@ def test_the_committed_binding_restores_every_variable_the_scan_finds(output):
     }
     assert expected
     assert slots == expected
+    asserted = re.findall(r"TENFORTY_COPYABLE\((OpenTaxSolver[\w:]+)\)", binding)
+    assert sorted(asserted) == sorted(expected)
     restore = binding.partition("cdef void _restore_fresh_process_state(")[2]
     restore = restore.partition("\ndef ")[0]
-    assert "_fresh_state_restore(_OTS_KEY_TO_INDEX[(year, form)])" in restore
-    assert "_fresh_state_restore(_OTS_ROUTINES_INDEX[year])" in restore
+    assert "_fresh_state_restore(program)" in restore
+    assert "_fresh_state_restore(routines)" in restore
+
+
+@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+def test_the_binding_checks_every_index_before_a_native_table_is_read(output):
+    """Each index comes from a private map and is range-checked before use.
+
+    The dispatch resolves the program once and passes that index on; the
+    native side refuses an index outside its table as well.
+    """
+    binding = (PACKAGE_DIR / output.package / "ots.pyx").read_text(encoding="utf-8")
+    assert "cdef dict _OTS_KEY_TO_INDEX = {" in binding
+    assert "cdef dict _OTS_ROUTINES_INDEX = {" in binding
+    checked = "_checked_program(_program_index(year, form))"
+    checked_routines = "_checked_program(_routines_index(year))"
+    evaluate = binding.partition("\ndef _evaluate_form(")[2]
+    diagnostic = binding.partition("\ndef _changed_file_scope_state(")[2]
+    diagnostic = diagnostic.partition("\ndef ")[0]
+    for body in (evaluate, diagnostic):
+        assert body.count(checked) == 1
+        assert body.count(checked_routines) == 1
+        assert "_OTS_KEY_TO_INDEX" not in body
+        assert "_OTS_ROUTINES_INDEX" not in body
+    assert "_ots_get_function(program)" in evaluate
+    assert "_restore_fresh_process_state(year, form, program, routines)" in evaluate
+    for guarded in (
+        "if (!has_program(program)) return;",
+        "return has_program(program) ? programs[program].count : 0;",
+        "if (!has_slot(program, slot)) return 0;",
+    ):
+        assert guarded in binding
+
+
+def _compiles(tmp_path: Path, declaration: str) -> subprocess.CompletedProcess:
+    """Compile the generated restore code over one file-scope object."""
+    names = ["probe::object"]
+    state = {(2099, "probe"): names, (2099, "routines"): names}
+    code = amalgamate.generate_fresh_state_code(state, {2099: {"probe": "main"}})
+    source = tmp_path / "probe.cpp"
+    source.write_text(
+        f"#include <string>\nnamespace probe {{ {declaration} }}\n{code}\n"
+        "int main() { return tenforty_fresh_process::snapshot() ? 0 : 1; }\n",
+        encoding="utf-8",
+    )
+    return subprocess.run(
+        [shutil.which("c++"), "-c", source.name, "-o", "probe.o"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_generated_code_refuses_an_object_a_byte_copy_cannot_restore(tmp_path):
+    """The static assertion stops the build; the scan alone cannot know a type.
+
+    Skips where there is no C++ compiler.
+    """
+    if shutil.which("c++") is None:
+        pytest.skip("no C++ compiler to build the generated restore code")
+    assert _compiles(tmp_path, "double object[3];").returncode == 0
+    refused = _compiles(tmp_path, "std::string object;")
+    assert refused.returncode != 0
+    assert "a byte copy does not restore probe::object" in refused.stderr
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
+def test_the_compiled_module_keeps_its_index_maps_private(output):
+    """Python cannot reach or rebind the maps, and an unknown key raises."""
+    from tenforty import _ots_extension
+
+    year = next(year for year in _years() if output.holds(year))
+    module = _ots_extension.load_ots_module(year)
+    assert not hasattr(module, "_OTS_KEY_TO_INDEX")
+    assert not hasattr(module, "_OTS_ROUTINES_INDEX")
+    assert (year, "US_1040") in module._served_forms()
+    with pytest.raises(ValueError, match="Unknown year/form"):
+        module._changed_file_scope_state(year, "No_Such_Form")
+    with pytest.raises(ValueError, match="Unknown year/form"):
+        module._changed_file_scope_state(1999, "US_1040")
+    with pytest.raises(ValueError, match="Unknown year/form"):
+        module._evaluate_form(year, "No_Such_Form", "")
 
 
 _WRITABLE_SECTIONS = "BbDd"

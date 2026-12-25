@@ -41,18 +41,27 @@ The vendored source is not changed for this. Instead:
   run and its year's routines, before every native call. Federal, state,
   subordinate and raw-form calls all go through it.
 
-The scan stops regeneration on a file-scope statement it does not know, and
-on a `static` inside a function, which the restore could not reach by name.
+The scan leaves a statement out only when it recognises it as holding no
+state (a typedef, a type definition, a prototype, a `const` object). It
+stops regeneration on any other statement it does not know, and on a
+`static` inside a function, which the restore could not reach by name.
 `tests/ots_file_scope_state_test.py` also checks the list against the
 compiled extension's symbol table, and
 `tests/ots_fresh_process_state_test.py` compares calls in sequence with the
 same calls in a fresh process.
 
-The restore covers file-scope variables only. A program that stops on an
-error returns without closing its input and output files, and no program
-frees what it allocates. A fresh process hides both; tenforty does not, so a
-long-lived process that keeps provoking OTS errors gains two open files per
-error.
+The restore covers file-scope variables only, and it reclaims nothing.
+
+- It copies each variable's bytes back and never follows a pointer, so it
+  neither closes a file nor frees memory. Every pointer's initial value in
+  the tracked releases is null or the address of a static object.
+- OTS frees some of what it allocates and not the rest, and an error path
+  can return with files still open: on the one error path measured, each
+  failing call left two. A fresh process hides both; tenforty does not.
+  Neither is tracked or bounded here.
+- The generated code asserts at compile time that every listed variable is
+  trivially copyable, so a type a byte copy cannot restore stops the build.
+- Nothing here makes OTS safe to call from two threads at once.
 
 Even these must not change a figure OTS computes on a platform where the
 original source is well defined. A tax-logic defect is never patched: it is

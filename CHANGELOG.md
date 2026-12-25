@@ -25,8 +25,12 @@
 
 ### Fixed — an OTS result no longer depends on earlier OTS calls in the process
 
-**If one Python process ran more than one OTS call, some of its OTS results
-were wrong and may change.** A single call in a fresh process is unchanged.
+**If one Python process called `tenforty.core.evaluate_form` and made any
+other OTS call, some of its OTS results were wrong and may change.** A
+single call in a fresh process is unchanged. Every wrong figure measured had
+a raw-form call in the sequence: a raw form before a typed return or another
+raw form, or a typed return before a raw form. No sequence of typed returns
+alone was found to change a figure; that was sampled, not proved.
 
 - OpenTaxSolver runs one return per process and never resets its file-scope
   variables. tenforty runs every return in one process, so a return could
@@ -42,9 +46,12 @@ were wrong and may change.** A single call in a fresh process is unchanged.
   - 2019, Single, wages $80,000 and nothing else: tax $13,464 where a fresh
     process gives $10,780.
   - 2025: the same raw fields moved a later raw 1040's Form 6251 lines.
-- After any OTS return with capital gains, a later raw 1040 without them
-  listed every Schedule D line at 0.00, and took line 3 of its Qualified
-  Dividends and Capital Gain Tax Worksheet from that empty Schedule D.
+- After any OTS return with capital gains, typed or raw, a later raw 1040
+  without them listed every Schedule D line at 0.00, and took line 3 of its
+  Qualified Dividends and Capital Gain Tax Worksheet from that empty
+  Schedule D. 2019, Single, raw `L1` 80,000 and `S1_13` 20,000: line 12a
+  $6,380 after a typed return with wages 50,000 and a 20,000 long-term
+  gain, where a fresh process gives $4,408.75.
 - Now the Cython binding copies every file-scope variable of the program and
   of its year's shared routines back to its initial value before each native
   call: 1,357 variables across 2018–2025. Every OTS route goes through it:
@@ -54,9 +61,9 @@ were wrong and may change.** A single call in a fresh process is unchanged.
 - No input is refused and no vendored source changes; only `ots.pyx` is
   regenerated. See
   [docs/ots-patches.md](docs/ots-patches.md#fresh-process-state-is-restored-in-the-binding-not-patched).
-- Not covered: an OTS program that stops on an error returns without closing
-  its two files, so each such error leaves two files open until the process
-  ends.
+- Not covered: the restore reclaims nothing. An OTS error path can return
+  with its files still open (two per failing call on the one path
+  measured), and OTS does not free everything it allocates.
 
 ### Deprecated — explicit `backend="ots"` for 2024 and later
 

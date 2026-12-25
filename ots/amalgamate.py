@@ -1116,8 +1116,18 @@ def _split_top_level(text: str, separator: str) -> list[str]:
     return parts
 
 
-_AGGREGATE_DEFINITION = re.compile(r"^(?:struct|union|enum)\b[^{}]*\{\}$")
+_AGGREGATE_DEFINITION = re.compile(r"(?:struct|union|enum)(?:\s+[A-Za-z_]\w*)?\s*\{\}")
+_ARRAY_BOUND = re.compile(r"\[[^\[\]]*\]")
+_PROTOTYPE = re.compile(r"(?:[A-Za-z_]\w*[\s*]+)+[A-Za-z_]\w*\s*\(.*\)")
 _DECLARATOR_NAME = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*$")
+
+
+def _without_array_bounds(text: str) -> str:
+    """Empty every ``[...]``, so an expression in a bound is not read as code."""
+    emptied = _ARRAY_BOUND.sub("\x00", text)
+    while emptied != text:
+        text, emptied = emptied, _ARRAY_BOUND.sub("\x00", emptied)
+    return text.replace("\x00", "[]")
 
 
 def file_scope_variables(lines: list[str]) -> list[str]:
@@ -1128,7 +1138,9 @@ def file_scope_variables(lines: list[str]) -> list[str]:
     file-scope statement must be a typedef, a type definition, a function
     prototype, a ``const`` object or a variable declaration; anything else
     raises, and so does a ``static`` inside a function body, which holds
-    state the restore in ``ots.pyx`` cannot reach by name.
+    state the restore in ``ots.pyx`` cannot reach by name. A statement is
+    left out only when it is recognised as holding no state, never because
+    it was not understood.
     """
     code = _blank_comments_literals_and_directives("\n".join(lines))
     statements, bodies = _file_scope_statements(code)
@@ -1140,12 +1152,17 @@ def file_scope_variables(lines: list[str]) -> list[str]:
             )
     names = []
     for statement in statements:
-        if statement.startswith("typedef ") or _AGGREGATE_DEFINITION.match(statement):
+        if statement.startswith("typedef ") or _AGGREGATE_DEFINITION.fullmatch(
+            statement
+        ):
             continue
         declaration = statement.removeprefix("static ").strip()
         head = _split_top_level(declaration, "=")[0]
-        if "(" in head:
-            if "=" in declaration or "(*" in head:
+        if "(" in _without_array_bounds(head):
+            is_prototype = "=" not in declaration and _PROTOTYPE.fullmatch(
+                _without_array_bounds(declaration)
+            )
+            if not is_prototype:
                 raise FileScopeParseError(f"unrecognised statement: {statement!r}")
             continue
         if re.match(r"const\b", declaration):
@@ -1160,7 +1177,7 @@ def file_scope_variables(lines: list[str]) -> list[str]:
             target = _split_top_level(declarator, "=")[0].strip()
             match = _DECLARATOR_NAME.search(target)
             has_type = index > 0 or re.search(r"[\w}]\s*[\s*]\s*\w", target)
-            if match is None or not has_type:
+            if match is None or not has_type or ":" in target:
                 raise FileScopeParseError(f"unrecognised statement: {statement!r}")
             names.append(match.group(1))
     if len(set(names)) != len(names):
@@ -1191,17 +1208,33 @@ FRESH_STATE_PREAMBLE = """\
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 namespace tenforty_fresh_process {
 struct Slot { const char *name; void *live; std::size_t size; unsigned char *fresh; };
 struct Program { Slot *slots; std::size_t count; };
 #define TENFORTY_SLOT(variable) { #variable, (void *)&(variable), sizeof(variable), 0 }
+#define TENFORTY_COPYABLE(variable) \\
+    static_assert( \\
+        std::is_trivially_copyable<decltype(variable)>::value, \\
+        "a byte copy does not restore " #variable)
 """
 FRESH_STATE_ROUTINES = """\
 #undef TENFORTY_SLOT
+#undef TENFORTY_COPYABLE
+
+static std::size_t program_count(void) { return sizeof(programs) / sizeof(programs[0]); }
+
+static bool has_program(int program) {
+    return program >= 0 && (std::size_t)program < program_count();
+}
+
+static bool has_slot(int program, std::size_t slot) {
+    return has_program(program) && slot < programs[program].count;
+}
 
 static int snapshot(void) {
-    for (std::size_t p = 0; p < sizeof(programs) / sizeof(programs[0]); p++) {
+    for (std::size_t p = 0; p < program_count(); p++) {
         for (std::size_t s = 0; s < programs[p].count; s++) {
             Slot &slot = programs[p].slots[s];
             slot.fresh = (unsigned char *)std::malloc(slot.size);
@@ -1213,19 +1246,23 @@ static int snapshot(void) {
 }
 
 static void restore(int program) {
+    if (!has_program(program)) return;
     for (std::size_t s = 0; s < programs[program].count; s++) {
         Slot &slot = programs[program].slots[s];
         std::memcpy(slot.live, slot.fresh, slot.size);
     }
 }
 
-static std::size_t slot_count(int program) { return programs[program].count; }
+static std::size_t slot_count(int program) {
+    return has_program(program) ? programs[program].count : 0;
+}
 
 static const char *slot_name(int program, std::size_t slot) {
-    return programs[program].slots[slot].name;
+    return has_slot(program, slot) ? programs[program].slots[slot].name : "";
 }
 
 static int slot_changed(int program, std::size_t slot) {
+    if (!has_slot(program, slot)) return 0;
     Slot &entry = programs[program].slots[slot];
     return std::memcmp(entry.live, entry.fresh, entry.size) != 0;
 }
@@ -1247,6 +1284,7 @@ def generate_fresh_state_code(
     for year, form in order:
         slots = ", ".join(f"TENFORTY_SLOT({name})" for name in state[(year, form)])
         out.append(f"static Slot slots_{year}_{form}[] = {{ {slots} }};")
+        out += [f"TENFORTY_COPYABLE({name});" for name in state[(year, form)]]
     out.append("static Program programs[] = {")
     for year, form in order:
         table = f"slots_{year}_{form}"
