@@ -352,6 +352,26 @@ impl<'a> Lowering<'a> {
             meter,
             values: HashMap::new(),
         };
+        // Every supplied natural is parsed against its concept's unit and
+        // domain, read or not, as the public model validates every field.
+        for id in manifest.concepts.keys() {
+            if lowering.is_derived(id) {
+                continue;
+            }
+            match COMPONENT_PARTS
+                .iter()
+                .find(|(component, _)| component == id)
+            {
+                Some((_, parts)) => {
+                    for part in *parts {
+                        lowering.component(id, part)?;
+                    }
+                }
+                None => {
+                    lowering.raw(id)?;
+                }
+            }
+        }
         for derivation in &manifest.derivations.ordered {
             let value = lowering.derive(&derivation.id)?;
             lowering.values.insert(derivation.id.clone(), value);
@@ -413,7 +433,7 @@ impl<'a> Lowering<'a> {
             raw,
             concept_fact_unit(meta.unit),
             false,
-            false,
+            meta.nonnegative_public_amount,
             self.meter,
         )?;
         Ok(Some(exact))
@@ -1324,6 +1344,31 @@ mod tests {
             .expect("probe lowers")
             .get("us_1040_DeductionChoice")
             .cloned()
+    }
+
+    #[test]
+    fn a_nonnegative_concept_refuses_a_negative_amount_and_keeps_zero() {
+        let lower = |naturals: Value| lower_2025_edited(|_| {}, naturals, "Single", "Auto");
+        for field in [
+            "tax_exempt_interest",
+            "qbi_w2_wages",
+            "state_and_local_taxes",
+        ] {
+            let err = lower(json!({ field: -1 })).expect_err("negative amount refuses");
+            assert_eq!(
+                (err.kind.as_str(), err.field.as_str()),
+                ("unsupported_input", field)
+            );
+            assert!(
+                err.message.contains("must be non-negative"),
+                "{}",
+                err.message
+            );
+            lower(json!({ field: 0 })).expect("zero lowers");
+            lower(json!({ field: -0.0 })).expect("negative zero lowers");
+        }
+        lower(json!({"taxable_interest": -1})).expect("a net concept keeps its sign");
+        lower(json!({"num_dependents": -1})).expect_err("a negative count refuses");
     }
 
     #[test]
