@@ -269,6 +269,7 @@ def test_ots_hoh_high_income_matches_consensus():
     assert r.federal_income_tax == pytest.approx(52_185.00, abs=2.0)
 
 
+@pytest.mark.requires_ots
 @pytest.mark.xfail(
     reason="F37: upstream OTS 2024 joint table starts the 37% bracket at "
     "$731,201; the 2024 Tax Computation Worksheet says $731,200",

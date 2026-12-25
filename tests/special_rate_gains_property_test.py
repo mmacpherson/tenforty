@@ -243,6 +243,7 @@ def test_rate_and_solver_entries_refuse_the_loss(entry):
             tenforty.solve_for_income(target_tax=10_000, **kwargs)
 
 
+@pytest.mark.requires_ots
 @pytest.mark.parametrize(
     ("year", "name", "fragment"),
     [
