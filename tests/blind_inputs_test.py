@@ -104,7 +104,15 @@ def test_spouse_blind_is_accepted_on_married_statuses(status):
 
 
 @pytest.mark.parametrize("status", NOT_MARRIED)
-@pytest.mark.parametrize("year", [2019, 2023, 2024, 2025])
+@pytest.mark.parametrize(
+    "year",
+    [
+        pytest.param(2019, marks=pytest.mark.requires_ots),
+        pytest.param(2023, marks=pytest.mark.requires_ots),
+        2024,
+        2025,
+    ],
+)
 def test_spouse_blind_is_refused_without_a_spouse_box(status, year):
     """As spouse_65_or_older: a status with no spouse box raises, naming the input."""
     with pytest.raises(ValueError, match="spouse_blind"):
