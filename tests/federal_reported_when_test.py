@@ -58,8 +58,13 @@ def test_medicare_wages_record_needs_positive_wages(year):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_child_record_needs_positive_dependents_and_an_omitted_ctc_count(year):
-    """An explicit CTC count, 0 included, settles it; null is omission."""
-    assert _federal(year, num_dependents=-1) == set()
+    """An explicit CTC count, 0 included, settles it; null is omission.
+
+    A negative count reports nothing because it is refused before any record.
+    """
+    with pytest.raises(ValidationError) as refused:
+        _federal(year, num_dependents=-1)
+    assert refused.value.errors()[0]["loc"] == ("num_dependents",)
     assert _federal(year, num_dependents=0) == set()
     assert _federal(year, num_dependents=2) == {CTC_ALL}
     assert _federal(year, num_dependents=2, num_ctc_dependents=None) == {CTC_ALL}
