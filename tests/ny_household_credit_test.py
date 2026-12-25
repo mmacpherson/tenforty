@@ -443,3 +443,48 @@ def test_whole_return_on_each_low_row_ceiling(
     result = _graph_return(year, status, wages, contributions=contributions)
     assert result.state_taxable_income == line_38
     assert result.state_total_tax == line_46
+
+
+# Whole married-filing-separately returns inside table 3 cells whose printed
+# amount is a rounded half of table 2's. Independent derivation:
+# docs/validation/derivations/ny-household-credit-table-3.md, from IT-201-I
+# p.11 (standard deduction), p.12 (table 3), p.13 (notes 3-5) and the published
+# NYS tax table rows. The spouse's federal AGI is $0, so the household is two
+# plus the spouse's dependents. Each tuple: wages, 414(h), spouse's dependents,
+# line 38, line 39, line 40, line 46.
+TABLE_3_RETURNS = [
+    (4_000, 10_000, 1, 6_000, 241, 60, 181),
+    (5_500, 10_000, 0, 7_500, 301, 45, 256),
+    (6_500, 9_000, 2, 7_500, 301, 55, 246),
+    (13_000, None, 3, 5_000, 201, 60, 141),
+    (26_500, None, 5, 18_500, 854, 35, 819),
+    (30_000, None, 7, 22_000, 1_047, 31, 1_016),
+    (21_000, None, 2, 13_000, 554, 45, 509),
+]
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "wages,contributions,spouse_dependents,line_38,line_39,line_40,line_46",
+    TABLE_3_RETURNS,
+)
+def test_whole_separate_return_takes_the_printed_table_3_amount(
+    year, wages, contributions, spouse_dependents, line_38, line_39, line_40, line_46
+):
+    """Table 3 prints rounded whole dollars, with $8/$5/$3 a person over seven."""
+    from tenforty import evaluate_return, state_facts
+
+    assert line_39 - line_40 == line_46
+    facts = {"spouse_federal_agi": 0, "spouse_dependents": spouse_dependents}
+    if contributions is not None:
+        facts["public_employee_414h_contributions"] = contributions
+    result = evaluate_return(
+        year=year,
+        state="NY",
+        filing_status="Married/Sep",
+        w2_income=wages,
+        backend="graph",
+        state_facts=state_facts.NY(**facts),
+    )
+    assert result.state_taxable_income == line_38
+    assert result.state_total_tax == line_46
