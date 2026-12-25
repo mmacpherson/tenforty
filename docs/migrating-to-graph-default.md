@@ -10,41 +10,47 @@ Graph-only installs already used `"auto"`.
 - **2024 and 2025:** graph handles federal-only returns and these 23 states
   (AK, AZ, CA, FL, IL, IN, MA, ME, MI, MS, NC, NJ, NV, NY, OH, OR, PA,
   SD, TN, TX, VA, WA and WY).
-  That includes every state OTS covers, so a 2024 or 2025 return reaches OTS
-  only when you pass `backend="ots"`. Other states and DC raise
-  `UnsupportedReturnError`. See
-  [Graph scope](backends.md#graph-scope).
+  That includes every state OTS covered for those years. Other states and DC
+  raise `UnsupportedReturnError`. See [Graph scope](backends.md#graph-scope).
+  The graph backend is the only engine for 2024 and later: `backend="ots"`
+  for those years raises
+  ([graph-only years](backends.md#tax-years-2024-and-later-are-graph-only)).
 - **2018–2023:** supported returns still use OTS.
-- **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) raises
-  `BackendUnavailableError` for a call routed to graph. Pass
-  `backend="ots"` if OTS supports the return.
+- **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) computes 2018–2023
+  only. It raises `BackendUnavailableError` for a call routed to graph,
+  including every 2024 and 2025 return.
 - **Illinois, Indiana, Maine, Michigan and Mississippi** no longer need
   `backend="auto"`. OTS has no program for Illinois, Indiana, Maine and
   Mississippi, and refuses Michigan; the default computes all five.
 
 ## What to do
 
-1. **To keep using OTS, pass `backend="ots"`.** For 2024 and later this is
-   [deprecated](backends.md#explicit-ots-for-2024-and-later-is-deprecated): it
-   warns now and stops working in the first release that supports tax year
-   2026. This release includes
-   [corrections to the OTS integration](../CHANGELOG.md), so even explicit
-   OTS results can differ from 2025.14. To reproduce a saved calculation,
-   use the original tenforty version, backend and inputs.
-2. **Try the new default by omitting `backend`.** Where both engines support
-   the return, compare it with `backend="ots"`. The table below explains
-   known differences. Please report discrepancies it does not cover.
-3. **If a call now raises `UnsupportedInputError` naming a state fact, pass
+1. **Omit `backend` for 2024 and later.** `backend="ots"` computes 2018–2023
+   only; for 2024 and later it raises `UnsupportedReturnError` with code
+   `"graph_only_year"`
+   ([graph-only years](backends.md#tax-years-2024-and-later-are-graph-only)).
+   For 2018–2023, `backend="ots"` and the default compute the same return on
+   OTS. This release includes
+   [corrections to the OTS integration](../CHANGELOG.md), so even OTS results
+   can differ from 2025.14. To reproduce a saved calculation, use the original
+   tenforty version, backend and inputs.
+2. **Check your 2024 and 2025 figures against the table below,** which lists
+   where the graph default differs from what OTS computed. Please report
+   discrepancies it does not cover.
+3. **Pass California itemized deductions as
+   `state_facts.CA(itemized_deductions=...)`.** The graph refuses a nonzero
+   `state_adjustment` for California.
+4. **If a call now raises `UnsupportedInputError` naming a state fact, pass
    that fact** (see [Returns that now ask for a fact](#returns-that-now-ask-for-a-fact)).
    Each such error names the fact and how to pass it. OTS computed these
    returns by silently assuming the answer.
-4. **Read new entries in `result.assumptions`.** The graph engine reports more
+5. **Read new entries in `result.assumptions`.** The graph engine reports more
    of what it had to assume, state by state.
 
 ## What changes, state by state
 
-For a caller who passes no backend, comparing 2024 and 2025 results with
-`backend="ots"`. Measured on a grid of common returns (wages from $15,000 to
+For a caller who passes no backend, comparing 2024 and 2025 graph results with
+what OTS computes for the same returns. Measured on a grid of common returns (wages from $15,000 to
 $400,000 in every filing status, dependents, interest and dividends, capital
 gains and losses, self-employment, rental income, age 65, itemizing,
 incentive stock options, Schedule 1 income and tax-exempt interest). "Graph
@@ -135,10 +141,11 @@ return meets:
 
 ### Exception classes
 
-A few returns that both engines refuse change exception class. Both classes
-are `ValueError` subclasses, so `except ValueError` catches either:
+A few 2024 and 2025 returns that both engines refuse raise a different
+exception class on the default than on OTS. Both classes are `ValueError`
+subclasses, so `except ValueError` catches either:
 
-| Return | `backend="ots"` | Default |
+| Return | OTS | Default |
 |---|---|---|
 | Massachusetts `Widow(er)` (Form 1 has no such status) | `UnsupportedInputError` | `UnsupportedReturnError` |
 | Michigan with an age-65 flag, `schedule_1_income` or `tax_exempt_interest` and without the fact | `UnsupportedReturnError` (OTS refuses every Michigan return) | `UnsupportedInputError` naming the fact |
@@ -218,9 +225,11 @@ The sections below record what releases 2025.13 and 2025.14 changed, when the
 default was, in turn, `"auto"` and then `"ots"`. They describe those releases,
 not the current one, and some of their statements have since changed: Windows
 now has graph-only wheels ([Installation](installation.md#windows)), 2018
-`self_employment_income` and `rental_income` now compute on OTS, and
+`self_employment_income` and `rental_income` now compute on OTS,
 Mississippi now takes `schedule_1_income`, tax-exempt interest and itemized
-amounts with its state facts ([Mississippi](states/MS.md)). For the current
+amounts with its state facts ([Mississippi](states/MS.md)), and `backend="ots"`
+computes 2018–2023 only
+([graph-only years](backends.md#tax-years-2024-and-later-are-graph-only)). For the current
 contract, read the sections above, [Backends](backends.md) and
 [State facts](state-facts.md).
 

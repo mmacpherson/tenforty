@@ -112,8 +112,8 @@ Social Security benefits, IRA distributions, pensions and annuities, the
   part the state taxes. Most of
   these states exempt Social Security, and many exclude some pension income;
   each state page lists what it subtracts and its known gaps, such as New
-  York's pension exclusion. Open Tax Solver (2018–2023, or `backend="ots"`)
-  does not take that fact: for example, Arizona, California, New York and
+  York's pension exclusion. Open Tax Solver (2018–2023) does not take that
+  fact: for example, Arizona, California, New York and
   Virginia tax `schedule_1_income` in full there, and Massachusetts ignores
   it. [State facts](state-facts.md) has the table.
 

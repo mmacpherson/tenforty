@@ -414,8 +414,8 @@ joint-return contract.
 - **Required facts.** Some facts have no default (see below). Every row whose
   backend, state, year and status needs one must have it. Otherwise the call
   raises `UnsupportedInputError`, and the message names the fact and shows how
-  to pass it. Ohio is in graph scope, so the default, `backend="auto"`, meets
-  its requirements; `backend="ots"` does not.
+  to pass it. Ohio 2024 and 2025 returns compute on the graph backend, which
+  requires Ohio's facts.
 - **Checked before anything runs.** Every check runs before any return is
   computed, under every `on_error` policy. A batch is refused whole; it never
   yields partial results or NaN rows for these errors.

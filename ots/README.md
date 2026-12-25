@@ -51,16 +51,25 @@ before exiting the namespace, to avoid collisions.
 The years are split at `SPLIT_YEAR` in `amalgamate.py` (`OTS_OUTPUTS`) into two
 complete, independent outputs, each built as its own extension module:
 
-| Output directory   | Years     | Amalgamation                     | Module                      |
-|--------------------|-----------|----------------------------------|-----------------------------|
-| `otslib/`          | 2018-2023 | `ots_amalgamation.cpp`           | `tenforty.otslib`           |
-| `otslib_from2024/` | 2024 on   | `ots_amalgamation_from2024.cpp`  | `tenforty.otslib_from2024`  |
+| Output directory   | Years     | Amalgamation                     | Module                      | Ships in wheels and sdist |
+|--------------------|-----------|----------------------------------|-----------------------------|---------------------------|
+| `otslib/`          | 2018-2023 | `ots_amalgamation.cpp`           | `tenforty.otslib`           | Yes                       |
+| `otslib_from2024/` | 2024 on   | `ots_amalgamation_from2024.cpp`  | `tenforty.otslib_from2024`  | No: test-only             |
+
+Both output directories sit under `src/tenforty/`. From 2024 the graph backend
+is the only engine tenforty runs, so `tenforty.otslib_from2024` is built only in
+a development checkout, as a reference the test suite compares against (parity
+tests, the taxcalc differential, known-defect strict xfails and the patch
+registry). Nothing in the shipped package imports it.
 
 Each year's namespace is moved whole: it is byte-for-byte what one amalgamation
 of every year would hold. Each output's `ots.pyx` dispatches only its own years
-and resets only its own years' file-scope state. The generated
-`_ots_modules.py` maps each module to its years, and
-`tenforty._ots_extension` sends each call to the module that holds its year.
+and resets only its own years' file-scope state. The shipped output's form
+templates and module-to-years map are `src/tenforty/_ots_form_models.py` and
+`src/tenforty/_ots_modules.py`; the test-only output's are
+`tests/fixtures/ots_reference/_ots_form_models.py` and
+`tests/fixtures/ots_reference/_ots_modules.py`. `tenforty._ots_extension` sends
+each call to the shipped module that holds its year.
 
 Beyond that restructuring, every change to OTS source is a registered
 portability or memory-safety patch: see `ots_patches.py` and
@@ -78,18 +87,20 @@ registered patches, and stops if one matches other than its entry expects.
 
 ### Generated File Guide
 
-When run, the above code creates a directory called `generated/`, with the following contents:
+When run, the above code creates a directory called `generated/`. Paths under
+it mirror the repository root:
 
 | File                    | Notes                                                             |
 |-------------------------|-------------------------------------------------------------------|
-| `_ots_form_models.py`   | Programmatically-generated representations of required fields for all OTS forms. |
-| `_ots_modules.py`       | Map from each OTS extension module to the tax years it holds. |
-| `{output}/{amalgamation}`   | Amalgamated C++ source file combining the output's OTS form C files. |
-| `{output}/ots_{year}_{form}.pxd`        | Cython interface files exposing each of the form calls from the output's amalgamation.|
-| `{output}/ots.pyx`        | Completion of `ots.template.pyx` with the output's interface files.|
+| `src/tenforty/_ots_form_models.py` | Programmatically-generated representations of required fields for the shipped years' OTS forms. |
+| `src/tenforty/_ots_modules.py` | Map from each shipped OTS extension module to the tax years it holds. |
+| `tests/fixtures/ots_reference/_ots_form_models.py` | The same form representations for the test-only years. |
+| `tests/fixtures/ots_reference/_ots_modules.py` | Map from each test-only OTS extension module to the tax years it holds. |
+| `src/tenforty/{output}/{amalgamation}`   | Amalgamated C++ source file combining the output's OTS form C files. |
+| `src/tenforty/{output}/ots_{year}_{form}.pxd`        | Cython interface files exposing each of the form calls from the output's amalgamation.|
+| `src/tenforty/{output}/ots.pyx`        | Completion of `ots.template.pyx` with the output's interface files.|
 
 `{output}` is `otslib` or `otslib_from2024`, as in the table above.
-| `ots-releases/`         | OTS tarballs as released.                                         |
 
 
 ### Building the Amalgamation
@@ -103,11 +114,11 @@ The `Makefile` provides three recipes:
 | Target | Notes |
 |--------|-------|
 | `make` (aka `make generated`) | Run the amalgamation script, writing output under `generated/`. |
-| `make install` | Copy the generated files into the `tenforty` package. |
+| `make install` | Copy the generated files to their places in the repository. |
 | `make clean` | Clean up; remove `generated/`. |
 
-One may thus idempotently regenerate and install the cython amalgamation into
-the right place in the `tenforty` package by running:
+One may thus idempotently regenerate and install the cython amalgamation and
+its Python files into their places in the repository by running:
 
 ``` sh
 make clean && make generated && make install

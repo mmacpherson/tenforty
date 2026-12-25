@@ -1,10 +1,10 @@
 # Oregon (Form OR-40, 2024 and 2025)
 
 Graph computes Oregon Form OR-40 for full-year residents in 2024 and 2025,
-and the default, `backend="auto"`, sends these returns to graph. OTS also has an Oregon
-program for 2024 and 2025, used with `backend="ots"`; it accepts no state
-facts. No
-backend computes Oregon before 2024. The state facts model is
+and the default, `backend="auto"`, sends these returns to graph. Graph is the
+only engine for 2024 and later, and OTS has no Oregon program for 2018–2023, so
+no backend computes Oregon before 2024. [Differences from OTS](#differences-from-ots)
+compares the graph with the OTS 2024 and 2025 Oregon program. The state facts model is
 `state_facts.OR`.
 
 ## Quick start
@@ -221,10 +221,7 @@ Each appears in `result.assumptions` only where it can change the result.
 - `spouse_65_or_older` is refused on single, head of household and qualifying
   surviving spouse returns (no spouse box), on every state.
 - `dependent_exemptions` and `state_adjustment` are refused when nonzero on
-  graph. OTS still ignores `state_adjustment` for Oregon; auto, which sends
-  Oregon to graph, refuses it.
-- On OTS, 2025 `qualified_tips`, `qualified_overtime` and
-  `vehicle_loan_interest` are refused (tenforty-s48h.119).
+  graph.
 - `standard_or_itemized` decides the federal deduction only; Oregon takes the
   larger of `itemized_deductions` and its standard deduction.
 - These are raw graph inputs only, 0 from the public inputs: the other

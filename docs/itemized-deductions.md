@@ -72,7 +72,7 @@ OTS enters `amt` on Schedule A line 16 and `regular_tax - amt` on line 6.
 - Line 6 sits outside the line 5e cap. Form 6251 line 2a adds it back.
 - Line 16 is not added back.
 - So the regular tax deducts `regular_tax`, and the AMT allows `amt`. This
-  holds in every OTS federal year, 2018–2025.
+  holds in every OTS federal year, 2018–2023.
 
 It refuses, before anything is computed:
 
