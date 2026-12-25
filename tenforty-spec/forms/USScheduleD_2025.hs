@@ -5,6 +5,7 @@ module USScheduleD_2025
   )
 where
 
+import FederalReportedAssumptions
 import TenForty
 
 usScheduleD_2025 :: Either FormError Form
@@ -75,6 +76,7 @@ usScheduleD_2025 = form "us_schedule_d" 2025 $ do
   bindsConcept pythonInput "L18" "collectibles-gain"
   _l19 <- keyInput "L19" "unrecaptured_section_1250_gain" "Unrecaptured section 1250 gain included in long-term gain"
   bindsConcept pythonInput "L19" "unrecaptured-section-1250-gain"
+  specialRateGainAssumption
 
   -- Schedule D lines 1a-6 and 8a-14: check each signed fact before netting.
   _capitalFactsMagnitude <-

@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28-30 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28-31 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1556,12 +1556,44 @@ the source and the forms:
 Not reported, because it is not a defect in a program that files one return
 per run: `Do_SDTW` is set once a worksheet runs and never cleared, which
 matters only when, as in tenforty, one process computes many returns. (2020
-and 2021 compute the worksheet itself correctly.)
+and 2021 compute the worksheet itself correctly.) The typed inputs are
+refused for this reason; the raw `evaluate_form` route still reaches the
+flag through the template's `D13` and `Collectibles` lines and is tracked
+separately (tenforty-pc3e).
 
 Offered tentatively: we may be misreading the source. Not patched locally: it
 changes computed figures. tenforty refuses both inputs on OTS in every year,
 and records each defect as a strict xfail in
 `tests/special_rate_gains_fixture_test.py` (`test_ots_special_rate_gain_defect`).
+
+---
+
+## 31. 2024 joint 37% bracket starts at $731,201; should be $731,200
+
+**Status: draft, not sent.** Mike sends. Could go with report 1 (same table).
+
+**Release:** OpenTaxSolver2024_22.06 (US_1040)
+**File:** `src/taxsolve_US_1040_2024.c:82`, the `brkpt` row for married
+filing jointly (qualifying surviving spouse uses the same row):
+
+```c
+		{ 0.0,  23200.0,  94300.0, 201050.0, 383900.0, 487450.0, 731201.0, 9e19 },  /* Married, filing jointly. */
+```
+
+The 2024 Tax Computation Worksheet (Form 1040 instructions p. 76, section
+B) starts the 37% rate at $731,200. With $731,201, `TaxRateFormula` taxes
+the dollar between them at 35%, so tax on any joint amount above $731,200 is
+$0.02 low.
+
+**Reproducer:** 2024 married filing jointly, wages $1,000,000, long-term gain
+$100,000. QDCGTW line 5 is $970,800; line 22 is 970,800 x 0.37 - 73,874.50 =
+$285,321.50, and line 25 is $305,321.50. OTS gives $305,321.48.
+
+**Possible fix:** `731200.0`.
+
+Offered tentatively. Not patched locally: it changes a computed figure.
+Recorded as a strict xfail in `tests/special_rate_gains_fixture_test.py`
+(`2024-mfj-f_control-high`, regular and total tax pinned at -$0.02).
 
 ---
 
@@ -1578,7 +1610,6 @@ claim about OTS yet.
 | `tenforty-ifa0` (OTS half) | 2025 Single; SE $212, short-term capital loss −$231,428, ISO $200,000, itemized $1,039 | OTS total tax $28,967.15 vs $28,098.98 from both Tax-Calculator and the graph backend: $868.17 higher, $489.52 beyond the known-defect signature allowances. |
 | `tenforty-w4m7` | 2024 HoH; ISO $200,000, itemized, SSTB QBI | OTS AMT $31 beyond tolerance. Form 6251 / 8995-A to check. Possibly the medical half of report 19 (OTS lower by 26% of 7.5% of a negative AGI); not yet checked. |
 | `tenforty-kji5` | 2025 MFS; wages $111,988, ordinary dividends $4,943 (qualified $2,471.50), SE $1,119 | OTS income tax $17,180.72 vs Tax-Calculator $17,183.85: $3.13 lower, past the $2 tolerance; the graph backend passes. QDCG worksheet / Tax Table rounding to check. |
-| (special-rate-gains fixture) | 2024 MFJ; wages $1,000,000, long-term gain $100,000, no special-rate gain (control row `2024-mfj-f_control-high`) | OTS regular tax $305,321.48 vs $305,321.50 in the hand derivation: $0.02 lower. Cause not established; recorded as a strict xfail. |
 | `tenforty-04c` | 2024 HoH; wages $98,094, ordinary = qualified dividends $29,711 | OTS income tax $14,574.65 vs Tax-Calculator $14,578.33: $3.68 lower, $1.68 past the $2 tolerance. Same family as kji5. |
 
 Not upstream, and so not listed: mapping-layer findings in our own OTS input

@@ -1700,19 +1700,22 @@ def az_long_term_gain_assumption(
     )
 
 
-MA_COLLECTIBLES_ID = "ma.form_1.line_23b.collectibles_taxed_at_5_percent"
+MA_COLLECTIBLES_ID = "ma.schedule_b.line_11.collectibles_not_separated"
 _MA_COLLECTIBLES_TEXT = (
-    "Massachusetts taxes long-term gain on collectibles at 12% (Form 1 line "
-    "23b, from Massachusetts Schedule D). collectibles_gain is taxed here with "
-    "the other long-term gain at 5%, so Massachusetts tax can be understated "
-    "by up to 7% of it. There is no Massachusetts input for it yet."
+    "The Massachusetts Form 1 instructions put long-term gain on collectibles "
+    "on Schedule B line 11, with its own deduction (line 27) and rate, not "
+    "with other long-term gain on Schedule D. collectibles_gain is left in the "
+    "Schedule D long-term gain here and taxed at 5%, so the Schedule B "
+    "treatment of collectibles is not computed and Massachusetts tax can "
+    "differ. There is no Massachusetts input for it yet."
 )
-MT_SPECIAL_RATE_GAIN_ID = "mt.form_2.line_2.special_rate_gain_not_researched"
+MT_SPECIAL_RATE_GAIN_ID = "mt.form_2.line_2.net_long_term_gain_not_entered"
 _MT_SPECIAL_RATE_GAIN_TEXT = (
-    "Montana taxes net long-term capital gain at its own capital gain rates "
-    "(Form 2). collectibles_gain and unrecaptured_section_1250_gain are taxed "
-    "there with the rest of the long-term gain; whether Montana treats either "
-    "differently was not researched."
+    "Montana Form 2 taxes net long-term capital gain (generally the lesser of "
+    "federal Schedule D lines 15 and 16) at its capital gain rates, but no "
+    "input reaches Form 2 line 2 here: it stays zero, and all long-term gain, "
+    "collectibles_gain and unrecaptured_section_1250_gain included, is taxed "
+    "at Montana's ordinary rates, so Montana tax can be too high."
 )
 
 

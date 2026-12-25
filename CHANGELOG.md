@@ -18,9 +18,13 @@
   `special_rate_gain_with_loss`). OTS refuses a positive amount in every year
   (code `ots_special_rate_gain`), so 2018–2023 cannot compute these gains.
 - Missouri and Oregon start from federal tax, so their state tax follows the
-  corrected federal tax. States that tax gains at their own rates or read
-  Schedule D record in `result.assumptions` that the special-rate part is not
-  treated separately ([State facts](docs/state-facts.md)).
+  corrected federal tax. Massachusetts (Schedule B collectibles) and Montana
+  (Form 2 line 2) record what they leave out in `result.assumptions`
+  ([State facts](docs/state-facts.md)).
+- A return with either amount positive records
+  `federal.schedule_d.lines_18_19.final_amounts_as_supplied`: the amounts are
+  used as the final Schedule D lines 18 and 19, with no loss allocation or
+  excluded source worked.
 - With both inputs 0, results are unchanged.
 
 ### Added — `filer_blind` and `spouse_blind`

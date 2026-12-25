@@ -51,6 +51,7 @@ from ..models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    require_modeled_special_rate_gains,
     with_fields_set,
 )
 from ..routing import select_backend
@@ -541,6 +542,7 @@ def _require_supported_inputs_before_invariants(
     returns = tuple(tax_inputs)
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
+        require_modeled_special_rate_gains(tax_input)
         _require_eic_facts(tax_input)
         _facts.require_facts_for(
             _facts.fact_row(
@@ -949,6 +951,7 @@ def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
     from ..graphlib import FilingStatus, Runtime
     from ..graphlib import graphlib as native
 
+    require_modeled_special_rate_gains(tax_input)
     inputs_dict = _natural_values(tax_input)
     year = tax_input.year.value
     graph = _load_resolved_graph(year)

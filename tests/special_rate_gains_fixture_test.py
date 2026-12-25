@@ -427,31 +427,77 @@ def test_ots_public_route_refuses_special_rate_gains(row):
         tenforty.evaluate_return(**_kwargs(row), backend="ots")
 
 
+def _known_defect(
+    row: dict[str, str],
+    observed: dict[str, float],
+    defect: dict[str, float],
+) -> None:
+    """Pass on the derivation, raise AssertionError on the known defect, else fail.
+
+    ``defect`` maps each affected field to OTS's known delta from the
+    derivation. A field outside it must match the derivation, and an affected
+    field must sit on the derivation or on the known delta: any third value,
+    and any mismatch outside the defect, fails outright rather than counting
+    as the expected failure.
+    """
+    expected = _ots_fields(row, _expected_results(row))
+    observed = _ots_fields(row, observed)
+    for name, value in expected.items():
+        if name not in defect and observed[name] != pytest.approx(value, abs=TOLERANCE):
+            pytest.fail(f"{row['case_id']}: {name} {observed[name]} != {value}")
+    affected = {name: observed[name] for name in defect}
+    if affected == pytest.approx({n: expected[n] for n in defect}, abs=TOLERANCE):
+        return
+    if affected == pytest.approx(
+        {n: expected[n] + delta for n, delta in defect.items()}, abs=TOLERANCE
+    ):
+        raise AssertionError(f"{row['case_id']}: known OTS defect {defect}")
+    pytest.fail(
+        f"{row['case_id']}: {affected} is neither the derivation nor the known defect"
+    )
+
+
+# Control rows OTS 2024 misprices, with OTS's exact delta from the derivation.
 _OTS_REFERENCE_KNOWN = {
-    # 800 of taxable income between 191,150 and 191,950 taxed at 32%, not 24%:
-    # 64.00 high (docs/upstream-ots-reports.md report 1).
-    "2024-hoh-f_control-high": "OTS 2024 head-of-household 32% bracket floor "
-    "(upstream report 1)",
-    # 0.02 low; cause not established (docs/upstream-ots-reports.md, pending
-    # adjudication).
-    "2024-mfj-f_control-high": "OTS 2024 married-filing-jointly regular tax "
-    "0.02 below the derivation; cause not established (pending adjudication)",
+    # 800 of taxable income between 191,150 and 191,950 taxed at 32%, not 24%
+    # (docs/upstream-ots-reports.md report 1).
+    "2024-hoh-f_control-high": {"regular_tax": 64.0, "total_tax": 64.0},
+    # The joint 37% bracket starts at 731,201, not 731,200: one dollar at 35%
+    # (docs/upstream-ots-reports.md report 31).
+    "2024-mfj-f_control-high": {"regular_tax": -0.02, "total_tax": -0.02},
 }
-
-
-def _ots_reference_param(row: dict[str, str]):
-    reason = _OTS_REFERENCE_KNOWN.get(row["case_id"])
-    marks = [pytest.mark.xfail(strict=True, reason=reason)] if reason else []
-    return pytest.param(row, id=row["case_id"], marks=marks)
 
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize(
-    "row", [_ots_reference_param(row) for row in OTS_REFERENCE_COMPUTED]
+    "row", OTS_REFERENCE_COMPUTED, ids=_ids(OTS_REFERENCE_COMPUTED)
 )
 def test_ots_reference_matches_the_derivation(row):
-    """OTS 2024-2025, through the reference entry, reproduces each control row."""
-    _ots_check(ots_reference.evaluate_return(**_kwargs(row), backend="ots"), row)
+    """OTS 2024-2025, through the reference entry, reproduces each control row.
+
+    On the two rows with a known OTS defect, the fields the defect moves are
+    checked by test_ots_reference_known_control_defect instead.
+    """
+    result = _results(ots_reference.evaluate_return(**_kwargs(row), backend="ots"))
+    expected = _expected_results(row)
+    for name in _OTS_REFERENCE_KNOWN.get(row["case_id"], {}):
+        del result[name], expected[name]
+    assert result == pytest.approx(expected, abs=TOLERANCE), row["case_id"]
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("case_id", sorted(_OTS_REFERENCE_KNOWN))
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="OTS 2024 bracket table (upstream reports 1 and 31); on an XPASS drop "
+    "the row from _OTS_REFERENCE_KNOWN",
+)
+def test_ots_reference_known_control_defect(case_id):
+    """OTS prices these controls by its known delta (it should not)."""
+    row = _row(case_id)
+    observed = _results(ots_reference.evaluate_return(**_kwargs(row), backend="ots"))
+    _known_defect(row, observed, _OTS_REFERENCE_KNOWN[case_id])
 
 
 @pytest.mark.requires_ots
@@ -504,91 +550,105 @@ def _fresh_ots(*case_ids: str) -> list[dict[str, float]]:
     return json.loads(completed.stdout.strip().splitlines()[-1])
 
 
+# Each witness: the row, and OTS's exact delta from the derivation on each
+# field the defect moves (observed in a fresh process with the refusal lifted).
 _OTS_DEFECT_WITNESSES = [
     pytest.param(
         "2018-single-a_collectibles-mid",
-        ("regular_tax",),
+        {"regular_tax": 300.0},
         id="2018-pre-2018-worksheet-layout",
     ),
     pytest.param(
         "2019-single-a_collectibles-high",
-        ("regular_tax",),
+        {"regular_tax": -23_486.0},
         id="2019-worksheet-from-wages",
     ),
     pytest.param(
         "2022-single-a_collectibles-high",
-        ("regular_tax",),
+        {"regular_tax": -28_000.0},
         id="2022-lines-33-43-guard-inverted",
     ),
     pytest.param(
         "2023-single-a_collectibles-high",
-        ("regular_tax",),
+        {"regular_tax": -28_000.0},
         id="2023-lines-33-43-guard-inverted",
     ),
     pytest.param(
         "2024-single-a_collectibles-high",
-        ("regular_tax", "total_tax"),
+        {"regular_tax": -28_000.0, "total_tax": -28_000.0},
         id="2024-lines-33-43-guard-inverted",
     ),
     pytest.param(
         "2025-single-a_collectibles-high",
-        ("regular_tax", "total_tax"),
+        {"regular_tax": -28_000.0, "total_tax": -28_000.0},
         id="2025-lines-33-43-guard-inverted",
     ),
     pytest.param(
         "2020-single-g_amt_b_unrecap1250-iso=250000",
-        ("amt",),
+        {"amt": -12_500.0},
         id="2020-form-6251-lines-35-37-never-computed",
     ),
     pytest.param(
         "2021-single-g_amt_b_unrecap1250-iso=250000",
-        ("amt",),
+        {"amt": -12_500.0},
         id="2021-form-6251-lines-35-37-never-computed",
     ),
     pytest.param(
         "2025-single-g_amt_b_unrecap1250-iso=250000",
-        ("amt", "total_tax"),
+        {"amt": -12_500.0, "total_tax": -12_500.0},
         id="2025-form-6251-lines-35-37-never-computed",
     ),
 ]
 
 
 @pytest.mark.requires_ots
-@pytest.mark.parametrize(("case_id", "fields"), _OTS_DEFECT_WITNESSES)
+@pytest.mark.parametrize(("case_id", "defect"), _OTS_DEFECT_WITNESSES)
 @pytest.mark.xfail(
     strict=True,
-    reason="OTS upstream defect, docs/upstream-ots-reports.md report 30; "
-    "on an XPASS retire this witness and its core._OTS_REFUSED_SPECIAL_GAIN_YEARS entry",
+    raises=AssertionError,
+    reason="OTS upstream defect, docs/upstream-ots-reports.md report 30; on an "
+    "XPASS retire this witness and its core._OTS_REFUSED_SPECIAL_GAIN_YEARS entry",
 )
-def test_ots_special_rate_gain_defect(case_id, fields):
-    """OTS, with the refusal lifted, matches the derivation (it does not yet)."""
+def test_ots_special_rate_gain_defect(case_id, defect):
+    """OTS, with the refusal lifted, is off by exactly its known defect (it should match)."""
     row = _row(case_id)
-    observed = _fresh_ots(case_id)[0]
-    expected = _expected_results(row)
-    assert {name: observed[name] for name in fields} == pytest.approx(
-        {name: expected[name] for name in fields}, abs=TOLERANCE
-    )
+    _known_defect(row, _fresh_ots(case_id)[0], defect)
+
+
+# AMT a control row inherits after the low collectibles row runs first in the
+# same process, by year.
+_LEAKED_CONTROL_AMT = {2020: 1_164.0, 2021: 1_083.0}
 
 
 @pytest.mark.requires_ots
+@pytest.mark.parametrize("year", sorted(_LEAKED_CONTROL_AMT))
 @pytest.mark.xfail(
     strict=True,
+    raises=AssertionError,
     reason="OTS never clears Do_SDTW between returns in one process (a state "
     "reset, which the vendoring policy does not let us patch); on an XPASS "
-    "retire the 2020-2021 collectibles refusal",
+    "retire the year's collectibles refusal",
 )
-def test_ots_worksheet_state_does_not_leak_into_the_next_return():
+def test_ots_worksheet_state_does_not_leak_into_the_next_return(year):
     """A control return after a collectibles return gets its own AMT (it does not yet).
 
-    In a fresh process OTS computes both 2020 rows right on their own (the
-    collectibles row is the 2020-2021 case the refusal would otherwise allow).
+    In a fresh process OTS computes both rows right on their own (2020-2021
+    is where the worksheet is right and only this leak forces the refusal).
+    Any setup that goes wrong, or any third AMT, fails outright.
     """
-    collectibles = _row("2020-single-a_collectibles-low")
-    control = _row("2020-single-f_control-low")
-    alone = _fresh_ots(control["case_id"])[0]
-    assert alone["amt"] == pytest.approx(_amount(control, "amt"), abs=TOLERANCE)
+    collectibles = _row(f"{year}-single-a_collectibles-low")
+    control = _row(f"{year}-single-f_control-low")
+    (alone,) = _fresh_ots(control["case_id"])
+    if alone["amt"] != pytest.approx(_amount(control, "amt"), abs=TOLERANCE):
+        pytest.fail(f"control alone: AMT {alone['amt']}")
     first, after = _fresh_ots(collectibles["case_id"], control["case_id"])
-    assert first["regular_tax"] == pytest.approx(
-        _amount(collectibles, "regular_tax"), abs=TOLERANCE
-    )
-    assert after["amt"] == pytest.approx(_amount(control, "amt"), abs=TOLERANCE)
+    for name, value in _ots_fields(
+        collectibles, _expected_results(collectibles)
+    ).items():
+        if first[name] != pytest.approx(value, abs=TOLERANCE):
+            pytest.fail(f"collectibles row: {name} {first[name]} != {value}")
+    if after["amt"] == pytest.approx(_amount(control, "amt"), abs=TOLERANCE):
+        return
+    if after["amt"] == pytest.approx(_LEAKED_CONTROL_AMT[year], abs=TOLERANCE):
+        raise AssertionError(f"control after collectibles: AMT {after['amt']}")
+    pytest.fail(f"control after collectibles: AMT {after['amt']}, a third value")

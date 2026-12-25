@@ -11,14 +11,15 @@ profile's example count (500 under ci, 10,000 under deep).
   special-rate tax and the tax on all taxable income at ordinary rates).
 - Tax is nondecreasing in each special-rate amount, the long-term total held.
 
-Tolerance. Where the ordinary amount is under $100,000 the worksheets take its tax
-from the Tax Table, which prices a $50 row at its midpoint:
-up to $25 x 24% = $6 from the rate schedule. Reclassifying gain moves the
-ordinary amount (Schedule D Tax Worksheet line 21 against QDCGTW line 5), so
-two such returns can invert by up to twice that, $12. The tests allow it when
-taxable income less the long-term gain and qualified dividends (a floor on
-that ordinary amount) is under $100,000; above, the Tax Computation Worksheet
-is exact and the tolerance is a cent.
+Tolerance. Where the ordinary amount is under $100,000 the worksheets take its
+tax from the Tax Table, which prices a $50 row at its midpoint and rounds to
+whole dollars. The top rate below $100,000 in 2024 and 2025 is 22%, so one
+lookup is at most $25 x 22% + $0.50 = $6 from the exact rate schedule.
+Reclassifying gain moves the ordinary amount (Schedule D Tax Worksheet line 21
+against QDCGTW line 5), so two returns compared can invert by twice that, $12.
+The tests allow it when taxable income less the long-term gain and qualified
+dividends (a floor on that ordinary amount) is under $100,000; above, the Tax
+Computation Worksheet is exact to the cent and the tolerance is a cent.
 """
 
 from __future__ import annotations
@@ -83,7 +84,7 @@ def _tolerance(base: dict, *results: tenforty.InterpretedTaxReturn) -> float:
     table = any(
         result.federal_taxable_income - preferential < 100_000 for result in results
     )
-    return 2 * 25 * 0.24 if table else CENTS
+    return 2 * (25 * 0.22 + 0.50) if table else CENTS
 
 
 @pytest.mark.requires_graph
@@ -280,3 +281,175 @@ def test_auto_routes_2025_special_gain_to_the_graph():
         collectibles_gain=100_000,
     )
     assert result.federal_total_tax == pytest.approx(246_492.75, abs=0.005)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    "special",
+    [{"collectibles_gain": 20_000}, {"unrecaptured_section_1250_gain": 5_000}],
+)
+def test_direct_graph_backend_refuses_the_loss(special):
+    """The graph backend itself refuses, not only the convenience functions."""
+    from tenforty.backends import get_backend
+    from tenforty.models import TaxReturnInput
+
+    tax_input = TaxReturnInput(
+        year=2025,
+        filing_status="Single",
+        w2_income=200_000,
+        long_term_capital_gains=20_000,
+        short_term_capital_gains=-1_000,
+        **special,
+    )
+    backend = get_backend("graph", 2025)
+    for call in (
+        lambda: backend.evaluate(tax_input),
+        lambda: backend.evaluate_batch([tax_input]),
+        lambda: backend.gradients(tax_input, "federal_total_tax"),
+        lambda: backend.gradient(tax_input, "federal_total_tax", "w2_income"),
+    ):
+        with pytest.raises(UnsupportedInputError) as raised:
+            call()
+        assert raised.value.code == "special_rate_gain_with_loss"
+
+
+@pytest.mark.parametrize(
+    ("long_term", "collectibles", "unrecaptured", "admitted"),
+    [
+        (10_000, 10_000, 1, False),
+        (10_009, 10_009, 0, True),
+        (1.64, 0.16, 1.48, True),
+        (1.64, 0.16, 1.49, False),
+    ],
+)
+@pytest.mark.parametrize("traps", [False, True])
+def test_sum_check_ignores_the_callers_decimal_context(
+    long_term, collectibles, unrecaptured, admitted, traps
+):
+    """Admission is exact, whatever decimal precision or traps the caller set."""
+    from decimal import Inexact, Rounded, localcontext
+
+    from tenforty.models import TaxReturnInput
+
+    with localcontext() as context:
+        context.prec = 4
+        if traps:
+            context.traps[Inexact] = True
+            context.traps[Rounded] = True
+        kwargs = {
+            "year": 2025,
+            "filing_status": "Single",
+            "w2_income": 100_000,
+            "long_term_capital_gains": long_term,
+            "collectibles_gain": collectibles,
+            "unrecaptured_section_1250_gain": unrecaptured,
+        }
+        if admitted:
+            TaxReturnInput(**kwargs)
+        else:
+            with pytest.raises(
+                ValidationError, match="exceeds long_term_capital_gains"
+            ):
+                TaxReturnInput(**kwargs)
+
+
+def test_field_help_says_ots_refuses_every_year():
+    """The public field help names the graph as the only engine, OTS refusing every year."""
+    from tenforty.models import TaxReturnInput
+
+    for name in ("collectibles_gain", "unrecaptured_section_1250_gain"):
+        help_text = TaxReturnInput.model_fields[name].description
+        assert "federal graph for 2024-2025 only" in help_text
+        assert "OTS refuses a positive amount in every year" in help_text
+        assert "OTS 2020-2021;" not in help_text
+
+
+FINAL_AMOUNTS = "federal.schedule_d.lines_18_19.final_amounts_as_supplied"
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("special", "reported"),
+    [
+        ({}, False),
+        ({"collectibles_gain": 10_000}, True),
+        ({"unrecaptured_section_1250_gain": 10_000}, True),
+    ],
+)
+def test_final_amounts_record_on_positive_special_gain(year, special, reported):
+    """A positive amount reports that lines 18 and 19 are used as supplied."""
+    result = tenforty.evaluate_return(
+        year=year,
+        filing_status="Single",
+        w2_income=80_000,
+        long_term_capital_gains=30_000,
+        backend="graph",
+        **special,
+    )
+    ids = {record.id for record in result.assumptions}
+    assert (FINAL_AMOUNTS in ids) is reported
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("state", "special", "record"),
+    [
+        (
+            "MA",
+            {"collectibles_gain": 10_000},
+            "ma.schedule_b.line_11.collectibles_not_separated",
+        ),
+        ("MA", {"unrecaptured_section_1250_gain": 10_000}, None),
+        (
+            "MT",
+            {"collectibles_gain": 10_000},
+            "mt.form_2.line_2.net_long_term_gain_not_entered",
+        ),
+        (
+            "MT",
+            {"unrecaptured_section_1250_gain": 10_000},
+            "mt.form_2.line_2.net_long_term_gain_not_entered",
+        ),
+    ],
+)
+def test_state_special_gain_records(year, state, special, record):
+    """MA records collectibles only; MT records either amount."""
+    result = tenforty.evaluate_return(
+        year=year,
+        state=state,
+        filing_status="Single",
+        w2_income=80_000,
+        long_term_capital_gains=30_000,
+        backend="graph",
+        allow_unvalidated=True,
+        **special,
+    )
+    ids = {r.id for r in result.assumptions if r.state == state}
+    special_ids = {
+        "ma.schedule_b.line_11.collectibles_not_separated",
+        "mt.form_2.line_2.net_long_term_gain_not_entered",
+    }
+    assert ids & special_ids == ({record} if record else set())
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("state", ["MO", "OR"])
+def test_states_starting_from_federal_tax_follow_it(year, state):
+    """Missouri and Oregon subtract federal tax, so the higher federal tax lowers theirs."""
+    base = {
+        "year": year,
+        "state": state,
+        "filing_status": "Single",
+        "w2_income": 45_000,
+        "long_term_capital_gains": 30_000,
+        "eitc_eligible": False,
+        "backend": "graph",
+        "allow_unvalidated": True,
+    }
+    preferential = tenforty.evaluate_return(**base)
+    collectibles = tenforty.evaluate_return(**base, collectibles_gain=30_000)
+    assert collectibles.federal_total_tax > preferential.federal_total_tax
+    assert collectibles.state_total_tax < preferential.state_total_tax

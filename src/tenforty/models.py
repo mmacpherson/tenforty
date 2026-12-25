@@ -12,6 +12,7 @@ import warnings
 from collections.abc import Callable, Iterable
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
+from fractions import Fraction
 from functools import partial
 from typing import Any
 
@@ -731,10 +732,12 @@ class TaxReturnInput(BaseModel):
             "short_term_capital_gains raises UnsupportedInputError: the 28% "
             "Rate Gain Worksheet's netting of losses is not modeled. Other "
             "sources of 28% rate gain (the section 1202 exclusion, 1099-DIV "
-            "box 2d, Schedule K-1, Form 2439) are not inputs. Federal graph "
-            "2024-2025 and OTS 2020-2021; refused on OTS for 2018-2019 and "
-            "2022-2025, whose OTS worksheet is wrong. States take the federal "
-            "gain totals unchanged; see result.assumptions."
+            "box 2d, Schedule K-1, Form 2439) are not inputs. Computed by the "
+            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "every year (its Schedule D Tax Worksheet is wrong for it, or in "
+            "2020-2021 leaves state that corrupts later returns). States do not "
+            "apply their own treatment of collectibles; states that start from "
+            "federal tax follow it. See result.assumptions."
         ),
     )
     unrecaptured_section_1250_gain: float = Field(
@@ -751,9 +754,10 @@ class TaxReturnInput(BaseModel):
             "figured on the Schedule D Tax Worksheet, which taxes this gain at "
             "the ordinary rates up to the top of the 24% bracket and at 25% "
             "above it, and at 25% on Form 6251 lines 35-37 for the AMT. The "
-            "limits and refusals of collectibles_gain apply. Federal graph "
-            "2024-2025 only: OTS never computes the AMT's 25% tier, and before "
-            "2020 has no line for it, so OTS refuses it."
+            "limits and refusals of collectibles_gain apply. Computed by the "
+            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "every year (it never computes the AMT's 25% tier, and before 2020 "
+            "has no line for it)."
         ),
     )
     self_employment_income: float = Field(
@@ -1274,13 +1278,15 @@ class TaxReturnInput(BaseModel):
     def refuse_special_rate_gains_beyond_long_term_gain(self) -> "TaxReturnInput":
         """collectibles_gain and unrecaptured_section_1250_gain are parts of long_term_capital_gains.
 
-        The amounts are compared as the decimals written, so 0.16 + 1.48 fits
-        in 1.64 although the binary float sum is 1.6400000000000001.
+        The amounts are compared exactly as the decimals written, so 0.16 +
+        1.48 fits in 1.64 although the binary float sum is 1.6400000000000001.
+        Fractions keep the comparison independent of the caller's decimal
+        context (precision, rounding and traps).
         """
-        special = Decimal(str(self.collectibles_gain)) + Decimal(
+        special = Fraction(str(self.collectibles_gain)) + Fraction(
             str(self.unrecaptured_section_1250_gain)
         )
-        if special > 0 and special > Decimal(str(self.long_term_capital_gains)):
+        if special > 0 and special > Fraction(str(self.long_term_capital_gains)):
             raise ValueError(
                 f"collectibles_gain + unrecaptured_section_1250_gain = {float(special)!r} "
                 f"exceeds long_term_capital_gains={self.long_term_capital_gains!r}: "

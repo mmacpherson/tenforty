@@ -289,6 +289,15 @@ taxes on Schedule 2.
   sales and Form 4797 property, except as part of the totals you supply;
   losses and carryovers netted against the 28% and section 1250 groups;
   Form 4952 investment interest elected on line 4g; and Form 2555.
+- **28% rate gain and unrecaptured section 1250 gain: states.** No state
+  applies its own treatment of these gains. Oregon and Missouri start from
+  federal tax, so their tax follows the higher federal tax these gains
+  produce. Massachusetts (Schedule B collectibles) and Montana (Form 2 line 2)
+  record what they leave out in `result.assumptions`. Missouri's 2025
+  capital gain subtraction is not computed for any gain. Vermont's capital
+  gain exclusion leaves these two groups out of the gain it excludes, but
+  tenforty's Vermont return takes its subtractions as one supplied amount,
+  so a return mixing them with other gains can differ.
 - **Other qualified business income.** Section 199A REIT dividends,
   publicly traded partnership income, a second unaggregated business and a
   prior-year qualified business loss carryforward have no input.
