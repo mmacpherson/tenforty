@@ -365,59 +365,25 @@ def test_massachusetts_ira_does_not_count_against_the_other_income_bound():
     assert result.state_total_tax > 0
 
 
-# Massachusetts Form 1 instructions, line 27 (No Tax Status, 2024 p.12, 2025
-# p.13): a Single filer whose Massachusetts AGI is not more than $8,000 owes no
-# tax. Social Security is excluded, and a gross distribution counts only at its
-# taxable amount. Line 29 (Limited Income Credit): up to $14,000 Single, the
-# tax after the credit is at most 10% of AGI over $8,000.
+# Massachusetts values (No Tax Status, the limited income credit, Social
+# Security, pensions, IRAs and unemployment) come from the independent rows in
+# form_8812_schedule_r_fixture_test.py. What stays here is structural: a gross
+# distribution with no taxable amount leaves the return as it was.
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize(
     "extra",
     [
-        dict(social_security_benefits=1.0),
-        dict(social_security_benefits=30_000.0),
         dict(pensions=1.0, taxable_pensions=0.0),
         dict(ira_distributions=1.0, taxable_ira_distributions=0.0),
-        dict(pensions=500.0, taxable_pensions=500.0),
-        dict(ira_distributions=900.0, taxable_ira_distributions=900.0),
-        dict(unemployment_compensation=1_000.0),
     ],
 )
-def test_massachusetts_no_tax_status_counts_only_massachusetts_income(year, extra):
-    """Wages of $7,000 and retirement income keeping MA AGI at or below $8,000."""
-    result = _graph(
-        year=year, state="MA", filing_status="Single", w2_income=7_000.0, **extra
+def test_massachusetts_untaxed_distribution_leaves_the_return_unchanged(year, extra):
+    """A gross pension or IRA amount with taxable 0 adds no Massachusetts income."""
+    common = dict(year=year, state="MA", filing_status="Single", w2_income=7_000.0)
+    assert _graph(**common, **extra).state_total_tax == (
+        _graph(**common).state_total_tax
     )
-    assert result.state_total_tax == 0
-
-
-@pytest.mark.requires_graph
-@pytest.mark.parametrize("year", [2024, 2025])
-def test_massachusetts_unemployment_alone_keeps_no_tax_status(year):
-    """$7,000 of unemployment compensation alone is MA AGI of $7,000."""
-    result = _graph(
-        year=year,
-        state="MA",
-        filing_status="Single",
-        unemployment_compensation=7_000.0,
-    )
-    assert result.state_total_tax == 0
-
-
-@pytest.mark.requires_graph
-@pytest.mark.parametrize("year", [2024, 2025])
-def test_massachusetts_limited_income_credit_reaches_a_taxable_pension(year):
-    """MA AGI $10,000: tax after the credit is 10% of $2,000 over the threshold."""
-    result = _graph(
-        year=year,
-        state="MA",
-        filing_status="Single",
-        w2_income=7_000.0,
-        pensions=3_000.0,
-        taxable_pensions=3_000.0,
-    )
-    assert result.state_total_tax == 200
 
 
 @pytest.mark.requires_graph
