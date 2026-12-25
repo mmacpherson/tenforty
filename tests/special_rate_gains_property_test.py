@@ -670,3 +670,65 @@ def test_float_solver_refuses_a_special_gain_node():
             for_input="us_schedule_d_L18_collectibles_28_rate_gain",
         )
     assert raised.value.code == "invalid_axis"
+
+
+def _native_solve(model, axis: str, domain: tuple[float, float]):
+    from fractions import Fraction
+
+    from tenforty._exact_federal_qa import solve_row
+
+    return solve_row(
+        model,
+        original_ordinary=0.0,
+        outputs=("us_1040_L24_total_tax",),
+        axis=axis,
+        target=Fraction(45_379),
+        tolerance=Fraction(1, 1_000_000),
+        seed=domain[0],
+        domain=domain,
+    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    "part", ["collectibles_gain", "unrecaptured_section_1250_gain"]
+)
+@pytest.mark.parametrize(
+    ("axis", "domain"),
+    [
+        ("short_term_capital_gains", (-1_000.0, -1_000.0)),
+        ("short_term_capital_gains", (-0.01, 50_000.0)),
+        ("long_term_capital_gains", (39_999.99, 100_000.0)),
+    ],
+)
+def test_native_solver_refuses_totals_past_a_positive_part(part, axis, domain):
+    """Beside a positive part, the totals may not go into a loss or below the part."""
+    from tenforty.models import TaxReturnInput
+
+    model = TaxReturnInput(
+        year=2025,
+        filing_status="Single",
+        w2_income=150_000,
+        long_term_capital_gains=100_000,
+        **{part: 40_000},
+    )
+    with pytest.raises(GraphInputError) as raised:
+        _native_solve(model, axis, domain)
+    assert raised.value.code == "invalid_config"
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    "axis", ["short_term_capital_gains", "long_term_capital_gains"]
+)
+def test_native_solver_keeps_signed_totals_with_no_part(axis):
+    """With both parts zero a signed total may still be searched below zero."""
+    from tenforty.models import TaxReturnInput
+
+    model = TaxReturnInput(
+        year=2025, filing_status="Single", w2_income=150_000, **{axis: -1_000}
+    )
+    try:
+        _native_solve(model, axis, (-1_000.0, -1_000.0))
+    except GraphSolverError:
+        pass
