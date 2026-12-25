@@ -10,6 +10,7 @@ import Data.List (isSuffixOf, nub, sort, (\\))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
+import Refundable2026 (payroll, refundableInputs)
 import TenForty
 import TenForty.Compile.JSON (verboseLineId)
 import TenForty.Compile.Manifest (statusLabel)
@@ -88,7 +89,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (socialSecurityBox : secondBox : boxInputs ++ investmentKeys ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (socialSecurityBox : secondBox : boxInputs ++ investmentKeys ++ seKeys ++ refundableInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -98,6 +99,9 @@ compileCoverage forms resolved WageHouseholds = do
     _ -> Left "Expected Schedule SE line 8a covered wages to reach line 9"
   allowed <- uncurry exported wageMedicare
   guards <- traverse (uncurry exported) zeroChecks
+  eic <- exported "refunds" "L27a"
+  actc <- exported "refunds" "L28"
+  floorGuard <- exported "us_schedule_1" "LowAGI"
   total <- exported "us_1040" "L24a"
   case [k | k <- cgOutputs resolved, names [k] == [total]] of
     [key] ->
@@ -124,13 +128,14 @@ compileCoverage forms resolved WageHouseholds = do
                     Key.fromString (show NoLine12fCharity) .= ("No non-itemizer charitable deduction on Form 1040 line 12f." :: T.Text),
                     Key.fromString (show NoCarLoanInterest) .= ("No vehicle loan interest deduction on Schedule 1-A Part IV." :: T.Text)
                   ],
-              "households" .= map (describeHousehold allowed) households,
+              "households" .= map (describeHousehold allowed floorGuard eic actc) households,
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
               "wage_medicare_guard" .= allowed,
+              "eic_floor_guard" .= floorGuard,
               "output" .= object ["form" .= ("us_1040" :: T.Text), "line" .= ("L24a" :: T.Text), "node" .= total]
             ],
           resolved {cgOutputs = [key]}
@@ -159,7 +164,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = OrdinaryRoute | ChildCreditLimit | BusinessDeduction deriving (Bounded, Enum, Show)
+data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -175,11 +180,13 @@ describeProvisional households item =
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
+      EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit | h == Separate -> []
-      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h]
+      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h ++ refundChildren h]
+      EarnedIncome8812 -> [variant <> "/required_amounts/refunds_L18a" | variant <- refundChildren h]
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 
 dependentVariants :: Household -> [T.Text]
@@ -187,14 +194,15 @@ dependentVariants Separate = []
 dependentVariants Survivor = ["dependents"]
 dependentVariants h = ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]
 
-describeHousehold :: T.Text -> Household -> Value
-describeHousehold allowed h =
+describeHousehold :: T.Text -> T.Text -> T.Text -> T.Text -> Household -> Value
+describeHousehold allowed floorGuard eic actc h =
   object $
     ( case h of
         Separate -> []
-        _ | h `elem` [Head, Survivor] -> ["required_variant" .= dependentVariants h]
+        _ | h `elem` [Head, Survivor] -> ["required_variant" .= (dependentVariants h ++ refundChildren h)]
         _ -> ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h, "interest_dividends" .= describeInvestment h]
     )
+      ++ [Key.fromText variant .= describeRefund h floorGuard eic actc variant | variant <- refundChildren h ++ ["eic_childless" | h `elem` [OneOwner, TwoOwners]]]
       ++ ["dependents" .= describeDependents h DependentsOnly | "dependents" `elem` dependentVariants h]
       ++ ["care" .= describeDependents h WithCare | "care" `elem` dependentVariants h]
       ++ ["self_employment" .= describeSE Nothing Nothing | h == OneOwner]
@@ -210,6 +218,7 @@ describeHousehold allowed h =
            "inactive_social_security_zero" .= [socialSecurityBox, secondBox],
            "inactive_investment_zero" .= investmentKeys,
            "inactive_se_zero" .= seKeys,
+           "inactive_refund_zero" .= refundableInputs,
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
            "inactive_dependents_zero" .= dependentKeys,
@@ -404,3 +413,57 @@ describeSE allowed joint =
       | person `elem` workers = "OneW2"
       | dual || person == owner = "NoW2"
       | otherwise = "NoIncome"
+
+refundChildren :: Household -> [T.Text]
+refundChildren Separate = []
+refundChildren _ = ["eic_children", "eic_three"]
+
+describeRefund :: Household -> T.Text -> T.Text -> T.Text -> T.Text -> Value
+describeRefund h floorGuard eic actc variant =
+  object $
+    [ "confirm_true" .= flags,
+      "spouse_confirm_true" .= (map show (spouseFacts h) ++ [x | joint, x <- personal]),
+      "exclude_true" .= map show (if kids then dependentExclusions else requiredExclusions),
+      "box1" .= object ["positive_per_owner" .= True, "total_min_inclusive" .= (1 :: Int), "total_max_inclusive" .= (95000 :: Int), "min_source" .= ("Publication 596 (2026), p.24" :: T.Text), "max_source" .= ("Development ceiling" :: T.Text)],
+      "whole_cents" .= True,
+      "allow_nonzero" .= [floorGuard],
+      "credit_outputs" .= object ["L27a" .= eic, "L28" .= actc],
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/p596.pdf chapters 1–4 and Publication 1040 EIC Table" :: T.Text),
+      "required_amounts" .= Map.fromList amounts,
+      "inactive_refund_zero" .= (refundableInputs \\ map fst amounts)
+    ]
+      ++ ( if kids
+             then
+               [ "inactive_dependents_zero" .= ["us_form_8812_L6" :: T.Text],
+                 "count_total" .= object ["keys" .= ["us_form_8812_L4" :: T.Text], "min" .= (if three then 3 else 1 :: Int), "max" .= (if three then 3 else 2 :: Int)],
+                 "provisional" .= ("Schedule 8812 line 13 must equal line 18 tax. Stipulate line 18a equal to ordinary wages pending final instructions. Line 28 is provisional." :: T.Text)
+               ]
+             else []
+         )
+  where
+    kids = variant /= "eic_childless"
+    three = variant == "eic_three"
+    joint = h == TwoOwners
+    personal = ["EmploymentSSNByDueDate", "USMainHomeAllYear", "NotAnEICChild", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay"]
+    flags =
+      map show dependentConfirmations
+        ++ personal
+        ++ ["FilingStatusConfirmed", "NoPuertoRicoResidency", "NoInvestmentIncome", "NoOtherCreditsClaimed", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding"]
+        ++ ["EligibleHeadOfHousehold" | h == Head]
+        ++ ["EachW2Boxes1And3And5Equal" | three]
+        ++ ( if kids
+               then
+                 map show (filter (`notElem` [NoOtherCreditsClaimed, FilingStatusConfirmed]) (dependentFactsFor h))
+                   ++ ["OnlyClaimedOwnChildrenUnder17", "SameChildrenForCTCAndEIC", "ChildrenYoungerUnmarriedUSCitizens", "ChildrenEmploymentSSNsByDueDate", "ChildrenInUSHomeAllYear", "ChildrenDidNotProvideHalfSupport", "NoChildJointReturnOrCompetingClaim", "ProvisionalEarnedIncomeConfirmed"]
+               else ["NoDependents", "AtLeastOneFilerAge25Through64"]
+           )
+    descriptor owner field extra = object (["owner" .= (owner :: T.Text), "field" .= (field :: T.Text)] ++ extra)
+    amounts =
+      if kids
+        then
+          [ ("us_form_8812_L4", descriptor "return" "qualifying_children" []),
+            ("us_form_8812_L13", descriptor "return" "supplied_limit" ["whole_cents" .= False, "provisional_item" .= show ChildCreditLimit]),
+            ("refunds_L18a", descriptor "return" "provisional_earned_income" ["equals_box1_total" .= True, "provisional_item" .= show EarnedIncome8812])
+          ]
+            ++ [("refunds_" <> key, descriptor owner field ["equal_wage_boxes_rate_bps" .= bps, "source" .= ("https://www.irs.gov/pub/irs-prior/p15--2026.pdf pp. 1-2, stipulated annual half-up cents" :: T.Text)]) | three, (key, owner, field, bps) <- payroll joint]
+        else []
