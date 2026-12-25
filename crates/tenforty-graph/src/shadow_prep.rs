@@ -1674,8 +1674,17 @@ mod tests {
             for (jurisdiction, state_facts) in
                 [("US", json!({})), ("WA", json!({})), ("NY", json!({}))]
             {
+                let negative = run(json!({
+                    "year": year, "jurisdiction": jurisdiction, "status": "Single",
+                    "naturals": {"w2_income": -5000}, "supplied_naturals": ["w2_income"],
+                    "state_facts": state_facts,
+                }));
+                assert_eq!(negative.outcome, "error", "a negative wage is refused");
+                assert_eq!(
+                    negative.error.as_ref().and_then(|e| e.field.as_deref()),
+                    Some("w2_income")
+                );
                 for (naturals, expected) in [
-                    (json!({"w2_income": -5000}), vec![]),
                     (json!({"w2_income": 0}), vec![]),
                     (json!({"w2_income": 0.01}), vec![f8959]),
                     (json!({"w2_income": 40000}), vec![f8959]),
@@ -1724,6 +1733,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_positive_predicate_is_strict_on_signed_amounts() {
+        let meter = WorkMeter::new(
+            crate::exact_limits::ExactLimits::default(),
+            crate::exact_limits::ExactLimits::default().set_work,
+        );
+        assert!(!exact_is_positive(&exact_from_i64(-5000, &meter)));
+        assert!(!exact_is_positive(&exact_from_i64(0, &meter)));
+        assert!(exact_is_positive(&exact_from_i64(1, &meter)));
     }
 
     #[test]

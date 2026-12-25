@@ -49,8 +49,14 @@ def test_federal_records_keep_every_serialized_byte(year, state):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_medicare_wages_record_needs_positive_wages(year):
-    """Negative and zero wages report nothing; any positive amount reports."""
-    assert _federal(year, w2_income=-5_000) == set()
+    """Negative and zero wages report nothing; any positive amount reports.
+
+    A negative wage is refused before any record; the predicate's own reading
+    of a negative amount is tested below.
+    """
+    with pytest.raises(ValidationError) as refused:
+        _federal(year, w2_income=-5_000)
+    assert refused.value.errors()[0]["loc"] == ("w2_income",)
     assert _federal(year, w2_income=0) == set()
     assert _federal(year, w2_income=0.01) == {F8959}
     assert _federal(year, w2_income=40_000) == {F8959}
@@ -73,10 +79,15 @@ def test_child_record_needs_positive_dependents_and_an_omitted_ctc_count(year):
 
 
 def test_batch_rows_report_the_federal_records():
-    """evaluate_returns writes the scalar records on every row."""
+    """evaluate_returns writes the scalar records on every row.
+
+    A batch with a negative wage row is refused whole.
+    """
+    with pytest.raises(ValidationError):
+        evaluate_returns(year=2025, w2_income=[-100, 0, 90_000], backend="graph")
     frame = evaluate_returns(
         year=2025,
-        w2_income=[-100, 0, 90_000],
+        w2_income=[0, 0.01, 90_000],
         num_dependents=[0, 2],
         num_ctc_dependents=[None, 0],
         backend="graph",
@@ -246,3 +257,24 @@ def test_reader_refuses_malformed_federal_sections(mutation):
     REFUSED[mutation](manifest)
     with pytest.raises((ValueError, KeyError)):
         _validate_conditional_facts(manifest)
+
+
+@pytest.mark.parametrize(
+    ("value", "holds"),
+    [(-5_000, False), (-0.01, False), (0, False), (-0.0, False), (0.01, True)],
+)
+def test_positive_predicate_is_strictly_positive_on_a_signed_amount(value, holds):
+    """The positive condition is false for a negative amount, not only for 0.
+
+    Public wages can no longer be negative, so the predicate is read here
+    directly, on a signed amount.
+    """
+    from tenforty.state_facts import _report_condition_holds
+
+    condition = {"positive": {"concept": "business-income"}}
+    fields = {"business-income": ("self_employment_income",)}
+    inputs = {"self_employment_income": value}
+    assert (
+        _report_condition_holds(condition, fields, inputs, frozenset(inputs), {})
+        is holds
+    )
