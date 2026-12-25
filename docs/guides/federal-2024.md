@@ -1,11 +1,12 @@
 # Federal income tax for 2024
 
-Start here for a federal estimate. Add a state guide for local questions.
+Start here for a federal estimate on Form 1040 for US citizens and resident aliens. Add a state guide for local questions.
 
 ## What to ask
 
 Ask a few relevant questions at a time. Leave out names and identifying numbers. Check missing facts before using a default.
 
+- Was the filer a US citizen or resident alien (green card test or substantial presence test) for all of 2024? On a joint return, was the spouse too? If you and your spouse chose to be treated as US residents for the entire year (Publication 519, chapter 1), count both as residents. If anyone on the return was a nonresident alien or a dual-status alien, stop: tenforty computes only a resident Form 1040, not Form 1040-NR or a dual-status return. Those returns generally get no standard deduction and cannot use the joint or head of household status. For a nonresident, they tax only US-source income and certain income connected with a US trade or business, tax certain US-source income not connected with one at a flat 30% or a lower treaty rate, and can apply treaty exemptions. A resident estimate can be too high or too low. For a state estimate, did each of you live in that state all year? Part-year resident and nonresident state returns are not computed.
 - How are you filing? Choose from `Single`, `Married/Joint`, `Head_of_House`, `Married/Sep`, `Widow(er)`. (`filing_status`)
 - Who qualifies as 65 or older? (`filer_65_or_older`, `spouse_65_or_older`)
 - Was the filer or spouse blind at the end of the year (no better than 20/200 in the better eye with correction, or a field of vision of 20 degrees or less)? Each yes is a box that increases the standard deduction when it is taken. On a married-filing-separately return, count the spouse's box only if the spouse had no gross income, is not filing a return, and cannot be claimed as a dependent on another person's return. (`filer_blind`, `spouse_blind`)

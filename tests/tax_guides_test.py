@@ -130,6 +130,47 @@ def test_interview_asks_about_blindness_beside_age():
     assert questions.index(blind) == questions.index(age) + 1
 
 
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_interview_asks_about_residency_first(year):
+    """Federal and state residency is the first question, with the consequence stated."""
+    checklist = tf.guide(year=year)
+    first = checklist.questions[0]
+    assert first.inputs == ()
+    for phrase in (
+        f"US citizen or resident alien (green card test or substantial presence test) for all of {year}?",
+        "On a joint return, was the spouse too?",
+        "chose to be treated as US residents for the entire year",
+        "nonresident alien or a dual-status alien, stop",
+        "not Form 1040-NR or a dual-status return",
+        "no standard deduction",
+        "joint or head of household status",
+        "flat 30% or a lower treaty rate",
+        "too high or too low",
+        "live in that state all year?",
+        "Part-year resident and nonresident state returns are not computed.",
+    ):
+        assert phrase in first.prompt
+    rendered = str(checklist)
+    assert f"- {first.prompt}\n" in rendered and f"- {first.prompt} (" not in rendered
+    assert "US citizens and resident aliens" in checklist.summary
+    coverage = " ".join((PAGES.parent / "coverage.md").read_text("utf-8").split())
+    assert "## Residency" in (PAGES.parent / "coverage.md").read_text("utf-8")
+    for phrase in (
+        "Form 1040-NR",
+        "dual-status",
+        "Part-year resident and nonresident state returns are not computed.",
+        "https://www.irs.gov/pub/irs-prior/p519--2025.pdf",
+        "https://www.irs.gov/pub/irs-prior/i1040nr--2025.pdf",
+    ):
+        assert phrase in coverage
+    reference = (PAGES.parent / "api-reference.md").read_text("utf-8")
+    for row in ("| `filing_status`", "| `state`"):
+        line = next(line for line in reference.splitlines() if line.startswith(row))
+        assert "[Residency](coverage.md#residency)" in line
+    package = " ".join(tf.__doc__.split())
+    assert "resident aliens all year" in package and "Form 1040-NR" in package
+
+
 def test_interview_checks_scope_before_mapping_a_sale():
     """Keep account type and joint residency in the questions an assistant sees."""
     federal = tf.guide(year=2025)
@@ -175,4 +216,5 @@ def test_skill_asks_about_left_out_items():
     assert "not already included through a documented workaround" in text
     assert "Give a direction only where the coverage page gives one" in text
     assert "outside scope" in text
+    assert "Ask about residency first" in text
     assert "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md" in text
