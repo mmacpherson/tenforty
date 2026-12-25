@@ -810,19 +810,34 @@ fn exact_federal_unsplit_keeps_the_legacy_fan_out_and_refuses_owner_fields() {
                 "{axis}"
             );
         }
+        // A zero placeholder is accepted and ignored; any other value of an
+        // owner field is refused, of either sign.
+        let profit = id("us_schedule_se_L2_business_profit");
         for field in [
             "schedule_se_filer_profit",
             "spouse_self_employment_income",
             "schedule_se_ss_wages",
             "spouse_social_security_wages",
         ] {
-            let raw = [(field, amount("0"))];
-            let row = FederalRow { raw: &raw, ..row };
+            let zero = [
+                ("self_employment_income", amount("-7")),
+                (field, amount("0")),
+            ];
+            let row = FederalRow { raw: &zero, ..row };
             assert_eq!(
-                failure_code(row.point(&[agi], u64::MAX).err().unwrap()),
-                "invalid_config",
+                row.point(&[profit], u64::MAX).ok().unwrap().wire().n,
+                "-7",
                 "{field}"
             );
+            for value in ["1", "-1"] {
+                let raw = [(field, amount(value))];
+                let row = FederalRow { raw: &raw, ..row };
+                assert_eq!(
+                    failure_code(row.point(&[agi], u64::MAX).err().unwrap()),
+                    "invalid_config",
+                    "{field}={value}"
+                );
+            }
         }
     }
 }

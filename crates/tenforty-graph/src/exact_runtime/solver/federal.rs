@@ -70,6 +70,9 @@ struct Raw<'a> {
     node: Option<NodeId>,
     amount: &'a Amount,
     nonnegative: bool,
+    /// A split-only field on a return that is not split: a zero placeholder
+    /// the caller may send, never an input. Any other value is refused.
+    placeholder: bool,
 }
 
 pub(super) struct BoundFederal<'a> {
@@ -233,9 +236,7 @@ impl<'a> FederalRow<'a> {
         for (field, amount) in self.raw {
             charge()?;
             let split_field = split_sign(field);
-            if split_field.is_some() && !self.details.split {
-                return Err(invalid("invalid_config"));
-            }
+            let placeholder = split_field.is_some() && !self.details.split;
             // On a split return the household business income is derived
             // from the pair; a sent total would be silently replaced.
             if self.details.split && *field == "self_employment_income" {
@@ -255,6 +256,7 @@ impl<'a> FederalRow<'a> {
                 node,
                 amount,
                 nonnegative,
+                placeholder,
             });
         }
         let itemized = self
@@ -617,6 +619,12 @@ impl BoundFederal<'_> {
             };
             let value = raw.amount.read(site, meter)?;
             let zero = Exact::zero();
+            if raw.placeholder {
+                if value.compare(&zero, site)? != Some(Ordering::Equal) {
+                    return Err(Failure::Invalid("invalid_config", raw.node));
+                }
+                continue;
+            }
             if raw.nonnegative && value.lt(&zero, site)? {
                 return Err(Failure::Invalid("invalid_scalar", raw.node));
             }
