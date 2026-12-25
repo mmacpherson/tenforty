@@ -89,7 +89,6 @@ ANY_ENGINE: dict[str, Callable] = {
     "evaluate_returns_zip": _zip,
 }
 GRAPH_ONLY: dict[str, Callable] = {
-    "evaluate_returns_zip_across_engines": _zip_across_engines,  # routes itself
     "marginal_rate": _marginal_rate,
     "marginal_rates": _marginal_rates,
     "solve_for_income": _solve_for_income,
@@ -105,25 +104,13 @@ def _assert_refused(error: ValidationError, name: str) -> None:
     assert name in str(error)
 
 
-@st.composite
-def _calls(draw):
-    name = draw(st.sampled_from(sorted(NEGATIVE_VALUES)))
-    value = draw(NEGATIVE_VALUES[name])
-    entry = draw(st.sampled_from(sorted(ANY_ENGINE | GRAPH_ONLY)))
-    if entry in GRAPH_ONLY:
-        backend, year = "graph", draw(st.sampled_from(GRAPH_YEARS))
-    else:
-        backend = draw(st.sampled_from(["auto", "ots", "graph"]))
-        years = GRAPH_YEARS if backend == "graph" else OTS_YEARS
-        year = draw(st.sampled_from(years))
-    return name, value, entry, backend, year
+def _negatives():
+    return st.sampled_from(sorted(NEGATIVE_VALUES)).flatmap(
+        lambda name: st.tuples(st.just(name), NEGATIVE_VALUES[name])
+    )
 
 
-@given(_calls())
-def test_every_entry_point_refuses_a_negative_count_or_wage(call):
-    """Every engine, year and entry point refuses the input before computing."""
-    name, value, entry, backend, year = call
-    function = (ANY_ENGINE | GRAPH_ONLY)[entry]
+def _refuses(function, year, backend, name, value):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", OTSBackendDeprecationWarning)
         with pytest.raises(ValidationError) as caught:
@@ -131,14 +118,69 @@ def test_every_entry_point_refuses_a_negative_count_or_wage(call):
     _assert_refused(caught.value, name)
 
 
-@pytest.mark.parametrize("entry", sorted(ANY_ENGINE | GRAPH_ONLY))
+@given(
+    _negatives(),
+    st.sampled_from(sorted(ANY_ENGINE | GRAPH_ONLY)),
+    st.sampled_from(GRAPH_YEARS),
+)
+def test_every_entry_point_refuses_a_negative_count_or_wage_on_graph(
+    negative, entry, year
+):
+    """Every graph year and entry point refuses the input before computing."""
+    name, value = negative
+    _refuses((ANY_ENGINE | GRAPH_ONLY)[entry], year, "graph", name, value)
+
+
+@pytest.mark.requires_ots
+@given(
+    _negatives(),
+    st.sampled_from(sorted(ANY_ENGINE)),
+    st.sampled_from(["auto", "ots"]),
+    st.sampled_from(OTS_YEARS),
+)
+def test_every_entry_point_refuses_a_negative_count_or_wage_on_ots(
+    negative, entry, backend, year
+):
+    """Every OTS year, routed or explicit, refuses the input before computing.
+
+    Needs OTS: without it, a batch for an OTS-only year is refused as
+    unavailable before its rows are validated, so --graph-only deselects this.
+    """
+    name, value = negative
+    _refuses(ANY_ENGINE[entry], year, backend, name, value)
+
+
+@pytest.mark.requires_ots
+@given(_negatives())
+def test_a_batch_across_engines_refuses_a_negative_count_or_wage(negative):
+    """A zip batch that routes one row to graph and one to OTS refuses it too.
+
+    Needs OTS: without it, the 2023 row makes the whole batch unavailable
+    before any row is validated, so --graph-only deselects this test.
+    """
+    name, value = negative
+    _refuses(_zip_across_engines, None, "auto", name, value)
+
+
+ZERO_ENTRIES = [
+    *sorted(ANY_ENGINE | GRAPH_ONLY),
+    pytest.param("evaluate_returns_zip_across_engines", marks=pytest.mark.requires_ots),
+]
+ZERO_FUNCTIONS = (
+    ANY_ENGINE
+    | GRAPH_ONLY
+    | {"evaluate_returns_zip_across_engines": _zip_across_engines}
+)
+
+
+@pytest.mark.parametrize("entry", ZERO_ENTRIES)
 @pytest.mark.parametrize(
     ("name", "zero"),
     [(name, zero) for name, zeros in ZERO_VALUES.items() for zero in zeros],
 )
 def test_zero_is_still_accepted(entry, name, zero):
     """0 (and -0.0 for an amount) is in the domain on every entry point."""
-    function = (ANY_ENGINE | GRAPH_ONLY)[entry]
+    function = ZERO_FUNCTIONS[entry]
     inputs = {name: zero}
     if name == "num_eitc_children":
         inputs["eitc_eligible"] = True
