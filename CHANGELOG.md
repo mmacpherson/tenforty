@@ -1,5 +1,20 @@
 ## [Unreleased]
 
+### Added — `filer_blind` and `spouse_blind`
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `filer_blind` and `spouse_blind`
+  (default `False`). Each adds one box of the federal additional standard
+  deduction, the amount an age-65 box adds, for every year 2018–2025 on
+  both engines. Blindness never gives the 2025 senior deduction.
+- `spouse_blind` follows `spouse_65_or_older`: Married/Joint or Married/Sep
+  only; any other filing status raises `ValueError`.
+- A state's own blindness exemption, deduction or credit is not applied.
+  A blind flag on a state return records each such provision in
+  `result.assumptions`; see
+  [State facts](docs/state-facts.md#blindness).
+- With both flags `False`, results are unchanged.
+
 ### Deprecated — explicit `backend="ots"` for 2024 and later
 
 **The first release that supports tax year 2026 stops running OTS for tax
