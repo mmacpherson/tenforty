@@ -17,13 +17,15 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use thiserror::Error;
 
 mod lowering;
+mod reporting;
 
 pub(crate) use lowering::{
     Condition, DerivationKind, DerivationTable, FederalFact, FederalSource, Quantity,
     COMPONENT_PARTS, DEDUCTION_ELECTIONS,
 };
+pub(crate) use reporting::{ReportCondition, ReportValue, ValidatedReportedWhen};
 
-const EXPECTED_MANIFEST_VERSION: u32 = 3;
+const EXPECTED_MANIFEST_VERSION: u32 = 4;
 const EXPECTED_PREDICATE_DOMAIN: &str = "integer_within_binary64_safe_range";
 const MAX_MANIFEST_BYTES: usize = 4 * 1024 * 1024;
 
@@ -166,6 +168,7 @@ struct RawForm {
     conventions: Vec<RawConvention>,
     #[serde(default)]
     line_conventions: Vec<RawLineConvention>,
+    reported_when: Vec<reporting::RawReportedWhen>,
     #[serde(default)]
     invariants: Vec<RawInvariant>,
 }
@@ -508,6 +511,7 @@ pub(crate) struct ValidatedForm {
     pub(crate) outputs: BTreeMap<String, (String, NodeId)>,
     pub(crate) conventions: Vec<ValidatedConvention>,
     pub(crate) line_conventions: Vec<ValidatedLineConvention>,
+    pub(crate) reported_when: Vec<ValidatedReportedWhen>,
     pub(crate) invariants: Vec<ValidatedInvariant>,
 }
 
@@ -1485,6 +1489,28 @@ fn validate_manifest_against_graph_inner<S, T>(
             });
         }
 
+        let reported_when = reporting::validate_reported_when(
+            raw_form.reported_when,
+            &raw_form.form,
+            &raw_form.jurisdiction,
+            &concepts,
+            &state_field_set,
+        )?;
+        let mut reported_ids = HashSet::new();
+        for id in conventions
+            .iter()
+            .map(|c| &c.id)
+            .chain(line_conventions.iter().map(|c| &c.id))
+            .chain(reported_when.iter().map(|r| &r.id))
+        {
+            if !reported_ids.insert(id.as_str()) {
+                return Err(ManifestError::Duplicate(format!(
+                    "reported assumption id {id:?} declared twice in form {:?}",
+                    raw_form.form
+                )));
+            }
+        }
+
         let mut invariants = Vec::with_capacity(raw_form.invariants.len());
         for inv in raw_form.invariants {
             if inv.id.trim().is_empty() || inv.message.trim().is_empty() {
@@ -1542,6 +1568,7 @@ fn validate_manifest_against_graph_inner<S, T>(
                 outputs,
                 conventions,
                 line_conventions,
+                reported_when,
                 invariants,
             },
         );
@@ -1679,6 +1706,23 @@ mod tests {
         let graph = Graph::from_json(graph_str).expect("valid shipped graph");
         let manifest: Value = serde_json::from_str(manifest_str).expect("valid manifest json");
         (graph_str, manifest_str, graph, manifest)
+    }
+
+    fn form_mut<'a>(manifest: &'a mut Value, jurisdiction: &str) -> &'a mut Value {
+        manifest["forms"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|f| f["jurisdiction"] == jurisdiction)
+            .unwrap()
+    }
+
+    fn reported_mut<'a>(
+        manifest: &'a mut Value,
+        jurisdiction: &str,
+        index: usize,
+    ) -> &'a mut Value {
+        &mut form_mut(manifest, jurisdiction)["reported_when"][index]
     }
 
     fn find_state_fact_mut<'a>(
@@ -2043,6 +2087,77 @@ mod tests {
     }
 
     #[test]
+    fn shipped_reported_when_keeps_typed_values_and_conditions() {
+        for year in [2024u16, 2025u16] {
+            let (graph_str, _, graph, base) = load_shipped_pair(year);
+            let actual_sha = sha256_hex(graph_str.as_bytes());
+            let manifest =
+                validate_manifest_against_graph(&graph, &actual_sha, &base.to_string()).unwrap();
+            let declared: Vec<(&str, &str, Option<&str>, &ReportValue)> = manifest
+                .forms
+                .values()
+                .flat_map(|form| {
+                    form.reported_when.iter().map(move |r| {
+                        (
+                            form.jurisdiction.as_str(),
+                            r.id.as_str(),
+                            r.input.as_deref(),
+                            &r.value,
+                        )
+                    })
+                })
+                .collect();
+            let text = |t: &str| ReportValue::Text(t.to_owned());
+            assert_eq!(
+                declared,
+                vec![
+                    (
+                        "MI",
+                        "mi.city_income_tax_not_included",
+                        None,
+                        &text("not_included")
+                    ),
+                    (
+                        "MI",
+                        "mi.schedule_1.line_10.us_obligation_interest_taxed",
+                        Some("state_facts.MI.subtractions"),
+                        &text("taxed"),
+                    ),
+                    (
+                        "NY",
+                        "ny.it201.city_resident_tax_not_included",
+                        None,
+                        &text("not_included")
+                    ),
+                    (
+                        "NY",
+                        "ny.it201.line_21.no_414h_contributions",
+                        Some("state_facts.NY.public_employee_414h_contributions"),
+                        &ReportValue::Integer(0),
+                    ),
+                    (
+                        "PA",
+                        "pa.pa_40.line_1a.federal_wages",
+                        Some("state_facts.PA.state_wages"),
+                        &text("w2_box_1"),
+                    ),
+                ],
+                "{year}"
+            );
+            let ny = &manifest.forms["NY"].reported_when[1];
+            assert_eq!(
+                ny.condition,
+                ReportCondition::All(vec![
+                    ReportCondition::Nonzero("wages".into()),
+                    ReportCondition::Not(Box::new(ReportCondition::StatePresent(
+                        "public_employee_414h_contributions".into()
+                    ))),
+                ])
+            );
+        }
+    }
+
+    #[test]
     fn rejects_malformed_pairs_duplicates_bindings_and_conditions() {
         let (graph_str, _, graph, base) = load_shipped_pair(2025);
         let actual_sha = sha256_hex(graph_str.as_bytes());
@@ -2322,6 +2437,89 @@ mod tests {
             }),
             ("unknown_federal_section_key", |v| {
                 v["federal"]["reports"] = json!([]);
+            }),
+            ("reserved_federal_reported_when_declared", |v| {
+                v["federal"]["reported_when"] = json!([{"id": "x", "input": "", "value": "v", "message": "m", "when": {"always": true}}]);
+            }),
+            ("reserved_federal_invariants_declared", |v| {
+                v["federal"]["invariants"] = json!([{"id": "x"}]);
+            }),
+            ("missing_federal_reported_when", |v| {
+                v["federal"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("reported_when");
+            }),
+            ("missing_form_reported_when", |v| {
+                form_mut(v, "NY")
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("reported_when");
+            }),
+            ("reported_when_unknown_key", |v| {
+                reported_mut(v, "NY", 0)["scope"] = json!("NY");
+            }),
+            ("reported_when_bool_value", |v| {
+                reported_mut(v, "NY", 1)["value"] = json!(false);
+            }),
+            ("reported_when_float_value", |v| {
+                reported_mut(v, "NY", 1)["value"] = json!(0.5);
+            }),
+            ("reported_when_empty_text_value", |v| {
+                reported_mut(v, "NY", 0)["value"] = json!(" ");
+            }),
+            ("reported_when_empty_message", |v| {
+                reported_mut(v, "NY", 0)["message"] = json!("");
+            }),
+            ("reported_when_always_false", |v| {
+                reported_mut(v, "NY", 0)["when"] = json!({"always": false});
+            }),
+            ("reported_when_empty_all", |v| {
+                reported_mut(v, "NY", 1)["when"] = json!({"all": []});
+            }),
+            ("reported_when_empty_any", |v| {
+                reported_mut(v, "MI", 1)["when"]["all"][0] = json!({"any": []});
+            }),
+            ("reported_when_unknown_condition", |v| {
+                reported_mut(v, "NY", 1)["when"] = json!({"status_in": ["Single"]});
+            }),
+            ("reported_when_two_condition_keys", |v| {
+                reported_mut(v, "NY", 0)["when"] = json!({"always": true, "present": "wages"});
+            }),
+            ("reported_when_nonzero_unknown_key", |v| {
+                reported_mut(v, "NY", 1)["when"]["all"][0] =
+                    json!({"nonzero": {"concept": "wages", "scale": 2}});
+            }),
+            ("reported_when_unknown_concept", |v| {
+                reported_mut(v, "NY", 1)["when"]["all"][0] =
+                    json!({"nonzero": {"concept": "salary"}});
+            }),
+            ("reported_when_derived_concept", |v| {
+                reported_mut(v, "NY", 1)["when"]["all"][0] =
+                    json!({"present": "ctc-qualifying-children"});
+            }),
+            ("reported_when_object_concept", |v| {
+                reported_mut(v, "NY", 1)["when"]["all"][0] =
+                    json!({"nonzero": {"concept": "federal-itemized"}});
+            }),
+            ("reported_when_foreign_state_fact", |v| {
+                reported_mut(v, "NY", 1)["when"]["all"][1] =
+                    json!({"not": {"state_present": "state_wages"}});
+            }),
+            ("reported_when_input_foreign_jurisdiction", |v| {
+                reported_mut(v, "NY", 1)["input"] =
+                    json!("state_facts.PA.public_employee_414h_contributions");
+            }),
+            ("reported_when_input_unknown_field", |v| {
+                reported_mut(v, "NY", 1)["input"] = json!("state_facts.NY.pension");
+            }),
+            ("reported_when_duplicate_id", |v| {
+                let id = reported_mut(v, "NY", 0)["id"].clone();
+                reported_mut(v, "NY", 1)["id"] = id;
+            }),
+            ("reported_when_id_shared_with_line_convention", |v| {
+                let id = form_mut(v, "NY")["line_conventions"][0]["id"].clone();
+                reported_mut(v, "NY", 0)["id"] = id;
             }),
             ("unknown_federal_fact_kind", |v| {
                 federal_fact_mut(v, "us_1040_L1a_wages")["kind"] = json!("state");

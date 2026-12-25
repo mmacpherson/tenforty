@@ -817,58 +817,50 @@ def test_live_shadow_preparation_sample() -> None:
     # ny.household_credit.separate_spouse_not_supplied on Rust) fails immediately.
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
-    ny_city = "ny.it201.city_resident_tax_not_included"
-    ny_414h = "ny.it201.line_21.no_414h_contributions"
-    mi_city = "mi.city_income_tax_not_included"
-    mi_us_int = "mi.schedule_1.line_10.us_obligation_interest_taxed"
-    pa_wages = "pa.pa_40.line_1a.federal_wages"
 
-    expected_assumption_diffs: dict[str, tuple[list[str], list[str]]] = {}
+    # The state assumptions are manifest declarations both readers evaluate;
+    # only the two federal ones remain Python-only.
+    expected_assumption_diffs: dict[str, tuple[list[str], list[str]]] = {
+        row["case_id"]: ([f8959], []) for row in py_rows if row["outcome"] == "ok"
+    }
     for y in (2024, 2025):
         expected_assumption_diffs[f"fed_ctc_omitted_{y}"] = (
             sorted([f8959, ctc_all]),
             [],
         )
-        expected_assumption_diffs[f"fed_ctc_zero_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"fed_ctc_active_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"oh_joint_false_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"oh_joint_true_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"in_county_zero_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"in_county_active_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"ny_omitted_{y}"] = (
-            sorted([f8959, ny_city, ny_414h]),
-            [],
-        )
-        expected_assumption_diffs[f"ny_414h_zero_{y}"] = (sorted([f8959, ny_city]), [])
-        expected_assumption_diffs[f"ny_414h_active_{y}"] = (
-            sorted([f8959, ny_city]),
-            [],
-        )
-        expected_assumption_diffs[f"ny_mfs_conventions_{y}"] = (
-            sorted([f8959, ny_city, ny_414h]),
-            [],
-        )
-        expected_assumption_diffs[f"mi_omitted_{y}"] = (sorted([f8959, mi_city]), [])
-        expected_assumption_diffs[f"mi_interest_zero_{y}"] = (
-            sorted([f8959, mi_city]),
-            [],
-        )
-        expected_assumption_diffs[f"mi_interest_active_{y}"] = (
-            sorted([f8959, mi_city, mi_us_int]),
-            [],
-        )
-        expected_assumption_diffs[f"pa_wages_omitted_{y}"] = (
-            sorted([f8959, pa_wages]),
-            [],
-        )
-        expected_assumption_diffs[f"pa_wages_zero_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"pa_wages_active_{y}"] = ([f8959], [])
+    assert len(expected_assumption_diffs) == 34
 
     observed_assumption_diffs = {
         d["case_id"]: (d["python_only"], d["rust_only"])
         for d in report["assumption_diffs"]
     }
     assert observed_assumption_diffs == expected_assumption_diffs
+
+    # The agreement on the declared state assumptions is not vacuous: each is
+    # on both sides exactly where its condition holds.
+    ny_city = "ny.it201.city_resident_tax_not_included"
+    ny_414h = "ny.it201.line_21.no_414h_contributions"
+    mi_city = "mi.city_income_tax_not_included"
+    mi_us_int = "mi.schedule_1.line_10.us_obligation_interest_taxed"
+    pa_wages = "pa.pa_40.line_1a.federal_wages"
+    declared = {ny_city, ny_414h, mi_city, mi_us_int, pa_wages}
+    expected_declared = {
+        "ny_omitted": {ny_city, ny_414h},
+        "ny_414h_zero": {ny_city},
+        "ny_414h_active": {ny_city},
+        "ny_mfs_conventions": {ny_city, ny_414h},
+        "mi_omitted": {mi_city},
+        "mi_interest_zero": {mi_city},
+        "mi_interest_active": {mi_city, mi_us_int},
+        "pa_wages_omitted": {pa_wages},
+        "pa_wages_zero": set(),
+        "pa_wages_active": set(),
+    }
+    for y in (2024, 2025):
+        for stem, ids in expected_declared.items():
+            for rows in (py_rows, rs_rows):
+                row = next(r for r in rows if r["case_id"] == f"{stem}_{y}")
+                assert declared & set(row["assumptions"]) == ids, (stem, y)
 
     # Non-vacuous live planted-fault: removing either shared NY MFS convention
     # from Rust breaks equality with expected_assumption_diffs.

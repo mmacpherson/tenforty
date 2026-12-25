@@ -9,6 +9,7 @@ import FormRefs
 import NYHouseholdCredit
 import NewYorkAdditions
 import NewYorkTax
+import ReportedAssumptions
 import SeparateSpouseDeduction
 import TablesNY2025
 import TenForty
@@ -16,6 +17,7 @@ import TenForty.Expr (Expr (TruthValue))
 
 nyIT201_2025 :: Either FormError Form
 nyIT201_2025 = form "ny_it201" 2025 $ do
+  newYorkReportedAssumptions
   defineTable newYorkBracketsTable2025
   defineTable nycBracketsTable2025
 

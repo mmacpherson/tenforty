@@ -1595,6 +1595,14 @@ def _attach_facts(
     tax_input._state_facts = _facts.active_facts(models.get(row.state or ""), row)
 
 
+def _present_inputs(tax_input: TaxReturnInput) -> frozenset[str]:
+    return frozenset(
+        name
+        for name in tax_input.model_fields_set
+        if getattr(tax_input, name) is not None
+    )
+
+
 def recorded_assumptions(
     legacy_itemized: float,
     engine: Engine,
@@ -1603,6 +1611,7 @@ def recorded_assumptions(
     inputs: Mapping[str, object],
     state_facts: Mapping[str, object],
     reported_lines: Iterable[str] = (),
+    present: frozenset[str] = frozenset(),
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1611,10 +1620,13 @@ def recorded_assumptions(
     its choice is a defect, not a reason to stay silent. ``inputs`` are the
     return's natural inputs, for conventions that apply only when an amount is
     present. ``reported_lines`` are the ids of the graph's line-conditional
-    assumptions whose line was 1 for this return.
+    assumptions whose line was 1 for this return. ``present`` names the
+    inputs the caller supplied non-null.
     """
     records = list(
-        _facts.recorded_assumptions(row, state_facts, inputs, tuple(reported_lines))
+        _facts.recorded_assumptions(
+            row, state_facts, inputs, tuple(reported_lines), present
+        )
     )
     az_gain = _facts.az_long_term_gain_assumption(row, state_facts, inputs)
     if az_gain is not None:
@@ -1636,7 +1648,7 @@ def recorded_assumptions(
     if nj_property_tax is not None:
         records.append(nj_property_tax)
     records.extend(_facts.nj_line_assumptions(row, inputs, state_facts))
-    ny_414h = _facts.ny_414h_assumption(row, inputs, state_facts)
+    ny_414h = _facts.ny_414h_assumption(row, inputs)
     if ny_414h is not None:
         records.append(ny_414h)
     records.extend(_facts.ma_line_assumptions(row, inputs, state_facts))
@@ -1767,6 +1779,7 @@ def _evaluate_with_engine(
                     tax_input.model_dump(),
                     tax_input._state_facts,
                     reported_lines,
+                    _present_inputs(tax_input),
                 )
             }
         )
@@ -2472,6 +2485,7 @@ def _evaluate_returns(
                                 validated_input.model_dump(),
                                 facts,
                                 output.get(REPORTED_LINES, ()),
+                                _present_inputs(validated_input),
                             )
                         ]
                     }

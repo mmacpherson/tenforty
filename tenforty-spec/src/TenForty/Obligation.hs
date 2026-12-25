@@ -12,6 +12,8 @@ module TenForty.Obligation
     Comparison (..),
     Invariant (..),
     Ignored (..),
+    ReportValue (..),
+    ReportCondition (..),
     Obligation (..),
   )
 where
@@ -86,6 +88,24 @@ data Invariant = Require
 data Ignored = IgnoredByLaw Text Text [LineId]
   deriving stock (Eq, Show)
 
+-- | The value a reported assumption records: text or a whole number.
+data ReportValue = ReportText Text | ReportInteger Integer
+  deriving stock (Eq, Show)
+
+-- | When a reported assumption applies, read from the request alone.
+-- 'ReportNonzero' reads a concept's normalized value, 'ReportPresent' whether
+-- the caller supplied a concept (non-null) and 'ReportStatePresent' whether
+-- the caller supplied one of this form's state facts, 0 or false included.
+data ReportCondition
+  = ReportAlways
+  | ReportAll [ReportCondition]
+  | ReportAny [ReportCondition]
+  | ReportNot ReportCondition
+  | ReportNonzero Text
+  | ReportPresent Text
+  | ReportStatePresent Text
+  deriving stock (Eq, Show)
+
 data Obligation
   = DeclaredFact Fact
   | -- | A federal input line lowered from a concept or derivation. It
@@ -104,6 +124,10 @@ data Obligation
     -- it is reported only while the federal earned income credit is not
     -- determined, and the text: the assumption is reported when the line is 1.
     ReportedWhenLine Text Text LineId Bool Text
+  | -- | Assumption id, its input path (empty for none), the value it records,
+    -- the condition and the text: the assumption is reported when the
+    -- condition holds. It reads the request, not the graph.
+    ReportedWhen Text Text ReportValue ReportCondition Text
   | -- | Field, criterion id, statuses, a 0/1 line and the reason: the state
     -- fact is required on those statuses when it is absent and the line is 1.
     RequiredWhenLine Text Text [FilingStatus] LineId Text
