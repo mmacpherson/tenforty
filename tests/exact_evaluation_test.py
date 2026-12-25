@@ -481,6 +481,7 @@ def test_whole_dollar_reading_is_unbounded_and_matches_the_fallback(amount):
         pytest.param({"itemized_deductions": 1e19}, id="legacy"),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ots_return_with_huge_itemized_amount_still_computes(itemized):
     """Installing the graph extension does not narrow what OTS accepts (main does)."""
     import warnings

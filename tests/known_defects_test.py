@@ -71,6 +71,7 @@ def test_graph_qbi_applies_above_threshold_limitation():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_niit_includes_short_term_gains():
     """$300k wages + $50k STCG: NIIT is 3.8% of $50k = $1,900."""
     r = evaluate_return(
@@ -97,6 +98,7 @@ def test_graph_niit_includes_short_term_gains():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_niit_honors_the_capital_loss_limitation():
     """A net capital loss offsets net investment income by at most $3,000.
 
@@ -140,6 +142,7 @@ def test_graph_niit_honors_the_capital_loss_limitation():
 
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_graph_capital_loss_cap_does_not_leak_into_the_qcgws():
     """The capped Schedule D line 21 is a safe proxy for line 16 in the QCGWS.
 
@@ -169,6 +172,7 @@ def test_graph_capital_loss_cap_does_not_leak_into_the_qcgws():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_niit_fires_when_gains_are_the_only_investment_income():
     """Form 8960 must run when capital gains are the sole investment income.
 
@@ -221,6 +225,7 @@ def test_graph_additional_medicare_includes_se_earnings():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_additional_medicare_fires_without_wages():
     """$300k SE profit, no wages: additional Medicare tax is $693.45, not $0."""
     r = evaluate_return(
@@ -313,6 +318,7 @@ def test_graph_2025_mfs_ltcg_matches_consensus():
 
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_amt_std_addback_agrees_across_backends():
     """Single, $150k wages + $200k ISO spread: backends agree on AMT.
 
@@ -468,6 +474,7 @@ def test_ots_amt_preferential_cliff_ends_above_zero_taxable_income(
 
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_graph_applies_the_high_income_mfs_amt_increase():
     """2025 MFS line 4 adds 25% of AMTI above $900,350."""
     kwargs = dict(
@@ -502,6 +509,7 @@ def test_ots_2024_mfs_amt_uses_current_year_line4_constants():
 
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_itemized_semantics_agree_across_backends():
     """Both backends force a below-standard amount when Itemized is selected."""
     kwargs = dict(
@@ -580,6 +588,7 @@ def test_graph_honors_se_deminimis_floor():
     ("self_employment_income", "official_additional_medicare"),
     [(288, 9_000.00), (1_000, 9_008.31)],
 )
+@pytest.mark.requires_ots_reference
 def test_additional_medicare_honors_the_se_deminimis_floor(
     backend, self_employment_income, official_additional_medicare
 ):

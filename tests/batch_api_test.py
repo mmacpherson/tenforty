@@ -11,6 +11,7 @@ pytestmark = pytest.mark.requires_ots
 class TestBatchBasics:
     """Basic batch processing tests."""
 
+    @pytest.mark.requires_ots_reference
     def test_single_item_batch(self):
         """Single-item input should work and return one-row DataFrame."""
         result = evaluate_returns(
@@ -26,6 +27,7 @@ class TestBatchBasics:
         assert result["w2_income"].item() == 75000.0
         assert result["federal_total_tax"].item() > 0
 
+    @pytest.mark.requires_ots_reference
     def test_multiple_w2_incomes(self):
         """Multiple W2 incomes should produce correct number of rows."""
         incomes = [50000.0, 75000.0, 100000.0, 150000.0]
@@ -40,6 +42,7 @@ class TestBatchBasics:
         assert len(result) == len(incomes)
         assert result["w2_income"].to_list() == incomes
 
+    @pytest.mark.requires_ots_reference
     def test_multiple_states(self):
         """Multiple states in single batch call."""
         states = ["NY", "MA", "CA"]
@@ -56,6 +59,7 @@ class TestBatchBasics:
         for row in result.iter_rows(named=True):
             assert row["state_total_tax"] > 0
 
+    @pytest.mark.requires_ots_reference
     def test_multiple_years(self):
         """Multiple years in single batch call."""
         years = [2022, 2023, 2024]
@@ -70,6 +74,7 @@ class TestBatchBasics:
         assert len(result) == len(years)
         assert result["year"].to_list() == years
 
+    @pytest.mark.requires_ots_reference
     def test_cartesian_product(self):
         """Multiple parameters create cartesian product."""
         years = [2023, 2024]
@@ -90,6 +95,7 @@ class TestBatchBasics:
 class TestDataFrameStructure:
     """Tests for DataFrame output structure and types."""
 
+    @pytest.mark.requires_ots_reference
     def test_output_columns_present(self):
         """All expected columns should be present in output."""
         result = evaluate_returns(
@@ -117,6 +123,7 @@ class TestDataFrameStructure:
         for col in expected_input_cols + expected_output_cols:
             assert col in result.columns, f"Missing column: {col}"
 
+    @pytest.mark.requires_ots_reference
     def test_numeric_columns_are_numeric(self):
         """Tax-related columns should have numeric types."""
         result = evaluate_returns(
@@ -139,6 +146,7 @@ class TestDataFrameStructure:
                 f"Column {col} should be numeric, got {result[col].dtype}"
             )
 
+    @pytest.mark.requires_ots_reference
     def test_state_column_is_string(self):
         """State column should be string type."""
         result = evaluate_returns(
@@ -150,6 +158,7 @@ class TestDataFrameStructure:
 
         assert result["state"].dtype in (pl.Utf8, pl.String)
 
+    @pytest.mark.requires_ots_reference
     def test_no_null_values_in_tax_columns(self):
         """Core tax columns should not have null values."""
         result = evaluate_returns(
@@ -215,6 +224,7 @@ class TestConsistency:
         if params["state"] is not None:
             assert row["state_total_tax"] == single_result.state_total_tax
 
+    @pytest.mark.requires_ots_reference
     def test_batch_order_preserved(self):
         """Results should be in same order as input combinations."""
         incomes = [100000.0, 50000.0, 75000.0]
@@ -231,6 +241,7 @@ class TestConsistency:
 class TestEdgeCases:
     """Edge case handling tests."""
 
+    @pytest.mark.requires_ots_reference
     def test_zero_income(self):
         """Zero income should produce zero or near-zero tax."""
         result = evaluate_returns(
@@ -243,6 +254,7 @@ class TestEdgeCases:
         assert len(result) == 1
         assert result["federal_total_tax"].item() == 0
 
+    @pytest.mark.requires_ots_reference
     def test_federal_only_no_state(self):
         """Federal-only calculation (state=None) should work."""
         result = evaluate_returns(
@@ -256,6 +268,7 @@ class TestEdgeCases:
         assert result["federal_total_tax"].item() > 0
         assert result["state_total_tax"].item() == 0
 
+    @pytest.mark.requires_ots_reference
     def test_mixed_state_and_none(self):
         """Mix of state and None should work."""
         result = evaluate_returns(
@@ -277,6 +290,7 @@ class TestEdgeCases:
             result.filter(pl.col("state") == "MA").select("state_total_tax").item() > 0
         )
 
+    @pytest.mark.requires_ots_reference
     def test_all_filing_statuses(self):
         """All filing statuses should work in batch mode."""
         statuses = ["Single", "Married/Joint", "Head_of_House", "Married/Sep"]
@@ -296,6 +310,7 @@ class TestEdgeCases:
 class TestExplicitCrossMode:
     """Tests with explicit mode='cross' parameter."""
 
+    @pytest.mark.requires_ots_reference
     def test_explicit_cross_matches_default(self):
         """mode='cross' should produce same results as default (no mode)."""
         default_result = evaluate_returns(
@@ -318,6 +333,7 @@ class TestExplicitCrossMode:
             == explicit_result["federal_total_tax"].to_list()
         )
 
+    @pytest.mark.requires_ots_reference
     def test_explicit_cross_cartesian_product(self):
         """mode='cross' should produce Cartesian product."""
         result = evaluate_returns(

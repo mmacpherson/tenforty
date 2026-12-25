@@ -24,6 +24,7 @@ class TestMI1040LineShift:
     state_form_values (unlike OR_40, which reads from a federal output file).
     """
 
+    @pytest.mark.requires_ots_reference
     def test_mi_balance_due_on_l36(self):
         """Balance due should appear on L36, not L35."""
         result = evaluate_form(
@@ -50,6 +51,7 @@ class TestMI1040LineShift:
             f"got L36={l36}, L35={l35}"
         )
 
+    @pytest.mark.requires_ots_reference
     def test_mi_refund_on_l39(self):
         """Refund should appear on L39, not L38."""
         result = evaluate_form(

@@ -244,6 +244,7 @@ def _ids(result):
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("name", CLASS_INPUTS)
 @pytest.mark.parametrize("amount", [2_500.0, -2_500.0])
+@pytest.mark.requires_ots_reference
 def test_joint_return_with_a_class_amount_reports_household_totals(name, amount):
     """A nonzero line-4 or line-5 amount on a joint return is a household total."""
     (record,) = [
@@ -268,6 +269,7 @@ def test_joint_return_with_a_class_amount_reports_household_totals(name, amount)
         ("Married/Sep", {"long_term_capital_gains": -2_500.0}),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_no_class_amount_or_no_joint_return_reports_nothing(filing_status, amounts):
     """Only a joint return with a business or gain amount carries the record."""
     assert PA_JOINT_CLASSES not in _ids(_pa_return(filing_status, **amounts))
@@ -275,6 +277,7 @@ def test_no_class_amount_or_no_joint_return_reports_nothing(filing_status, amoun
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("state", ["NJ", "NC"])
+@pytest.mark.requires_ots_reference
 def test_other_states_never_report_the_pa_record(state):
     """Another state's joint return with a business amount carries no PA record.
 
@@ -287,6 +290,7 @@ def test_other_states_never_report_the_pa_record(state):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_batch_rows_carry_the_record_exactly_where_the_scalar_does():
     """The frame's assumptions column agrees with evaluate_return row by row."""
     frame = ots_reference.evaluate_returns(

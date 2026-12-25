@@ -115,6 +115,7 @@ def test_batch_zip_matches_derivation(backend, year):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_batch_cross_matches_derivation(backend):
     """Cross mode pairs every num_dependents with every num_ctc_dependents (S1, S2)."""
     result = evaluate_returns(
@@ -238,6 +239,7 @@ def test_default_equals_explicit_all_ctc(backend, year):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_no_dependents_no_credit(backend):
     """Without dependents there is no Schedule 8812 credit."""
     result = evaluate_return(year=2025, w2_income=60_000, backend=backend)
@@ -276,6 +278,7 @@ def test_num_ctc_dependents_is_keyword_only(function):
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.requires_ots_reference
 def test_cross_rows_follow_signature_order(backend):
     """num_ctc_dependents is last in the signature, so it varies fastest in cross.
 

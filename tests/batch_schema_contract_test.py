@@ -127,6 +127,7 @@ def _assert_contract(frame: pl.DataFrame, call: dict, mode: str) -> None:
 
 @pytest.mark.parametrize("backend", BACKENDS)
 @pytest.mark.parametrize("mode", ["cross", "zip"])
+@pytest.mark.requires_ots_reference
 def test_frame_schema_order_and_echo(backend, mode):
     """Columns, dtypes, row order and input echo are the same everywhere."""
     call = (
@@ -148,6 +149,7 @@ def test_frame_schema_order_and_echo(backend, mode):
 
 @pytest.mark.parametrize("mode", ["cross", "zip"])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_backends_agree_on_everything_but_values(mode):
     """OTS and graph frames differ only in output values."""
     call = GRID if mode == "cross" else {"w2_income": [1.0, 2.0], "year": 2025}
@@ -222,6 +224,7 @@ def test_failed_rows_keep_the_schema(monkeypatch, mode):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_scalar_and_batch_agree_on_output_fields():
     """A one-row batch carries the same outputs as evaluate_return."""
     for backend in ("ots", "graph"):
@@ -235,10 +238,11 @@ def test_scalar_and_batch_agree_on_output_fields():
             assert row[field] == pytest.approx(getattr(scalar, field)), field
 
 
-# A "mixed" batch carries a 2022 row, which only OTS computes.
+# A "mixed" batch carries a 2022 row, which only OTS computes. A successful
+# OTS batch computes 2024 rows, through the tests' OTS reference.
 KINDS = [
     "empty",
-    "success",
+    pytest.param("success", marks=pytest.mark.requires_ots_reference),
     "failed",
     pytest.param("mixed", marks=pytest.mark.requires_ots),
 ]
@@ -312,6 +316,7 @@ ECHO_COERCION_CASES = [
 @pytest.mark.parametrize("backend", ["ots", "graph"])
 @pytest.mark.parametrize("mode", ["cross", "zip"])
 @pytest.mark.parametrize(("inputs", "column", "echoed"), ECHO_COERCION_CASES)
+@pytest.mark.requires_ots_reference
 def test_echo_uses_the_validated_field_value(
     inputs, column, echoed, mode, backend, on_error
 ):

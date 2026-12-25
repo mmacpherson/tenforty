@@ -296,6 +296,7 @@ def _ca_other_income_reading(wrt: str, output: str) -> bool:
 
 @skip_if_graph_unavailable
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_full_gradient_matrix_agrees_with_bounded_ots_oracle():
     """Graph derivatives agree with OTS finite differences outside known gaps.
 

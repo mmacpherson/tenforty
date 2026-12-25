@@ -373,6 +373,7 @@ def test_graph_records_none_of_them(year):
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("on_error", ["raise", "warn", "ignore"])
+@pytest.mark.requires_ots_reference
 def test_batch_rows_agree_with_scalar(on_error):
     """Each batch row carries the records exactly where the scalar does."""
     rows = {

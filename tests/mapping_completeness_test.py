@@ -345,6 +345,7 @@ def test_status_guard_fails_when_the_mapping_is_removed(monkeypatch, year, form_
 
 @pytest.mark.parametrize(("state", "status"), [("MA", "Widow(er)")])
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_refuses_a_filing_status_the_state_program_cannot_compute(state, status):
     """MA_1 has no Widow(er) case, and Form 1 no such status to lower it to.
 

@@ -24,6 +24,7 @@ class TestScheduleACharityCaps:
     carried forward to future years (A13).
     """
 
+    @pytest.mark.requires_ots_reference
     def test_cash_charity_capped_at_60pct_agi(self):
         """A11 charity by cash/check should not exceed 60% of AGI."""
         result = evaluate_form(
@@ -45,6 +46,7 @@ class TestScheduleACharityCaps:
             f"60% of AGI ($60,000) but was not — v23.06 cap not applied"
         )
 
+    @pytest.mark.requires_ots_reference
     def test_noncash_charity_capped_at_30pct_agi(self):
         """A12 charity other than cash/check should not exceed 30% of AGI."""
         result = evaluate_form(
@@ -64,6 +66,7 @@ class TestScheduleACharityCaps:
             f"30% of AGI ($30,000) but was not — v23.06 cap not applied"
         )
 
+    @pytest.mark.requires_ots_reference
     def test_capped_charity_reduces_taxable_income(self):
         """Capped charity should yield higher taxable income than uncapped."""
         result = evaluate_form(

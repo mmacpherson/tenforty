@@ -289,14 +289,27 @@ def test_get_backend_explicit_ots_refuses_a_graph_only_year(year):
     """get_backend with backend 'ots' refuses those years like evaluate_return."""
     with pytest.raises(UnsupportedReturnError) as error:
         get_backend("ots", year)
-    _assert_graph_only(error, year, _refusal_text(year))
+    _assert_graph_only(error, year, _refusal_text(year) + GET_BACKEND_YEAR_HINT)
+
+
+GET_BACKEND_YEAR_HINT = (
+    " get_backend's year defaults to 2024: for the OTS backend, pass a tax year "
+    "it computes (2018-2023) explicitly."
+)
 
 
 def test_get_backend_explicit_ots_defaults_to_a_graph_only_year():
-    """get_backend's default year is graph-only, so explicit OTS names its year."""
+    """get_backend's default year is graph-only: refused, with the year to pass."""
     with pytest.raises(UnsupportedReturnError) as error:
         get_backend("ots")
-    assert error.value.code == GRAPH_ONLY_YEAR_CODE
+    _assert_graph_only(error, 2024, _refusal_text(2024) + GET_BACKEND_YEAR_HINT)
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2018, 2023])
+def test_get_backend_explicit_ots_takes_an_explicit_shipped_year(year):
+    """The hint's remedy works: an explicit 2018-2023 year selects OTS."""
+    assert isinstance(get_backend("ots", year), OTSBackend)
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph"])
@@ -331,6 +344,7 @@ def test_raw_ots_form_entry_points_refuse_graph_only_years(year):
 
 
 @requires_ots
+@pytest.mark.requires_ots_reference
 def test_the_tests_ots_reference_still_computes_graph_only_years():
     """The tests' OTS reference runs those years, without any warning."""
     years = [LAST_OTS_YEAR, *GRAPH_ONLY_YEARS]

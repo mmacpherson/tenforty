@@ -68,11 +68,11 @@ def _(mo):
 
     The states without an income tax (AK, FL, NV, SD, TN, TX, WA, WY) work in
     every year. For 2024 and 2025, tenforty computes these returns on its own
-    engine, the graph backend; earlier years use Open Tax Solver. Pass
-    `backend="ots"` to compute a return on Open Tax Solver instead. The graph
-    backend has forms for every state for 2024 and 2025; the states not listed
-    refuse unless you pass `backend="graph"` with `allow_unvalidated=True`,
-    because they aren't validated yet.
+    engine, the graph backend; earlier years use Open Tax Solver, which computes
+    2018 to 2023 only, so `backend="ots"` for 2024 or 2025 raises an error. The
+    graph backend has forms for every state for 2024 and 2025; the states not
+    listed refuse unless you pass `backend="graph"` with
+    `allow_unvalidated=True`, because they aren't validated yet.
 
     The available tax years and filing statuses:
     """)

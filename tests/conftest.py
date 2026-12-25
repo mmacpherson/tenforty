@@ -4,8 +4,6 @@ See tests/fixtures/scenarios.py for test data definitions.
 """
 
 import os
-import sys
-import types
 
 import pytest
 from hypothesis import HealthCheck, settings
@@ -117,49 +115,54 @@ def needs_ots(item) -> bool:
     )
 
 
-_REFERENCE_PACKAGE = "tests.fixtures.ots_reference"
+def _names_reference_year(value) -> bool:
+    from .fixtures.ots_reference import REFERENCE_ONLY_YEARS
+
+    value = getattr(value, "value", value)
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return value in REFERENCE_ONLY_YEARS
+    if isinstance(value, tuple | list):
+        return any(map(_names_reference_year, value))
+    if isinstance(value, dict):
+        return _names_reference_year(value.get("year"))
+    return False
 
 
-def _is_reference(name: str | None) -> bool:
-    return bool(name) and (
-        name == _REFERENCE_PACKAGE or name.startswith(f"{_REFERENCE_PACKAGE}.")
+def _reference_year_case(item) -> bool:
+    callspec = getattr(item, "callspec", None)
+    return callspec is not None and any(
+        map(_names_reference_year, callspec.params.values())
     )
 
 
-def _module_of(value) -> str | None:
-    if isinstance(value, types.ModuleType):
-        return value.__name__
-    return getattr(value, "__module__", None)
-
-
-def _imports_reference(module) -> bool:
-    """Whether a module, or a test helper module it imports from, uses the reference."""
-    names = {_module_of(value) for value in vars(module).values()}
-    if any(map(_is_reference, names)):
-        return True
-    helpers = (
-        sys.modules.get(name)
-        for name in names
-        if name and name.startswith("tests.") and name != module.__name__
+def _is_ots_case(item) -> bool:
+    callspec = getattr(item, "callspec", None)
+    chooses_backend = callspec is not None and any(
+        name in callspec.params for name in _OTS_PARAMETERS
     )
-    return any(
-        helper is not None
-        and any(_is_reference(_module_of(value)) for value in vars(helper).values())
-        for helper in helpers
-    )
+    return needs_ots(item) or not chooses_backend
 
 
 def needs_ots_reference(item) -> bool:
-    """Whether this collected test needs the tests' OTS reference to run.
+    """Whether this collected test runs OTS for a year the package does not ship.
 
-    A test needs it when it needs OTS and its module reaches the reference,
-    directly or through a test helper, or when it is marked
-    ``requires_ots_reference``.
+    Decided per test and per parametrized case, never per module:
+
+    - an OTS case parametrized with a reference year (a ``year`` value, or a
+      tuple or row holding one) needs the reference;
+    - a test or case marked ``requires_ots_reference`` needs it in its OTS
+      cases, for a reference year chosen inside the test. A test that takes no
+      ``backend``/``engine`` parameter is wholly an OTS case; in one that does,
+      the graph and auto cases run on an installed wheel.
+
+    A test that reaches the reference only for shipped years, or only for
+    refusals made before any native call, runs against an installed wheel.
     """
-    if item.get_closest_marker("requires_ots_reference"):
+    if item.get_closest_marker("requires_ots_reference") and _is_ots_case(item):
         return True
-    module = getattr(item, "module", None)
-    return needs_ots(item) and module is not None and _imports_reference(module)
+    return needs_ots(item) and _reference_year_case(item)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -168,10 +171,11 @@ def pytest_collection_modifyitems(config, items):
     A case parametrized with ``backend="ots"`` or ``engine="ots"`` is
     ``requires_ots`` by convention; anything else that needs OTS carries the
     marker explicitly. ``without_ots`` overrides both, for a test that takes
-    ``backend="ots"`` but is refused or routed before any evaluation. A test
-    that needs OTS through the tests' reference is ``requires_ots_reference``
-    (``needs_ots_reference``); ``--without-ots-reference`` deselects those,
-    for an installed wheel, and ``--graph-only`` deselects every OTS test.
+    ``backend="ots"`` but is refused or routed before any evaluation. A case
+    that runs OTS for a reference year (``needs_ots_reference``) also
+    ``requires_ots``; ``--without-ots-reference`` deselects exactly those
+    cases, for an installed wheel, and ``--graph-only`` deselects every OTS
+    test.
 
     A deselected test is not a skip, so --require-graph's skip accounting is
     unchanged. The option is refused on an install that has OTS, so the marker
@@ -180,9 +184,9 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if _runs_on_ots(item):
             item.add_marker(pytest.mark.requires_ots)
-        if needs_ots_reference(item):
-            item.add_marker(pytest.mark.requires_ots_reference)
-            item.add_marker(pytest.mark.requires_ots)
+    reference_cases = [item for item in items if needs_ots_reference(item)]
+    for item in reference_cases:
+        item.add_marker(pytest.mark.requires_ots)
     if config.getoption("--without-ots-reference"):
         from .fixtures.ots_reference import reference_installed
 
@@ -193,9 +197,8 @@ def pytest_collection_modifyitems(config, items):
             )
         deselected = [
             item
-            for item in items
-            if item.get_closest_marker("requires_ots_reference")
-            and not item.get_closest_marker("without_ots")
+            for item in reference_cases
+            if not item.get_closest_marker("without_ots")
         ]
         if deselected:
             config.hook.pytest_deselected(items=deselected)

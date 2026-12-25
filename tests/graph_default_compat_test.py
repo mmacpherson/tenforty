@@ -741,6 +741,7 @@ def test_auto_computes_states_ots_cannot(year, state):
 @pytest.mark.filterwarnings("ignore:state_adjustment is deprecated:DeprecationWarning")
 @pytest.mark.parametrize("state", ("OR", "TX", None))
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_auto_refuses_inputs_ots_silently_ignored(state):
     """OTS drops state_adjustment on graph-routed returns; auto refuses it."""
     args = _case_args(2025, state, "Single", {"w2_income": 80_000})
@@ -795,6 +796,7 @@ def test_the_former_ms_2025_zip_batch_computes_every_row():
 
 @pytest.mark.parametrize("mode", ("cross", "zip"))
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_batch_frames_share_schema_and_match_scalars(mode):
     """Ots and auto frames share one schema, and each row equals its scalar call."""
     if mode == "cross":
@@ -925,6 +927,7 @@ def _unnecessary_entries(ledger) -> list[str]:
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_every_ledger_entry_is_necessary():
     """Removing any one entry leaves some corpus difference unexplained."""
     assert all(not _unexplained(*case) for case in _corpus())
@@ -932,6 +935,7 @@ def test_every_ledger_entry_is_necessary():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_necessity_rejects_a_zero_entry():
     """Negative control: an entry that allows nothing is caught as unnecessary."""
     zero = LedgerEntry(
@@ -944,6 +948,7 @@ def test_necessity_rejects_a_zero_entry():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_necessity_rejects_a_duplicate_entry():
     """Negative control: a duplicated entry doubles an allowance and is caught."""
     f11 = next(entry for entry in LEDGER if entry.entry_id == "F11")
@@ -971,6 +976,7 @@ def _real_case(year, state, status, profile_name):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_mutation_income_tax_shift_is_caught():
     """Regression: +10,000 on auto's federal_income_tax fails identity and ledger."""
     args, ots, auto = _real_case(2024, None, "Single", "wages_mid")
@@ -981,6 +987,7 @@ def test_mutation_income_tax_shift_is_caught():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_mutation_missing_state_rate_is_caught():
     """Regression: a None state rate where one is defined fails both checks."""
     args, ots, auto = _real_case(2024, "OR", "Single", "wages_mid")
@@ -992,6 +999,7 @@ def test_mutation_missing_state_rate_is_caught():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_mutation_spurious_state_rate_is_caught():
     """Regression: a state rate on a federal-only return fails the identity."""
     _, _, auto = _real_case(2024, None, "Single", "wages_mid")
@@ -1001,6 +1009,7 @@ def test_mutation_spurious_state_rate_is_caught():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_mutation_total_tax_shift_is_caught():
     """Regression: total_tax that is not federal plus state fails the identity."""
     _, _, auto = _real_case(2025, "OR", "Married/Joint", "wages_mid")
@@ -1010,6 +1019,7 @@ def test_mutation_total_tax_shift_is_caught():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_mutation_unledgered_amt_is_caught():
     """Regression: an AMT difference with no entry that covers it is unexplained."""
     args, ots, auto = _real_case(2024, None, "Single", "wages_high")

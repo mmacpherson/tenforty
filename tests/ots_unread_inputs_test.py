@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 import tenforty
-from tenforty import UnsupportedInputError, core
+from tenforty import UnsupportedInputError, UnsupportedReturnError, core
 from tenforty._ots_catalog import use_ots_catalog
 from tenforty.core import ots_reads_input
 from tenforty.models import OTS_UNREAD_INPUT_KEYS, STATE_TO_FORM, OTSState
@@ -198,6 +198,49 @@ def test_zero_dependent_exemptions_is_accepted(case, backend):
         allow_unvalidated=True,
     )
     assert frame.height == 1
+
+
+@pytest.mark.parametrize(
+    "dependent_exemptions",
+    [
+        pytest.param({}, id="omitted"),
+        pytest.param({"dependent_exemptions": 0}, id="zero"),
+    ],
+)
+def test_held_out_auto_refuses_a_graph_only_year_with_or_without_zero(
+    dependent_exemptions,
+):
+    """Auto keeps a held-out 2025 state off graph and OTS cannot run 2025: refused.
+
+    The refusal is the routing's, so it is the same for an omitted field and an
+    explicit zero, scalar and batch, and ``allow_unvalidated=True`` does not lift
+    it on ``backend="auto"``. The 2025 return computes, the same either way,
+    where the state is in graph scope: tests/ots_dependent_exemptions_auto_test.py.
+    """
+    refusal = (
+        rf"backend='auto' keeps the {OUT_OF_SCOPE_2025.value} 2025 return off the "
+        r"graph backend"
+    )
+    kwargs = {"state": OUT_OF_SCOPE_2025.value, "backend": "auto"}
+    with pytest.raises(UnsupportedReturnError, match=refusal) as scalar:
+        tenforty.evaluate_return(
+            year=2025,
+            w2_income=60_000,
+            allow_unvalidated=True,
+            **kwargs,
+            **dependent_exemptions,
+        )
+    assert type(scalar.value) is UnsupportedReturnError
+    batch_columns = {key: [value] for key, value in dependent_exemptions.items()}
+    with pytest.raises(UnsupportedReturnError, match=refusal) as batch:
+        tenforty.evaluate_returns(
+            year=[2025],
+            w2_income=[60_000.0],
+            allow_unvalidated=True,
+            **kwargs,
+            **batch_columns,
+        )
+    assert type(batch.value) is UnsupportedReturnError
 
 
 @pytest.mark.requires_graph

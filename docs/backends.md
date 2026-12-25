@@ -198,8 +198,9 @@ outside scope need `allow_unvalidated=True`.
   for the deduction election, frame schema and error behavior both backends
   share.
 - **The OTS-only package** (`TENFORTY_WITHOUT_GRAPH=1`) has no graph backend,
-  so it computes 2018–2023 only: a return routed to graph, including every 2024
-  and 2025 return, raises `BackendUnavailableError` there.
+  so it computes 2018–2023 only: a request routed to graph raises
+  `BackendUnavailableError` there. `backend="ots"` for 2024 or later is refused
+  as graph-only, with `UnsupportedReturnError`, as on every install.
 
 ## Choosing a backend explicitly
 

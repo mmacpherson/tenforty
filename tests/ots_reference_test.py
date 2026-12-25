@@ -19,6 +19,7 @@ pytestmark = pytest.mark.requires_ots
 REFERENCE_YEAR = ots_reference.OTS_REFERENCE_FROM_YEAR
 
 
+@pytest.mark.requires_ots_reference
 def test_scalar_reference_year_computes_off_the_public_route():
     """A refused public route does not reach the entry's scalar call."""
     result = ots_reference.evaluate_return(
@@ -29,6 +30,7 @@ def test_scalar_reference_year_computes_off_the_public_route():
 
 
 @pytest.mark.parametrize("mode", ["cross", "zip"])
+@pytest.mark.requires_ots_reference
 def test_batch_reference_years_compute_off_the_public_route(mode):
     """Every batch row, including one evaluated row by row, avoids it too."""
     frame = ots_reference.evaluate_returns(
@@ -58,6 +60,7 @@ def test_the_public_route_refuses_the_reference_year():
     assert refusal.value.code == "graph_only_year"
 
 
+@pytest.mark.requires_ots_reference
 def test_raw_form_reference_year_computes_off_the_public_route():
     """The entry's evaluate_form runs the year the public evaluate_form refuses."""
     with pytest.raises(UnsupportedReturnError):
@@ -68,6 +71,7 @@ def test_raw_form_reference_year_computes_off_the_public_route():
     assert result["federal"]["L1a"] == 50_000
 
 
+@pytest.mark.requires_ots_reference
 def test_the_entry_leaves_the_shipped_catalog_in_place():
     """After an entry call the active catalog is the package's again."""
     ots_reference.evaluate_return(year=REFERENCE_YEAR, w2_income=1.0, backend="ots")

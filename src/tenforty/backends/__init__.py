@@ -5,8 +5,10 @@ from __future__ import annotations
 from functools import lru_cache
 
 from .._ots_extension import ots_unavailable_reason
-from ..models import BackendUnavailableError
+from ..models import BackendUnavailableError, UnsupportedReturnError
 from ..routing import (
+    GRAPH_ONLY_YEAR_CODE,
+    OTS_YEARS,
     BackendChoice,
     Engine,
     explain_graph_route,
@@ -80,7 +82,9 @@ def get_backend(
 
     Args:
         backend: "auto" (the default: graph for 2024-2025 within graph scope,
-            OTS otherwise), "ots", or "graph".
+            OTS for 2018-2023, refused for a 2024-2025 state return outside
+            graph scope), "ots" (2018-2023; refused for a graph-only year), or
+            "graph".
         year: Tax year.
         state: State code (e.g., "CA") or None for federal only.
         allow_unvalidated: Let "graph" serve a state return outside graph
@@ -98,7 +102,21 @@ def get_backend(
         BackendUnavailableError: If the selected backend is not installed.
 
     """
-    engine = select_backend(backend, year, state, allow_unvalidated=allow_unvalidated)
+    try:
+        engine = select_backend(
+            backend, year, state, allow_unvalidated=allow_unvalidated
+        )
+    except UnsupportedReturnError as error:
+        if error.code != GRAPH_ONLY_YEAR_CODE:
+            raise
+        raise UnsupportedReturnError(
+            f"{error} get_backend's year defaults to 2024: for the OTS backend, "
+            f"pass a tax year it computes ({OTS_YEARS[0]}-{OTS_YEARS[-1]}) "
+            "explicitly.",
+            code=error.code,
+            identifier=error.identifier,
+            details=error.details,
+        ) from None
     try:
         selected = require_available(engine)
     except BackendUnavailableError as error:

@@ -233,6 +233,7 @@ def test_the_default_reaches_the_ots_refusals_where_it_routes_to_ots():
 
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("name", sorted(OTS_ENTRY_POINTS))
+@pytest.mark.requires_ots_reference
 def test_ots_entry_point_still_computes_a_served_return(name):
     """The refusals are narrow: an ordinary MA return computes everywhere."""
     assert OTS_ENTRY_POINTS[name](year=2023, state="MA", w2_income=60_000.0) is not None

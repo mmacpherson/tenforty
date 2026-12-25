@@ -336,6 +336,7 @@ def test_an_unaffected_input_still_computes_and_moves_the_state(
 
 @pytest.mark.parametrize("form_id", ["VA_760", "NC_D400"])
 @pytest.mark.parametrize("name", ITEMIZING_INPUTS)
+@pytest.mark.requires_ots_reference
 def test_itemizing_inputs_pass_when_the_standard_deduction_is_forced(form_id, name):
     """With standard_or_itemized='Standard', the state's standard deduction holds."""
     state = FORM_STATE[form_id].value

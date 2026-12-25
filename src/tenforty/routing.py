@@ -9,7 +9,9 @@ honoured or refused. ``backend="ots"`` for a graph-only year raises
 ``backend="graph"`` also refuses a state return outside graph scope
 (``graph_scope``), which is not yet validated, unless the caller passes
 ``allow_unvalidated=True``. ``backend="auto"`` selects graph for the years in
-``AUTO_GRAPH_YEARS`` when the state is in graph scope, and OTS otherwise.
+``AUTO_GRAPH_YEARS`` when the state is in graph scope and OTS for ``OTS_YEARS``;
+it refuses a graph-only year's state return outside graph scope, which neither
+engine computes on ``"auto"``.
 """
 
 from __future__ import annotations

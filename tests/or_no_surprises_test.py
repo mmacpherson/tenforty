@@ -474,6 +474,7 @@ def test_ots_refuses_the_schedule_1a_subtractions_it_cannot_take(name):
         ),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_ots_reports_what_its_map_leaves_out(inputs, record):
     """Each OTS record fires only on a return that has the item."""
     args = {"year": 2025, "state": "OR", "w2_income": 60_000, "backend": "ots"}
@@ -495,6 +496,7 @@ def test_state_facts_available_lists_the_oregon_facts():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_ots_itemized_record_needs_an_amount_above_line_17():
     """$1,000 of federal itemized expenses cannot beat the $2,835 line 17."""
     result = evaluate_return(

@@ -201,7 +201,10 @@ def _graph_only_routes(year: int) -> dict[str, Callable[[str], object]]:
         ),
         f"evaluate_natural_input_form {year}": lambda on_error: (
             evaluate_natural_input_form(
-                OTSYear(year), OTSState.NONE, {"w2_income": 75_000.0}
+                OTSYear(year),
+                OTSState.NONE,
+                {"w2_income": 75_000.0},
+                on_error=on_error,
             )
         ),
     }

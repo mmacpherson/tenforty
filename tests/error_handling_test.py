@@ -8,6 +8,7 @@ from tests.fixtures import ots_reference
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_on_error_raise_is_default():
     """Verify that on_error='raise' is the default behavior."""
     result = ots_reference.evaluate_return(
@@ -20,6 +21,7 @@ def test_on_error_raise_is_default():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_on_error_warn_emits_runtime_warning():
     """Verify that on_error='warn' emits RuntimeWarning on OTS issues."""
     with warnings.catch_warnings(record=True):
@@ -35,6 +37,7 @@ def test_on_error_warn_emits_runtime_warning():
 
 
 @pytest.mark.requires_ots
+@pytest.mark.requires_ots_reference
 def test_on_error_ignore_silently_continues():
     """Verify that on_error='ignore' does not emit warnings."""
     with warnings.catch_warnings(record=True) as w:

@@ -29,6 +29,7 @@ def _evaluate(state, **inputs):
         pytest.param("CA", "ots", marks=pytest.mark.requires_ots),
     ],
 )
+@pytest.mark.requires_ots_reference
 def test_reported_without_changing_any_figure(state, backend):
     """Both engines report it, and compute what they computed without it.
 

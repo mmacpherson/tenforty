@@ -50,9 +50,10 @@ OTS_REFERENCE_FROM_YEAR = min(
 )
 """The first tax year whose OTS only the tests run."""
 
-REFERENCE_YEARS = tuple(
+REFERENCE_ONLY_YEARS = tuple(
     sorted(year for years in REFERENCE_MODULE_YEARS.values() for year in years)
 )
+"""The tax years whose OTS only the tests run."""
 
 REFERENCE_OTS: OtsCatalog = SHIPPED_OTS.extended(
     OtsCatalog(
