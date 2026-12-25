@@ -39,8 +39,8 @@ compileManifest year digest forms
             .= object
               [ "write" .= ("nonzero" :: Text),
                 "facts" .= map snd (sortOn fst [federalEntry f b | f <- forms, federalForm f, DeclaredBinding b <- formObligations f]),
-                "reported_when" .= ([] :: [Value]),
-                "invariants" .= ([] :: [Value])
+                "reported_when" .= map snd (sortOn fst [(ident, reportedWhenEntry ident path value condition message) | f <- forms, federalForm f, ReportedWhen ident path value condition message <- formObligations f]),
+                "invariants" .= map snd (sortOn fst [(inputRequireId req, inputInvariantEntry req) | f <- forms, federalForm f, DeclaredInputInvariant req <- formObligations f])
               ],
           "forms" .= [formEntry f | f <- forms, not (federalForm f), not (all noTax (formObligations f))],
           "inventory" .= map inventory forms
@@ -230,6 +230,17 @@ reportedWhenEntry ident path value condition message =
     valueEntry (ReportText t) = Aeson.String t
     valueEntry (ReportInteger n) = Aeson.Number (fromInteger n)
 
+inputInvariantEntry :: InputInvariant -> Value
+inputInvariantEntry req =
+  object
+    [ "id" .= inputRequireId req,
+      "statuses" .= map statusLabel (inputRequireStatuses req),
+      "when_present" .= inputRequirePresent req,
+      "when_true" .= ([] :: [Text]),
+      "predicates" .= [object ["op" .= ("le" :: Text), "left" .= object ["concept" .= a], "right" .= object ["concept" .= b]] | InputLessEqual a b <- inputRequirePredicates req],
+      "message" .= inputRequireMessage req
+    ]
+
 reportConditionEntry :: ReportCondition -> Value
 reportConditionEntry c = case c of
   ReportAlways -> object ["always" .= True]
@@ -237,6 +248,7 @@ reportConditionEntry c = case c of
   ReportAny cs -> object ["any" .= map reportConditionEntry cs]
   ReportNot x -> object ["not" .= reportConditionEntry x]
   ReportNonzero concept -> object ["nonzero" .= object ["concept" .= concept]]
+  ReportPositive concept -> object ["positive" .= object ["concept" .= concept]]
   ReportPresent concept -> object ["present" .= concept]
   ReportStatePresent field -> object ["state_present" .= field]
 

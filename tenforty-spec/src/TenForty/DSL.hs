@@ -22,6 +22,7 @@ module TenForty.DSL
     reportedConventionUnlessSupplied,
     reportedWhenLine,
     reportedWhen,
+    requireInputs,
     ignoredByLaw,
     publicOutput,
     noIndividualIncomeTax,
@@ -220,6 +221,10 @@ reportedWhenLine ident path lid eitcOnly message = declare (ReportedWhenLine ide
 -- no line, so it adds nothing to the graph.
 reportedWhen :: Text -> Text -> ReportValue -> ReportCondition -> Text -> FormBuilder ()
 reportedWhen ident path value condition message = declare (ReportedWhen ident path value condition message)
+
+-- | A federal bound on the request's own counts.
+requireInputs :: InputInvariant -> FormBuilder ()
+requireInputs = declare . DeclaredInputInvariant
 
 -- | Declare that the jurisdiction levies no individual income tax; the line
 -- carries its zero tax. The form may have no inputs and no other obligation.
