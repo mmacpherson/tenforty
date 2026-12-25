@@ -2319,6 +2319,121 @@ def test_ots_ny_single_line_46_at_household_credit_ceilings(year, wages, total_t
     assert result.state_total_tax == pytest.approx(total_tax, abs=0.5)
 
 
+# NY household credit table 3 (married filing separately), IT-201-I p.12 (2024
+# and 2025; the same cells in every IT-201-I from 2018) and p.13 notes 3 and 5:
+# table 2 halved and rounded to whole dollars, plus $8, $5 or $3 for each
+# person over seven. Published table rows, transcribed in
+# docs/validation/derivations/ny-household-credit-table-3.md. Each row: a
+# federal AGI inside it, clear of both ceilings, then columns 1-7 and the
+# over-7 amount. A separate household counts you and your spouse, so it starts
+# at column 2.
+NY_TABLE_3_ROWS = (
+    (4_000, (45, 53, 60, 68, 75, 83, 90), 8),
+    (5_500, (38, 45, 53, 60, 68, 75, 83), 8),
+    (6_500, (33, 40, 48, 55, 63, 70, 78), 8),
+    (13_000, (30, 38, 45, 53, 60, 68, 75), 8),
+    (21_000, (30, 35, 40, 45, 50, 55, 60), 5),
+    (23_500, (25, 30, 35, 40, 45, 50, 55), 5),
+    (26_500, (20, 23, 25, 28, 30, 33, 35), 3),
+    (30_000, (10, 13, 15, 18, 20, 23, 25), 3),
+)
+NY_TABLE_3_HOUSEHOLDS = range(2, 10)
+# The cells whose printed amount is column 1 plus a whole step per person: the
+# two rows table 2 halves without rounding, and column 2 where the half-dollar
+# rounding has not yet entered. OTS's line 40 matches the table there.
+NY_TABLE_3_UNROUNDED_CELLS = {
+    (wages, household)
+    for wages in (21_000, 23_500)
+    for household in NY_TABLE_3_HOUSEHOLDS
+} | {(wages, 2) for wages in (4_000, 13_000, 26_500, 30_000)}
+NY_TABLE_3_CELLS = [
+    (
+        wages,
+        household,
+        columns[household - 1]
+        if household <= 7
+        else columns[6] + over_seven * (household - 7),
+    )
+    for wages, columns, over_seven in NY_TABLE_3_ROWS
+    for household in NY_TABLE_3_HOUSEHOLDS
+]
+NY_HOUSEHOLD_CREDIT_TABLE_3 = pytest.mark.xfail(
+    reason="NY-OTS-HOUSEHOLD-CREDIT-TABLE-3 (upstream report 29): OTS computes table 3 "
+    "as column 1 plus $8, $5 or $3 a person, not the printed rounded amounts",
+    strict=True,
+    raises=AssertionError,
+)
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", NY_HOUSEHOLD_CREDIT_OTS_YEARS)
+@pytest.mark.parametrize(
+    ("wages", "household_size", "credit"),
+    [cell for cell in NY_TABLE_3_CELLS if cell[:2] in NY_TABLE_3_UNROUNDED_CELLS],
+)
+def test_ots_ny_separate_household_credit_on_unrounded_table_3_cells(
+    year, wages, household_size, credit
+):
+    """Table 3 cells OTS reproduces: the control for the strict xfails below."""
+    assert _ots_ny_line_40(year, "Married/Sep", wages, household_size) == credit
+
+
+@NY_HOUSEHOLD_CREDIT_TABLE_3
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", NY_HOUSEHOLD_CREDIT_OTS_YEARS)
+@pytest.mark.parametrize(
+    ("wages", "household_size", "credit"),
+    [cell for cell in NY_TABLE_3_CELLS if cell[:2] not in NY_TABLE_3_UNROUNDED_CELLS],
+)
+def test_ots_ny_separate_household_credit_is_the_printed_table_3_amount(
+    year, wages, household_size, credit
+):
+    """Table 3, Married/Sep: line 40 is the printed whole-dollar amount."""
+    assert _ots_ny_line_40(year, "Married/Sep", wages, household_size) == credit
+
+
+def _ots_ny_separate_line_46(year, wages, household_size):
+    from tenforty.core import evaluate_form
+
+    state = evaluate_form(
+        year,
+        "US_1040",
+        "NY_IT201",
+        {"Status": "Married/Sep", "L1a": wages},
+        {"Exemptions": household_size},
+    )["state"]
+    assert state["L19"] == wages
+    return state["L46"]
+
+
+# Each tuple: wages, household, line 46. Line 38 is wages less the $8,000
+# standard deduction (IT-201-I p.11); NYS tax table rows (Single or married
+# filing separately): 5,000-5,050 $201; 18,500-18,550 $854; 22,000-22,050
+# $1,047; 13,000-13,050 $554. Table 3 credits $60, $35, $25 + 2 x $3 = $31 and
+# $45. The derivation document has the arithmetic.
+NY_TABLE_3_LINE_46 = [(13_000, 5, 141), (26_500, 7, 819), (30_000, 9, 1_016)]
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ots_ny_separate_line_46_on_an_unrounded_table_3_cell(year):
+    """Wages $21,000, household of four: $554 less table 3's $45 is $509."""
+    assert _ots_ny_separate_line_46(year, 21_000, 4) == pytest.approx(509, abs=0.5)
+
+
+@NY_HOUSEHOLD_CREDIT_TABLE_3
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(("wages", "household_size", "total_tax"), NY_TABLE_3_LINE_46)
+def test_ots_ny_separate_line_46_uses_the_printed_table_3_amount(
+    year, wages, household_size, total_tax
+):
+    """Married/Sep, spouse with no AGI: line 46 is line 39 less the printed credit."""
+    assert _ots_ny_separate_line_46(year, wages, household_size) == pytest.approx(
+        total_tax, abs=0.5
+    )
+
+
 # OTS mapping defects (ours). Each asserts the form's figure on the OTS backend,
 # computed by hand from the cited instructions, and xfails until src/tenforty
 # passes OTS what it needs. When one flips, return the excluded filing status
