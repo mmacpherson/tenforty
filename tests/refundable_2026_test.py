@@ -66,6 +66,26 @@ def _request_for(loaded, row):
     )
 
 
+def test_refundable_households_describe_all_required_facts():
+    """Require wording for both filers and each exclusion in every EIC variant."""
+    coverage = load_development_year(2026).coverage
+    descriptions = coverage["confirmation_descriptions"]
+    variants = [
+        policy
+        for household in coverage["households"]
+        for name, policy in household.items()
+        if name.startswith("eic_")
+    ]
+    assert len(variants) == 10
+    for policy in variants:
+        for group in ("confirm_true", "spouse_confirm_true", "exclude_true"):
+            for flag in policy[group]:
+                assert descriptions[flag].strip(), flag
+    payroll = descriptions["EachW2Boxes1And3And5Equal"]
+    for condition in ("each W-2", "1, 3 and 5", "6.2%", "1.45%", "half up"):
+        assert condition in payroll
+
+
 def test_refundable_lines_and_stops():
     """Check individual lines only where the independent worksheet completed them."""
     from tenforty.graphlib import Runtime
@@ -73,7 +93,7 @@ def test_refundable_lines_and_stops():
     loaded = load_development_year(2026)
     rows = _records("cases.csv")
     branches = _records("branches.csv")
-    assert len(rows) == len({r["id"] for r in rows}) == 200
+    assert len(rows) == len({r["id"] for r in rows}) == 209
     assert {
         (r["status"], int(r["child_count"])) for r in rows if r["admit"] == "yes"
     } == {

@@ -246,9 +246,11 @@ taxes on Schedule 2.
 
 - **Blind filer or spouse: state provisions.** `filer_blind` and
   `spouse_blind` give the federal additional standard deduction for
-  blindness, in every year 2018-2025. A state's own blindness exemption,
-  deduction or credit is not applied, so state tax can be overstated. Where
-  tenforty knows the state has such a provision, the return records it in
+  blindness, in every year 2018-2025. Maine (2024-2025) counts them as the
+  blind boxes of its own standard deduction. Any other state's own blindness
+  exemption, deduction or credit is not applied, so state tax can be
+  overstated. Where tenforty knows the state has such a provision, the
+  return records it in
   `result.assumptions` as not applied. Montana and Utah, and Iowa and New
   Mexico for the federal part, take the federal amount through a federal
   figure their return reads. Where the state's provisions for that year were

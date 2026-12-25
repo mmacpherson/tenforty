@@ -129,10 +129,27 @@ _OTS_STEP = 100.0
 _GRAPH_TOLERANCE = 1e-4
 _OTS_TOLERANCE = 0.03
 _SIGNED_INCOMES = {"long_term_capital_gains", "short_term_capital_gains"}
+_NONNEGATIVE_INPUTS = frozenset(
+    name
+    for name, field in TaxReturnInput.model_fields.items()
+    if any(getattr(rule, "ge", None) == 0 for rule in field.metadata)
+)
 
 
 def _case(region: str) -> dict[str, float | int | str]:
     return {**_BASE_CASE, **REGIONS[region]}
+
+
+def _probed_case(region: str, wrt: str, step: float) -> dict[str, float | int | str]:
+    """Return the region's case with a nonnegative input at least one step above 0.
+
+    A two-sided slope at 0 would probe a negative amount the model refuses, so
+    such an input (w2_income) is differentiated one step inside its domain.
+    """
+    case = _case(region)
+    if wrt in _NONNEGATIVE_INPUTS:
+        case[wrt] = max(float(case.get(wrt, 0.0)), step)
+    return case
 
 
 def _output_at(
@@ -217,8 +234,8 @@ def test_full_graph_gradient_matrix_matches_evaluation_path():
     checked = 0
 
     for region in REGIONS:
-        case = _case(region)
         for wrt in INCOME_NATURALS:
+            case = _probed_case(region, wrt, _GRAPH_STEP)
             for output in OUTPUTS:
                 right = _graph_linear_slope(case, wrt, output, _GRAPH_STEP)
                 if right is None:
@@ -257,6 +274,8 @@ def test_regional_gradient_matrix_around_boundaries(region, wrt, output, offset)
     case = _case(region)
     value = float(case.get(wrt, 0.0)) + offset
     case[wrt] = value if wrt in _SIGNED_INCOMES else max(0.0, value)
+    if wrt in _NONNEGATIVE_INPUTS:
+        case[wrt] = max(value, _GRAPH_STEP)
     right = _graph_linear_slope(case, wrt, output, _GRAPH_STEP)
     assume(right is not None)
 
@@ -308,8 +327,8 @@ def test_full_gradient_matrix_agrees_with_bounded_ots_oracle():
     checked = 0
 
     for region in REGIONS:
-        case = _case(region)
         for wrt in INCOME_NATURALS:
+            case = _probed_case(region, wrt, _OTS_STEP)
             for output in OUTPUTS:
                 if _known_ots_qbi_gap(case, wrt, output) or _ca_other_income_reading(
                     wrt, output

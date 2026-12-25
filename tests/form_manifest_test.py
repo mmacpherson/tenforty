@@ -52,6 +52,37 @@ def test_shipped_graph_and_concept_catalogue(year):
         assert inventory["unclassified"] == []
 
 
+def _refuses_negative(field) -> bool:
+    return any(getattr(rule, "ge", None) == 0 for rule in field.metadata)
+
+
+@pytest.mark.parametrize("year", manifest_years())
+def test_nonnegative_concepts_are_the_amounts_the_model_refuses_below_zero(year):
+    """The Rust preparer refuses a negative amount exactly where the public model does.
+
+    A count concept is always refused below zero by its unit, so only Money
+    concepts carry the flag. An optional amount, such as a taxable
+    distribution, is refused below zero when given.
+    """
+    concepts = manifest_for(year)["concepts"]
+    declared = {c["field"] for c in concepts if c.get("nonnegative_public_amount")}
+    refused = {
+        name
+        for name, field in TaxReturnInput.model_fields.items()
+        if field.annotation in (float, float | None) and _refuses_negative(field)
+    }
+    assert declared == refused
+    assert all(
+        c["unit"] == "Money" for c in concepts if c.get("nonnegative_public_amount")
+    )
+    counts = {c["field"] for c in concepts if c["unit"] == "NumberOfPeople"}
+    assert {
+        name
+        for name in counts & set(TaxReturnInput.model_fields)
+        if _refuses_negative(TaxReturnInput.model_fields[name])
+    } == counts & set(TaxReturnInput.model_fields)
+
+
 def test_new_unclassified_input_is_detected_on_legacy_forms():
     """Legacy inputs can be migrated incrementally while additions need declarations."""
     original = {"inventory": [{"form": "xy_toy", "unclassified": ["existing"]}]}

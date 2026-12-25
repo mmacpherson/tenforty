@@ -109,15 +109,19 @@ federalEntry form b =
     node = name <> "_" <> verboseLineId line'
 
 conceptEntry :: Concept -> Value
-conceptEntry concept =
-  object
-    [ "id" .= conceptId concept,
-      "field" .= conceptField concept,
-      "unit" .= show (conceptUnit concept),
-      "ownership" .= show (conceptOwnership concept),
-      "meaning" .= show (conceptMeaning concept),
-      "aliases" .= conceptAliases concept
-    ]
+conceptEntry concept
+  | conceptNonnegative concept && conceptUnit concept /= Money =
+      error ("Only a Money concept can be a nonnegative public amount: " <> Text.unpack (conceptId concept))
+  | otherwise =
+      object $
+        [ "id" .= conceptId concept,
+          "field" .= conceptField concept,
+          "unit" .= show (conceptUnit concept),
+          "ownership" .= show (conceptOwnership concept),
+          "meaning" .= show (conceptMeaning concept),
+          "aliases" .= conceptAliases concept
+        ]
+          ++ ["nonnegative_public_amount" .= True | conceptNonnegative concept]
 
 formEntry :: Form -> Value
 formEntry form =
