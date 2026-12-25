@@ -814,66 +814,44 @@ def test_live_shadow_preparation_sample() -> None:
         assert household_fed["us_schedule_se_L2_business_profit"] == "680001/4"
         assert "us_schedule_se_b_L2_business_profit" not in household_fed
 
-    # 2. Structured error comparison (no message-text inference):
-    # - All 12 paired state refusals match on all 3 structured fields
-    #   (kind, stage, field): the 8 required_fact refusals, both IN invariant
-    #   refusals (`in_county_code_on_chart`) and both
-    #   `oh_joint_inapplicable_{2024,2025}` refusals.
-    # - `fed_ctc_refusal_{2024,2025}`: both refuse num_ctc_dependents above
-    #   num_dependents. Python's model ValidationError has no structured field;
-    #   the manifest lowering refuses the negative derived count with the
-    #   derivation id.
-    expected_error_diffs = {
-        f"fed_ctc_refusal_{y}": (
-            "validation_error",
-            None,
-            "invariant_failed",
-            "ctc-other-dependents",
-        )
-        for y in (2024, 2025)
-    }
-    observed_error_diffs = {
-        d["case_id"]: (
-            d["python_error"]["kind"],
-            d["python_error"]["field"],
-            d["rust_error"]["kind"],
-            d["rust_error"]["field"],
-        )
-        for d in report["error_diffs"]
-    }
-    assert observed_error_diffs == expected_error_diffs
+    # 2. Structured error comparison (no message-text inference): all 14
+    # paired refusals match on (kind, stage, field). Both federal child-count
+    # refusals are request validation errors with no field: Python's model
+    # validator and the manifest's federal.invariants bound.
+    assert report["error_diffs"] == []
+    for row in (*py_rows, *rs_rows):
+        if row["case_id"].startswith("fed_ctc_refusal_"):
+            error = row["error"]
+            assert (error["kind"], error["stage"], error["field"]) == (
+                "validation_error",
+                "prepare",
+                None,
+            )
 
     # 3. No outcome differences: both sides refuse the federal child-count case.
     assert report["outcome_diffs"] == []
 
-    # 4. Pin the exact per-case assumption differences in BOTH directions so any
-    # unexpected Python-only or Rust-only change (e.g. dropping
-    # ny.household_credit.separate_spouse_not_supplied on Rust) fails immediately.
-    f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
-    ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
-
-    # The state assumptions are manifest declarations both readers evaluate;
-    # only the two federal ones remain Python-only.
-    expected_assumption_diffs: dict[str, tuple[list[str], list[str]]] = {
-        row["case_id"]: ([f8959], []) for row in py_rows if row["outcome"] == "ok"
-    }
-    for y in (2024, 2025):
-        expected_assumption_diffs[f"fed_ctc_omitted_{y}"] = (
-            sorted([f8959, ctc_all]),
-            [],
-        )
-    for y in (2024, 2025):
-        expected_assumption_diffs[f"fed_se_household_{y}"] = (
-            sorted([f8959, "federal.schedule_se.joint_one_schedule_se"]),
-            [],
-        )
-    assert len(expected_assumption_diffs) == 38
-
-    observed_assumption_diffs = {
+    # 4. One assumption difference: the joint one-Schedule-SE record is
+    # Python's alone, not a manifest declaration. Every other federal and state
+    # assumption is a manifest declaration both readers evaluate.
+    joint_se = "federal.schedule_se.joint_one_schedule_se"
+    assert {
         d["case_id"]: (d["python_only"], d["rust_only"])
         for d in report["assumption_diffs"]
-    }
-    assert observed_assumption_diffs == expected_assumption_diffs
+    } == {f"fed_se_household_{y}": ([joint_se], []) for y in (2024, 2025)}
+    f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
+    ok_ids = [row["case_id"] for row in py_rows if row["outcome"] == "ok"]
+    assert len(ok_ids) == 38
+    for rows in (py_rows, rs_rows):
+        for row in rows:
+            if row["outcome"] != "ok":
+                continue
+            federal = {f8959, ctc_all} & set(row["assumptions"])
+            expected = {f8959} | (
+                {ctc_all} if row["case_id"].startswith("fed_ctc_omitted_") else set()
+            )
+            assert federal == expected, row["case_id"]
 
     # The agreement on the declared state assumptions is not vacuous: each is
     # on both sides exactly where its condition holds.
@@ -901,8 +879,8 @@ def test_live_shadow_preparation_sample() -> None:
                 row = next(r for r in rows if r["case_id"] == f"{stem}_{y}")
                 assert declared & set(row["assumptions"]) == ids, (stem, y)
 
-    # Non-vacuous live planted-fault: removing either shared NY MFS convention
-    # from Rust breaks equality with expected_assumption_diffs.
+    # Non-vacuous live planted-fault: removing a shared NY MFS convention from
+    # Rust produces an assumption difference.
     mutated_rs = deepcopy(rs_rows)
     mfs_row = next(r for r in mutated_rs if r["case_id"] == "ny_mfs_conventions_2025")
     assert "ny.household_credit.separate_spouse_not_supplied" in mfs_row["assumptions"]
@@ -912,7 +890,7 @@ def test_live_shadow_preparation_sample() -> None:
         d["case_id"]: (d["python_only"], d["rust_only"])
         for d in post["assumption_diffs"]
     }
-    assert post_map != expected_assumption_diffs
+    assert post_map
     assert (
         "ny.household_credit.separate_spouse_not_supplied"
         in post_map["ny_mfs_conventions_2025"][0]
@@ -1074,18 +1052,12 @@ def test_indiana_conventions_read_lowered_federal_values() -> None:
     report = compare_shadow_runs(cases, py_rows, rs_rows)
     assert report["paired_ok"] == len(cases)
     assert report["binding_diffs"] == []
+    assert report["assumption_diffs"] == []
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
-    expected_python_only = {
-        case["case_id"]: ([f8959], [])
-        for case in cases
-        if case["naturals"].get("w2_income")
-    }
-    assert {
-        d["case_id"]: (d["python_only"], d["rust_only"])
-        for d in report["assumption_diffs"]
-    } == expected_python_only
     for case, row in zip(cases, rs_rows, strict=True):
         expected = {IN_HOUSING}
         if "taxable_interest" in case["naturals"]:
             expected.add(IN_US_INTEREST)
+        if case["naturals"].get("w2_income"):
+            expected.add(f8959)
         assert set(row["assumptions"]) == expected, case["case_id"]
