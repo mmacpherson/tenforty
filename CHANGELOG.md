@@ -32,8 +32,16 @@
   both engines. Blindness never gives the 2025 senior deduction.
 - `spouse_blind` follows `spouse_65_or_older`: Married/Joint or Married/Sep
   only; any other filing status raises `ValueError`.
-- A state's own blindness exemption, deduction or credit is not applied.
-  A blind flag on a state return records each such provision in
+- Maine 2024 and 2025 count each flag as a blind box (Form 1040ME lines 12b
+  and 12d) of the line 17 standard deduction, as the age boxes are counted,
+  so a blind filer's Maine tax can be lower (not where line 17 is fully
+  phased out, the tax is zero either way or Maine itemizes) and Maine
+  records no blindness assumption. A married-filing-separately return with
+  a spouse box and no `dependent_exemptions` total for the spouse's
+  exemption reports `me.form_1040me.line_13.spouse_exemption_not_included`. Single, blind, $40,000 of wages: Maine tax $1,070 for 2024
+  (was $1,186) and $1,035 for 2025 (was $1,151).
+- Any other state's own blindness exemption, deduction or credit is not
+  applied. A blind flag on a state return records each such provision in
   `result.assumptions`; see
   [State facts](docs/state-facts.md#blindness).
 - With both flags `False`, results are unchanged.

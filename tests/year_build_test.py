@@ -77,7 +77,7 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 48
+    assert len(inputs) == len(graph["inputs"]) == 53
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -97,15 +97,21 @@ def test_development_2026_wage_contract():
         + coverage["households"][0]["inactive_social_security_zero"]
         + coverage["households"][0]["inactive_investment_zero"]
         + coverage["households"][0]["inactive_se_zero"]
+        + coverage["households"][0]["inactive_refund_zero"]
         + coverage["households"][0]["inactive_care_zero"]
         + coverage["households"][0]["inactive_dependents_zero"]
     )
     single, joint, head, separate, survivor = coverage["households"]
     assert survivor["filing_status"] == "Widow(er)"
-    assert survivor["required_variant"] == ["dependents"]
+    assert survivor["required_variant"] == ["dependents", "eic_children", "eic_three"]
     assert separate["filing_status"] == "Married/Sep"
     assert head["filing_status"] == "Head_of_House"
-    assert head["required_variant"] == ["dependents", "care"]
+    assert head["required_variant"] == [
+        "dependents",
+        "care",
+        "eic_children",
+        "eic_three",
+    ]
     for policy, status, boxes, low, high in [
         (single, "Single", primary, 19_540, 200_000),
         (joint, "Married/Joint", both, 26_820, 250_000),

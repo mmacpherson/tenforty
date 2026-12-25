@@ -14,6 +14,7 @@ MANIFEST = (
 def _check_catalog(coverage):
     bindings = {}
     expected = {
+        "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
         "se_scope_Supplied": ("BusinessDeduction", "provisional_line_13b"),
     }
@@ -37,6 +38,7 @@ def _check_catalog(coverage):
 
     declared = {}
     sources = {
+        "EarnedIncome8812": "i1040s8.pdf",
         "OrdinaryRoute": "i1040gi.pdf",
         "ChildCreditLimit": "i1040s8.pdf",
         "BusinessDeduction": "i8995.pdf",

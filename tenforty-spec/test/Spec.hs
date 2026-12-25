@@ -46,6 +46,7 @@ import JointWagesSpec2026 qualified
 import OperationCorpusSpec qualified
 import Ordinary1040Spec2026 qualified
 import ReferenceEvaluator (evalGraph, evalGraphDetailed, evalGraphNode)
+import RefundableSpec2026 qualified
 import SEHouseholds2026 qualified
 import SaverHouseholds2026 qualified
 import ScheduleSE2026Spec qualified
@@ -196,6 +197,7 @@ spec n = do
       mapM_ (either fail (const (pure ())) . Years.validateYear) Years.catalog
       sort (map fst (concatMap Years.entries sets)) `shouldBe` sort (map fst allForms)
   EicTableSpec.spec
+  RefundableSpec2026.spec
   FederalLoweringSpec.spec
   ExprProperties.spec
   FederalChainsSpec2026.spec

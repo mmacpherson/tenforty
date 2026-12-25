@@ -5,11 +5,13 @@ import AllForms (allForms)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value, object, (.=))
 import Data.Aeson.Key qualified as Key
+import Data.Aeson.Types (Pair)
 import Data.Bifunctor (first)
 import Data.List (isSuffixOf, nub, sort, (\\))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
+import Refundable2026 (payroll, refundableInputs)
 import TenForty
 import TenForty.Compile.JSON (verboseLineId)
 import TenForty.Compile.Manifest (statusLabel)
@@ -88,7 +90,7 @@ compileCoverage forms resolved WageHouseholds = do
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
         [name] | name `elem` names (cgOutputs resolved) -> Right name
         _ -> Left ("Missing wage output: " ++ show (owner, lid))
-  unless (sort (map fst raw) == sort (socialSecurityBox : secondBox : boxInputs ++ investmentKeys ++ seKeys ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
+  unless (sort (map fst raw) == sort (socialSecurityBox : secondBox : boxInputs ++ investmentKeys ++ seKeys ++ refundableInputs ++ excludedInputs ++ saverKeys TwoOwners ++ hsaKeys TwoOwners ++ dependentKeys ++ careKeys TwoOwners) && sort (map snd raw) == sort (names (cgInputs resolved))) (Left "Wage inputs disagree with preparation")
   descriptors <- case filter ((== "wages") . formId) forms of
     [wages] -> boxDescriptors wages
     _ -> Left "Expected one wages form"
@@ -98,39 +100,24 @@ compileCoverage forms resolved WageHouseholds = do
     _ -> Left "Expected Schedule SE line 8a covered wages to reach line 9"
   allowed <- uncurry exported wageMedicare
   guards <- traverse (uncurry exported) zeroChecks
+  eic <- exported "refunds" "L27a"
+  actc <- exported "refunds" "L28"
+  floorGuard <- exported "us_schedule_1" "LowAGI"
   total <- exported "us_1040" "L24a"
   case [k | k <- cgOutputs resolved, names [k] == [total]] of
     [key] ->
       pure
         ( object
             [ "kind" .= ("wage_households" :: T.Text),
-              "confirmation_descriptions"
-                .= object
-                  [ Key.fromString (show ResidentAllYear) .= ("For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns." :: T.Text),
-                    Key.fromString (show SpouseDiedIn2024Or2025) .= ("The spouse died in 2024 or 2025." :: T.Text),
-                    Key.fromString (show JointEligibleInDeathYear) .= ("The filer could have filed jointly in the year of death, whether or not they did." :: T.Text),
-                    Key.fromString (show NotRemarriedByYearEnd) .= ("The filer did not remarry through December 31, 2026." :: T.Text),
-                    Key.fromString (show PaidOverHalfHomeCosts) .= ("The filer paid more than half the cost of keeping up the home in 2026." :: T.Text),
-                    Key.fromString (show ClaimedChildOrStepchild) .= ("The filer claims their child (including an adopted child) or stepchild among the qualifying children on Schedule 8812 line 4. A foster child alone does not qualify." :: T.Text),
-                    Key.fromString (show SameChildHomeAllYear) .= ("That same child lived with the filer in their home all year. Count temporary absences for school, vacation, business or medical care. Exclude cases relying on the exceptions for birth, death, adoption, placement or kidnapping." :: T.Text),
-                    Key.fromString (show NoAdditionalDeductions) .= ("No additional deductions, including non-itemizer charity on Form 1040 line 12f or Schedule 1-A deductions for tips, overtime, car loan interest or seniors." :: T.Text),
-                    Key.fromString (show NoOtherCreditsClaimed) .= ("No other credits claimed, including the Form 2441 care credit on Schedule 3 line 2." :: T.Text),
-                    Key.fromString (show NoCommunityDomicile) .= ("Neither spouse was domiciled in AZ, CA, ID, LA, NV, NM, TX, WA or WI at any time during the year." :: T.Text),
-                    Key.fromString (show NoElectiveCommunityRegime) .= ("Neither spouse elected community property treatment, including in Alaska, Tennessee or South Dakota." :: T.Text),
-                    Key.fromString (show NoRegisteredDomesticPartnership) .= ("Neither spouse was in a registered domestic partnership during the year." :: T.Text),
-                    Key.fromString (show NoForm8958Allocation) .= ("No community income or deduction allocation applies to either spouse." :: T.Text),
-                    Key.fromString (show EligibleForBasicDeductionOnly) .= ("The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness." :: T.Text),
-                    Key.fromString (show SpouseDoesNotItemize) .= ("The spouse does not itemize. Form 1040 box 12b is clear." :: T.Text),
-                    Key.fromString (show NoLine12fCharity) .= ("No non-itemizer charitable deduction on Form 1040 line 12f." :: T.Text),
-                    Key.fromString (show NoCarLoanInterest) .= ("No vehicle loan interest deduction on Schedule 1-A Part IV." :: T.Text)
-                  ],
-              "households" .= map (describeHousehold allowed) households,
+              "confirmation_descriptions" .= object confirmationDescriptions,
+              "households" .= map (describeHousehold allowed floorGuard eic actc) households,
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
               "wage_medicare_guard" .= allowed,
+              "eic_floor_guard" .= floorGuard,
               "output" .= object ["form" .= ("us_1040" :: T.Text), "line" .= ("L24a" :: T.Text), "node" .= total]
             ],
           resolved {cgOutputs = [key]}
@@ -159,7 +146,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = OrdinaryRoute | ChildCreditLimit | BusinessDeduction deriving (Bounded, Enum, Show)
+data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -175,11 +162,13 @@ describeProvisional households item =
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
+      EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit | h == Separate -> []
-      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h]
+      ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h ++ refundChildren h]
+      EarnedIncome8812 -> [variant <> "/required_amounts/refunds_L18a" | variant <- refundChildren h]
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 
 dependentVariants :: Household -> [T.Text]
@@ -187,14 +176,15 @@ dependentVariants Separate = []
 dependentVariants Survivor = ["dependents"]
 dependentVariants h = ["dependents", "care"] ++ ["care_saver" | h == TwoOwners]
 
-describeHousehold :: T.Text -> Household -> Value
-describeHousehold allowed h =
+describeHousehold :: T.Text -> T.Text -> T.Text -> T.Text -> Household -> Value
+describeHousehold allowed floorGuard eic actc h =
   object $
     ( case h of
         Separate -> []
-        _ | h `elem` [Head, Survivor] -> ["required_variant" .= dependentVariants h]
+        _ | h `elem` [Head, Survivor] -> ["required_variant" .= (dependentVariants h ++ refundChildren h)]
         _ -> ["hsa" .= describeHsa h, "saver_credit" .= describeSaver h, "interest_dividends" .= describeInvestment h]
     )
+      ++ [Key.fromText variant .= describeRefund h floorGuard eic actc variant | variant <- refundChildren h ++ ["eic_childless" | h `elem` [OneOwner, TwoOwners]]]
       ++ ["dependents" .= describeDependents h DependentsOnly | "dependents" `elem` dependentVariants h]
       ++ ["care" .= describeDependents h WithCare | "care" `elem` dependentVariants h]
       ++ ["self_employment" .= describeSE Nothing Nothing | h == OneOwner]
@@ -210,6 +200,7 @@ describeHousehold allowed h =
            "inactive_social_security_zero" .= [socialSecurityBox, secondBox],
            "inactive_investment_zero" .= investmentKeys,
            "inactive_se_zero" .= seKeys,
+           "inactive_refund_zero" .= refundableInputs,
            "inactive_saver_zero" .= saverKeys TwoOwners,
            "inactive_hsa_zero" .= hsaKeys TwoOwners,
            "inactive_dependents_zero" .= dependentKeys,
@@ -404,3 +395,131 @@ describeSE allowed joint =
       | person `elem` workers = "OneW2"
       | dual || person == owner = "NoW2"
       | otherwise = "NoIncome"
+
+-- The runner asks the same personal questions separately for each joint filer.
+confirmationDescriptions :: [Pair]
+confirmationDescriptions =
+  [ describeFlag ResidentAllYear "For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns.",
+    describeFlag SpouseDiedIn2024Or2025 "The spouse died in 2024 or 2025.",
+    describeFlag JointEligibleInDeathYear "The filer could have filed jointly in the year of death, whether or not they did.",
+    describeFlag NotRemarriedByYearEnd "The filer did not remarry through December 31, 2026.",
+    describeFlag PaidOverHalfHomeCosts "The filer paid more than half the cost of keeping up the home in 2026.",
+    describeFlag ClaimedChildOrStepchild "The filer claims their child (including an adopted child) or stepchild among the qualifying children on Schedule 8812 line 4. A foster child alone does not qualify.",
+    describeFlag SameChildHomeAllYear "That same child lived with the filer in their home all year. Count temporary absences for school, vacation, business or medical care. Exclude cases relying on the exceptions for birth, death, adoption, placement or kidnapping.",
+    describeFlag NoAdditionalDeductions "No additional deductions, including non-itemizer charity on Form 1040 line 12f or Schedule 1-A deductions for tips, overtime, car loan interest or seniors.",
+    describeFlag NoOtherCreditsClaimed "No other credits claimed, including the Form 2441 care credit on Schedule 3 line 2.",
+    describeFlag NoCommunityDomicile "Neither spouse was domiciled in AZ, CA, ID, LA, NV, NM, TX, WA or WI at any time during the year.",
+    describeFlag NoElectiveCommunityRegime "Neither spouse elected community property treatment, including in Alaska, Tennessee or South Dakota.",
+    describeFlag NoRegisteredDomesticPartnership "Neither spouse was in a registered domestic partnership during the year.",
+    describeFlag NoForm8958Allocation "No community income or deduction allocation applies to either spouse.",
+    describeFlag EligibleForBasicDeductionOnly "The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness.",
+    describeFlag SpouseDoesNotItemize "The spouse does not itemize. Form 1040 box 12b is clear.",
+    describeFlag NoLine12fCharity "No non-itemizer charitable deduction on Form 1040 line 12f.",
+    describeFlag NoCarLoanInterest "No vehicle loan interest deduction on Schedule 1-A Part IV.",
+    describeFlag Under65 "This filer is under age 65 at year end.",
+    describeFlag NotBlind "This filer does not qualify for the additional standard deduction for blindness.",
+    describeFlag NotClaimable "Nobody else can claim this filer as a dependent.",
+    describeFlag OneW2 "This filer has exactly one W-2.",
+    describeFlag WagesOnly "All income on the return consists of W-2 wages.",
+    describeFlag StandardDeduction "The return uses the standard deduction.",
+    describeFlag NoAdjustments "There are no adjustments to income on Schedule 1.",
+    describeFlag NoOtherTaxes "No additional taxes apply beyond those computed for this household.",
+    describeFlag NoForm1062 "Form 1062 does not apply.",
+    describeFlag FilingStatusConfirmed "The filer qualifies for the selected filing status.",
+    describeFlag EligibleDependentsOnly "Every dependent claimed on the return meets the applicable dependent tests.",
+    describeFlag NoDoubleCounting "Each dependent is counted once, in only one Schedule 8812 category.",
+    describeFlag RequiredIDsValid "The filers and claimed dependents have the identification numbers required for the credits claimed.",
+    describeFlag NoOtherEICChildren "There are no other qualifying children for the earned income credit.",
+    describeFlag NoExcludedPuertoRicoIncome "No income from Puerto Rico is excluded.",
+    describeFlag NoForm4563 "No income is excluded under Form 4563.",
+    describeFlag ProvisionalLimitConfirmed "The supplied Schedule 8812 line 13 limit equals Form 1040 line 18 less the applicable Schedule 3 credits, floored at zero.",
+    "EmploymentSSNByDueDate" .= ("This filer has an SSN valid for employment issued by the return due date, including extensions." :: T.Text),
+    "USMainHomeAllYear" .= ("This filer's main home was in the United States all year." :: T.Text),
+    "NotAnEICChild" .= ("This filer is not another taxpayer's qualifying child for the earned income credit." :: T.Text),
+    "NoDisallowanceOrForm8862" .= ("This filer has no applicable credit disallowance, claim ban or Form 8862 requirement." :: T.Text),
+    "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay" .= ("This filer has only ordinary W-2 wages, with no tips, combat pay, clergy pay, household employee pay, Medicaid waiver payments or excluded pay." :: T.Text),
+    "NoPuertoRicoResidency" .= ("No filer was a Puerto Rico resident during the year." :: T.Text),
+    "NoInvestmentIncome" .= ("The household has no investment income." :: T.Text),
+    "ClaimApplicableRefundableCredits" .= ("The return claims the earned income credit and the additional child tax credit whenever each applies." :: T.Text),
+    "NoAdditionalMedicareOrRailroadWithholding" .= ("No W-2 includes Additional Medicare Tax or railroad retirement withholding." :: T.Text),
+    "EligibleHeadOfHousehold" .= ("The filer meets all head of household tests, including the home cost and qualifying person tests." :: T.Text),
+    "EachW2Boxes1And3And5Equal" .= ("On each W-2, boxes 1, 3 and 5 are equal. Boxes 4 and 6 must equal 6.2% and 1.45% of that earner's wages respectively, each rounded half up once to cents for the year." :: T.Text),
+    "OnlyClaimedOwnChildrenUnder17" .= ("The only dependents are the filer's own children, all claimed on this return and under age 17 at year end." :: T.Text),
+    "SameChildrenForCTCAndEIC" .= ("The same children qualify for the child tax credit and the earned income credit." :: T.Text),
+    "ChildrenYoungerUnmarriedUSCitizens" .= ("Each child is an unmarried US citizen younger than the filer or a joint spouse." :: T.Text),
+    "ChildrenEmploymentSSNsByDueDate" .= ("Each child has an SSN valid for employment issued by the return due date, including extensions." :: T.Text),
+    "ChildrenInUSHomeAllYear" .= ("Each child lived with the filer in the United States all year, counting qualifying temporary absences." :: T.Text),
+    "ChildrenDidNotProvideHalfSupport" .= ("No child provided half or more of their own support." :: T.Text),
+    "NoChildJointReturnOrCompetingClaim" .= ("No child filed a joint return and nobody else has a competing claim to a child." :: T.Text),
+    "ProvisionalEarnedIncomeConfirmed" .= ("The supplied Schedule 8812 line 18a earned income equals the sum of all W-2 box 1 wages." :: T.Text),
+    describeFlag NoDependents "The return has no dependents.",
+    "AtLeastOneFilerAge25Through64" .= ("The filer or, on a joint return, at least one spouse is age 25 through 64 at year end." :: T.Text),
+    describeFlag NoQualifyingChildForEIC "There is no qualifying child for the earned income credit.",
+    describeFlag NoOtherAMTItems "No other alternative minimum tax adjustments or preferences apply.",
+    describeFlag NoForm2555 "No filer files Form 2555.",
+    describeFlag NoForm4972 "No tax from Form 4972 is included.",
+    describeFlag NoForm8978 "There is no adjustment from Form 8978.",
+    describeFlag NoScheduleJ "The return does not use Schedule J income averaging.",
+    describeFlag NoSchedule2Line1z "Schedule 2 line 1z is zero.",
+    describeFlag NoForeignTaxCredit "No foreign tax credit is claimed.",
+    describeFlag NoForm4137Tips "There are no tips reportable on Form 4137.",
+    describeFlag NoForm8919Wages "There are no wages reportable on Form 8919.",
+    describeFlag NoRailroadCompensation "No filer received railroad retirement compensation."
+  ]
+  where
+    describeFlag :: (Show a) => a -> T.Text -> Pair
+    describeFlag key message = Key.fromString (show key) .= message
+
+refundChildren :: Household -> [T.Text]
+refundChildren Separate = []
+refundChildren _ = ["eic_children", "eic_three"]
+
+describeRefund :: Household -> T.Text -> T.Text -> T.Text -> T.Text -> Value
+describeRefund h floorGuard eic actc variant =
+  object $
+    [ "confirm_true" .= flags,
+      "spouse_confirm_true" .= (map show (spouseFacts h) ++ [x | joint, x <- personal]),
+      "exclude_true" .= map show (if kids then dependentExclusions else requiredExclusions),
+      "box1" .= object ["positive_per_owner" .= True, "total_min_inclusive" .= (1 :: Int), "total_max_inclusive" .= (95000 :: Int), "min_source" .= ("Publication 596 (2026), p.24" :: T.Text), "max_source" .= ("Development ceiling" :: T.Text)],
+      "whole_cents" .= True,
+      "allow_nonzero" .= [floorGuard],
+      "credit_outputs" .= object ["L27a" .= eic, "L28" .= actc],
+      "source" .= ("https://www.irs.gov/pub/irs-pdf/p596.pdf chapters 1–4 and Publication 1040 EIC Table" :: T.Text),
+      "required_amounts" .= Map.fromList amounts,
+      "inactive_refund_zero" .= (refundableInputs \\ map fst amounts)
+    ]
+      ++ ( if kids
+             then
+               [ "inactive_dependents_zero" .= ["us_form_8812_L6" :: T.Text],
+                 "count_total" .= object ["keys" .= ["us_form_8812_L4" :: T.Text], "min" .= (if three then 3 else 1 :: Int), "max" .= (if three then 3 else 2 :: Int)],
+                 "provisional" .= ("Schedule 8812 line 13 must equal line 18 tax. Stipulate line 18a equal to ordinary wages pending final instructions. Line 28 is provisional." :: T.Text)
+               ]
+             else []
+         )
+  where
+    kids = variant /= "eic_childless"
+    three = variant == "eic_three"
+    joint = h == TwoOwners
+    personal = ["EmploymentSSNByDueDate", "USMainHomeAllYear", "NotAnEICChild", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay"]
+    flags =
+      map show dependentConfirmations
+        ++ personal
+        ++ ["FilingStatusConfirmed", "NoPuertoRicoResidency", "NoInvestmentIncome", "NoOtherCreditsClaimed", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding"]
+        ++ ["EligibleHeadOfHousehold" | h == Head]
+        ++ ["EachW2Boxes1And3And5Equal" | three]
+        ++ ( if kids
+               then
+                 map show (filter (`notElem` [NoOtherCreditsClaimed, FilingStatusConfirmed]) (dependentFactsFor h))
+                   ++ ["OnlyClaimedOwnChildrenUnder17", "SameChildrenForCTCAndEIC", "ChildrenYoungerUnmarriedUSCitizens", "ChildrenEmploymentSSNsByDueDate", "ChildrenInUSHomeAllYear", "ChildrenDidNotProvideHalfSupport", "NoChildJointReturnOrCompetingClaim", "ProvisionalEarnedIncomeConfirmed"]
+               else ["NoDependents", "AtLeastOneFilerAge25Through64"]
+           )
+    descriptor owner field extra = object (["owner" .= (owner :: T.Text), "field" .= (field :: T.Text)] ++ extra)
+    amounts =
+      if kids
+        then
+          [ ("us_form_8812_L4", descriptor "return" "qualifying_children" []),
+            ("us_form_8812_L13", descriptor "return" "supplied_limit" ["whole_cents" .= False, "provisional_item" .= show ChildCreditLimit]),
+            ("refunds_L18a", descriptor "return" "provisional_earned_income" ["equals_box1_total" .= True, "provisional_item" .= show EarnedIncome8812])
+          ]
+            ++ [("refunds_" <> key, descriptor owner field ["equal_wage_boxes_rate_bps" .= bps, "source" .= ("https://www.irs.gov/pub/irs-prior/p15--2026.pdf pp. 1-2, stipulated annual half-up cents" :: T.Text)]) | three, (key, owner, field, bps) <- payroll joint]
+        else []
