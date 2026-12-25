@@ -899,7 +899,9 @@ class TaxReturnInput(BaseModel):
             "so True raises ValueError. The IL graph adds the spouse's $1,000 "
             "age allowance only for MFJ, subject to its federal-AGI limit. "
             "The MS graph counts the spouse's $1,500 age exemption for MFJ "
-            "and MFS, applying the form's half-share rule for MFS."
+            "and MFS, applying the form's half-share rule for MFS. On a Maine "
+            "MFS return the spouse's box also needs dependent_exemptions for the "
+            "spouse's exemption (see spouse_blind)."
         ),
     )
     filer_blind: bool = Field(
@@ -914,8 +916,11 @@ class TaxReturnInput(BaseModel):
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
             "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
             "deduction, which is for age only. The dependent-filer limit is not "
-            "modeled. State returns do not apply their own blindness exemptions, "
-            "deductions or credits. Where tenforty knows the state has one, "
+            "modeled. Maine counts it as a blind box of its own standard deduction "
+            "(Form 1040ME line 17). No other state return applies its own "
+            "blindness exemptions, deductions or credits automatically from the "
+            "blind flags. Where tenforty knows the "
+            "state has one, "
             "result.assumptions records that provision as not applied; for a "
             "state-year whose provisions were not researched it records "
             "state.blindness.provision_not_researched instead (no served "
@@ -932,7 +937,14 @@ class TaxReturnInput(BaseModel):
             "deduction for blindness. Married filing separately: adds it too, which "
             "the IRS allows when the spouse had no income, is not filing and cannot "
             "be claimed as a dependent. Any other filing status has no spouse box, "
-            "so True raises ValueError, as for spouse_65_or_older."
+            "so True raises ValueError, as for spouse_65_or_older. Maine counts "
+            "the spouse's box on Form 1040ME line 17 too; on a Maine "
+            "married-filing-separately return that requires the spouse's "
+            "exemption, which line 13 counts only when dependent_exemptions, "
+            "rounded to whole dollars, reaches the two-exemption total (10000 "
+            "for 2024, 10300 for 2025); until then "
+            "result.assumptions reports "
+            "me.form_1040me.line_13.spouse_exemption_not_included."
         ),
     )
     state_adjustment: float = Field(
