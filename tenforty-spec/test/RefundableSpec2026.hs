@@ -9,10 +9,20 @@ import TenForty
 import Test.Hspec
 import YearCatalog
 
+-- Only the final branch label can contain commas. The fixture has no
+-- embedded quotes or line breaks.
+fields :: String -> [String]
+fields ('"' : label) = case break (== '"') label of
+  (value, "\"") -> [value]
+  _ -> error "Malformed quoted branch label"
+fields row = case break (== ',') row of
+  (value, []) -> [value]
+  (value, _ : rest) -> value : fields rest
+
 cases :: String -> Int -> IO [Map.Map String String]
 cases file count = do
   contents <- readFile ("../tests/fixtures/eic-actc-2026/" ++ file ++ ".csv")
-  case map (map T.unpack . T.splitOn "," . T.pack) (lines contents) of
+  case map fields (lines contents) of
     header : rows | length rows == count && all ((== length header) . length) rows -> pure (map (Map.fromList . zip header) rows)
     _ -> fail "Malformed refundable credit evidence"
 
@@ -25,6 +35,7 @@ spec = describe "2026 refundable credits" $ do
     length admitted `shouldBe` 74
     forM_ admitted $ \row -> do
       let field k = row Map.! k
+          number :: String -> Double
           number k = case field k of
             "" -> 0
             v -> read v
@@ -34,11 +45,12 @@ spec = describe "2026 refundable credits" $ do
             findNodeByName (cgNodes graph) node `shouldNotBe` Nothing
             let result = evalGraphWithInputs graph status inputs node
             unless (abs (result - number k) <= 1e-8) (expectationFailure (show (field "id", k, number k, result)))
+      evalGraphWithInputs graph status inputs "refunds_IIB" `shouldBe` (if field "s8812_partIIB_taken" == "yes" then 1 else 0)
       mapM_ check ([("us_1040_L24a", "f1040_L24a"), ("refunds_L27a", "f1040_L27a"), ("refunds_L28", "f1040_L28")] ++ [("refunds_L" ++ k, "s8812_L" ++ k) | k <- ["16a", "16b", "17", "19", "20", "21", "22", "23", "24", "25", "26", "27"]])
   it "exercises the payroll alternative, cap and tie from stipulated lines" $ do
     probe <- either (fail . show) pure $ form "probe" 2026 $ do
-      let input k = keyInput k "amount" "Stipulated line"
-      result <- partII <$> input "L16b" <*> input "L17" <*> input "L18a" <*> input "L21" <*> input "L22" <*> input "L24"
+      let amountInput k = keyInput k "amount" "Stipulated line"
+      result <- partII <$> amountInput "L16b" <*> amountInput "L17" <*> amountInput "L18a" <*> amountInput "L21" <*> amountInput "L22" <*> amountInput "L24"
       _ <- result
       outputs ["L27"]
     rows <- cases "controls" 3

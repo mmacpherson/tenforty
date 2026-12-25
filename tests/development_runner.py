@@ -1024,6 +1024,7 @@ def _admit_and_prepare_wage_households(
     box5_nonnegative = bool(policy.box5.get("nonnegative_per_owner"))
     box1_amounts: list[Decimal] = []
     box5_amounts: list[Decimal] = []
+    wages_by_owner: dict[str, dict[int, Decimal]] = {}
 
     for owner, expected_boxes in expected_boxes_by_owner.items():
         provided_boxes = request.w2_boxes[owner]
@@ -1093,6 +1094,7 @@ def _admit_and_prepare_wage_households(
             if logical_name is not None:
                 logical_assignments[logical_name] = as_float
 
+        wages_by_owner[owner] = exact_boxes
         if policy.box3_cap is not None:
             if set(exact_boxes) != {1, 3, 5} or exact_boxes[3] != min(
                 exact_boxes[5], policy.box3_cap
@@ -1216,6 +1218,25 @@ def _admit_and_prepare_wage_households(
             _check_counts(policy.count_total, exact_variant_amounts)
         _check_amount_constraints(policy.required_amounts, exact_variant_amounts)
         for key, descriptor in policy.required_amounts.items():
+            if "equal_wage_boxes_rate_bps" in descriptor:
+                rate = descriptor["equal_wage_boxes_rate_bps"]
+                boxes = wages_by_owner.get(descriptor["owner"], {})
+                # Round each owner's stipulated annual payroll once, half up.
+                # Integer cents keep this independent of Decimal context.
+                wages = _exact_cents_or_none(boxes[5]) if 5 in boxes else None
+                if (
+                    type(rate) is not int
+                    or not 0 < rate <= 10_000
+                    or wages is None
+                    or boxes.get(1) != boxes[5]
+                    or _exact_cents_or_none(exact_variant_amounts[key])
+                    != (wages * rate + 5_000) // 10_000
+                ):
+                    raise DevelopmentRefusalError(
+                        "Expected equal wage boxes and matching payroll withholding",
+                        stage="admit",
+                        field=key,
+                    )
             if "equals_box1_total" in descriptor:
                 from fractions import Fraction
 

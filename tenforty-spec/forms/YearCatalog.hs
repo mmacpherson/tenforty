@@ -450,6 +450,7 @@ describeRefund h floorGuard eic actc variant =
         ++ personal
         ++ ["FilingStatusConfirmed", "NoPuertoRicoResidency", "NoInvestmentIncome", "NoOtherCreditsClaimed", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding"]
         ++ ["EligibleHeadOfHousehold" | h == Head]
+        ++ ["EachW2Boxes1And3And5Equal" | three]
         ++ ( if kids
                then
                  map show (filter (`notElem` [NoOtherCreditsClaimed, FilingStatusConfirmed]) (dependentFactsFor h))
@@ -464,5 +465,5 @@ describeRefund h floorGuard eic actc variant =
             ("us_form_8812_L13", descriptor "return" "supplied_limit" ["whole_cents" .= False, "provisional_item" .= show ChildCreditLimit]),
             ("refunds_L18a", descriptor "return" "provisional_earned_income" ["equals_box1_total" .= True, "provisional_item" .= show EarnedIncome8812])
           ]
-            ++ [("refunds_" <> key, descriptor owner field []) | three, (key, owner, field) <- payroll joint]
+            ++ [("refunds_" <> key, descriptor owner field ["equal_wage_boxes_rate_bps" .= bps, "source" .= ("https://www.irs.gov/pub/irs-prior/p15--2026.pdf pp. 1-2, stipulated annual half-up cents" :: T.Text)]) | three, (key, owner, field, bps) <- payroll joint]
         else []

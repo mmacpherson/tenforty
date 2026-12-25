@@ -2,7 +2,7 @@
 
 import csv
 from dataclasses import replace
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 import pytest
@@ -96,7 +96,7 @@ def test_refundable_lines_and_stops():
         for key, value in prepared.node_inputs.items():
             runtime.set(key, value)
         assert runtime.eval("refunds_IIB") == int(
-            branch["s8812_partIIB_taken"] == "yes"
+            row["s8812_partIIB_taken"] == "yes"
         ), row["id"]
         for line, node in {
             "16a": "unused",
@@ -199,3 +199,34 @@ def test_eic_lookup_matches_every_published_interval():
                         count,
                         wage,
                     )
+
+
+def test_three_child_payroll_uses_each_earners_own_wages():
+    """Reject implausible withholding and payments attributed to the wrong earner."""
+    loaded = load_development_year(2026)
+    row = next(r for r in _records("cases.csv") if r["id"] == "MFJ3_15000")
+    request = _request_for(loaded, row)
+    assert "EachW2Boxes1And3And5Equal" in request.confirmations
+    with localcontext() as ctx:
+        ctx.prec = 3
+        admit_and_prepare(loaded, request)
+    for owner in ("primary", "spouse"):
+        boxes = dict(request.w2_boxes)
+        boxes[owner] = {**boxes[owner], 5: boxes[owner][5] + Decimal("0.01")}
+        with pytest.raises(DevelopmentRefusalError, match="payroll"):
+            admit_and_prepare(loaded, replace(request, w2_boxes=boxes))
+        for key in ("w2_box4", "w2_box6"):
+            for value in (
+                Decimal("100000"),
+                Decimal("0"),
+                request.variant_amounts[owner][key] + Decimal("0.01"),
+            ):
+                amounts = dict(request.variant_amounts)
+                amounts[owner] = {**amounts[owner], key: value}
+                with pytest.raises(DevelopmentRefusalError, match="payroll"):
+                    admit_and_prepare(loaded, replace(request, variant_amounts=amounts))
+    # A correct household sum cannot make an ownership swap valid.
+    amounts = dict(request.variant_amounts)
+    amounts["primary"], amounts["spouse"] = amounts["spouse"], amounts["primary"]
+    with pytest.raises(DevelopmentRefusalError, match="payroll"):
+        admit_and_prepare(loaded, replace(request, variant_amounts=amounts))

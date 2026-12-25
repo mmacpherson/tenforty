@@ -6,13 +6,16 @@ import Data.Text (Text)
 import TenForty
 import USScheduleEIC_2026 (wageEIC)
 
-payroll :: Bool -> [(Text, Text, Text)]
+-- Pub 15 (2026), pp. 1–2. Employee rates in basis points. This slice
+-- stipulates equal boxes 1, 3 and 5 and a single half-up cent calculation
+-- per earner. The $95,000 household ceiling is below the $184,500 base.
+payroll :: Bool -> [(Text, Text, Text, Int)]
 payroll joint =
-  [("B4A", "primary", "w2_box4"), ("B6A", "primary", "w2_box6")]
-    ++ [x | joint, x <- [("B4B", "spouse", "w2_box4"), ("B6B", "spouse", "w2_box6")]]
+  [("B4A", "primary", "w2_box4", 620), ("B6A", "primary", "w2_box6", 145)]
+    ++ [x | joint, x <- [("B4B", "spouse", "w2_box4", 620), ("B6B", "spouse", "w2_box6", 145)]]
 
 refundableInputs :: [Text]
-refundableInputs = "refunds_L18a" : ["refunds_" <> k | (k, _, _) <- payroll True]
+refundableInputs = "refunds_L18a" : ["refunds_" <> k | (k, _, _, _) <- payroll True]
 
 -- https://www.irs.gov/pub/irs-pdf/f1040s8.pdf p. 2. The scope excludes
 -- Puerto Rico, combat pay, railroad and Additional Medicare withholding.
@@ -40,7 +43,7 @@ refundable = form "refunds" 2026 $ do
   cap <- interior "L16b" "cap" (children .*. rate 1700)
   available <- interior "L17" "available" (smallerOf unused cap)
   earned <- keyInput "L18a" "earned" "Provisional Schedule 8812 earned income"
-  boxes <- mapM (\(k, owner, field) -> keyInput (LineId k) (owner <> "_" <> field) "W-2 withholding") (payroll True)
+  boxes <- mapM (\(k, owner, field, _) -> keyInput (LineId k) (owner <> "_" <> field) "W-2 withholding") (payroll True)
   held <- interior "L21" "withheld" (foldr (.+.) (dollars 0) boxes)
   other <- interior "L22" "other" (dollars 0)
   offset <- interior "L24" "offset" (credit .+. dollars 0)
