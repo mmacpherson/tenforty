@@ -17,7 +17,7 @@ a return carries, never a state tax amount.
 from __future__ import annotations
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 import tenforty
@@ -282,6 +282,19 @@ def test_marginal_rate_reads_the_blind_box():
     spouse_age=st.booleans(),
     spouse=st.booleans(),
 )
+@example(
+    year=2024,
+    filing_status="Married/Joint",
+    w2_income=0.0,
+    interest=0.0,
+    long_term=0.0,
+    iso=133_301.0,
+    itemized=30_751.0,
+    election="Auto",
+    age=False,
+    spouse_age=True,
+    spouse=False,
+)
 @pytest.mark.requires_graph
 def test_a_blind_box_never_raises_federal_tax(
     year,
@@ -296,7 +309,16 @@ def test_a_blind_box_never_raises_federal_tax(
     spouse_age,
     spouse,
 ):
-    """A blind box raises line 12 only: AGI holds and taxable income and tax never rise."""
+    """A blind box raises line 12 only: AGI holds and taxable income never rises.
+
+    Total tax never rises under a forced election. Under "Auto" it can: the
+    extra box can make the standard deduction the larger one, Form 6251 adds
+    the standard deduction back, and AMT can then exceed what the itemized
+    return owed (2024 MFJ, spouse 65, ISO 133,301, legacy itemized 30,751:
+    0.00 -> 0.26; an age box does the same). That is "Auto" taking the larger
+    regular-tax deduction, the open deduction-choice contract (tenforty-z31),
+    not the blind box.
+    """
     married = filing_status in MARRIED
     common = dict(
         year=year,
@@ -314,7 +336,8 @@ def test_a_blind_box_never_raises_federal_tax(
     blind = _graph(**common, filer_blind=not spouse, spouse_blind=spouse and married)
     assert blind.federal_adjusted_gross_income == sighted.federal_adjusted_gross_income
     assert blind.federal_taxable_income <= sighted.federal_taxable_income + 1e-6
-    assert blind.federal_total_tax <= sighted.federal_total_tax + 1e-6
+    if election != "Auto":
+        assert blind.federal_total_tax <= sighted.federal_total_tax + 1e-6
 
 
 @settings(deadline=None)
