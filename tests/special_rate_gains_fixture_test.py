@@ -465,7 +465,7 @@ def test_ots_reference_refuses_special_rate_gains(row):
 # fresh interpreter, because a Schedule D Tax Worksheet run leaves OTS state
 # that would miscompute later OTS returns in this test process. Strict: an
 # OTS release that fixes the defect fails the witness, which then says to
-# retire it and its refusal (docs/upstream-ots-reports.md report 29).
+# retire it and its refusal (docs/upstream-ots-reports.md report 30).
 _WITNESS = """
 import json, sys, warnings
 warnings.simplefilter("ignore")
@@ -556,7 +556,7 @@ _OTS_DEFECT_WITNESSES = [
 @pytest.mark.parametrize(("case_id", "fields"), _OTS_DEFECT_WITNESSES)
 @pytest.mark.xfail(
     strict=True,
-    reason="OTS upstream defect, docs/upstream-ots-reports.md report 29; "
+    reason="OTS upstream defect, docs/upstream-ots-reports.md report 30; "
     "on an XPASS retire this witness and its core._OTS_REFUSED_SPECIAL_GAIN_YEARS entry",
 )
 def test_ots_special_rate_gain_defect(case_id, fields):

@@ -928,7 +928,7 @@ _OTS_REFUSED_INCOMPLETE_YEARS = {
 
 
 # Special-rate gains OTS cannot compute, refused on every OTS year: upstream
-# defects (docs/upstream-ots-reports.md report 29), and in 2020-2021, where the
+# defects (docs/upstream-ots-reports.md report 30), and in 2020-2021, where the
 # worksheet is right, a flag that survives into the next return in the process.
 _OTS_SPECIAL_GAIN_STATE_LEAK = (
     "its Schedule D Tax Worksheet sets a flag that OTS, built to file one "
