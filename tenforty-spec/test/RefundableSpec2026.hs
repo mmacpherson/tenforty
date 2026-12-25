@@ -30,9 +30,9 @@ spec :: Spec
 spec = describe "2026 refundable credits" $ do
   it "matches both credit lines and unchanged total tax for the admitted wage returns" $ do
     BuiltYear _ _ _ graph <- either fail pure (selectYear "2026" >>= validateYear)
-    rows <- cases "cases" 200
+    rows <- cases "cases" 209
     let admitted = filter ((== "yes") . (Map.! "admit")) rows
-    length admitted `shouldBe` 199
+    length admitted `shouldBe` 208
     forM_ admitted $ \row -> do
       let field k = row Map.! k
           number :: String -> Double

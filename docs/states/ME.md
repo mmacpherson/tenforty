@@ -63,13 +63,17 @@ seniors) come after federal AGI and do not change Maine income.
   from federal Form 1040, line 12" ($14,600 Single and married filing
   separately, $21,900 head of household, $29,200 joint and qualifying
   surviving spouse). 2025: the Maine Standard Deduction Chart ($15,000,
-  $22,500, $30,000; not the federal 2025 amounts). Each age-65 box adds
-  $1,950 (Single, head of household) or $1,550 (married, qualifying surviving
-  spouse) in 2024, and $2,000 or $1,600 in 2025. `filer_65_or_older` checks
-  the filer's box; `spouse_65_or_older` checks the spouse's on a joint return,
-  and on a separate return only when the spouse's exemption is claimed (the
-  chart's note), as the federal chart reads that flag. This changes computed
-  tax for existing callers; see below.
+  $22,500, $30,000; not the federal 2025 amounts). Each box checked on lines
+  12a-12d (65 or older, blind) adds $1,950 (Single, head of household) or
+  $1,550 (married, qualifying surviving spouse) in 2024, and $2,000 or $1,600
+  in 2025. `filer_65_or_older` and `filer_blind` check the filer's boxes;
+  `spouse_65_or_older` and `spouse_blind` check the spouse's on a joint
+  return, and on a separate return only when the spouse's exemption is
+  claimed (the chart's note), as the federal chart reads those flags. On a
+  separate return that exemption also makes line 13 two exemptions, which
+  tenforty counts only when `dependent_exemptions` supplies them; see
+  [Inputs refused or not read](#inputs-refused-or-not-read). This changes
+  computed tax for existing callers; see below.
 - **Itemized deductions.** Maine itemizes only when the federal return does
   (36 M.R.S. 5125(1)): the prepared Schedule 2 line 7 is used when it is
   larger than the Maine standard deduction. Schedule 2 removes the state and
@@ -103,7 +107,20 @@ $125,000 ($62,500 separate), to 0.
   state income tax refunds and Social Security or railroad retirement
   benefits.
 
-## Changes for existing callers (2026-12-18)
+## Changes for existing callers
+
+- **Blindness can lower Maine tax** (2026-12-24). `filer_blind` and
+  `spouse_blind` now add their boxes to line 17, as the age boxes do, and the
+  record `me.form_1040me.line_17.blind_standard_deduction_not_applied` is
+  gone. Single, blind, $40,000 of wages: line 19 $18,450 and tax $1,070
+  (2024), $17,850 and $1,035 (2025), where the blind box used to be left out
+  ($20,400 and $1,186; $19,850 and $1,151). A joint return with all four
+  boxes at $70,000 of wages is $180 (2024: $1,610 to $1,430) and $186 (2025:
+  $1,540 to $1,354) lower. A return whose line 17 is fully phased out, which
+  owes no tax either way, or which itemizes is unchanged.
+
+Earlier (2026-12-18):
+
 
 - **Age 65 lowers Maine tax.** `filer_65_or_older` and `spouse_65_or_older`
   were read federally but ignored by Maine, which took the base standard
@@ -163,6 +180,17 @@ Each appears in `result.assumptions` only where it can change the result.
 - `me.itemized_deductions.federal_optimum`, on an Auto return with a federal
   Schedule A amount: the federal election decides whether Maine itemizes; the
   combined federal and Maine tax is not optimized.
+- `me.form_1040me.line_13.spouse_exemption_not_included`, on a married
+  filing separately return with `spouse_65_or_older` or `spouse_blind` and
+  `dependent_exemptions` below the two-exemption total after rounding to
+  whole dollars (as line 18 rounds it): the spouse's box enters the line 17
+  standard deduction calculation, which the instructions allow only if you
+  can claim an exemption for your spouse. With no `dependent_exemptions`, or
+  one at or below one exemption, line 13 counts one exemption by default
+  (value `one_exemption`): Maine taxable income can be too high by up to
+  $5,000 (2024) or $5,150 (2025). A total between one and two exemptions is
+  used as given and is incomplete (value `below_two_exemptions`). Pass
+  `dependent_exemptions=10_000` (2024) or `10_300` (2025).
 - `me.schedule_a.line_1.dependent_credit_refundable`, on a return with
   `num_dependents`: the dependent exemption tax credit ($300 each in 2024,
   less $7.50 per $1,000 of Maine AGI over $200,000 or $400,000 joint; $305
@@ -189,7 +217,10 @@ Each appears in `result.assumptions` only where it can change the result.
   the one or two exemptions tenforty already counts; the larger of the two is
   used. Its only use is a separate return that claims the spouse's exemption
   (line 13 of 2), which needs `dependent_exemptions=10_000` (2024) or `10_300`
-  (2025).
+  (2025). A separate return with a spouse box (`spouse_65_or_older` or
+  `spouse_blind`) and a total below it, after rounding to whole dollars,
+  reports
+  `me.form_1040me.line_13.spouse_exemption_not_included`.
 - `num_dependents` changes no figure: it is read only for the dependent
   credit record above.
 - A filer or spouse whom someone else can claim as a dependent is outside the
@@ -219,12 +250,6 @@ Sizes are rough.
   of household, qualifying surviving spouse), $58 to $71.50 of tax each.
 - **U.S. obligation income** (Schedule 1S line 1; tenforty-s48h.91): reported
   above.
-- **Blind boxes** (lines 12b and 12d; tenforty-s48h.127): not applied.
-  `filer_blind` and `spouse_blind` give the federal additional standard
-  deduction, but Maine's own line 17 standard deduction counts only the age
-  boxes, so the return records
-  `me.form_1040me.line_17.blind_standard_deduction_not_applied`. Each box
-  adds the same amount as an age-65 box, worth about $113 to $143 of tax.
 - **Refundable credits** (tenforty-s48h.126), none in `state_total_tax`:
   - the dependent exemption tax credit and the earned income tax credit,
     reported above;
@@ -255,9 +280,10 @@ return is refused and no reachable OTS result differs.
 2. **Tax-exempt interest and Schedule 1 income need the Maine-taxed part**
    (review decision, 2026-12-18; Schedule 1A line 1, Schedule 1S lines 2 and
    3). The names and condition ids match the other states.
-3. **The age-65 boxes add the chart amount to the standard deduction**
-   (review decision, 2026-12-18; 2024 booklet line 17, 2025 Maine Standard
-   Deduction Chart). It is computed from the flags; it is not an assumption.
+3. **The age-65 and blind boxes add the chart amount to the standard
+   deduction** (review decision, 2026-12-18, for age; blindness added
+   2026-12-24; 2024 booklet line 17, 2025 Maine Standard Deduction Chart). It
+   is computed from the flags; it is not an assumption.
 4. **MainePERS contributions are an optional fact, reported on wage returns
    while absent** (review decision, 2026-12-18), as New York reports its
    414(h) contributions. Making it required would refuse every Maine wage
@@ -273,4 +299,5 @@ return is refused and no reachable OTS result differs.
 Evidence: [official-value fixtures](../validation/state-fixtures/ME-2024-2025.md),
 [deduction, exemption and rate derivation](../validation/derivations/me-2024-2025.md),
 [tax table derivation](../validation/derivations/me-tax-table-2024-2025.md),
-[Schedule 1A, 1S and age-65 derivation](../validation/derivations/me-no-surprises-2024-2025.md).
+[Schedule 1A, 1S and age-65 derivation](../validation/derivations/me-no-surprises-2024-2025.md),
+[standard deduction with age and blind boxes](../../tests/fixtures/me-standard-deduction/evidence.md).
