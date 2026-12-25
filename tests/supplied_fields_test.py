@@ -23,7 +23,6 @@ import pytest
 import tenforty
 from tenforty.backends import graph as graph_backend
 from tenforty.backends.graph import GraphBackend, _form_for
-from tenforty.graphlib import graphlib as native_graphlib
 from tenforty.models import (
     InterpretedTaxReturn,
     LegacyItemizedDeductionsWarning,
@@ -94,6 +93,8 @@ def _bound_writes(
     bound = {fact["node"] for fact in form["facts"] if fact["kind"] == "bound"}
     runtime_rows: list[dict] = []
     batch_rows: list[dict] = []
+    from tenforty.graphlib import graphlib as native_graphlib
+
     real_runtime = native_graphlib._ExactRuntime
     real_graph = graph_backend._load_exact_graph
 
@@ -214,7 +215,8 @@ def test_public_signature_survives_every_introspection(public: Callable) -> None
     assert spec.args[:3] == ["year", "state", "filing_status"]
     assert len(spec.args) > 20
     rendered = pydoc.render_doc(public, renderer=pydoc.plaintext)
-    assert f"{public.__name__}(\n    year: " in rendered
+    after_name = rendered.split(f"{public.__name__}(", 1)[1]
+    assert after_name.lstrip().startswith("year: ")
     assert (public.__doc__ or "").split("\n")[0] in rendered
 
 
