@@ -118,6 +118,18 @@ def test_indiana_counties_match_published_county_table(year):
         tf.guide(year=year).county_code("Tippecanoe")
 
 
+def test_interview_asks_about_blindness_beside_age():
+    """The blind boxes are asked, with the IRS definition, for filer and spouse."""
+    questions = tf.guide(year=2025).questions
+    blind = next(q for q in questions if "filer_blind" in q.inputs)
+    assert blind.inputs == ("filer_blind", "spouse_blind")
+    assert "20/200" in blind.prompt and "20 degrees" in blind.prompt
+    assert "no gross income" in blind.prompt and "not filing a return" in blind.prompt
+    assert "cannot be claimed as a dependent" in blind.prompt
+    age = next(q for q in questions if "filer_65_or_older" in q.inputs)
+    assert questions.index(blind) == questions.index(age) + 1
+
+
 def test_interview_checks_scope_before_mapping_a_sale():
     """Keep account type and joint residency in the questions an assistant sees."""
     federal = tf.guide(year=2025)
@@ -139,7 +151,8 @@ def test_federal_guide_says_what_is_left_out(year):
         "Social Security, pensions, IRA distributions and unemployment compensation",
         "other than the deductible half of self-employment tax",
         "education, child and dependent care and saver's credits",
-        "a blind filer or spouse gets no additional standard deduction",
+        "records each such provision as not applied",
+        "state.blindness.provision_not_researched",
         "someone who can be claimed as a dependent gets the full standard deduction",
         "a nonresident or dual-status alien is computed as a full-year resident",
         "self-employment tax is not worked out per spouse and can be too high or too low",

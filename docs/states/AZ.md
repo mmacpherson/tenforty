@@ -138,6 +138,8 @@ Each appears in `result.assumptions` only where it can change the result.
 - **Exemptions and the charitable increase** (tenforty-s48h.88), raw inputs
   only:
   - blind, line 39: $1,500 each, about $38 of tax per blind filer or spouse;
+    `filer_blind` or `spouse_blind` does not set it, and the return records
+    `az.form_140.line_39.blind_exemption_not_applied`;
   - other exemptions, line 40: $2,300 each, about $58;
   - qualifying parents and grandparents, line 41: $10,000 each, $250 of tax;
     a parent counted in `num_dependents` instead gets the $25 box 10b credit,

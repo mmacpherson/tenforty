@@ -219,8 +219,12 @@ Sizes are rough.
   of household, qualifying surviving spouse), $58 to $71.50 of tax each.
 - **U.S. obligation income** (Schedule 1S line 1; tenforty-s48h.91): reported
   above.
-- **Blind boxes** (lines 12b and 12d; tenforty-s48h.127): no input. Each adds
-  the same amount as an age-65 box, worth about $113 to $143 of tax.
+- **Blind boxes** (lines 12b and 12d; tenforty-s48h.127): not applied.
+  `filer_blind` and `spouse_blind` give the federal additional standard
+  deduction, but Maine's own line 17 standard deduction counts only the age
+  boxes, so the return records
+  `me.form_1040me.line_17.blind_standard_deduction_not_applied`. Each box
+  adds the same amount as an age-65 box, worth about $113 to $143 of tax.
 - **Refundable credits** (tenforty-s48h.126), none in `state_total_tax`:
   - the dependent exemption tax credit and the earned income tax credit,
     reported above;

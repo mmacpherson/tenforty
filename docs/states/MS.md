@@ -179,7 +179,8 @@ Each appears in `result.assumptions` only where it can change the result.
   each is a federal deduction below AGI or an AMT item with no Mississippi
   line. `num_ctc_dependents`, `num_eitc_children` and `eitc_eligible` have no
   Mississippi effect.
-- `filer_blind` and `spouse_blind` do not exist as inputs (see Known gaps).
+- `filer_blind` and `spouse_blind` give the federal additional standard
+  deduction; Mississippi's blind exemption is not applied (see Known gaps).
 - Raw graph inputs only: farm income (line 42), the line 45 to 48 split, the
   line 50 to 64 adjustments other than the self-employment tax deduction,
   prepared line 10 exemptions, credits and payments.
@@ -192,10 +193,11 @@ Each appears in `result.assumptions` only where it can change the result.
 - **U.S. obligation interest** (Form 80-108 Part II lines 2 and 5): taxed,
   reported above; Mississippi tax is too high by 4.7% (2024) or 4.4% (2025)
   of it (tenforty-s48h.91).
-- **Blindness**: line 8 gives $1,500 for a blind filer and a blind spouse. No
-  input carries blindness, so tax can be too high by $70.50 (2024) or $66
-  (2025) per box, at most two boxes. Raw graph callers can set the prepared
-  line 10 amount (tenforty-s48h.117).
+- **Blindness**: line 8 gives $1,500 for a blind filer and a blind spouse.
+  It is not applied: `filer_blind` or `spouse_blind` records
+  `ms.form_80_105.line_8.blind_exemption_not_applied`, and tax can be too
+  high by $70.50 (2024) or $66 (2025) per box, at most two boxes. Raw graph
+  callers can set the prepared line 10 amount (tenforty-s48h.117).
 - **Losses on Schedule N**: `taxable_other_income` cannot be negative, so a
   Mississippi net operating loss carryforward or other Schedule N loss is not
   expressible; a negative `schedule_1_income` has no Mississippi effect

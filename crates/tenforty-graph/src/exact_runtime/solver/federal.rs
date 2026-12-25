@@ -43,6 +43,8 @@ pub(super) struct Details {
     pub deduction_choice: i8,
     pub filer_65: bool,
     pub spouse_65: bool,
+    pub filer_blind: bool,
+    pub spouse_blind: bool,
     pub sstb: bool,
 }
 
@@ -75,7 +77,7 @@ pub(super) struct BoundFederal<'a> {
     amounts: BTreeMap<&'a str, (NodeId, bool)>,
     raw: Vec<Raw<'a>>,
     copies: Vec<(NodeId, NodeId)>,
-    fixed: [(NodeId, i64); 8],
+    fixed: [(NodeId, i64); 10],
     itemized: Option<(&'a Itemized, NodeId, NodeId)>,
     ms: Option<ms_natural::BoundMs>,
 }
@@ -235,7 +237,7 @@ impl<'a> FederalRow<'a> {
             .checked_sub(ctc)
             .ok_or_else(|| invalid("invalid_config"))?;
         if !matches!(details.deduction_choice, -1..=1)
-            || (details.spouse_65
+            || ((details.spouse_65 || details.spouse_blind)
                 && !matches!(
                     self.status,
                     FilingStatus::MarriedJoint | FilingStatus::MarriedSeparate
@@ -260,6 +262,8 @@ impl<'a> FederalRow<'a> {
             (id("schedule_eic_eligible")?, i64::from(eic.is_some())),
             (id("filer_65_or_older")?, i64::from(details.filer_65)),
             (id("spouse_65_or_older")?, i64::from(details.spouse_65)),
+            (id("filer_blind")?, i64::from(details.filer_blind)),
+            (id("spouse_blind")?, i64::from(details.spouse_blind)),
             (id("qbi_is_sstb")?, i64::from(details.sstb)),
         ];
         let ms = self

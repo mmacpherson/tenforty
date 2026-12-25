@@ -3,6 +3,9 @@
     "filer_65_or_older": [
       "us_1040_Filer65"
     ],
+    "filer_blind": [
+      "us_1040_FilerBlind"
+    ],
     "incentive_stock_option_gains": [
       "us_form_6251_L2k_iso_adjustment"
     ],
@@ -66,6 +69,9 @@
     "spouse_65_or_older": [
       "us_1040_Spouse65"
     ],
+    "spouse_blind": [
+      "us_1040_SpouseBlind"
+    ],
     "standard_or_itemized": [
       "us_1040_DeductionChoice"
     ],
@@ -88,6 +94,9 @@
   "2025": {
     "filer_65_or_older": [
       "us_1040_Filer65"
+    ],
+    "filer_blind": [
+      "us_1040_FilerBlind"
     ],
     "incentive_stock_option_gains": [
       "us_form_6251_L2k_iso_adjustment"
@@ -155,6 +164,9 @@
     ],
     "spouse_65_or_older": [
       "us_1040_Spouse65"
+    ],
+    "spouse_blind": [
+      "us_1040_SpouseBlind"
     ],
     "standard_or_itemized": [
       "us_1040_DeductionChoice"

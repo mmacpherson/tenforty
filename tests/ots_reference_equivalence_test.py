@@ -392,6 +392,8 @@ def _inputs() -> st.SearchStrategy[dict[str, Any]]:
             "qualified_tips": amounts,
             "filer_65_or_older": st.booleans(),
             "spouse_65_or_older": st.booleans(),
+            "filer_blind": st.booleans(),
+            "spouse_blind": st.booleans(),
             "incentive_stock_option_gains": amounts,
             "standard_or_itemized": st.sampled_from(["Auto", "Standard", "Itemized"]),
             "on_error": st.sampled_from(["raise", "warn", "ignore"]),

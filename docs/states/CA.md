@@ -220,8 +220,12 @@ Each is silent unless listed under assumptions above; sizes are rough.
   joint custody head of household and dependent parent credits (up to $592
   for 2024), and other special credits need facts no input carries. Not
   claimed and not reported. A filer who qualifies owes that much less.
-- **Blindness**: no input; a blind filer or spouse misses one personal
-  credit each ($149 for 2024, $153 for 2025).
+- **Blindness**: `filer_blind` and `spouse_blind` give the federal
+  additional standard deduction, but California's blind exemption credit
+  (line 8) is not applied: a blind filer or spouse misses one personal credit
+  each ($149 for 2024, $153 for 2025). The return records
+  `ca.form_540.line_8.blind_exemption_credit_not_applied`, on OTS years
+  too.
 - **Schedule D (540) and California capital loss carryovers**: the federal
   gains are used as given. California taxes gains as ordinary income at the
   federal amount unless California and federal basis differ (Schedule CA line

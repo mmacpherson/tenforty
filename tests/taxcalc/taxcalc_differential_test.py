@@ -76,6 +76,10 @@ QUANTITIES = (
 def _normalize_case(case):
     case = dict(case)
     case["qual_div"] = round(case.pop("qual_frac") * case["ord_div"], 2)
+    # TaxCalc has a spouse only on a joint return (MARS 2), so a spouse's
+    # blind box is drawn there only.
+    if case["status"] != "Married/Joint":
+        case.pop("spouse_blind", None)
     return case
 
 
@@ -105,6 +109,8 @@ def _case_strategy():
                 st.sampled_from((50_000.0, 200_000.0)),
                 st.integers(0, 300_000).map(float),
             ),
+            "blind": st.booleans(),
+            "spouse_blind": st.booleans(),
         }
     ).map(_normalize_case)
 

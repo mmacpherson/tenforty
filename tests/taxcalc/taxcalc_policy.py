@@ -54,8 +54,9 @@ class KnownDefect:
     signature: Signature
 
 
-# Optional OBBBA case keys (2025 inputs). Absent keys mean zero / under 65, so
-# every pre-OBBBA case and golden is unchanged.
+# Optional OBBBA case keys (2025 inputs) and the standard deduction boxes.
+# Absent keys mean zero / under 65 / not blind, so every pre-OBBBA case and
+# golden is unchanged.
 OBBBA_CASE_KEYS = {
     "salt": "state_and_local_taxes",
     "tips": "qualified_tips",
@@ -63,6 +64,8 @@ OBBBA_CASE_KEYS = {
     "car_loan": "vehicle_loan_interest",
     "age65": "filer_65_or_older",
     "spouse65": "spouse_65_or_older",
+    "blind": "filer_blind",
+    "spouse_blind": "spouse_blind",
 }
 # Age that makes TaxCalc treat a person as 65 or older at the end of the year;
 # 40 keeps the adapter's historical under-65 default.
@@ -96,13 +99,16 @@ def taxcalc_obbba_fields(case: dict, mars: int) -> dict:
     where tenforty enters state_and_local_taxes); tip_income, overtime_income and
     auto_loan_interest are the OBBBA-qualified amounts, already inside e00200 as
     tenforty's are inside w2_income. TaxCalc reads ages, so the 65+ flags become
-    age 65; a spouse exists only on a joint return (MARS 2).
+    age 65; the blind flags are blind_head and blind_spouse. A spouse exists
+    only on a joint return (MARS 2).
     """
     joint = mars == 2
     spouse_age = (_AGE_65 if case.get("spouse65") else _AGE_UNDER_65) if joint else 0
     return {
         "age_head": _AGE_65 if case.get("age65") else _AGE_UNDER_65,
         "age_spouse": spouse_age,
+        "blind_head": int(bool(case.get("blind"))),
+        "blind_spouse": int(bool(case.get("spouse_blind")) and joint),
         "e18400": taxcalc_schedule_a_fields(case)["e18400"],
         "tip_income": case.get("tips", 0.0),
         "overtime_income": case.get("overtime", 0.0),
@@ -260,7 +266,7 @@ def _f19_deduction_choice_rule(
     engines file the same return. TaxCalc otherwise chooses best-of
     independently of the requested mode.
     """
-    std = STANDARD_DEDUCTION.get((case.get("year", 2024), case.get("status", "")))
+    std = standard_deduction({"year": 2024, **case})
     if std is None or case.get("itemized", 0) <= std:
         return {}
     if case.get("std_or_item", "Auto") not in {"Auto", "Itemized"}:
@@ -273,7 +279,6 @@ def _f19_deduction_choice_rule(
     # deduction anyway, the tie is the same. Tax is still compared.
     if _ordinary_income(case) > std:
         return {}
-    # If age/blind additions enter this domain, std must include those additions.
     if (
         reference is None
         or reference.get("standard_deduction") != std
@@ -293,7 +298,7 @@ def _f7_itemized_semantics(
     """F7: tenforty can force itemization; taxcalc always takes best-of."""
     if backend not in {"ots", "graph"} or case.get("std_or_item") != "Itemized":
         return {}
-    std = STANDARD_DEDUCTION.get((case.get("year", 2024), case.get("status", "")))
+    std = standard_deduction({"year": 2024, **case})
     if std is None or case.get("itemized", 0) >= std or reference is None:
         return {}
     if reference.get("standard_deduction") == 0.0:
@@ -380,7 +385,7 @@ def _amti_before_mfs_line4_addition(amti: float, threshold: float, cap: float) -
 
 
 def _ots_itemized_amt_addback(case: dict) -> float:
-    standard = STANDARD_DEDUCTION.get((case.get("year"), case.get("status")), 0.0)
+    standard = standard_deduction(case) or 0.0
     itemized = max(0.0, case.get("itemized", 0.0))
     return itemized if itemized > standard else 0.0
 
@@ -614,7 +619,7 @@ def _f28_taxcalc_elects_itemizing_below_the_standard_deduction(
     backends: it is the open deduction-choice contract (tenforty-z31), not an
     engine defect.
     """
-    std = STANDARD_DEDUCTION.get((case.get("year"), case.get("status")))
+    std = standard_deduction(case)
     election = case.get("std_or_item", "Auto")
     # Forced Standard sends TaxCalc no Schedule A, so what it can elect is zero.
     offered = 0.0 if election == "Standard" else max(0.0, case.get("itemized", 0.0))
@@ -679,12 +684,21 @@ _AGE_BOX_2025 = {
 }
 
 
-def _standard_deduction_2025(case: dict) -> float:
-    """f1040 2025 line 12e for the case's 65+ boxes (i1040gi 2025 PDF p.35)."""
-    status = case.get("status", "")
-    boxes = bool(case.get("age65")) + (
-        bool(case.get("spouse65")) and status in {"Married/Joint", "Married/Sep"}
+def standard_deduction_boxes(case: dict) -> int:
+    """Count the age-65 and blind boxes the case checks; a spouse's only when married."""
+    married = case.get("status", "") in {"Married/Joint", "Married/Sep"}
+    return (
+        bool(case.get("age65"))
+        + bool(case.get("blind"))
+        + (bool(case.get("spouse65")) and married)
+        + (bool(case.get("spouse_blind")) and married)
     )
+
+
+def _standard_deduction_2025(case: dict) -> float:
+    """f1040 2025 line 12e for the case's age-65 and blind boxes (i1040gi 2025 PDF p.35)."""
+    status = case.get("status", "")
+    boxes = standard_deduction_boxes(case)
     return STANDARD_DEDUCTION[(2025, status)] + _AGE_BOX_2025[status] * boxes
 
 
@@ -1220,15 +1234,13 @@ ELECTION_TOL = 1.0
 
 
 def standard_deduction(case: dict) -> float | None:
-    """Form 1040 line 12 standard deduction, with the 65-or-older boxes."""
+    """Form 1040 line 12 standard deduction, with the age-65 and blind boxes."""
     year, status = case.get("year"), case.get("status", "")
     if (year, status) not in STANDARD_DEDUCTION:
         return None
     if year == 2025:
         return _standard_deduction_2025(case)
-    boxes = bool(case.get("age65")) + (
-        bool(case.get("spouse65")) and status in {"Married/Joint", "Married/Sep"}
-    )
+    boxes = standard_deduction_boxes(case)
     return STANDARD_DEDUCTION[(year, status)] + _AGE_BOX_2024[status] * boxes
 
 

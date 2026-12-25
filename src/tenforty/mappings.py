@@ -44,6 +44,9 @@ NATURAL_TO_NODE = {
     # the Schedule 1-A senior deduction.
     "filer_65_or_older": "us_1040_Filer65",
     "spouse_65_or_older": "us_1040_Spouse65",
+    # Form 1040 blindness boxes: the additional standard deduction only.
+    "filer_blind": "us_1040_FilerBlind",
+    "spouse_blind": "us_1040_SpouseBlind",
     # Schedule 1-A (2025 onward; see FEDERAL_NATURAL_FIRST_YEAR).
     "qualified_tips": "us_schedule_1a_L4a_qualified_tips",
     "qualified_overtime": "us_schedule_1a_L14a_qualified_overtime",

@@ -870,13 +870,14 @@ class TaxReturnInput(BaseModel):
         description=(
             "The filer was 65 or older at the end of the year (born before January "
             "2, 1960 for 2024; January 2, 1961 for 2025). Adds the additional "
-            "standard deduction for age ($1,950 unmarried / $1,550 married for 2024; "
-            "$2,000 / $1,600 for 2025; OTS applies its own year's chart for "
+            "standard deduction for age ($1,950 Single or Head of household / $1,550 "
+            "married filing jointly or separately or qualifying surviving spouse "
+            "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart for "
             "2018-2023) and, for 2025, the Schedule 1-A senior "
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
             "deduction is taken with either the standard or itemized deduction and "
-            "is added back for the AMT. Blindness and dependent-filer limits are not "
+            "is added back for the AMT. The dependent-filer limit is not "
             "modeled. The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
             "OTS NJ does. The IL graph also adds the $1,000 age-65 exemption allowance, "
             "subject to its federal-AGI limit. The MS graph adds the $1,500 "
@@ -899,6 +900,37 @@ class TaxReturnInput(BaseModel):
             "age allowance only for MFJ, subject to its federal-AGI limit. "
             "The MS graph counts the spouse's $1,500 age exemption for MFJ "
             "and MFS, applying the form's half-share rule for MFS."
+        ),
+    )
+    filer_blind: bool = Field(
+        default=False,
+        description=(
+            "The filer was blind at the end of the year: totally blind, or an eye "
+            "doctor certifies no better than 20/200 in the better eye with glasses "
+            "or contact lenses, or a field of vision of 20 degrees or less. Adds the "
+            "additional standard deduction for blindness, one box on the same chart "
+            "as filer_65_or_older ($1,950 Single or Head of household / $1,550 "
+            "married filing jointly or separately or qualifying surviving spouse "
+            "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
+            "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
+            "deduction, which is for age only. The dependent-filer limit is not "
+            "modeled. State returns do not apply their own blindness exemptions, "
+            "deductions or credits. Where tenforty knows the state has one, "
+            "result.assumptions records that provision as not applied; for a "
+            "state-year whose provisions were not researched it records "
+            "state.blindness.provision_not_researched instead. In IN, MD and NJ a "
+            "dependent_exemptions total that includes the blind exemption applies it."
+        ),
+    )
+    spouse_blind: bool = Field(
+        default=False,
+        description=(
+            "The spouse was blind at the end of the year (see filer_blind). "
+            "Married filing jointly: adds the spouse's additional standard "
+            "deduction for blindness. Married filing separately: adds it too, which "
+            "the IRS allows when the spouse had no income, is not filing and cannot "
+            "be claimed as a dependent. Any other filing status has no spouse box, "
+            "so True raises ValueError, as for spouse_65_or_older."
         ),
     )
     state_adjustment: float = Field(
@@ -1160,11 +1192,12 @@ class TaxReturnInput(BaseModel):
                         f"{first_year} (P.L. 119-21); {self.year.value} has no such "
                         f"deduction. Pass {name}=0 for {self.year.value}."
                     )
-        if self.spouse_65_or_older and self.filing_status not in _SPOUSE_BOX_STATUSES:
-            raise ValueError(
-                "spouse_65_or_older applies only to Married/Joint and Married/Sep; "
-                f"filing status {self.filing_status.value!r} has no spouse box."
-            )
+        for name in ("spouse_65_or_older", "spouse_blind"):
+            if getattr(self, name) and self.filing_status not in _SPOUSE_BOX_STATUSES:
+                raise ValueError(
+                    f"{name} applies only to Married/Joint and Married/Sep; "
+                    f"filing status {self.filing_status.value!r} has no spouse box."
+                )
         return self
 
     @model_validator(mode="after")
@@ -1406,6 +1439,14 @@ def _spouse_65_box(value):
     return ("Spouse_65+Over?", "Y" if value else "N")
 
 
+def _filer_blind_box(value):
+    return ("You_Blind?", "Y" if value else "N")
+
+
+def _spouse_blind_box(value):
+    return ("Spouse_Blind?", "Y" if value else "N")
+
+
 def _summed_line(line: str) -> Callable[[float], tuple[str, str]]:
     """Send a natural to a line OTS reads with GetLine, which sums every value.
 
@@ -1603,6 +1644,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
         },
@@ -1798,6 +1841,8 @@ _NATURAL_FORM_CONFIG = [
             "vehicle_loan_interest": "S1A_22aiii",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
         },
@@ -1984,6 +2029,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
         },
@@ -2130,6 +2177,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
         },
@@ -2200,6 +2249,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
         },
@@ -2270,6 +2321,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
         },
@@ -2340,6 +2393,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "incentive_stock_option_gains": "AMTws3",
         },
         "output_map": {
@@ -2409,6 +2464,8 @@ _NATURAL_FORM_CONFIG = [
             "schedule_a_state_and_local_taxes": "A5a",
             "filer_65_or_older": _filer_65_box,
             "spouse_65_or_older": _spouse_65_box,
+            "filer_blind": _filer_blind_box,
+            "spouse_blind": _spouse_blind_box,
             "incentive_stock_option_gains": "AMTws3",  # Other adjustments under AMT
         },
         "output_map": {

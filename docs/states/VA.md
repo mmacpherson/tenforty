@@ -143,6 +143,8 @@ Each appears in `result.assumptions` only where it can change the result.
 - Credit for tax paid to other states (tenforty-s48h.93): not computed; for
   income taxed elsewhere, up to the Virginia tax on it.
 - Blindness: the $800 exemption is not taken (about $46 of tax).
+  `filer_blind` or `spouse_blind` records
+  `va.form_760.line_12.blind_exemption_not_applied` (OTS years too).
 - Disability income and military pay subtractions: not taken; up to 5.75% of
   the amount subtracted.
 - Dependent filers: a filer claimed on another return gets the full standard
