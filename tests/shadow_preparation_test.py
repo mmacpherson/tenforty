@@ -169,6 +169,20 @@ def build_shadow_cases() -> list[dict[str, Any]]:
             "Married/Joint",
             {"w2_income": 100_000, "num_dependents": 1, "num_ctc_dependents": 2},
         )
+        # Special-rate gains: Schedule D lines 18 and 19, parts of line 8a.
+        add(
+            f"fed_special_gains_{year}",
+            "federal_special_gains",
+            year,
+            "US",
+            "Single",
+            {
+                "w2_income": 100_000,
+                "long_term_capital_gains": 50_000,
+                "collectibles_gain": 20_000,
+                "unrecaptured_section_1250_gain": 10_000,
+            },
+        )
 
         # 2. Ohio joint qualifying-income boolean: omitted (refusal), False, True, inapplicable refusal
         add(
@@ -729,12 +743,12 @@ def test_live_shadow_preparation_sample() -> None:
     rs_rows = run_rust_shadow(cases)
 
     report = compare_shadow_runs(cases, py_rows, rs_rows)
-    assert report["total_cases"] == 48
-    assert report["paired_ok"] == 34
+    assert report["total_cases"] == 50
+    assert report["paired_ok"] == 36
     assert report["paired_error"] == 14
 
     # 1. State-declared normalized_inputs and presence_flags captured from Python's
-    # real _ExactRuntime.set() calls must match Rust 34/34 (0 diffs).
+    # real _ExactRuntime.set() calls must match Rust 36/36 (0 diffs).
     state_input_and_presence_diffs = [
         d
         for d in report["binding_diffs"]
@@ -756,7 +770,7 @@ def test_live_shadow_preparation_sample() -> None:
         assert py_by_id[f"ny_omitted_{year}"]["bound_facts"] == {}
 
     # Federal inputs (`us_*` nodes): the manifest's `federal` lowering reaches the
-    # same nodes with the same values as Python's mapping on all 34 successes.
+    # same nodes with the same values as Python's mapping on all 36 successes.
     # The agreement is not vacuous: the child counts, the W-2 fan-out and
     # interest each reach their nodes on both sides.
     fed_binding_diffs = [
@@ -779,6 +793,13 @@ def test_live_shadow_preparation_sample() -> None:
         assert omitted_fed["us_form_8959_L1_medicare_wages"] == "100000"
         assert interest_fed["us_1040_L2b_taxable_interest"] == "5000"
         assert interest_fed["us_form_8960_L1_taxable_interest"] == "5000"
+        special_fed = rs_by_id[f"fed_special_gains_{year}"]["federal_inputs"]
+        assert special_fed["us_schedule_d_L8a_long_term_totals"] == "50000"
+        assert special_fed["us_schedule_d_L18_collectibles_28_rate_gain"] == "20000"
+        assert (
+            special_fed["us_schedule_d_L19_unrecaptured_section_1250_gain"] == "10000"
+        )
+        assert "us_schedule_d_L18_collectibles_28_rate_gain" not in omitted_fed
 
     # 2. Structured error comparison (no message-text inference): all 14
     # paired refusals match on (kind, stage, field). Both federal child-count
@@ -803,7 +824,7 @@ def test_live_shadow_preparation_sample() -> None:
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
     ok_ids = [row["case_id"] for row in py_rows if row["outcome"] == "ok"]
-    assert len(ok_ids) == 34
+    assert len(ok_ids) == 36
     for rows in (py_rows, rs_rows):
         for row in rows:
             if row["outcome"] != "ok":
@@ -1092,6 +1113,60 @@ def test_both_preparers_refuse_the_same_negative_inputs() -> None:
     )
     assert report["paired_ok"] == len(zeros)
     assert report["binding_diffs"] == []
+
+
+@pytest.mark.requires_graph
+def test_rust_shadow_does_not_yet_repeat_the_special_gain_checks() -> None:
+    """Pin a known gap: the private Rust preparer lowers what Python refuses.
+
+    Python refuses special-rate gain above the long-term gain (model
+    validation) and beside a short-term loss (special_rate_gain_with_loss).
+    The private shadow preparer has neither check and prepares both returns;
+    the public paths all run the Python checks first. When the preparer gains
+    them, these become refusals on both sides.
+    """
+    base = {
+        "family": "special_gain_checks",
+        "jurisdiction": "US",
+        "status": "Single",
+        "standard_or_itemized": "Auto",
+        "state_facts": {},
+    }
+    cases = []
+    for year in (2024, 2025):
+        cases.append(
+            {
+                **base,
+                "case_id": f"special_oversum_{year}",
+                "year": year,
+                "naturals": {
+                    "w2_income": 100_000,
+                    "long_term_capital_gains": 10_000,
+                    "collectibles_gain": 20_000,
+                },
+            }
+        )
+        cases.append(
+            {
+                **base,
+                "case_id": f"special_short_term_loss_{year}",
+                "year": year,
+                "naturals": {
+                    "w2_income": 100_000,
+                    "short_term_capital_gains": -1_000,
+                    "long_term_capital_gains": 20_000,
+                    "collectibles_gain": 20_000,
+                },
+            }
+        )
+    rs_rows = run_rust_shadow(cases)
+    assert {row["case_id"]: row["outcome"] for row in rs_rows} == {
+        case["case_id"]: "ok" for case in cases
+    }
+    py_rows = run_python_shadow(cases)
+    assert {row["case_id"]: row["outcome"] for row in py_rows} == {
+        case["case_id"]: "error" for case in cases
+    }
 
 
 def _claimable_probe_cases() -> list[dict[str, Any]]:

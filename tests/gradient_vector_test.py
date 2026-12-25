@@ -49,6 +49,8 @@ def test_gradient_vector_matches_scalar_api(graph_backend):
         "ordinary_dividends",
         "short_term_capital_gains",
         "long_term_capital_gains",
+        "collectibles_gain",
+        "unrecaptured_section_1250_gain",
         "self_employment_income",
         "qbi_w2_wages",
         "qbi_ubia",

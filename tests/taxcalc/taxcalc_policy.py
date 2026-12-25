@@ -344,6 +344,36 @@ def _f7_itemized_semantics(
     }
 
 
+def _f37_ots_joint_37_percent_breakpoint(
+    backend: str, case: dict, reference: dict[str, float] | None
+) -> DeltaModel:
+    """F37: OTS 2024 starts the joint 37% bracket at $731,201, not $731,200.
+
+    The 2024 Tax Computation Worksheet (i1040gi p.76, section B) starts it at
+    $731,200; OTS taxes the dollar between at 35%, so ordinary income above
+    $731,200 is taxed $0.02 low. Married filing jointly and qualifying
+    surviving spouse share the row; 2024 only (the 2025 table is right).
+    Upstream, not patched locally (docs/upstream-ots-reports.md report 31).
+    """
+    if (
+        backend != "ots"
+        or case.get("year") != 2024
+        or case.get("status") not in {"Married/Joint", "Widow(er)"}
+        or reference is None
+    ):
+        return {}
+    ordinary = _ordinary_taxable_income(reference["taxable_income"], case)
+    if ordinary <= 731_200.0:
+        return {}
+    undercharge = -0.02 * min(1.0, ordinary - 731_200.0)
+    if case.get("iso", 0.0):
+        return {
+            "amt": DeltaRange(0.0, -undercharge),
+            **_same_delta({"income_tax", "total_tax"}, DeltaRange(undercharge, 0.0)),
+        }
+    return _same_delta({"income_tax", "total_tax"}, DeltaRange.exact(undercharge))
+
+
 def _f12_itemized_category_amt(
     backend: str, case: dict, reference: dict[str, float] | None
 ) -> DeltaModel:
@@ -1018,6 +1048,7 @@ SIGNATURES = [
     KnownDefect("F33", _f33_ots_skips_schedule_1a_for_mfs),
     KnownDefect("F34", _f34_ots_amt_omits_senior_add_back),
     KnownDefect("F36", _f36_ots_schedule_a_with_negative_agi),
+    KnownDefect("F37", _f37_ots_joint_37_percent_breakpoint),
 ]
 
 
@@ -1185,6 +1216,8 @@ def tenforty_inputs(case: dict) -> dict:
         "qbi_is_sstb": case.get("qbi_is_sstb", False),
         "short_term_capital_gains": case["stcg"],
         "long_term_capital_gains": case["ltcg"],
+        "collectibles_gain": case.get("collectibles", 0.0),
+        "unrecaptured_section_1250_gain": case.get("unrec1250", 0.0),
         "taxable_interest": case["interest"],
         "ordinary_dividends": case["ord_div"],
         "qualified_dividends": case["qual_div"],

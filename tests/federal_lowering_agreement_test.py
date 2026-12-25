@@ -55,7 +55,7 @@ def test_federal_facts_reach_the_nodes_python_maps(year):
     manifest = manifest_for(year)
     facts = manifest["federal"]["facts"]
     nodes = [fact["node"] for fact in facts]
-    assert len(nodes) == len(set(nodes)) == (38 if year == 2025 else 35)
+    assert len(nodes) == len(set(nodes)) == (40 if year == 2025 else 37)
     assert nodes == sorted(nodes)
     assert manifest["federal"]["write"] == "nonzero"
 
@@ -185,6 +185,16 @@ def federal_returns(draw):
     if year >= 2025:
         for name in ("qualified_tips", "qualified_overtime", "vehicle_loan_interest"):
             maybe(name, _cents)
+    long_term = naturals.get("long_term_capital_gains", 0)
+    # A positive part beside a short-term loss is refused (special_rate_gain_with_loss).
+    short_term = naturals.get("short_term_capital_gains", 0)
+    if long_term > 0 and short_term >= 0 and draw(st.booleans()):
+        cents = round(long_term * 100)
+        collectibles = draw(st.integers(min_value=0, max_value=cents))
+        naturals["collectibles_gain"] = collectibles / 100
+        naturals["unrecaptured_section_1250_gain"] = (
+            draw(st.integers(min_value=0, max_value=cents - collectibles)) / 100
+        )
     if draw(st.booleans()):
         naturals["qbi_is_sstb"] = draw(st.booleans())
     if draw(st.booleans()):

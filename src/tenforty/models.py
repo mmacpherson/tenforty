@@ -12,6 +12,7 @@ import warnings
 from collections.abc import Callable, Iterable
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
+from fractions import Fraction
 from functools import partial
 from typing import Any
 
@@ -718,6 +719,52 @@ class TaxReturnInput(BaseModel):
             "short_term_capital_gains)."
         ),
     )
+    collectibles_gain: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "The part of long_term_capital_gains that is collectibles gain (28% "
+            "rate gain: art, antiques, coins, stamps, gems, bullion and other "
+            "collectibles held more than one year, reported on Form 8949 Part "
+            "II). It is not added to long_term_capital_gains: pass the whole "
+            "long-term gain there as well. A positive amount enters Schedule D "
+            "line 18 and the tax is figured on the Schedule D Tax Worksheet, "
+            "which taxes this gain at the ordinary rates up to the top of the "
+            "24% bracket and at 28% above it; for the AMT it stays in Form 6251 "
+            "line 17 at 26%/28%. collectibles_gain plus "
+            "unrecaptured_section_1250_gain may not exceed "
+            "long_term_capital_gains. With a positive amount, a negative "
+            "short_term_capital_gains raises UnsupportedInputError: the 28% "
+            "Rate Gain Worksheet's netting of losses is not modeled. Other "
+            "sources of 28% rate gain (the section 1202 exclusion, 1099-DIV "
+            "box 2d, Schedule K-1, Form 2439) are not inputs. Computed by the "
+            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "every year (its Schedule D Tax Worksheet is wrong for it, or in "
+            "2020-2021 leaves state that corrupts later returns). States do not "
+            "apply their own treatment of collectibles; states that start from "
+            "federal tax follow it. See result.assumptions."
+        ),
+    )
+    unrecaptured_section_1250_gain: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "The part of long_term_capital_gains that is unrecaptured section "
+            "1250 gain (the Unrecaptured Section 1250 Gain Worksheet line 12: "
+            "depreciation taken on real property held more than one year and "
+            "sold at a gain with no Form 4797 Part I entry, such as a former "
+            "rental converted to personal use). It is not added to "
+            "long_term_capital_gains: pass the whole long-term gain there as "
+            "well. A positive amount enters Schedule D line 19 and the tax is "
+            "figured on the Schedule D Tax Worksheet, which taxes this gain at "
+            "the ordinary rates up to the top of the 24% bracket and at 25% "
+            "above it, and at 25% on Form 6251 lines 35-37 for the AMT. The "
+            "limits and refusals of collectibles_gain apply. Computed by the "
+            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "every year (it never computes the AMT's 25% tier, and before 2020 "
+            "has no line for it)."
+        ),
+    )
     self_employment_income: float = Field(
         default=0.0,
         description=(
@@ -1347,6 +1394,27 @@ class TaxReturnInput(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def refuse_special_rate_gains_beyond_long_term_gain(self) -> "TaxReturnInput":
+        """collectibles_gain and unrecaptured_section_1250_gain are parts of long_term_capital_gains.
+
+        The amounts are compared exactly as the decimals written, so 0.16 +
+        1.48 fits in 1.64 although the binary float sum is 1.6400000000000001.
+        Fractions keep the comparison independent of the caller's decimal
+        context (precision, rounding and traps).
+        """
+        special = Fraction(str(self.collectibles_gain)) + Fraction(
+            str(self.unrecaptured_section_1250_gain)
+        )
+        if special > 0 and special > Fraction(str(self.long_term_capital_gains)):
+            raise ValueError(
+                f"collectibles_gain={self.collectibles_gain!r} + "
+                f"unrecaptured_section_1250_gain={self.unrecaptured_section_1250_gain!r} "
+                f"exceeds long_term_capital_gains={self.long_term_capital_gains!r}: "
+                "both are parts of the long-term gain, which must include them."
+            )
+        return self
+
+    @model_validator(mode="after")
     def warn_deprecated_state_adjustment(self) -> "TaxReturnInput":
         """Warn on a nonzero state_adjustment, whose meaning is backend-specific."""
         if self.state_adjustment:
@@ -1371,6 +1439,37 @@ class TaxReturnInput(BaseModel):
         if self.qualified_dividends > self.ordinary_dividends:
             self.ordinary_dividends = self.qualified_dividends
         return self
+
+
+SPECIAL_RATE_GAIN_INPUTS = ("collectibles_gain", "unrecaptured_section_1250_gain")
+
+
+def require_modeled_special_rate_gains(tax_input: TaxReturnInput) -> None:
+    """Refuse a special-rate gain beside a short-term capital loss.
+
+    The 28% Rate Gain Worksheet (line 6) and the Unrecaptured Section 1250
+    Gain Worksheet (line 15) charge a short-term loss against these gains
+    before they reach Schedule D lines 18 and 19. That netting is not
+    modeled, so such a return is refused rather than overtaxed.
+    """
+    special = {
+        name: getattr(tax_input, name)
+        for name in SPECIAL_RATE_GAIN_INPUTS
+        if getattr(tax_input, name) > 0
+    }
+    if not special or tax_input.short_term_capital_gains >= 0:
+        return
+    given = ", ".join(f"{name}={value!r}" for name, value in special.items())
+    raise UnsupportedInputError(
+        f"tenforty cannot compute {given} with short_term_capital_gains="
+        f"{tax_input.short_term_capital_gains!r}: the 28% Rate Gain Worksheet "
+        "and the Unrecaptured Section 1250 Gain Worksheet reduce these gains by a "
+        "short-term loss, and that netting is not modeled. Pass "
+        "collectibles_gain=0 and unrecaptured_section_1250_gain=0 only if those "
+        "worksheets reduce both to zero.",
+        code="special_rate_gain_with_loss",
+        identifier="short_term_capital_gains",
+    )
 
 
 def with_fields_set(
@@ -1794,6 +1893,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -1991,6 +2092,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             # OTS 2025 output uses L11a/L11b; L11b is AGI after adjustments.
@@ -2179,6 +2282,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2327,6 +2432,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2399,6 +2506,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2471,6 +2580,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2542,6 +2653,7 @@ _NATURAL_FORM_CONFIG = [
             "filer_blind": _filer_blind_box,
             "spouse_blind": _spouse_blind_box,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
         },
         "output_map": {
             "L8b": "adjusted_gross_income",
@@ -2613,6 +2725,7 @@ _NATURAL_FORM_CONFIG = [
             "filer_blind": _filer_blind_box,
             "spouse_blind": _spouse_blind_box,
             "incentive_stock_option_gains": "AMTws3",  # Other adjustments under AMT
+            "collectibles_gain": "Collectibles",
         },
         "output_map": {
             "L7": "adjusted_gross_income",

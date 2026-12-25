@@ -94,7 +94,9 @@ fn amount_sign(field: &str) -> Option<bool> {
         | "state_and_local_taxes"
         | "qualified_tips"
         | "qualified_overtime"
-        | "vehicle_loan_interest" => Some(true),
+        | "vehicle_loan_interest"
+        | "collectibles_gain"
+        | "unrecaptured_section_1250_gain" => Some(true),
         "w2_income"
         | "self_employment_income"
         | "qualified_dividends"

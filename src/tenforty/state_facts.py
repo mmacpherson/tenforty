@@ -1707,6 +1707,58 @@ def az_long_term_gain_assumption(
     )
 
 
+MA_COLLECTIBLES_ID = "ma.schedule_b.line_11.collectibles_not_separated"
+_MA_COLLECTIBLES_TEXT = (
+    "The Massachusetts Form 1 instructions put long-term gain on collectibles "
+    "on Schedule B line 11, with its own deduction (line 27) and rate, not "
+    "with other long-term gain on Schedule D. collectibles_gain is left in the "
+    "Schedule D long-term gain here and taxed at 5%, so the Schedule B "
+    "treatment of collectibles is not computed and Massachusetts tax can "
+    "differ. There is no Massachusetts input for it yet."
+)
+MT_SPECIAL_RATE_GAIN_ID = "mt.form_2.line_2.net_long_term_gain_not_entered"
+_MT_SPECIAL_RATE_GAIN_TEXT = (
+    "Montana Form 2 taxes net long-term capital gain (generally the lesser of "
+    "federal Schedule D lines 15 and 16) at its capital gain rates, but no "
+    "input reaches Form 2 line 2 here: it stays zero, and all long-term gain, "
+    "collectibles_gain and unrecaptured_section_1250_gain included, is taxed "
+    "at Montana's ordinary rates, so Montana tax can be too high."
+)
+
+
+def state_special_rate_gain_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the record for a state whose own gain rates ignore the federal split.
+
+    The federal Schedule D Tax Worksheet taxes these gains at up to 25% and
+    28%; a state that taxes long-term gain at its own rates does not follow
+    that split here. States that tax gains as ordinary income, or start from
+    federal tax, need no record.
+    """
+    collectibles = _positive_income(inputs, "collectibles_gain")
+    unrecaptured = _positive_income(inputs, "unrecaptured_section_1250_gain")
+    if row.engine != "graph":
+        return None
+    if row.state == "MA" and collectibles > 0:
+        return Assumption(
+            id=MA_COLLECTIBLES_ID,
+            state="MA",
+            input_path="collectibles_gain",
+            value=collectibles,
+            text=_MA_COLLECTIBLES_TEXT,
+        )
+    if row.state == "MT" and collectibles + unrecaptured > 0:
+        return Assumption(
+            id=MT_SPECIAL_RATE_GAIN_ID,
+            state="MT",
+            input_path=None,
+            value=None,
+            text=_MT_SPECIAL_RATE_GAIN_TEXT,
+        )
+    return None
+
+
 AZ_US_INTEREST_ID = "az.form_140.line_28.us_obligation_interest_taxed"
 _AZ_US_INTEREST_YEARS: tuple[int, ...] = (2024, 2025)
 _AZ_US_INTEREST_TEXT = (

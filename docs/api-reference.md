@@ -90,6 +90,8 @@ it into your project. The Python guides work offline without any extra tools.
 | `ordinary_dividends`         | float                    | 0.0                 | Total ordinary dividends, including qualified |
 | `short_term_capital_gains`   | float                    | 0.0                 |                                    |
 | `long_term_capital_gains`    | float                    | 0.0                 |                                    |
+| `collectibles_gain`          | float                    | 0.0                 | Keyword-only. 28% rate gain, Schedule D line 18 (collectibles), the part of `long_term_capital_gains` taxed at up to 28%: never added to it. Non-negative; with `unrecaptured_section_1250_gain` it may not exceed `long_term_capital_gains` (`ValueError`). Taxed through the Schedule D Tax Worksheet and Form 6251 Part III (graph, 2024 and later). OTS refuses a positive amount in every year (code `ots_special_rate_gain`); any backend refuses it with a negative `short_term_capital_gains` (code `special_rate_gain_with_loss`) |
+| `unrecaptured_section_1250_gain` | float                | 0.0                 | Keyword-only. Schedule D line 19, the part of `long_term_capital_gains` taxed at up to 25%; otherwise as `collectibles_gain` |
 | `self_employment_income`     | float                    | 0.0                 | Schedule C profit used by Schedule SE and QBI. On a Married/Joint return it is a household total: Schedule SE is figured once, as one spouse's, with all `w2_income` taken as the other spouse's wages, and `federal.schedule_se.joint_one_schedule_se` is recorded in `result.assumptions` from $400 of net earnings ([coverage](coverage.md#situations)) |
 | `qbi_w2_wages`               | float                    | 0.0                 | W-2 wages paid by the QBI business or aggregation |
 | `qbi_ubia`                   | float                    | 0.0                 | UBIA of qualified property for that business or aggregation |
@@ -138,8 +140,9 @@ partly failed, or mixed engines under `backend="auto"`:
 
 - the inputs, in the order of the `evaluate_returns` signature (`year`
   through `spouse_65_or_older`, then the keyword-only `filer_blind`,
-  `spouse_blind`, `filer_claimable_as_dependent`,
-  `spouse_claimable_as_dependent`, `num_ctc_dependents`,
+  `spouse_blind`, `collectibles_gain`, `unrecaptured_section_1250_gain`,
+  `filer_claimable_as_dependent`, `spouse_claimable_as_dependent`,
+  `num_ctc_dependents`,
   `tax_exempt_interest`, `num_eitc_children`, `eitc_eligible`,
   `federal_itemized_regular_tax`, `federal_itemized_amt` and `state_facts`),
   then the return fields of `InterpretedTaxReturn`;

@@ -1,5 +1,33 @@
 ## [Unreleased]
 
+### Fixed — 28% rate gain and unrecaptured section 1250 gain are taxed at their own rates
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `collectibles_gain` (Schedule D line
+  18) and `unrecaptured_section_1250_gain` (line 19), default 0. Each is a
+  part of `long_term_capital_gains`, never added to it. Before, every
+  long-term gain was taxed at 0%, 15% and 20%, which understated tax on
+  these gains with nothing said.
+- The graph (2024 and 2025) uses the Schedule D Tax Worksheet when either is
+  positive, and Form 6251 Part III as printed for the AMT. 2025 Single, wages
+  $700,000, $100,000 of collectibles gain: regular tax $238,192.75 and total
+  tax $246,492.75, $8,000 more than the same gain taxed at 20%.
+- Validation: each is non-negative, and their sum may not exceed
+  `long_term_capital_gains` (`ValueError`). A positive amount with negative
+  `short_term_capital_gains` raises `UnsupportedInputError` (code
+  `special_rate_gain_with_loss`). OTS refuses a positive amount in every year
+  (code `ots_special_rate_gain`), so 2018–2023 cannot compute these gains.
+- Missouri and Oregon allow a deduction for federal tax, so the higher
+  federal tax these gains produce can increase it and lower their state tax. Massachusetts (Schedule B collectibles) and Montana
+  (Form 2 line 2) record what they leave out in `result.assumptions`
+  ([State facts](docs/state-facts.md)).
+- A return with either amount positive records
+  `federal.schedule_d.lines_18_19.final_amounts_as_supplied`: the amounts are
+  used as the final Schedule D lines 18 and 19, with no loss allocation or
+  excluded source worked. A negative short_term_capital_gains is still
+  refused beside either amount.
+- With both inputs 0, results are unchanged.
+
 ### Added — `filer_claimable_as_dependent` and `spouse_claimable_as_dependent`
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and

@@ -87,6 +87,12 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
   U.S. obligations; tax is overstated by 5% of any such interest, which also
   counts toward No Tax Status and the credit limit (tenforty-s48h.91). There is
   no input yet. Both backends report it on 2024-2025 returns with interest.
+- `ma.schedule_b.line_11.collectibles_not_separated` (graph): a positive
+  `collectibles_gain` stays in the Schedule D long-term gain and is taxed at
+  5%. The Form 1 instructions put long-term collectibles gain on Schedule B
+  line 11, with its own deduction (line 27) and rate; that treatment is not
+  computed, so Massachusetts tax can differ. There is no Massachusetts input
+  yet.
 
 ## Inputs refused or not read
 
