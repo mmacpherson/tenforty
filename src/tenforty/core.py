@@ -1059,30 +1059,37 @@ basic amounts, by year (Form 1040 instructions for each year;
 tests/fixtures/claimable-dependent/evidence.md lists the pages)."""
 
 
-_EARNINGS_AFTER_MAX_SE_DEDUCTION = 1 - 0.5 * 0.153 * 0.9235
+_EARNINGS_AFTER_MAX_SE_DEDUCTION = (
+    1 - SCHEDULE_SE_NET_EARNINGS_RATE * Fraction(153, 1000) / 2
+)
 """Schedule SE: the deductible half of SE tax is at most half of 15.3% of 92.35%
 of the profit, so earned income keeps at least this share of it."""
 
 
+def _exact_amount(value: object) -> Fraction:
+    return Fraction(str(value or 0))
+
+
 def _earned_income_floor(
     natural_form_values: dict[str, Any],
-) -> tuple[float, bool]:
+) -> tuple[Fraction, bool]:
     """Return a lower bound on worksheet earned income, and whether it is exact.
 
-    Wages count in full, and so does a business loss. A profit whose net
-    earnings (92.35% of it, Schedule SE line 4a) are under $400 owes no
-    self-employment tax (line 4c), so it counts in full too; the stop is
-    tested on both the exact decimal product and the engines' floating-point
+    Amounts are read as the decimals the caller wrote, and the bound is exact
+    rational arithmetic, so a sum the caller sees as equal to the cap is not
+    lost to binary rounding. Wages count in full, and so does a business loss.
+    A profit whose net earnings (92.35% of it, Schedule SE line 4a) are under
+    $400 owes no self-employment tax (line 4c), so it counts in full too; the
+    stop is tested on both the exact product and the engines' floating-point
     one, and either reaching $400 takes the bound. Above the stop, the profit
     keeps at least ``_EARNINGS_AFTER_MAX_SE_DEDUCTION`` of itself.
     """
-    wages = float(natural_form_values.get("w2_income") or 0.0)
-    business = natural_form_values.get("self_employment_income") or 0.0
-    profit = float(business)
+    wages = _exact_amount(natural_form_values.get("w2_income"))
+    business = natural_form_values.get("self_employment_income") or 0
+    profit = _exact_amount(business)
     below_stop = (
-        Fraction(str(business)) * SCHEDULE_SE_NET_EARNINGS_RATE
-        < SCHEDULE_SE_MINIMUM_NET_EARNINGS
-        and profit * 0.9235 < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+        profit * SCHEDULE_SE_NET_EARNINGS_RATE < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+        and float(business) * 0.9235 < SCHEDULE_SE_MINIMUM_NET_EARNINGS
     )
     if profit <= 0 or below_stop:
         return wages + profit, True
@@ -1129,13 +1136,13 @@ def _require_ots_dependent_worksheet(
         return
     if exact:
         finding = (
-            f"Here earned income ({earned:,.2f} from w2_income and "
+            f"Here earned income ({float(earned):,.2f} from w2_income and "
             f"self_employment_income) plus ${add_on:,} is below the ${basic:,} "
             "basic amount, so the worksheet limits the standard deduction."
         )
     else:
         finding = (
-            f"Here earned income is at least about {earned:,.2f} (w2_income, and "
+            f"Here earned income is at least about {float(earned):,.2f} (w2_income, and "
             "self_employment_income less the most its deductible half of "
             f"self-employment tax can be), and that plus ${add_on:,} is below "
             f"the ${basic:,} basic amount, so tenforty cannot establish that the "

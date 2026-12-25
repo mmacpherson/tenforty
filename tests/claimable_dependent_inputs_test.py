@@ -244,6 +244,46 @@ def test_ots_refusal_above_the_stop_says_only_what_it_can_establish(route):
 
 
 @pytest.mark.requires_ots
+@pytest.mark.parametrize("route", ["public", "reference"])
+@pytest.mark.parametrize(
+    ("year", "wages", "loss"),
+    [(2025, 16_384.01, -1_084.01), (2024, 16_384.03, -2_234.03)],
+)
+@pytest.mark.parametrize(("cents", "computed"), [(-1, False), (0, True), (1, True)])
+def test_ots_compares_earned_income_with_the_cap_exactly(
+    route, year, wages, loss, cents, computed
+):
+    """Wages less a whole-cent loss that equal the cap exactly reach the basic amount.
+
+    2025: 16,384.01 - 1,084.01 = 15,300, plus $450 is the $15,750 basic
+    amount; 2024: 16,384.03 - 2,234.03 = 14,150, plus $450 is $14,600. Binary
+    addition gives 15,299.999999999998 for the first; the guard sums the
+    decimals as written. One cent less wages is limited and refused.
+    """
+    evaluate = (
+        ots_reference.evaluate_return
+        if route == "reference"
+        else functools.partial(tenforty.evaluate_return, allow_unvalidated=True)
+    )
+    kwargs = dict(
+        year=year,
+        backend="ots",
+        w2_income=round(wages + cents / 100, 2),
+        self_employment_income=loss,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        if not computed:
+            with pytest.raises(UnsupportedInputError, match="limits the standard"):
+                evaluate(filer_claimable_as_dependent=True, **kwargs)
+            return
+        claimable = evaluate(filer_claimable_as_dependent=True, **kwargs)
+        plain = evaluate(**kwargs)
+    assert claimable.federal_taxable_income == plain.federal_taxable_income
+    assert claimable.federal_total_tax == plain.federal_total_tax
+
+
+@pytest.mark.requires_ots
 def test_ots_wage_refusal_states_the_limit():
     """With wages only, earned income is exact, and the message says the worksheet limits."""
     with pytest.raises(UnsupportedInputError) as refused:
