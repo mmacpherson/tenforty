@@ -182,11 +182,15 @@ Each appears in `result.assumptions` only where it can change the result.
   combined federal and Maine tax is not optimized.
 - `me.form_1040me.line_13.spouse_exemption_not_included`, on a married
   filing separately return with `spouse_65_or_older` or `spouse_blind` and
-  `dependent_exemptions` below the two-exemption total: the spouse's box is
-  applied to line 17, which the instructions allow only if you can claim an
-  exemption for your spouse, but line 13 still counts one exemption. Maine
-  taxable income can be too high by up to $5,000 (2024) or $5,150 (2025).
-  Pass `dependent_exemptions=10_000` (2024) or `10_300` (2025).
+  `dependent_exemptions` below the two-exemption total after rounding to
+  whole dollars (as line 18 rounds it): the spouse's box enters the line 17
+  standard deduction calculation, which the instructions allow only if you
+  can claim an exemption for your spouse. With no `dependent_exemptions`, or
+  one at or below one exemption, line 13 counts one exemption by default
+  (value `one_exemption`): Maine taxable income can be too high by up to
+  $5,000 (2024) or $5,150 (2025). A total between one and two exemptions is
+  used as given and is incomplete (value `below_two_exemptions`). Pass
+  `dependent_exemptions=10_000` (2024) or `10_300` (2025).
 - `me.schedule_a.line_1.dependent_credit_refundable`, on a return with
   `num_dependents`: the dependent exemption tax credit ($300 each in 2024,
   less $7.50 per $1,000 of Maine AGI over $200,000 or $400,000 joint; $305
@@ -214,7 +218,8 @@ Each appears in `result.assumptions` only where it can change the result.
   used. Its only use is a separate return that claims the spouse's exemption
   (line 13 of 2), which needs `dependent_exemptions=10_000` (2024) or `10_300`
   (2025). A separate return with a spouse box (`spouse_65_or_older` or
-  `spouse_blind`) and no such total reports
+  `spouse_blind`) and a total below it, after rounding to whole dollars,
+  reports
   `me.form_1040me.line_13.spouse_exemption_not_included`.
 - `num_dependents` changes no figure: it is read only for the dependent
   credit record above.

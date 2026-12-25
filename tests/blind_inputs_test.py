@@ -867,3 +867,76 @@ def test_spouse_only_separate_return_is_a_possible_omission(state, ident):
     assert caveat not in with_filer.text
     assert caveat not in joint_spouse.text
     assert (caveat in spouse_only.text) == (state != "ND")
+
+
+_ME_HALF_DOLLAR_EDGES = {
+    # year: (a cent below the rounding edge, the edge); line 18 rounds the
+    # supplied total to whole dollars, half up (MEME1040_2024/2025.hs).
+    2024: (9_999.49, 9_999.50),
+    2025: (10_299.49, 10_299.50),
+}
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("flag", ["spouse_blind", "spouse_65_or_older"])
+def test_maine_spouse_exemption_record_follows_the_rounded_total(year, flag):
+    """Structural: the record goes exactly where the rounded total reaches two exemptions.
+
+    A cent below the half-dollar edge rounds to one dollar short: the record
+    stays and taxable income is $1 above the two-exemption figure; at the edge
+    the total rounds up to the full amount and the record goes.
+    """
+    below, edge = _ME_HALF_DOLLAR_EDGES[year]
+    common = dict(
+        year=year,
+        state="ME",
+        filing_status="Married/Sep",
+        w2_income=70_000,
+        **{flag: True},
+    )
+    full = _graph(**common, dependent_exemptions=_ME_TWO_EXEMPTIONS[year])
+    short = _graph(**common, dependent_exemptions=below)
+    rounded_up = _graph(**common, dependent_exemptions=edge)
+    short_ids = [a for a in short.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+    assert [a.value for a in short_ids] == ["below_two_exemptions"]
+    assert not [a for a in rounded_up.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+    assert rounded_up.state_taxable_income == full.state_taxable_income
+    assert short.state_taxable_income - full.state_taxable_income == pytest.approx(
+        1.0, abs=1e-6
+    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_spouse_exemption_record_wording(year):
+    """Structural: the default says one exemption; an incomplete total says so."""
+    common = dict(
+        year=year,
+        state="ME",
+        filing_status="Married/Sep",
+        w2_income=70_000,
+        spouse_blind=True,
+    )
+    total = _ME_TWO_EXEMPTIONS[year]
+
+    def record(**kwargs):
+        result = _graph(**common, **kwargs)
+        (found,) = [a for a in result.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+        return found
+
+    default = record()
+    assert default.value == "one_exemption"
+    assert "line 13 counts one exemption by default" in default.text
+    assert f"up to ${total / 2:,.0f}" in default.text
+    partial = record(dependent_exemptions=7_000)
+    assert partial.value == "below_two_exemptions"
+    assert "($7,000 after rounding to whole dollars) is used as given" in partial.text
+    assert f"less than the two-exemption total of ${total:,.0f}" in partial.text
+    assert f"up to ${total - 7_000:,.0f}" in partial.text
+    assert "by default" not in partial.text
+    seven = _graph(**common, dependent_exemptions=7_000)
+    full = _graph(**common, dependent_exemptions=total)
+    assert seven.state_taxable_income - full.state_taxable_income == pytest.approx(
+        total - 7_000, abs=1e-6
+    )

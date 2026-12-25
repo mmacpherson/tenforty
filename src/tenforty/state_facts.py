@@ -1943,18 +1943,28 @@ _ME_SPOUSE_BOX_SOURCE = {
 }
 
 
-def _me_separate_spouse_exemption_text(year: int) -> str:
+def _me_separate_spouse_exemption_text(year: int, supplied: int | None) -> str:
     total = ME_TWO_EXEMPTIONS[year]
+    if supplied is None:
+        line_13 = (
+            "line 13 counts one exemption by default, so Maine taxable income "
+            f"can be too high by up to ${total // 2:,}"
+        )
+    else:
+        line_13 = (
+            f"the dependent_exemptions total supplied (${supplied:,} after "
+            "rounding to whole dollars) is used as given and is less than the "
+            f"two-exemption total of ${total:,}, so Maine taxable income can be "
+            f"too high by up to ${total - supplied:,}"
+        )
     return (
         "On a married-filing-separately return, a spouse box (spouse_65_or_older "
         "or spouse_blind) counts on Form 1040ME line 17 only if you can claim an "
         f"exemption for your spouse ({_ME_SPOUSE_BOX_SOURCE[year]}), and that "
-        "same exemption makes line 13 two exemptions. The spouse's box is "
-        "applied to line 17, but line 13 still counts one exemption, so Maine "
-        f"taxable income can be too high by up to ${total // 2:,}. Pass "
-        "dependent_exemptions="
-        f"{total} (the line 18 total for two exemptions) to include the "
-        "spouse's exemption."
+        "same exemption makes line 13 two exemptions. The spouse's box enters "
+        f"the line 17 standard deduction calculation, but {line_13}. Pass "
+        f"dependent_exemptions={total} (the line 18 total for two exemptions) to "
+        "include the spouse's exemption."
     )
 
 
@@ -1965,8 +1975,12 @@ def me_separate_spouse_exemption_assumption(
 
     Graph only (OTS has no Maine program). The chart counts boxes 12c and 12d
     on a separate return only when the spouse's exemption can be claimed,
-    which also gives line 13 two exemptions; tenforty counts one unless
-    dependent_exemptions reaches the two-exemption total.
+    which also gives line 13 two exemptions. The forms round
+    dependent_exemptions to whole dollars and take the greater of it and one
+    exemption (MEME1040_2024.hs and MEME1040_2025.hs, lines 134-140), so the
+    record is suppressed once the rounded total reaches two exemptions. A
+    total at or below one exemption leaves the one-exemption default
+    (one_exemption); one between is used as given (below_two_exemptions).
     """
     if not (
         row.state == "ME"
@@ -1976,15 +1990,19 @@ def me_separate_spouse_exemption_assumption(
         and (inputs.get("spouse_65_or_older") or inputs.get("spouse_blind"))
     ):
         return None
-    supplied = inputs.get("dependent_exemptions") or 0
-    if isinstance(supplied, (int, float)) and supplied >= ME_TWO_EXEMPTIONS[row.year]:
+    total = ME_TWO_EXEMPTIONS[row.year]
+    supplied = _whole_dollars(inputs.get("dependent_exemptions"))
+    if supplied >= total:
         return None
+    above_default = supplied > total // 2
     return Assumption(
         id=ME_SEPARATE_SPOUSE_EXEMPTION_ID,
         state="ME",
         input_path="dependent_exemptions",
-        value="one_exemption",
-        text=_me_separate_spouse_exemption_text(row.year),
+        value="below_two_exemptions" if above_default else "one_exemption",
+        text=_me_separate_spouse_exemption_text(
+            row.year, supplied if above_default else None
+        ),
     )
 
 
