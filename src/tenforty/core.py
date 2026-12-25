@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from typing import Any, Literal, ParamSpec, TypeVar
 
 import dotenv
@@ -73,7 +74,11 @@ from .routing import (
     select_backend,
     warn_explicit_ots,
 )
-from .state_facts import StateFacts
+from .state_facts import (
+    SCHEDULE_SE_MINIMUM_NET_EARNINGS,
+    SCHEDULE_SE_NET_EARNINGS_RATE,
+    StateFacts,
+)
 
 dotenv.load_dotenv()
 
@@ -1106,6 +1111,131 @@ def _require_ots_reads_inputs(
             )
 
 
+_DEPENDENT_WORKSHEET_BY_YEAR: dict[int, tuple[int, dict[OTSFilingStatus, int]]] = {
+    year: (
+        add_on,
+        {
+            OTSFilingStatus.SINGLE: single,
+            OTSFilingStatus.MARRIED_SEPARATE: single,
+            OTSFilingStatus.MARRIED_JOINT: joint,
+            OTSFilingStatus.HEAD_OF_HOUSEHOLD: head,
+        },
+    )
+    for year, add_on, single, joint, head in (
+        (2018, 350, 12_000, 24_000, 18_000),
+        (2019, 350, 12_200, 24_400, 18_350),
+        (2020, 350, 12_400, 24_800, 18_650),
+        (2021, 350, 12_550, 25_100, 18_800),
+        (2022, 400, 12_950, 25_900, 19_400),
+        (2023, 400, 13_850, 27_700, 20_800),
+        (2024, 450, 14_600, 29_200, 21_900),
+        (2025, 450, 15_750, 31_500, 23_625),
+    )
+}
+"""Standard Deduction Worksheet for Dependents: the line 2 add-on and the line 3
+basic amounts, by year (Form 1040 instructions for each year;
+tests/fixtures/claimable-dependent/evidence.md lists the pages)."""
+
+
+_EARNINGS_AFTER_MAX_SE_DEDUCTION = (
+    1 - SCHEDULE_SE_NET_EARNINGS_RATE * Fraction(153, 1000) / 2
+)
+"""Schedule SE: the deductible half of SE tax is at most half of 15.3% of 92.35%
+of the profit, so earned income keeps at least this share of it."""
+
+
+def _exact_amount(value: object) -> Fraction:
+    return Fraction(str(value or 0))
+
+
+def _earned_income_floor(
+    natural_form_values: dict[str, Any],
+) -> tuple[Fraction, bool]:
+    """Return a lower bound on worksheet earned income, and whether it is exact.
+
+    Amounts are read as the decimals the caller wrote, and the bound is exact
+    rational arithmetic, so a sum the caller sees as equal to the cap is not
+    lost to binary rounding. Wages count in full, and so does a business loss.
+    A profit whose net earnings (92.35% of it, Schedule SE line 4a) are under
+    $400 owes no self-employment tax (line 4c), so it counts in full too; the
+    stop is tested on both the exact product and the engines' floating-point
+    one, and either reaching $400 takes the bound. Above the stop, the profit
+    keeps at least ``_EARNINGS_AFTER_MAX_SE_DEDUCTION`` of itself.
+    """
+    wages = _exact_amount(natural_form_values.get("w2_income"))
+    business = natural_form_values.get("self_employment_income") or 0
+    profit = _exact_amount(business)
+    below_stop = (
+        profit * SCHEDULE_SE_NET_EARNINGS_RATE < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+        and float(business) * 0.9235 < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+    )
+    if profit <= 0 or below_stop:
+        return wages + profit, True
+    return wages + profit * _EARNINGS_AFTER_MAX_SE_DEDUCTION, False
+
+
+def _require_ots_dependent_worksheet(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    """Refuse a claimable filer's OTS return unless the worksheet gives the basic amount.
+
+    No OTS federal program has the Standard Deduction Worksheet for Dependents:
+    each applies the full basic standard deduction and prints that it assumes
+    nobody can claim the filer. The worksheet's amount (before the age and
+    blindness boxes) is the larger of earned income plus the add-on and a
+    minimum, but no more than the basic amount, so it is the basic amount
+    exactly when earned income plus the add-on reaches it. There OTS is right
+    and the return is computed. The test uses ``_earned_income_floor``, exact
+    for wages, losses and profits under the Schedule SE stop, and a lower
+    bound above it. So OTS never computes a return the worksheet limits; it
+    can refuse a return with a larger profit whose exact earned income just
+    reaches the basic amount, and its message then says only that OTS cannot
+    establish the full amount.
+    """
+    filing_status = natural_form_values.get("filing_status")
+    joint = filing_status == OTSFilingStatus.MARRIED_JOINT
+    flags = [
+        name
+        for name in (
+            "filer_claimable_as_dependent",
+            "spouse_claimable_as_dependent",
+        )
+        if natural_form_values.get(name)
+        and (name == "filer_claimable_as_dependent" or joint)
+    ]
+    if not flags or year not in _DEPENDENT_WORKSHEET_BY_YEAR:
+        return
+    add_on, basic_amounts = _DEPENDENT_WORKSHEET_BY_YEAR[year]
+    basic = basic_amounts.get(filing_status)
+    if basic is None:
+        return
+    earned, exact = _earned_income_floor(natural_form_values)
+    if earned + add_on >= basic:
+        return
+    if exact:
+        finding = (
+            f"Here earned income ({float(earned):,.2f} from w2_income and "
+            f"self_employment_income) plus ${add_on:,} is below the ${basic:,} "
+            "basic amount, so the worksheet limits the standard deduction."
+        )
+    else:
+        finding = (
+            f"Here earned income is at least about {float(earned):,.2f} (w2_income, and "
+            "self_employment_income less the most its deductible half of "
+            f"self-employment tax can be), and that plus ${add_on:,} is below "
+            f"the ${basic:,} basic amount, so tenforty cannot establish that the "
+            "worksheet allows the full basic amount."
+        )
+    raise UnsupportedInputError(
+        "OTS has no Standard Deduction Worksheet for Dependents: its "
+        f"{year} federal program applies the full basic standard deduction, "
+        "assuming nobody can claim the filer, so it cannot apply "
+        f"{flags[0]}=True on {_ots_return_where(year, state)}. "
+        + finding
+        + _graph_remedy(year, state)
+    )
+
+
 def _ots_return_where(year: int, state: OTSState) -> str:
     state_form_id = STATE_TO_FORM.get(state)
     if state_form_id is not None:
@@ -1395,6 +1525,7 @@ def require_ots_supports(
     require_ots_serves(year, state)
     _require_ots_special_gains(year, state, natural_form_values)
     _require_ots_reads_inputs(year, state, natural_form_values)
+    _require_ots_dependent_worksheet(year, state, natural_form_values)
     require_ots_state_inputs(year, state, natural_form_values)
     _require_ots_federal_itemized(state, natural_form_values, year)
     _require_ots_ny_tax_worksheets(year, state, natural_form_values)
@@ -1691,6 +1822,7 @@ def recorded_assumptions(
     state_facts: Mapping[str, object],
     reported_lines: Iterable[str] = (),
     present: frozenset[str] = frozenset(),
+    federal_total_tax: float | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1700,7 +1832,8 @@ def recorded_assumptions(
     return's natural inputs, for conventions that apply only when an amount is
     present. ``reported_lines`` are the ids of the graph's line-conditional
     assumptions whose line was 1 for this return. ``present`` names the
-    inputs the caller supplied non-null.
+    inputs the caller supplied non-null. ``federal_total_tax`` is the
+    computed Form 1040 line 24, for records that depend on it.
     """
     records = list(
         _facts.recorded_assumptions(
@@ -1777,6 +1910,12 @@ def recorded_assumptions(
     if ctc_children is not None:
         records.append(ctc_children)
     records.extend(_facts.state_blindness_assumptions(row, inputs))
+    dependent_records = (
+        _facts.form_8615_assumption(row, inputs),
+        _facts.dependent_joint_return_assumption(row, inputs, federal_total_tax),
+    )
+    records.extend(record for record in dependent_records if record is not None)
+    records.extend(_facts.state_claimable_dependent_assumptions(row, inputs))
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -1862,6 +2001,7 @@ def _evaluate_with_engine(
                     tax_input._state_facts,
                     reported_lines,
                     _present_inputs(tax_input),
+                    result.federal_total_tax,
                 )
             }
         )
@@ -1990,6 +2130,8 @@ def evaluate_return(
     spouse_blind: bool = False,
     collectibles_gain: float = 0.0,
     unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -2070,6 +2212,8 @@ def _evaluate_return(
     spouse_blind: bool,
     collectibles_gain: float,
     unrecaptured_section_1250_gain: float,
+    filer_claimable_as_dependent: bool,
+    spouse_claimable_as_dependent: bool,
     num_ctc_dependents: int | None,
     tax_exempt_interest: float,
     num_eitc_children: int | None,
@@ -2117,6 +2261,8 @@ def _evaluate_return(
         spouse_blind=spouse_blind,
         collectibles_gain=collectibles_gain,
         unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         federal_itemized=federal_itemized,
     )
     if supplied is not None:
@@ -2179,6 +2325,8 @@ def evaluate_returns(
     spouse_blind: list[bool] | bool = False,
     collectibles_gain: list[float] | float = 0.0,
     unrecaptured_section_1250_gain: list[float] | float = 0.0,
+    filer_claimable_as_dependent: list[bool] | bool = False,
+    spouse_claimable_as_dependent: list[bool] | bool = False,
     num_ctc_dependents: list[int | None] | int | None = None,
     tax_exempt_interest: list[float] | float = 0.0,
     num_eitc_children: list[int | None] | int | None = None,
@@ -2258,6 +2406,8 @@ def _evaluate_returns(
     spouse_blind: list[bool] | bool,
     collectibles_gain: list[float] | float,
     unrecaptured_section_1250_gain: list[float] | float,
+    filer_claimable_as_dependent: list[bool] | bool,
+    spouse_claimable_as_dependent: list[bool] | bool,
     num_ctc_dependents: list[int | None] | int | None,
     tax_exempt_interest: list[float] | float,
     num_eitc_children: list[int | None] | int | None,
@@ -2326,6 +2476,8 @@ def _evaluate_returns(
     spouse_blind_values = ensure_list(spouse_blind)
     collectibles_gain_values = ensure_list(collectibles_gain)
     unrecaptured_section_1250_gain_values = ensure_list(unrecaptured_section_1250_gain)
+    filer_claimable_as_dependent_values = ensure_list(filer_claimable_as_dependent)
+    spouse_claimable_as_dependent_values = ensure_list(spouse_claimable_as_dependent)
 
     if mode == "zip":
         all_lists = [
@@ -2361,6 +2513,8 @@ def _evaluate_returns(
             ("spouse_blind", spouse_blind_values),
             ("collectibles_gain", collectibles_gain_values),
             ("unrecaptured_section_1250_gain", unrecaptured_section_1250_gain_values),
+            ("filer_claimable_as_dependent", filer_claimable_as_dependent_values),
+            ("spouse_claimable_as_dependent", spouse_claimable_as_dependent_values),
             ("tax_exempt_interest", tax_exempt_interests),
             ("num_eitc_children", nums_eitc_children),
             ("eitc_eligible", eitc_eligibles),
@@ -2415,6 +2569,12 @@ def _evaluate_returns(
         unrecaptured_section_1250_gain_values = broadcast(
             unrecaptured_section_1250_gain_values
         )
+        filer_claimable_as_dependent_values = broadcast(
+            filer_claimable_as_dependent_values
+        )
+        spouse_claimable_as_dependent_values = broadcast(
+            spouse_claimable_as_dependent_values
+        )
         tax_exempt_interests = broadcast(tax_exempt_interests)
         nums_eitc_children = broadcast(nums_eitc_children)
         eitc_eligibles = broadcast(eitc_eligibles)
@@ -2452,6 +2612,8 @@ def _evaluate_returns(
         "spouse_blind",
         "collectibles_gain",
         "unrecaptured_section_1250_gain",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
         "num_ctc_dependents",
         "tax_exempt_interest",
         "num_eitc_children",
@@ -2490,6 +2652,8 @@ def _evaluate_returns(
         spouse_blind_values,
         collectibles_gain_values,
         unrecaptured_section_1250_gain_values,
+        filer_claimable_as_dependent_values,
+        spouse_claimable_as_dependent_values,
         nums_ctc_dependents,
         tax_exempt_interests,
         nums_eitc_children,
@@ -2591,6 +2755,7 @@ def _evaluate_returns(
                                 facts,
                                 output.get(REPORTED_LINES, ()),
                                 _present_inputs(validated_input),
+                                output["federal_total_tax"],
                             )
                         ]
                     }
@@ -3007,6 +3172,8 @@ def marginal_rate(
     spouse_blind: bool = False,
     collectibles_gain: float = 0.0,
     unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3068,6 +3235,8 @@ def marginal_rate(
         spouse_blind=spouse_blind,
         collectibles_gain=collectibles_gain,
         unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -3118,6 +3287,8 @@ def marginal_rates(
     spouse_blind: bool = False,
     collectibles_gain: float = 0.0,
     unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3178,6 +3349,8 @@ def marginal_rates(
         spouse_blind=spouse_blind,
         collectibles_gain=collectibles_gain,
         unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -3227,6 +3400,8 @@ def solve_for_income(
     spouse_blind: bool = False,
     collectibles_gain: float = 0.0,
     unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3356,6 +3531,8 @@ def solve_for_income(
         spouse_blind=spouse_blind,
         collectibles_gain=collectibles_gain,
         unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         federal_itemized=federal_itemized,
     )
 

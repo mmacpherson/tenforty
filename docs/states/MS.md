@@ -187,6 +187,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Credit for tax paid to another state** (line 18, Form 80-160): no input
   (tenforty-s48h.93). A resident with income taxed by another state can owe
   much less than reported, up to the Mississippi tax on that income.

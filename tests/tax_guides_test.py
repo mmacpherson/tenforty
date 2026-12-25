@@ -118,6 +118,20 @@ def test_indiana_counties_match_published_county_table(year):
         tf.guide(year=year).county_code("Tippecanoe")
 
 
+def test_interview_asks_whether_someone_can_claim_you():
+    """The dependent-filer question follows blindness and names the worksheet."""
+    questions = tf.guide(year=2025).questions
+    claimable = next(q for q in questions if "filer_claimable_as_dependent" in q.inputs)
+    assert claimable.inputs == (
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
+    )
+    assert "Standard Deduction Worksheet for Dependents" in claimable.prompt
+    assert "cannot claim dependents" in claimable.prompt
+    blind = next(q for q in questions if "filer_blind" in q.inputs)
+    assert questions.index(claimable) == questions.index(blind) + 1
+
+
 def test_interview_asks_about_blindness_beside_age():
     """The blind boxes are asked, with the IRS definition, for filer and spouse."""
     questions = tf.guide(year=2025).questions
@@ -197,7 +211,9 @@ def test_federal_guide_says_what_is_left_out(year):
         "education, child and dependent care and saver's credits",
         "records each such provision as not applied",
         "state.blindness.provision_not_researched",
-        "someone who can be claimed as a dependent gets the full standard deduction",
+        "limited standard deduction of the Standard Deduction Worksheet for Dependents",
+        "federal.form_8615.not_applied",
+        "state.claimable_dependent.provision_not_researched",
         "a nonresident or dual-status alien is computed as a full-year resident",
         "self-employment tax is not worked out per spouse and can be too high or too low",
         "28% rate gain and unrecaptured section 1250 gain are taken as the Schedule D line 18 and 19 amounts",

@@ -75,7 +75,8 @@ us1040_2025 = form "us_1040" 2025 $ do
   -- blind at the end of 2025. One when checked. The spouse boxes count toward
   -- the standard deduction only for married filing jointly or separately (the
   -- chart's MFS footnote: a spouse with no income who is not filing and cannot
-  -- be claimed as a dependent). The dependent-filer limit is not modeled.
+  -- be claimed as a dependent). The dependent-filer limit is the
+  -- Standard Deduction Worksheet for Dependents, below.
   filer65 <- keyInput "Filer65" "filer_65_or_older" "Filer was born before January 2, 1961"
   bindsConcept pythonInput "Filer65" "filer-age-65"
   spouse65 <- keyInput "Spouse65" "spouse_65_or_older" "Spouse was born before January 2, 1961"
@@ -84,6 +85,10 @@ us1040_2025 = form "us_1040" 2025 $ do
   bindsConcept pythonInput "FilerBlind" "filer-blind"
   spouseBlind <- keyInput "SpouseBlind" "spouse_blind" "Spouse was blind at the end of 2025"
   bindsConcept pythonInput "SpouseBlind" "spouse-blind"
+  filerClaimable <- keyInput "FilerClaimable" "filer_claimable_as_dependent" "Someone can claim the filer as a dependent for 2025"
+  bindsConcept pythonInput "FilerClaimable" "filer-claimable-as-dependent"
+  spouseClaimable <- keyInput "SpouseClaimable" "spouse_claimable_as_dependent" "Someone can claim the spouse, on a joint return, as a dependent for 2025"
+  bindsConcept pythonInput "SpouseClaimable" "spouse-claimable-as-dependent"
 
   -- Additional standard deduction: the age-65/blind chart less the basic
   -- amount, a fixed amount per box checked.
@@ -109,9 +114,41 @@ us1040_2025 = form "us_1040" 2025 $ do
     interior "BaseStdDed" "base_standard_deduction" $
       byStatusE (fmap lit standardDeduction2025)
 
+  -- Standard Deduction Worksheet for Dependents (2025 Instructions for Form
+  -- 1040, PDF p.35): "Use this worksheet only if someone can claim you, or
+  -- your spouse if filing jointly, as a dependent." A spouse who can be
+  -- claimed counts only on a joint return. Line 1 is earned income: per the
+  -- worksheet's footnote, Form 1040 line 1z and Schedule 1 lines 3, 6, 8r,
+  -- 8t and 8u, minus Schedule 1 line 15 (lines 8t and 8u are not modeled).
+  -- Line 2 is the larger of line 1 plus the add-on and the minimum, line 3
+  -- the basic standard deduction, line 4a the smaller of lines 2 and 3, and
+  -- line 4b the same age/blind boxes as the chart (line 4c = 4a + 4b).
+  spouseClaimableCounts <-
+    interior "SpouseClaimableCounts" "spouse_claimable_counts" $
+      byStatusE (byStatus (dollars 0) spouseClaimable (dollars 0) (dollars 0) (dollars 0))
+  dependentWorksheetApplies <-
+    interior "DependentWorksheetApplies" "dependent_worksheet_applies" $
+      ifPos (filerClaimable .+. spouseClaimableCounts) (dollars 1) (dollars 0)
+  depWsBusinessIncome <- interior "DepWs_Sch1L3" "business_income" $ importForm usSchedule1L3
+  depWsFarmIncome <- interior "DepWs_Sch1L6" "farm_income" $ importForm usSchedule1L6
+  depWsScholarship <- interior "DepWs_Sch1L8r" "taxable_scholarship" $ importForm usSchedule1L8r
+  depWsSeDeduction <- interior "DepWs_Sch1L15" "self_employment_tax_deduction" $ importForm usSchedule1L15
+  depWsL1 <-
+    interior "DepWs_L1" "dependent_worksheet_earned_income" $
+      sumOf [l1z, depWsBusinessIncome, depWsFarmIncome, depWsScholarship] .-. depWsSeDeduction
+  depWsL2 <-
+    interior "DepWs_L2" "dependent_worksheet_line_2" $
+      greaterOf (depWsL1 .+. lit dependentStdDedAddOn2025) (lit dependentStdDedMinimum2025)
+  depWsL4a <-
+    interior "DepWs_L4a" "dependent_worksheet_line_4a" $
+      minE depWsL2 baseStdDed
+  basicStdDed <-
+    interior "BasicStdDedAllowed" "basic_standard_deduction_allowed" $
+      ifPos dependentWorksheetApplies depWsL4a baseStdDed
+
   stdDed <-
     interior "StdDed" "standard_deduction" $
-      baseStdDed .+. additionalStdDed
+      basicStdDed .+. additionalStdDed
 
   -- The itemize election (IRC 63(e)): negative elects the standard deduction
   -- even when Schedule A is larger; positive elects Schedule A even when it

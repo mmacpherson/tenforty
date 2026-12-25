@@ -6,6 +6,8 @@ module Tables2025
     -- * Standard Deduction
     standardDeduction2025,
     additionalStdDedPerBox2025,
+    dependentStdDedAddOn2025,
+    dependentStdDedMinimum2025,
 
     -- * Schedule A State and Local Tax Deduction Worksheet
     saltLimitationAmount2025,
@@ -137,6 +139,19 @@ standardDeduction2025 = byStatus 15750 31500 15750 23625 31500
 -- boxes). Order: Single, MFJ, MFS, HoH, QW
 additionalStdDedPerBox2025 :: ByStatus (Amount Dollars)
 additionalStdDedPerBox2025 = byStatus 2000 1600 1600 2000 1600
+
+-- | Standard Deduction Worksheet for Dependents, 2025 Instructions for Form
+-- 1040, PDF p.35, line 2: "Is your earned income more than $900? Yes. Add
+
+-- $450 to your earned income. No. Enter $1,350." The two branches meet
+-- ($900 + $450 = $1,350), so line 2 is the larger of earned income
+-- plus $450 and $1,350.
+
+dependentStdDedAddOn2025 :: Amount Dollars
+dependentStdDedAddOn2025 = 450
+
+dependentStdDedMinimum2025 :: Amount Dollars
+dependentStdDedMinimum2025 = 1350
 
 -- | State and Local Tax Deduction Worksheet, 2025 Instructions for Schedule A,
 -- PDF p.7. Line 1 is $40,000 for every status, MFS included; line 5 is the

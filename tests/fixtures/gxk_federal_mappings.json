@@ -9,6 +9,9 @@
     "filer_blind": [
       "us_1040_FilerBlind"
     ],
+    "filer_claimable_as_dependent": [
+      "us_1040_FilerClaimable"
+    ],
     "incentive_stock_option_gains": [
       "us_form_6251_L2k_iso_adjustment"
     ],
@@ -75,6 +78,9 @@
     "spouse_blind": [
       "us_1040_SpouseBlind"
     ],
+    "spouse_claimable_as_dependent": [
+      "us_1040_SpouseClaimable"
+    ],
     "standard_or_itemized": [
       "us_1040_DeductionChoice"
     ],
@@ -106,6 +112,9 @@
     ],
     "filer_blind": [
       "us_1040_FilerBlind"
+    ],
+    "filer_claimable_as_dependent": [
+      "us_1040_FilerClaimable"
     ],
     "incentive_stock_option_gains": [
       "us_form_6251_L2k_iso_adjustment"
@@ -176,6 +185,9 @@
     ],
     "spouse_blind": [
       "us_1040_SpouseBlind"
+    ],
+    "spouse_claimable_as_dependent": [
+      "us_1040_SpouseClaimable"
     ],
     "standard_or_itemized": [
       "us_1040_DeductionChoice"

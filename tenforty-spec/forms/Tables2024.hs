@@ -6,6 +6,8 @@ module Tables2024
     -- * Standard Deduction
     standardDeduction2024,
     additionalStdDedPerBox2024,
+    dependentStdDedAddOn2024,
+    dependentStdDedMinimum2024,
     saltCap2024,
 
     -- * Qualified Dividends / Long-Term Capital Gains
@@ -126,6 +128,19 @@ standardDeduction2024 = byStatus 14600 29200 14600 21900 29200
 -- boxes). Order: Single, MFJ, MFS, HoH, QW
 additionalStdDedPerBox2024 :: ByStatus (Amount Dollars)
 additionalStdDedPerBox2024 = byStatus 1950 1550 1550 1950 1550
+
+-- | Standard Deduction Worksheet for Dependents, 2024 Instructions for Form
+-- 1040, PDF p.34, line 2: "Is your earned income more than $850? Yes. Add
+
+-- $450 to your earned income. No. Enter $1,300." The two branches meet
+-- ($850 + $450 = $1,300), so line 2 is the larger of earned income
+-- plus $450 and $1,300.
+
+dependentStdDedAddOn2024 :: Amount Dollars
+dependentStdDedAddOn2024 = 450
+
+dependentStdDedMinimum2024 :: Amount Dollars
+dependentStdDedMinimum2024 = 1300
 
 -- | Schedule A (2024) line 5e: the smaller of line 5d or $10,000 ($5,000 MFS).
 saltCap2024 :: ByStatus (Amount Dollars)

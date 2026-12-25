@@ -891,7 +891,8 @@ def test_every_default_has_an_explicit_category():
         "filer_blind",
         "spouse_blind",
         "full_year_resident",
-        "not_claimable_dependent",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
     } <= baselines
     assert "tax_exempt_interest" in baselines
     assert decisions["num_eitc_children"].category == "required"

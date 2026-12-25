@@ -28,6 +28,28 @@
   refused beside either amount.
 - With both inputs 0, results are unchanged.
 
+### Added — `filer_claimable_as_dependent` and `spouse_claimable_as_dependent`
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `filer_claimable_as_dependent` and
+  `spouse_claimable_as_dependent` (default `False`). On the graph
+  (2024–2025) a flag applies the Standard Deduction Worksheet for
+  Dependents: the basic standard deduction is the larger of earned income
+  plus $450 and $1,300 ($1,350 for 2025), at most the basic amount, plus
+  the age and blind boxes. Before, such a filer silently got the full
+  standard deduction.
+- `spouse_claimable_as_dependent` is Married/Joint only; `filer_claimable_as_dependent`
+  is refused for Widow(er); a claimable return with `num_dependents` above 0,
+  or with `eitc_eligible=True` and no EIC child, raises `ValueError`.
+- OTS (2018–2023) has no such worksheet: it raises `UnsupportedInputError`
+  where the worksheet would lower the deduction and computes the return
+  where it gives the full amount.
+- `result.assumptions` records `federal.form_8615.not_applied` (Form 8615 is
+  not computed), `federal.dependent_filer.joint_return_with_tax`, and a
+  state record on every taxing state return; see
+  [State facts](docs/state-facts.md#dependent-filers).
+- With both flags `False`, results are unchanged.
+
 ### Added — `filer_blind` and `spouse_blind`
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
