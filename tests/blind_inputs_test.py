@@ -1,0 +1,489 @@
+"""filer_blind and spouse_blind: filing-status rules, defaults, shape, state records.
+
+Structural checks only; no tax value here is an expectation of its own. The
+federal values are pinned by tests/blind_filer_fixture_test.py against an
+independent derivation. The per-box amounts used below are published table
+rows: the additional standard deduction per box is the same for age and
+blindness, $1,950 (Single, Head of household) or $1,550 (married, qualifying
+surviving spouse) for 2024 and $2,000 or $1,600 for 2025 (Form 1040
+instructions, "Standard Deduction Chart for People Who Were Born Before
+January 2, 1960, or Were Blind", i1040gi 2024 and 2025; sources in
+tests/fixtures/blind-filers/evidence.md).
+
+The state record tests are structural: they check which assumption records
+a return carries, never a state tax amount.
+"""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+import tenforty
+from tenforty import state_facts
+from tests.fixtures import ots_reference
+
+STATUSES = ["Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)"]
+MARRIED = ("Married/Joint", "Married/Sep")
+NOT_MARRIED = ("Single", "Head_of_House", "Widow(er)")
+
+PER_BOX = {
+    (2024, "Single"): 1_950.0,
+    (2024, "Head_of_House"): 1_950.0,
+    (2024, "Married/Joint"): 1_550.0,
+    (2024, "Married/Sep"): 1_550.0,
+    (2024, "Widow(er)"): 1_550.0,
+    (2025, "Single"): 2_000.0,
+    (2025, "Head_of_House"): 2_000.0,
+    (2025, "Married/Joint"): 1_600.0,
+    (2025, "Married/Sep"): 1_600.0,
+    (2025, "Widow(er)"): 1_600.0,
+}
+
+BLINDNESS_IDS = frozenset(
+    {provision.ident for provision in state_facts.BLINDNESS_PROVISIONS}
+    | {state_facts.BLINDNESS_NOT_RESEARCHED_ID}
+)
+
+_DOLLARS = st.integers(0, 800_000).map(float)
+
+
+def _graph(**kwargs):
+    return tenforty.evaluate_return(backend="graph", allow_unvalidated=True, **kwargs)
+
+
+def _required_facts(state: str | None, status: str, w2_income: float) -> dict:
+    """Return the state facts a graph return of that state and status needs."""
+    if state == "IN":
+        return {"state_facts": state_facts.IN(county_code=49)}
+    if state == "MO":
+        return {"eitc_eligible": False}
+    if state == "MS" and status == "Married/Joint":
+        return {
+            "state_facts": state_facts.MS(
+                taxpayer_adjusted_gross_income=w2_income,
+                spouse_adjusted_gross_income=0,
+            )
+        }
+    if state == "VA" and status == "Married/Joint":
+        return {"state_facts": state_facts.VA(spouse_virginia_adjusted_gross_income=0)}
+    return {}
+
+
+def _state_graph(state: str, filing_status: str, w2_income: float, **kwargs):
+    return _graph(
+        state=state,
+        filing_status=filing_status,
+        w2_income=w2_income,
+        **_required_facts(state, filing_status, w2_income),
+        **kwargs,
+    )
+
+
+def _blindness_ids(result) -> list[str]:
+    return sorted(a.id for a in result.assumptions if a.id in BLINDNESS_IDS)
+
+
+# --- filing-status rules -----------------------------------------------------
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("status", MARRIED)
+def test_spouse_blind_is_accepted_on_married_statuses(status):
+    """As spouse_65_or_older: a married return counts the spouse's box."""
+    result = _graph(
+        year=2025, filing_status=status, w2_income=60_000, spouse_blind=True
+    )
+    assert (
+        result.federal_taxable_income
+        < _graph(
+            year=2025, filing_status=status, w2_income=60_000
+        ).federal_taxable_income
+    )
+
+
+@pytest.mark.parametrize("status", NOT_MARRIED)
+@pytest.mark.parametrize("year", [2019, 2023, 2024, 2025])
+def test_spouse_blind_is_refused_without_a_spouse_box(status, year):
+    """As spouse_65_or_older: a status with no spouse box raises, naming the input."""
+    with pytest.raises(ValueError, match="spouse_blind"):
+        tenforty.evaluate_return(
+            year=year, filing_status=status, w2_income=60_000, spouse_blind=True
+        )
+    with pytest.raises(ValueError, match="spouse_blind"):
+        tenforty.evaluate_returns(
+            year=[year], filing_status=[status], w2_income=[60_000], spouse_blind=[True]
+        )
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("status", STATUSES)
+def test_filer_blind_is_accepted_on_every_status(status):
+    """Every status has a filer box, so filer_blind is accepted on each."""
+    result = tenforty.evaluate_return(
+        year=2023, filing_status=status, w2_income=60_000, filer_blind=True
+    )
+    assert result.federal_taxable_income >= 0
+
+
+@pytest.mark.requires_graph
+def test_spouse_box_on_a_separate_return_counts_federally_only_once():
+    """MFS: one spouse box, the same amount as the filer's box (IRS no-income rule)."""
+    common = dict(year=2025, filing_status="Married/Sep", w2_income=60_000)
+    filer = _graph(**common, filer_blind=True).federal_taxable_income
+    spouse = _graph(**common, spouse_blind=True).federal_taxable_income
+    assert filer == spouse
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("status", STATUSES)
+def test_blindness_never_gives_the_senior_deduction(status):
+    """Schedule 1-A Part V is age-only: a blind filer under 65 gets one box only."""
+    married = status in MARRIED
+    common = dict(year=2025, filing_status=status, w2_income=60_000)
+    base = _graph(**common)
+    blind = _graph(**common, filer_blind=True, spouse_blind=married)
+    boxes = 2 if married else 1
+    assert base.federal_taxable_income - blind.federal_taxable_income == pytest.approx(
+        PER_BOX[(2025, status)] * boxes, abs=1e-6
+    )
+
+
+# --- defaults ----------------------------------------------------------------
+
+
+def _fields(result) -> dict:
+    return result.model_dump()
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("state", [None, "CA", "MA", "OR"])
+def test_explicit_false_is_the_default_on_graph(year, state):
+    """Structural: passing both flags False gives the same graph result as omitting them."""
+    common = dict(
+        year=year, state=state, filing_status="Married/Joint", w2_income=90_000
+    )
+    assert _fields(_graph(**common)) == _fields(
+        _graph(**common, filer_blind=False, spouse_blind=False)
+    )
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2018, 2021, 2023])
+@pytest.mark.parametrize("state", [None, "CA", "NY"])
+def test_explicit_false_is_the_default_on_ots(year, state):
+    """Structural: passing both flags False gives the same OTS result as omitting them."""
+    common = dict(
+        year=year, state=state, filing_status="Married/Joint", w2_income=90_000
+    )
+    assert _fields(tenforty.evaluate_return(**common)) == _fields(
+        tenforty.evaluate_return(**common, filer_blind=False, spouse_blind=False)
+    )
+
+
+@pytest.mark.requires_ots
+def test_batch_frame_carries_the_flags_with_false_defaults():
+    """The batch frame has the two input columns after the age flags, False by default."""
+    frame = tenforty.evaluate_returns(
+        year=[2023, 2023],
+        filing_status=["Single", "Married/Joint"],
+        w2_income=[1, 2],
+        mode="zip",
+    )
+    columns = frame.columns
+    assert columns.index("filer_blind") == columns.index("spouse_65_or_older") + 1
+    assert columns.index("spouse_blind") == columns.index("filer_blind") + 1
+    assert frame["filer_blind"].to_list() == [False, False]
+    assert frame["spouse_blind"].to_list() == [False, False]
+
+
+# --- OTS: the flag does not persist between returns --------------------------
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2018, 2020, 2023])
+def test_ots_blind_return_does_not_leak_into_the_next(year):
+    """An OTS blind return leaves no box set for the next return in the process."""
+    common = dict(year=year, filing_status="Married/Joint", w2_income=80_000)
+    before = _fields(tenforty.evaluate_return(**common))
+    tenforty.evaluate_return(**common, filer_blind=True, spouse_blind=True)
+    assert _fields(tenforty.evaluate_return(**common)) == before
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ots_reference_blind_return_does_not_leak_into_the_next(year):
+    """As above, for OTS 2024-2025 through the test-only reference entry."""
+    common = dict(year=year, filing_status="Married/Joint", w2_income=80_000)
+    before = _fields(ots_reference.evaluate_return(**common, backend="ots"))
+    ots_reference.evaluate_return(
+        **common, filer_blind=True, spouse_blind=True, backend="ots"
+    )
+    assert _fields(ots_reference.evaluate_return(**common, backend="ots")) == before
+
+
+# --- planning entry points ---------------------------------------------------
+
+
+@pytest.mark.requires_graph
+def test_solve_for_income_round_trips_with_a_blind_filer():
+    """solve_for_income reads the blind box: it recovers the wages of a blind filer's tax."""
+    common = dict(
+        year=2025, filing_status="Single", filer_blind=True, eitc_eligible=False
+    )
+    target = tenforty.evaluate_return(w2_income=60_000, **common).federal_total_tax
+    income = tenforty.solve_for_income(target_tax=target, **common)
+    replay = tenforty.evaluate_return(w2_income=income, **common)
+    assert replay.federal_total_tax == pytest.approx(target, abs=0.5)
+
+
+@pytest.mark.requires_graph
+def test_solve_for_income_refuses_a_spouse_box_without_a_spouse():
+    """solve_for_income applies the spouse-box rule of evaluate_return."""
+    with pytest.raises(ValueError, match="spouse_blind"):
+        tenforty.solve_for_income(
+            target_tax=5_000, year=2025, filing_status="Single", spouse_blind=True
+        )
+
+
+@pytest.mark.requires_graph
+def test_marginal_rate_reads_the_blind_box():
+    """marginal_rate accepts the blind flags."""
+    rate = tenforty.marginal_rate(
+        year=2025, filing_status="Single", w2_income=60_000, filer_blind=True
+    )
+    assert rate > 0
+
+
+# --- properties (inherit the profile's example count) ------------------------
+
+
+@settings(deadline=None)
+@given(
+    year=st.sampled_from([2024, 2025]),
+    filing_status=st.sampled_from(STATUSES),
+    w2_income=_DOLLARS,
+    interest=st.one_of(st.just(0.0), _DOLLARS),
+    long_term=st.one_of(st.just(0.0), _DOLLARS),
+    iso=st.one_of(st.just(0.0), _DOLLARS),
+    itemized=st.one_of(st.just(0.0), st.integers(0, 80_000).map(float)),
+    election=st.sampled_from(["Auto", "Standard", "Itemized"]),
+    age=st.booleans(),
+    spouse_age=st.booleans(),
+    spouse=st.booleans(),
+)
+@pytest.mark.requires_graph
+def test_a_blind_box_never_raises_federal_tax(
+    year,
+    filing_status,
+    w2_income,
+    interest,
+    long_term,
+    iso,
+    itemized,
+    election,
+    age,
+    spouse_age,
+    spouse,
+):
+    """A blind box raises line 12 only: AGI holds and taxable income and tax never rise."""
+    married = filing_status in MARRIED
+    common = dict(
+        year=year,
+        filing_status=filing_status,
+        w2_income=w2_income,
+        taxable_interest=interest,
+        long_term_capital_gains=long_term,
+        incentive_stock_option_gains=iso,
+        itemized_deductions=itemized,
+        standard_or_itemized=election,
+        filer_65_or_older=age,
+        spouse_65_or_older=spouse_age and married,
+    )
+    sighted = _graph(**common)
+    blind = _graph(**common, filer_blind=not spouse, spouse_blind=spouse and married)
+    assert blind.federal_adjusted_gross_income == sighted.federal_adjusted_gross_income
+    assert blind.federal_taxable_income <= sighted.federal_taxable_income + 1e-6
+    assert blind.federal_total_tax <= sighted.federal_total_tax + 1e-6
+
+
+@settings(deadline=None)
+@given(
+    year=st.sampled_from([2024, 2025]),
+    filing_status=st.sampled_from(STATUSES),
+    w2_income=_DOLLARS,
+    age=st.booleans(),
+    spouse_age=st.booleans(),
+    filer_blind=st.booleans(),
+    spouse=st.booleans(),
+)
+@pytest.mark.requires_graph
+def test_one_more_box_lowers_taxable_income_by_the_per_box_amount(
+    year, filing_status, w2_income, age, spouse_age, filer_blind, spouse
+):
+    """Wages only, standard deduction: line 15 falls by exactly one box when positive."""
+    married = filing_status in MARRIED
+    common = dict(
+        year=year,
+        filing_status=filing_status,
+        w2_income=w2_income,
+        standard_or_itemized="Standard",
+        filer_65_or_older=age,
+        spouse_65_or_older=spouse_age and married,
+    )
+    if spouse and married:
+        fewer = _graph(**common, filer_blind=filer_blind)
+        more = _graph(**common, filer_blind=filer_blind, spouse_blind=True)
+    else:
+        fewer = _graph(**common, filer_blind=False)
+        more = _graph(**common, filer_blind=True)
+    if more.federal_taxable_income > 0:
+        assert fewer.federal_taxable_income - more.federal_taxable_income == (
+            pytest.approx(PER_BOX[(year, filing_status)], abs=1e-6)
+        )
+    else:
+        assert more.federal_taxable_income == 0
+
+
+# --- state records (structural) ----------------------------------------------
+
+
+_GRAPH_RECORDS = {
+    "AZ": ["az.form_140.line_39.blind_exemption_not_applied"],
+    "CA": ["ca.form_540.line_8.blind_exemption_credit_not_applied"],
+    "IL": ["il.il_1040.line_10c.blind_exemption_not_applied"],
+    "IN": ["in.it40.schedule_3_line_4.blind_exemption_not_applied"],
+    "KS": ["ks.k40.line_4.blind_standard_deduction_not_applied"],
+    "KY": ["ky.form_740.blind_personal_tax_credit_not_applied"],
+    "MA": ["ma.form_1.line_2d.blindness_exemption_not_applied"],
+    "MD": ["md.form_502.line_19.blind_exemption_not_applied"],
+    "ME": ["me.form_1040me.line_17.blind_standard_deduction_not_applied"],
+    "MI": ["mi.mi_1040.line_9b.special_exemption_not_applied"],
+    "MN": ["mn.form_m1.line_4.blind_standard_deduction_not_applied"],
+    "MO": ["mo.mo_1040.line_14.blind_standard_deduction_not_applied"],
+    "MS": ["ms.form_80_105.line_8.blind_exemption_not_applied"],
+    "NJ": ["nj.nj_1040.line_8.blind_exemption_not_applied"],
+    "OR": [
+        "or.or_40.line_17.blind_standard_deduction_not_applied",
+        "or.or_40.line_6.severe_disability_exemption_not_applied",
+    ],
+    "VA": ["va.form_760.line_12.blind_exemption_not_applied"],
+    "WI": ["wi.form_1.line_15.blind_worker_transportation_credit_not_computed"],
+    "CO": [],
+    "SC": [],
+    "CT": [],
+    "GA": [],
+    "NC": [],
+    "NY": [],
+    "OH": [],
+    "PA": [],
+    "TX": [],
+    "FL": [],
+    "AL": [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+    "UT": [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+}
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("state", sorted(_GRAPH_RECORDS))
+def test_graph_state_records_for_a_blind_filer(year, state):
+    """Structural: which blindness records a blind filer's state return carries."""
+    common = dict(year=year, state=state, filing_status="Single", w2_income=60_000)
+    blind = _state_graph(**common, filer_blind=True)
+    assert _blindness_ids(blind) == _GRAPH_RECORDS[state]
+    assert _blindness_ids(_state_graph(**common)) == []
+
+
+_JOINT_ONLY = ("IL", "IN", "MA", "NJ", "WI")
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("state", (*_JOINT_ONLY, "MS", "VA"))
+def test_graph_spouse_box_on_a_separate_return(state):
+    """Structural: joint-only states record a spouse's box on a joint return only."""
+    common = dict(year=2025, state=state, w2_income=60_000, spouse_blind=True)
+    joint = _blindness_ids(_state_graph(filing_status="Married/Joint", **common))
+    separate = _blindness_ids(_state_graph(filing_status="Married/Sep", **common))
+    assert joint == _GRAPH_RECORDS[state]
+    assert separate == ([] if state in _JOINT_ONLY else _GRAPH_RECORDS[state])
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_colorado_records_the_addback_only_above_the_threshold(year):
+    """Structural: the DR 0104 line 4 addback record follows the $300,000 bound."""
+    common = dict(year=year, state="CO", filing_status="Single", filer_blind=True)
+    at = _blindness_ids(_graph(**common, w2_income=300_000))
+    above = _blindness_ids(_graph(**common, w2_income=300_001))
+    assert at == []
+    assert above == ["co.dr_0104.line_4.deduction_addback_not_computed"]
+
+
+@pytest.mark.requires_graph
+def test_state_record_carries_its_state_and_no_input_path():
+    """Structural: a blindness record names its state and no input replaces it yet."""
+    result = _graph(year=2025, state="OR", filing_status="Single", filer_blind=True)
+    records = [a for a in result.assumptions if a.id in BLINDNESS_IDS]
+    assert {(a.state, a.input_path) for a in records} == {("OR", None)}
+    assert all(a.text for a in records)
+
+
+_OTS_2023_RECORDS = {
+    "CA": ["ca.form_540.line_8.blind_exemption_credit_not_applied"],
+    "MA": ["ma.form_1.line_2d.blindness_exemption_not_applied"],
+    "NJ": ["nj.nj_1040.line_8.blind_exemption_not_applied"],
+    "VA": ["va.form_760.line_12.blind_exemption_not_applied"],
+    "NY": [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+    "NC": [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+    "OH": [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+    "PA": [state_facts.BLINDNESS_NOT_RESEARCHED_ID],
+}
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("state", sorted(_OTS_2023_RECORDS))
+def test_ots_2023_state_records_for_a_blind_filer(state):
+    """Structural: OTS 2023 state returns record what their template leaves unset."""
+    common = dict(year=2023, state=state, filing_status="Single", w2_income=60_000)
+    blind = tenforty.evaluate_return(**common, filer_blind=True)
+    assert _blindness_ids(blind) == _OTS_2023_RECORDS[state]
+    assert _blindness_ids(tenforty.evaluate_return(**common)) == []
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ("CA", ["ca.form_540.line_8.blind_exemption_credit_not_applied"]),
+        ("MA", ["ma.form_1.line_2d.blindness_exemption_not_applied"]),
+        ("NY", [state_facts.BLINDNESS_NOT_RESEARCHED_ID]),
+    ],
+)
+def test_ots_earlier_years_record_for_their_states(state, expected):
+    """Structural: OTS 2019 state returns record the provision their template leaves unset."""
+    common = dict(year=2019, state=state, filing_status="Single", w2_income=60_000)
+    assert _blindness_ids(tenforty.evaluate_return(**common, filer_blind=True)) == (
+        expected
+    )
+
+
+@pytest.mark.requires_ots
+def test_batch_rows_carry_the_blindness_record_as_json():
+    """Structural: a batch row carries the scalar's blindness record as JSON."""
+    frame = tenforty.evaluate_returns(
+        year=[2023, 2023],
+        state=["CA", "CA"],
+        filing_status=["Single", "Single"],
+        w2_income=[60_000, 60_000],
+        filer_blind=[True, False],
+        mode="zip",
+    )
+    blind, sighted = frame["assumptions"].to_list()
+    ids = [state_facts.Assumption.from_json(item).id for item in blind]
+    assert "ca.form_540.line_8.blind_exemption_credit_not_applied" in ids
+    assert not any(
+        state_facts.Assumption.from_json(item).id in BLINDNESS_IDS for item in sighted
+    )
