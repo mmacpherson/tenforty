@@ -177,6 +177,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Credit for income tax imposed by government units outside Michigan**
   (line 18; tenforty-s48h.93). Not computed; worth up to the Michigan tax on
   the income taxed elsewhere (4.25% of it).

@@ -7,6 +7,12 @@ pub(super) struct Bindings {
     pub qualified_dividends: NodeId,
     pub ordinary_dividends: NodeId,
     pub se_wages: NodeId,
+    /// The filer's own Schedule SE profit: a copy of the household business
+    /// income, or on a return split by spouse the filer's own amount.
+    pub filer_profit: Option<NodeId>,
+    /// The spouse's Schedule SE profit, present only on a return split by
+    /// spouse, where the household business income is the pair's sum.
+    pub spouse_profit: Option<NodeId>,
 }
 
 impl Bindings {
@@ -81,7 +87,12 @@ impl NaturalRow<'_> {
             }
         }
         let mut seen = HashSet::new();
-        for node in natural.into_iter().chain([self.bindings.se_wages]) {
+        let owners = [self.bindings.filer_profit, self.bindings.spouse_profit];
+        for node in natural
+            .into_iter()
+            .chain([self.bindings.se_wages])
+            .chain(owners.into_iter().flatten())
+        {
             self.charge(node, meter)?;
             let op = self.graph.data.nodes.get(&node).map(|entry| &entry.op);
             // The preparation-owned carriers must not be presence-bearing
@@ -156,7 +167,11 @@ impl NaturalRow<'_> {
     ) -> Result<ExactRuntime<'_>, Failure> {
         let graph = &self.graph.data;
         let bindings = self.bindings;
-        let se_wages = if self.se_wage_carrier_active(&prepared, meter)? {
+        self.prepare_owners(&mut prepared, meter)?;
+        let se_wages = if bindings.spouse_profit.is_some() {
+            // A return split by spouse carries the filer's own covered wages.
+            self.source(&prepared, bindings.se_wages, meter)?
+        } else if self.se_wage_carrier_active(&prepared, meter)? {
             self.source(&prepared, bindings.wages, meter)?
         } else {
             Exact::zero()
@@ -183,6 +198,48 @@ impl NaturalRow<'_> {
             limits: meter.limits,
             inputs: prepared,
         })
+    }
+
+    /// Write the filer's Schedule SE profit, or on a return split by spouse
+    /// the household business income as the pair's sum, read as the float
+    /// the public lowering passes.
+    fn prepare_owners(
+        &self,
+        prepared: &mut HashMap<NodeId, Exact>,
+        meter: &WorkMeter,
+    ) -> Result<(), Failure> {
+        let bindings = self.bindings;
+        let Some(filer_node) = bindings.filer_profit else {
+            return Ok(());
+        };
+        let graph = &self.graph.data;
+        let (node, value) = match bindings.spouse_profit {
+            Some(spouse_node) => {
+                let filer = self.source(prepared, filer_node, meter)?;
+                let spouse = self.source(prepared, spouse_node, meter)?;
+                let site = Self::site(bindings.self_employment, meter);
+                let sum = filer.add(&spouse, site)?;
+                let float = sum
+                    .to_f64(meter)
+                    .map_err(|kind| Failure::Invalid(kind, Some(bindings.self_employment)))?;
+                let decimal =
+                    crate::canonical_float::canonical_f64_decimal(float).map_err(|_| {
+                        Failure::Invalid("nonfinite_input", Some(bindings.self_employment))
+                    })?;
+                let value = Exact::from_decimal(decimal, meter).map_err(|_| {
+                    Failure::Invalid("resource_limit", Some(bindings.self_employment))
+                })?;
+                (bindings.self_employment, value)
+            }
+            None => (
+                filer_node,
+                self.source(prepared, bindings.self_employment, meter)?,
+            ),
+        };
+        self.charge(node, meter)?;
+        graph.validate_set(node, &value)?;
+        prepared.insert(node, value);
+        Ok(())
     }
 
     pub(super) fn se_wage_carrier_active(

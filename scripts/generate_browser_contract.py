@@ -812,13 +812,21 @@ def _state_slope_limitations() -> list[dict]:
     ]
 
 
+# The browser has one Schedule SE: its business income is also the filer's
+# Schedule SE and Form 8995 profit, which Python derives from it unless the
+# return splits self-employment income by spouse.
+BROWSER_CARRIED_NODES = {
+    "self_employment_income": NATURAL_TO_NODES["schedule_se_filer_profit"],
+}
+
+
 def build_contract() -> dict[str, object]:
     years = tuple(GraphBackend.supported_years)
     inventories = {year: _graph_inventory(year) for year in years}
 
     inputs = {}
     for natural, metadata in INPUTS.items():
-        nodes = NATURAL_TO_NODES[natural]
+        nodes = NATURAL_TO_NODES[natural] + BROWSER_CARRIED_NODES.get(natural, [])
         for year, (input_names, _output_names, _meta) in inventories.items():
             missing = set(nodes) - input_names
             if missing:

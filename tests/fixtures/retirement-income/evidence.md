@@ -73,4 +73,4 @@ separately rows pass `lived_with_spouse` (False for `MFSA`, True for `MFSW`).
 The OTS reference (2024-2025, tests only) refuses the 64 `MFSW` rows with
 Social Security benefits: OTS has no input for a separate filer who lived with
 the spouse and uses the $25,000 base amount for every separate return (upstream
-OTS report 30).
+OTS report 32).

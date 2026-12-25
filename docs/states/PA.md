@@ -87,7 +87,12 @@ Each appears in `result.assumptions` when it applies.
 - `pa.pa_40.joint_class_household_totals` (OTS and graph): on a joint return,
   lines 4, 5 and 6 take household totals, so one spouse's loss nets against
   the other's income in that class, which PA does not allow. Reported when a
-  business, gain or rental amount is nonzero.
+  business, gain or rental amount is nonzero. With
+  `filer_self_employment_income` and `spouse_self_employment_income` (graph,
+  2024-2025), line 4 adds each spouse's positive business result (one
+  spouse's loss never offsets the other's income; PA DFO-02, p.15), so the
+  record then names lines 5 and 6 only and appears only with a nonzero gain
+  or rental amount.
 - `pa.schedule_sp.married_table` (graph): a Married/Sep return without
   `separated_from_spouse` uses the married Table 2. Reported when
   `spouse_eligibility_income` is supplied, which is required wherever your own
@@ -145,6 +150,10 @@ Each appears in `result.assumptions` when it applies.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **U.S. Treasury interest.** `taxable_interest` goes to line 2 whole. PA
   exempts interest on U.S. obligations, so a return with Treasury interest is
   taxed too much; graph reports `pa.pa_40.line_2.us_obligation_interest_taxed`.

@@ -232,6 +232,13 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
+- **Filer someone can claim as a dependent**: the state's own rule for such
+  a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records
+  `state.claimable_dependent.provision_not_researched`. On the graph the
+  federal limit reaches this return only through whether the federal return
+  itemizes.
 - **Credit for income tax paid to other jurisdictions** (Schedule A line 14 in
   2025,
   [2025 Form 1040ME instructions, p. 9](https://www.maine.gov/revenue/sites/maine.gov.revenue/files/inline-files/25_1040me_gen_instr_w_cover_pg.pdf#page=10);

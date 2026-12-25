@@ -72,7 +72,8 @@
             "wa_notax_2024.json",
             "wi_form1_2024.json",
             "wv_it140_2024.json",
-            "wy_notax_2024.json"
+            "wy_notax_2024.json",
+            "us_schedule_se_b_2024.json"
         ]
     ],
     [
@@ -149,7 +150,8 @@
             "wa_notax_2025.json",
             "wi_form1_2025.json",
             "wv_it140_2025.json",
-            "wy_notax_2025.json"
+            "wy_notax_2025.json",
+            "us_schedule_se_b_2025.json"
         ]
     ]
 ]

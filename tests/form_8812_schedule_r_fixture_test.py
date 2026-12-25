@@ -38,10 +38,9 @@ STATUS = {"S": "Single", "MFJ": "Married/Joint", "HOH": "Head_of_House"}
 # line 28 is Schedule 8812 line 27; Schedule R line 12 is line 10, line 14 is
 # Form 1040 line 11 and its worksheet line 1 is Form 1040 line 18; Schedule 3
 # line 6d is Schedule R line 22; Credit Limit Worksheet A line 1 is Form 1040
-# line 18, and with no other dependents (line 4 = 0) its lines 3 and 5 are
-# Schedule 8812 line 13). The graph numbers Schedule 8812's lines from 11 on
-# one below the form: its L11 is form line 12, L12 form line 13, L15 form line
-# 16a, L18b form line 19 and L19 form line 20.
+# line 18, and with line 4 (Credit Limit Worksheet B, or zero) at 0 its lines 3
+# and 5 are Schedule 8812 line 13). Each Schedule 8812 column names its node
+# explicitly below; the graph's line labels do not always match the form's.
 PART_A_NODES = {
     "F_1z": "us_1040_L1z_total_wages",
     "F_5b": "us_1040_L5b_pensions_taxable",
@@ -88,6 +87,7 @@ PART_A_NODES = {
     "C_16a": "us_form_8812_L15_excess_ctc",
     "C_16b": "us_form_8812_L16b_max_actc",
     "C_17": "us_form_8812_L17_actc_limit",
+    "C_18a": "us_schedule_eic_EARNED_INCOME",
     "C_19": "us_form_8812_L18b_earned_income_excess",
     "C_20": "us_form_8812_L19_actc_earned_income_amount",
     "C_27": "us_form_8812_L27_additional_ctc",
@@ -100,10 +100,9 @@ PART_A_NODES = {
     "F_28": "us_form_8812_L27_additional_ctc",
 }
 # Columns with no graph line: Schedule 8812 line 15 is a checkbox (2024) or
-# reserved (2025); Credit Limit Worksheet A line 4 (the other-dependent part)
-# has no line because no other dependent is an input here; line 18a (earned
-# income) is folded into line 19's computation.
-UNMAPPED_A = {"C_15", "CLWA_4", "C_18a"}
+# reserved (2025); Credit Limit Worksheet A line 4 (the amount from Credit
+# Limit Worksheet B, or zero) has no node, and every row enters zero.
+UNMAPPED_A = {"C_15", "CLWA_4"}
 
 # Schedule 2 line 2 (excess advance premium tax credit repayment) is a graph
 # input; with no AMT (line 1z 0) it makes line 3, and so Form 1040 line 17,

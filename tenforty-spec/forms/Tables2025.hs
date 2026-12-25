@@ -6,6 +6,8 @@ module Tables2025
     -- * Standard Deduction
     standardDeduction2025,
     additionalStdDedPerBox2025,
+    dependentStdDedAddOn2025,
+    dependentStdDedMinimum2025,
 
     -- * Schedule A State and Local Tax Deduction Worksheet
     saltLimitationAmount2025,
@@ -28,6 +30,7 @@ module Tables2025
     -- * Qualified Dividends / Long-Term Capital Gains
     qualifiedDividend0PctMax2025,
     qualifiedDividend15PctMax2025,
+    scheduleDTaxWorksheetOrdinaryCap2025,
 
     -- * AMT Exemptions and Thresholds
     amtExemption2025,
@@ -137,6 +140,19 @@ standardDeduction2025 = byStatus 15750 31500 15750 23625 31500
 additionalStdDedPerBox2025 :: ByStatus (Amount Dollars)
 additionalStdDedPerBox2025 = byStatus 2000 1600 1600 2000 1600
 
+-- | Standard Deduction Worksheet for Dependents, 2025 Instructions for Form
+-- 1040, PDF p.35, line 2: "Is your earned income more than $900? Yes. Add
+
+-- $450 to your earned income. No. Enter $1,350." The two branches meet
+-- ($900 + $450 = $1,350), so line 2 is the larger of earned income
+-- plus $450 and $1,350.
+
+dependentStdDedAddOn2025 :: Amount Dollars
+dependentStdDedAddOn2025 = 450
+
+dependentStdDedMinimum2025 :: Amount Dollars
+dependentStdDedMinimum2025 = 1350
+
 -- | State and Local Tax Deduction Worksheet, 2025 Instructions for Schedule A,
 -- PDF p.7. Line 1 is $40,000 for every status, MFS included; line 5 is the
 -- MAGI threshold ($250,000 MFS); line 7 is 30% of the excess; line 9 floors
@@ -205,6 +221,13 @@ qualifiedDividend0PctMax2025 = byStatus 48350 96700 48350 64750 96700
 
 qualifiedDividend15PctMax2025 :: ByStatus (Amount Dollars)
 qualifiedDividend15PctMax2025 = byStatus 533400 600050 300000 566700 600050
+
+-- | Schedule D Tax Worksheet line 19: "Enter the smaller of line 1 or" this
+-- amount (2025 Instructions for Schedule D, p.15), the top of the 24% bracket.
+-- It caps the part of 28% rate and unrecaptured section 1250 gain taxed at
+-- ordinary rates. Order: Single, MFJ, MFS, HoH, QW
+scheduleDTaxWorksheetOrdinaryCap2025 :: ByStatus (Amount Dollars)
+scheduleDTaxWorksheetOrdinaryCap2025 = byStatus 197300 394600 197300 197300 394600
 
 amtExemption2025 :: ByStatus (Amount Dollars)
 amtExemption2025 = byStatus 88100 137000 68500 88100 137000

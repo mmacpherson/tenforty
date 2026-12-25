@@ -13,6 +13,7 @@ F8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
 CTC_ALL = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
 FEDERAL = {F8959, CTC_ALL}
 RETIREMENT = "federal.retirement_distributions.no_additional_tax"
+SPECIAL_GAINS = "federal.schedule_d.lines_18_19.final_amounts_as_supplied"
 
 # SHA-256 of each record's canonical JSON as the hand-written graph code wrote
 # it before the declarations moved to the manifest (main at 36b387a0).
@@ -216,7 +217,7 @@ def test_shipped_federal_sections_pass_the_reader():
     """The unmodified manifest is accepted, so each refusal below is the mutation's."""
     manifest = deepcopy(manifest_for(2025))
     assert [e["id"] for e in manifest["federal"]["reported_when"]] == sorted(
-        FEDERAL | {RETIREMENT}
+        FEDERAL | {RETIREMENT, SPECIAL_GAINS}
     )
     assert manifest["federal"]["invariants"] == [
         {

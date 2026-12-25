@@ -9,9 +9,10 @@ used primarily for structuring and organizing configuration data.
 import json
 import math
 import warnings
-from collections.abc import Callable, Iterable
-from decimal import ROUND_HALF_UP, Decimal
+from collections.abc import Callable, Iterable, Mapping
+from decimal import ROUND_HALF_UP, Context, Decimal
 from enum import Enum
+from fractions import Fraction
 from functools import partial
 from typing import Any
 
@@ -35,6 +36,11 @@ except ImportError:
     class StrEnum(str, Enum):
         def __str__(self):  # noqa: D105
             return self.value
+
+
+DECIMAL_CONTEXT = Context(prec=60, rounding=ROUND_HALF_UP)
+"""A fixed context for whole-dollar rounding, so no result depends on the
+caller's ambient decimal context (precision, rounding or traps)."""
 
 
 class OTSErrorPolicy(StrEnum):
@@ -488,6 +494,31 @@ RETIREMENT_INCOME_INPUTS = (
 _SPOUSE_BOX_STATUSES = frozenset(
     {OTSFilingStatus.MARRIED_JOINT, OTSFilingStatus.MARRIED_SEPARATE}
 )
+SE_OWNER_PROFIT_INPUTS = (
+    "filer_self_employment_income",
+    "spouse_self_employment_income",
+)
+SE_OWNER_WAGE_INPUTS = ("filer_social_security_wages", "spouse_social_security_wages")
+SE_OWNER_INPUTS = SE_OWNER_PROFIT_INPUTS + SE_OWNER_WAGE_INPUTS
+"""The per-spouse Schedule SE inputs: a Married/Joint return's self-employment
+income split by owner, and each owner's covered wages."""
+
+
+def refuse_aggregate_with_owner_split(values: Mapping[str, object]) -> None:
+    """Refuse self_employment_income passed with the per-spouse pair.
+
+    The pair replaces the household aggregate, so both together would count the
+    same income twice or contradict it. A zero aggregate adds nothing and passes.
+    """
+    owners = [name for name in SE_OWNER_PROFIT_INPUTS if values.get(name) is not None]
+    aggregate = values.get("self_employment_income") or 0.0
+    if owners and aggregate:
+        raise ValueError(
+            "Pass self_employment_income or the per-spouse pair "
+            "filer_self_employment_income and spouse_self_employment_income, not "
+            f"both (self_employment_income={aggregate!r}): the pair replaces the "
+            "household total, which tenforty computes as their sum."
+        )
 
 
 class TaxReturnInput(BaseModel):
@@ -732,6 +763,52 @@ class TaxReturnInput(BaseModel):
             "short_term_capital_gains)."
         ),
     )
+    collectibles_gain: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "The part of long_term_capital_gains that is collectibles gain (28% "
+            "rate gain: art, antiques, coins, stamps, gems, bullion and other "
+            "collectibles held more than one year, reported on Form 8949 Part "
+            "II). It is not added to long_term_capital_gains: pass the whole "
+            "long-term gain there as well. A positive amount enters Schedule D "
+            "line 18 and the tax is figured on the Schedule D Tax Worksheet, "
+            "which taxes this gain at the ordinary rates up to the top of the "
+            "24% bracket and at 28% above it; for the AMT it stays in Form 6251 "
+            "line 17 at 26%/28%. collectibles_gain plus "
+            "unrecaptured_section_1250_gain may not exceed "
+            "long_term_capital_gains. With a positive amount, a negative "
+            "short_term_capital_gains raises UnsupportedInputError: the 28% "
+            "Rate Gain Worksheet's netting of losses is not modeled. Other "
+            "sources of 28% rate gain (the section 1202 exclusion, 1099-DIV "
+            "box 2d, Schedule K-1, Form 2439) are not inputs. Computed by the "
+            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "every year (its Schedule D Tax Worksheet is wrong for it, or in "
+            "2020-2021 leaves state that corrupts later returns). States do not "
+            "apply their own treatment of collectibles; states that start from "
+            "federal tax follow it. See result.assumptions."
+        ),
+    )
+    unrecaptured_section_1250_gain: float = Field(
+        default=0.0,
+        ge=0.0,
+        description=(
+            "The part of long_term_capital_gains that is unrecaptured section "
+            "1250 gain (the Unrecaptured Section 1250 Gain Worksheet line 12: "
+            "depreciation taken on real property held more than one year and "
+            "sold at a gain with no Form 4797 Part I entry, such as a former "
+            "rental converted to personal use). It is not added to "
+            "long_term_capital_gains: pass the whole long-term gain there as "
+            "well. A positive amount enters Schedule D line 19 and the tax is "
+            "figured on the Schedule D Tax Worksheet, which taxes this gain at "
+            "the ordinary rates up to the top of the 24% bracket and at 25% "
+            "above it, and at 25% on Form 6251 lines 35-37 for the AMT. The "
+            "limits and refusals of collectibles_gain apply. Computed by the "
+            "federal graph for 2024-2025 only: OTS refuses a positive amount in "
+            "every year (it never computes the AMT's 25% tier, and before 2020 "
+            "has no line for it)."
+        ),
+    )
     self_employment_income: float = Field(
         default=0.0,
         description=(
@@ -745,7 +822,12 @@ class TaxReturnInput(BaseModel):
             "adjustments are not modeled, and on a joint return one spouse's "
             "business loss is netted against the other's profit, which PA does "
             "not allow (reported as pa.pa_40.joint_class_household_totals). "
-            "The PA graph enters it the same way."
+            "The PA graph enters it the same way. On a Married/Joint return this "
+            "household total is figured as one Schedule SE; pass "
+            "filer_self_employment_income and spouse_self_employment_income "
+            "instead to figure one Schedule SE for each spouse (2024-2025, graph "
+            "backend), with which the PA graph also figures line 4 per spouse. "
+            "A nonzero value cannot be combined with that pair."
         ),
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
@@ -896,8 +978,9 @@ class TaxReturnInput(BaseModel):
             "deduction: $6,000 reduced by 6% of modified AGI over $75,000 ($150,000 "
             "married filing jointly), not for married filing separately. The senior "
             "deduction is taken with either the standard or itemized deduction and "
-            "is added back for the AMT. The dependent-filer limit is not "
-            "modeled. The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
+            "is added back for the AMT. A filer who can be claimed as a dependent "
+            "takes the box on line 4b of the Standard Deduction Worksheet for "
+            "Dependents (see filer_claimable_as_dependent). The NJ graph adds the $1,000 NJ-1040 line 7 exemption, as "
             "OTS NJ does. The IL graph also adds the $1,000 age-65 exemption allowance, "
             "subject to its federal-AGI limit. The MS graph adds the $1,500 "
             "age exemption before the MFS half-share rule. The VA graph adds the "
@@ -934,8 +1017,10 @@ class TaxReturnInput(BaseModel):
             "married filing jointly or separately or qualifying surviving spouse "
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
             "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
-            "deduction, which is for age only. The dependent-filer limit is not "
-            "modeled. Maine counts it as a blind box of its own standard deduction "
+            "deduction, which is for age only. A filer who can be claimed as a "
+            "dependent takes the box on line 4b of the Standard Deduction "
+            "Worksheet for Dependents (see filer_claimable_as_dependent). "
+            "Maine counts it as a blind box of its own standard deduction "
             "(Form 1040ME line 17). No other state return applies its own "
             "blindness exemptions, deductions or credits automatically from the "
             "blind flags. Where tenforty knows the "
@@ -964,6 +1049,102 @@ class TaxReturnInput(BaseModel):
             "for 2024, 10300 for 2025); until then "
             "result.assumptions reports "
             "me.form_1040me.line_13.spouse_exemption_not_included."
+        ),
+    )
+    filer_self_employment_income: float | None = Field(
+        default=None,
+        description=(
+            "On a Married/Joint return, the filer's own net profit or loss from "
+            "self-employment (their Schedule C line 31), for their own Schedule SE. "
+            "Pass it with spouse_self_employment_income (both or neither; zero "
+            "allowed) instead of self_employment_income: each spouse then has their "
+            "own Schedule SE, with their own $400 floor and Social Security wage "
+            "base, and the return combines the two (Schedule 2 line 4, Schedule 1 "
+            "line 15, Form 8959 line 8). Every other reader of business income, "
+            "Schedule 1 line 3 and the state returns included, takes the sum. "
+            "Form 8995 lists the two businesses and subtracts each spouse's "
+            "deductible half of self-employment tax from that spouse's business. "
+            "Graph backend, 2024-2025 only; OTS refuses it. None: not supplied."
+        ),
+    )
+    spouse_self_employment_income: float | None = Field(
+        default=None,
+        description=(
+            "On a Married/Joint return, the spouse's own net profit or loss from "
+            "self-employment, for the spouse's own Schedule SE (see "
+            "filer_self_employment_income)."
+        ),
+    )
+    filer_social_security_wages: float | None = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "With filer_self_employment_income: the filer's own wages subject to "
+            "Social Security tax (W-2 box 3 plus box 7 for every W-2 the filer "
+            "received), which fill the filer's Social Security wage base before "
+            "self-employment earnings do (Schedule SE line 8a). Not W-2 box 1, "
+            "and never taken from the other spouse's wages. When w2_income is "
+            "nonzero both spouses' amounts are required, zero allowed; with no "
+            "w2_income an omitted amount is 0."
+        ),
+    )
+    spouse_social_security_wages: float | None = Field(
+        default=None,
+        ge=0.0,
+        description=(
+            "With spouse_self_employment_income: the spouse's own W-2 box 3 plus "
+            "box 7, for the spouse's Schedule SE line 8a (see "
+            "filer_social_security_wages)."
+        ),
+    )
+    filer_claimable_as_dependent: bool = Field(
+        default=False,
+        description=(
+            "Someone else can claim the filer as a dependent (the Form 1040 "
+            '"Someone can claim you as a dependent" box). The basic standard '
+            "deduction is then the Standard Deduction Worksheet for Dependents: "
+            "the larger of earned income plus $450 and $1,300 for 2024 ($450 and "
+            "$1,350 for 2025), but no more than the basic amount for the filing "
+            "status, plus the age and blindness boxes in full. Earned income is "
+            "Form 1040 line 1z and Schedule 1 lines 3, 6 and 8r, less the "
+            "deductible part of self-employment tax (Schedule 1 line 15); from "
+            "the public inputs, w2_income plus self_employment_income less half "
+            "the self-employment tax. Itemizing under standard_or_itemized='Auto' "
+            "compares Schedule A with the limited amount. Applied on the graph "
+            "for 2024-2025. OTS has no such worksheet: an OTS return (2018-2023) "
+            "is refused with UnsupportedInputError where the worksheet would "
+            "lower the deduction (w2_income, plus any self-employment loss, plus "
+            "the add-on below the basic amount) and computed otherwise, since the "
+            "worksheet then gives the full amount. A filer who can be claimed "
+            "cannot claim dependents, so a positive num_dependents raises "
+            "ValueError, as does eitc_eligible=True with num_eitc_children=0, "
+            "whose conditions include being nobody's dependent. Not on "
+            "Widow(er): the worksheet gives no amount for a qualifying surviving "
+            "spouse, so True raises ValueError there. result.assumptions records "
+            "federal.form_8615.not_applied when the unearned-income inputs are "
+            "over the year's Form 8615 threshold and filer_65_or_older is not "
+            "True (Form 8615, the tax on certain children's unearned income, is "
+            "not computed) and, on a joint return with tax, "
+            "federal.dependent_filer.joint_return_with_tax. A state's own rule "
+            "for a dependent filer is not applied: each return for a state with "
+            "an income tax records "
+            "state.claimable_dependent.follows_federal_figure where the state "
+            "reads the federal deduction or taxable income, and "
+            "state.claimable_dependent.provision_not_researched otherwise; a "
+            "state without an income tax records nothing."
+        ),
+    )
+    spouse_claimable_as_dependent: bool = Field(
+        default=False,
+        description=(
+            "On a Married/Joint return, someone else can claim the spouse as a "
+            'dependent ("Someone can claim your spouse as a dependent"). The '
+            "worksheet applies to a joint return if either spouse can be "
+            "claimed, with the joint basic amount and both spouses' earned "
+            "income; see filer_claimable_as_dependent. On any other filing "
+            "status the spouse's status does not enter the filer's worksheet "
+            "(it applies 'if someone can claim you, or your spouse if filing "
+            "jointly'), so True raises ValueError."
         ),
     )
     social_security_benefits: float = Field(
@@ -1167,7 +1348,11 @@ class TaxReturnInput(BaseModel):
         deduction = min(2_000.0, wage_tax + self_employment_tax)
         if self.year.value < 2024:
             return deduction
-        return float(Decimal(str(deduction)).quantize(Decimal(1), ROUND_HALF_UP))
+        return float(
+            Decimal(str(deduction)).quantize(
+                Decimal(1), ROUND_HALF_UP, context=DECIMAL_CONTEXT
+            )
+        )
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1180,6 +1365,23 @@ class TaxReturnInput(BaseModel):
         line 20 but no gain.
         """
         return float(self.taxable_interest) + float(self.ordinary_dividends)
+
+    @property
+    def splits_self_employment(self) -> bool:
+        """Whether self-employment income is given per spouse (one Schedule SE each)."""
+        return self.filer_self_employment_income is not None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def schedule_se_filer_profit(self) -> float:
+        """The filer's Schedule SE line 2 and Form 8995 line 1 business.
+
+        The household self_employment_income, or the filer's own amount when the
+        caller splits self-employment income by owner.
+        """
+        if self.filer_self_employment_income is not None:
+            return float(self.filer_self_employment_income)
+        return float(self.self_employment_income)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1199,12 +1401,23 @@ class TaxReturnInput(BaseModel):
 
         Zero when there is no self-employment income, so that this never causes Schedule SE
         to be resolved or evaluated for a return that would not otherwise have filed one.
+
+        When the caller splits self-employment income by owner, it is the filer's own
+        covered wages, filer_social_security_wages (0 when omitted).
         """
+        if self.splits_self_employment:
+            return float(self.filer_social_security_wages or 0.0)
         if not self.self_employment_income:
             return 0.0
         if self.filing_status == OTSFilingStatus.MARRIED_JOINT:
             return 0.0
         return float(self.w2_income)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def schedule_se_split(self) -> float:
+        """1 when self-employment income and covered wages are given per spouse; else 0."""
+        return 1.0 if self.splits_self_employment else 0.0
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -1339,6 +1552,137 @@ class TaxReturnInput(BaseModel):
                 )
         return self
 
+    @property
+    def claimable_as_dependent(self) -> bool:
+        """Whether the Standard Deduction Worksheet for Dependents applies.
+
+        It applies "if someone can claim you, or your spouse if filing jointly,
+        as a dependent" (Form 1040 instructions, line 12).
+        """
+        return self.filer_claimable_as_dependent or (
+            self.spouse_claimable_as_dependent
+            and self.filing_status == OTSFilingStatus.MARRIED_JOINT
+        )
+
+    @model_validator(mode="after")
+    def refuse_dependent_filer_conflicts(self) -> "TaxReturnInput":
+        """Reject what a return claimable as a dependent cannot have."""
+        if (
+            self.spouse_claimable_as_dependent
+            and self.filing_status != OTSFilingStatus.MARRIED_JOINT
+        ):
+            raise ValueError(
+                "spouse_claimable_as_dependent applies only to Married/Joint: the "
+                "Standard Deduction Worksheet for Dependents applies 'if someone "
+                "can claim you, or your spouse if filing jointly', so on filing "
+                f"status {self.filing_status.value!r} the spouse's status does not "
+                "enter this return."
+            )
+        if (
+            self.filer_claimable_as_dependent
+            and self.filing_status == OTSFilingStatus.WIDOW_WIDOWER
+        ):
+            raise ValueError(
+                "filer_claimable_as_dependent is not supported for Widow(er): the "
+                "Standard Deduction Worksheet for Dependents gives a basic amount "
+                "only for single or married filing separately, married filing "
+                "jointly and head of household, not for a qualifying surviving "
+                "spouse."
+            )
+        if not self.claimable_as_dependent:
+            return self
+        flag = (
+            "filer_claimable_as_dependent"
+            if self.filer_claimable_as_dependent
+            else "spouse_claimable_as_dependent"
+        )
+        if self.num_dependents > 0:
+            raise ValueError(
+                f"{flag}=True with num_dependents={self.num_dependents}: a filer "
+                "who can be claimed as a dependent, or whose spouse can on a joint "
+                "return, cannot claim any dependents (Form 1040 instructions, "
+                "Who Qualifies as Your Dependent, Steps 2 and 4). Pass num_dependents=0, or the flag False if "
+                "nobody can claim you."
+            )
+        if self.eitc_eligible is True and self.num_eitc_children == 0:
+            raise ValueError(
+                f"{flag}=True with eitc_eligible=True and num_eitc_children=0: "
+                "eitc_eligible asserts that a filer with no qualifying child is "
+                "nobody's dependent (Pub 596 Rule 12; Form 1040 instructions, "
+                "line 27, Step 4), so the two contradict. Pass eitc_eligible=False."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def refuse_special_rate_gains_beyond_long_term_gain(self) -> "TaxReturnInput":
+        """collectibles_gain and unrecaptured_section_1250_gain are parts of long_term_capital_gains.
+
+        The amounts are compared exactly as the decimals written, so 0.16 +
+        1.48 fits in 1.64 although the binary float sum is 1.6400000000000001.
+        Fractions keep the comparison independent of the caller's decimal
+        context (precision, rounding and traps).
+        """
+        special = Fraction(str(self.collectibles_gain)) + Fraction(
+            str(self.unrecaptured_section_1250_gain)
+        )
+        if special > 0 and special > Fraction(str(self.long_term_capital_gains)):
+            raise ValueError(
+                f"collectibles_gain={self.collectibles_gain!r} + "
+                f"unrecaptured_section_1250_gain={self.unrecaptured_section_1250_gain!r} "
+                f"exceeds long_term_capital_gains={self.long_term_capital_gains!r}: "
+                "both are parts of the long-term gain, which must include them."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def split_self_employment_by_owner(self) -> "TaxReturnInput":
+        """Check the per-spouse pair and make the household total their sum.
+
+        The household self_employment_income every other reader sees becomes
+        the exact sum of the two amounts' decimal readings, rounded once to a
+        float, as the manifest's business-income normalization computes it.
+        Fractions keep it independent of the caller's decimal context.
+        Refusing a nonzero aggregate passed with the pair is the public API's
+        job (refuse_aggregate_with_owner_split): a validated model carries the
+        sum.
+        """
+        filer = self.filer_self_employment_income
+        spouse = self.spouse_self_employment_income
+        if filer is None and spouse is None:
+            for name in SE_OWNER_WAGE_INPUTS:
+                if getattr(self, name) is not None:
+                    raise ValueError(
+                        f"{name} applies only with filer_self_employment_income and "
+                        "spouse_self_employment_income, which split self-employment "
+                        "income by spouse on a Married/Joint return."
+                    )
+            return self
+        if filer is None or spouse is None:
+            missing = (
+                "filer_self_employment_income"
+                if filer is None
+                else "spouse_self_employment_income"
+            )
+            raise ValueError(
+                "Pass filer_self_employment_income and spouse_self_employment_income "
+                f"together (zero allowed): {missing} is missing."
+            )
+        if self.filing_status != OTSFilingStatus.MARRIED_JOINT:
+            raise ValueError(
+                "filer_self_employment_income and spouse_self_employment_income apply "
+                f"only to Married/Joint; filing status {self.filing_status.value!r} "
+                "has one Schedule SE. Pass self_employment_income instead."
+            )
+        total = Fraction(repr(float(filer))) + Fraction(repr(float(spouse)))
+        try:
+            self.self_employment_income = float(total)
+        except OverflowError:
+            raise ValueError(
+                "filer_self_employment_income plus spouse_self_employment_income "
+                "is too large to represent."
+            ) from None
+        return self
+
     @model_validator(mode="after")
     def refuse_incomplete_retirement_income(self) -> "TaxReturnInput":
         """Each positive gross distribution needs its taxable part, within it."""
@@ -1400,6 +1744,37 @@ class TaxReturnInput(BaseModel):
         if self.qualified_dividends > self.ordinary_dividends:
             self.ordinary_dividends = self.qualified_dividends
         return self
+
+
+SPECIAL_RATE_GAIN_INPUTS = ("collectibles_gain", "unrecaptured_section_1250_gain")
+
+
+def require_modeled_special_rate_gains(tax_input: TaxReturnInput) -> None:
+    """Refuse a special-rate gain beside a short-term capital loss.
+
+    The 28% Rate Gain Worksheet (line 6) and the Unrecaptured Section 1250
+    Gain Worksheet (line 15) charge a short-term loss against these gains
+    before they reach Schedule D lines 18 and 19. That netting is not
+    modeled, so such a return is refused rather than overtaxed.
+    """
+    special = {
+        name: getattr(tax_input, name)
+        for name in SPECIAL_RATE_GAIN_INPUTS
+        if getattr(tax_input, name) > 0
+    }
+    if not special or tax_input.short_term_capital_gains >= 0:
+        return
+    given = ", ".join(f"{name}={value!r}" for name, value in special.items())
+    raise UnsupportedInputError(
+        f"tenforty cannot compute {given} with short_term_capital_gains="
+        f"{tax_input.short_term_capital_gains!r}: the 28% Rate Gain Worksheet "
+        "and the Unrecaptured Section 1250 Gain Worksheet reduce these gains by a "
+        "short-term loss, and that netting is not modeled. Pass "
+        "collectibles_gain=0 and unrecaptured_section_1250_gain=0 only if those "
+        "worksheets reduce both to zero.",
+        code="special_rate_gain_with_loss",
+        identifier="short_term_capital_gains",
+    )
 
 
 def with_fields_set(
@@ -1499,6 +1874,9 @@ class InterpretedTaxReturn(BaseModel):
     Internal: it decides whether the legacy itemized convention was applied."""
     _reported_lines: tuple[str, ...] = PrivateAttr(default=())
     """Ids of the graph's line-conditional assumptions whose line was 1."""
+    _net_qbi: float | None = PrivateAttr(default=None)
+    """Form 8995's total qualified business income, net of the deductible
+    halves of self-employment tax, on a return split by spouse; else None."""
 
     total_tax: float = 0.0
 
@@ -1841,6 +2219,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2047,6 +2427,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             # OTS 2025 output uses L11a/L11b; L11b is AGI after adjustments.
@@ -2235,6 +2617,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2383,6 +2767,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2455,6 +2841,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2527,6 +2915,8 @@ _NATURAL_FORM_CONFIG = [
             "spouse_blind": _spouse_blind_box,
             "standard_or_itemized": _force_itemize,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
+            "unrecaptured_section_1250_gain": "D19",
         },
         "output_map": {
             "L11": "adjusted_gross_income",
@@ -2598,6 +2988,7 @@ _NATURAL_FORM_CONFIG = [
             "filer_blind": _filer_blind_box,
             "spouse_blind": _spouse_blind_box,
             "incentive_stock_option_gains": "AMTws3",
+            "collectibles_gain": "Collectibles",
         },
         "output_map": {
             "L8b": "adjusted_gross_income",
@@ -2669,6 +3060,7 @@ _NATURAL_FORM_CONFIG = [
             "filer_blind": _filer_blind_box,
             "spouse_blind": _spouse_blind_box,
             "incentive_stock_option_gains": "AMTws3",  # Other adjustments under AMT
+            "collectibles_gain": "Collectibles",
         },
         "output_map": {
             "L7": "adjusted_gross_income",

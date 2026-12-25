@@ -230,9 +230,9 @@ def test_ots_reference_matches_the_derivation(row):
     "row", MFSW_WITH_BENEFITS[:4], ids=_ids(MFSW_WITH_BENEFITS[:4])
 )
 def test_ots_reference_refuses_a_separate_filer_who_lived_with_the_spouse(row):
-    """OTS has no input for the $0 base amount (upstream OTS report 30)."""
+    """OTS has no input for the $0 base amount (upstream OTS report 32)."""
     assert len(MFSW_WITH_BENEFITS) == 64
-    with pytest.raises(tenforty.UnsupportedInputError, match="report 30"):
+    with pytest.raises(tenforty.UnsupportedInputError, match="report 32"):
         ots_reference.evaluate_return(**_kwargs(row), backend="ots")
 
 

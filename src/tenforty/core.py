@@ -11,9 +11,10 @@ import pathlib
 import re
 import warnings
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from typing import Any, Literal, ParamSpec, TypeVar
 
 import dotenv
@@ -25,6 +26,7 @@ from ._ots_extension import load_otslib
 from .errors import GraphInputError
 from .graph_scope import graph_state_in_scope
 from .models import (
+    DECIMAL_CONTEXT,
     FINITE_FLOAT_COLUMNS,
     LEGACY_ITEMIZED_MESSAGE,
     NATURAL_FORM_CONFIG,
@@ -32,6 +34,7 @@ from .models import (
     OTS_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
     OTS_UNREAD_INPUT_KEYS,
+    SE_OWNER_INPUTS,
     STATE_TO_FORM,
     SUBORDINATE_FORM_CONFIG,
     TAX_RETURN_FLOAT_FIELDS,
@@ -58,6 +61,8 @@ from .models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    refuse_aggregate_with_owner_split,
+    require_modeled_special_rate_gains,
     validate_on_error,
     with_fields_set,
 )
@@ -72,7 +77,11 @@ from .routing import (
     select_backend,
     warn_explicit_ots,
 )
-from .state_facts import StateFacts
+from .state_facts import (
+    SCHEDULE_SE_MINIMUM_NET_EARNINGS,
+    SCHEDULE_SE_NET_EARNINGS_RATE,
+    StateFacts,
+)
 
 dotenv.load_dotenv()
 
@@ -138,6 +147,8 @@ _ITEMIZING_FIELD = "Itemizing"
 FEDERAL_ITEMIZES = "federal_itemizes"
 REPORTED_LINES = "reported_lines"
 """Key of evaluate_natural_input_form's internal itemizing flag (not a field)."""
+NET_QBI = "net_qbi"
+"""Internal batch key: Form 8995's net QBI on a return split by spouse."""
 
 
 ## LEVEL 0: Generate and parse OTS textfile format.
@@ -962,6 +973,83 @@ _OTS_REFUSED_INCOMPLETE_YEARS = {
 }
 
 
+# Special-rate gains OTS cannot compute, refused on every OTS year: upstream
+# defects (docs/upstream-ots-reports.md report 30), and in 2020-2021, where the
+# worksheet is right, a flag that survives into the next return in the process.
+_OTS_SPECIAL_GAIN_STATE_LEAK = (
+    "its Schedule D Tax Worksheet sets a flag that OTS, built to file one "
+    "return per run, never clears, so every later OTS return in the same "
+    "process takes its tax and AMT from that worksheet"
+)
+_OTS_REFUSED_SPECIAL_GAIN_YEARS: dict[
+    str, tuple[tuple[range | tuple[int, ...], str], ...]
+] = {
+    "collectibles_gain": (
+        (
+            (2018,),
+            (
+                "its 2018 Schedule D Tax Worksheet follows the pre-2018 layout, "
+                "without the line that taxes 28% rate gain at ordinary rates up to "
+                "the top of the 24% bracket"
+            ),
+        ),
+        (
+            (2019,),
+            (
+                "its 2019 Schedule D Tax Worksheet starts from wages instead of "
+                "taxable income, and its line 45 adds gain amounts in place of the "
+                "taxes on them"
+            ),
+        ),
+        (range(2020, 2022), _OTS_SPECIAL_GAIN_STATE_LEAK),
+        (
+            range(2022, 2026),
+            (
+                "its Schedule D Tax Worksheet computes lines 33-43 only when line 1 "
+                "equals line 32, the reverse of the instruction, so the 20%, 25% and "
+                "28% taxes are left out"
+            ),
+        ),
+    ),
+    "unrecaptured_section_1250_gain": (
+        (
+            range(2018, 2020),
+            ("its 2018 and 2019 programs have no line for Schedule D line 19"),
+        ),
+        (
+            range(2020, 2026),
+            (
+                "its Form 6251 Part III never computes lines 35-37, so the AMT "
+                "leaves unrecaptured section 1250 gain untaxed"
+            ),
+        ),
+    ),
+}
+
+
+def _require_ots_special_gains(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    for name, defects in _OTS_REFUSED_SPECIAL_GAIN_YEARS.items():
+        value = natural_form_values.get(name, 0.0)
+        if not value:
+            continue
+        for years, why in defects:
+            if year in years:
+                raise UnsupportedInputError(
+                    f"OTS cannot compute {name}={value!r} on "
+                    f"{_ots_return_where(year, state)}: {why}. "
+                    + (
+                        "backend='graph' computes it."
+                        if year >= 2024
+                        else f"No backend computes it for {year}: the graph "
+                        "covers 2024 and later."
+                    ),
+                    code="ots_special_rate_gain",
+                    identifier=name,
+                )
+
+
 def _ots_return_input_maps(
     year: int, state: OTSState
 ) -> list[tuple[str, dict[str, Any]]]:
@@ -1035,6 +1123,30 @@ def ots_reads_input(name: str, year: int, state: OTSState) -> bool:
     )
 
 
+def _require_ots_one_schedule_se(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    """Refuse the per-spouse Schedule SE inputs: OTS figures one Schedule SE."""
+    supplied = [
+        name for name in SE_OWNER_INPUTS if natural_form_values.get(name) is not None
+    ]
+    if not supplied:
+        return
+    remedy = (
+        " backend='graph' computes a Schedule SE for each spouse for 2024-2025."
+        if year in (2024, 2025)
+        else " No backend computes a Schedule SE for each spouse for this year: "
+        "the graph covers 2024-2025."
+    )
+    raise UnsupportedInputError(
+        f"OTS figures one Schedule SE per return, so it cannot take "
+        f"{', '.join(supplied)} on {_ots_return_where(year, state)}.{remedy}",
+        code="unsupported_input",
+        identifier=supplied[0],
+        details={"engine": "ots", "year": year},
+    )
+
+
 def _require_ots_reads_inputs(
     year: int, state: OTSState, natural_form_values: dict[str, Any]
 ) -> None:
@@ -1065,6 +1177,131 @@ def _require_ots_reads_inputs(
             )
 
 
+_DEPENDENT_WORKSHEET_BY_YEAR: dict[int, tuple[int, dict[OTSFilingStatus, int]]] = {
+    year: (
+        add_on,
+        {
+            OTSFilingStatus.SINGLE: single,
+            OTSFilingStatus.MARRIED_SEPARATE: single,
+            OTSFilingStatus.MARRIED_JOINT: joint,
+            OTSFilingStatus.HEAD_OF_HOUSEHOLD: head,
+        },
+    )
+    for year, add_on, single, joint, head in (
+        (2018, 350, 12_000, 24_000, 18_000),
+        (2019, 350, 12_200, 24_400, 18_350),
+        (2020, 350, 12_400, 24_800, 18_650),
+        (2021, 350, 12_550, 25_100, 18_800),
+        (2022, 400, 12_950, 25_900, 19_400),
+        (2023, 400, 13_850, 27_700, 20_800),
+        (2024, 450, 14_600, 29_200, 21_900),
+        (2025, 450, 15_750, 31_500, 23_625),
+    )
+}
+"""Standard Deduction Worksheet for Dependents: the line 2 add-on and the line 3
+basic amounts, by year (Form 1040 instructions for each year;
+tests/fixtures/claimable-dependent/evidence.md lists the pages)."""
+
+
+_EARNINGS_AFTER_MAX_SE_DEDUCTION = (
+    1 - SCHEDULE_SE_NET_EARNINGS_RATE * Fraction(153, 1000) / 2
+)
+"""Schedule SE: the deductible half of SE tax is at most half of 15.3% of 92.35%
+of the profit, so earned income keeps at least this share of it."""
+
+
+def _exact_amount(value: object) -> Fraction:
+    return Fraction(str(value or 0))
+
+
+def _earned_income_floor(
+    natural_form_values: dict[str, Any],
+) -> tuple[Fraction, bool]:
+    """Return a lower bound on worksheet earned income, and whether it is exact.
+
+    Amounts are read as the decimals the caller wrote, and the bound is exact
+    rational arithmetic, so a sum the caller sees as equal to the cap is not
+    lost to binary rounding. Wages count in full, and so does a business loss.
+    A profit whose net earnings (92.35% of it, Schedule SE line 4a) are under
+    $400 owes no self-employment tax (line 4c), so it counts in full too; the
+    stop is tested on both the exact product and the engines' floating-point
+    one, and either reaching $400 takes the bound. Above the stop, the profit
+    keeps at least ``_EARNINGS_AFTER_MAX_SE_DEDUCTION`` of itself.
+    """
+    wages = _exact_amount(natural_form_values.get("w2_income"))
+    business = natural_form_values.get("self_employment_income") or 0
+    profit = _exact_amount(business)
+    below_stop = (
+        profit * SCHEDULE_SE_NET_EARNINGS_RATE < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+        and float(business) * 0.9235 < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+    )
+    if profit <= 0 or below_stop:
+        return wages + profit, True
+    return wages + profit * _EARNINGS_AFTER_MAX_SE_DEDUCTION, False
+
+
+def _require_ots_dependent_worksheet(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    """Refuse a claimable filer's OTS return unless the worksheet gives the basic amount.
+
+    No OTS federal program has the Standard Deduction Worksheet for Dependents:
+    each applies the full basic standard deduction and prints that it assumes
+    nobody can claim the filer. The worksheet's amount (before the age and
+    blindness boxes) is the larger of earned income plus the add-on and a
+    minimum, but no more than the basic amount, so it is the basic amount
+    exactly when earned income plus the add-on reaches it. There OTS is right
+    and the return is computed. The test uses ``_earned_income_floor``, exact
+    for wages, losses and profits under the Schedule SE stop, and a lower
+    bound above it. So OTS never computes a return the worksheet limits; it
+    can refuse a return with a larger profit whose exact earned income just
+    reaches the basic amount, and its message then says only that OTS cannot
+    establish the full amount.
+    """
+    filing_status = natural_form_values.get("filing_status")
+    joint = filing_status == OTSFilingStatus.MARRIED_JOINT
+    flags = [
+        name
+        for name in (
+            "filer_claimable_as_dependent",
+            "spouse_claimable_as_dependent",
+        )
+        if natural_form_values.get(name)
+        and (name == "filer_claimable_as_dependent" or joint)
+    ]
+    if not flags or year not in _DEPENDENT_WORKSHEET_BY_YEAR:
+        return
+    add_on, basic_amounts = _DEPENDENT_WORKSHEET_BY_YEAR[year]
+    basic = basic_amounts.get(filing_status)
+    if basic is None:
+        return
+    earned, exact = _earned_income_floor(natural_form_values)
+    if earned + add_on >= basic:
+        return
+    if exact:
+        finding = (
+            f"Here earned income ({float(earned):,.2f} from w2_income and "
+            f"self_employment_income) plus ${add_on:,} is below the ${basic:,} "
+            "basic amount, so the worksheet limits the standard deduction."
+        )
+    else:
+        finding = (
+            f"Here earned income is at least about {float(earned):,.2f} (w2_income, and "
+            "self_employment_income less the most its deductible half of "
+            f"self-employment tax can be), and that plus ${add_on:,} is below "
+            f"the ${basic:,} basic amount, so tenforty cannot establish that the "
+            "worksheet allows the full basic amount."
+        )
+    raise UnsupportedInputError(
+        "OTS has no Standard Deduction Worksheet for Dependents: its "
+        f"{year} federal program applies the full basic standard deduction, "
+        "assuming nobody can claim the filer, so it cannot apply "
+        f"{flags[0]}=True on {_ots_return_where(year, state)}. "
+        + finding
+        + _graph_remedy(year, state)
+    )
+
+
 def _require_ots_social_security_inputs(
     year: int, state: OTSState, natural_form_values: dict[str, Any]
 ) -> None:
@@ -1090,7 +1327,7 @@ def _require_ots_social_security_inputs(
             "OTS gives every married-filing-separately return the $25,000 "
             f"Social Security base amount on {where} and has no input for a "
             "filer who lived with the spouse, whose base amount is $0, so it "
-            "can understate the taxable benefits (upstream OTS report 30). "
+            "can understate the taxable benefits (upstream OTS report 32). "
             "Use backend='graph'."
         )
 
@@ -1172,13 +1409,18 @@ def _ca_line_62(state: OTSState, state_return: dict[str, Any] | None) -> int:
     """
     if state != OTSState.CA or not state_return:
         return 0
+    context = DECIMAL_CONTEXT
     taxable_income = Decimal(str(state_return["L19"])).quantize(
-        Decimal(1), ROUND_HALF_UP
+        Decimal(1), ROUND_HALF_UP, context=context
     )
-    excess = taxable_income - _CA_LINE_62_THRESHOLD
+    excess = context.subtract(taxable_income, _CA_LINE_62_THRESHOLD)
     if excess <= 0:
         return 0
-    return int((excess * _CA_LINE_62_RATE).quantize(Decimal(1), ROUND_HALF_UP))
+    return int(
+        context.multiply(excess, _CA_LINE_62_RATE).quantize(
+            Decimal(1), ROUND_HALF_UP, context=context
+        )
+    )
 
 
 # OTS NY IT-201 picks a tax computation worksheet in `tax_computation_worksheet`
@@ -1382,7 +1624,10 @@ def require_ots_supports(
     OTS refuses outright (``routing.OTS_REFUSED_RETURNS``).
     """
     require_ots_serves(year, state)
+    _require_ots_one_schedule_se(year, state, natural_form_values)
+    _require_ots_special_gains(year, state, natural_form_values)
     _require_ots_reads_inputs(year, state, natural_form_values)
+    _require_ots_dependent_worksheet(year, state, natural_form_values)
     require_ots_state_inputs(year, state, natural_form_values)
     _require_ots_federal_itemized(state, natural_form_values, year)
     _require_ots_ny_tax_worksheets(year, state, natural_form_values)
@@ -1679,6 +1924,8 @@ def recorded_assumptions(
     state_facts: Mapping[str, object],
     reported_lines: Iterable[str] = (),
     present: frozenset[str] = frozenset(),
+    net_qbi: float | None = None,
+    federal_total_tax: float | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1688,7 +1935,10 @@ def recorded_assumptions(
     return's natural inputs, for conventions that apply only when an amount is
     present. ``reported_lines`` are the ids of the graph's line-conditional
     assumptions whose line was 1 for this return. ``present`` names the
-    inputs the caller supplied non-null.
+    inputs the caller supplied non-null. ``net_qbi`` is Form 8995's net
+    qualified business income on a return split by spouse, else None.
+    inputs the caller supplied non-null. ``federal_total_tax`` is the
+    computed Form 1040 line 24, for records that depend on it.
     """
     records = list(
         _facts.recorded_assumptions(
@@ -1701,6 +1951,9 @@ def recorded_assumptions(
     ots_separate_spouse = _facts.ots_separate_spouse_assumption(row)
     if ots_separate_spouse is not None:
         records.append(ots_separate_spouse)
+    special_rate_gain = _facts.state_special_rate_gain_assumption(row, inputs)
+    if special_rate_gain is not None:
+        records.append(special_rate_gain)
     az_us_interest = _facts.az_us_obligation_interest_assumption(row, inputs)
     if az_us_interest is not None:
         records.append(az_us_interest)
@@ -1763,10 +2016,19 @@ def recorded_assumptions(
     joint_schedule_se = _facts.joint_schedule_se_assumption(row, inputs)
     if joint_schedule_se is not None:
         records.append(joint_schedule_se)
+    qbi_loss = _facts.qbi_loss_carryforward_assumption(row, inputs, net_qbi)
+    if qbi_loss is not None:
+        records.append(qbi_loss)
     ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
     if ctc_children is not None:
         records.append(ctc_children)
     records.extend(_facts.state_blindness_assumptions(row, inputs))
+    dependent_records = (
+        _facts.form_8615_assumption(row, inputs),
+        _facts.dependent_joint_return_assumption(row, inputs, federal_total_tax),
+    )
+    records.extend(record for record in dependent_records if record is not None)
+    records.extend(_facts.state_claimable_dependent_assumptions(row, inputs))
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -1841,6 +2103,7 @@ def _evaluate_with_engine(
             result = GraphBackend().evaluate(tax_input, allow_unvalidated=True)
             itemizes = result._federal_itemizes
             reported_lines = result._reported_lines
+        net_qbi = result._net_qbi
         return result.model_copy(
             update={
                 "assumptions": recorded_assumptions(
@@ -1852,6 +2115,8 @@ def _evaluate_with_engine(
                     tax_input._state_facts,
                     reported_lines,
                     _present_inputs(tax_input),
+                    net_qbi,
+                    result.federal_total_tax,
                 )
             }
         )
@@ -1978,6 +2243,14 @@ def evaluate_return(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
+    collectibles_gain: float = 0.0,
+    unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     social_security_benefits: float = 0.0,
     ira_distributions: float = 0.0,
     taxable_ira_distributions: float | None = None,
@@ -2063,6 +2336,14 @@ def _evaluate_return(
     spouse_65_or_older: bool,
     filer_blind: bool,
     spouse_blind: bool,
+    filer_self_employment_income: float | None,
+    spouse_self_employment_income: float | None,
+    filer_social_security_wages: float | None,
+    spouse_social_security_wages: float | None,
+    collectibles_gain: float,
+    unrecaptured_section_1250_gain: float,
+    filer_claimable_as_dependent: bool,
+    spouse_claimable_as_dependent: bool,
     social_security_benefits: float,
     ira_distributions: float,
     taxable_ira_distributions: float | None,
@@ -2081,6 +2362,7 @@ def _evaluate_return(
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
     warn_legacy_itemized([itemized_deductions], stacklevel=4)
+    refuse_aggregate_with_owner_split(locals())
     input_data = TaxReturnInput(
         year=year,
         state=state,
@@ -2115,6 +2397,14 @@ def _evaluate_return(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
+        collectibles_gain=collectibles_gain,
+        unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         social_security_benefits=social_security_benefits,
         ira_distributions=ira_distributions,
         taxable_ira_distributions=taxable_ira_distributions,
@@ -2126,6 +2416,7 @@ def _evaluate_return(
     )
     if supplied is not None:
         input_data = with_fields_set(input_data, supplied)
+    require_modeled_special_rate_gains(input_data)
 
     row = _facts.fact_row(
         input_data.year, input_data.state, input_data.filing_status, None
@@ -2181,6 +2472,14 @@ def evaluate_returns(
     spouse_65_or_older: list[bool] | bool = False,
     filer_blind: list[bool] | bool = False,
     spouse_blind: list[bool] | bool = False,
+    filer_self_employment_income: list[float | None] | float | None = None,
+    spouse_self_employment_income: list[float | None] | float | None = None,
+    filer_social_security_wages: list[float | None] | float | None = None,
+    spouse_social_security_wages: list[float | None] | float | None = None,
+    collectibles_gain: list[float] | float = 0.0,
+    unrecaptured_section_1250_gain: list[float] | float = 0.0,
+    filer_claimable_as_dependent: list[bool] | bool = False,
+    spouse_claimable_as_dependent: list[bool] | bool = False,
     social_security_benefits: list[float] | float = 0.0,
     ira_distributions: list[float] | float = 0.0,
     taxable_ira_distributions: list[float | None] | float | None = None,
@@ -2265,6 +2564,14 @@ def _evaluate_returns(
     spouse_65_or_older: list[bool] | bool,
     filer_blind: list[bool] | bool,
     spouse_blind: list[bool] | bool,
+    filer_self_employment_income: list[float | None] | float | None,
+    spouse_self_employment_income: list[float | None] | float | None,
+    filer_social_security_wages: list[float | None] | float | None,
+    spouse_social_security_wages: list[float | None] | float | None,
+    collectibles_gain: list[float] | float,
+    unrecaptured_section_1250_gain: list[float] | float,
+    filer_claimable_as_dependent: list[bool] | bool,
+    spouse_claimable_as_dependent: list[bool] | bool,
     social_security_benefits: list[float] | float,
     ira_distributions: list[float] | float,
     taxable_ira_distributions: list[float | None] | float | None,
@@ -2338,6 +2645,14 @@ def _evaluate_returns(
     spouse_65_or_older_values = ensure_list(spouse_65_or_older)
     filer_blind_values = ensure_list(filer_blind)
     spouse_blind_values = ensure_list(spouse_blind)
+    filer_self_employment_income_values = ensure_list(filer_self_employment_income)
+    spouse_self_employment_income_values = ensure_list(spouse_self_employment_income)
+    filer_social_security_wages_values = ensure_list(filer_social_security_wages)
+    spouse_social_security_wages_values = ensure_list(spouse_social_security_wages)
+    collectibles_gain_values = ensure_list(collectibles_gain)
+    unrecaptured_section_1250_gain_values = ensure_list(unrecaptured_section_1250_gain)
+    filer_claimable_as_dependent_values = ensure_list(filer_claimable_as_dependent)
+    spouse_claimable_as_dependent_values = ensure_list(spouse_claimable_as_dependent)
     social_security_benefits_values = ensure_list(social_security_benefits)
     ira_distributions_values = ensure_list(ira_distributions)
     taxable_ira_distributions_values = ensure_list(taxable_ira_distributions)
@@ -2378,6 +2693,14 @@ def _evaluate_returns(
             ("spouse_65_or_older", spouse_65_or_older_values),
             ("filer_blind", filer_blind_values),
             ("spouse_blind", spouse_blind_values),
+            ("filer_self_employment_income", filer_self_employment_income_values),
+            ("spouse_self_employment_income", spouse_self_employment_income_values),
+            ("filer_social_security_wages", filer_social_security_wages_values),
+            ("spouse_social_security_wages", spouse_social_security_wages_values),
+            ("collectibles_gain", collectibles_gain_values),
+            ("unrecaptured_section_1250_gain", unrecaptured_section_1250_gain_values),
+            ("filer_claimable_as_dependent", filer_claimable_as_dependent_values),
+            ("spouse_claimable_as_dependent", spouse_claimable_as_dependent_values),
             ("social_security_benefits", social_security_benefits_values),
             ("ira_distributions", ira_distributions_values),
             ("taxable_ira_distributions", taxable_ira_distributions_values),
@@ -2435,6 +2758,28 @@ def _evaluate_returns(
         spouse_65_or_older_values = broadcast(spouse_65_or_older_values)
         filer_blind_values = broadcast(filer_blind_values)
         spouse_blind_values = broadcast(spouse_blind_values)
+        filer_self_employment_income_values = broadcast(
+            filer_self_employment_income_values
+        )
+        spouse_self_employment_income_values = broadcast(
+            spouse_self_employment_income_values
+        )
+        filer_social_security_wages_values = broadcast(
+            filer_social_security_wages_values
+        )
+        spouse_social_security_wages_values = broadcast(
+            spouse_social_security_wages_values
+        )
+        collectibles_gain_values = broadcast(collectibles_gain_values)
+        unrecaptured_section_1250_gain_values = broadcast(
+            unrecaptured_section_1250_gain_values
+        )
+        filer_claimable_as_dependent_values = broadcast(
+            filer_claimable_as_dependent_values
+        )
+        spouse_claimable_as_dependent_values = broadcast(
+            spouse_claimable_as_dependent_values
+        )
         social_security_benefits_values = broadcast(social_security_benefits_values)
         ira_distributions_values = broadcast(ira_distributions_values)
         taxable_ira_distributions_values = broadcast(taxable_ira_distributions_values)
@@ -2477,6 +2822,14 @@ def _evaluate_returns(
         "spouse_65_or_older",
         "filer_blind",
         "spouse_blind",
+        "filer_self_employment_income",
+        "spouse_self_employment_income",
+        "filer_social_security_wages",
+        "spouse_social_security_wages",
+        "collectibles_gain",
+        "unrecaptured_section_1250_gain",
+        "filer_claimable_as_dependent",
+        "spouse_claimable_as_dependent",
         "social_security_benefits",
         "ira_distributions",
         "taxable_ira_distributions",
@@ -2520,6 +2873,14 @@ def _evaluate_returns(
         spouse_65_or_older_values,
         filer_blind_values,
         spouse_blind_values,
+        filer_self_employment_income_values,
+        spouse_self_employment_income_values,
+        filer_social_security_wages_values,
+        spouse_social_security_wages_values,
+        collectibles_gain_values,
+        unrecaptured_section_1250_gain_values,
+        filer_claimable_as_dependent_values,
+        spouse_claimable_as_dependent_values,
         social_security_benefits_values,
         ira_distributions_values,
         taxable_ira_distributions_values,
@@ -2612,12 +2973,7 @@ def _evaluate_returns(
                 for row in row_facts
             ]
             outputs = _graph_batch_outputs(
-                *group,
-                rows,
-                policy,
-                active_facts,
-                supplied,
-                row_indices=list(row_indices[group]),
+                *group, rows, policy, active_facts, supplied, row_indices[group]
             )
             if outputs is not None:
                 evaluated = [
@@ -2635,6 +2991,8 @@ def _evaluate_returns(
                                 facts,
                                 output.get(REPORTED_LINES, ()),
                                 _present_inputs(validated_input),
+                                output.get(NET_QBI),
+                                output["federal_total_tax"],
                             )
                         ]
                     }
@@ -2668,7 +3026,9 @@ def _evaluate_returns(
 
 def _batch_row(params: dict, supplied: frozenset[str] | None) -> TaxReturnInput:
     """Validate one batch row; its fields set is what the caller passed."""
+    refuse_aggregate_with_owner_split(params)
     tax_input = TaxReturnInput(**params)
+    require_modeled_special_rate_gains(tax_input)
     return tax_input if supplied is None else with_fields_set(tax_input, supplied)
 
 
@@ -2862,8 +3222,7 @@ def _graph_batch_outputs(
     policy: OTSErrorPolicy,
     facts: list[dict[str, object]],
     supplied: frozenset[str] | None = None,
-    *,
-    row_indices: list[int] | None = None,
+    row_indices: Sequence[int] | None = None,
 ) -> list[dict] | None:
     """Evaluate one (year, state) group's rows as a graph batch; None on failure.
 
@@ -2889,12 +3248,17 @@ def _graph_batch_outputs(
             facts=facts,
             allow_unvalidated=True,
             supplied=supplied,
-            row_indices=row_indices,
+            row_indices=None if row_indices is None else list(row_indices),
         )
         return [
             {
                 field: batch[field][i]
-                for field in (*_OUTPUT_COLUMNS, FEDERAL_ITEMIZES, REPORTED_LINES)
+                for field in (
+                    *_OUTPUT_COLUMNS,
+                    FEDERAL_ITEMIZES,
+                    REPORTED_LINES,
+                    NET_QBI,
+                )
             }
             for i in range(len(rows))
         ]
@@ -3006,6 +3370,7 @@ def _graph_facts(
 
     A state return outside graph scope is refused unless ``allow_unvalidated``.
     """
+    require_modeled_special_rate_gains(tax_input)
     models = _facts.normalize(state_facts)
     row = _facts.fact_row(
         tax_input.year, tax_input.state, tax_input.filing_status, None
@@ -3017,6 +3382,20 @@ def _graph_facts(
     row = replace(row, engine="graph")
     _check_routed_facts(models, [row])
     _attach_facts(tax_input, models, row)
+
+
+def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
+    """Refuse a rate or solve at a split return tenforty does not compute.
+
+    Evaluation refuses a return with a business for each spouse whose taxable
+    income before the QBI deduction is over the Form 8995 limit; a derivative
+    or solve there would describe that same return.
+    """
+    if not tax_input.splits_self_employment:
+        return
+    from .backends.graph import GraphBackend
+
+    GraphBackend().evaluate(tax_input, allow_unvalidated=True)
 
 
 def marginal_rate(
@@ -3050,6 +3429,14 @@ def marginal_rate(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
+    collectibles_gain: float = 0.0,
+    unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     social_security_benefits: float = 0.0,
     ira_distributions: float = 0.0,
     taxable_ira_distributions: float | None = None,
@@ -3083,6 +3470,7 @@ def marginal_rate(
     if wrt in _DISCRETE_INPUTS:
         raise ValueError(f"{wrt} is discrete and cannot be differentiated")
     warn_legacy_itemized([itemized_deductions])
+    refuse_aggregate_with_owner_split(locals())
     tax_input = TaxReturnInput(
         year=year,
         state=state,
@@ -3116,6 +3504,14 @@ def marginal_rate(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
+        collectibles_gain=collectibles_gain,
+        unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         social_security_benefits=social_security_benefits,
         ira_distributions=ira_distributions,
         taxable_ira_distributions=taxable_ira_distributions,
@@ -3131,6 +3527,7 @@ def marginal_rate(
 
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    _require_form_8995_at(tax_input)
 
     _require_differentiable(tax_input, wrt)
     result = backend.gradient(tax_input, output, wrt, allow_unvalidated=True)
@@ -3171,6 +3568,14 @@ def marginal_rates(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
+    collectibles_gain: float = 0.0,
+    unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     social_security_benefits: float = 0.0,
     ira_distributions: float = 0.0,
     taxable_ira_distributions: float | None = None,
@@ -3203,6 +3608,7 @@ def marginal_rates(
     input with marginal_rate to see which fact to supply.
     """
     warn_legacy_itemized([itemized_deductions])
+    refuse_aggregate_with_owner_split(locals())
     tax_input = TaxReturnInput(
         year=year,
         state=state,
@@ -3236,6 +3642,14 @@ def marginal_rates(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
+        collectibles_gain=collectibles_gain,
+        unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         social_security_benefits=social_security_benefits,
         ira_distributions=ira_distributions,
         taxable_ira_distributions=taxable_ira_distributions,
@@ -3251,6 +3665,7 @@ def marginal_rates(
 
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    _require_form_8995_at(tax_input)
 
     result = backend.gradients(tax_input, output, allow_unvalidated=True)
     if result is None:
@@ -3290,6 +3705,14 @@ def solve_for_income(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
+    collectibles_gain: float = 0.0,
+    unrecaptured_section_1250_gain: float = 0.0,
+    filer_claimable_as_dependent: bool = False,
+    spouse_claimable_as_dependent: bool = False,
     social_security_benefits: float = 0.0,
     ira_distributions: float = 0.0,
     taxable_ira_distributions: float | None = None,
@@ -3319,7 +3742,11 @@ def solve_for_income(
     float solver (capped; an untrusted proposer whose candidate is accepted
     only by the exact check), and otherwise searches outward from the input's
     value, never below zero, for two inputs whose exact outputs straddle the
-    target and bisects between them. It returns an input whose exact output
+    target and bisects between them. ``collectibles_gain`` and
+    ``unrecaptured_section_1250_gain`` are searched only up to
+    ``long_term_capital_gains`` less the other part (and held at 0 beside a
+    short-term loss), and ``long_term_capital_gains`` only down to their sum,
+    so every trial is a return the input model accepts. It returns an input whose exact output
     is within ``tenforty.SOLVE_TOLERANCE`` of the target, inclusively; which of
     several such inputs is not promised. The target is read
     as the shortest decimal that round-trips its float. Every returned input is
@@ -3420,6 +3847,14 @@ def solve_for_income(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
+        collectibles_gain=collectibles_gain,
+        unrecaptured_section_1250_gain=unrecaptured_section_1250_gain,
+        filer_claimable_as_dependent=filer_claimable_as_dependent,
+        spouse_claimable_as_dependent=spouse_claimable_as_dependent,
         social_security_benefits=social_security_benefits,
         ira_distributions=ira_distributions,
         taxable_ira_distributions=taxable_ira_distributions,
@@ -3437,9 +3872,11 @@ def solve_for_income(
         _graph_facts(candidate, state_facts, allow_unvalidated)
         return candidate
 
+    refuse_aggregate_with_owner_split(arguments)
     tax_input = TaxReturnInput(**arguments)
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    _require_form_8995_at(tax_input)
 
     _require_differentiable(tax_input, for_input)
     result = backend.solve(
@@ -3454,5 +3891,7 @@ def solve_for_income(
     )
     if result is None:
         raise RuntimeError("Graph backend is not available")
-
+    _require_form_8995_at(
+        rebuild(result.value if isinstance(result, SolveResult) else result)
+    )
     return result

@@ -249,6 +249,10 @@ The tests: `tests/ots_nj_gains_business_test.py` and
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Credit for income taxes paid to other jurisdictions** (line 44, Schedule
   NJ-COJ) is not a public input, so a resident who works in New York or
   Pennsylvania, a very common case, sees New Jersey tax before that credit.

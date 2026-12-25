@@ -17,7 +17,7 @@ import pytest
 
 from tenforty import evaluate_return
 from tenforty.mappings import _SUBORDINATE_NODES, NATURAL_TO_NODES
-from tenforty.models import TaxReturnInput
+from tenforty.models import SE_OWNER_INPUTS, TaxReturnInput
 
 
 def graph_backend_available():
@@ -48,11 +48,31 @@ BASE_CASE = dict(
     rental_income=5_000.0,
 )
 
+# A joint return that splits self-employment income by spouse, for the
+# spouse's own fan-out to the second Schedule SE and Form 8995 line 2.
+SPLIT_CASE = dict(
+    year=2024,
+    filing_status="Married/Joint",
+    w2_income=250_000.0,
+    filer_self_employment_income=40_000.0,
+    spouse_self_employment_income=30_000.0,
+    filer_social_security_wages=150_000.0,
+    spouse_social_security_wages=100_000.0,
+    taxable_interest=5_000.0,
+)
+
 FANOUT_NATURALS = sorted(
     name
     for name in _SUBORDINATE_NODES
     if name in TaxReturnInput.model_fields and len(NATURAL_TO_NODES[name]) > 1
 )
+# The household business income reaches the filer's Schedule SE and Form 8995
+# line 1 through the derived schedule_se_filer_profit, not its own route.
+DERIVED_FANOUT_NATURALS = ["self_employment_income"]
+
+
+def _case_for(natural: str) -> dict:
+    return SPLIT_CASE if natural in SE_OWNER_INPUTS else BASE_CASE
 
 
 def _finite_difference(natural: str, step: float = 1.0, **case) -> float:
@@ -80,15 +100,16 @@ def test_fanout_naturals_are_covered():
     """Guard the parametrization: every multi-node natural must be under test."""
     assert FANOUT_NATURALS, "no fan-out naturals found — mapping tables changed?"
     assert "w2_income" in FANOUT_NATURALS
-    assert "self_employment_income" in FANOUT_NATURALS
+    assert "spouse_self_employment_income" in FANOUT_NATURALS
 
 
 @skip_if_graph_unavailable
-@pytest.mark.parametrize("natural", FANOUT_NATURALS)
+@pytest.mark.parametrize("natural", FANOUT_NATURALS + DERIVED_FANOUT_NATURALS)
 def test_gradient_matches_finite_difference(natural):
     """The derivative must account for every node the input is written to."""
-    gradient = _gradient(natural, **BASE_CASE)
-    expected = _finite_difference(natural, **BASE_CASE)
+    case = _case_for(natural)
+    gradient = _gradient(natural, **case)
+    expected = _finite_difference(natural, **case)
     assert gradient == pytest.approx(expected, abs=1e-6), (
         f"d(total_tax)/d({natural}) = {gradient:.8f} but the evaluation path "
         f"moves {expected:.8f} per dollar. {natural} is written to "

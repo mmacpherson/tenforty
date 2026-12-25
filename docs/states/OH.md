@@ -161,6 +161,10 @@ dividends). Tax-exempt interest on OTS is reported as
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Self-employment tax on joint returns.** A joint return does not say whose
   wages `w2_income` is, so Schedule SE line 8a stays 0 and half the SE tax can
   be too high, which lowers federal and Ohio AGI. Tracked in tenforty-bga3.

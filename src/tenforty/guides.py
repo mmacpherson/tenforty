@@ -204,6 +204,28 @@ class TaxGuide:
         return "\n".join(lines)
 
 
+SE_SPLIT_YEARS = (2024, 2025)
+
+
+def _joint_se_limitation(year: int) -> str:
+    split = (
+        "Passing each spouse's self-employment income and Social Security wages instead computes a "
+        "Schedule SE for each spouse, and no such record appears. "
+        if year in SE_SPLIT_YEARS
+        else ""
+    )
+    return (
+        "On a joint return given only self_employment_income, wages and self-employment income are "
+        "household totals, so self-employment tax is not worked out per spouse and can be too high or too low. "
+        "A joint return with at least $433.14 of self-employment income ($400 of net earnings) "
+        "records federal.schedule_se.joint_one_schedule_se in result.assumptions. "
+        "Below that, including a zero or negative total, no record appears, "
+        "yet if one spouse's business loss offsets the other spouse's profit, "
+        "self-employment tax on that profit is left out and tax can be understated. "
+        + split
+    )
+
+
 def _example(year: int, state: str | None) -> str:
     extra = ""
     if state:
@@ -261,6 +283,15 @@ def _federal(year: int) -> TaxGuide:
             ),
         ),
         Question(
+            ("filer_claimable_as_dependent", "spouse_claimable_as_dependent"),
+            (
+                "Can someone claim you as a dependent, or your spouse if you file jointly? If so, the standard "
+                "deduction is limited to earned income plus a small add-on (the Standard Deduction Worksheet for "
+                "Dependents), and you cannot claim dependents yourself. On a joint return, answer yes only if the "
+                "return is filed just to get back withheld or estimated tax."
+            ),
+        ),
+        Question(
             ("num_dependents", "num_ctc_dependents"),
             "How many dependents? How many qualify for the child tax credit? Give both counts, even if zero.",
         ),
@@ -280,6 +311,15 @@ def _federal(year: int) -> TaxGuide:
         Question(
             ("short_term_capital_gains", "long_term_capital_gains"),
             "Was the sale in a taxable account or a retirement account? For taxable sales, ask for net proceeds after fees, adjusted basis, holding period and other gains or losses. Enter net gains or losses by holding period. Never enter the sale price as the gain.",
+        ),
+        Question(
+            ("collectibles_gain", "unrecaptured_section_1250_gain"),
+            (
+                "Does the long-term gain include 28% rate gain (Schedule D line 18: collectibles such as art, coins, "
+                "precious metals, or a collectibles fund) or unrecaptured section 1250 gain (line 19: depreciation "
+                "taken on real property sold at a gain)? Enter each as the part of the long-term gain it is; "
+                "it is not added again. Zero if none."
+            ),
         ),
         Question(
             ("social_security_benefits", "lived_with_spouse"),
@@ -327,6 +367,26 @@ def _federal(year: int) -> TaxGuide:
             "Itemizing? Prepare allowable non-tax deductions for regular tax and AMT with `tf.FederalItemized(regular_tax=..., amt=...)`. Enter state and local taxes separately.",
         ),
     )
+    if year in SE_SPLIT_YEARS:
+        questions += (
+            Question(
+                (
+                    "filer_self_employment_income",
+                    "spouse_self_employment_income",
+                    "filer_social_security_wages",
+                    "spouse_social_security_wages",
+                ),
+                (
+                    "Married filing jointly with self-employment income? Ask which spouse earned it: each "
+                    "spouse with a business files their own Schedule SE. Pass each spouse's net profit "
+                    "(Schedule C line 31) as filer_self_employment_income and spouse_self_employment_income, "
+                    "zero allowed, instead of self_employment_income. With W-2 wages on the return, also ask "
+                    "each spouse's own Social Security wages (W-2 box 3 plus box 7, zero allowed) as "
+                    "filer_social_security_wages and spouse_social_security_wages: only a spouse's own wages "
+                    "use up that spouse's Social Security wage base."
+                ),
+            ),
+        )
     if year == 2025:
         questions += (
             Question(
@@ -365,19 +425,13 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "Some situations are computed without their special treatment, also without a warning: "
-                "someone who can be claimed as a dependent gets the full standard deduction; "
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
             ),
             (
-                "On a joint return, wages and self-employment income are household totals, "
-                "so self-employment tax is not worked out per spouse and can be too high or too low. "
-                "A joint return with at least $433.14 of self-employment income ($400 of net earnings) "
-                "records federal.schedule_se.joint_one_schedule_se in result.assumptions. "
-                "Below that, including a zero or negative total, no record appears, "
-                "yet if one spouse's business loss offsets the other spouse's profit, "
-                "self-employment tax on that profit is left out and tax can be understated. "
-                "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
-                "are taxed at the 0%, 15% and 20% rates."
+                _joint_se_limitation(year)
+                + "28% rate gain and unrecaptured section 1250 gain are taken as the Schedule D line 18 and 19 amounts: "
+                "losses netted against them, the section 1202 exclusion and Form 4952 line 4g are not modeled, "
+                "and either amount with a short-term loss is refused."
             ),
             (
                 "A blind filer or spouse gets the federal additional standard deduction when the standard deduction is taken. "
@@ -394,11 +448,19 @@ def _federal(year: int) -> TaxGuide:
                 "On a married-filing-separately return, include a spouse's amount only if the state's rules allow it for that spouse, not because the federal spouse box is checked."
             ),
             (
+                "A filer who can be claimed as a dependent gets the limited standard deduction of the Standard Deduction Worksheet for Dependents. "
+                "Form 8615, the tax on certain children's unearned income, is not computed: "
+                "result.assumptions records federal.form_8615.not_applied when the unearned-income inputs are over the year's threshold, "
+                "unless the filer is marked 65 or older. "
+                "A state's own rule for a dependent filer is not applied; a return for a state with an income tax records "
+                "state.claimable_dependent.follows_federal_figure where the state reads the federal deduction or taxable income, "
+                "and state.claimable_dependent.provision_not_researched otherwise. A state without an income tax records nothing."
+            ),
+            (
                 "Social Security benefits, IRA distributions, pensions and unemployment compensation are computed "
                 "federally: the Social Security Benefits Worksheet, Form 1040 lines 4a-6b and Schedule 1 line 7. "
                 "The credit for the elderly (Schedule R) is computed for a filer or spouse 65 or older; "
-                "the under-65 disability route, nontaxable veterans' and other non-Code pensions (line 13b, taken as 0), "
-                "and a filer someone can claim as a dependent are not. "
+                "the under-65 disability route and nontaxable veterans' and other non-Code pensions (line 13b, taken as 0) are not. "
                 "State returns take this income as federally taxed: a state's own exclusions, subtractions and credits "
                 "for it are not applied, and result.assumptions records state.retirement_income.not_applied, "
                 "so state figures with retirement income are provisional."

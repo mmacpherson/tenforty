@@ -29,6 +29,9 @@ NATURAL_TO_NODE = {
     # Schedule D (capital gains/losses)
     "short_term_capital_gains": "us_schedule_d_L1a_short_term_totals",
     "long_term_capital_gains": "us_schedule_d_L8a_long_term_totals",
+    # Schedule D lines 18 and 19: parts of line 8a, not additions to it.
+    "collectibles_gain": "us_schedule_d_L18_collectibles_28_rate_gain",
+    "unrecaptured_section_1250_gain": "us_schedule_d_L19_unrecaptured_section_1250_gain",
     # Schedule 1 (approximation): map aggregate values into "other" buckets.
     "schedule_1_income": "us_schedule_1_L8z_other_income",
     "self_employment_income": "us_schedule_1_L3_business_income",
@@ -47,6 +50,10 @@ NATURAL_TO_NODE = {
     # Form 1040 blindness boxes: the additional standard deduction only.
     "filer_blind": "us_1040_FilerBlind",
     "spouse_blind": "us_1040_SpouseBlind",
+    # Form 1040 "Someone can claim you / your spouse as a dependent" boxes: the
+    # Standard Deduction Worksheet for Dependents.
+    "filer_claimable_as_dependent": "us_1040_FilerClaimable",
+    "spouse_claimable_as_dependent": "us_1040_SpouseClaimable",
     # Form 1040 lines 4a-6a and Schedule 1 line 7; line 6b is the Social
     # Security Benefits Worksheet, which reads lived_with_spouse.
     "social_security_benefits": "us_1040_L6a_social_security_gross",
@@ -77,9 +84,21 @@ _SUBORDINATE_NODES: dict[str, list[str]] = {
     "schedule_se_ss_wages": [
         "us_schedule_se_L5_w2_ss_wages",
     ],
-    "self_employment_income": [
+    # The filer's Schedule SE and their Form 8995 business: the household
+    # self_employment_income, or the filer's own amount when the caller splits
+    # it by owner. See TaxReturnInput.schedule_se_filer_profit.
+    "schedule_se_filer_profit": [
         "us_schedule_se_L2_business_profit",
         "us_form_8995_L1_qbi_business_1",
+    ],
+    # The spouse's own Schedule SE (and Form 8995 line 2 business) on a joint
+    # return whose self-employment income is split by owner.
+    "spouse_self_employment_income": [
+        "us_schedule_se_b_L2_business_profit",
+        "us_form_8995_L2_qbi_business_2",
+    ],
+    "spouse_social_security_wages": [
+        "us_schedule_se_b_L5_w2_ss_wages",
     ],
     "taxable_interest": ["us_form_8960_L1_taxable_interest"],
     "ordinary_dividends": ["us_form_8960_L2_ordinary_dividends"],
@@ -126,12 +145,21 @@ def federal_nodes_for(natural_name: str, year: int) -> list[str]:
 # models.py. Only identity derivations can be expressed downstream, because
 # `gradient_sum` adds one unweighted adjoint per node.
 #
-DERIVED_NATURAL_SOURCES: dict[str, str] = {
-    "schedule_se_ss_wages": "w2_income",
-    "ordinary_dividends": "qualified_dividends",
-    "schedule_8812_qualifying_children": "num_dependents",
-    "schedule_8812_other_dependents": "num_dependents",
-}
+# A derived natural may have more than one source: the filer's Schedule SE
+# profit and covered wages come from the household inputs, or from the
+# per-spouse inputs once the caller splits self-employment income by owner, and
+# the household self_employment_income is then the pair's sum.
+DERIVED_NATURAL_SOURCES: tuple[tuple[str, str], ...] = (
+    ("schedule_se_ss_wages", "w2_income"),
+    ("schedule_se_ss_wages", "filer_social_security_wages"),
+    ("schedule_se_filer_profit", "self_employment_income"),
+    ("schedule_se_filer_profit", "filer_self_employment_income"),
+    ("self_employment_income", "filer_self_employment_income"),
+    ("self_employment_income", "spouse_self_employment_income"),
+    ("ordinary_dividends", "qualified_dividends"),
+    ("schedule_8812_qualifying_children", "num_dependents"),
+    ("schedule_8812_other_dependents", "num_dependents"),
+)
 
 
 def derived_chain_factor(tax_input: TaxReturnInput, derived: str, source: str) -> float:
@@ -167,7 +195,7 @@ def derived_chain_factor(tax_input: TaxReturnInput, derived: str, source: str) -
     `DERIVED_NATURAL_SOURCES` is a deliberate opt-in, so a factor it cannot carry is
     a mapping defect to surface rather than a coupling to drop in silence.
     """
-    current = float(getattr(tax_input, source))
+    current = float(getattr(tax_input, source) or 0.0)
     if derived in type(tax_input).model_fields:
         bump = math.ulp(current)
         bumped_values = tax_input.model_dump(round_trip=True)

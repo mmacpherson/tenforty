@@ -1,5 +1,100 @@
 ## [Unreleased]
 
+### Added — a Schedule SE for each spouse on 2024–2025 joint returns
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `filer_self_employment_income` and
+  `spouse_self_employment_income` (Married/Joint, 2024–2025, graph engine),
+  passed together, zero allowed. Each spouse with $400 of net earnings gets
+  their own Schedule SE, with their own wage base, and the taxes add on
+  Schedule 2 line 4. Their sum is the household `self_employment_income`.
+- `filer_social_security_wages` and `spouse_social_security_wages` (W-2 box 3
+  plus box 7) set each spouse's Schedule SE line 8a. With nonzero
+  `w2_income` both are required (`UnsupportedInputError`, code
+  `required_fact`); they are never inferred from `w2_income`.
+- Form 8995 lists each spouse's business separately, both net of their own
+  deductible half of self-employment tax. Above the Form 8995 limit a return
+  with a business for each spouse is refused (identifier
+  `federal.form_8995a.two_businesses`). A net loss across the two records
+  `federal.form_8995.qbi_loss_carryforward_not_tracked`.
+- On a split return `federal.schedule_se.joint_one_schedule_se` is not
+  recorded. Where it is recorded, its text now names these inputs (and
+  `backend='graph'` on OTS) as the way to figure a Schedule SE for each
+  spouse. OTS refuses the new inputs for every year.
+- Schedule SE line 4a carries a loss unchanged (92.35% applies only to a
+  positive line 3) and line 4c is signed, stopping under $400; the tax lines
+  read the stopped figure, so no tax changes. Form 8995 line 11 (graph
+  `us_form_8995_L12`) is the signed taxable income before the QBI deduction;
+  line 13 still floors it.
+- On a split return, PA-40 line 4 adds each spouse's positive business
+  result, so one spouse's loss no longer offsets the other's income (PA
+  DFO-02); `pa.pa_40.joint_class_household_totals` then covers lines 5 and 6
+  only. MA Form 1 lines 11a and 11b are each spouse's own Social Security
+  and Medicare on their own covered wages plus their own self-employment
+  tax, each capped at $2,000; `ma.form_1.line_11.one_earner` is then not
+  recorded. Medicare is taken on the covered wages (no input carries W-2 box
+  5), reported as `ma.form_1.line_11.covered_wages_as_medicare_wages` where
+  it could matter. Without the split, the `one_earner` text no longer claims
+  a maximum error or that the tax is never low.
+  Both states are checked against an independent derivation of 54 rows
+  (`tests/fixtures/joint-per-spouse-se-states/`).
+- The household sum of the pair, and the whole-dollar rounding of the OTS MA
+  line 11 estimate and the OTS CA line 62 tax, no longer depend on the
+  caller's ambient `decimal` context.
+- `federal_se_tax` now reads Schedule 2 line 4 (both schedules). Calls
+  without the new inputs give the same figures as before; the two record
+  texts above change.
+
+### Fixed — 28% rate gain and unrecaptured section 1250 gain are taxed at their own rates
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `collectibles_gain` (Schedule D line
+  18) and `unrecaptured_section_1250_gain` (line 19), default 0. Each is a
+  part of `long_term_capital_gains`, never added to it. Before, every
+  long-term gain was taxed at 0%, 15% and 20%, which understated tax on
+  these gains with nothing said.
+- The graph (2024 and 2025) uses the Schedule D Tax Worksheet when either is
+  positive, and Form 6251 Part III as printed for the AMT. 2025 Single, wages
+  $700,000, $100,000 of collectibles gain: regular tax $238,192.75 and total
+  tax $246,492.75, $8,000 more than the same gain taxed at 20%.
+- Validation: each is non-negative, and their sum may not exceed
+  `long_term_capital_gains` (`ValueError`). A positive amount with negative
+  `short_term_capital_gains` raises `UnsupportedInputError` (code
+  `special_rate_gain_with_loss`). OTS refuses a positive amount in every year
+  (code `ots_special_rate_gain`), so 2018–2023 cannot compute these gains.
+- Missouri and Oregon allow a deduction for federal tax, so the higher
+  federal tax these gains produce can increase it and lower their state tax. Massachusetts (Schedule B collectibles) and Montana
+  (Form 2 line 2) record what they leave out in `result.assumptions`
+  ([State facts](docs/state-facts.md)).
+- A return with either amount positive records
+  `federal.schedule_d.lines_18_19.final_amounts_as_supplied`: the amounts are
+  used as the final Schedule D lines 18 and 19, with no loss allocation or
+  excluded source worked. A negative short_term_capital_gains is still
+  refused beside either amount.
+- With both inputs 0, results are unchanged.
+
+### Added — `filer_claimable_as_dependent` and `spouse_claimable_as_dependent`
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `filer_claimable_as_dependent` and
+  `spouse_claimable_as_dependent` (default `False`). On the graph
+  (2024–2025) a flag applies the Standard Deduction Worksheet for
+  Dependents: the basic standard deduction is the larger of earned income
+  plus $450 and $1,300 ($1,350 for 2025), at most the basic amount, plus
+  the age and blind boxes. Before, such a filer silently got the full
+  standard deduction.
+- `spouse_claimable_as_dependent` is Married/Joint only; `filer_claimable_as_dependent`
+  is refused for Widow(er); a claimable return with `num_dependents` above 0,
+  or with `eitc_eligible=True` and no EIC child, raises `ValueError`.
+- OTS (2018–2023) has no such worksheet: it raises `UnsupportedInputError`
+  where the worksheet would lower the deduction and computes the return
+  where it gives the full amount.
+- `result.assumptions` records `federal.form_8615.not_applied` (Form 8615 is
+  not computed), `federal.dependent_filer.joint_return_with_tax`, and a
+  state record on every taxing state return; see
+  [State facts](docs/state-facts.md#dependent-filers).
+- With both flags `False`, results are unchanged.
+
 ### Added — Social Security, IRA, pension and unemployment income (2024–2025)
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and

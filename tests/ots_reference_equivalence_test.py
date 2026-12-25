@@ -404,6 +404,8 @@ def _inputs() -> st.SearchStrategy[dict[str, Any]]:
             "spouse_65_or_older": st.booleans(),
             "filer_blind": st.booleans(),
             "spouse_blind": st.booleans(),
+            "filer_claimable_as_dependent": st.booleans(),
+            "spouse_claimable_as_dependent": st.booleans(),
             "incentive_stock_option_gains": amounts,
             "social_security_benefits": st.integers(0, 60_000).map(float),
             "ira_distributions": st.integers(0, 60_000).map(float),

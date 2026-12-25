@@ -363,6 +363,8 @@ class Convention:
     text: str
     input_path: str | None
     future_input: str | None
+    unless_supplied: tuple[str, ...] = ()
+    """Inputs whose presence makes the convention unnecessary: none is made."""
 
     def record(self) -> Assumption:
         """Return the assumption record this convention reports."""
@@ -402,14 +404,23 @@ _CONVENTIONS: tuple[Convention, ...] = (
         value="all_wages_to_filer",
         text=(
             "Massachusetts Form 1 line 11 (Social Security, Medicare and "
-            "self-employment tax paid, up to $2,000 per person) is computed as if "
-            "one spouse earned all the household's wages: w2_income is a household "
-            "total, so line 11 is capped at $2,000 rather than up to $2,000 per "
-            "earning spouse. A two-earner couple's Massachusetts tax is then at most "
-            "$100 high, or $180 with the 4% surtax."
+            "self-employment tax paid, up to $2,000 per person) is figured on one "
+            "line, as if one spouse paid it all: w2_income and "
+            "self_employment_income are household totals that do not say whose "
+            "they are. Social Security and Medicare are estimated from w2_income "
+            "(federal wages, W-2 box 1) and, with the household's self-employment "
+            "tax, capped at $2,000. Where both spouses paid, each spouse's own "
+            "line can reach $2,000, so the deduction can be understated and "
+            "Massachusetts tax overstated. Box 1 can also differ from the "
+            "Social Security and Medicare wages (boxes 3 and 5) the contributions "
+            "are paid on, which moves the estimate either way. On the graph "
+            "backend for 2024 and 2025, filer_self_employment_income and "
+            "spouse_self_employment_income, with each spouse's covered wages, "
+            "figure each spouse's line instead."
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+        unless_supplied=("filer_self_employment_income",),
     ),
     Convention(
         id=NY_CITY_TAX_ID,
@@ -514,6 +525,31 @@ def _decimal_amount(inputs: Mapping[str, object], name: str) -> Fraction:
     return Fraction(str(amount))
 
 
+SE_SPLIT_YEARS: tuple[int, ...] = (2024, 2025)
+_SE_SPLIT_INPUTS_TEXT = (
+    "filer_self_employment_income and spouse_self_employment_income, with "
+    "filer_social_security_wages and spouse_social_security_wages when the "
+    "return has wages"
+)
+
+
+def _joint_schedule_se_remedy(row: FactRow) -> str:
+    """Name the per-spouse inputs that figure a Schedule SE for each spouse."""
+    if row.year not in SE_SPLIT_YEARS:
+        return (
+            " tenforty has no per-spouse inputs for this year: the graph backend "
+            f"takes {_SE_SPLIT_INPUTS_TEXT}, for 2024-2025."
+        )
+    if row.engine == "graph":
+        return (
+            f" To figure a Schedule SE for each spouse, pass {_SE_SPLIT_INPUTS_TEXT}."
+        )
+    return (
+        " OTS figures one Schedule SE. To figure one for each spouse, use "
+        f"backend='graph' and pass {_SE_SPLIT_INPUTS_TEXT}."
+    )
+
+
 def joint_schedule_se_assumption(
     row: FactRow, inputs: Mapping[str, object]
 ) -> Assumption | None:
@@ -539,6 +575,8 @@ def joint_schedule_se_assumption(
     """
     if row.status != OTSFilingStatus.MARRIED_JOINT.value:
         return None
+    if inputs.get("filer_self_employment_income") is not None:
+        return None
     net_profit = _decimal_amount(inputs, "self_employment_income")
     net_earnings = net_profit * SCHEDULE_SE_NET_EARNINGS_RATE
     engine_net_earnings = float(net_profit) * float(SCHEDULE_SE_NET_EARNINGS_RATE)
@@ -555,7 +593,7 @@ def joint_schedule_se_assumption(
         "household: all self_employment_income is treated as one spouse's net "
         "profit and all w2_income as the other spouse's wages, so no wages "
         "reduce the self-employed spouse's social security wage base (Schedule "
-        "SE line 8a is 0). tenforty has no per-spouse inputs for this yet."
+        "SE line 8a is 0)."
     )
     if net_earnings > wage_base:
         text += (
@@ -576,12 +614,54 @@ def joint_schedule_se_assumption(
         "if one spouse's business had a loss, since each spouse's Schedule SE "
         "counts only their own business."
     )
+    text += _joint_schedule_se_remedy(row)
     return Assumption(
         id=JOINT_SCHEDULE_SE_ID,
         state=None,
         input_path=None,
         value="one_spouse",
         text=text,
+    )
+
+
+QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
+QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
+"""Form 8995's taxable income limit for a joint return: "Use this form if your
+taxable income, before your qualified business income deduction, is at or below
+$191,950 ($383,900 if married filing jointly)" (2024 Form 8995, p. 1) and
+"$197,300 ($394,600 if married filing jointly)" (2025). Above it Form 8995-A
+applies (i8995 2025 p. 1, Exception 2)."""
+
+
+def qbi_loss_carryforward_assumption(
+    row: FactRow, inputs: Mapping[str, object], net_qbi: float | None
+) -> Assumption | None:
+    """Report a qualified business net loss whose carryforward is not tracked.
+
+    Only on a return whose self-employment income is split by spouse, where the
+    businesses are listed separately on Form 8995: their QBI, net of each
+    spouse's deductible half of self-employment tax, sums to a loss (line 2).
+    The year's deduction is then 0, and the loss carries forward to next year
+    (line 16; i8995, line 4: "The loss will be carried forward to next year").
+    """
+    if inputs.get("filer_self_employment_income") is None:
+        return None
+    if net_qbi is None or net_qbi >= 0:
+        return None
+    return Assumption(
+        id=QBI_LOSS_CARRYFORWARD_ID,
+        state=None,
+        input_path=None,
+        value="not_tracked",
+        text=(
+            "The spouses' businesses have a qualified business net loss: their "
+            "profits less each spouse's deductible half of self-employment tax sum "
+            "to less than zero (Form 8995 line 2), so the qualified business income "
+            "deduction is 0 this year. The loss carries forward to next year (Form "
+            "8995 line 16). tenforty does not track that carryforward, and "
+            "omitting it can overstate a later year's deduction: a later year's "
+            "qualified business income is reduced by it."
+        ),
     )
 
 
@@ -671,6 +751,23 @@ _PA_JOINT_CLASSES_TEXT = (
     "loss against the other's income (PA-40 instructions). If the spouses' "
     "amounts in a class have opposite signs, PA tax is understated."
 )
+_PA_JOINT_CLASSES_SPLIT_TEXT = (
+    "Pennsylvania PA-40 lines 5 (gains from the sale of property) and 6 "
+    "(rents, royalties, patents and copyrights) are computed from household "
+    "totals: the capital gains and rental_income are not split by spouse, so "
+    "on this joint return one spouse's loss in a class is netted against the "
+    "other spouse's income in that class. PA does not allow that netting; it "
+    "ignores one spouse's class loss against the other's income (PA-40 "
+    "instructions). If the spouses' amounts in a class have opposite signs, PA "
+    "tax is understated. Line 4 (business income) is figured for each spouse "
+    "from filer_self_employment_income and spouse_self_employment_income, so "
+    "no business loss offsets the other spouse's business income."
+)
+PA_SPLIT_CLASS_INPUTS: tuple[str, ...] = (
+    "short_term_capital_gains",
+    "long_term_capital_gains",
+    "rental_income",
+)
 
 
 def pa_joint_class_assumption(
@@ -680,13 +777,17 @@ def pa_joint_class_assumption(
 
     It applies to a PA Married/Joint return with a nonzero business,
     capital-gain or rental amount, on OTS and on the graph alike: both enter
-    those on PA-40 lines 4, 5 and 6 as household totals.
+    those on PA-40 lines 4, 5 and 6 as household totals. With self-employment
+    income split by spouse, line 4 is figured per spouse, so only the gain
+    and rental classes can bring the record, and its text says so.
     """
+    split = inputs.get("filer_self_employment_income") is not None
+    classes = PA_SPLIT_CLASS_INPUTS if split else PA_CLASS_INPUTS
     if not (
         row.state == "PA"
         and row.status == "Married/Joint"
         and row.year in _PA_JOINT_CLASSES_YEARS
-        and any(inputs.get(name) for name in PA_CLASS_INPUTS)
+        and any(inputs.get(name) for name in classes)
     ):
         return None
     return Assumption(
@@ -694,7 +795,7 @@ def pa_joint_class_assumption(
         state="PA",
         input_path=None,
         value="household_totals",
-        text=_PA_JOINT_CLASSES_TEXT,
+        text=_PA_JOINT_CLASSES_SPLIT_TEXT if split else _PA_JOINT_CLASSES_TEXT,
     )
 
 
@@ -1580,6 +1681,13 @@ _FILING_STATUS_NAMES = {
 }
 
 
+def _finite_amount(inputs: Mapping[str, object], name: str) -> float:
+    amount = inputs.get(name)
+    if not isinstance(amount, (int, float)) or isinstance(amount, bool):
+        return 0.0
+    return float(amount) if math.isfinite(amount) else 0.0
+
+
 def _positive_amount(inputs: Mapping[str, object], name: str) -> float:
     amount = inputs.get(name)
     if not isinstance(amount, (int, float)) or isinstance(amount, bool):
@@ -1698,6 +1806,58 @@ def az_long_term_gain_assumption(
         value=0,
         text=_AZ_GAIN_TEXT,
     )
+
+
+MA_COLLECTIBLES_ID = "ma.schedule_b.line_11.collectibles_not_separated"
+_MA_COLLECTIBLES_TEXT = (
+    "The Massachusetts Form 1 instructions put long-term gain on collectibles "
+    "on Schedule B line 11, with its own deduction (line 27) and rate, not "
+    "with other long-term gain on Schedule D. collectibles_gain is left in the "
+    "Schedule D long-term gain here and taxed at 5%, so the Schedule B "
+    "treatment of collectibles is not computed and Massachusetts tax can "
+    "differ. There is no Massachusetts input for it yet."
+)
+MT_SPECIAL_RATE_GAIN_ID = "mt.form_2.line_2.net_long_term_gain_not_entered"
+_MT_SPECIAL_RATE_GAIN_TEXT = (
+    "Montana Form 2 taxes net long-term capital gain (generally the lesser of "
+    "federal Schedule D lines 15 and 16) at its capital gain rates, but no "
+    "input reaches Form 2 line 2 here: it stays zero, and all long-term gain, "
+    "collectibles_gain and unrecaptured_section_1250_gain included, is taxed "
+    "at Montana's ordinary rates, so Montana tax can be too high."
+)
+
+
+def state_special_rate_gain_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Return the record for a state whose own gain rates ignore the federal split.
+
+    The federal Schedule D Tax Worksheet taxes these gains at up to 25% and
+    28%; a state that taxes long-term gain at its own rates does not follow
+    that split here. States that tax gains as ordinary income, or start from
+    federal tax, need no record.
+    """
+    collectibles = _positive_income(inputs, "collectibles_gain")
+    unrecaptured = _positive_income(inputs, "unrecaptured_section_1250_gain")
+    if row.engine != "graph":
+        return None
+    if row.state == "MA" and collectibles > 0:
+        return Assumption(
+            id=MA_COLLECTIBLES_ID,
+            state="MA",
+            input_path="collectibles_gain",
+            value=collectibles,
+            text=_MA_COLLECTIBLES_TEXT,
+        )
+    if row.state == "MT" and collectibles + unrecaptured > 0:
+        return Assumption(
+            id=MT_SPECIAL_RATE_GAIN_ID,
+            state="MT",
+            input_path=None,
+            value=None,
+            text=_MT_SPECIAL_RATE_GAIN_TEXT,
+        )
+    return None
 
 
 AZ_US_INTEREST_ID = "az.form_140.line_28.us_obligation_interest_taxed"
@@ -3304,6 +3464,264 @@ def state_blindness_assumptions(
     return records
 
 
+FORM_8615_ID = "federal.form_8615.not_applied"
+FORM_8615_THRESHOLD: Mapping[int, int] = {
+    2018: 2_100,
+    2019: 2_200,
+    2020: 2_200,
+    2021: 2_200,
+    2022: 2_300,
+    2023: 2_500,
+    2024: 2_600,
+    2025: 2_700,
+}
+"""Form 8615 condition 1, "more than $K of unearned income" (Instructions for
+Form 8615, Who Must File, each year; tests/fixtures/claimable-dependent/evidence.md)."""
+
+FORM_8615_UNEARNED_INPUTS: tuple[str, ...] = (
+    "taxable_interest",
+    "ordinary_dividends",
+    "rental_income",
+    "schedule_1_income",
+)
+"""Inputs whose positive amounts count toward the Form 8615 screen, with the
+positive net of the two capital gain inputs."""
+
+FORM_8615_ELECTIVE_PARENT_RATE_YEARS = frozenset({2018, 2019})
+"""Years whose Form 8615 taxes the child's net unearned income at the rates for
+estates and trusts, or at the parent's rate by election, and whose Form 6251
+suspends the special exemption limit for these children (Instructions for
+Form 8615 (2019), p. 1; Instructions for Form 6251 (2019), p. 10)."""
+
+
+def _form_8615_unearned_income(inputs: Mapping[str, object]) -> Fraction:
+    """Sum the unearned-income inputs as the decimals the caller wrote."""
+    gains = _decimal_amount(inputs, "short_term_capital_gains") + _decimal_amount(
+        inputs, "long_term_capital_gains"
+    )
+    dividends = max(
+        _decimal_amount(inputs, "ordinary_dividends"),
+        _decimal_amount(inputs, "qualified_dividends"),
+        Fraction(0),
+    )
+    others = sum(
+        (
+            max(_decimal_amount(inputs, name), Fraction(0))
+            for name in FORM_8615_UNEARNED_INPUTS
+            if name != "ordinary_dividends"
+        ),
+        Fraction(0),
+    )
+    return max(gains, Fraction(0)) + dividends + others
+
+
+def _form_8615_effect(year: int) -> str:
+    if year in FORM_8615_ELECTIVE_PARENT_RATE_YEARS:
+        return (
+            f"If it applies, part of the unearned income is taxed on Form 8615 "
+            f"(for {year} at the rates for estates and trusts, or at the parent's "
+            "rate if elected), so federal tax can be understated."
+        )
+    return (
+        "If it applies, part of the unearned income is taxed at the parent's "
+        "rate, and the child's AMT exemption can be limited (Form 6251), so "
+        "federal tax can be understated."
+    )
+
+
+def form_8615_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Report the uncomputed Form 8615 for a claimable filer with unearned income.
+
+    Form 8615 applies to a child with more than the year's threshold of
+    unearned income who must file a return, does not file jointly, has a
+    living parent at year end, and at year end was under 18, or was 18 or a
+    full-time student aged 19 to 23 whose earned income was not more than half
+    of their support. tenforty has no input for an age under 65, support or
+    the parent, so the
+    record appears for a filer who can be claimed as a dependent, not filing
+    jointly, whose unearned-income inputs pass the screen: positive interest,
+    dividends (the larger of ordinary and qualified), rents and other Schedule
+    1 income, plus the positive net of the capital gain inputs, summed exactly
+    as written and compared strictly with the threshold. The screen is not the
+    form's line 1: an offsetting loss or the kind of other income can change
+    it. ``filer_65_or_older=True`` rules out the age condition and suppresses
+    the record; no other supplied fact does. The return is not refused.
+    """
+    threshold = FORM_8615_THRESHOLD.get(row.year)
+    if (
+        threshold is None
+        or not inputs.get("filer_claimable_as_dependent")
+        or inputs.get("filer_65_or_older") is True
+        or row.status == OTSFilingStatus.MARRIED_JOINT.value
+    ):
+        return None
+    unearned = _form_8615_unearned_income(inputs)
+    if unearned <= threshold:
+        return None
+    return Assumption(
+        id=FORM_8615_ID,
+        state=None,
+        input_path=None,
+        value="not_applied",
+        text=(
+            "Form 8615 (tax for certain children who have unearned income) is not "
+            f"computed. The unearned-income inputs pass its screen of more than "
+            f"${threshold:,} for {row.year} (here up to ${float(unearned):,.2f}, "
+            "before any offsetting loss). Form 8615 applies only to a filer who "
+            "must file a return, does not file jointly, has a parent alive at the "
+            "end of the year, and at the end of the year was under 18, or was 18 "
+            "or a full-time student aged 19 to 23 whose earned income was not "
+            f"more than half of their support. {_form_8615_effect(row.year)} "
+            "tenforty has no input for an age under 65, support or the parent's "
+            "return."
+        ),
+    )
+
+
+DEPENDENT_JOINT_RETURN_ID = "federal.dependent_filer.joint_return_with_tax"
+
+
+def dependent_joint_return_assumption(
+    row: FactRow, inputs: Mapping[str, object], federal_total_tax: float | None
+) -> Assumption | None:
+    """Report a joint return with tax whose filer or spouse is flagged claimable.
+
+    A married person who files jointly can be claimed as a dependent only if
+    the joint return is filed only to claim a refund of withheld income tax or
+    estimated tax paid (Form 1040 instructions, Who Qualifies as Your
+    Dependent), which a return that shows tax is not. The return is computed
+    as the flags say.
+    """
+    if (
+        row.status != OTSFilingStatus.MARRIED_JOINT.value
+        or not (
+            inputs.get("filer_claimable_as_dependent")
+            or inputs.get("spouse_claimable_as_dependent")
+        )
+        or federal_total_tax is None
+        or not federal_total_tax > 0
+    ):
+        return None
+    return Assumption(
+        id=DEPENDENT_JOINT_RETURN_ID,
+        state=None,
+        input_path=None,
+        value="computed_as_flagged",
+        text=(
+            "This joint return shows tax, so neither spouse can normally be "
+            "claimed as a dependent: a married person who files jointly can be "
+            "claimed only if the joint return is filed only to claim a refund of "
+            "withheld income tax or estimated tax paid. The return applies the "
+            "Standard Deduction Worksheet for Dependents as "
+            "filer_claimable_as_dependent and spouse_claimable_as_dependent say; "
+            "check that someone can claim you or your spouse."
+        ),
+    )
+
+
+CLAIMABLE_NOT_RESEARCHED_ID = "state.claimable_dependent.provision_not_researched"
+CLAIMABLE_FOLLOWS_FEDERAL_ID = "state.claimable_dependent.follows_federal_figure"
+
+CLAIMABLE_FEDERAL_FIGURES: Mapping[tuple[str, int], str] = {
+    **{
+        (state, year): "federal taxable income (Form 1040 line 15)"
+        for state in ("CO", "IA", "MT", "SC")
+        for year in (2024, 2025)
+    },
+    **{
+        (state, year): "the federal standard or itemized deduction (Form 1040 line 12)"
+        for state in ("NM", "UT")
+        for year in (2024, 2025)
+    },
+}
+"""(state, year) whose graph reads a federal figure that carries the worksheet's
+limit, and that figure. Established from the specs: COForm104, IAIA1040,
+MTForm2 and SCForm1040 import us_1040 L15; NMPIT1 and UTTC40 import L12Final."""
+
+CLAIMABLE_FEDERAL_TAX_OR_ELECTION: Mapping[tuple[str, int], str] = {
+    **{
+        (state, year): "the federal income tax (Form 1040 line 22)"
+        for state in ("MO", "OR")
+        for year in (2024, 2025)
+    },
+    **{
+        (state, year): "whether the federal return itemizes"
+        for state in ("MA", "MD", "ME", "VA")
+        for year in (2024, 2025)
+    },
+}
+"""(state, year) whose graph has its own deduction but reads a federal figure
+the worksheet can change: the federal tax (MO line 6 subtraction, OR line 9
+federal tax subtraction) or the federal itemize election."""
+
+
+def state_claimable_dependent_assumptions(
+    row: FactRow, inputs: Mapping[str, object]
+) -> list[Assumption]:
+    """Record that a state's own rule for a claimable filer is not applied.
+
+    No state provision for a filer (or joint spouse) who can be claimed as a
+    dependent was researched. A state whose return reads federal taxable income
+    or the federal deduction takes the worksheet's limit with it; every other
+    taxing state applies none.
+    """
+    if not (
+        row.state
+        and (
+            inputs.get("filer_claimable_as_dependent")
+            or (
+                inputs.get("spouse_claimable_as_dependent")
+                and row.status == OTSFilingStatus.MARRIED_JOINT.value
+            )
+        )
+    ):
+        return []
+    if OTSState(row.state) in NO_INCOME_TAX_STATES:
+        return []
+    key = (row.state, row.year)
+    figure = CLAIMABLE_FEDERAL_FIGURES.get(key) if row.engine == "graph" else None
+    if figure is not None:
+        return [
+            Assumption(
+                id=CLAIMABLE_FOLLOWS_FEDERAL_ID,
+                state=row.state,
+                input_path=None,
+                value="follows_federal",
+                text=(
+                    f"The {row.state} {row.year} return reads {figure}, which "
+                    "carries the federal Standard Deduction Worksheet for "
+                    f"Dependents. Whether {row.state} has its own rule for a filer "
+                    "who can be claimed as a dependent was not researched, and "
+                    "none is applied."
+                ),
+            )
+        ]
+    moved = (
+        CLAIMABLE_FEDERAL_TAX_OR_ELECTION.get(key) if row.engine == "graph" else None
+    )
+    reach = (
+        f" The federal limit reaches the state return only through {moved}."
+        if moved is not None
+        else ""
+    )
+    return [
+        Assumption(
+            id=CLAIMABLE_NOT_RESEARCHED_ID,
+            state=row.state,
+            input_path=None,
+            value="not_researched",
+            text=(
+                f"Whether {row.state} has its own rule for a filer who can be "
+                f"claimed as a dependent for {row.year} (for example a reduced "
+                "standard deduction, personal exemption or credit) was not "
+                "researched; this is a research gap, and tenforty applies none." + reach
+            ),
+        )
+    ]
+
+
 @dataclass(frozen=True)
 class DefaultDecision:
     """The recorded category of one default.
@@ -3435,10 +3853,50 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "returns are not modelled.",
     ),
     DefaultDecision(
-        "not_claimable_dependent",
+        "filer_claimable_as_dependent",
         "baseline",
+        "filer_claimable_as_dependent",
+        "Nobody can claim the filer as a dependent unless set.",
+    ),
+    DefaultDecision(
+        "spouse_claimable_as_dependent",
+        "baseline",
+        "spouse_claimable_as_dependent",
+        "Nobody can claim the spouse on a joint return as a dependent unless set.",
+    ),
+    DefaultDecision(
+        FORM_8615_ID,
+        "transition",
         None,
-        "Nobody can claim the filer as a dependent; that regime is not modelled.",
+        "Mike, 2026-12-24 (conductor rule): a claimable filer's return is "
+        "computed without Form 8615, whose age, support and parent conditions "
+        "have no input, and reports it whenever unearned income is over the "
+        "year's threshold.",
+    ),
+    DefaultDecision(
+        DEPENDENT_JOINT_RETURN_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24 (conductor rule): a joint return with tax and a "
+        "claimable flag is computed as flagged and reports that the dependency "
+        "claim is normally unavailable then.",
+    ),
+    DefaultDecision(
+        CLAIMABLE_NOT_RESEARCHED_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24 (conductor rule): a claimable filer's state return "
+        "applies no state rule for dependent filers, which were not "
+        "researched, and reports it.",
+    ),
+    DefaultDecision(
+        CLAIMABLE_FOLLOWS_FEDERAL_ID,
+        "transition",
+        None,
+        "Mike, 2026-12-24 (conductor rule): a claimable filer's state return "
+        "that reads the federal deduction or taxable income takes the federal "
+        "limit with it and reports that the state's own rule was not "
+        "researched.",
     ),
     DefaultDecision(
         "tax_exempt_interest",
@@ -3511,6 +3969,16 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "the household (all self-employment income one spouse's, all wages the "
         "other's); reported wherever net earnings reach $400, from which a "
         "different split can change the tax, until per-spouse inputs exist.",
+    ),
+    DefaultDecision(
+        QBI_LOSS_CARRYFORWARD_ID,
+        "transition",
+        None,
+        "2026-12-24 per-spouse Schedule SE design: when the businesses of a "
+        "return split by spouse sum to a qualified business net loss, the year's "
+        "deduction is 0 and the Form 8995 line 16 carryforward to next year is "
+        "not tracked; reported on every such return until a carryforward input "
+        "exists.",
     ),
     DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,
@@ -3936,7 +4404,8 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "transition",
         None,
         "Shipped in #425 on OTS and in the graph spec; reported on every MA joint "
-        "return until per-spouse earnings (tenforty-r6ap) exist.",
+        "return that does not split self-employment income and covered wages by "
+        "spouse (graph, 2024-2025), until per-spouse wages (tenforty-r6ap) exist.",
     ),
 )
 
@@ -4271,6 +4740,9 @@ def recorded_assumptions(
         and row.status in convention.statuses
         and row.year in convention.years
         and row.engine in convention.engines
+        and not any(
+            (inputs or {}).get(name) is not None for name in convention.unless_supplied
+        )
     ]
     long_term_gains = (inputs or {}).get("long_term_capital_gains")
     if (

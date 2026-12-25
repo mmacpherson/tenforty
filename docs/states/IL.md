@@ -192,6 +192,10 @@ Each appears in `result.assumptions` only where it can change the result.
 
 Sizes are rough.
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - **Blindness** (line 10c): not applied. `filer_blind`, or `spouse_blind` on a
   joint return, records `il.il_1040.line_10c.blind_exemption_not_applied`; a
   blind filer or spouse misses $1,000 of exemption, about $50 of tax each.

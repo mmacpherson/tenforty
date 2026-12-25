@@ -1814,11 +1814,11 @@ mod tests {
             assert_eq!(validated.year, year);
             assert_eq!(validated.schema_version, 3);
             assert_eq!(validated.graph_sha256, sha256_hex(graph_str.as_bytes()));
-            assert_eq!(validated.concepts.len(), 42);
-            assert_eq!(validated.derivations.ordered.len(), 9);
+            assert_eq!(validated.concepts.len(), 52);
+            assert_eq!(validated.derivations.ordered.len(), 12);
             assert_eq!(
                 validated.federal_facts.len(),
-                if year == 2025 { 43 } else { 40 }
+                if year == 2025 { 50 } else { 47 }
             );
             assert!(validated.federal_facts.iter().all(|f| {
                 f.form.starts_with("us_")
@@ -2828,8 +2828,8 @@ mod tests {
                     json!({"true": "wages"});
             }),
             ("status_in_unknown_status", |v| {
-                derivation_mut(v, "se-filer-ss-wages")["value"]["if"]["when"]["all"][1] =
-                    json!({"not": {"status_in": ["Married"]}});
+                derivation_mut(v, "se-filer-ss-wages")["value"]["if"]["else"]["if"]["when"]
+                    ["all"][1] = json!({"not": {"status_in": ["Married"]}});
             }),
             ("omit_nj_medical_expense_deduction", |v| {
                 let nj_facts = v["forms"]

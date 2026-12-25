@@ -707,3 +707,213 @@ def test_mixed_year_batch_names_the_row_that_needs_the_fact():
         )
     assert refused.value.details["row_index"] == 1
     assert str(refused.value).startswith("Row 1: ")
+
+
+# --- with the per-spouse, special-gain and dependent-filer inputs ------------
+
+_RETIREMENT = dict(
+    social_security_benefits=20_000.0,
+    pensions=10_000.0,
+    taxable_pensions=10_000.0,
+    ira_distributions=5_000.0,
+    taxable_ira_distributions=5_000.0,
+    unemployment_compensation=4_000.0,
+)
+_PER_SPOUSE = {
+    row["id"]: row
+    for row in csv.DictReader(
+        (
+            Path(__file__).parent
+            / "fixtures"
+            / "joint-per-spouse-se-states"
+            / "cases.csv"
+        ).open(newline="")
+    )
+}
+_PA_ROWS = [row for row in _PER_SPOUSE.values() if row["section"] == "PA"]
+_MA_ROWS = [row for row in _PER_SPOUSE.values() if row["section"] == "MA"]
+
+
+def _evaluator(**kwargs):
+    evaluator, _ = GraphBackend()._create_evaluator(TaxReturnInput(**kwargs))
+    return evaluator
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_split_joint_return_feeds_both_se_deductions_to_the_worksheet(year):
+    """Worksheet line 6 takes Schedule 1 line 15, both spouses' Schedules SE."""
+    evaluator = _evaluator(
+        year=year,
+        filing_status="Married/Joint",
+        filer_self_employment_income=60_000.0,
+        spouse_self_employment_income=30_000.0,
+        social_security_benefits=24_000.0,
+        eitc_eligible=False,
+    )
+    filer = evaluator.eval("us_schedule_se_L11_se_tax_deduction")
+    spouse = evaluator.eval("us_schedule_se_b_L11_se_tax_deduction")
+    assert filer > 0 and spouse > 0
+    assert evaluator.eval("us_schedule_1_L15_self_employment_tax_deduction") == (
+        pytest.approx(filer + spouse, abs=1e-9)
+    )
+    assert evaluator.eval("us_schedule_1_SSWorksheetAdjustments") == pytest.approx(
+        filer + spouse, abs=1e-9
+    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_split_with_one_owner_is_the_aggregate_return_with_benefits(year):
+    """One spouse's business split by owner is the household return, benefits and all."""
+    common = dict(
+        year=year,
+        filing_status="Married/Joint",
+        social_security_benefits=24_000.0,
+        eitc_eligible=False,
+    )
+    split = _graph(
+        **common,
+        filer_self_employment_income=60_000.0,
+        spouse_self_employment_income=0.0,
+    )
+    aggregate = _graph(**common, self_employment_income=60_000.0)
+    for field in (
+        "federal_adjusted_gross_income",
+        "federal_taxable_income",
+        "federal_total_tax",
+    ):
+        assert getattr(split, field) == getattr(aggregate, field)
+    assert _node(
+        TAXABLE_SS,
+        **common,
+        filer_self_employment_income=60_000.0,
+        spouse_self_employment_income=0.0,
+    ) == _node(TAXABLE_SS, **common, self_employment_income=60_000.0)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        dict(pensions=5_000.0, taxable_pensions=5_000.0),
+        dict(ira_distributions=5_000.0, taxable_ira_distributions=5_000.0),
+        dict(unemployment_compensation=3_000.0),
+        dict(social_security_benefits=9_000.0),
+    ],
+    ids=["pension", "ira", "unemployment", "social_security"],
+)
+def test_dependent_worksheet_earned_income_leaves_out_retirement_income(year, extra):
+    """Worksheet line 1 is earned income: line 1z and Schedule 1 lines 3, 6, 8r less 15."""
+    common = dict(
+        year=year,
+        filing_status="Single",
+        w2_income=4_000.0,
+        filer_claimable_as_dependent=True,
+    )
+    plain = _evaluator(**common)
+    with_income = _evaluator(**common, **extra)
+    for node in ("us_1040_DepWs_L1", "us_1040_L12Final_deduction_amount"):
+        assert with_income.eval(node) == plain.eval(node)
+    assert plain.eval("us_1040_DepWs_L1") == 4_000.0
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_special_rate_gain_split_leaves_the_benefit_worksheet_alone(year):
+    """Collectibles are part of the long-term gain, so AGI and line 6b do not move."""
+    common = dict(
+        year=year,
+        filing_status="Single",
+        w2_income=30_000.0,
+        long_term_capital_gains=40_000.0,
+        social_security_benefits=20_000.0,
+        filer_65_or_older=True,
+    )
+    plain = _evaluator(**common)
+    special = _evaluator(**common, collectibles_gain=20_000.0)
+    for node in (TAXABLE_SS, "us_1040_L11_agi"):
+        assert special.eval(node) == plain.eval(node)
+    assert special.eval("us_1040_L16_tax") > plain.eval("us_1040_L16_tax")
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_schedule_r_is_limited_by_the_schedule_d_worksheet_tax(year):
+    """The credit limit is line 18 with the 28% gain taxed; the credit never exceeds it.
+
+    Schedule A is elected at zero so that a return under the credit's $17,500
+    AGI ceiling still has taxable income (the 2025 senior deduction applies
+    either way).
+    """
+    common = dict(
+        year=year,
+        filing_status="Single",
+        long_term_capital_gains=17_000.0,
+        filer_65_or_older=True,
+        standard_or_itemized="Itemized",
+    )
+    plain = _evaluator(**common)
+    special = _evaluator(**common, collectibles_gain=17_000.0)
+    assert plain.eval("us_1040_L18_total_tax_before_credits") == 0
+    assert plain.eval(SCHEDULE_R_CREDIT_NODE) == 0
+    limit = special.eval("us_schedule_r_L21_credit_limit")
+    assert limit == special.eval("us_1040_L18_total_tax_before_credits") > 0
+    assert special.eval(SCHEDULE_R_CREDIT_NODE) == min(
+        special.eval("us_schedule_r_L20_tentative_credit"), limit
+    )
+    assert special.eval(SCHEDULE_R_CREDIT_NODE) > 0
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("row", _PA_ROWS, ids=[row["id"] for row in _PA_ROWS])
+def test_pennsylvania_split_rows_take_no_retirement_income(row):
+    """None of the four reaches the PA-40, so each per-spouse row keeps its lines."""
+    inputs = dict(
+        year=int(row["year"]),
+        filing_status="Married/Joint",
+        state="PA",
+        eitc_eligible=False,
+        filer_self_employment_income=float(row["filer_profit"]),
+        spouse_self_employment_income=float(row["spouse_profit"]),
+        **_RETIREMENT,
+    )
+    evaluator = _evaluator(**inputs)
+    for node, column in (
+        ("pa_40_L4Net_business_income_line", "pa40_line4"),
+        ("pa_40_L9_total_pa_taxable_income", "pa40_line9_total_pa_taxable_income"),
+        ("pa_40_L11_adjusted_pa_taxable_income", "pa40_line11"),
+        ("pa_40_L12_pa_tax_liability", "pa40_line12_tax"),
+    ):
+        assert evaluator.eval(node) == pytest.approx(float(row[column]), abs=1e-8)
+    ids = {record.id for record in _graph(**inputs).assumptions}
+    assert "state.retirement_income.not_applied" in ids
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("row", _MA_ROWS, ids=[row["id"] for row in _MA_ROWS])
+def test_massachusetts_split_rows_keep_line_11_with_retirement_income(row):
+    """Line 11 is each spouse's own; retirement income lands on lines 4 and 9."""
+    filer_wages = float(row["filer_wages"])
+    spouse_wages = float(row["spouse_wages"])
+    evaluator = _evaluator(
+        year=int(row["year"]),
+        filing_status="Married/Joint",
+        state="MA",
+        eitc_eligible=False,
+        filer_self_employment_income=float(row["filer_profit"]),
+        spouse_self_employment_income=float(row["spouse_profit"]),
+        w2_income=filer_wages + spouse_wages,
+        filer_social_security_wages=filer_wages,
+        spouse_social_security_wages=spouse_wages,
+        **_RETIREMENT,
+    )
+    for node, column in (
+        ("ma_1_L11a_contribution_deduction_filer", "ma_line11a"),
+        ("ma_1_L11b_contribution_deduction_spouse", "ma_line11b"),
+        ("ma_1_L11_contribution_deduction", "ma_line11_total"),
+    ):
+        assert evaluator.eval(node) == pytest.approx(float(row[column]), abs=1e-8)
+    assert evaluator.eval("ma_1_L4_pensions") == _RETIREMENT["taxable_pensions"]
+    assert evaluator.eval("ma_1_SchX_L2") == _RETIREMENT["taxable_ira_distributions"]

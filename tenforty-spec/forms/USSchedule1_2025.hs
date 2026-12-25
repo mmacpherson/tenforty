@@ -78,7 +78,7 @@ usSchedule1_2025 = form "us_schedule_1" 2025 $ do
   l12 <- keyInput "L12" "business_expenses_reservists" "Certain business expenses of reservists"
   l13 <- keyInput "L13" "hsa_deduction" "Health savings account deduction"
   l14 <- keyInput "L14" "moving_expenses_military" "Moving expenses for armed forces"
-  l15 <- interior "L15" "self_employment_tax_deduction" $ importForm usScheduleSeL11
+  l15 <- interior "L15" "self_employment_tax_deduction" $ importForm usScheduleSeL11 .+. importForm usScheduleSeBL11
   l16 <- keyInput "L16" "sep_simple_deduction" "Self-employed SEP, SIMPLE, and qualified plans"
   l17 <- keyInput "L17" "self_employed_health" "Self-employed health insurance deduction"
   l18 <- keyInput "L18" "early_withdrawal_penalty" "Penalty on early withdrawal of savings"
@@ -155,4 +155,4 @@ usSchedule1_2025 = form "us_schedule_1" 2025 $ do
           (\amount -> greaterOf amount (dollars 0 .-. amount))
           [l1, l2a, l2b, l3, l4, l5, l6, l7, l8a, l8b, l8c, l8d, l8e, l8f, l8g, l8h, l8i, l8j, l8k, l8l, l8m, l8n, l8o, l8p, l8q, l8r, l8s, l8z, l11, l12, l13, l14, l15, l16, l17, l18, l19a, l19b, l19c, l20, l21, l22, l23, l24a, l24b, l24c, l24d, l24e, l24f, l24g, l24h, l24i, l24j, l24k, l24z]
 
-  outputs ["L1", "L3", "L5", "L7", "L8z", "L9", "L10", "L25", "L26", "IncomeAdjustmentMagnitude", "SSWorksheetAdjustments"]
+  outputs ["L1", "L3", "L5", "L6", "L7", "L8r", "L8z", "L9", "L10", "L15", "L25", "L26", "IncomeAdjustmentMagnitude", "SSWorksheetAdjustments"]

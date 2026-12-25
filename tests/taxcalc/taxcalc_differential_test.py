@@ -45,6 +45,8 @@ from hypothesis import HealthCheck, example, given, settings, target  # noqa: E4
 from hypothesis import strategies as st  # noqa: E402
 
 from .taxcalc_policy import (  # noqa: E402
+    STANDARD_DEDUCTION,
+    basic_standard_deduction,
     comparison_bounds,
     election_violations,
     evaluate_components,
@@ -81,6 +83,12 @@ def _normalize_case(case):
     # blind box is drawn there only.
     if case["status"] != "Married/Joint":
         case.pop("spouse_blind", None)
+    # A claimable filer (TaxCalc's DSI) is drawn without self-employment
+    # income, so the policy's worksheet reads earned income as wages, and
+    # never as a qualifying surviving spouse, for whom the worksheet has no
+    # basic amount and tenforty refuses the flag.
+    if case["se"] or case["status"] == "Widow(er)":
+        case.pop("claimable", None)
     return case
 
 
@@ -112,6 +120,7 @@ def _case_strategy():
             ),
             "blind": st.booleans(),
             "spouse_blind": st.booleans(),
+            "claimable": st.booleans(),
         }
     ).map(_normalize_case)
 
@@ -210,10 +219,37 @@ _QBI_BUSINESS_INPUTS = st.one_of(
 
 
 def _add_qbi_business_inputs(case, business_inputs):
-    return {
+    case = {
         **case,
         "se": case["se"] or 100_000.0,
         **business_inputs,
+    }
+    # Self-employment income makes earned income depend on SE tax, which the
+    # policy's dependents' worksheet does not model.
+    case.pop("claimable", None)
+    return case
+
+
+@st.composite
+def _special_rate_gain_case_strategy(draw):
+    case = draw(_case_strategy())
+    long_term = float(
+        draw(st.one_of(st.sampled_from((20_000, 100_000)), st.integers(1, 250_000)))
+    )
+    kind = draw(st.sampled_from(("collectibles", "unrec1250", "both")))
+    share = draw(st.sampled_from((0.25, 0.5, 1.0)))
+    special = float(max(1, round(long_term * share)))
+    collectibles = {
+        "collectibles": special,
+        "unrec1250": 0.0,
+        "both": float(round(special / 2)),
+    }[kind]
+    return {
+        **case,
+        "stcg": abs(case["stcg"]),
+        "ltcg": long_term,
+        "collectibles": collectibles,
+        "unrec1250": special - collectibles,
     }
 
 
@@ -365,6 +401,7 @@ def taxcalc_batch(cases, wage_attribution="primary"):
             c = cases[i]
             mars = MARS[c["status"]]
             wages_on_spouse = wage_attribution == "spouse" and mars == 2
+            split = "se_p" in c
             recs.append(
                 {
                     "RECID": i + 1,
@@ -373,11 +410,15 @@ def taxcalc_batch(cases, wage_attribution="primary"):
                     **taxcalc_obbba_fields(c, mars),
                     **taxcalc_retirement_fields(c),
                     "e00200": c["w2"],
-                    "e00200p": 0.0 if wages_on_spouse else c["w2"],
-                    "e00200s": c["w2"] if wages_on_spouse else 0.0,
+                    "e00200p": c["w2_p"]
+                    if split
+                    else (0.0 if wages_on_spouse else c["w2"]),
+                    "e00200s": c["w2_s"]
+                    if split
+                    else (c["w2"] if wages_on_spouse else 0.0),
                     "e00900": c["se"],
-                    "e00900p": c["se"],
-                    "e00900s": 0.0,
+                    "e00900p": c["se_p"] if split else c["se"],
+                    "e00900s": c["se_s"] if split else 0.0,
                     "PT_binc_w2_wages": c.get("qbi_w2_wages", 0.0),
                     "PT_ubia_property": c.get("qbi_ubia", 0.0),
                     "PT_SSTB_income": int(c.get("qbi_is_sstb", False)),
@@ -386,6 +427,10 @@ def taxcalc_batch(cases, wage_attribution="primary"):
                     "e00650": c["qual_div"],
                     "p22250": c["stcg"],
                     "p23250": c["ltcg"],
+                    # Schedule D lines 19 and 18: parts of p23250, taxed by
+                    # TaxCalc's Schedule D Tax Worksheet.
+                    "e24515": c.get("unrec1250", 0.0),
+                    "e24518": c.get("collectibles", 0.0),
                     "e19200": taxcalc_schedule_a_fields(c)["e19200"],
                     # AMT preference income (ISO exercise spread). Without this
                     # taxcalc is handed no preference at all and reports zero
@@ -435,9 +480,19 @@ def tenforty_components(case, backend):
     return evaluate_components(case, backend)
 
 
+def _ots_refuses(case) -> bool:
+    """OTS has no dependents' worksheet and refuses a case it limits."""
+    basic = STANDARD_DEDUCTION[(case["year"], case["status"])]
+    return bool(case.get("claimable")) and basic_standard_deduction(case) < basic
+
+
 def _assert_components_match_taxcalc(backend, cases):
+    if backend == "ots":
+        cases = [case for case in cases if not _ots_refuses(case)]
+        if not cases:
+            return
     expected = taxcalc_batch(cases)
-    mfj_present = any(c["status"] == "Married/Joint" for c in cases)
+    mfj_present = any(c["status"] == "Married/Joint" and "se_p" not in c for c in cases)
     expected_alt = taxcalc_batch(cases, "spouse") if mfj_present else expected
 
     failures = []
@@ -507,6 +562,19 @@ def test_components_match_taxcalc(backend, cases):
     _assert_components_match_taxcalc(backend, cases)
 
 
+# TaxCalc is an expensive oracle, so special-rate cases are batched and bounded.
+# Graph only: OTS refuses both inputs in every year.
+@settings(
+    max_examples=20,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
+)
+@given(cases=st.lists(_special_rate_gain_case_strategy(), min_size=1, max_size=30))
+def test_special_rate_gains_match_taxcalc(cases):
+    """Collectibles and unrecaptured section 1250 gain agree with TaxCalc's worksheet."""
+    _assert_components_match_taxcalc("graph", cases)
+
+
 # TaxCalc is an expensive oracle, so randomized retirement cases are batched
 # and bounded. Graph only: OTS computes no Schedule R, and its Social Security
 # worksheet is checked against the retirement income fixture
@@ -568,3 +636,52 @@ def test_qbi_business_inputs_match_taxcalc(cases):
 def test_ots_qbi_business_inputs_match_taxcalc(cases):
     """Generated OTS wages, UBIA, and SSTB inputs agree with TaxCalc."""
     _assert_components_match_taxcalc("ots", cases)
+
+
+def _split_case(year, se_p, se_s, w2_p, w2_s):
+    """Build a joint return whose wages and business income are each spouse's own."""
+    return {
+        **_anchor(status="Married/Joint", year=year),
+        "w2": w2_p + w2_s,
+        "se": se_p + se_s,
+        "se_p": se_p,
+        "se_s": se_s,
+        "w2_p": w2_p,
+        "w2_s": w2_s,
+    }
+
+
+_SPLIT_DOLLARS = st.one_of(
+    st.sampled_from((0, 60_000, 150_000, 176_100, 190_688)),
+    st.integers(min_value=0, max_value=200_000),
+).map(float)
+
+
+# TaxCalc is an expensive oracle, so the split cases are batched and bounded.
+# Each spouse's wages are all Social Security wages (TaxCalc's e00200p/s), and
+# taxable income stays under the Form 8995 limit so both businesses are listed.
+@settings(
+    max_examples=30,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
+)
+@given(
+    cases=st.lists(
+        st.builds(
+            _split_case,
+            st.sampled_from((2024, 2025)),
+            _SPLIT_DOLLARS,
+            _SPLIT_DOLLARS,
+            _SPLIT_DOLLARS,
+            _SPLIT_DOLLARS,
+        ).filter(lambda c: c["w2"] + c["se"] < 330_000),
+        min_size=1,
+        max_size=30,
+    )
+)
+@example(cases=[_split_case(2025, 150_000.0, 0.0, 0.0, 150_000.0)])
+@example(cases=[_split_case(2025, 150_000.0, 0.0, 150_000.0, 0.0)])
+@example(cases=[_split_case(2025, 150_000.0, 150_000.0, 0.0, 0.0)])
+def test_split_joint_self_employment_matches_taxcalc(cases):
+    """Each spouse's Schedule SE agrees with TaxCalc's per-spouse SE tax."""
+    _assert_components_match_taxcalc("graph", cases)

@@ -83,6 +83,21 @@ us1040Qcgws4 = lineRef "us_1040" "qcgws_4"
 us1040Qcgws5 :: LineRef Dollars
 us1040Qcgws5 = lineRef "us_1040" "qcgws_5"
 
+us1040UsesScheduleDTaxWorksheet :: LineRef Dollars
+us1040UsesScheduleDTaxWorksheet = lineRef "us_1040" "UsesScheduleDTaxWorksheet"
+
+us1040Sdtw10 :: LineRef Dollars
+us1040Sdtw10 = lineRef "us_1040" "sdtw_10"
+
+us1040Sdtw13 :: LineRef Dollars
+us1040Sdtw13 = lineRef "us_1040" "sdtw_13"
+
+us1040Sdtw14 :: LineRef Dollars
+us1040Sdtw14 = lineRef "us_1040" "sdtw_14"
+
+us1040Sdtw21 :: LineRef Dollars
+us1040Sdtw21 = lineRef "us_1040" "sdtw_21"
+
 usForm2441L11 :: LineRef Dollars
 usForm2441L11 = lineRef "us_form_2441" "L11"
 
@@ -146,6 +161,15 @@ usScheduleAL17 = lineRef "us_schedule_a" "L17"
 usScheduleDL15 :: LineRef Dollars
 usScheduleDL15 = lineRef "us_schedule_d" "L15"
 
+usScheduleDL16 :: LineRef Dollars
+usScheduleDL16 = lineRef "us_schedule_d" "L16"
+
+usScheduleDL18 :: LineRef Dollars
+usScheduleDL18 = lineRef "us_schedule_d" "L18"
+
+usScheduleDL19 :: LineRef Dollars
+usScheduleDL19 = lineRef "us_schedule_d" "L19"
+
 usScheduleDL21 :: LineRef Dollars
 usScheduleDL21 = lineRef "us_schedule_d" "L21"
 
@@ -157,6 +181,16 @@ usScheduleSeL11 = lineRef "us_schedule_se" "L11"
 
 usScheduleSeL4cTaxable :: LineRef Dollars
 usScheduleSeL4cTaxable = lineRef "us_schedule_se" "L4c_taxable"
+
+-- The spouse's Schedule SE on a joint return (2024 and 2025). Every reader
+-- of a Schedule SE amount takes the return's combined figure.
+usScheduleSeBL2, usScheduleSeBL3, usScheduleSeBL4cTaxable, usScheduleSeBL5, usScheduleSeBL10, usScheduleSeBL11 :: LineRef Dollars
+usScheduleSeBL5 = lineRef "us_schedule_se_b" "L5"
+usScheduleSeBL2 = lineRef "us_schedule_se_b" "L2"
+usScheduleSeBL3 = lineRef "us_schedule_se_b" "L3"
+usScheduleSeBL4cTaxable = lineRef "us_schedule_se_b" "L4c_taxable"
+usScheduleSeBL10 = lineRef "us_schedule_se_b" "L10"
+usScheduleSeBL11 = lineRef "us_schedule_se_b" "L11"
 
 us1040L1z :: LineRef Dollars
 us1040L1z = lineRef "us_1040" "L1z"
@@ -178,6 +212,12 @@ usSchedule1L5 = lineRef "us_schedule_1" "L5"
 
 usScheduleSeL3 :: LineRef Dollars
 usScheduleSeL3 = lineRef "us_schedule_se" "L3"
+
+usScheduleSeL2 :: LineRef Dollars
+usScheduleSeL2 = lineRef "us_schedule_se" "L2"
+
+usScheduleSeL5 :: LineRef Dollars
+usScheduleSeL5 = lineRef "us_schedule_se" "L5"
 
 us1040L1i :: LineRef Dollars
 us1040L1i = lineRef "us_1040" "L1i"
@@ -205,6 +245,15 @@ usSchedule1L3 = lineRef "us_schedule_1" "L3"
 
 usSchedule1L8z :: LineRef Dollars
 usSchedule1L8z = lineRef "us_schedule_1" "L8z"
+
+usSchedule1L6 :: LineRef Dollars
+usSchedule1L6 = lineRef "us_schedule_1" "L6"
+
+usSchedule1L8r :: LineRef Dollars
+usSchedule1L8r = lineRef "us_schedule_1" "L8r"
+
+usSchedule1L15 :: LineRef Dollars
+usSchedule1L15 = lineRef "us_schedule_1" "L15"
 
 usScheduleDL1a :: LineRef Dollars
 usScheduleDL1a = lineRef "us_schedule_d" "L1a"

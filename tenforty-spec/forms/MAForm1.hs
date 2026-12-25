@@ -168,20 +168,50 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- than \$2,000 per person (instructions line 11; c.62 3.B(a)(3)-(4)), in
   -- whole dollars. The statute names FICA and RRTA; the DOR instruction
   -- includes self-employment tax "as reported on your U.S. Form 1040", which
-  -- this follows. w2_income is a household aggregate, so a joint return takes
-  -- the one-earner reading (11a = min(\$2,000, paid), 11b = 0), a reported
-  -- convention (ma.form_1.line_11.one_earner): a two-earner couple over-pays by
-  -- at most the marginal rate on \$2,000: 5%, or 9% once the 4% surtax
-  -- applies (\$100 / \$180).
+  -- this follows. w2_income is a household aggregate, so a joint return
+  -- without the per-spouse split takes the one-earner reading (11a =
+  -- min(\$2,000, paid), 11b = 0), a reported convention
+  -- (ma.form_1.line_11.one_earner): where both spouses paid, the deduction
+  -- can be understated.
   -- Line 11 is estimated from federal wages (box 1), as before state_wages.
   let positiveWages = greaterOf (importForm us1040L1z) (dollars 0)
       socialSecurityWages = smallerOf positiveWages (lit (maSocialSecurityWageBase y))
   ficaPaid <-
     interior "L11_fica" "fica_paid" $
       dollars 1 .*. ((socialSecurityWages .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveWages .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000)
+  let capped amount = smallerOf (roundE amount) (lit (maContributionCap y))
+  oneEarner <-
+    interior "L11_one_earner" "contribution_deduction_one_earner" $
+      capped (ficaPaid .+. importForm usScheduleSeL10)
+  -- With self-employment income and covered wages given per spouse (Form 1
+  -- lines 11a and 11b), each spouse's line is their own Social Security
+  -- (6.2% of their covered wages, W-2 box 3 plus box 7, up to the wage
+  -- base), their own Medicare and their own self-employment tax, each capped
+  -- at \$2,000. No input carries W-2 box 5, so Medicare is taken as 1.45% of
+  -- the same covered wages: exact when box 5 equals box 3 plus box 7, and a
+  -- spouse over the wage base is capped by Social Security alone. Reported
+  -- (ma.form_1.line_11.covered_wages_as_medicare_wages) where more Medicare
+  -- could still raise a line: wages on the return (w2_income, or either
+  -- spouse's covered wages) and a line under the cap.
+  let ownContributions covered seTax =
+        let positiveCovered = greaterOf covered (dollars 0)
+            socialSecurityCovered = smallerOf positiveCovered (lit (maSocialSecurityWageBase y))
+         in dollars 1 .*. ((socialSecurityCovered .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveCovered .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000) .+. seTax
+  filerLine <-
+    interior "L11a" "contribution_deduction_filer" $
+      capped (ownContributions (importForm usScheduleSeL5) (importForm usScheduleSeL10))
+  spouseLine <-
+    interior "L11b" "contribution_deduction_spouse" $
+      capped (ownContributions (importForm usScheduleSeBL5) (importForm usScheduleSeBL10))
+  split <- factFor BoolUnit "SelfEmploymentSplit" "self_employment_split" "se-split" [MarriedJoint] [Python, Raw] "1 when self-employment income and covered wages are given per spouse"
   l11 <-
     interior "L11" "contribution_deduction" $
-      smallerOf (roundE (ficaPaid .+. importForm usScheduleSeL10)) (lit (maContributionCap y))
+      ifTrue split (filerLine .+. spouseLine) oneEarner
+  let underCap amount = ifPos (lit (maContributionCap y) .-. amount) (dollars 1) (dollars 0)
+  _ <-
+    interior "ReportCoveredWagesAsMedicare" "report_covered_wages_as_medicare_wages" $
+      ifTrue split (ifPos (positiveWages .+. max0 (importForm usScheduleSeL5) .+. max0 (importForm usScheduleSeBL5)) (ifPos (underCap filerLine .+. underCap spouseLine) (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)
+  reportedWhenLine "ma.form_1.line_11.covered_wages_as_medicare_wages" "" "ReportCoveredWagesAsMedicare" False "Massachusetts Form 1 lines 11a and 11b are figured for each spouse from their own covered wages (filer_social_security_wages and spouse_social_security_wages, W-2 box 3 plus box 7) and their own self-employment tax, each line capped at $2,000. No input carries W-2 box 5 (Medicare wages), so Medicare withholding is taken as 1.45% of the same covered wages. Where a spouse's box 5 is larger, for example in employment not covered by Social Security, that spouse's line, and so the deduction, can be understated and Massachusetts tax overstated."
 
   -- Line 14: rental deduction, half the rent paid for a Massachusetts
   -- principal residence (line 14a), not more than \$4,000, or \$2,000
@@ -402,13 +432,14 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- Schedule E rental income, Schedule 1 line 8z other income, Schedule D
   -- lines 1a and 8a, and the retirement lines: pensions, gross and taxable,
   -- which reach line 4 at the taxable amount, and IRA distributions, which
-  -- reach line 9 through Schedule X line 2 the same way; Social Security, which Massachusetts excludes; and Schedule 1
-  -- line 7 unemployment, which reaches line 8a through the other Schedule 1
-  -- lines). Everything else counted in the federal non-wage magnitude
-  -- (other Schedule D lines and carryovers, which differ from the
-  -- Massachusetts carryover, Form 4797, federal adjustments) and the raw 12%
-  -- collectibles bucket disable it. Each fact enters by absolute value, so signed amounts cannot
-  -- cancel; a business profit on Schedule SE that differs from Schedule 1 line
+  -- reach line 9 through Schedule X line 2 the same way; Social Security,
+  -- which Massachusetts excludes; and Schedule 1 line 7 unemployment, which
+  -- reaches line 8a through the other Schedule 1 lines). Everything else
+  -- counted in the federal non-wage magnitude (other Schedule D lines and
+  -- carryovers, which differ from the Massachusetts carryover, Form 4797,
+  -- federal adjustments) and the raw 12% collectibles bucket disable it. Each
+  -- fact enters by absolute value, so signed amounts cannot
+  -- cancel; business profit on the Schedules SE that differs from Schedule 1 line
   -- 3 also disables it. Amounts under half a dollar enter a whole-dollar form
   -- as zero, which also absorbs floating residue in the subtraction.
   let magnitude amount = greaterOf amount (dollars 0 .-. amount)
@@ -424,6 +455,7 @@ maForm1 y = form "ma_1" (maYear y) $ do
               usSchedule1L5,
               usSchedule1L8z,
               usScheduleSeL11,
+              usScheduleSeBL11,
               usScheduleDL1a,
               usScheduleDL8a,
               us1040L4a,
@@ -436,7 +468,7 @@ maForm1 y = form "ma_1" (maYear y) $ do
   ntsUnmodelledFacts <-
     interior "NTS_UnmodelledFacts" "nts_unmodelled_facts" $
       (importForm us1040NonWageIncomeMagnitude .-. modelledMagnitude)
-        .+. magnitude (importForm usScheduleSeL3 .-. importForm usSchedule1L3)
+        .+. magnitude (importForm usScheduleSeL3 .+. importForm usScheduleSeBL3 .-. importForm usSchedule1L3)
         .+. magnitude l23b
   -- Thresholds (instructions line 27): Single \$8,000; joint \$16,400 and
   -- head of household \$14,400, each plus \$1,000 per dependent. Married
