@@ -1489,7 +1489,8 @@ over-7 step after column 7.
 Offered tentatively: we may be missing a reason for the formula. Not patched
 locally: it changes a computed figure. Recorded as strict xfails in
 `tests/parity/backend_parity_test.py`, one per differing cell and year, with
-passing controls on the cells that agree. Report 28 covers the `<`
+passing controls on the cells that agree, and as raw-form signature
+NY-OTS-HOUSEHOLD-CREDIT-TABLE-3. Report 28 covers the `<`
 comparisons in the same block.
 
 We noticed, without verifying beyond reading the source, that the New York
@@ -1497,12 +1498,15 @@ City table 6 branch for line 48 (`13.0 * Exemptions`, `8.0 * Exemptions`)
 has the same pattern: the 2018-2025 booklets print 13, 25, 38, 50, 63, 75, 88
 and 8, 15, 23, 30, 38, 45, 53 in those rows.
 
-*Local note (not for sending):* the finding has no parity signature. The
-parity property draws W-2-only returns through tenforty's typed OTS map,
-which never sets `Exemptions` (MAP-NY-EXEMPTIONS, tenforty-r91.5) and cannot
-pass the spouse's federal AGI, so no parity case reaches a table 3 cell. OTS
-also keys table 3 on the filer's own `L[19]`, where Note 4 adds the spouse's
-federal AGI; like report 27, that is a missing input, not raised here.
+*Local note (not for sending):* the known-defect signature is raw-form
+only: `RAW_FORM_SIGNATURES` in `tests/parity/state_parity_policy.py` gives the
+exact OTS-minus-printed line 40 delta per cell (OTS's source expression less
+the printed cell) for `evaluate_form` returns, and grants typed parity
+returns nothing. The typed OTS map never sets `Exemptions` (MAP-NY-EXEMPTIONS,
+tenforty-r91.5) and cannot pass the spouse's federal AGI, so no typed parity
+case reaches a table 3 cell. OTS also keys table 3 on the filer's own
+`L[19]`, where Note 4 adds the spouse's federal AGI; like report 27, that is a
+missing input, not raised here.
 
 ---
 

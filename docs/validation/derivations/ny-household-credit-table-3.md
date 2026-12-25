@@ -122,7 +122,7 @@ also gives $37.50 and $32.50 for the printed $38 and $33. Where they differ
 OTS's credit is the larger, by the amount in the cell above.
 
 Confirmed by running OTS (`tenforty.core.evaluate_form`, `Status Married/Sep`,
-`Exemptions` 1-9, wages at $4,000, $5,500, $6,500, $13,000, $21,000, $23,500,
+`Exemptions` 1-9, `L36` 0, wages at $4,000, $5,500, $6,500, $13,000, $21,000, $23,500,
 $26,500 and $30,000, clear of every row ceiling so report 28 does not enter):
 line 40 is exactly the formula above in every year 2018-2025.
 
@@ -159,8 +159,13 @@ up: $5,025 x 4% = $201; $13,025: $340 + 4.5% x $3,200 + 5.25% x $1,325 =
 $553.56, so $554; $18,525: $600 + 5.5% x $4,625 = $854.38, so $854;
 $22,025: $600 + 5.5% x $8,125 = $1,046.88, so $1,047.
 
-On OTS (through `evaluate_form` with `Exemptions` set, wages only) 2024 and
-2025 line 46 is $139, $816 and $1,013 for the $13,000, $26,500 and $30,000
+On OTS (through `evaluate_form` with `Exemptions` set and `L36` 0, wages
+only) 2024 and 2025 line 46 is $139, $816 and $1,013 for the $13,000, $26,500 and $30,000
 returns, against $141, $819 and $1,016, and $509 for the $21,000 control. The
 tax is lower by the credit difference where line 39 exceeds both credits, and
 unchanged where both credits cover the remaining tax.
+
+`L36` is set to 0 explicitly in every OTS probe. Left unset, the 2018-2020
+releases enter $2,000 of dependent exemptions on line 36 (line 38 $16,500 at
+$26,500 of wages, against $18,500 from 2021), which leaves line 40 unchanged
+but would shift line 38 and line 46.
