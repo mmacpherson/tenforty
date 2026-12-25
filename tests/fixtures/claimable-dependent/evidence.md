@@ -8,10 +8,13 @@ tenforty. The derivation's own check (`derive.py --verify`: VERIFY OK over
 464 rows, 133 hand checks, 193 quoted snippets and 33 source hashes) passed,
 and a tamper test made it fail. The conductor of this change reran that
 verification and recomputed every row's standard deduction and taxable
-income before the file was copied. The file is CRLF-terminated ASCII as
-derived (SHA-256
-`142055f65a27765144719d6e18e44eebbdff2b4f7739e5df877ce438b71cbe53`), and
-`.gitattributes` marks it `-text` so Git stores and checks out those bytes.
+income before the file was copied. The only change is line endings: the
+derivation wrote CRLF, and the repository stores every text file with LF
+(`.gitattributes`). Every byte between line endings is the derivation's
+(source SHA-256, CRLF:
+`142055f65a27765144719d6e18e44eebbdff2b4f7739e5df877ce438b71cbe53`; with LF:
+`fb0c2c66724794b90ed4c8da81b985067c22502a820ca14c1f4a8897c21643da`).
+`tests/claimable_dependent_fixture_test.py` checks both.
 
 464 rows: 244 returns of a filer (or joint spouse) someone can claim as a
 dependent and 220 not-claimable controls, one control per distinct status,

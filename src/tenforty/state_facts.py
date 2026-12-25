@@ -2827,16 +2827,48 @@ FORM_8615_UNEARNED_INPUTS: tuple[str, ...] = (
     "rental_income",
     "schedule_1_income",
 )
-"""Inputs whose positive amounts count as unearned income for Form 8615, with
-the positive net of the two capital gain inputs."""
+"""Inputs whose positive amounts count toward the Form 8615 screen, with the
+positive net of the two capital gain inputs."""
+
+FORM_8615_ELECTIVE_PARENT_RATE_YEARS = frozenset({2018, 2019})
+"""Years whose Form 8615 taxes the child's net unearned income at the rates for
+estates and trusts, or at the parent's rate by election, and whose Form 6251
+suspends the special exemption limit for these children (Instructions for
+Form 8615 (2019), p. 1; Instructions for Form 6251 (2019), p. 10)."""
 
 
-def _form_8615_unearned_income(inputs: Mapping[str, object]) -> float:
-    gains = _finite_amount(inputs, "short_term_capital_gains") + _finite_amount(
+def _form_8615_unearned_income(inputs: Mapping[str, object]) -> Fraction:
+    """Sum the unearned-income inputs as the decimals the caller wrote."""
+    gains = _decimal_amount(inputs, "short_term_capital_gains") + _decimal_amount(
         inputs, "long_term_capital_gains"
     )
-    return max(0.0, gains) + sum(
-        _positive_income(inputs, name) for name in FORM_8615_UNEARNED_INPUTS
+    dividends = max(
+        _decimal_amount(inputs, "ordinary_dividends"),
+        _decimal_amount(inputs, "qualified_dividends"),
+        Fraction(0),
+    )
+    others = sum(
+        (
+            max(_decimal_amount(inputs, name), Fraction(0))
+            for name in FORM_8615_UNEARNED_INPUTS
+            if name != "ordinary_dividends"
+        ),
+        Fraction(0),
+    )
+    return max(gains, Fraction(0)) + dividends + others
+
+
+def _form_8615_effect(year: int) -> str:
+    if year in FORM_8615_ELECTIVE_PARENT_RATE_YEARS:
+        return (
+            f"If it applies, part of the unearned income is taxed on Form 8615 "
+            f"(for {year} at the rates for estates and trusts, or at the parent's "
+            "rate if elected), so federal tax can be understated."
+        )
+    return (
+        "If it applies, part of the unearned income is taxed at the parent's "
+        "rate, and the child's AMT exemption can be limited (Form 6251), so "
+        "federal tax can be understated."
     )
 
 
@@ -2846,18 +2878,25 @@ def form_8615_assumption(
     """Report the uncomputed Form 8615 for a claimable filer with unearned income.
 
     Form 8615 applies to a child with more than the year's threshold of
-    unearned income who must file, is under 18 (or 18, or a full-time student
-    under 24, whose earned income was not more than half their support), has
-    a living parent and does not file a joint return. tenforty has no input
-    for age, support or the parent, so the record appears whenever a filer who
-    can be claimed as a dependent, not filing jointly, has unearned income over
-    the threshold (an upper bound: positive interest, dividends, rents, other
-    Schedule 1 income and net capital gain). The return is not refused.
+    unearned income who must file a return, does not file jointly, has a
+    living parent at year end, and at year end was under 18, or was 18 or a
+    full-time student aged 19 to 23 whose earned income was not more than half
+    of their support. tenforty has no input for an age under 65, support or
+    the parent, so the
+    record appears for a filer who can be claimed as a dependent, not filing
+    jointly, whose unearned-income inputs pass the screen: positive interest,
+    dividends (the larger of ordinary and qualified), rents and other Schedule
+    1 income, plus the positive net of the capital gain inputs, summed exactly
+    as written and compared strictly with the threshold. The screen is not the
+    form's line 1: an offsetting loss or the kind of other income can change
+    it. ``filer_65_or_older=True`` rules out the age condition and suppresses
+    the record; no other supplied fact does. The return is not refused.
     """
     threshold = FORM_8615_THRESHOLD.get(row.year)
     if (
         threshold is None
         or not inputs.get("filer_claimable_as_dependent")
+        or inputs.get("filer_65_or_older") is True
         or row.status == OTSFilingStatus.MARRIED_JOINT.value
     ):
         return None
@@ -2871,15 +2910,15 @@ def form_8615_assumption(
         value="not_applied",
         text=(
             "Form 8615 (tax for certain children who have unearned income) is not "
-            f"computed. A filer who can be claimed as a dependent and has more than "
-            f"${threshold:,} of unearned income for {row.year} (here up to "
-            f"${unearned:,.2f}) must file it if under 18 at the end of the year, or "
-            "18, or a full-time student under 24, with earned income not more than "
-            "half of their support, and at least one parent was alive at year end. "
-            "Then part of the unearned income is taxed at the parent's rate, and "
-            "the child's AMT exemption is limited (Form 6251), so federal tax can "
-            "be understated. tenforty has no input for age, support or the "
-            "parent's return."
+            f"computed. The unearned-income inputs pass its screen of more than "
+            f"${threshold:,} for {row.year} (here up to ${float(unearned):,.2f}, "
+            "before any offsetting loss). Form 8615 applies only to a filer who "
+            "must file a return, does not file jointly, has a parent alive at the "
+            "end of the year, and at the end of the year was under 18, or was 18 "
+            "or a full-time student aged 19 to 23 whose earned income was not "
+            f"more than half of their support. {_form_8615_effect(row.year)} "
+            "tenforty has no input for an age under 65, support or the parent's "
+            "return."
         ),
     )
 

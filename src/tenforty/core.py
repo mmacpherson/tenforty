@@ -14,6 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from typing import Any, Literal, ParamSpec, TypeVar
 
 import dotenv
@@ -72,7 +73,11 @@ from .routing import (
     select_backend,
     warn_explicit_ots,
 )
-from .state_facts import StateFacts
+from .state_facts import (
+    SCHEDULE_SE_MINIMUM_NET_EARNINGS,
+    SCHEDULE_SE_NET_EARNINGS_RATE,
+    StateFacts,
+)
 
 dotenv.load_dotenv()
 
@@ -1059,22 +1064,48 @@ _EARNINGS_AFTER_MAX_SE_DEDUCTION = 1 - 0.5 * 0.153 * 0.9235
 of the profit, so earned income keeps at least this share of it."""
 
 
+def _earned_income_floor(
+    natural_form_values: dict[str, Any],
+) -> tuple[float, bool]:
+    """Return a lower bound on worksheet earned income, and whether it is exact.
+
+    Wages count in full, and so does a business loss. A profit whose net
+    earnings (92.35% of it, Schedule SE line 4a) are under $400 owes no
+    self-employment tax (line 4c), so it counts in full too; the stop is
+    tested on both the exact decimal product and the engines' floating-point
+    one, and either reaching $400 takes the bound. Above the stop, the profit
+    keeps at least ``_EARNINGS_AFTER_MAX_SE_DEDUCTION`` of itself.
+    """
+    wages = float(natural_form_values.get("w2_income") or 0.0)
+    business = natural_form_values.get("self_employment_income") or 0.0
+    profit = float(business)
+    below_stop = (
+        Fraction(str(business)) * SCHEDULE_SE_NET_EARNINGS_RATE
+        < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+        and profit * 0.9235 < SCHEDULE_SE_MINIMUM_NET_EARNINGS
+    )
+    if profit <= 0 or below_stop:
+        return wages + profit, True
+    return wages + profit * _EARNINGS_AFTER_MAX_SE_DEDUCTION, False
+
+
 def _require_ots_dependent_worksheet(
     year: int, state: OTSState, natural_form_values: dict[str, Any]
 ) -> None:
-    """Refuse a claimable filer's OTS return where the worksheet limits the deduction.
+    """Refuse a claimable filer's OTS return unless the worksheet gives the basic amount.
 
     No OTS federal program has the Standard Deduction Worksheet for Dependents:
-    each applies the full standard deduction and prints that it assumes nobody
-    can claim the filer. The worksheet's amount (before the age and blindness
-    boxes) is the larger of earned income plus the add-on and a minimum, but no
-    more than the basic amount, so it equals the basic amount exactly when
-    earned income plus the add-on reaches it. There OTS is right and the return
-    is computed. The test uses a lower bound on earned income: w2_income plus
-    self-employment income less the largest deductible half of SE tax it can
-    carry (a loss counts in full). OTS therefore never computes a return the
-    worksheet limits; it can refuse a return with self-employment income whose
-    exact earned income only just reaches the basic amount.
+    each applies the full basic standard deduction and prints that it assumes
+    nobody can claim the filer. The worksheet's amount (before the age and
+    blindness boxes) is the larger of earned income plus the add-on and a
+    minimum, but no more than the basic amount, so it is the basic amount
+    exactly when earned income plus the add-on reaches it. There OTS is right
+    and the return is computed. The test uses ``_earned_income_floor``, exact
+    for wages, losses and profits under the Schedule SE stop, and a lower
+    bound above it. So OTS never computes a return the worksheet limits; it
+    can refuse a return with a larger profit whose exact earned income just
+    reaches the basic amount, and its message then says only that OTS cannot
+    establish the full amount.
     """
     filing_status = natural_form_values.get("filing_status")
     joint = filing_status == OTSFilingStatus.MARRIED_JOINT
@@ -1093,20 +1124,30 @@ def _require_ots_dependent_worksheet(
     basic = basic_amounts.get(filing_status)
     if basic is None:
         return
-    business = float(natural_form_values.get("self_employment_income") or 0.0)
-    earned = float(natural_form_values.get("w2_income") or 0.0) + (
-        business if business < 0 else business * _EARNINGS_AFTER_MAX_SE_DEDUCTION
-    )
+    earned, exact = _earned_income_floor(natural_form_values)
     if earned + add_on >= basic:
         return
+    if exact:
+        finding = (
+            f"Here earned income ({earned:,.2f} from w2_income and "
+            f"self_employment_income) plus ${add_on:,} is below the ${basic:,} "
+            "basic amount, so the worksheet limits the standard deduction."
+        )
+    else:
+        finding = (
+            f"Here earned income is at least about {earned:,.2f} (w2_income, and "
+            "self_employment_income less the most its deductible half of "
+            f"self-employment tax can be), and that plus ${add_on:,} is below "
+            f"the ${basic:,} basic amount, so tenforty cannot establish that the "
+            "worksheet allows the full basic amount."
+        )
     raise UnsupportedInputError(
-        f"OTS has no Standard Deduction Worksheet for Dependents: its {year} "
-        "federal program applies the full standard deduction, assuming nobody "
-        f"can claim the filer, so with {flags[0]}=True it would overstate the "
-        f"deduction on {_ots_return_where(year, state)}. Here earned income "
-        f"(about {earned:,.2f} from w2_income and self_employment_income) plus "
-        f"${add_on:,} is below the ${basic:,} basic amount, so the worksheet "
-        "limits the deduction." + _graph_remedy(year, state)
+        "OTS has no Standard Deduction Worksheet for Dependents: its "
+        f"{year} federal program applies the full basic standard deduction, "
+        "assuming nobody can claim the filer, so it cannot apply "
+        f"{flags[0]}=True on {_ots_return_where(year, state)}. "
+        + finding
+        + _graph_remedy(year, state)
     )
 
 

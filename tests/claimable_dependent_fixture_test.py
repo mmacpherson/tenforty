@@ -53,7 +53,12 @@ from tests.fixtures import ots_reference
 
 FIXTURE = Path(__file__).parent / "fixtures" / "claimable-dependent"
 CASES_PATH = FIXTURE / "cases.csv"
-CASES_SHA256 = "142055f65a27765144719d6e18e44eebbdff2b4f7739e5df877ce438b71cbe53"
+DERIVATION_CRLF_SHA256 = (
+    "142055f65a27765144719d6e18e44eebbdff2b4f7739e5df877ce438b71cbe53"
+)
+"""The derivation's file as written, with CRLF line endings (evidence.md)."""
+COMMITTED_LF_SHA256 = "fb0c2c66724794b90ed4c8da81b985067c22502a820ca14c1f4a8897c21643da"
+"""The same bytes with LF line endings, as the repository stores them."""
 DOLLARS = 0.005
 CENT = 0.01
 FORM_8995_CENTS = 0.03
@@ -150,8 +155,16 @@ def _record_ids(result: tenforty.InterpretedTaxReturn) -> set[str]:
 
 
 def test_fixture_is_the_derivation_as_given():
-    """464 rows, 57 a year for 2018-2023 and 61 for 2024-2025, as derived."""
-    assert hashlib.sha256(CASES_PATH.read_bytes()).hexdigest() == CASES_SHA256
+    """464 rows, 57 a year for 2018-2023 and 61 for 2024-2025, as derived.
+
+    Only the line endings differ from the derivation: the committed LF bytes,
+    with CRLF restored, hash to the derivation's digest.
+    """
+    committed = CASES_PATH.read_bytes()
+    assert b"\r" not in committed
+    assert hashlib.sha256(committed).hexdigest() == COMMITTED_LF_SHA256
+    as_derived = committed.replace(b"\n", b"\r\n")
+    assert hashlib.sha256(as_derived).hexdigest() == DERIVATION_CRLF_SHA256
     counts = dict.fromkeys(range(2018, 2026), 0)
     for row in CASES:
         counts[int(row["year"])] += 1

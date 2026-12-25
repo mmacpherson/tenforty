@@ -176,10 +176,13 @@ taxes on Schedule 2.
   minimum, and the `"Auto"` itemizing choice compares against that limited
   amount. Such a filer cannot claim dependents, so `num_dependents` above 0
   is refused. What remains:
-  - **Form 8615** (a child's unearned income taxed at the parent's rate) is
-    not computed, nor the AMT exemption limit for a child who files it.
-    `federal.form_8615.not_applied` is recorded when unearned income is over
-    the year's threshold. Tax can be understated.
+  - **Form 8615** (tax for certain children who have unearned income) is not
+    computed. From 2020 it taxes part of the unearned income at the parent's
+    rate and can limit the child's AMT exemption; for 2018 and 2019 it used
+    the rates for estates and trusts, or the parent's rate by election, and
+    the AMT limit was suspended. `federal.form_8615.not_applied` is recorded
+    when the unearned-income inputs are over the year's threshold, unless
+    `filer_65_or_older=True`. Tax can be understated.
   - **OTS years (2018-2023)** have no such worksheet. Where it would lower the
     deduction, the OTS return is refused with `UnsupportedInputError`; where
     earned income is high enough that it gives the full amount, the return

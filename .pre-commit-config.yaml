@@ -22,8 +22,6 @@ repos:
   - id: end-of-file-fixer
   - id: mixed-line-ending
     args: [--fix=lf]
-    # Kept byte for byte as derived (CRLF); see its evidence.md.
-    exclude: ^tests/fixtures/claimable-dependent/cases\.csv$
   - id: name-tests-test
     args: [--pytest]
     exclude: ^tests/(fixtures/|taxcalc/(taxcalc_policy|__init__)\.py|parity/state_parity_policy\.py|shared_preparation_integration\.py|development_runner\.py)

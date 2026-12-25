@@ -15,6 +15,9 @@ tax amount.
 
 from __future__ import annotations
 
+import functools
+import warnings
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -192,6 +195,64 @@ def test_ots_spouse_flag_counts_only_on_a_joint_return():
         )
 
 
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("route", ["public", "reference"])
+def test_ots_takes_a_profit_under_the_schedule_se_stop_in_full(route):
+    """2025 Single, wages $15,000 and profit $300: computed, not refused.
+
+    Net earnings are $277.05, under the $400 of Schedule SE line 4c, so there
+    is no self-employment tax and no deduction for half of it; earned income
+    is $15,300, and with the $450 add-on it reaches the $15,750 basic amount.
+    """
+    kwargs = dict(year=2025, w2_income=15_000, self_employment_income=300)
+    evaluate = (
+        ots_reference.evaluate_return
+        if route == "reference"
+        else functools.partial(tenforty.evaluate_return, allow_unvalidated=True)
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        claimable = evaluate(backend="ots", filer_claimable_as_dependent=True, **kwargs)
+        plain = evaluate(backend="ots", **kwargs)
+    assert claimable.federal_taxable_income == plain.federal_taxable_income
+    assert claimable.federal_total_tax == plain.federal_total_tax
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("route", ["public", "reference"])
+def test_ots_refusal_above_the_stop_says_only_what_it_can_establish(route):
+    """2025 Single, wages $14,000 and profit $1,200: the bound, not a finding."""
+    evaluate = (
+        ots_reference.evaluate_return
+        if route == "reference"
+        else functools.partial(tenforty.evaluate_return, allow_unvalidated=True)
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(UnsupportedInputError) as refused:
+            evaluate(
+                year=2025,
+                backend="ots",
+                w2_income=14_000,
+                self_employment_income=1_200,
+                filer_claimable_as_dependent=True,
+            )
+    message = str(refused.value)
+    assert "cannot establish that the worksheet allows the full basic amount" in message
+    assert "limits the standard deduction" not in message
+    assert "overstate" not in message
+
+
+@pytest.mark.requires_ots
+def test_ots_wage_refusal_states_the_limit():
+    """With wages only, earned income is exact, and the message says the worksheet limits."""
+    with pytest.raises(UnsupportedInputError) as refused:
+        tenforty.evaluate_return(
+            year=2023, w2_income=5_000, filer_claimable_as_dependent=True
+        )
+    assert "so the worksheet limits the standard deduction" in str(refused.value)
+
+
 # --- the worksheet ------------------------------------------------------------
 
 
@@ -312,6 +373,93 @@ def test_form_8615_record_starts_one_dollar_over_the_threshold(year):
     (record,) = [r for r in over.assumptions if r.id == FORM_8615]
     assert record.state is None and record.value == "not_applied"
     assert f"${threshold:,.0f}" in record.text and "AMT exemption" in record.text
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("short_term", "expected"),
+    [(2_048.00, False), (2_048.01, False), (2_048.02, True)],
+)
+def test_form_8615_screen_sums_the_decimals_written(short_term, expected):
+    """2,048.01 + 123.32 + 528.67 is exactly $2,700, not more (binary: 2,700.0000000000005)."""
+    result = _graph(
+        year=2025,
+        short_term_capital_gains=short_term,
+        long_term_capital_gains=123.32,
+        taxable_interest=528.67,
+        filer_claimable_as_dependent=True,
+    )
+    assert (FORM_8615 in _ids(result)) is expected
+
+
+@pytest.mark.requires_graph
+def test_form_8615_screen_counts_qualified_dividends_once():
+    """Qualified dividends are part of ordinary dividends, not added to them."""
+    within = _graph(
+        year=2025,
+        ordinary_dividends=1_500,
+        qualified_dividends=1_500,
+        taxable_interest=1_200,
+        filer_claimable_as_dependent=True,
+    )
+    over = _graph(
+        year=2025,
+        ordinary_dividends=1_500,
+        qualified_dividends=1_500,
+        taxable_interest=1_200.01,
+        filer_claimable_as_dependent=True,
+    )
+    assert FORM_8615 not in _ids(within)
+    assert FORM_8615 in _ids(over)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(("age_box", "expected"), [(True, False), (False, True)])
+def test_form_8615_record_is_suppressed_for_a_filer_65_or_older(age_box, expected):
+    """filer_65_or_older=True rules out every age condition of Form 8615."""
+    result = _graph(
+        year=2025,
+        taxable_interest=4_000,
+        filer_65_or_older=age_box,
+        filer_claimable_as_dependent=True,
+    )
+    assert (FORM_8615 in _ids(result)) is expected
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", [2018, 2019])
+def test_form_8615_record_for_2018_and_2019_names_the_trust_rates(year):
+    """2018-19: estates and trusts rates, parent's rate only by election, no child AMT limit.
+
+    Instructions for Form 8615 (2019), p. 1; Instructions for Form 6251
+    (2019), p. 10.
+    """
+    result = tenforty.evaluate_return(
+        year=year,
+        w2_income=17_000,
+        taxable_interest=5_000,
+        filer_claimable_as_dependent=True,
+    )
+    (record,) = [r for r in result.assumptions if r.id == FORM_8615]
+    assert f"for {year} at the rates for estates and trusts" in record.text
+    assert "parent's rate if elected" in record.text
+    assert "AMT" not in record.text
+
+
+@pytest.mark.requires_ots
+@pytest.mark.parametrize("year", range(2020, 2024))
+def test_form_8615_record_from_2020_names_the_parent_rate(year):
+    """From 2020 the parent's rate applies again, and the child's AMT exemption limit."""
+    result = tenforty.evaluate_return(
+        year=year,
+        w2_income=17_000,
+        taxable_interest=5_000,
+        filer_claimable_as_dependent=True,
+    )
+    (record,) = [r for r in result.assumptions if r.id == FORM_8615]
+    assert "taxed at the parent's rate" in record.text
+    assert "AMT exemption can be limited" in record.text
+    assert "estates and trusts" not in record.text
 
 
 @pytest.mark.requires_graph
