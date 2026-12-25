@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 EXPLICIT = "tests/explicit_ots_graph_only_test.py::"
 CHILD = "tests/child_tax_credit_test.py::"
+NY = "tests/ots_ny_worksheet_exit_test.py::"
 SHIPPED_YEAR_TESTS = [
     *(
         f"{EXPLICIT}test_explicit_ots_computes_the_years_it_ships[{year}]"
@@ -30,10 +31,14 @@ SHIPPED_YEAR_TESTS = [
         for year in range(2018, 2023)
     ),
     CHILD + "test_ots_2023_applies_the_credit",
+    NY + "test_2021_worksheet_intervals_end_where_ots_and_the_form_part",
+    NY + "test_ots_computes_worksheets_10_and_11_with_the_refusal_lifted[ws4-2021]",
+    NY + "test_ots_computes_worksheets_10_and_11_with_the_refusal_lifted[ws14-2021]",
 ]
 REFERENCE_YEAR_TESTS = [
     CHILD + "test_federal_total_tax_matches_derivation[s1a-2024-0kids-ots]",
     "tests/regression_test.py::test_ots_baseline[FED-2024-Single-50000]",
+    NY + "test_ots_computes_worksheets_10_and_11_with_the_refusal_lifted[ws10-2024]",
 ]
 GRAPH_CASES_OF_REFERENCE_TESTS = [
     CHILD + "test_federal_total_tax_matches_derivation[s1a-2024-0kids-graph]",

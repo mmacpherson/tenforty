@@ -23,8 +23,9 @@ from pathlib import Path
 
 import pytest
 
-# The cases span 2021-2025 in one child, so they need the tests' OTS reference.
-pytestmark = [pytest.mark.requires_ots, pytest.mark.requires_ots_reference]
+# A child process runs only the cases it is given: a test whose child runs a
+# 2024 or 2025 case needs the tests' OTS reference; the 2021 ones do not.
+pytestmark = pytest.mark.requires_ots
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,6 +84,7 @@ def _case(year, status, **income):
     return {"year": year, "filing_status": status, **income}
 
 
+@pytest.mark.requires_ots_reference
 def test_refused_returns_raise_and_the_process_survives():
     """Refused just above the boundary, computed at it, with wages or mixed income."""
     cases, expect_refused = [], []
@@ -116,6 +118,7 @@ def test_refused_returns_raise_and_the_process_survives():
             assert result["tax"] > 0, (case, result)
 
 
+@pytest.mark.requires_ots_reference
 def test_the_refusal_names_the_problem_and_follows_graph_scope():
     """The message says what OTS would do and names graph only where it is in scope."""
     from tenforty.graph_scope import graph_state_in_scope
@@ -217,6 +220,7 @@ def test_2021_worksheet_intervals_end_where_ots_and_the_form_part():
         assert "No other backend computes this return" in result["refused"], case
 
 
+@pytest.mark.requires_ots_reference
 def test_cents_widen_the_refusal_by_the_rounding_ots_applies():
     """OTS rounds each imported federal line; cents can carry line 33 over."""
     cases = [
