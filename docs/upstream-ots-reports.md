@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18) and 28-29 (2026-12-24) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1403,6 +1403,110 @@ Offered tentatively: we may be missing a reason for the strict test. Not
 patched locally: it changes a computed figure. Recorded as strict xfails in
 `tests/parity/backend_parity_test.py` and as parity signature
 NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY.
+
+---
+
+## 29. NY IT-201 household credit table 3: the separate-return amounts step by a fixed amount per person, not the printed rounded figures (finding NY-OTS-HOUSEHOLD-CREDIT-TABLE-3)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (NY_IT201)
+**Files:** the married-filing-separately branch of the line 40 block after
+`/* Household credit. */`, `src/taxsolve_NY_IT201_2025.c:1560-1567`
+(`:1561-1568` in 2024; the same text in every release from 2018)
+
+```c
+    if (L[19] <  5000.0) L[40] = 45.0 + 8.0 * (Exemptions-1); else
+    if (L[19] <  6000.0) L[40] = 37.5 + 8.0 * (Exemptions-1); else
+    if (L[19] <  7000.0) L[40] = 32.5 + 8.0 * (Exemptions-1); else
+    if (L[19] < 20000.0) L[40] = 30.0 + 8.0 * (Exemptions-1); else
+    if (L[19] < 22000.0) L[40] = 30.0 + 5.0 * (Exemptions-1); else
+    if (L[19] < 25000.0) L[40] = 25.0 + 5.0 * (Exemptions-1); else
+    if (L[19] < 28000.0) L[40] = 20.0 + 3.0 * (Exemptions-1); else
+    if (L[19] < 32000.0) L[40] = 10.0 + 3.0 * (Exemptions-1); else  L[40] = 0.0;
+```
+
+New York State household credit table 3, "Filing status ③ only (Married
+filing separate return)" (2025 IT-201-I, p. 12; the 2018-2024 booklets print
+the same cells), with Note 5 on p. 13, "The credit amounts have been rounded",
+and Note 3, "For each individual over 7, add the amount in this column to the
+column 7 amount":
+
+| Over | but not over | 1 | 2 | 3 | 4 | 5 | 6 | 7 | over 7 |
+|---|---|---|---|---|---|---|---|---|---|
+| $ (see Note 2) | $5,000 | $45 | 53 | 60 | 68 | 75 | 83 | 90 | 8 |
+| 5,000 | 6,000 | 38 | 45 | 53 | 60 | 68 | 75 | 83 | 8 |
+| 6,000 | 7,000 | 33 | 40 | 48 | 55 | 63 | 70 | 78 | 8 |
+| 7,000 | 20,000 | 30 | 38 | 45 | 53 | 60 | 68 | 75 | 8 |
+| 20,000 | 22,000 | 30 | 35 | 40 | 45 | 50 | 55 | 60 | 5 |
+| 22,000 | 25,000 | 25 | 30 | 35 | 40 | 45 | 50 | 55 | 5 |
+| 25,000 | 28,000 | 20 | 23 | 25 | 28 | 30 | 33 | 35 | 3 |
+| 28,000 | 32,000 | 10 | 13 | 15 | 18 | 20 | 23 | 25 | 3 |
+
+As we read it, each cell is table 2's amount halved and rounded on its own,
+so the steps alternate (45, 53, 60, 68: +8, +7, +8, ...). The code instead
+adds the rounded over-7 step for every person from column 1, and keeps the
+unrounded $37.50 and $32.50 in two rows. With `Exemptions` as the column (as
+the table 2 branch reads it), OTS matches the printed table in the $20,000-
+$25,000 rows and in column 2 of the $45, $30, $20 and $10 rows, and gives more
+everywhere else:
+
+| Row | 2 | 3 | 4 | 5 | 6 | 7 | each over 7 |
+|---|---|---|---|---|---|---|---|
+| up to $5,000 | 53 | 61 v 60 | 69 v 68 | 77 v 75 | 85 v 83 | 93 v 90 | +3 |
+| $5,000-6,000 | 45.50 v 45 | 53.50 v 53 | 61.50 v 60 | 69.50 v 68 | 77.50 v 75 | 85.50 v 83 | +2.50 |
+| $6,000-7,000 | 40.50 v 40 | 48.50 v 48 | 56.50 v 55 | 64.50 v 63 | 72.50 v 70 | 80.50 v 78 | +2.50 |
+| $7,000-20,000 | 38 | 46 v 45 | 54 v 53 | 62 v 60 | 70 v 68 | 78 v 75 | +3 |
+| $25,000-28,000 | 23 | 26 v 25 | 29 v 28 | 32 v 30 | 35 v 33 | 38 v 35 | +3 |
+| $28,000-32,000 | 13 | 16 v 15 | 19 v 18 | 22 v 20 | 25 v 23 | 28 v 25 | +3 |
+
+(OTS first, printed second; a single figure means they agree.) We checked
+line 40 at every column from 1 to 9 in a federal AGI inside each row, clear of
+its ceilings, in every release from 2018 to 2025, and got the code's formula
+each time.
+
+**Minimal reproducer:** 2025 married filing separately, wages $13,000,
+`Exemptions 5`, no other entries. Line 38 is $5,000, line 39 $201 (tax table
+row 5,000-5,050). OTS reports line 40 = $62 and line 46 = $139; table 3 gives
+$60 and $141. Wages $26,500, `Exemptions 7`: $38 against $35 (line 46 $816
+against $819). Wages $5,500, `Exemptions 2`: $45.50 against $45. 2024 gives
+the same figures.
+
+**Possible fix:** a lookup of the printed cells, for example
+
+```c
+static const double sep_credit[8][8] = {   /* columns 1-7, then each over 7 */
+  {45, 53, 60, 68, 75, 83, 90, 8}, {38, 45, 53, 60, 68, 75, 83, 8},
+  {33, 40, 48, 55, 63, 70, 78, 8}, {30, 38, 45, 53, 60, 68, 75, 8},
+  {30, 35, 40, 45, 50, 55, 60, 5}, {25, 30, 35, 40, 45, 50, 55, 5},
+  {20, 23, 25, 28, 30, 33, 35, 3}, {10, 13, 15, 18, 20, 23, 25, 3} };
+```
+
+with column 7 plus the last entry for each person over seven, or equivalently
+rounding half of the table 2 amount for columns 1-7 and adding the rounded
+over-7 step after column 7.
+
+Offered tentatively: we may be missing a reason for the formula. Not patched
+locally: it changes a computed figure. Recorded as strict xfails in
+`tests/parity/backend_parity_test.py`, one per differing cell and year, with
+passing controls on the cells that agree, and as raw-form signature
+NY-OTS-HOUSEHOLD-CREDIT-TABLE-3. Report 28 covers the `<`
+comparisons in the same block.
+
+We noticed, without verifying beyond reading the source, that the New York
+City table 6 branch for line 48 (`13.0 * Exemptions`, `8.0 * Exemptions`)
+has the same pattern: the 2018-2025 booklets print 13, 25, 38, 50, 63, 75, 88
+and 8, 15, 23, 30, 38, 45, 53 in those rows.
+
+*Local note (not for sending):* the known-defect signature is raw-form
+only: `RAW_FORM_SIGNATURES` in `tests/parity/state_parity_policy.py` gives the
+exact OTS-minus-printed line 40 delta per cell (OTS's source expression less
+the printed cell) for `evaluate_form` returns, and grants typed parity
+returns nothing. The typed OTS map never sets `Exemptions` (MAP-NY-EXEMPTIONS,
+tenforty-r91.5) and cannot pass the spouse's federal AGI, so no typed parity
+case reaches a table 3 cell. OTS also keys table 3 on the filer's own
+`L[19]`, where Note 4 adds the spouse's federal AGI; like report 27, that is a
+missing input, not raised here.
 
 ---
 
