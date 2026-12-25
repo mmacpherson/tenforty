@@ -196,12 +196,14 @@ these inputs. These parts of it are not computed:
   inferred from gross less taxable); and a filer someone can claim as a
   dependent, whose smaller standard deduction can make the credit usable.
   **Effect:** total tax can be overstated for the disability route. Where
-  line 13b applies, leaving it out overstates the credit and understates
-  total tax.
+  line 13b applies, leaving it out can overstate the credit and understate
+  total tax (a binding tax limit or another credit can absorb the
+  difference).
 - **State retirement provisions.** State returns take this income as
   federally taxed: no state's own Social Security, pension, IRA or
   unemployment exclusion, subtraction, credit or different taxable amount is
-  applied, except that New York subtracts the federally taxable benefits
+  applied, except that Ohio's retirement income credit applies when
+  `state_facts.OH(retirement_income=...)` is given, New York subtracts the federally taxable benefits
   (IT-201 line 27) and Massachusetts, Mississippi and New Jersey have no
   Social Security line. The untaxed part of a gross distribution never
   reaches a state return. Each served state with an income tax records

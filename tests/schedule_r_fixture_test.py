@@ -224,30 +224,43 @@ _EXAMPLE_RETURNS = {
 # Pub. 524's five-step example prints line 19 as "-0-" (zero or less: stop),
 # where the other examples print the negative amount; it is checked as <= 0.
 _ROUNDED = {("i1040sr-2025-Ex1-Jesse", "SR_L20"), ("i1040sr-2025-Ex1-Jesse", "SR_L22")}
+# Each example's published AGI (no CSV row carries line 14), as the
+# independent derivation records them (aqx-schedule-r derive.py, PUBLISHED):
+# i1040sr 2024 pp.5-6 and 2025 p.5 Examples 1-2; Pub. 524 (2023) p.7-8.
+_PUBLISHED_AGI = {
+    "i1040sr-2024-Ex1-Jesse": 15_100,
+    "i1040sr-2024-Ex2-Riley-Parker": 29_350,
+    "i1040sr-2025-Ex1-Jesse": 16_000,
+    "i1040sr-2025-Ex2-Riley-Parker": 40_000,
+    "p524-2023-5step-example": 14_630,
+    "p524-2023-Ex1-Jesse": 14_300,
+    "p524-2023-Ex2-Riley-Parker": 27_850,
+}
 
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("example", sorted(PUBLISHED_EXAMPLES))
 def test_schedule_r_arithmetic_reproduces_the_published_examples(example):
-    """Lines 12 to 22 on each published example's own figures.
+    """Synthetic age-route arithmetic checked at published checkpoints.
 
     The examples take the disability route (boxes 2 and 5) or are 2023 returns,
-    neither of which tenforty computes, so each is checked as Schedule R
-    arithmetic: a return with the same line 10 and line 15 (the age box with
-    the same amounts), the example's AGI, its line 13c as nontaxable Social
-    Security (line 13a; line 13b has no input), and its Credit Limit
-    Worksheet line 1 as Schedule 2 tax
-    (every modelled return here has regular tax 0). Line 11 is not computed;
-    in every example line 12 equals line 10, which the test asserts. The 2023
-    examples run on the 2024 graph: Schedule R's amounts did not change.
+    neither of which tenforty computes. Each is a synthetic return with the
+    same line 10 and line 15 (the age box with the same amounts), the
+    example's published AGI, its line 13c as nontaxable Social Security
+    (line 13a; line 13b has no input), and its Credit Limit Worksheet line 1
+    as Schedule 2 tax (every modelled return here has regular tax 0). Of the
+    56 published rows, the six line 11 rows are not computed (line 12 equals
+    line 10 in every example, which the test asserts), line 13c and line 21
+    are supplied and so only checkpoints, and the five-step example's line 19
+    stop is checked by sign. The 2023 examples run on the 2024 graph:
+    Schedule R's amounts did not change.
     """
     lines = PUBLISHED_EXAMPLES[example]
     status, filer_65, spouse_65 = _EXAMPLE_RETURNS[example]
     year = int(example.split("-")[1])
     graph_year = max(year, 2024)
     assert lines["SR_L12"] == lines.get("SR_L10", lines["SR_L12"])
-    line_15 = 7_500 if status == "Single" else 10_000
-    agi = lines.get("SR_L14", 2 * lines["SR_L17"] + line_15)
+    agi = _PUBLISHED_AGI[example]
     benefits, wages = _benefits_and_wages(status, agi, lines["SR_L13c"])
     evaluator, _ = GraphBackend()._create_evaluator(
         TaxReturnInput(

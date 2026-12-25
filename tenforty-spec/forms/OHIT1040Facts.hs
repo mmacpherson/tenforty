@@ -118,7 +118,8 @@ retirementIncomeDescription =
   \through another input. The credit is $25 to $200 per return when MAGI \
   \less exemptions is under $100,000. Give 0 if a lump sum retirement \
   \credit was ever taken. The credit has no age requirement. Absent means \
-  \none: a return with at least $501 of taxable_other_income reports \
+  \none: a return with at least $501 of taxable_other_income, \
+  \taxable_ira_distributions and taxable_pensions together reports \
   \oh.schedule_of_credits.retirement_income_credit.not_claimed where the \
   \credit could lower the tax."
 

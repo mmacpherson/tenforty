@@ -20,8 +20,8 @@
 -- The disability boxes (2, 4, 5, 6 and 9) and line 11 are not computed: no
 -- input says a filer under 65 retired on permanent and total disability.
 -- Line 13b (nontaxable veterans' and other non-Code federal pensions) has
--- no public input and is zero unless the graph's own input line is set; it
--- can only lower the credit. Every line keeps its
+-- no input and is 0; a qualifying amount left out can overstate the credit.
+-- Every line keeps its
 -- exact amount (Schedule R prints no rounding step).
 module USScheduleR
   ( usScheduleR,

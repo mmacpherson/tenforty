@@ -111,9 +111,13 @@ maForm1 y = form "ma_1" (maYear y) $ do
   wages <-
     interior "L3" "wages" $
       roundE (ifTrue (present "L3StateWages") stateWages (importForm us1040L1z))
+  -- Line 4: pensions and annuities (instructions, Line 4, 2024 p.9, 2025
+  -- p.10). IRA distributions go to Schedule X line 2 instead (below). The
+  -- Massachusetts taxable amount is taken as the federal one (taxable_pensions),
+  -- a disclosed approximation (state.retirement_income.not_applied).
   pensions <-
     interior "L4" "pensions" $
-      roundE (importForm us1040L4b .+. importForm us1040L5b)
+      roundE (importForm us1040L5b)
   businessIncome <-
     interior "L6a" "business_income" $
       roundE (importForm usSchedule1L3)
@@ -141,10 +145,21 @@ maForm1 y = form "ma_1" (maYear y) $ do
   _ <-
     interior "Schedule1IncomePositive" "schedule_1_income_positive" $
       ifPos otherIncomeRounded otherIncomeRounded (dollars 0)
+  -- Schedule X line 2: IRA/Keogh distributions (instructions, Schedule X,
+  -- 2024 p.19, 2025 p.20), taken at the federal taxable amount
+  -- (taxable_ira_distributions), a disclosed approximation. The other
+  -- Schedule X lines come from taxable_other_income, whose bound against
+  -- schedule_1_income does not count the IRA amount.
+  scheduleXOther <-
+    interior "SchX_Other" "schedule_x_other" $
+      roundE taxableOther
+  scheduleXIra <-
+    interior "SchX_L2" "schedule_x_ira_distributions" $
+      roundE (importForm us1040L4b)
   l9 <-
     interior "L9" "other_income" $
-      roundE taxableOther
-  requireThat (Require "ma_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L9") (IntegerLine "Schedule1IncomePositive")] "state_facts.MA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
+      scheduleXOther .+. scheduleXIra
+  requireThat (Require "ma_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "SchX_Other") (IntegerLine "Schedule1IncomePositive")] "state_facts.MA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
   l10 <-
     keyOutput "L10" "ma_total_income" "Total Massachusetts 5% income" $
       sumOf [wages, pensions, businessIncome, rentalIncome, otherScheduleOneLines, l9]
@@ -385,9 +400,9 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- its taxable part, ordinary and qualified
   -- dividends, Schedule C business income with its computed SE deduction,
   -- Schedule E rental income, Schedule 1 line 8z other income, Schedule D
-  -- lines 1a and 8a, and the retirement lines: IRA distributions and
-  -- pensions, gross and taxable, which reach line 4 as their taxable
-  -- amounts; Social Security, which Massachusetts excludes; and Schedule 1
+  -- lines 1a and 8a, and the retirement lines: pensions, gross and taxable,
+  -- which reach line 4 at the taxable amount, and IRA distributions, which
+  -- reach line 9 through Schedule X line 2 the same way; Social Security, which Massachusetts excludes; and Schedule 1
   -- line 7 unemployment, which reaches line 8a through the other Schedule 1
   -- lines). Everything else counted in the federal non-wage magnitude
   -- (other Schedule D lines and carryovers, which differ from the
@@ -535,4 +550,4 @@ maForm1 y = form "ma_1" (maYear y) $ do
   publicOutput "state_adjusted_gross_income" "L27_ws7"
   publicOutput "state_taxable_income" "L19"
   publicOutput "state_total_tax" "TaxAfterLimitedIncomeCredit"
-  outputs ["L10", "L17", "L22", "L27", "L28", "L28b", "L29"]
+  outputs ["L4", "SchX_L2", "L9", "L10", "L17", "L22", "L27", "L28", "L28b", "L29"]

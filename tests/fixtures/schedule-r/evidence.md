@@ -69,9 +69,14 @@ The published examples round to whole dollars where the IRS printed them so:
 the 2025 Example 1 prints lines 20 and 22 as $8 for 7.50. Those two lines are
 checked at the tolerance whole-dollar rounding implies, half a dollar
 (|computed - published| <= 0.50); every other published line is a whole
-number and is checked to the cent. The 2023 examples (Pub. 524) are a year
-tenforty's graph does not compute and are checked only as Schedule R arithmetic
-on their own published inputs, not as returns.
+number and is checked to the cent. Every example takes the disability route
+or is a 2023 return, which tenforty's graph does not compute, so the test is
+synthetic age-route arithmetic on a return with the same line 10 and line 15
+amounts and the example's published AGI, checked at the published
+checkpoints. Of the 56 rows, the six line 11 rows are not computed, line 13c
+(entered as nontaxable Social Security) and line 21 (entered as Schedule 2
+tax) are supplied, and the five-step example's "-0-" line 19 stop is checked
+by sign; the rest are graph outputs compared with the published figure.
 
 ## Rows tenforty does not compute
 

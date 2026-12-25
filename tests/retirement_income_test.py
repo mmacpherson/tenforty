@@ -19,7 +19,7 @@ from pydantic import ValidationError
 import tenforty
 from tenforty.backends.graph import SCHEDULE_R_CREDIT_NODE, GraphBackend
 from tenforty.models import TaxReturnInput, UnsupportedInputError
-from tenforty.state_facts import VA
+from tenforty.state_facts import MA, VA
 
 CASES = {
     row["id"]: row
@@ -294,7 +294,7 @@ def test_mississippi_discloses_early_distributions():
     )
     assert record.value == "not_included"
     assert "early (nonqualified) distribution is taxable" in record.text
-    assert "Mississippi tax is understated if any of it was early" in record.text
+    assert "Mississippi tax can be understated if any of it was early" in record.text
     # Social Security has no Form 80-105 line and Mississippi exempts it.
     assert not _state_records(
         year=2024, state="MS", w2_income=30_000.0, social_security_benefits=9_000.0
@@ -303,20 +303,66 @@ def test_mississippi_discloses_early_distributions():
 
 @pytest.mark.requires_graph
 def test_massachusetts_record_names_its_own_lines():
-    """MA takes taxable distributions on line 4 and unemployment on line 8a."""
+    """MA: pensions line 4, IRAs Schedule X line 2 (line 9), unemployment line 8a."""
     (record,) = _state_records(
         year=2025,
         state="MA",
         w2_income=30_000.0,
         pensions=5_000.0,
         taxable_pensions=5_000.0,
+        ira_distributions=1_000.0,
+        taxable_ira_distributions=1_000.0,
         unemployment_compensation=2_000.0,
     )
-    assert "Form 1 line 4" in record.text and "line 8a" in record.text
+    assert "pensions on Form 1 line 4" in record.text
+    assert "IRA distributions on Schedule X line 2 (Form 1 line 9)" in record.text
+    assert "unemployment compensation on line 8a" in record.text
     assert "federal adjusted gross income" not in record.text
     assert not _state_records(
         year=2025, state="MA", w2_income=30_000.0, social_security_benefits=9_000.0
     )
+
+
+def _ma_lines(year: int, **kwargs) -> dict[str, float]:
+    tax_input = TaxReturnInput(year=year, state="MA", **kwargs)
+    evaluator, _ = GraphBackend()._create_evaluator(tax_input)
+    return {line: evaluator.eval(f"ma_1_{line}") for line in ("L4_pensions", "SchX_L2")}
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_massachusetts_rounds_pensions_and_iras_on_their_own_lines(year):
+    """Form 1 line 4 and Schedule X line 2 are separate whole-dollar entries.
+
+    Under half a dollar on each line is 0 on each; rounding their sum would
+    give 1.
+    """
+    lines = _ma_lines(
+        year,
+        filing_status="Single",
+        w2_income=30_000.0,
+        pensions=0.4,
+        taxable_pensions=0.4,
+        ira_distributions=0.4,
+        taxable_ira_distributions=0.4,
+    )
+    assert lines == {"L4_pensions": 0, "SchX_L2": 0}
+
+
+@pytest.mark.requires_graph
+def test_massachusetts_ira_does_not_count_against_the_other_income_bound():
+    """taxable_other_income is bounded by schedule_1_income alone."""
+    result = _graph(
+        year=2025,
+        state="MA",
+        filing_status="Single",
+        w2_income=30_000.0,
+        schedule_1_income=1_000.0,
+        ira_distributions=5_000.0,
+        taxable_ira_distributions=5_000.0,
+        state_facts=MA(taxable_other_income=1_000),
+    )
+    assert result.state_total_tax > 0
 
 
 # Massachusetts Form 1 instructions, line 27 (No Tax Status, 2024 p.12, 2025

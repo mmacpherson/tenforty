@@ -113,7 +113,7 @@ exempts Social Security and qualified retirement income, but an early
 (nonqualified) distribution is taxable; tenforty does not ask which, so a
 positive taxable IRA or pension amount records
 `state.retirement_income.not_applied` (value `not_included`), and
-Mississippi tax is understated if any of it was early. A positive
+Mississippi tax can be understated if any of it was early. A positive
 `unemployment_compensation` is refused, because no input carries it to line
 47: pass unemployment in `schedule_1_income` and include it in
 `taxable_other_income`. For example, $3,000 of unemployment and nothing else

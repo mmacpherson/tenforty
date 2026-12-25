@@ -2549,8 +2549,8 @@ def _state_retirement_text(
             f"{', '.join(taxed)} not included in MS income: Form 80-105 builds "
             "income from its own lines and none carries them. Mississippi exempts "
             "qualified retirement income, but an early (nonqualified) "
-            "distribution is taxable, so Mississippi tax is understated if any "
-            "of it was early."
+            "distribution is taxable, so Mississippi tax can be understated if "
+            "any of it was early."
         )
     elif taxed and builds_own:
         parts.append(
@@ -2562,8 +2562,9 @@ def _state_retirement_text(
     elif taxed and engine == "graph" and state == "MA":
         parts.append(
             f"{', '.join(taxed)} reach MA income at their federal taxable "
-            "amounts: taxable IRA and pension amounts on Form 1 line 4 and "
-            "unemployment compensation on line 8a. Massachusetts's own treatment "
+            "amounts: pensions on Form 1 line 4, IRA distributions on Schedule X "
+            "line 2 (Form 1 line 9) and unemployment compensation on line 8a. "
+            "Massachusetts's own treatment "
             "(contributory and Massachusetts public pensions, and a different "
             "taxable amount or basis) was not applied or researched, so "
             "Massachusetts tax may be overstated or understated."
