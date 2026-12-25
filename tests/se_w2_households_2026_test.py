@@ -65,12 +65,18 @@ def test_mixed_contract():
                 for owner in ("primary", "spouse", "both")
                 for jobs in ("primary", "spouse", "both")
             }
+        expected = {key: [WAGE_TAX] for key in exceptions}
+        if h["filing_status"] != "Married/Sep":
+            expected.update(
+                {v: ["us_schedule_1_LowAGI_eic"] for v in ("eic_children", "eic_three")}
+            )
+        if h["filing_status"] in ("Single", "Married/Joint"):
+            expected["eic_childless"] = ["us_schedule_1_LowAGI_eic"]
         assert {
-            k for k, v in h.items() if isinstance(v, dict) and "allow_nonzero" in v
-        } == exceptions
-        for key, item in h.items():
-            if key in exceptions:
-                assert item["allow_nonzero"] == [WAGE_TAX]
+            k: v["allow_nonzero"]
+            for k, v in h.items()
+            if isinstance(v, dict) and "allow_nonzero" in v
+        } == expected
     single = _single(loaded)
     mixed = single[VARIANT]
     se = single["self_employment"]

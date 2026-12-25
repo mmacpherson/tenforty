@@ -1,0 +1,4 @@
+id,description,stipulated,evidence_kind,source_note
+CTRL_IIB_A,line 25 beats line 20; line 26 < line 17 so line 27 = line 25,"L16b,L17,L18a,L21,L22,L24","independent derivation (synthetic arithmetic control, stipulated lines)","f1040s8 (2026 final) p.2 lines 19-27; 'Next. On line 16b, is the amount $5,100 or more? ... Otherwise, go to line 21'"
+CTRL_IIB_B,line 25 beats line 20; line 26 > line 17 so line 27 = line 17,"L16b,L17,L18a,L21,L22,L24","independent derivation (synthetic arithmetic control, stipulated lines)","f1040s8 (2026 final) p.2 lines 19-27; 'Next. On line 16b, is the amount $5,100 or more? ... Otherwise, go to line 21'"
+CTRL_IIB_C,tie: line 25 equals line 20 (line 26 = either),"L16b,L17,L18a,L21,L22,L24","independent derivation (synthetic arithmetic control, stipulated lines)","f1040s8 (2026 final) p.2 lines 19-27; 'Next. On line 16b, is the amount $5,100 or more? ... Otherwise, go to line 21'"
