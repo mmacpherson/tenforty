@@ -43,7 +43,7 @@ ms80105_2024 = form "ms_80105" 2024 $ do
   l62 <- rawFact DollarsUnit "L62" "first_home" "Prepared first-home savings deduction"
   l63 <- rawFact DollarsUnit "L63" "agricultural_disaster" "Prepared agricultural disaster adjustment"
   l64 <- rawFact DollarsUnit "L64" "able" "Prepared ABLE adjustment"
-  l61 <- interior "L61" "self_employment_tax_deduction" (roundE (importForm usScheduleSeL11))
+  l61 <- interior "L61" "self_employment_tax_deduction" (roundE (importForm usScheduleSeL11 .+. importForm usScheduleSeBL11))
   totalAdjustments <- interior "L65" "total_adjustments" (sumOf (fmap roundE [l50, l51, l52, l53, l54, l55, l56, l57, l58, l59, l60, l61, l62, l63, l64]))
   page2Agi <- interior "L66" "page2_ms_agi" (totalIncome .-. totalAdjustments)
   -- Each two-column rounded entry differs from its household reference by

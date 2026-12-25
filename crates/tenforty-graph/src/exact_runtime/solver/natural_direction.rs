@@ -112,6 +112,15 @@ impl NaturalRow<'_> {
                     meter,
                 )?;
             }
+            if let (Some(filer), None) = (bindings.filer_profit, bindings.spouse_profit) {
+                let limit = certificate
+                    .point
+                    .inputs
+                    .get(&filer)
+                    .cloned()
+                    .unwrap_or_else(Exact::zero);
+                certificate.record(filer, limit, varies(bindings.self_employment), true, meter)?;
+            }
             if let Some(federal) = self.federal {
                 for &(source, target) in federal.copy_routes() {
                     meter.charge(1).ok_or(EvalError::ResourceLimit(target))?;

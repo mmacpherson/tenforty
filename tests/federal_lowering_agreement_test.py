@@ -55,7 +55,7 @@ def test_federal_facts_reach_the_nodes_python_maps(year):
     manifest = manifest_for(year)
     facts = manifest["federal"]["facts"]
     nodes = [fact["node"] for fact in facts]
-    assert len(nodes) == len(set(nodes)) == (36 if year == 2025 else 33)
+    assert len(nodes) == len(set(nodes)) == (39 if year == 2025 else 36)
     assert nodes == sorted(nodes)
     assert manifest["federal"]["write"] == "nonzero"
 

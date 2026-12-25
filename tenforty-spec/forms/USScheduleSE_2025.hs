@@ -2,14 +2,27 @@
 
 module USScheduleSE_2025
   ( usScheduleSE_2025,
+    usScheduleSESpouse_2025,
   )
 where
 
+import Data.Text (Text)
 import Tables2025
 import TenForty
 
+-- | The filer's Schedule SE. On a joint return where both spouses have
+-- self-employment income, each spouse files a separate Schedule SE
+-- (i1040sse, "Joint Returns"); the second instance is the spouse's.
 usScheduleSE_2025 :: Either FormError Form
-usScheduleSE_2025 = form "us_schedule_se" 2025 $ do
+usScheduleSE_2025 = scheduleSE "us_schedule_se" browserInput "se-filer-profit" "se-filer-ss-wages"
+
+-- | The spouse's Schedule SE on a joint return. Its own line 2 profit and
+-- its own line 8a covered wages; the return combines the two schedules.
+usScheduleSESpouse_2025 :: Either FormError Form
+usScheduleSESpouse_2025 = scheduleSE "us_schedule_se_b" pythonInput "spouse-business-income" "spouse-ss-wages"
+
+scheduleSE :: FormId -> [Surface] -> Text -> Text -> Either FormError Form
+scheduleSE ident surfaces profitConcept wagesConcept = form ident 2025 $ do
   -- Part I: Self-Employment Tax (Short Schedule SE)
   -- Note: This implements the short form. Long form (Part II) has additional calculations.
 
@@ -21,7 +34,7 @@ usScheduleSE_2025 = form "us_schedule_se" 2025 $ do
 
   -- Line 2: Net profit or loss from Schedule C
   l2 <- keyInput "L2" "business_profit" "Net profit or loss from Schedule C, line 31"
-  bindsConcept browserInput "L2" "business-income"
+  bindsConcept surfaces "L2" profitConcept
 
   -- Line 3: Combine lines 1a, 1b, and 2
   l3 <-
@@ -49,7 +62,7 @@ usScheduleSE_2025 = form "us_schedule_se" 2025 $ do
 
   -- Line 5: Enter total W-2 wages subject to social security tax
   l5 <- keyInput "L5" "w2_ss_wages" "Total W-2 wages subject to social security tax"
-  bindsConcept browserInput "L5" "se-filer-ss-wages"
+  bindsConcept surfaces "L5" wagesConcept
 
   -- Line 6: Social Security wage base for the year
   l6 <-

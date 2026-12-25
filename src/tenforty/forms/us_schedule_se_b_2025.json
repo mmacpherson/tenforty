@@ -1,0 +1,317 @@
+{
+    "imports": [],
+    "inputs": [
+        0,
+        1,
+        2,
+        3,
+        4
+    ],
+    "invariants": [],
+    "meta": {
+        "form_id": "us_schedule_se_b",
+        "generated_by": "tenforty-dsl",
+        "schema_version": 3,
+        "year": 2025
+    },
+    "nodes": {
+        "0": {
+            "id": 0,
+            "name": "L1a_farm_profit",
+            "op": {
+                "type": "input"
+            }
+        },
+        "1": {
+            "id": 1,
+            "name": "L1b_ss_benefits_received",
+            "op": {
+                "type": "input"
+            }
+        },
+        "10": {
+            "id": 10,
+            "op": {
+                "left": 8,
+                "right": 3,
+                "type": "add"
+            }
+        },
+        "11": {
+            "id": 11,
+            "name": "L4c_total_se_earnings",
+            "op": {
+                "left": 9,
+                "right": 10,
+                "type": "max"
+            }
+        },
+        "12": {
+            "id": 12,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "400"
+                }
+            }
+        },
+        "13": {
+            "id": 13,
+            "op": {
+                "left": 12,
+                "right": 11,
+                "type": "sub"
+            }
+        },
+        "14": {
+            "id": 14,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "15": {
+            "id": 15,
+            "name": "L4c_taxable",
+            "op": {
+                "cond": 13,
+                "otherwise": 11,
+                "then": 14,
+                "type": "if_positive"
+            }
+        },
+        "16": {
+            "id": 16,
+            "name": "L6_ss_wage_base",
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "176100"
+                }
+            }
+        },
+        "17": {
+            "id": 17,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "18": {
+            "id": 18,
+            "op": {
+                "left": 16,
+                "right": 4,
+                "type": "sub"
+            }
+        },
+        "19": {
+            "id": 19,
+            "name": "L7_remaining_wage_base",
+            "op": {
+                "left": 17,
+                "right": 18,
+                "type": "max"
+            }
+        },
+        "2": {
+            "id": 2,
+            "name": "L2_business_profit",
+            "op": {
+                "type": "input"
+            }
+        },
+        "20": {
+            "id": 20,
+            "name": "L8a_ss_taxable_se",
+            "op": {
+                "left": 11,
+                "right": 19,
+                "type": "min"
+            }
+        },
+        "21": {
+            "id": 21,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "250",
+                    "n": "31"
+                }
+            }
+        },
+        "22": {
+            "id": 22,
+            "name": "L8b_ss_tax",
+            "op": {
+                "left": 20,
+                "right": 21,
+                "type": "mul"
+            }
+        },
+        "23": {
+            "id": 23,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1000",
+                    "n": "29"
+                }
+            }
+        },
+        "24": {
+            "id": 24,
+            "name": "L9_medicare_tax",
+            "op": {
+                "left": 11,
+                "right": 23,
+                "type": "mul"
+            }
+        },
+        "25": {
+            "id": 25,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "400"
+                }
+            }
+        },
+        "26": {
+            "id": 26,
+            "op": {
+                "left": 25,
+                "right": 11,
+                "type": "sub"
+            }
+        },
+        "27": {
+            "id": 27,
+            "op": {
+                "left": 22,
+                "right": 24,
+                "type": "add"
+            }
+        },
+        "28": {
+            "id": 28,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        },
+        "29": {
+            "id": 29,
+            "name": "L10_se_tax",
+            "op": {
+                "cond": 26,
+                "otherwise": 27,
+                "then": 28,
+                "type": "if_positive"
+            }
+        },
+        "3": {
+            "id": 3,
+            "name": "L4b_optional_method",
+            "op": {
+                "type": "input"
+            }
+        },
+        "30": {
+            "id": 30,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "2",
+                    "n": "1"
+                }
+            }
+        },
+        "31": {
+            "id": 31,
+            "name": "L11_se_tax_deduction",
+            "op": {
+                "left": 29,
+                "right": 30,
+                "type": "mul"
+            }
+        },
+        "4": {
+            "id": 4,
+            "name": "L5_w2_ss_wages",
+            "op": {
+                "type": "input"
+            }
+        },
+        "5": {
+            "id": 5,
+            "op": {
+                "left": 0,
+                "right": 1,
+                "type": "add"
+            }
+        },
+        "6": {
+            "id": 6,
+            "name": "L3_net_se_earnings",
+            "op": {
+                "left": 5,
+                "right": 2,
+                "type": "add"
+            }
+        },
+        "7": {
+            "id": 7,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "2000",
+                    "n": "1847"
+                }
+            }
+        },
+        "8": {
+            "id": 8,
+            "name": "L4a_adjusted_se_earnings",
+            "op": {
+                "left": 6,
+                "right": 7,
+                "type": "mul"
+            }
+        },
+        "9": {
+            "id": 9,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
+            }
+        }
+    },
+    "outputs": [
+        29,
+        31,
+        6,
+        8,
+        11,
+        15,
+        20,
+        22,
+        24
+    ],
+    "tables": {}
+}

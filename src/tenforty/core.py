@@ -11,7 +11,7 @@ import pathlib
 import re
 import warnings
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal, ParamSpec, TypeVar
@@ -32,6 +32,7 @@ from .models import (
     OTS_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
     OTS_UNREAD_INPUT_KEYS,
+    SE_OWNER_INPUTS,
     STATE_TO_FORM,
     SUBORDINATE_FORM_CONFIG,
     TAX_RETURN_FLOAT_FIELDS,
@@ -58,6 +59,7 @@ from .models import (
     TaxReturnInput,
     UnsupportedInputError,
     UnsupportedReturnError,
+    refuse_aggregate_with_owner_split,
     validate_on_error,
     with_fields_set,
 )
@@ -138,6 +140,8 @@ _ITEMIZING_FIELD = "Itemizing"
 FEDERAL_ITEMIZES = "federal_itemizes"
 REPORTED_LINES = "reported_lines"
 """Key of evaluate_natural_input_form's internal itemizing flag (not a field)."""
+NET_QBI = "net_qbi"
+"""Internal batch key: Form 8995's net QBI on a return split by spouse."""
 
 
 ## LEVEL 0: Generate and parse OTS textfile format.
@@ -999,6 +1003,30 @@ def ots_reads_input(name: str, year: int, state: OTSState) -> bool:
     )
 
 
+def _require_ots_one_schedule_se(
+    year: int, state: OTSState, natural_form_values: dict[str, Any]
+) -> None:
+    """Refuse the per-spouse Schedule SE inputs: OTS figures one Schedule SE."""
+    supplied = [
+        name for name in SE_OWNER_INPUTS if natural_form_values.get(name) is not None
+    ]
+    if not supplied:
+        return
+    remedy = (
+        " backend='graph' computes a Schedule SE for each spouse for 2024-2025."
+        if year in (2024, 2025)
+        else " No backend computes a Schedule SE for each spouse for this year: "
+        "the graph covers 2024-2025."
+    )
+    raise UnsupportedInputError(
+        f"OTS figures one Schedule SE per return, so it cannot take "
+        f"{', '.join(supplied)} on {_ots_return_where(year, state)}.{remedy}",
+        code="unsupported_input",
+        identifier=supplied[0],
+        details={"engine": "ots", "year": year},
+    )
+
+
 def _require_ots_reads_inputs(
     year: int, state: OTSState, natural_form_values: dict[str, Any]
 ) -> None:
@@ -1315,6 +1343,7 @@ def require_ots_supports(
     OTS refuses outright (``routing.OTS_REFUSED_RETURNS``).
     """
     require_ots_serves(year, state)
+    _require_ots_one_schedule_se(year, state, natural_form_values)
     _require_ots_reads_inputs(year, state, natural_form_values)
     require_ots_state_inputs(year, state, natural_form_values)
     _require_ots_federal_itemized(state, natural_form_values, year)
@@ -1612,6 +1641,7 @@ def recorded_assumptions(
     state_facts: Mapping[str, object],
     reported_lines: Iterable[str] = (),
     present: frozenset[str] = frozenset(),
+    net_qbi: float | None = None,
 ) -> tuple[Assumption, ...]:
     """Every convention this engine applied to this return, ordered by id.
 
@@ -1621,7 +1651,8 @@ def recorded_assumptions(
     return's natural inputs, for conventions that apply only when an amount is
     present. ``reported_lines`` are the ids of the graph's line-conditional
     assumptions whose line was 1 for this return. ``present`` names the
-    inputs the caller supplied non-null.
+    inputs the caller supplied non-null. ``net_qbi`` is Form 8995's net
+    qualified business income on a return split by spouse, else None.
     """
     records = list(
         _facts.recorded_assumptions(
@@ -1691,6 +1722,9 @@ def recorded_assumptions(
     joint_schedule_se = _facts.joint_schedule_se_assumption(row, inputs)
     if joint_schedule_se is not None:
         records.append(joint_schedule_se)
+    qbi_loss = _facts.qbi_loss_carryforward_assumption(row, inputs, net_qbi)
+    if qbi_loss is not None:
+        records.append(qbi_loss)
     ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
     if ctc_children is not None:
         records.append(ctc_children)
@@ -1769,6 +1803,7 @@ def _evaluate_with_engine(
             result = GraphBackend().evaluate(tax_input, allow_unvalidated=True)
             itemizes = result._federal_itemizes
             reported_lines = result._reported_lines
+        net_qbi = result._net_qbi
         return result.model_copy(
             update={
                 "assumptions": recorded_assumptions(
@@ -1780,6 +1815,7 @@ def _evaluate_with_engine(
                     tax_input._state_facts,
                     reported_lines,
                     _present_inputs(tax_input),
+                    net_qbi,
                 )
             }
         )
@@ -1906,6 +1942,10 @@ def evaluate_return(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -1984,6 +2024,10 @@ def _evaluate_return(
     spouse_65_or_older: bool,
     filer_blind: bool,
     spouse_blind: bool,
+    filer_self_employment_income: float | None,
+    spouse_self_employment_income: float | None,
+    filer_social_security_wages: float | None,
+    spouse_social_security_wages: float | None,
     num_ctc_dependents: int | None,
     tax_exempt_interest: float,
     num_eitc_children: int | None,
@@ -1995,6 +2039,7 @@ def _evaluate_return(
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
     warn_legacy_itemized([itemized_deductions], stacklevel=4)
+    refuse_aggregate_with_owner_split(locals())
     input_data = TaxReturnInput(
         year=year,
         state=state,
@@ -2029,6 +2074,10 @@ def _evaluate_return(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
         federal_itemized=federal_itemized,
     )
     if supplied is not None:
@@ -2088,6 +2137,10 @@ def evaluate_returns(
     spouse_65_or_older: list[bool] | bool = False,
     filer_blind: list[bool] | bool = False,
     spouse_blind: list[bool] | bool = False,
+    filer_self_employment_income: list[float | None] | float | None = None,
+    spouse_self_employment_income: list[float | None] | float | None = None,
+    filer_social_security_wages: list[float | None] | float | None = None,
+    spouse_social_security_wages: list[float | None] | float | None = None,
     num_ctc_dependents: list[int | None] | int | None = None,
     tax_exempt_interest: list[float] | float = 0.0,
     num_eitc_children: list[int | None] | int | None = None,
@@ -2165,6 +2218,10 @@ def _evaluate_returns(
     spouse_65_or_older: list[bool] | bool,
     filer_blind: list[bool] | bool,
     spouse_blind: list[bool] | bool,
+    filer_self_employment_income: list[float | None] | float | None,
+    spouse_self_employment_income: list[float | None] | float | None,
+    filer_social_security_wages: list[float | None] | float | None,
+    spouse_social_security_wages: list[float | None] | float | None,
     num_ctc_dependents: list[int | None] | int | None,
     tax_exempt_interest: list[float] | float,
     num_eitc_children: list[int | None] | int | None,
@@ -2231,6 +2288,10 @@ def _evaluate_returns(
     spouse_65_or_older_values = ensure_list(spouse_65_or_older)
     filer_blind_values = ensure_list(filer_blind)
     spouse_blind_values = ensure_list(spouse_blind)
+    filer_self_employment_income_values = ensure_list(filer_self_employment_income)
+    spouse_self_employment_income_values = ensure_list(spouse_self_employment_income)
+    filer_social_security_wages_values = ensure_list(filer_social_security_wages)
+    spouse_social_security_wages_values = ensure_list(spouse_social_security_wages)
 
     if mode == "zip":
         all_lists = [
@@ -2264,6 +2325,10 @@ def _evaluate_returns(
             ("spouse_65_or_older", spouse_65_or_older_values),
             ("filer_blind", filer_blind_values),
             ("spouse_blind", spouse_blind_values),
+            ("filer_self_employment_income", filer_self_employment_income_values),
+            ("spouse_self_employment_income", spouse_self_employment_income_values),
+            ("filer_social_security_wages", filer_social_security_wages_values),
+            ("spouse_social_security_wages", spouse_social_security_wages_values),
             ("tax_exempt_interest", tax_exempt_interests),
             ("num_eitc_children", nums_eitc_children),
             ("eitc_eligible", eitc_eligibles),
@@ -2314,6 +2379,18 @@ def _evaluate_returns(
         spouse_65_or_older_values = broadcast(spouse_65_or_older_values)
         filer_blind_values = broadcast(filer_blind_values)
         spouse_blind_values = broadcast(spouse_blind_values)
+        filer_self_employment_income_values = broadcast(
+            filer_self_employment_income_values
+        )
+        spouse_self_employment_income_values = broadcast(
+            spouse_self_employment_income_values
+        )
+        filer_social_security_wages_values = broadcast(
+            filer_social_security_wages_values
+        )
+        spouse_social_security_wages_values = broadcast(
+            spouse_social_security_wages_values
+        )
         tax_exempt_interests = broadcast(tax_exempt_interests)
         nums_eitc_children = broadcast(nums_eitc_children)
         eitc_eligibles = broadcast(eitc_eligibles)
@@ -2349,6 +2426,10 @@ def _evaluate_returns(
         "spouse_65_or_older",
         "filer_blind",
         "spouse_blind",
+        "filer_self_employment_income",
+        "spouse_self_employment_income",
+        "filer_social_security_wages",
+        "spouse_social_security_wages",
         "num_ctc_dependents",
         "tax_exempt_interest",
         "num_eitc_children",
@@ -2385,6 +2466,10 @@ def _evaluate_returns(
         spouse_65_or_older_values,
         filer_blind_values,
         spouse_blind_values,
+        filer_self_employment_income_values,
+        spouse_self_employment_income_values,
+        filer_social_security_wages_values,
+        spouse_social_security_wages_values,
         nums_ctc_dependents,
         tax_exempt_interests,
         nums_eitc_children,
@@ -2469,7 +2554,9 @@ def _evaluate_returns(
                 _facts.active_facts(models.get(row.state or ""), row)
                 for row in row_facts
             ]
-            outputs = _graph_batch_outputs(*group, rows, policy, active_facts, supplied)
+            outputs = _graph_batch_outputs(
+                *group, rows, policy, active_facts, supplied, row_indices[group]
+            )
             if outputs is not None:
                 evaluated = [
                     params
@@ -2486,6 +2573,7 @@ def _evaluate_returns(
                                 facts,
                                 output.get(REPORTED_LINES, ()),
                                 _present_inputs(validated_input),
+                                output.get(NET_QBI),
                             )
                         ]
                     }
@@ -2519,6 +2607,7 @@ def _evaluate_returns(
 
 def _batch_row(params: dict, supplied: frozenset[str] | None) -> TaxReturnInput:
     """Validate one batch row; its fields set is what the caller passed."""
+    refuse_aggregate_with_owner_split(params)
     tax_input = TaxReturnInput(**params)
     return tax_input if supplied is None else with_fields_set(tax_input, supplied)
 
@@ -2713,6 +2802,7 @@ def _graph_batch_outputs(
     policy: OTSErrorPolicy,
     facts: list[dict[str, object]],
     supplied: frozenset[str] | None = None,
+    row_indices: Sequence[int] | None = None,
 ) -> list[dict] | None:
     """Evaluate one (year, state) group's rows as a graph batch; None on failure.
 
@@ -2738,11 +2828,17 @@ def _graph_batch_outputs(
             facts=facts,
             allow_unvalidated=True,
             supplied=supplied,
+            row_indices=None if row_indices is None else list(row_indices),
         )
         return [
             {
                 field: batch[field][i]
-                for field in (*_OUTPUT_COLUMNS, FEDERAL_ITEMIZES, REPORTED_LINES)
+                for field in (
+                    *_OUTPUT_COLUMNS,
+                    FEDERAL_ITEMIZES,
+                    REPORTED_LINES,
+                    NET_QBI,
+                )
             }
             for i in range(len(rows))
         ]
@@ -2867,6 +2963,20 @@ def _graph_facts(
     _attach_facts(tax_input, models, row)
 
 
+def _require_form_8995_at(tax_input: TaxReturnInput) -> None:
+    """Refuse a rate or solve at a split return tenforty does not compute.
+
+    Evaluation refuses a return with a business for each spouse whose taxable
+    income before the QBI deduction is over the Form 8995 limit; a derivative
+    or solve there would describe that same return.
+    """
+    if not tax_input.splits_self_employment:
+        return
+    from .backends.graph import GraphBackend
+
+    GraphBackend().evaluate(tax_input, allow_unvalidated=True)
+
+
 def marginal_rate(
     year: int = 2025,
     state: str | None = None,
@@ -2898,6 +3008,10 @@ def marginal_rate(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -2924,6 +3038,7 @@ def marginal_rate(
     if wrt in _DISCRETE_INPUTS:
         raise ValueError(f"{wrt} is discrete and cannot be differentiated")
     warn_legacy_itemized([itemized_deductions])
+    refuse_aggregate_with_owner_split(locals())
     tax_input = TaxReturnInput(
         year=year,
         state=state,
@@ -2957,6 +3072,10 @@ def marginal_rate(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -2965,6 +3084,7 @@ def marginal_rate(
 
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    _require_form_8995_at(tax_input)
 
     _require_differentiable(tax_input, wrt)
     result = backend.gradient(tax_input, output, wrt, allow_unvalidated=True)
@@ -3005,6 +3125,10 @@ def marginal_rates(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3030,6 +3154,7 @@ def marginal_rates(
     input with marginal_rate to see which fact to supply.
     """
     warn_legacy_itemized([itemized_deductions])
+    refuse_aggregate_with_owner_split(locals())
     tax_input = TaxReturnInput(
         year=year,
         state=state,
@@ -3063,6 +3188,10 @@ def marginal_rates(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -3071,6 +3200,7 @@ def marginal_rates(
 
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    _require_form_8995_at(tax_input)
 
     result = backend.gradients(tax_input, output, allow_unvalidated=True)
     if result is None:
@@ -3110,6 +3240,10 @@ def solve_for_income(
     spouse_65_or_older: bool = False,
     filer_blind: bool = False,
     spouse_blind: bool = False,
+    filer_self_employment_income: float | None = None,
+    spouse_self_employment_income: float | None = None,
+    filer_social_security_wages: float | None = None,
+    spouse_social_security_wages: float | None = None,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3233,6 +3367,10 @@ def solve_for_income(
         spouse_65_or_older=spouse_65_or_older,
         filer_blind=filer_blind,
         spouse_blind=spouse_blind,
+        filer_self_employment_income=filer_self_employment_income,
+        spouse_self_employment_income=spouse_self_employment_income,
+        filer_social_security_wages=filer_social_security_wages,
+        spouse_social_security_wages=spouse_social_security_wages,
         federal_itemized=federal_itemized,
     )
 
@@ -3243,9 +3381,11 @@ def solve_for_income(
         _graph_facts(candidate, state_facts, allow_unvalidated)
         return candidate
 
+    refuse_aggregate_with_owner_split(arguments)
     tax_input = TaxReturnInput(**arguments)
     _graph_facts(tax_input, state_facts, allow_unvalidated)
     backend = require_available("graph")
+    _require_form_8995_at(tax_input)
 
     _require_differentiable(tax_input, for_input)
     result = backend.solve(
@@ -3260,5 +3400,7 @@ def solve_for_income(
     )
     if result is None:
         raise RuntimeError("Graph backend is not available")
-
+    _require_form_8995_at(
+        rebuild(result.value if isinstance(result, SolveResult) else result)
+    )
     return result

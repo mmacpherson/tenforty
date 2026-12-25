@@ -46,6 +46,8 @@ pub(super) struct Details {
     pub filer_blind: bool,
     pub spouse_blind: bool,
     pub sstb: bool,
+    /// Self-employment income split by spouse, each with a Schedule SE.
+    pub split: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -92,9 +94,11 @@ fn amount_sign(field: &str) -> Option<bool> {
         | "state_and_local_taxes"
         | "qualified_tips"
         | "qualified_overtime"
-        | "vehicle_loan_interest" => Some(true),
+        | "vehicle_loan_interest"
+        | "spouse_social_security_wages" => Some(true),
         "w2_income"
         | "self_employment_income"
+        | "spouse_self_employment_income"
         | "qualified_dividends"
         | "ordinary_dividends"
         | "taxable_interest"
@@ -104,6 +108,16 @@ fn amount_sign(field: &str) -> Option<bool> {
         | "rental_income"
         | "itemized_deductions"
         | "incentive_stock_option_gains" => Some(false),
+        _ => None,
+    }
+}
+
+/// The sign rule for a raw field the preparation owns on a return split by
+/// spouse: the filer's own profit and covered wages.
+fn split_sign(field: &str) -> Option<bool> {
+    match field {
+        "schedule_se_filer_profit" => Some(false),
+        "schedule_se_ss_wages" => Some(true),
         _ => None,
     }
 }
@@ -195,6 +209,15 @@ impl<'a> FederalRow<'a> {
             qualified_dividends: id("qualified_dividends")?,
             ordinary_dividends: id("ordinary_dividends")?,
             se_wages: id("schedule_se_ss_wages")?,
+            filer_profit: Some(id("schedule_se_filer_profit")?),
+            spouse_profit: if self.details.split {
+                if self.status != FilingStatus::MarriedJoint {
+                    return Err(invalid("invalid_config"));
+                }
+                Some(id("spouse_self_employment_income")?)
+            } else {
+                None
+            },
         };
         let amounts = primary
             .iter()
@@ -204,7 +227,13 @@ impl<'a> FederalRow<'a> {
         let mut raw = Vec::new();
         for (field, amount) in self.raw {
             charge()?;
-            let nonnegative = amount_sign(field).ok_or_else(|| invalid("unknown_input"))?;
+            let split_field = split_sign(field);
+            if split_field.is_some() && !self.details.split {
+                return Err(invalid("invalid_config"));
+            }
+            let nonnegative = amount_sign(field)
+                .or(split_field)
+                .ok_or_else(|| invalid("unknown_input"))?;
             if !seen.insert(field) {
                 return Err(invalid("invalid_config"));
             }
@@ -455,7 +484,24 @@ impl<'a> FederalRow<'a> {
         }
         let node = match axis {
             "w2_income" => bound.bindings.wages,
-            "self_employment_income" => bound.bindings.self_employment,
+            "self_employment_income" if bound.bindings.spouse_profit.is_none() => {
+                bound.bindings.self_employment
+            }
+            "filer_self_employment_income" if bound.bindings.spouse_profit.is_some() => {
+                bound.filer_profit()
+            }
+            "filer_social_security_wages" if bound.bindings.spouse_profit.is_some() => {
+                bound.bindings.se_wages
+            }
+            "self_employment_income"
+            | "filer_self_employment_income"
+            | "filer_social_security_wages" => {
+                return Outcome {
+                    result: Err(invalid("invalid_axis")),
+                    stats: Stats::default(),
+                    work: meter.spent(),
+                }
+            }
             "qualified_dividends" => bound.bindings.qualified_dividends,
             "ordinary_dividends" => bound.bindings.ordinary_dividends,
             field => match bound
@@ -483,7 +529,18 @@ impl BoundFederal<'_> {
     /// Whether a node is a raw amount axis with no preparation of its own,
     /// and so whether a candidate may overlay it. Prepared itemized carriers
     /// are held fixed.
+    fn filer_profit(&self) -> NodeId {
+        self.bindings
+            .filer_profit
+            .expect("a bound federal row binds the filer's Schedule SE profit")
+    }
+
     pub(super) fn plain_axis(&self, node: NodeId) -> bool {
+        if self.bindings.spouse_profit.is_some()
+            && (node == self.filer_profit() || node == self.bindings.se_wages)
+        {
+            return true;
+        }
         let natural = [
             self.bindings.wages,
             self.bindings.self_employment,

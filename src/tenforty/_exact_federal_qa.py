@@ -43,6 +43,7 @@ _DERIVED = frozenset(
         "schedule_eic_qualifying_children",
         "schedule_eic_eligible",
         "schedule_se_ss_wages",
+        "schedule_se_filer_profit",
         "itemized_amt_difference",
     }
 )
@@ -207,21 +208,30 @@ def _details(model: TaxReturnInput) -> dict:
         "filer_blind": model.filer_blind,
         "spouse_blind": model.spouse_blind,
         "sstb": model.qbi_is_sstb,
+        "split": model.splits_self_employment,
     }
 
 
+def _amount(value: float | None) -> float:
+    return 0.0 if value is None else value
+
+
 def _raw(model: TaxReturnInput, names, original_ordinary: float) -> list:
-    return [
-        [
-            name,
-            _bits(
-                original_ordinary
-                if name == "ordinary_dividends"
-                else getattr(model, name)
-            ),
-        ]
-        for name in sorted(names)
-    ]
+    """List the raw amounts, and on a return split by spouse the filer's own two.
+
+    The preparation computes the household business income from the pair, as
+    the model does, and reads the filer's covered wages as given.
+    """
+    values = {
+        name: original_ordinary
+        if name == "ordinary_dividends"
+        else _amount(getattr(model, name))
+        for name in names
+    }
+    if model.splits_self_employment:
+        values["schedule_se_filer_profit"] = model.filer_self_employment_income
+        values["schedule_se_ss_wages"] = _amount(model.filer_social_security_wages)
+    return [[name, _bits(values[name])] for name in sorted(values)]
 
 
 def solve_row(

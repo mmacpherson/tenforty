@@ -288,5 +288,7 @@ allForms =
     ("wv_it140_2024.json", wvIT140_2024),
     ("wv_it140_2025.json", wvIT140_2025),
     ("wy_notax_2024.json", wyNoTax_2024),
-    ("wy_notax_2025.json", wyNoTax_2025)
+    ("wy_notax_2025.json", wyNoTax_2025),
+    ("us_schedule_se_b_2024.json", usScheduleSESpouse_2024),
+    ("us_schedule_se_b_2025.json", usScheduleSESpouse_2025)
   ]

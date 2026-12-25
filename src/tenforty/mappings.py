@@ -68,9 +68,21 @@ _SUBORDINATE_NODES: dict[str, list[str]] = {
     "schedule_se_ss_wages": [
         "us_schedule_se_L5_w2_ss_wages",
     ],
-    "self_employment_income": [
+    # The filer's Schedule SE and their Form 8995 business: the household
+    # self_employment_income, or the filer's own amount when the caller splits
+    # it by owner. See TaxReturnInput.schedule_se_filer_profit.
+    "schedule_se_filer_profit": [
         "us_schedule_se_L2_business_profit",
         "us_form_8995_L1_qbi_business_1",
+    ],
+    # The spouse's own Schedule SE (and Form 8995 line 2 business) on a joint
+    # return whose self-employment income is split by owner.
+    "spouse_self_employment_income": [
+        "us_schedule_se_b_L2_business_profit",
+        "us_form_8995_L2_qbi_business_2",
+    ],
+    "spouse_social_security_wages": [
+        "us_schedule_se_b_L5_w2_ss_wages",
     ],
     "taxable_interest": ["us_form_8960_L1_taxable_interest"],
     "ordinary_dividends": ["us_form_8960_L2_ordinary_dividends"],
@@ -117,12 +129,21 @@ def federal_nodes_for(natural_name: str, year: int) -> list[str]:
 # models.py. Only identity derivations can be expressed downstream, because
 # `gradient_sum` adds one unweighted adjoint per node.
 #
-DERIVED_NATURAL_SOURCES: dict[str, str] = {
-    "schedule_se_ss_wages": "w2_income",
-    "ordinary_dividends": "qualified_dividends",
-    "schedule_8812_qualifying_children": "num_dependents",
-    "schedule_8812_other_dependents": "num_dependents",
-}
+# A derived natural may have more than one source: the filer's Schedule SE
+# profit and covered wages come from the household inputs, or from the
+# per-spouse inputs once the caller splits self-employment income by owner, and
+# the household self_employment_income is then the pair's sum.
+DERIVED_NATURAL_SOURCES: tuple[tuple[str, str], ...] = (
+    ("schedule_se_ss_wages", "w2_income"),
+    ("schedule_se_ss_wages", "filer_social_security_wages"),
+    ("schedule_se_filer_profit", "self_employment_income"),
+    ("schedule_se_filer_profit", "filer_self_employment_income"),
+    ("self_employment_income", "filer_self_employment_income"),
+    ("self_employment_income", "spouse_self_employment_income"),
+    ("ordinary_dividends", "qualified_dividends"),
+    ("schedule_8812_qualifying_children", "num_dependents"),
+    ("schedule_8812_other_dependents", "num_dependents"),
+)
 
 
 def derived_chain_factor(tax_input: TaxReturnInput, derived: str, source: str) -> float:
@@ -158,7 +179,7 @@ def derived_chain_factor(tax_input: TaxReturnInput, derived: str, source: str) -
     `DERIVED_NATURAL_SOURCES` is a deliberate opt-in, so a factor it cannot carry is
     a mapping defect to surface rather than a coupling to drop in silence.
     """
-    current = float(getattr(tax_input, source))
+    current = float(getattr(tax_input, source) or 0.0)
     if derived in type(tax_input).model_fields:
         bump = math.ulp(current)
         bumped_values = tax_input.model_dump(round_trip=True)

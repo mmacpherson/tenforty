@@ -39,6 +39,7 @@ derivedFields =
     "ma_interest_and_dividends",
     "oh_exemption_count",
     "schedule_se_ss_wages",
+    "schedule_se_filer_profit",
     "schedule_8812_qualifying_children",
     "schedule_eic_qualifying_children",
     "schedule_eic_eligible",
@@ -84,7 +85,12 @@ concepts =
     household "ctc-other-dependents" "schedule_8812_other_dependents" NumberOfPeople Derived,
     household "eitc-qualifying-children" "schedule_eic_qualifying_children" NumberOfPeople Derived,
     household "eitc-eligible-determined" "schedule_eic_eligible" Boolean Derived,
-    Concept "se-filer-ss-wages" "schedule_se_ss_wages" Money Person Derived []
+    Concept "filer-business-income" "filer_self_employment_income" Money Person Net [],
+    Concept "spouse-business-income" "spouse_self_employment_income" Money Person Net [],
+    Concept "filer-ss-wages" "filer_social_security_wages" Money Person Gross [],
+    Concept "spouse-ss-wages" "spouse_social_security_wages" Money Person Gross [],
+    Concept "se-filer-ss-wages" "schedule_se_ss_wages" Money Person Derived [],
+    Concept "se-filer-profit" "schedule_se_filer_profit" Money Person Derived []
   ]
   where
     household ident field unit meaning = Concept ident field unit Household meaning []

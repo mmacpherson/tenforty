@@ -10,7 +10,7 @@ import math
 import pathlib
 import struct
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from fractions import Fraction
 from functools import lru_cache
 
@@ -42,6 +42,8 @@ from ..models import (
     DEDUCTION_CHOICE_ENCODING,
     NATURAL_FORM_CONFIG,
     OTS_INPUT_CARRIERS,
+    SE_OWNER_INPUTS,
+    SE_OWNER_WAGE_INPUTS,
     STATE_TO_FORM,
     FederalItemized,
     InterpretedTaxReturn,
@@ -68,7 +70,17 @@ _CARRIED_BY_DERIVED_FIELDS = {
     "num_ctc_dependents",
     "num_eitc_children",
     "eitc_eligible",
+    # The filer's per-spouse amounts reach the filer's Schedule SE through
+    # schedule_se_filer_profit and schedule_se_ss_wages.
+    "filer_self_employment_income",
+    "filer_social_security_wages",
 }
+# Per-spouse inputs written to the spouse's own Schedule SE; None (the pair not
+# supplied) lowers to an unset node, which reads 0.
+_OPTIONAL_SPOUSE_NATURALS = (
+    "spouse_self_employment_income",
+    "spouse_social_security_wages",
+)
 # Computed fields that exist only to fill an OTS form line the graph derives in
 # its own spec from the same naturals: Massachusetts lines 11a and 20 come
 # from the income naturals on both backends. Ohio's exemption count is likewise
@@ -101,6 +113,9 @@ def _natural_values(tax_input: TaxReturnInput) -> dict[str, object]:
     values["standard_or_itemized"] = DEDUCTION_CHOICE_ENCODING[
         tax_input.standard_or_itemized
     ]
+    for name in _OPTIONAL_SPOUSE_NATURALS:
+        if values[name] is None:
+            values[name] = 0.0
     model = tax_input.federal_itemized
     values["itemized_amt_difference"] = 0.0
     if model is not None:
@@ -143,7 +158,9 @@ FEDERAL_OUTPUT_NODES: dict[str, str] = {
     "us_form_8995_L16_qbi_deduction": "federal_qbi_deduction",
     "us_1040_L24_total_tax": "federal_total_tax",
     "us_form_6251_L11_amt": "federal_amt",
-    "us_schedule_se_L10_se_tax": "federal_se_tax",
+    # Schedule 2 line 4: the combined self-employment tax of both spouses'
+    # Schedules SE, which is the one Schedule SE's line 12 without a split.
+    "us_schedule_2_L4_self_employment_tax": "federal_se_tax",
     "us_form_8960_L17_niit": "federal_niit",
     "us_form_8959_L18_total_additional_medicare": "federal_additional_medicare_tax",
     "us_form_8812_L14_ctc_odc": "federal_child_tax_credit",
@@ -151,6 +168,11 @@ FEDERAL_OUTPUT_NODES: dict[str, str] = {
     "us_schedule_eic_EITC": "federal_earned_income_credit",
 }
 FEDERAL_BRACKET_RATE_NODE = "us_1040_L15BracketRate_ordinary_bracket_rate"
+PRE_QBI_TAXABLE_INCOME_NODE = "us_1040_L15_pre_qbi"
+NET_QBI_NODE = "us_form_8995_L5_total_qbi"
+NET_QBI = "net_qbi"
+"""Internal batch column: Form 8995's net QBI on a return split by spouse."""
+_PRE_QBI = "__pre_qbi__"
 USES_ITEMIZED_NODE = "us_1040_UsesItemized"
 FEDERAL_ITEMIZES = "federal_itemizes"
 REPORTED_LINES = "reported_lines"
@@ -208,9 +230,7 @@ def _federal_carriers(natural_name: str) -> list[str]:
     if natural_name in NATURAL_TO_NODES:
         return [natural_name]
     return [
-        derived
-        for derived, source in DERIVED_NATURAL_SOURCES.items()
-        if source == natural_name
+        derived for derived, source in DERIVED_NATURAL_SOURCES if source == natural_name
     ]
 
 
@@ -415,6 +435,101 @@ still refuse an undetermined credit; a solve counts it as 0 and refuses only
 if the output at its answer depends on the facts."""
 
 
+_HOUSEHOLD_SUMS = frozenset({"self_employment_income"})
+"""Derived naturals that are a household total of per-spouse inputs. Every
+reader of the total, state returns included, moves with either spouse's amount."""
+
+
+def _require_owner_axis(tax_input: TaxReturnInput, var: str) -> None:
+    """Vary self-employment income the way the return states it.
+
+    A return split by owner changes one spouse's business at a time; a return
+    without the split has only the household total.
+    """
+    if tax_input.splits_self_employment and var == "self_employment_income":
+        message = (
+            "This return splits self-employment income by spouse: vary "
+            "filer_self_employment_income or spouse_self_employment_income, not "
+            "self_employment_income."
+        )
+    elif not tax_input.splits_self_employment and var in SE_OWNER_INPUTS:
+        message = (
+            f"{var} applies only to a Married/Joint return that passes "
+            "filer_self_employment_income and spouse_self_employment_income."
+        )
+    else:
+        return
+    raise UnsupportedInputError(
+        message, code="invalid_axis", identifier=var, details={"input": var}
+    )
+
+
+def _require_self_employment_split(
+    tax_input: TaxReturnInput, row_index: int | None = None
+) -> None:
+    """Refuse a split whose covered wages could matter but were not given.
+
+    Rule: with the pair supplied and any W-2 wages on the return (w2_income
+    nonzero), both filer_social_security_wages and spouse_social_security_wages
+    are required, zero allowed. Household box 1 cannot say whose wages they are
+    or how much of them is box 3, so neither owner's line 8a is inferred.
+    """
+    if not tax_input.splits_self_employment or not tax_input.w2_income:
+        return
+    missing = [
+        name for name in SE_OWNER_WAGE_INPUTS if getattr(tax_input, name) is None
+    ]
+    if not missing:
+        return
+    row = "" if row_index is None else f"Row {row_index}: "
+    raise UnsupportedInputError(
+        f"{row}This joint return splits self-employment income by spouse and has "
+        f"w2_income={tax_input.w2_income!r}, so each spouse's own Social Security "
+        "wages (W-2 box 3 plus box 7) set how much of their wage base is left for "
+        "self-employment earnings (Schedule SE line 8a). tenforty does not infer "
+        f"them from w2_income. Pass {' and '.join(missing)}, zero allowed.",
+        code="required_fact",
+        identifier=missing[0],
+        details={"missing": missing, "row_index": row_index},
+    )
+
+
+def require_form_8995(
+    tax_input: TaxReturnInput, pre_qbi_taxable_income: float, row_index: int | None
+) -> None:
+    """Refuse two businesses that need Form 8995-A.
+
+    Over the joint threshold Form 8995-A figures each business's deduction
+    from that business's own W-2 wages, UBIA and SSTB status. The public QBI
+    inputs describe one business or a valid aggregation, so a return whose
+    spouses each have a business is refused there. Exactly at the threshold
+    Form 8995 still applies.
+    """
+    if not tax_input.splits_self_employment:
+        return
+    filer = tax_input.filer_self_employment_income
+    spouse = tax_input.spouse_self_employment_income
+    if not filer or not spouse:
+        return
+    threshold = _facts.QBI_JOINT_THRESHOLD[tax_input.year.value]
+    if pre_qbi_taxable_income <= threshold:
+        return
+    row = "" if row_index is None else f"Row {row_index}: "
+    raise UnsupportedInputError(
+        f"{row}This {tax_input.year.value} joint return has two businesses, one "
+        f"for each spouse (filer_self_employment_income={filer!r}, "
+        f"spouse_self_employment_income={spouse!r}), and taxable income before "
+        f"the qualified business income deduction of {pre_qbi_taxable_income:,.2f}, "
+        f"over the ${threshold:,} Form 8995 limit for Married/Joint. Form 8995-A "
+        "then figures each business's deduction from its own W-2 wages, UBIA and "
+        "SSTB status, which qbi_w2_wages, qbi_ubia and qbi_is_sstb describe for one "
+        "business only. tenforty does not compute this return.",
+        code="unsupported_input",
+        identifier="federal.form_8995a.two_businesses",
+        details={"row_index": row_index, "threshold": threshold},
+    )
+
+
 def _require_eic_facts(tax_input: TaxReturnInput) -> None:
     if tax_input.state not in STATES_READING_FEDERAL_EIC or tax_input.eitc_determined:
         return
@@ -542,6 +657,7 @@ def _require_supported_inputs_before_invariants(
     indices = (None,) * len(returns) if row_indices is None else row_indices
     for tax_input, row_index in zip(returns, indices, strict=True):
         _require_eic_facts(tax_input)
+        _require_self_employment_split(tax_input, row_index)
         _facts.require_facts_for(
             _facts.fact_row(
                 tax_input.year, tax_input.state, tax_input.filing_status, "graph"
@@ -769,9 +885,7 @@ def _require_declared_perturbation_ownership(
             name for concept in requirement["concepts"] for name in concepts[concept]
         }
         naturals.update(
-            derived
-            for derived, source in DERIVED_NATURAL_SOURCES.items()
-            if source in naturals
+            derived for derived, source in DERIVED_NATURAL_SOURCES if source in naturals
         )
         owned_nodes = {
             node
@@ -1456,6 +1570,11 @@ class GraphBackend:
 
         interpreted = InterpretedTaxReturn(**result)
         interpreted._federal_itemizes = itemizes
+        if tax_input.splits_self_employment:
+            require_form_8995(
+                tax_input, evaluator.eval(PRE_QBI_TAXABLE_INCOME_NODE), None
+            )
+            interpreted._net_qbi = evaluator.eval(NET_QBI_NODE)
         interpreted._reported_lines = tuple(
             convention["id"]
             for convention in _line_conventions(tax_input.state, tax_input.year.value)
@@ -1474,6 +1593,7 @@ class GraphBackend:
         *,
         allow_unvalidated: bool = False,
         supplied: frozenset[str] | None = None,
+        row_indices: Sequence[int] | None = None,
     ) -> dict[str, list[float | None]]:
         """Evaluate multiple scenarios efficiently using graph batch API.
 
@@ -1482,6 +1602,7 @@ class GraphBackend:
         ``facts`` (zip only) gives each row's active state facts.
         ``supplied`` names the fields the public caller passed: each row's
         ``model_fields_set``, so an omitted default is not an explicit value.
+        ``row_indices`` numbers the rows in a refusal (default: batch order).
         """
         if facts is not None and mode != "zip":
             raise ValueError("Per-row state facts need mode='zip'")
@@ -1597,6 +1718,8 @@ class GraphBackend:
         output_pairs: list[tuple[str, str]] = list(FEDERAL_OUTPUT_NODES.items())
         output_pairs.append((FEDERAL_BRACKET_RATE_NODE, "federal_tax_bracket"))
         output_pairs.append((USES_ITEMIZED_NODE, FEDERAL_ITEMIZES))
+        output_pairs.append((PRE_QBI_TAXABLE_INCOME_NODE, _PRE_QBI))
+        output_pairs.append((NET_QBI_NODE, NET_QBI))
         if state and state != OTSState.NONE:
             state_form = STATE_FORM_NAMES.get(state)
             if state_form:
@@ -1673,6 +1796,15 @@ class GraphBackend:
         ]
         final_results[FEDERAL_ITEMIZES] = [
             value > 0 for value in final_results[FEDERAL_ITEMIZES]
+        ]
+        indices = range(count) if row_indices is None else row_indices
+        for tax_input, pre_qbi, index in zip(
+            tax_inputs, final_results.pop(_PRE_QBI), indices, strict=True
+        ):
+            require_form_8995(tax_input, pre_qbi, index)
+        final_results[NET_QBI] = [
+            net if tax_input.splits_self_employment else None
+            for net, tax_input in zip(final_results[NET_QBI], tax_inputs, strict=True)
         ]
         flags = {
             convention["id"]: final_results.pop(f"{_LINE_PREFIX}{convention['id']}")
@@ -1777,6 +1909,7 @@ class GraphBackend:
         if isinstance(var, str) and var.startswith(_ALL_KNOWN_PREFIXES):
             return [var]
 
+        _require_owner_axis(tax_input, var)
         nodes = _lowered_input_nodes(var, tax_input.state, tax_input.year.value)
         if var in _FEDERAL_LAW_NATURALS and not _reads_nonzero(var, nodes):
             raise NotImplementedError(
@@ -1785,11 +1918,19 @@ class GraphBackend:
                 "effect."
             )
 
-        for derived, source in DERIVED_NATURAL_SOURCES.items():
-            if (
-                source == var
-                and derived_chain_factor(tax_input, derived, source) == 1.0
-            ):
+        for derived, source in DERIVED_NATURAL_SOURCES:
+            if source != var:
+                continue
+            if derived in _HOUSEHOLD_SUMS:
+                # The household total is the pair's sum, so it moves dollar for
+                # dollar with either spouse's amount.
+                if tax_input.splits_self_employment:
+                    nodes.extend(
+                        _lowered_input_nodes(
+                            derived, tax_input.state, tax_input.year.value
+                        )
+                    )
+            elif derived_chain_factor(tax_input, derived, source) == 1.0:
                 nodes.extend(NATURAL_TO_NODES.get(derived, []))
 
         if nodes:
@@ -1902,14 +2043,21 @@ class GraphBackend:
         _require_planning_facts(tax_input, output_nodes)
         state_mapping = state_natural_to_node(tax_input.state, tax_input.year.value)
         year = tax_input.year.value
+        split = tax_input.splits_self_employment
         natural_names = [
             name
             for name, field in TaxReturnInput.model_fields.items()
-            if field.annotation is float
-            and (federal_nodes_for(name, year) or name in state_mapping)
+            if (
+                (
+                    field.annotation is float
+                    and (federal_nodes_for(name, year) or name in state_mapping)
+                )
+                or (split and name in SE_OWNER_INPUTS)
+            )
             and not (
                 name == "itemized_deductions" and tax_input.federal_itemized is not None
             )
+            and not (split and name == "self_employment_income")
         ]
         input_groups = [
             self._input_nodes(tax_input, name, output_nodes[0])
@@ -2018,7 +2166,10 @@ class GraphBackend:
                 tax_input, output_nodes, var, input_nodes, [answer]
             )
             return answer
-        if TaxReturnInput.model_fields[var].annotation is not float:
+        if (
+            TaxReturnInput.model_fields[var].annotation is not float
+            and var not in SE_OWNER_INPUTS
+        ):
             raise GraphInputError(
                 f"{var} is not a dollar amount; the solve varies dollar amounts only.",
                 code="invalid_axis",

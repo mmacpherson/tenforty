@@ -536,6 +536,8 @@ def joint_schedule_se_assumption(
     """
     if row.status != OTSFilingStatus.MARRIED_JOINT.value:
         return None
+    if inputs.get("filer_self_employment_income") is not None:
+        return None
     net_profit = _decimal_amount(inputs, "self_employment_income")
     net_earnings = net_profit * SCHEDULE_SE_NET_EARNINGS_RATE
     engine_net_earnings = float(net_profit) * float(SCHEDULE_SE_NET_EARNINGS_RATE)
@@ -579,6 +581,48 @@ def joint_schedule_se_assumption(
         input_path=None,
         value="one_spouse",
         text=text,
+    )
+
+
+QBI_LOSS_CARRYFORWARD_ID = "federal.form_8995.qbi_loss_carryforward_not_tracked"
+QBI_JOINT_THRESHOLD = {2024: 383_900, 2025: 394_600}
+"""Form 8995's taxable income limit for a joint return: "Use this form if your
+taxable income, before your qualified business income deduction, is at or below
+$191,950 ($383,900 if married filing jointly)" (2024 Form 8995, p. 1) and
+"$197,300 ($394,600 if married filing jointly)" (2025). Above it Form 8995-A
+applies (i8995 2025 p. 1, Exception 2)."""
+
+
+def qbi_loss_carryforward_assumption(
+    row: FactRow, inputs: Mapping[str, object], net_qbi: float | None
+) -> Assumption | None:
+    """Report a qualified business net loss whose carryforward is not tracked.
+
+    Only on a return whose self-employment income is split by spouse, where the
+    businesses are listed separately on Form 8995: their QBI, net of each
+    spouse's deductible half of self-employment tax, sums to a loss (line 2).
+    The year's deduction is then 0, and the loss carries forward to next year
+    (line 16; i8995, line 4: "The loss will be carried forward to next year").
+    """
+    if inputs.get("filer_self_employment_income") is None:
+        return None
+    if net_qbi is None or net_qbi >= 0:
+        return None
+    return Assumption(
+        id=QBI_LOSS_CARRYFORWARD_ID,
+        state=None,
+        input_path=None,
+        value="not_tracked",
+        text=(
+            "The spouses' businesses have a qualified business net loss: their "
+            "profits less each spouse's deductible half of self-employment tax sum "
+            "to less than zero (Form 8995 line 2), so the qualified business income "
+            "deduction is 0 this year. The loss carries forward to next year (Form "
+            "8995 line 16). tenforty does not track that carryforward: next year's "
+            "deduction would be overstated unless next year's qualified business "
+            "income is reduced by it. A net operating loss (negative AGI) is not "
+            "computed either."
+        ),
     )
 
 
@@ -2989,6 +3033,16 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "the household (all self-employment income one spouse's, all wages the "
         "other's); reported wherever net earnings reach $400, from which a "
         "different split can change the tax, until per-spouse inputs exist.",
+    ),
+    DefaultDecision(
+        QBI_LOSS_CARRYFORWARD_ID,
+        "transition",
+        None,
+        "2026-12-24 per-spouse Schedule SE design: when the businesses of a "
+        "return split by spouse sum to a qualified business net loss, the year's "
+        "deduction is 0 and the Form 8995 line 16 carryforward to next year is "
+        "not tracked; reported on every such return until a carryforward input "
+        "exists.",
     ),
     DefaultDecision(
         CTC_QUALIFYING_CHILDREN_ID,

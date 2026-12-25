@@ -164,7 +164,7 @@ maForm1 y = form "ma_1" (maYear y) $ do
       dollars 1 .*. ((socialSecurityWages .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveWages .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000)
   l11 <-
     interior "L11" "contribution_deduction" $
-      smallerOf (roundE (ficaPaid .+. importForm usScheduleSeL10)) (lit (maContributionCap y))
+      smallerOf (roundE (ficaPaid .+. importForm usScheduleSeL10 .+. importForm usScheduleSeBL10)) (lit (maContributionCap y))
 
   -- Line 14: rental deduction, half the rent paid for a Massachusetts
   -- principal residence (line 14a), not more than \$4,000, or \$2,000
@@ -388,7 +388,7 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- Massachusetts carryover, Form 4797, pensions and IRA
   -- distributions, federal adjustments) and the raw 12% collectibles bucket
   -- disable it. Each fact enters by absolute value, so signed amounts cannot
-  -- cancel; a business profit on Schedule SE that differs from Schedule 1 line
+  -- cancel; business profit on the Schedules SE that differs from Schedule 1 line
   -- 3 also disables it. Amounts under half a dollar enter a whole-dollar form
   -- as zero, which also absorbs floating residue in the subtraction.
   let magnitude amount = greaterOf amount (dollars 0 .-. amount)
@@ -404,13 +404,14 @@ maForm1 y = form "ma_1" (maYear y) $ do
               usSchedule1L5,
               usSchedule1L8z,
               usScheduleSeL11,
+              usScheduleSeBL11,
               usScheduleDL1a,
               usScheduleDL8a
             ]
   ntsUnmodelledFacts <-
     interior "NTS_UnmodelledFacts" "nts_unmodelled_facts" $
       (importForm us1040NonWageIncomeMagnitude .-. modelledMagnitude)
-        .+. magnitude (importForm usScheduleSeL3 .-. importForm usSchedule1L3)
+        .+. magnitude (importForm usScheduleSeL3 .+. importForm usScheduleSeBL3 .-. importForm usSchedule1L3)
         .+. magnitude l23b
   -- Thresholds (instructions line 27): Single \$8,000; joint \$16,400 and
   -- head of household \$14,400, each plus \$1,000 per dependent. Married

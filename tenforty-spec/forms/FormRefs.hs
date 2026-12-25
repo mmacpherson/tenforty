@@ -158,6 +158,14 @@ usScheduleSeL11 = lineRef "us_schedule_se" "L11"
 usScheduleSeL4cTaxable :: LineRef Dollars
 usScheduleSeL4cTaxable = lineRef "us_schedule_se" "L4c_taxable"
 
+-- The spouse's Schedule SE on a joint return (2024 and 2025). Every reader
+-- of a Schedule SE amount takes the return's combined figure.
+usScheduleSeBL3, usScheduleSeBL4cTaxable, usScheduleSeBL10, usScheduleSeBL11 :: LineRef Dollars
+usScheduleSeBL3 = lineRef "us_schedule_se_b" "L3"
+usScheduleSeBL4cTaxable = lineRef "us_schedule_se_b" "L4c_taxable"
+usScheduleSeBL10 = lineRef "us_schedule_se_b" "L10"
+usScheduleSeBL11 = lineRef "us_schedule_se_b" "L11"
+
 us1040L1z :: LineRef Dollars
 us1040L1z = lineRef "us_1040" "L1z"
 

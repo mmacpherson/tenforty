@@ -32,6 +32,8 @@ fn bindings() -> Bindings {
         qualified_dividends: 2,
         ordinary_dividends: 3,
         se_wages: 4,
+        filer_profit: None,
+        spouse_profit: None,
     }
 }
 
@@ -364,6 +366,8 @@ fn shipped_federal_schedules_agree_on_fresh_and_solved_wage_carrier() {
             qualified_dividends: id("us_1040_L3a_qualified_dividends"),
             ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
             se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+            filer_profit: None,
+            spouse_profit: None,
         };
         let inputs = [(bindings.self_employment, amount("40000"))];
         let row = |inputs| NaturalRow {
@@ -804,6 +808,8 @@ fn ms_state_recipe_runs_in_shared_point_candidate_and_replay() {
         qualified_dividends: id("us_1040_L3a_qualified_dividends"),
         ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
         se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+        filer_profit: None,
+        spouse_profit: None,
     };
     let output = id("ms_80105_L44_dividend_income");
     let recipe = StateRecipe {
@@ -1050,6 +1056,8 @@ fn natural_direction_ms_presence_and_constant_require() {
         qualified_dividends: id("us_1040_L3a_qualified_dividends"),
         ordinary_dividends: id("us_1040_L3b_ordinary_dividends"),
         se_wages: id("us_schedule_se_L5_w2_ss_wages"),
+        filer_profit: None,
+        spouse_profit: None,
     };
     let target = id("ms_80105_L44_dividend_income");
     let count = id("ms_80105_Dependents");
