@@ -56,7 +56,7 @@ concepts =
     household "ctc-dependent-count" "num_ctc_dependents" NumberOfPeople Population,
     household "eitc-child-count" "num_eitc_children" NumberOfPeople Population,
     household "eitc-eligibility" "eitc_eligible" Boolean Indicator,
-    money "wages" "w2_income" Gross,
+    nonnegative (money "wages" "w2_income" Gross),
     money "taxable-interest" "taxable_interest" Gross,
     nonnegative (money "tax-exempt-interest" "tax_exempt_interest" Gross),
     money "qualified-dividends" "qualified_dividends" Gross,

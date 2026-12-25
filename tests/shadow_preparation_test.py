@@ -1065,6 +1065,7 @@ def _negative_input_cases() -> list[dict[str, Any]]:
         ("tax_exempt_interest", {"tax_exempt_interest": -1.0}),
         ("qbi_w2_wages", {"qbi_w2_wages": -1.0}),
         ("state_and_local_taxes", {"state_and_local_taxes": -1.0}),
+        ("w2_income", {"w2_income": -1.0}),
     ]
     return [
         {
@@ -1110,10 +1111,7 @@ def test_both_preparers_refuse_the_same_negative_inputs() -> None:
         case
         | {
             "case_id": case["case_id"].replace("negative", "zero"),
-            "naturals": {
-                name: 0 if name != "w2_income" else value
-                for name, value in case["naturals"].items()
-            },
+            "naturals": case["naturals"] | {case["refused_field"]: 0},
         }
         for case in cases
     ]

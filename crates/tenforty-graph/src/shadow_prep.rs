@@ -1353,6 +1353,7 @@ mod tests {
             "tax_exempt_interest",
             "qbi_w2_wages",
             "state_and_local_taxes",
+            "w2_income",
         ] {
             let err = lower(json!({ field: -1 })).expect_err("negative amount refuses");
             assert_eq!(
@@ -1415,8 +1416,8 @@ mod tests {
         );
         assert_eq!(
             probe(
-                json!({"max": [{"integer": -2}, {"concept": "wages"}, {"integer": 1}]}),
-                json!({"w2_income": -5}),
+                json!({"max": [{"integer": -2}, {"concept": "business-income"}, {"integer": 1}]}),
+                json!({"self_employment_income": -5}),
                 "Single"
             ),
             some("1")
@@ -1578,7 +1579,7 @@ mod tests {
             .iter_mut()
             .find(|d| d["id"] == "ctc-other-dependents")
             .unwrap();
-        slot["value"] = json!({"concept": "wages"});
+        slot["value"] = json!({"concept": "business-income"});
         let sha = {
             use sha2::{Digest as _, Sha256};
             Sha256::digest(graph_json.as_bytes())
@@ -1590,10 +1591,10 @@ mod tests {
             validate_manifest_against_graph(&graph, &sha, &manifest.to_string()).unwrap();
         let limits = crate::exact_limits::ExactLimits::default();
         let meter = WorkMeter::new(limits, limits.set_work);
-        for wages in [json!(1.5), json!(-3)] {
+        for business in [json!(1.5), json!(-3)] {
             let request: ShadowRequest = serde_json::from_value(json!({
                 "year": 2025, "jurisdiction": "US", "status": "Single",
-                "naturals": {"w2_income": wages},
+                "naturals": {"self_employment_income": business},
             }))
             .unwrap();
             let err = Lowering::new(&validated, &request, FilingStatus::Single, &meter)

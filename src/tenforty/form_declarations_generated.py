@@ -8,7 +8,7 @@ DECLARATIONS_BY_YEAR = {
         r"""
 {
   "2024": {
-    "manifest_sha256": "2f6b9d8762f5e513d171d129a382e90ad7d2e4eb36cb66fcb2a216b62e878742",
+    "manifest_sha256": "f883caf7c67136a5ca1f9ca0c501967aa30ed7a9fd7e9897aa30965b5c5042e4",
     "forms": {
       "AZ": {
         "form": "az_140",
@@ -3502,7 +3502,7 @@ DECLARATIONS_BY_YEAR = {
     }
   },
   "2025": {
-    "manifest_sha256": "f4765c6f6be260bacfac9275809eea81879ebf3e07ce34d2b8e968f0ec5f1155",
+    "manifest_sha256": "7988d80eb85702d4ae40ac7df02ce51dfb3d94ee4a450cd495e61297185dbf43",
     "forms": {
       "AZ": {
         "form": "az_140",

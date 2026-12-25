@@ -1,10 +1,11 @@
-"""A negative count of people is refused on every public entry point.
+"""A negative count of people or W-2 wage is refused on every public entry point.
 
 Each refusal is a pydantic ``ValidationError`` (a ``ValueError``) naming the
 input and the rule, raised while the input is validated, before any backend
 computes or any ``on_error`` policy applies. Zero and negative zero stay valid.
 """
 
+import math
 import warnings
 from collections.abc import Callable
 
@@ -20,8 +21,15 @@ from tenforty.models import OTSBackendDeprecationWarning
 COUNT_INPUTS = ("num_dependents", "num_ctc_dependents", "num_eitc_children")
 NEGATIVE_VALUES: dict[str, st.SearchStrategy] = {
     name: st.integers(max_value=-1) for name in COUNT_INPUTS
+} | {
+    "w2_income": st.floats(
+        max_value=-math.ulp(0.0), allow_nan=False, allow_infinity=False
+    )
+    | st.integers(max_value=-1)
 }
-ZERO_VALUES: dict[str, tuple] = {name: (0,) for name in COUNT_INPUTS}
+ZERO_VALUES: dict[str, tuple] = {name: (0,) for name in COUNT_INPUTS} | {
+    "w2_income": (0, 0.0, -0.0)
+}
 
 OTS_YEARS = tuple(range(2018, 2026))
 GRAPH_YEARS = (2024, 2025)
@@ -112,7 +120,7 @@ def _calls(draw):
 
 
 @given(_calls())
-def test_every_entry_point_refuses_a_negative_count(call):
+def test_every_entry_point_refuses_a_negative_count_or_wage(call):
     """Every engine, year and entry point refuses the input before computing."""
     name, value, entry, backend, year = call
     function = (ANY_ENGINE | GRAPH_ONLY)[entry]
@@ -175,3 +183,24 @@ def test_state_fact_counts_refuse_a_negative_count(state, name, value):
         model(**{name: value})
     _assert_refused(caught.value, name)
     assert getattr(model(**{name: 0}), name) == 0
+
+
+def test_the_wage_refusal_names_the_input_and_the_rule():
+    """W-2 box 1 cannot be negative; the message is the field's own."""
+    with pytest.raises(ValidationError) as caught:
+        tenforty.evaluate_return(year=2025, w2_income=-5000)
+    assert str(caught.value).splitlines()[:3] == [
+        "1 validation error for TaxReturnInput",
+        "w2_income",
+        (
+            "  Input should be greater than or equal to 0 "
+            "[type=greater_than_equal, input_value=-5000, input_type=int]"
+        ),
+    ]
+
+
+def test_negative_zero_wages_are_kept_as_given():
+    """-0.0 is not refused, and its return is the return of 0."""
+    signed = tenforty.evaluate_return(year=2025, w2_income=-0.0, taxable_interest=1e4)
+    plain = tenforty.evaluate_return(year=2025, w2_income=0.0, taxable_interest=1e4)
+    assert signed.model_dump() == plain.model_dump()
