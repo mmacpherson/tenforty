@@ -41,9 +41,58 @@ cdef f_type lookup_ots_call(int year, str form):
 {CAPS_FLAG_EXTERNS}
 
 
+# OTS ships each form as its own program and runs one return per process, so
+# the initializers of its file-scope variables are the only reset it has.
+# tenforty runs every return in one process. Without a restore, a return
+# inherits whatever an earlier one left behind: `Do_SDTW`, which a raw
+# `Collectibles` or `D19` entry sets, moved a later return's 2018 and 2019 AMT
+# off zero. The vendored source is not modified. amalgamate.py lists every
+# mutable file-scope variable of every program and of each year's shared
+# routines; the code below copies them once, when this module is imported and
+# no program has run, and `_restore_fresh_process_state` copies them back for
+# the program about to run and its year's routines.
+# tests/ots_fresh_process_state_test.py compares interleaved calls with a
+# fresh process, and tests/ots_file_scope_state_test.py checks the list against
+# the tracked source.
+cdef extern from *:
+    """
+{FRESH_STATE_CODE}
+    """
+    int _fresh_state_snapshot "tenforty_fresh_process::snapshot"()
+    void _fresh_state_restore "tenforty_fresh_process::restore"(int program)
+    size_t _fresh_state_slot_count "tenforty_fresh_process::slot_count"(int program)
+    const char *_fresh_state_slot_name "tenforty_fresh_process::slot_name"(int program, size_t slot)
+    int _fresh_state_slot_changed "tenforty_fresh_process::slot_changed"(int program, size_t slot)
+
+_OTS_ROUTINES_INDEX = {{
+{FRESH_STATE_ROUTINES}
+}}
+
+if not _fresh_state_snapshot():
+    raise MemoryError()
+
+
 cdef void _restore_fresh_process_state(int year, str form):
-    """Reset file-scope OTS state that a fresh process would start at zero."""
+    """Put the program's file-scope OTS state back as a fresh process has it."""
+    _fresh_state_restore(_OTS_KEY_TO_INDEX[(year, form)])
+    _fresh_state_restore(_OTS_ROUTINES_INDEX[year])
 {FRESH_PROCESS_RESETS}
+
+
+def _changed_file_scope_state(year, form):
+    """Name the file-scope OTS variables the program's last run left changed.
+
+    Covers the program and its year's shared routines. A diagnostic for the
+    tests and for surveying what OTS leaves behind; nothing computes from it.
+    """
+    cdef int program
+    cdef size_t slot
+    changed = []
+    for program in (_OTS_KEY_TO_INDEX[(year, form)], _OTS_ROUTINES_INDEX[year]):
+        for slot in range(_fresh_state_slot_count(program)):
+            if _fresh_state_slot_changed(program, slot):
+                changed.append(_fresh_state_slot_name(program, slot))
+    return changed
 
 
 def _evaluate_form(year, form, form_text, fed_form_text=None, on_error="raise"):

@@ -998,6 +998,272 @@ def generate_age_flag_resets(years: list[int]) -> str:
     return AGE_FLAG_RESETS
 
 
+class FileScopeParseError(RuntimeError):
+    """A file-scope statement in vendored source is of a kind the scan does not know."""
+
+
+def _blank_comments_literals_and_directives(source: str) -> str:
+    """Blank comments, string and character literals and preprocessor lines.
+
+    Newlines are kept, so the result has the punctuation and identifiers of
+    the code alone.
+    """
+    out = []
+    position = 0
+    end = len(source)
+    while position < end:
+        char = source[position]
+        if source.startswith("/*", position):
+            close = source.find("*/", position + 2)
+            close = end if close < 0 else close + 2
+            out.append(
+                "".join("\n" if c == "\n" else " " for c in source[position:close])
+            )
+            position = close
+        elif source.startswith("//", position):
+            close = source.find("\n", position)
+            close = end if close < 0 else close
+            out.append(" " * (close - position))
+            position = close
+        elif char in "\"'":
+            close = position + 1
+            while close < end and source[close] != char:
+                close += 2 if source[close] == "\\" else 1
+            inner = source[position + 1 : close]
+            out.append(char + "".join("\n" if c == "\n" else "_" for c in inner) + char)
+            position = close + 1
+        else:
+            out.append(char)
+            position += 1
+    lines = "".join(out).split("\n")
+    index = 0
+    while index < len(lines):
+        if lines[index].lstrip().startswith("#"):
+            while lines[index].rstrip().endswith("\\") and index + 1 < len(lines):
+                lines[index] = ""
+                index += 1
+            lines[index] = ""
+        index += 1
+    return "\n".join(lines)
+
+
+def _matching_brace(code: str, opening: int) -> int:
+    """Return the index just past the brace that closes the one at ``opening``."""
+    depth = 0
+    for index in range(opening, len(code)):
+        if code[index] == "{":
+            depth += 1
+        elif code[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+    raise FileScopeParseError("unbalanced braces in vendored source")
+
+
+def _file_scope_statements(code: str) -> tuple[list[str], list[str]]:
+    """Split blanked source into its file-scope statements and function bodies.
+
+    A statement has each brace group (a struct body or an initializer)
+    reduced to ``{}``.
+    """
+    statements = []
+    bodies = []
+    start = 0
+    position = 0
+    pieces: list[str] = []
+    while position < len(code):
+        char = code[position]
+        if char == "{":
+            head = "".join(pieces) + code[start:position]
+            close = _matching_brace(code, position)
+            is_function = head.rstrip().endswith(")") and "=" not in head
+            if is_function:
+                bodies.append(code[position:close])
+                pieces = []
+            else:
+                pieces += [code[start:position], "{}"]
+            position = start = close
+        elif char == ";":
+            statement = " ".join(("".join(pieces) + code[start:position]).split())
+            if statement:
+                statements.append(statement)
+            pieces = []
+            position = start = position + 1
+        else:
+            position += 1
+    trailing = ("".join(pieces) + code[start:]).strip()
+    if trailing:
+        raise FileScopeParseError(f"unterminated file-scope text: {trailing[:80]!r}")
+    return statements, bodies
+
+
+def _split_top_level(text: str, separator: str) -> list[str]:
+    """Split on ``separator`` where it is outside every bracket."""
+    parts = []
+    depth = 0
+    current = []
+    for char in text:
+        if char in "([{":
+            depth += 1
+        elif char in ")]}":
+            depth -= 1
+        if char == separator and depth == 0:
+            parts.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    parts.append("".join(current))
+    return parts
+
+
+_AGGREGATE_DEFINITION = re.compile(r"^(?:struct|union|enum)\b[^{}]*\{\}$")
+_DECLARATOR_NAME = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*$")
+
+
+def file_scope_variables(lines: list[str]) -> list[str]:
+    """Name every mutable variable one OTS source file declares at file scope.
+
+    These are the objects a fresh process starts at their initializers and a
+    second return in the same process inherits as the first left them. Every
+    file-scope statement must be a typedef, a type definition, a function
+    prototype, a ``const`` object or a variable declaration; anything else
+    raises, and so does a ``static`` inside a function body, which holds
+    state the restore in ``ots.pyx`` cannot reach by name.
+    """
+    code = _blank_comments_literals_and_directives("\n".join(lines))
+    statements, bodies = _file_scope_statements(code)
+    for body in bodies:
+        if re.search(r"\bstatic\b", body):
+            raise FileScopeParseError(
+                "a function declares a static local, which the fresh-process "
+                "restore cannot reach: " + " ".join(body.split())[:120]
+            )
+    names = []
+    for statement in statements:
+        if statement.startswith("typedef ") or _AGGREGATE_DEFINITION.match(statement):
+            continue
+        declaration = statement.removeprefix("static ").strip()
+        head = _split_top_level(declaration, "=")[0]
+        if "(" in head:
+            if "=" in declaration or "(*" in head:
+                raise FileScopeParseError(f"unrecognised statement: {statement!r}")
+            continue
+        if re.match(r"const\b", declaration):
+            if "*" in declaration:
+                raise FileScopeParseError(f"unrecognised statement: {statement!r}")
+            continue
+        if not re.match(r"[A-Za-z_]", declaration) or re.match(
+            r"(?:extern|using|namespace|template|class)\b", declaration
+        ):
+            raise FileScopeParseError(f"unrecognised statement: {statement!r}")
+        for index, declarator in enumerate(_split_top_level(declaration, ",")):
+            target = _split_top_level(declarator, "=")[0].strip()
+            match = _DECLARATOR_NAME.search(target)
+            has_type = index > 0 or re.search(r"[\w}]\s*[\s*]\s*\w", target)
+            if match is None or not has_type:
+                raise FileScopeParseError(f"unrecognised statement: {statement!r}")
+            names.append(match.group(1))
+    if len(set(names)) != len(names):
+        raise FileScopeParseError(f"a file-scope name is declared twice: {names}")
+    return names
+
+
+def file_scope_state(
+    source_groups: dict[str, dict[str, dict[str, list[str]]]],
+) -> dict[tuple[int, str], list[str]]:
+    """Map each (year, program) to the qualified names of its file-scope variables.
+
+    The year's shared routines are keyed as the program ``routines``.
+    """
+    state = {}
+    for outer_ns, source_group in source_groups.items():
+        for inner_ns, group in source_group.items():
+            is_routines = shorten_inner_ns(inner_ns) == "routines"
+            scope = outer_ns if is_routines else f"{outer_ns}::{inner_ns}"
+            key = (year_of(outer_ns), shorten_inner_ns(inner_ns))
+            state[key] = [
+                f"{scope}::{name}" for name in file_scope_variables(group["source"])
+            ]
+    return state
+
+
+FRESH_STATE_PREAMBLE = """\
+#include <cstddef>
+#include <cstdlib>
+#include <cstring>
+
+namespace tenforty_fresh_process {
+struct Slot { const char *name; void *live; std::size_t size; unsigned char *fresh; };
+struct Program { Slot *slots; std::size_t count; };
+#define TENFORTY_SLOT(variable) { #variable, (void *)&(variable), sizeof(variable), 0 }
+"""
+FRESH_STATE_ROUTINES = """\
+#undef TENFORTY_SLOT
+
+static int snapshot(void) {
+    for (std::size_t p = 0; p < sizeof(programs) / sizeof(programs[0]); p++) {
+        for (std::size_t s = 0; s < programs[p].count; s++) {
+            Slot &slot = programs[p].slots[s];
+            slot.fresh = (unsigned char *)std::malloc(slot.size);
+            if (slot.fresh == 0) return 0;
+            std::memcpy(slot.fresh, slot.live, slot.size);
+        }
+    }
+    return 1;
+}
+
+static void restore(int program) {
+    for (std::size_t s = 0; s < programs[program].count; s++) {
+        Slot &slot = programs[program].slots[s];
+        std::memcpy(slot.live, slot.fresh, slot.size);
+    }
+}
+
+static std::size_t slot_count(int program) { return programs[program].count; }
+
+static const char *slot_name(int program, std::size_t slot) {
+    return programs[program].slots[slot].name;
+}
+
+static int slot_changed(int program, std::size_t slot) {
+    Slot &entry = programs[program].slots[slot];
+    return std::memcmp(entry.live, entry.fresh, entry.size) != 0;
+}
+}
+"""
+
+
+def generate_fresh_state_code(
+    state: dict[tuple[int, str], list[str]], import_map: dict[int, dict[str, str]]
+) -> str:
+    """Write the C++ that snapshots and restores every file-scope OTS variable.
+
+    ``programs`` is indexed as ``_OTS_KEY_TO_INDEX`` is, then holds one entry
+    per year's shared routines, in the order of ``generate_fresh_state_routines``.
+    """
+    order = [(year, form) for year, group in import_map.items() for form in group]
+    order += [(year, "routines") for year in import_map]
+    out = [FRESH_STATE_PREAMBLE]
+    for year, form in order:
+        slots = ", ".join(f"TENFORTY_SLOT({name})" for name in state[(year, form)])
+        out.append(f"static Slot slots_{year}_{form}[] = {{ {slots} }};")
+    out.append("static Program programs[] = {")
+    for year, form in order:
+        table = f"slots_{year}_{form}"
+        out.append(f"    {{ {table}, sizeof({table}) / sizeof({table}[0]) }},")
+    out.append("};")
+    out.append(FRESH_STATE_ROUTINES)
+    return "\n".join(out)
+
+
+def generate_fresh_state_routines(import_map: dict[int, dict[str, str]]) -> str:
+    """Map each year to the ``programs`` index of its shared routines."""
+    first = sum(len(group) for group in import_map.values())
+    return "\n".join(
+        f"    {year}: {first + offset}," for offset, year in enumerate(import_map)
+    )
+
+
 def generate_fresh_process_resets(
     caps_years: list[int], output_years: list[int]
 ) -> str:
@@ -1073,6 +1339,10 @@ def build_cython_sources(
             FRESH_PROCESS_RESETS=generate_fresh_process_resets(
                 caps_years, output_years
             ),
+            FRESH_STATE_CODE=generate_fresh_state_code(
+                file_scope_state(source_groups), import_map
+            ),
+            FRESH_STATE_ROUTINES=generate_fresh_state_routines(import_map),
             LOOKUP_DICT_KEYS=generate_lookup_dict_entries(import_map),
             LOOKUP_SWITCH=generate_lookup_switch(import_map),
             FED_FILENAME=FED_FILENAME,

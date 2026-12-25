@@ -21,6 +21,39 @@ reset, was the one exception; it is retired, and the reset now lives in the
 Cython binding (`_restore_fresh_process_state` in `ots/ots.template.pyx`),
 which restores fresh-process state before every native call.
 
+## Fresh-process state is restored in the binding, not patched
+
+OTS ships each form as its own program and runs one return per process. The
+initializers of its file-scope variables are the only reset it has. tenforty
+runs every return in one process, so without a restore a return inherits
+whatever an earlier one left behind. A raw 1040 with `Collectibles` left
+`Do_SDTW` set, and the next ordinary return's 2018 or 2019 AMT moved off zero
+(tenforty-pc3e).
+
+The vendored source is not changed for this. Instead:
+
+- `amalgamate.py` (`file_scope_variables`) lists every mutable file-scope
+  variable of every program and of each year's shared routines: 1,357 across
+  the tracked releases.
+- Each module's `ots.pyx` copies them once, when the module is imported and no
+  program has run.
+- `_restore_fresh_process_state` copies them back, for the program about to
+  run and its year's routines, before every native call. Federal, state,
+  subordinate and raw-form calls all go through it.
+
+The scan stops regeneration on a file-scope statement it does not know, and
+on a `static` inside a function, which the restore could not reach by name.
+`tests/ots_file_scope_state_test.py` also checks the list against the
+compiled extension's symbol table, and
+`tests/ots_fresh_process_state_test.py` compares calls in sequence with the
+same calls in a fresh process.
+
+The restore covers file-scope variables only. A program that stops on an
+error returns without closing its input and output files, and no program
+frees what it allocates. A fresh process hides both; tenforty does not, so a
+long-lived process that keeps provoking OTS errors gains two open files per
+error.
+
 Even these must not change a figure OTS computes on a platform where the
 original source is well defined. A tax-logic defect is never patched: it is
 reported upstream and recorded as a strict-xfail (see `AGENTS.md`).
@@ -163,7 +196,7 @@ changing the registry; the section below is generated.
 - **Upstream:** Not applicable: each OTS program runs in a fresh process, where the flag starts at 0. Reusing one process is our choice.
 - **Source witnesses:** `tests/ots_patch_registry_test.py::test_source_witness[OTS-P4]`
 - **Retired:** 2026-11-06. Mike ruled that a state reset is not portability, so tenforty-0qmf moved it out of the vendored source into the Cython binding. The leak is still upstream: the source witness now asserts it stays present in every tracked year, and fails once a release clears the flag itself, which is the signal to drop that year's binding reset.
-- **Replaced by:** `_restore_fresh_process_state` in ots/ots.template.pyx clears every year's `do_all_caps` before each native call (tenforty-0qmf); tests/ots_caps_reset_test.py compares interleaved calls with a fresh process.
+- **Replaced by:** `_restore_fresh_process_state` in ots/ots.template.pyx clears every year's `do_all_caps` before each native call (tenforty-0qmf); tests/ots_caps_reset_test.py compares interleaved calls with a fresh process. Since tenforty-pc3e the same function first copies every file-scope variable of the program and of its year's routines back to its initializer, this flag included.
 - **History:** Patched into every program's `main` until tenforty-0qmf.
 
 ### OTS-P5: Give `getAZStdDedAmt`'s table a Widow(er) row so `status` 5 is in bounds.

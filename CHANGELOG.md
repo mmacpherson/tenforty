@@ -23,6 +23,41 @@
   [State facts](docs/state-facts.md#blindness).
 - With both flags `False`, results are unchanged.
 
+### Fixed — an OTS result no longer depends on earlier OTS calls in the process
+
+**If one Python process ran more than one OTS call, some of its OTS results
+were wrong and may change.** A single call in a fresh process is unchanged.
+
+- OpenTaxSolver runs one return per process and never resets its file-scope
+  variables. tenforty runs every return in one process, so a return could
+  inherit what an earlier one left behind.
+- The reported case: `tenforty.core.evaluate_form` with `Collectibles` (or
+  `D19`, where the template has it) and a long-term gain left the Schedule D
+  Tax Worksheet flag set. Later OTS returns that year then came out wrong
+  until the process ended, through `evaluate_return` as well:
+  - 2018, Single, wages $42,000, long-term gain $100,000: AMT $1,519 where a
+    fresh process gives $0.
+  - 2019, Single, wages $42,200, long-term gain $100,000: AMT $1,327.25
+    where a fresh process gives $0.
+  - 2019, Single, wages $80,000 and nothing else: tax $13,464 where a fresh
+    process gives $10,780.
+  - 2025: the same raw fields moved a later raw 1040's Form 6251 lines.
+- After any OTS return with capital gains, a later raw 1040 without them
+  listed every Schedule D line at 0.00, and took line 3 of its Qualified
+  Dividends and Capital Gain Tax Worksheet from that empty Schedule D.
+- Now the Cython binding copies every file-scope variable of the program and
+  of its year's shared routines back to its initial value before each native
+  call: 1,357 variables across 2018–2025. Every OTS route goes through it:
+  `evaluate_return`, `evaluate_returns`, `evaluate_form`, state and
+  subordinate forms. Each call now gives what it gives alone in a fresh
+  process.
+- No input is refused and no vendored source changes; only `ots.pyx` is
+  regenerated. See
+  [docs/ots-patches.md](docs/ots-patches.md#fresh-process-state-is-restored-in-the-binding-not-patched).
+- Not covered: an OTS program that stops on an error returns without closing
+  its two files, so each such error leaves two files open until the process
+  ends.
+
 ### Deprecated — explicit `backend="ots"` for 2024 and later
 
 **The first release that supports tax year 2026 stops running OTS for tax

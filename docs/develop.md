@@ -28,6 +28,11 @@ calculating US taxes.
    a OTS input file. The function returns the text of the output file generated
    by OTS.
 
+   Each OTS program expects a process to itself. Before every call,
+   `_evaluate_form` puts the program's file-scope variables back to their
+   initial values, so a call's result does not depend on the calls before it
+   ([docs/ots-patches.md](ots-patches.md#fresh-process-state-is-restored-in-the-binding-not-patched)).
+
 2. The middle layer is responsible for mapping "line-level" data into valid OTS
    input files, and for parsing OTS output files back into line-level data.
    Like the real-life forms, OTS' input files are specified in terms of the
