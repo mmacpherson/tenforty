@@ -90,9 +90,8 @@ df = (
 )
 
 (
-    so.Plot(df.to_pandas(), x="long_term_capital_gains", y="tax", color="Type").add(
-        so.Area(alpha=0.7), so.Stack()
-    )
+    so.Plot(df.to_pandas(), x="long_term_capital_gains", y="tax", color="Type")
+    .add(so.Area(alpha=0.7), so.Stack())
     .label(
         x="Long-Term Capital Gains",
         y="Total Tax",
@@ -124,11 +123,11 @@ df = (
     evaluate_returns(
         w2_income=100_000, incentive_stock_option_gains=list(range(0, 100_001, 2500))
     )
-    .with_columns(
-        excluding_amt=pl.col("federal_total_tax") - pl.col("federal_amt")
-    )
+    .with_columns(excluding_amt=pl.col("federal_total_tax") - pl.col("federal_amt"))
     .select(["incentive_stock_option_gains", "excluding_amt", "federal_amt"])
-    .unpivot(index="incentive_stock_option_gains", variable_name="Type", value_name="tax")
+    .unpivot(
+        index="incentive_stock_option_gains", variable_name="Type", value_name="tax"
+    )
     .with_columns(
         pl.col("Type").replace(
             {"federal_amt": "AMT", "excluding_amt": "Tax excluding AMT"}

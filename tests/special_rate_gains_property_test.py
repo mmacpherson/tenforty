@@ -304,7 +304,19 @@ def test_direct_graph_backend_refuses_the_loss(special):
     backend = get_backend("graph", 2025)
     for call in (
         lambda: backend.evaluate(tax_input),
-        lambda: backend.evaluate_batch([tax_input]),
+        lambda: backend.evaluate_batch(
+            2025,
+            None,
+            {
+                "w2_income": [200_000],
+                "long_term_capital_gains": [20_000],
+                "short_term_capital_gains": [-1_000],
+                **{name: [value] for name, value in special.items()},
+            },
+            ["Single"],
+            mode="zip",
+        ),
+        lambda: backend.solve(tax_input, "federal_total_tax", 50_000, "w2_income"),
         lambda: backend.gradients(tax_input, "federal_total_tax"),
         lambda: backend.gradient(tax_input, "federal_total_tax", "w2_income"),
     ):

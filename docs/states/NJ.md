@@ -17,9 +17,7 @@ retirement exclusion (lines 28a–28c) could change tax asks for
 ```python
 from tenforty import evaluate_return, state_facts
 
-wages = evaluate_return(
-    year=2025, state="NJ", filing_status="Single", w2_income=50_000
-)
+wages = evaluate_return(year=2025, state="NJ", filing_status="Single", w2_income=50_000)
 dividends = evaluate_return(
     year=2025,
     state="NJ",
