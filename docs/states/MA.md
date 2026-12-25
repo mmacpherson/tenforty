@@ -83,8 +83,8 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
   rounded to whole dollars before they are added. `one_earner` is not
   recorded. No input carries W-2 box 5, so Medicare is taken on the covered
   wages; `ma.form_1.line_11.covered_wages_as_medicare_wages` reports it when
-  the return has wages and either line is under the cap, where a larger box 5
-  could raise the deduction.
+  the return has wages (`w2_income` or either covered-wage amount) and either
+  line is under the cap, where a larger box 5 could raise the deduction.
 - `ma.form_1.line_3.federal_wages`: line 3 is `w2_income` (box 1) while
   `state_wages` is absent; tax is understated by 5% of any public pension
   contributions. OTS reports it on every MA return with wages.

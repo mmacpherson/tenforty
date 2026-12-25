@@ -174,7 +174,8 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- the same covered wages: exact when box 5 equals box 3 plus box 7, and a
   -- spouse over the wage base is capped by Social Security alone. Reported
   -- (ma.form_1.line_11.covered_wages_as_medicare_wages) where more Medicare
-  -- could still raise a line: wages on the return and a line under the cap.
+  -- could still raise a line: wages on the return (w2_income, or either
+  -- spouse's covered wages) and a line under the cap.
   let ownContributions covered seTax =
         let positiveCovered = greaterOf covered (dollars 0)
             socialSecurityCovered = smallerOf positiveCovered (lit (maSocialSecurityWageBase y))
@@ -192,7 +193,7 @@ maForm1 y = form "ma_1" (maYear y) $ do
   let underCap amount = ifPos (lit (maContributionCap y) .-. amount) (dollars 1) (dollars 0)
   _ <-
     interior "ReportCoveredWagesAsMedicare" "report_covered_wages_as_medicare_wages" $
-      ifTrue split (ifPos positiveWages (ifPos (underCap filerLine .+. underCap spouseLine) (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)
+      ifTrue split (ifPos (positiveWages .+. max0 (importForm usScheduleSeL5) .+. max0 (importForm usScheduleSeBL5)) (ifPos (underCap filerLine .+. underCap spouseLine) (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)
   reportedWhenLine "ma.form_1.line_11.covered_wages_as_medicare_wages" "" "ReportCoveredWagesAsMedicare" False "Massachusetts Form 1 lines 11a and 11b are figured for each spouse from their own covered wages (filer_social_security_wages and spouse_social_security_wages, W-2 box 3 plus box 7) and their own self-employment tax, each line capped at $2,000. No input carries W-2 box 5 (Medicare wages), so Medicare withholding is taken as 1.45% of the same covered wages. Where a spouse's box 5 is larger, for example in employment not covered by Social Security, that spouse's line, and so the deduction, can be understated and Massachusetts tax overstated."
 
   -- Line 14: rental deduction, half the rent paid for a Massachusetts

@@ -784,6 +784,34 @@ def test_ma_medicare_record_names_the_estimate_where_it_can_matter(
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("w2_income", "filer_wages", "reported"),
+    [
+        # Covered wages with no box 1: Medicare is still estimated on them.
+        (0.0, 5_000.0, True),
+        (0.01, 5_000.0, True),
+        # No wages of any kind: nothing is estimated.
+        (0.0, 0.0, False),
+    ],
+)
+def test_ma_medicare_record_follows_covered_wages_too(
+    year, w2_income, filer_wages, reported
+):
+    """The record fires on covered wages, not only on w2_income (box 1)."""
+    result = evaluate_return(
+        year=year,
+        filing_status="Married/Joint",
+        state="MA",
+        w2_income=w2_income,
+        filer_self_employment_income=0.0,
+        spouse_self_employment_income=50_000.0,
+        filer_social_security_wages=filer_wages,
+        spouse_social_security_wages=0.0,
+    )
+    assert (MA_MEDICARE in {r.id for r in result.assumptions}) is reported
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
 def test_ma_no_tax_status_stays_reachable_on_a_split(year):
     """Both spouses' Schedules SE are modelled facts, so No Tax Status can apply."""
     assert (
