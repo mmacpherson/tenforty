@@ -119,7 +119,9 @@ the [inputs](api-reference.md#arguments):
 - **Form 8995 or 8995-A**: the qualified business income deduction for one
   business, or one aggregation of businesses.
 - **Schedule 8812**: the child tax credit and the credit for other
-  dependents, as far as they reduce tax (the nonrefundable part).
+  dependents, as far as they reduce the tax left after the Schedule 3
+  credits taken first (Credit Limit Worksheet A; lines 5b, 6l and 6m have no
+  input and count as 0), the nonrefundable part.
 - **Form 6251**: the alternative minimum tax.
 - **Forms 8959 and 8960**: Additional Medicare Tax and the net investment
   income tax.
@@ -190,16 +192,21 @@ these inputs. These parts of it are not computed:
   Social Security worksheet depend on each other.
 - **Schedule R:** the under-65 disability route (boxes 2, 4, 5, 6 and 9);
   line 13b, nontaxable veterans' and other non-Code pensions, which is taken
-  as 0 and can only lower the credit; and a filer someone can claim as a
+  as 0 (it is not the untaxed part of a Form 1099-R distribution, and is not
+  inferred from gross less taxable); and a filer someone can claim as a
   dependent, whose smaller standard deduction can make the credit usable.
-  **Effect:** total tax can be overstated for the disability route.
+  **Effect:** total tax can be overstated for the disability route. Where
+  line 13b applies, leaving it out overstates the credit and understates
+  total tax.
 - **State retirement provisions.** State returns take this income as
   federally taxed: no state's own Social Security, pension, IRA or
-  unemployment exclusion, subtraction or credit is applied, except that New
-  York subtracts the federally taxable benefits (IT-201 line 27) and
-  Massachusetts and Mississippi build income without them. Each served
-  state with an income tax records `state.retirement_income.not_applied`,
-  and **state figures with retirement income are provisional**. New Jersey
+  unemployment exclusion, subtraction, credit or different taxable amount is
+  applied, except that New York subtracts the federally taxable benefits
+  (IT-201 line 27) and Massachusetts, Mississippi and New Jersey have no
+  Social Security line. The untaxed part of a gross distribution never
+  reaches a state return. Each served state with an income tax records
+  `state.retirement_income.not_applied`; **state tax can be overstated or
+  understated, and state figures with retirement income are provisional**. New Jersey
   refuses positive taxable IRA or pension amounts, and Mississippi refuses
   unemployment compensation, which their returns would otherwise leave out.
   [State facts](state-facts.md) has the table.

@@ -231,14 +231,17 @@ def _state_records(**kwargs):
 
 @pytest.mark.requires_graph
 def test_states_record_their_retirement_provisions_as_not_applied():
-    """A state starting from federal AGI records its provisions as not applied."""
+    """A state starting from federal AGI records its provisions, in either direction."""
     (record,) = _state_records(
         year=2024, state="CA", social_security_benefits=30_000.0, w2_income=5_000.0
     )
     assert record.state == "CA"
+    assert record.value == "federal_treatment"
     assert record.text.startswith(
-        "social_security_benefits reach CA income only as federally taxed"
+        "social_security_benefits reach CA income at their federal taxable amounts"
     )
+    assert "different taxable amount or basis" in record.text
+    assert "may be overstated or understated" in record.text
     assert "provisional" in record.text
     # New York subtracts Form 1040 line 6b (IT-201 line 27): no record.
     assert not _state_records(
@@ -252,11 +255,123 @@ def test_states_record_their_retirement_provisions_as_not_applied():
         w2_income=30_000.0,
     )
     assert ny.text.startswith("taxable_ira_distributions reach NY income")
-    # Pennsylvania builds its own income.
+    assert "The part of ira_distributions that is not federally taxable" in ny.text
+    # Pennsylvania builds its own income: nothing is carried, either way.
     (pa,) = _state_records(year=2024, state="PA", unemployment_compensation=3_000.0)
+    assert pa.value == "not_included"
     assert pa.text.startswith("unemployment_compensation not included in PA income")
+    assert "understated or overstated" in pa.text
     # No income tax, nothing to record.
     assert not _state_records(year=2024, state="TX", social_security_benefits=30_000.0)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_a_gross_distribution_with_no_federal_taxable_amount_is_recorded(year):
+    """State taxability of the untaxed part is unknown, so it is disclosed."""
+    (record,) = _state_records(
+        year=year,
+        state="CA",
+        w2_income=30_000.0,
+        pensions=10_000.0,
+        taxable_pensions=0.0,
+    )
+    assert record.text.startswith(
+        "The part of pensions that is not federally taxable does not reach CA income"
+    )
+    assert "may be understated" in record.text
+
+
+@pytest.mark.requires_graph
+def test_mississippi_discloses_early_distributions():
+    """Mississippi exempts qualified retirement income, not early distributions."""
+    (record,) = _state_records(
+        year=2024,
+        state="MS",
+        w2_income=30_000.0,
+        ira_distributions=5_000.0,
+        taxable_ira_distributions=5_000.0,
+    )
+    assert record.value == "not_included"
+    assert "early (nonqualified) distribution is taxable" in record.text
+    assert "Mississippi tax is understated if any of it was early" in record.text
+    # Social Security has no Form 80-105 line and Mississippi exempts it.
+    assert not _state_records(
+        year=2024, state="MS", w2_income=30_000.0, social_security_benefits=9_000.0
+    )
+
+
+@pytest.mark.requires_graph
+def test_massachusetts_record_names_its_own_lines():
+    """MA takes taxable distributions on line 4 and unemployment on line 8a."""
+    (record,) = _state_records(
+        year=2025,
+        state="MA",
+        w2_income=30_000.0,
+        pensions=5_000.0,
+        taxable_pensions=5_000.0,
+        unemployment_compensation=2_000.0,
+    )
+    assert "Form 1 line 4" in record.text and "line 8a" in record.text
+    assert "federal adjusted gross income" not in record.text
+    assert not _state_records(
+        year=2025, state="MA", w2_income=30_000.0, social_security_benefits=9_000.0
+    )
+
+
+# Massachusetts Form 1 instructions, line 27 (No Tax Status, 2024 p.12, 2025
+# p.13): a Single filer whose Massachusetts AGI is not more than $8,000 owes no
+# tax. Social Security is excluded, and a gross distribution counts only at its
+# taxable amount. Line 29 (Limited Income Credit): up to $14,000 Single, the
+# tax after the credit is at most 10% of AGI over $8,000.
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        dict(social_security_benefits=1.0),
+        dict(social_security_benefits=30_000.0),
+        dict(pensions=1.0, taxable_pensions=0.0),
+        dict(ira_distributions=1.0, taxable_ira_distributions=0.0),
+        dict(pensions=500.0, taxable_pensions=500.0),
+        dict(ira_distributions=900.0, taxable_ira_distributions=900.0),
+        dict(unemployment_compensation=1_000.0),
+    ],
+)
+def test_massachusetts_no_tax_status_counts_only_massachusetts_income(year, extra):
+    """Wages of $7,000 and retirement income keeping MA AGI at or below $8,000."""
+    result = _graph(
+        year=year, state="MA", filing_status="Single", w2_income=7_000.0, **extra
+    )
+    assert result.state_total_tax == 0
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_massachusetts_unemployment_alone_keeps_no_tax_status(year):
+    """$7,000 of unemployment compensation alone is MA AGI of $7,000."""
+    result = _graph(
+        year=year,
+        state="MA",
+        filing_status="Single",
+        unemployment_compensation=7_000.0,
+    )
+    assert result.state_total_tax == 0
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_massachusetts_limited_income_credit_reaches_a_taxable_pension(year):
+    """MA AGI $10,000: tax after the credit is 10% of $2,000 over the threshold."""
+    result = _graph(
+        year=year,
+        state="MA",
+        filing_status="Single",
+        w2_income=7_000.0,
+        pensions=3_000.0,
+        taxable_pensions=3_000.0,
+    )
+    assert result.state_total_tax == 200
 
 
 @pytest.mark.requires_graph
@@ -445,3 +560,138 @@ def test_the_credit_for_the_elderly_respects_its_limits(kwargs, spouse_65, itemi
     )
     if evaluator.eval("us_1040_L11_agi") >= limit:
         assert credit == 0
+
+
+# --- Schedule 8812 after Schedule R ------------------------------------------
+
+# Schedule 3 lines 1, 2, 3, 4, 6d and 6f; lines 2, 3 and 6d are their source
+# forms' nodes (Form 2441 line 11, Form 8863 line 19, Schedule R line 22).
+_CLW_A_PRIOR = (
+    "us_schedule_3_L1_foreign_tax_credit",
+    "us_form_2441_L11_dependent_care_credit",
+    "us_form_8863_L19_nonrefundable_education",
+    "us_schedule_3_L4_retirement_savings",
+    SCHEDULE_R_CREDIT_NODE,
+    "us_schedule_3_L6f_qualified_plug_in",
+)
+
+
+def _credit_lines(**kwargs) -> dict[str, float]:
+    evaluator, _ = GraphBackend()._create_evaluator(TaxReturnInput(**kwargs))
+    nodes = {
+        "tax": "us_1040_L18_total_tax_before_credits",
+        "after_phaseout": "us_form_8812_L11_credit_after_phaseout",
+        "limit": "us_form_8812_L12_tax_liability",
+        "credit": "us_form_8812_L14_ctc_odc",
+        "excess": "us_form_8812_L15_excess_ctc",
+        "elderly": SCHEDULE_R_CREDIT_NODE,
+    }
+    lines = {key: evaluator.eval(node) for key, node in nodes.items()}
+    lines["prior"] = sum(evaluator.eval(node) for node in _CLW_A_PRIOR)
+    return lines
+
+
+def _assert_credit_limit_worksheet_a(lines: dict[str, float]) -> None:
+    # Credit Limit Worksheet A (Schedule 8812 instructions, 2024 and 2025 p.4):
+    # line 1 is Form 1040 line 18, line 2 the Schedule 3 credits taken first,
+    # line 3 their difference; the credit is the smaller of line 12 and that.
+    limit = max(0.0, lines["tax"] - lines["prior"])
+    assert lines["limit"] == pytest.approx(limit, abs=1e-9)
+    assert lines["credit"] == pytest.approx(
+        min(lines["after_phaseout"], limit), abs=1e-9
+    )
+    assert lines["excess"] == pytest.approx(
+        lines["after_phaseout"] - lines["credit"], abs=1e-9
+    )
+    assert lines["credit"] + lines["elderly"] <= lines["tax"] + 1e-9
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_child_credit_uses_only_the_tax_schedule_r_leaves(year):
+    """The review's witness: Single 65+, forced itemized, $10,000 wages, one child."""
+    lines = _credit_lines(
+        year=year,
+        filing_status="Single",
+        filer_65_or_older=True,
+        standard_or_itemized="Itemized",
+        w2_income=10_000.0,
+        num_dependents=1,
+        num_ctc_dependents=1,
+    )
+    assert lines["elderly"] > 0
+    _assert_credit_limit_worksheet_a(lines)
+
+
+@given(
+    year=st.sampled_from([2024, 2025]),
+    status=st.sampled_from(["Single", "Married/Joint", "Head_of_House"]),
+    wages=st.integers(0, 60_000).map(float),
+    pension=st.integers(0, 40_000).map(float),
+    children=st.integers(1, 3),
+    itemize=st.booleans(),
+    spouse_65=st.booleans(),
+)
+@pytest.mark.requires_graph
+def test_child_credit_and_elderly_credit_never_share_tax(
+    year, status, wages, pension, children, itemize, spouse_65
+):
+    """Credit Limit Worksheet A holds on every 65+ return with children."""
+    lines = _credit_lines(
+        year=year,
+        filing_status=status,
+        filer_65_or_older=True,
+        spouse_65_or_older=spouse_65 and status == "Married/Joint",
+        standard_or_itemized="Itemized" if itemize else "Auto",
+        w2_income=wages,
+        pensions=pension,
+        taxable_pensions=pension,
+        num_dependents=children,
+        num_ctc_dependents=children,
+    )
+    _assert_credit_limit_worksheet_a(lines)
+
+
+# --- planning and batches ask like evaluate_return ---------------------------
+
+_MFS_SENIOR = dict(
+    year=2024,
+    filing_status="Married/Sep",
+    filer_65_or_older=True,
+    standard_or_itemized="Itemized",
+    w2_income=5_000.0,
+)
+
+
+@pytest.mark.requires_graph
+def test_marginal_rates_ask_for_lived_with_spouse_like_evaluate_return():
+    """Both marginal APIs refuse where the Schedule R slope depends on the fact."""
+    with pytest.raises(UnsupportedInputError) as scalar:
+        tenforty.marginal_rate(**_MFS_SENIOR, wrt="w2_income")
+    assert scalar.value.code == "required_fact"
+    assert scalar.value.identifier == "lived_with_spouse"
+    assert "Schedule R line 20" in str(scalar.value)
+    with pytest.raises(UnsupportedInputError) as vector:
+        tenforty.marginal_rates(**_MFS_SENIOR)
+    assert vector.value.identifier == "lived_with_spouse"
+    with pytest.raises(UnsupportedInputError):
+        tenforty.evaluate_return(**_MFS_SENIOR)
+    for lived in (True, False):
+        tenforty.marginal_rate(**_MFS_SENIOR, lived_with_spouse=lived, wrt="w2_income")
+        tenforty.marginal_rates(**_MFS_SENIOR, lived_with_spouse=lived)
+
+
+@pytest.mark.requires_graph
+def test_mixed_year_batch_names_the_row_that_needs_the_fact():
+    """Only the second row (2025, $5,000 wages) needs lived_with_spouse."""
+    with pytest.raises(UnsupportedInputError) as refused:
+        tenforty.evaluate_returns(
+            year=[2024, 2025],
+            filing_status="Married/Sep",
+            filer_65_or_older=True,
+            standard_or_itemized="Itemized",
+            w2_income=[100_000.0, 5_000.0],
+            mode="zip",
+        )
+    assert refused.value.details["row_index"] == 1
+    assert str(refused.value).startswith("Row 1: ")

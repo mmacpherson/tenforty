@@ -27,7 +27,7 @@ retirementDistributionsAssumption =
     ""
     (ReportText "qualified")
     (ReportAny [ReportPositive "taxable-ira-distributions", ReportPositive "taxable-pensions"])
-    "taxable_ira_distributions and taxable_pensions are taken as ordinary income only: tenforty assumes no additional tax applies (the 10% tax on early distributions, Form 5329 or Schedule 2 line 8), as for a recipient 59 1/2 or older or one meeting another exception. If a distribution was early or was a required minimum distribution not taken, the federal tax is understated."
+    "taxable_ira_distributions and taxable_pensions are taken as ordinary income only: tenforty adds no additional tax on them. Additional tax can be due: the 10% tax on a distribution before age 59 1/2 unless an exception applies (Form 5329, Schedule 2 line 8), and the excise tax on a required minimum distribution not taken unless it is waived, which applies to the amount not distributed rather than to a distribution. If either applies, the federal tax is understated."
 
 childTaxCreditAssumptions :: FormBuilder ()
 childTaxCreditAssumptions = do

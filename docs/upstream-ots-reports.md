@@ -1510,7 +1510,10 @@ missing input, not raised here.
 
 ---
 
-## 30. Social Security worksheet: a married-filing-separately filer who lived with the spouse gets the $25,000 base amount (finding OTS-SS-MFS-LIVED-WITH)
+## 30. Social Security worksheet: no way to enter a married-filing-separately filer who lived with the spouse (finding OTS-SS-MFS-LIVED-WITH)
+
+**Numbering:** PR #658 also drafts a report 30. Whichever lands second
+renumbers.
 
 **Status: draft, not sent.** Mike sends.
 
@@ -1535,24 +1538,34 @@ p.32) gives $25,000 on line 8 and $9,000 on line 10 to a married-filing-
 separately filer only if they "lived apart from your spouse for all of" the
 year. One who lived with the spouse "at any time" skips lines 8 through 15,
 multiplies line 7 by 85% and enters the result on line 16; Pub. 915 calls this
-a base amount of zero. As far as we can see, the input file has no line for
-that case in 2024; in 2025 `CkSepLivedApart` is read and echoed, but the
-worksheet does not consult it, so every separate return takes the lived-apart
-amounts.
+a base amount of zero.
 
-**Minimal reproducer (Pub. 915 Example 4, 2024 and 2025):** married filing
-separately, lived with the spouse during the year, benefits (line 6a) $4,000,
-other income $8,000. Worksheet line 7 is $10,000, line 16 is 85% of it,
-$8,500, line 17 is $3,400, so line 6b is $3,400. OTS gives line 6b 0, because
-$10,000 is under its $25,000 base.
+This is missing support, not a wrong result on inputs OTS can express. As far
+as we can see, no input states whether a separate filer lived with the spouse
+at any time during the year, and every separate return takes the lived-apart
+amounts, which are right for a filer who did live apart all year. The 2025
+`CkSepLivedApart` line is a different fact: its comment reads "If status is MFS
+or HoH, and lived apart for last 6-months?", the six-month test for being
+considered unmarried, so it cannot carry the worksheet's all-year condition
+either way (a filer who lived apart for the last six months may still have
+lived with the spouse earlier in the year).
 
-**Suggested addition:** a yes/no input (or reading `CkSepLivedApart` in 2025)
-that, for a separate filer who lived with the spouse, sets line 16 to 85% of
-line 7 and skips lines 8 through 15.
+**Example (Pub. 915 Example 4, 2024 and 2025):** married filing separately,
+lived with the spouse during the year, benefits $4,000, other income $8,000.
+The published worksheet gives line 6b $3,400 (85% of $10,000 is $8,500; 85% of
+benefits is $3,400; the smaller). Entered in OTS, the only expressible return
+is a separate filer, which OTS computes as lived apart: $10,000 is under the
+$25,000 base, so line 6b is 0.
 
-Offered tentatively: this may be a deliberate simplification, since the
-lived-with case is uncommon. Not patched locally. No strict xfail is
-possible, because no OTS input states the condition: tenforty refuses such a
+**Suggested addition:** a separate yes/no input, "lived with spouse at any
+time during the year", that for a separate filer sets line 16 to 85% of line
+7 and skips lines 8 through 15.
+
+Offered tentatively, as a feature request: this may be a deliberate
+simplification, since the lived-with case is uncommon. Not patched locally.
+No strict xfail or known-defect signature is recorded, because no OTS input
+states the condition, so there is no computation on expressible inputs to
+witness (as for report 27): tenforty refuses such a
 return on OTS (`UnsupportedInputError`, "upstream OTS report 30") and the graph
 backend computes both cases. tenforty does not use OTS for Social Security
 before 2024, so earlier releases were not examined.

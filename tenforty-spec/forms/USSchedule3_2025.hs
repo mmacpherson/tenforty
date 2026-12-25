@@ -61,4 +61,4 @@ usSchedule3_2025 = form "us_schedule_3" 2025 $ do
     keyOutput "L15" "total_other_refundable" "Total other payments and refundable credits (add lines 9-12 and 14)" $
       l9 .+. l10 .+. l11 .+. l12 .+. l14
 
-  outputs ["L1", "L2", "L6d", "L7", "L8", "L14", "L15"]
+  outputs ["L1", "L2", "L3", "L4", "L6d", "L6f", "L7", "L8", "L14", "L15"]

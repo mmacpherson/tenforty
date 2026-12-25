@@ -19,6 +19,10 @@
   Single with AGI from $16,555 to $17,499, or a forced itemized return) now
   owes less. A Married/Sep filer 65 or older whose credit depends on it must
   give `lived_with_spouse`.
+- The child tax credit and credit for other dependents (Schedule 8812) now
+  use only the tax left after the Schedule 3 credits taken first (Credit
+  Limit Worksheet A: Schedule 3 lines 1, 2, 3, 4, 6d and 6f), so Schedule R
+  and the child credit never use the same tax.
 - Positive taxable IRA or pension amounts record
   `federal.retirement_distributions.no_additional_tax`; state returns
   record `state.retirement_income.not_applied` and are provisional. New

@@ -47,7 +47,9 @@ of dependent children (line 19b).
 `social_security_benefits`, `taxable_ira_distributions`, `taxable_pensions`
 and `unemployment_compensation` do not reach the PA-40, which builds income
 from its own classes; Pennsylvania's treatment of them was not researched.
-A positive amount records `state.retirement_income.not_applied`, and
+A positive amount, or a gross distribution above its taxable amount, records
+`state.retirement_income.not_applied` (value `not_included`): Pennsylvania
+tax may be understated or overstated, and
 Schedule SP eligibility income can be understated. The Pennsylvania figure is
 provisional.
 

@@ -129,7 +129,11 @@ Retirement income (2024-2025) has these refusals:
   and no `lived_with_spouse`; and a Married/Sep return with
   `filer_65_or_older`, no `lived_with_spouse`, and a positive credit for the
   elderly if the filer lived apart all year (the only case where the fact
-  changes the figures).
+  changes the figures). `marginal_rate` and `marginal_rates` ask on the same
+  return when Schedule R line 20 is positive, since the credit's slope then
+  depends on the fact even where the tax limit makes the credit 0. In a
+  batch the message starts `Row N: ` and `details["row_index"]` is the
+  row's position in the request.
 - `UnsupportedInputError`: OTS 2018-2023 with a positive retirement or
   unemployment input; OTS 2024-2025 with Social Security on a Married/Sep
   return that lived with the spouse (OTS has no input for the $0 base

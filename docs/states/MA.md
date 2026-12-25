@@ -48,11 +48,15 @@ tests, so wages of $8,000.40 for a single filer are $8,000 and qualify.
 ## Retirement income
 
 Form 1 has no line for Social Security, so `social_security_benefits` does
-not reach Massachusetts income. `taxable_ira_distributions`,
-`taxable_pensions` and `unemployment_compensation` reach it as federally
-taxed; Massachusetts's own treatment (for example of contributory pensions)
-is not applied, and they record `state.retirement_income.not_applied`. The
-Massachusetts figure with them is provisional.
+not reach Massachusetts income, and No Tax Status and the limited income
+credit leave it out. `taxable_ira_distributions` and `taxable_pensions`
+enter Form 1 line 4, and `unemployment_compensation` line 8a, at their
+federal taxable amounts. Massachusetts's own treatment (contributory and
+Massachusetts public pensions, and a different taxable amount or basis) is
+not applied, so Massachusetts tax may be overstated or understated; the
+return records `state.retirement_income.not_applied`. The part of a gross
+distribution that is not federally taxable does not reach line 4, and is
+recorded the same way. The Massachusetts figure with them is provisional.
 
 ## Required facts
 

@@ -120,9 +120,11 @@ maForm1 y = form "ma_1" (maYear y) $ do
   rentalIncome <-
     interior "L7" "rental_income" $
       roundE (importForm usSchedule1L5)
-  -- The other federal Schedule 1 income lines (alimony, Form 4797, farm,
-  -- unemployment and lines 8a-8s) reach graph MA only through raw inputs;
-  -- they are entered as reported and disable No Tax Status below.
+  -- The other federal Schedule 1 income lines: unemployment compensation
+  -- (public input, Schedule 1 line 7, Form 1 line 8a), and alimony, Form
+  -- 4797, farm and lines 8a-8s, which reach graph MA only through raw inputs.
+  -- They are entered as reported; the raw-only lines disable No Tax Status
+  -- below.
   otherScheduleOneLines <-
     interior "L5to8_other" "other_schedule_1_lines" $
       roundE (importForm usSchedule1L10 .-. importForm usSchedule1L1 .-. importForm usSchedule1L3 .-. importForm usSchedule1L5 .-. importForm usSchedule1L8z)
@@ -383,11 +385,14 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- its taxable part, ordinary and qualified
   -- dividends, Schedule C business income with its computed SE deduction,
   -- Schedule E rental income, Schedule 1 line 8z other income, Schedule D
-  -- lines 1a and 8a). Everything else counted in the federal non-wage
-  -- magnitude (other Schedule D lines and carryovers, which differ from the
-  -- Massachusetts carryover, Form 4797, pensions and IRA
-  -- distributions, federal adjustments) and the raw 12% collectibles bucket
-  -- disable it. Each fact enters by absolute value, so signed amounts cannot
+  -- lines 1a and 8a, and the retirement lines: IRA distributions and
+  -- pensions, gross and taxable, which reach line 4 as their taxable
+  -- amounts; Social Security, which Massachusetts excludes; and Schedule 1
+  -- line 7 unemployment, which reaches line 8a through the other Schedule 1
+  -- lines). Everything else counted in the federal non-wage magnitude
+  -- (other Schedule D lines and carryovers, which differ from the
+  -- Massachusetts carryover, Form 4797, federal adjustments) and the raw 12%
+  -- collectibles bucket disable it. Each fact enters by absolute value, so signed amounts cannot
   -- cancel; a business profit on Schedule SE that differs from Schedule 1 line
   -- 3 also disables it. Amounts under half a dollar enter a whole-dollar form
   -- as zero, which also absorbs floating residue in the subtraction.
@@ -405,7 +410,13 @@ maForm1 y = form "ma_1" (maYear y) $ do
               usSchedule1L8z,
               usScheduleSeL11,
               usScheduleDL1a,
-              usScheduleDL8a
+              usScheduleDL8a,
+              us1040L4a,
+              us1040L4b,
+              us1040L5a,
+              us1040L5b,
+              us1040L6a,
+              usSchedule1L7
             ]
   ntsUnmodelledFacts <-
     interior "NTS_UnmodelledFacts" "nts_unmodelled_facts" $

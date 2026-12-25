@@ -108,8 +108,12 @@ Mississippi facts: `taxpayer_adjusted_gross_income`,
 A missing fact raises `UnsupportedInputError` naming the field, the reason
 and that 0 is valid. Social Security, IRA and pension income go on their own
 inputs (`social_security_benefits`, `taxable_ira_distributions`,
-`taxable_pensions`): Form 80-105 builds income without them, as Mississippi
-exempts them in total (instructions, Line 46). A positive
+`taxable_pensions`): Form 80-105 builds income without them. Mississippi
+exempts Social Security and qualified retirement income, but an early
+(nonqualified) distribution is taxable; tenforty does not ask which, so a
+positive taxable IRA or pension amount records
+`state.retirement_income.not_applied` (value `not_included`), and
+Mississippi tax is understated if any of it was early. A positive
 `unemployment_compensation` is refused, because no input carries it to line
 47: pass unemployment in `schedule_1_income` and include it in
 `taxable_other_income`. For example, $3,000 of unemployment and nothing else

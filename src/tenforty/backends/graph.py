@@ -202,6 +202,28 @@ def _require_schedule_r_fact(
         )
 
 
+SCHEDULE_R_TENTATIVE_NODE = "us_schedule_r_L20_tentative_credit"
+
+
+def _require_schedule_r_planning_fact(tax_input: TaxReturnInput, evaluator) -> None:
+    """Refuse a marginal rate whose Schedule R slope depends on lived_with_spouse.
+
+    The credit can be 0 at the return only because the tax limit (line 21) is
+    0; its slope still follows line 20, so a positive line 20 is enough.
+    """
+    if not _schedule_r_needs_lived_with_spouse(tax_input):
+        return
+    tentative = evaluator.eval(SCHEDULE_R_TENTATIVE_NODE)
+    if tentative > 0:
+        raise _lived_with_spouse_error(
+            "A Married/Sep return with filer_65_or_older has a tentative credit "
+            f"for the elderly (Schedule R line 20) of {tentative:.2f} if the filer "
+            "lived apart from the spouse all year and none if they lived together "
+            "at any time, so its marginal rates need lived_with_spouse.",
+            None,
+        )
+
+
 _EXACT_DIFFERENCES = {"itemized_amt_difference"}
 """Naturals that are a difference of two amounts: the exact runtime reads
 them as the difference of the two canonical decimals, in Rust."""
@@ -1568,6 +1590,7 @@ class GraphBackend:
         *,
         allow_unvalidated: bool = False,
         supplied: frozenset[str] | None = None,
+        row_indices: list[int] | None = None,
     ) -> dict[str, list[float | None]]:
         """Evaluate multiple scenarios efficiently using graph batch API.
 
@@ -1576,6 +1599,8 @@ class GraphBackend:
         ``facts`` (zip only) gives each row's active state facts.
         ``supplied`` names the fields the public caller passed: each row's
         ``model_fields_set``, so an omitted default is not an explicit value.
+        ``row_indices`` (zip only) are the caller's row numbers, which a
+        refusal names; without them a refusal names the row in this batch.
         """
         if facts is not None and mode != "zip":
             raise ValueError("Per-row state facts need mode='zip'")
@@ -1759,8 +1784,12 @@ class GraphBackend:
         for node_name, field in output_pairs:
             final_results[field] = output_cols[node_name]
 
-        for row_index, (tax_input, credit) in enumerate(
-            zip(tax_inputs, final_results.pop(_SCHEDULE_R_COLUMN), strict=True)
+        positions = range(len(tax_inputs)) if row_indices is None else row_indices
+        for row_index, tax_input, credit in zip(
+            positions,
+            tax_inputs,
+            final_results.pop(_SCHEDULE_R_COLUMN),
+            strict=True,
         ):
             _require_schedule_r_fact(tax_input, credit, row_index)
 
@@ -1964,6 +1993,7 @@ class GraphBackend:
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         input_nodes = self._input_nodes(tax_input, wrt, output_nodes[0])
@@ -1996,6 +2026,7 @@ class GraphBackend:
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
         evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
         _require_declared_perturbation_ownership(tax_input, output_nodes, None)

@@ -1090,7 +1090,7 @@ def _require_ots_social_security_inputs(
             "OTS gives every married-filing-separately return the $25,000 "
             f"Social Security base amount on {where} and has no input for a "
             "filer who lived with the spouse, whose base amount is $0, so it "
-            "would understate the taxable benefits (upstream OTS report 30). "
+            "can understate the taxable benefits (upstream OTS report 30). "
             "Use backend='graph'."
         )
 
@@ -2611,7 +2611,14 @@ def _evaluate_returns(
                 _facts.active_facts(models.get(row.state or ""), row)
                 for row in row_facts
             ]
-            outputs = _graph_batch_outputs(*group, rows, policy, active_facts, supplied)
+            outputs = _graph_batch_outputs(
+                *group,
+                rows,
+                policy,
+                active_facts,
+                supplied,
+                row_indices=list(row_indices[group]),
+            )
             if outputs is not None:
                 evaluated = [
                     params
@@ -2855,6 +2862,8 @@ def _graph_batch_outputs(
     policy: OTSErrorPolicy,
     facts: list[dict[str, object]],
     supplied: frozenset[str] | None = None,
+    *,
+    row_indices: list[int] | None = None,
 ) -> list[dict] | None:
     """Evaluate one (year, state) group's rows as a graph batch; None on failure.
 
@@ -2880,6 +2889,7 @@ def _graph_batch_outputs(
             facts=facts,
             allow_unvalidated=True,
             supplied=supplied,
+            row_indices=row_indices,
         )
         return [
             {

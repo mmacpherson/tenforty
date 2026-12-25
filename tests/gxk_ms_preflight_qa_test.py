@@ -183,3 +183,16 @@ def test_native_rejects_unprepared_arbitrary_graph_input(native_qa):
     payload["inputs"].append(("ms_80105_L50_ira", {"n": "1", "d": "1"}))
     with pytest.raises(GraphInputError):
         native_qa._qa_ms_prepared(graph, json.dumps(payload))
+
+
+def test_native_refuses_more_than_64_prepared_inputs(native_qa):
+    """The prepared-input transport cap is 64: a 65-entry request is refused."""
+    from tenforty import _exact_ms_preflight_qa
+
+    graph, payload = _exact_ms_preflight_qa._prepare(
+        model("Single", 21175), None, ("ms_80105_L17_ms_computed_tax",), 1 << 30
+    )
+    payload["inputs"] = [payload["inputs"][0]] * 65
+    with pytest.raises(GraphInputError) as refused:
+        native_qa._qa_ms_prepared(graph, json.dumps(payload))
+    assert refused.value.code == "invalid_config"

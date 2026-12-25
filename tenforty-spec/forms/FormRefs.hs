@@ -246,3 +246,24 @@ usSchedule3L1 = lineRef "us_schedule_3" "L1"
 
 usSchedule3L2 :: LineRef Dollars
 usSchedule3L2 = lineRef "us_schedule_3" "L2"
+
+us1040L4a :: LineRef Dollars
+us1040L4a = lineRef "us_1040" "L4a"
+
+us1040L5a :: LineRef Dollars
+us1040L5a = lineRef "us_1040" "L5a"
+
+usSchedule1L7 :: LineRef Dollars
+usSchedule1L7 = lineRef "us_schedule_1" "L7"
+
+usSchedule3L3 :: LineRef Dollars
+usSchedule3L3 = lineRef "us_schedule_3" "L3"
+
+usSchedule3L4 :: LineRef Dollars
+usSchedule3L4 = lineRef "us_schedule_3" "L4"
+
+usSchedule3L6d :: LineRef Dollars
+usSchedule3L6d = lineRef "us_schedule_3" "L6d"
+
+usSchedule3L6f :: LineRef Dollars
+usSchedule3L6f = lineRef "us_schedule_3" "L6f"

@@ -2480,11 +2480,12 @@ RETIREMENT_DISTRIBUTIONS_ASSUMPTION = Assumption(
     value="qualified",
     text=(
         "taxable_ira_distributions and taxable_pensions are taken as ordinary "
-        "income only: tenforty assumes no additional tax applies (the 10% tax "
-        "on early distributions, Form 5329 or Schedule 2 line 8), as for a "
-        "recipient 59 1/2 or older or one meeting another exception. If a "
-        "distribution was early or was a required minimum distribution not "
-        "taken, the federal tax is understated."
+        "income only: tenforty adds no additional tax on them. Additional tax "
+        "can be due: the 10% tax on a distribution before age 59 1/2 unless an "
+        "exception applies (Form 5329, Schedule 2 line 8), and the excise tax "
+        "on a required minimum distribution not taken unless it is waived, "
+        "which applies to the amount not distributed rather than to a "
+        "distribution. If either applies, the federal tax is understated."
     ),
 )
 
@@ -2518,13 +2519,12 @@ _STATE_APPLIES_RETIREMENT_RULE: dict[str, frozenset[str]] = {
     "NY": frozenset({"social_security_benefits"}),
     # Form 1 builds income from its own lines and has none for Social Security.
     "MA": frozenset({"social_security_benefits"}),
-    # Form 80-105 builds income from its own lines and exempts all three in
-    # total (instructions, Line 46); unemployment is refused instead.
-    "MS": frozenset(
-        {"social_security_benefits", "taxable_ira_distributions", "taxable_pensions"}
-    ),
+    # Form 80-105 builds income from its own lines and has none for Social
+    # Security, which Mississippi exempts; unemployment is refused instead.
+    "MS": frozenset({"social_security_benefits"}),
     # NJ-1040 builds income from its own lines and has none for Social
-    # Security; taxable IRA and pension amounts are refused instead.
+    # Security, which New Jersey exempts; taxable IRA and pension amounts are
+    # refused instead.
     "NJ": frozenset(
         {"social_security_benefits", "taxable_ira_distributions", "taxable_pensions"}
     ),
@@ -2532,6 +2532,60 @@ _STATE_APPLIES_RETIREMENT_RULE: dict[str, frozenset[str]] = {
 _STATE_BUILDS_OWN_INCOME = frozenset({"MS", "NJ", "PA"})
 """Graph state returns that never read federal AGI, so a federal input not
 carried to one of their own lines is left out of state income."""
+_GROSS_AND_TAXABLE = (
+    ("ira_distributions", "taxable_ira_distributions"),
+    ("pensions", "taxable_pensions"),
+)
+
+
+def _state_retirement_text(
+    state: str, engine: str, taxed: list[str], untaxed_gross: list[str]
+) -> tuple[str, str]:
+    """Return the record's value and text for one state return."""
+    parts: list[str] = []
+    builds_own = engine == "graph" and state in _STATE_BUILDS_OWN_INCOME
+    if taxed and builds_own and state == "MS":
+        parts.append(
+            f"{', '.join(taxed)} not included in MS income: Form 80-105 builds "
+            "income from its own lines and none carries them. Mississippi exempts "
+            "qualified retirement income, but an early (nonqualified) "
+            "distribution is taxable, so Mississippi tax is understated if any "
+            "of it was early."
+        )
+    elif taxed and builds_own:
+        parts.append(
+            f"{', '.join(taxed)} not included in {state} income: the {state} "
+            "return builds income from its own lines, and no input carries this "
+            f"income to them. {state}'s treatment of it was not researched, so "
+            "state tax may be understated or overstated."
+        )
+    elif taxed and engine == "graph" and state == "MA":
+        parts.append(
+            f"{', '.join(taxed)} reach MA income at their federal taxable "
+            "amounts: taxable IRA and pension amounts on Form 1 line 4 and "
+            "unemployment compensation on line 8a. Massachusetts's own treatment "
+            "(contributory and Massachusetts public pensions, and a different "
+            "taxable amount or basis) was not applied or researched, so "
+            "Massachusetts tax may be overstated or understated."
+        )
+    elif taxed:
+        parts.append(
+            f"{', '.join(taxed)} reach {state} income at their federal taxable "
+            f"amounts, through federal adjusted gross income. {state}'s own "
+            "treatment of Social Security, pensions, IRA distributions and "
+            "unemployment compensation (exclusions, subtractions, credits, or a "
+            "different taxable amount or basis) was not applied or researched, "
+            "so state tax may be overstated or understated."
+        )
+    if untaxed_gross:
+        parts.append(
+            f"The part of {', '.join(untaxed_gross)} that is not federally "
+            f"taxable does not reach {state} income; {state} may tax some of it, "
+            "so state tax may be understated."
+        )
+    parts.append("Treat the state figures as provisional.")
+    value = "not_included" if builds_own else "federal_treatment"
+    return value, " ".join(parts)
 
 
 def state_retirement_income_assumption(
@@ -2547,36 +2601,24 @@ def state_retirement_income_assumption(
         if row.engine == "graph"
         else frozenset()
     )
-    names = [
+    taxed = [
         name
         for name in _RETIREMENT_INCOME_INPUTS
         if name not in applied and _positive_amount(inputs, name) > 0
     ]
-    if not names:
+    untaxed_gross = [
+        gross
+        for gross, taxable in _GROSS_AND_TAXABLE
+        if _positive_amount(inputs, gross) > _positive_amount(inputs, taxable)
+    ]
+    if not (taxed or untaxed_gross):
         return None
-    listed = ", ".join(names)
-    if row.engine == "graph" and row.state in _STATE_BUILDS_OWN_INCOME:
-        text = (
-            f"{listed} not included in {row.state} income: the {row.state} return "
-            "builds income from its own lines, and no input carries this income "
-            f"to them. {row.state}'s treatment of it was not researched, so "
-            "state tax may be understated or overstated. Treat the state figures "
-            "as provisional."
-        )
-    else:
-        text = (
-            f"{listed} reach {row.state} income only as federally taxed, through "
-            f"federal adjusted gross income. {row.state}'s own provisions for "
-            "Social Security, pensions, IRA distributions or unemployment "
-            "compensation (exclusions, subtractions or credits) were not applied "
-            "or researched, so state tax may be overstated. Treat the state "
-            "figures as provisional."
-        )
+    value, text = _state_retirement_text(row.state, row.engine, taxed, untaxed_gross)
     return Assumption(
         id=STATE_RETIREMENT_INCOME_ID,
         state=row.state,
         input_path=None,
-        value="federal_treatment",
+        value=value,
         text=text,
     )
 
