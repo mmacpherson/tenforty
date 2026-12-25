@@ -593,20 +593,30 @@ impl<'a> Lowering<'a> {
             && self.request.supplied_naturals.contains(self.field(concept))
     }
 
-    /// The `federal.facts` writes: only nonzero values, after derivation.
-    fn federal_inputs(&mut self) -> Result<BTreeMap<String, String>, ShadowError> {
+    /// The `federal.facts` writes as (node name, node, value): only nonzero
+    /// values, after derivation.
+    fn federal_writes(&mut self) -> Result<Vec<(String, NodeId, Exact)>, ShadowError> {
         let manifest = self.manifest;
-        let mut inputs = BTreeMap::new();
+        let mut writes = Vec::new();
         for fact in &manifest.federal_facts {
             let value = match &fact.source {
                 FederalSource::Concept(concept) => self.value(concept)?,
                 FederalSource::Derivation(id) => self.value(id)?,
             };
             if !exact_is_zero(&value) {
-                inputs.insert(fact.node_name.clone(), format_exact(&value));
+                writes.push((fact.node_name.clone(), fact.node_id, value));
             }
         }
-        Ok(inputs)
+        Ok(writes)
+    }
+
+    /// The `federal.facts` writes, formatted by node name.
+    fn federal_inputs(&mut self) -> Result<BTreeMap<String, String>, ShadowError> {
+        Ok(self
+            .federal_writes()?
+            .into_iter()
+            .map(|(name, _, value)| (name, format_exact(&value)))
+            .collect())
     }
 }
 
@@ -672,7 +682,13 @@ fn prepare_form(
     let mut normalized_inputs = BTreeMap::new();
     let mut presence_flags = BTreeMap::new();
     let mut bound_facts = BTreeMap::new();
-    let mut runtime_inputs: HashMap<NodeId, Exact> = HashMap::new();
+    // The lowered federal values come first, so state line conventions read
+    // the same normalized federal nodes Python's runtime holds.
+    let mut runtime_inputs: HashMap<NodeId, Exact> = lowering
+        .federal_writes()?
+        .into_iter()
+        .map(|(_, id, value)| (id, value))
+        .collect();
     let mut node_ints: HashMap<NodeId, i128> = HashMap::new();
     let mut supplied_nodes: BTreeSet<NodeId> = BTreeSet::new();
     let mut supplied_fields: BTreeSet<String> = BTreeSet::new();
@@ -1619,6 +1635,35 @@ mod tests {
                     Some(&"2".to_owned()),
                     "{jurisdiction} {year}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn line_conventions_read_the_lowered_federal_inputs() {
+        let housing = "in.schedule_2.lines_1_2.housing_deductions_not_claimed";
+        let us_interest = "in.schedule_2.line_4.us_obligation_interest_taxed";
+        for year in [2024u16, 2025u16] {
+            for (naturals, expected) in [
+                (
+                    json!({"taxable_interest": 5000}),
+                    vec![us_interest, housing],
+                ),
+                (json!({"qualified_dividends": 3000}), vec![housing]),
+                (json!({}), vec![]),
+            ] {
+                let supplied: Vec<String> = naturals.as_object().unwrap().keys().cloned().collect();
+                let out = run(json!({
+                    "year": year, "jurisdiction": "IN", "status": "Single",
+                    "naturals": naturals, "supplied_naturals": supplied,
+                    "state_facts": {"county_code": 29}
+                }));
+                assert_eq!(out.outcome, "ok", "{year}: {:?}", out.error);
+                let mut assumptions = out.assumptions.unwrap();
+                assumptions.sort();
+                let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
+                expected.sort();
+                assert_eq!(assumptions, expected, "{year} {naturals}");
             }
         }
     }

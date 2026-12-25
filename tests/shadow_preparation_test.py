@@ -817,7 +817,6 @@ def test_live_shadow_preparation_sample() -> None:
     # ny.household_credit.separate_spouse_not_supplied on Rust) fails immediately.
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
-    in_housing = "in.schedule_2.lines_1_2.housing_deductions_not_claimed"
     ny_city = "ny.it201.city_resident_tax_not_included"
     ny_414h = "ny.it201.line_21.no_414h_contributions"
     mi_city = "mi.city_income_tax_not_included"
@@ -834,14 +833,8 @@ def test_live_shadow_preparation_sample() -> None:
         expected_assumption_diffs[f"fed_ctc_active_{y}"] = ([f8959], [])
         expected_assumption_diffs[f"oh_joint_false_{y}"] = ([f8959], [])
         expected_assumption_diffs[f"oh_joint_true_{y}"] = ([f8959], [])
-        expected_assumption_diffs[f"in_county_zero_{y}"] = (
-            sorted([f8959, in_housing]),
-            [],
-        )
-        expected_assumption_diffs[f"in_county_active_{y}"] = (
-            sorted([f8959, in_housing]),
-            [],
-        )
+        expected_assumption_diffs[f"in_county_zero_{y}"] = ([f8959], [])
+        expected_assumption_diffs[f"in_county_active_{y}"] = ([f8959], [])
         expected_assumption_diffs[f"ny_omitted_{y}"] = (
             sorted([f8959, ny_city, ny_414h]),
             [],
@@ -1005,3 +998,63 @@ def test_explicit_zero_bound_facts_give_the_omitted_return(
     omitted = evaluate_return(**base)
     explicit = evaluate_return(**base, **zeros)
     assert explicit.model_dump() == omitted.model_dump()
+
+
+IN_HOUSING = "in.schedule_2.lines_1_2.housing_deductions_not_claimed"
+IN_US_INTEREST = "in.schedule_2.line_4.us_obligation_interest_taxed"
+
+
+def _indiana_federal_probe_cases() -> list[dict[str, Any]]:
+    """Indiana returns whose line conventions read lowered federal nodes."""
+    probes = [
+        ("in_wages_interest", {"w2_income": 80_000, "taxable_interest": 5_000}),
+        ("in_wages_dividends", {"w2_income": 80_000, "qualified_dividends": 3_000}),
+        ("in_interest_only", {"taxable_interest": 5_000}),
+        ("in_dividends_only", {"qualified_dividends": 3_000}),
+    ]
+    return [
+        {
+            "case_id": f"{case_id}_{year}",
+            "family": "in_federal_conventions",
+            "year": year,
+            "jurisdiction": "IN",
+            "status": "Single",
+            "standard_or_itemized": "Auto",
+            "naturals": naturals,
+            "state_facts": {"county_code": 29},
+        }
+        for year in (2024, 2025)
+        for case_id, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_indiana_conventions_read_lowered_federal_values() -> None:
+    """Rust reads interest and normalized dividends on federal nodes, as Python does.
+
+    No rent or property tax is given, so the housing notice applies whenever
+    Indiana taxes income; the U.S. obligation notice reads federal line 2b,
+    so only taxable interest raises it. Dividends reach Indiana only through
+    federal AGI, with ordinary dividends lifted to the qualified amount.
+    """
+    cases = _indiana_federal_probe_cases()
+    py_rows = run_python_shadow(cases)
+    rs_rows = run_rust_shadow(cases)
+    report = compare_shadow_runs(cases, py_rows, rs_rows)
+    assert report["paired_ok"] == len(cases)
+    assert report["binding_diffs"] == []
+    f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
+    expected_python_only = {
+        case["case_id"]: ([f8959], [])
+        for case in cases
+        if case["naturals"].get("w2_income")
+    }
+    assert {
+        d["case_id"]: (d["python_only"], d["rust_only"])
+        for d in report["assumption_diffs"]
+    } == expected_python_only
+    for case, row in zip(cases, rs_rows, strict=True):
+        expected = {IN_HOUSING}
+        if "taxable_interest" in case["naturals"]:
+            expected.add(IN_US_INTEREST)
+        assert set(row["assumptions"]) == expected, case["case_id"]
