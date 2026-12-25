@@ -44,6 +44,7 @@ def _assumption_ids(state: str) -> set[str]:
         if form is not None:
             ids |= {convention["id"] for convention in form.get("conventions", ())}
             ids |= {convention["id"] for convention in form.get("line_conventions", ())}
+            ids |= {entry["id"] for entry in form["reported_when"]}
     return ids
 
 

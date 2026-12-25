@@ -7,6 +7,7 @@ where
 
 import Data.Text (Text)
 import FormRefs
+import ReportedAssumptions
 import TablesMI2024
 import TenForty
 
@@ -27,6 +28,7 @@ subtractionsDescription =
 
 mi1040_2024 :: Either FormError Form
 mi1040_2024 = form "mi_1040" 2024 $ do
+  michiganReportedAssumptions
   -- Every entry is a whole dollar, 50 cents rounding up (book page 5,
   -- https://www.michigan.gov/taxes/-/media/Project/Websites/taxes/Forms/IIT/TY2024/MI-1040-Instructions.pdf).
 

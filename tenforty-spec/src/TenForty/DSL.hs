@@ -21,6 +21,7 @@ module TenForty.DSL
     reportedConvention,
     reportedConventionUnlessSupplied,
     reportedWhenLine,
+    reportedWhen,
     ignoredByLaw,
     publicOutput,
     noIndividualIncomeTax,
@@ -214,6 +215,11 @@ ignoredByLaw concept citation scope = declare (DeclaredIgnored (IgnoredByLaw con
 
 reportedWhenLine :: Text -> Text -> LineId -> Bool -> Text -> FormBuilder ()
 reportedWhenLine ident path lid eitcOnly message = declare (ReportedWhenLine ident path lid eitcOnly message)
+
+-- | An assumption reported when a condition on the request holds; it reads
+-- no line, so it adds nothing to the graph.
+reportedWhen :: Text -> Text -> ReportValue -> ReportCondition -> Text -> FormBuilder ()
+reportedWhen ident path value condition message = declare (ReportedWhen ident path value condition message)
 
 -- | Declare that the jurisdiction levies no individual income tax; the line
 -- carries its zero tax. The form may have no inputs and no other obligation.
