@@ -1293,7 +1293,8 @@ class TaxReturnInput(BaseModel):
         )
         if special > 0 and special > Fraction(str(self.long_term_capital_gains)):
             raise ValueError(
-                f"collectibles_gain + unrecaptured_section_1250_gain = {float(special)!r} "
+                f"collectibles_gain={self.collectibles_gain!r} + "
+                f"unrecaptured_section_1250_gain={self.unrecaptured_section_1250_gain!r} "
                 f"exceeds long_term_capital_gains={self.long_term_capital_gains!r}: "
                 "both are parts of the long-term gain, which must include them."
             )

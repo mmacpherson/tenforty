@@ -17,14 +17,15 @@
   `short_term_capital_gains` raises `UnsupportedInputError` (code
   `special_rate_gain_with_loss`). OTS refuses a positive amount in every year
   (code `ots_special_rate_gain`), so 2018–2023 cannot compute these gains.
-- Missouri and Oregon start from federal tax, so their state tax follows the
-  corrected federal tax. Massachusetts (Schedule B collectibles) and Montana
+- Missouri and Oregon allow a deduction for federal tax, so the higher
+  federal tax these gains produce can increase it and lower their state tax. Massachusetts (Schedule B collectibles) and Montana
   (Form 2 line 2) record what they leave out in `result.assumptions`
   ([State facts](docs/state-facts.md)).
 - A return with either amount positive records
   `federal.schedule_d.lines_18_19.final_amounts_as_supplied`: the amounts are
   used as the final Schedule D lines 18 and 19, with no loss allocation or
-  excluded source worked.
+  excluded source worked. A negative short_term_capital_gains is still
+  refused beside either amount.
 - With both inputs 0, results are unchanged.
 
 ### Added — `filer_blind` and `spouse_blind`

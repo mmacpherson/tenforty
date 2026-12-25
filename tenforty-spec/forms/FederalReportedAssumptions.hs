@@ -44,4 +44,4 @@ specialRateGainAssumption =
     ""
     (ReportText "as_supplied")
     (ReportAny [ReportPositive "collectibles-gain", ReportPositive "unrecaptured-section-1250-gain"])
-    "collectibles_gain and unrecaptured_section_1250_gain are used as the final Schedule D line 18 and 19 amounts. tenforty does not work the 28% Rate Gain Worksheet or the Unrecaptured Section 1250 Gain Worksheet, so it does not allocate a loss or carryover to these gains or adjust for a source those worksheets treat separately (such as the section 1202 exclusion). If any applies, enter the amounts after those worksheets."
+    "collectibles_gain and unrecaptured_section_1250_gain are used as the final Schedule D line 18 and 19 amounts. tenforty does not work the 28% Rate Gain Worksheet or the Unrecaptured Section 1250 Gain Worksheet, so it does not allocate a loss or carryover to these gains or adjust for a source those worksheets treat separately (such as the section 1202 exclusion). If any applies, enter the amounts those worksheets give; a negative short_term_capital_gains is still refused beside either amount, whatever the worksheets give."

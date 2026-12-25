@@ -24,12 +24,15 @@ Computation Worksheet is exact to the cent and the tolerance is a cent.
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
 import tenforty
+from tenforty.errors import GraphInputError, GraphSolverError
 from tenforty.models import UnsupportedInputError
 
 STATUSES = ("Single", "Married/Joint", "Married/Sep", "Head_of_House")
@@ -150,11 +153,27 @@ def test_tax_is_nondecreasing_in_each_special_amount(base, data, which):
     )
 
 
+def test_oversum_of_huge_amounts_is_a_validation_error():
+    """Amounts whose float sum overflows still get the validation error, not OverflowError."""
+    with pytest.raises(
+        ValidationError,
+        match=r"collectibles_gain=1e\+308 \+ unrecaptured_section_1250_gain=1e\+308 "
+        r"exceeds long_term_capital_gains=1e\+308",
+    ):
+        tenforty.evaluate_return(
+            year=2025,
+            filing_status="Single",
+            long_term_capital_gains=1e308,
+            collectibles_gain=1e308,
+            unrecaptured_section_1250_gain=1e308,
+        )
+
+
 def test_special_amounts_beyond_the_long_term_gain_are_rejected():
     """The two parts may not add up to more than the long-term gain."""
     with pytest.raises(
         ValidationError,
-        match=r"collectibles_gain \+ unrecaptured_section_1250_gain = 70000\.0 "
+        match=r"collectibles_gain=40000\.0 \+ unrecaptured_section_1250_gain=30000\.0 "
         r"exceeds long_term_capital_gains=60000\.0",
     ):
         tenforty.evaluate_return(
@@ -450,8 +469,8 @@ def test_state_special_gain_records(year, state, special, record):
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize("state", ["MO", "OR"])
-def test_states_starting_from_federal_tax_follow_it(year, state):
-    """Missouri and Oregon subtract federal tax, so the higher federal tax lowers theirs."""
+def test_federal_tax_deduction_states_can_lower_state_tax(year, state):
+    """Missouri and Oregon deduct federal tax: a higher federal tax can lower theirs."""
     base = {
         "year": year,
         "state": state,
@@ -466,3 +485,188 @@ def test_states_starting_from_federal_tax_follow_it(year, state):
     collectibles = tenforty.evaluate_return(**base, collectibles_gain=30_000)
     assert collectibles.federal_total_tax > preferential.federal_total_tax
     assert collectibles.state_total_tax < preferential.state_total_tax
+
+
+SPECIAL_AXES = [
+    ("collectibles_gain", "unrecaptured_section_1250_gain"),
+    ("unrecaptured_section_1250_gain", "collectibles_gain"),
+]
+
+
+def _solve_base(year: int, other: str) -> dict:
+    return {
+        "year": year,
+        "filing_status": "Single",
+        "w2_income": 150_000,
+        "long_term_capital_gains": 100_000,
+        other: 30_000,
+    }
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(("axis", "other"), SPECIAL_AXES)
+@pytest.mark.parametrize("at", [0, 25_000, 70_000])
+@pytest.mark.parametrize("on_step", ["raise", "closer"])
+def test_special_axis_solves_within_the_long_term_gain(year, axis, other, at, on_step):
+    """A target the axis reaches at 0, inside, or at the long-term gain less the other part solves.
+
+    The answer stays within [0, 70,000] (100,000 less the other part's 30,000)
+    and replays to the target; the endpoint target solves to the endpoint.
+    """
+    base = _solve_base(year, other)
+    target = tenforty.evaluate_return(**base, **{axis: at}).federal_total_tax
+    solved = tenforty.solve_for_income(
+        target, **base, **{axis: 35_000}, for_input=axis, on_step=on_step
+    )
+    value = solved if on_step == "raise" else solved.value
+    assert 0 <= value <= 70_000
+    replayed = tenforty.evaluate_return(**base, **{axis: value}).federal_total_tax
+    assert abs(replayed - target) <= tenforty.SOLVE_TOLERANCE
+    if at == 70_000:
+        assert value == 70_000
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(("axis", "other"), SPECIAL_AXES)
+def test_special_axis_target_beyond_the_long_term_gain_is_a_solver_outcome(
+    year, axis, other
+):
+    """A target only an oversized part would reach is no_bracket, never a model error."""
+    base = _solve_base(year, other)
+    top = tenforty.evaluate_return(**base, **{axis: 70_000}).federal_total_tax
+    with pytest.raises(GraphSolverError) as raised:
+        tenforty.solve_for_income(top + 5_000, **base, for_input=axis)
+    assert raised.value.code == "no_bracket"
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "axis", ["collectibles_gain", "unrecaptured_section_1250_gain"]
+)
+def test_special_axis_beside_a_short_term_loss_stays_at_zero(year, axis):
+    """With a short-term loss any positive part is refused, so the search holds 0."""
+    base = {
+        "year": year,
+        "filing_status": "Single",
+        "w2_income": 150_000,
+        "long_term_capital_gains": 100_000,
+        "short_term_capital_gains": -3_000,
+    }
+    start = tenforty.evaluate_return(**base).federal_total_tax
+    with pytest.raises(GraphSolverError) as raised:
+        tenforty.solve_for_income(start + 1_000, **base, for_input=axis)
+    assert raised.value.code == "no_bracket"
+    assert raised.value.details["domain"] == [0.0, 0.0] or "[0.0, 0.0]" in str(
+        raised.value
+    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_long_term_gain_axis_stops_at_the_special_parts(year):
+    """Solving long_term_capital_gains never goes below collectibles plus 1250 gain."""
+    base = {
+        "year": year,
+        "filing_status": "Single",
+        "w2_income": 150_000,
+        "collectibles_gain": 20_000,
+        "unrecaptured_section_1250_gain": 10_000,
+    }
+    floor = tenforty.evaluate_return(
+        **base, long_term_capital_gains=30_000
+    ).federal_total_tax
+    solved = tenforty.solve_for_income(
+        floor,
+        **base,
+        long_term_capital_gains=80_000,
+        for_input="long_term_capital_gains",
+    )
+    assert solved >= 30_000
+    replayed = tenforty.evaluate_return(**base, long_term_capital_gains=solved)
+    assert abs(replayed.federal_total_tax - floor) <= tenforty.SOLVE_TOLERANCE
+    with pytest.raises(GraphSolverError) as raised:
+        tenforty.solve_for_income(
+            floor - 500,
+            **base,
+            long_term_capital_gains=80_000,
+            for_input="long_term_capital_gains",
+        )
+    assert raised.value.code == "no_bracket"
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("long_term", "other", "expected"),
+    [
+        (100_000, 30_000, 70_000.0),
+        (0.3, 0.1, 0.2),
+        (1.64, 1.48, 0.16),
+    ],
+)
+def test_special_axis_domain_is_read_as_the_model_reads_decimals(
+    long_term, other, expected
+):
+    """The upper end is the largest float the model accepts, rounded inward."""
+    from tenforty.backends.graph import _solve_domain
+    from tenforty.models import TaxReturnInput
+
+    model = TaxReturnInput(
+        year=2025,
+        filing_status="Single",
+        long_term_capital_gains=long_term,
+        unrecaptured_section_1250_gain=other,
+    )
+    lower, upper = _solve_domain(model, "collectibles_gain", 0.0)
+    assert (lower, upper) == (0.0, expected)
+    TaxReturnInput(
+        **model.model_dump(exclude={"state", "collectibles_gain"}),
+        collectibles_gain=upper,
+    )
+    with pytest.raises(ValidationError):
+        TaxReturnInput(
+            **model.model_dump(exclude={"state", "collectibles_gain"}),
+            collectibles_gain=math.nextafter(upper, math.inf),
+        )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("upper", [70_000.01, 2.0**50])
+def test_native_solver_refuses_a_domain_beyond_the_long_term_gain(upper):
+    """The Rust exact solver refuses bounds past the legal range on its own."""
+    from fractions import Fraction
+
+    from tenforty._exact_federal_qa import solve_row
+    from tenforty.models import TaxReturnInput
+
+    model = TaxReturnInput(
+        **_solve_base(2025, "unrecaptured_section_1250_gain"),
+    )
+    with pytest.raises(GraphInputError) as raised:
+        solve_row(
+            model,
+            original_ordinary=0.0,
+            outputs=("us_1040_L24_total_tax",),
+            axis="collectibles_gain",
+            target=Fraction(40_000),
+            tolerance=Fraction(1, 200),
+            seed=0.0,
+            domain=(0.0, upper),
+        )
+    assert raised.value.code == "invalid_config"
+
+
+@pytest.mark.requires_graph
+def test_float_solver_refuses_a_special_gain_node():
+    """The float solver has no domain, so a special-gain node is not an axis."""
+    with pytest.raises(GraphInputError) as raised:
+        tenforty.solve_for_income(
+            50_000,
+            year=2025,
+            w2_income=150_000,
+            long_term_capital_gains=100_000,
+            for_input="us_schedule_d_L18_collectibles_28_rate_gain",
+        )
+    assert raised.value.code == "invalid_axis"

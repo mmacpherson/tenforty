@@ -75,6 +75,50 @@ pub(crate) fn run_federal(graph: &str, payload: &str) -> Result<String, Box<Stru
     })
 }
 
+const LONG_TERM_GAIN: &str = "long_term_capital_gains";
+const SPECIAL_GAIN_PARTS: [&str; 2] = ["collectibles_gain", "unrecaptured_section_1250_gain"];
+
+/// Refuse a search domain that reaches amounts the public model refuses.
+///
+/// collectibles_gain and unrecaptured_section_1250_gain are parts of
+/// long_term_capital_gains, and neither may be positive beside a short-term
+/// loss. Amounts are read as the model reads them (the canonical shortest
+/// decimal of each float); an absent amount is zero.
+fn check_special_gain_domain(
+    raw: &[(&str, Amount)],
+    axis: &str,
+    lower: f64,
+    upper: f64,
+    site: OperationSite<'_>,
+    meter: &WorkMeter,
+) -> Result<(), Failure> {
+    let read = |name: &str| -> Result<Exact, Failure> {
+        raw.iter()
+            .find(|(raw_name, _)| *raw_name == name)
+            .map_or(Ok(Exact::zero()), |(_, amount)| amount.read(site, meter))
+    };
+    if let Some(other) = SPECIAL_GAIN_PARTS
+        .iter()
+        .find(|&&part| part != axis)
+        .filter(|_| SPECIAL_GAIN_PARTS.contains(&axis))
+    {
+        if upper > 0.0 {
+            let upper = candidate(upper, site, meter)?;
+            let loss = read("short_term_capital_gains")?.lt(&Exact::zero(), site)?;
+            let room = read(LONG_TERM_GAIN)?.sub(&read(other)?, site)?;
+            if loss || room.lt(&upper, site)? {
+                return Err(invalid("invalid_config"));
+            }
+        }
+    } else if axis == LONG_TERM_GAIN {
+        let special = read(SPECIAL_GAIN_PARTS[0])?.add(&read(SPECIAL_GAIN_PARTS[1])?, site)?;
+        if candidate(lower, site, meter)?.lt(&special, site)? {
+            return Err(invalid("invalid_config"));
+        }
+    }
+    Ok(())
+}
+
 fn run(graph: &str, request: Request) -> Result<String, Failure> {
     if request.raw.len() > 32
         || request.routes.len() > 32
@@ -177,6 +221,18 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
     let reply = if let Some([lower_bits, upper_bits]) = request.bounds {
         let lower = decode_bits(&lower_bits)?;
         let upper = decode_bits(&upper_bits)?;
+        check_special_gain_domain(
+            &raw,
+            &request.axis,
+            lower,
+            upper,
+            OperationSite {
+                node: outputs[0],
+                meter: Some(&meter),
+            },
+            &meter,
+        )
+        .map_err(|error| error.at_stage(ErrorStage::Prepare))?;
         let (seed, mode, max_trials) = match request.seed.as_deref() {
             // Outward probes double to the domain edge on each side; bisection
             // can then halve down to adjacent floats, through subnormals at zero.

@@ -3249,7 +3249,11 @@ def solve_for_income(
     float solver (capped; an untrusted proposer whose candidate is accepted
     only by the exact check), and otherwise searches outward from the input's
     value, never below zero, for two inputs whose exact outputs straddle the
-    target and bisects between them. It returns an input whose exact output
+    target and bisects between them. ``collectibles_gain`` and
+    ``unrecaptured_section_1250_gain`` are searched only up to
+    ``long_term_capital_gains`` less the other part (and held at 0 beside a
+    short-term loss), and ``long_term_capital_gains`` only down to their sum,
+    so every trial is a return the input model accepts. It returns an input whose exact output
     is within ``tenforty.SOLVE_TOLERANCE`` of the target, inclusively; which of
     several such inputs is not promised. The target is read
     as the shortest decimal that round-trips its float. Every returned input is

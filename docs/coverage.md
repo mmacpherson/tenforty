@@ -142,7 +142,11 @@ you arrived at it.
   19) are the parts of `long_term_capital_gains` taxed at those rates; they
   never add to it, and together they may not exceed it. There is no separate input for a capital
   loss carryover; net it into the matching total. Federally that gives the
-  same Schedule D result for the gain categories tenforty has. New Jersey
+  same Schedule D result only when no special-rate gain is involved. A
+  carryover can also reduce lines 18 and 19 (through the 28% Rate Gain
+  Worksheet and the Unrecaptured Section 1250 Gain Worksheet), so with either
+  amount positive, netting into the total alone is not enough: pass lines 18
+  and 19 as those worksheets give them, after the carryover. New Jersey
   and Pennsylvania allow no carryover and take the federal totals as given,
   so a netted carryover can understate their tax where it offsets gains
   they would tax; their pages report this.
@@ -278,7 +282,10 @@ taxes on Schedule 2.
   retirement deferrals or other pre-tax amounts make the boxes differ.
 - **28% rate gain and unrecaptured section 1250 gain: what is not
   modeled.** The two inputs are the amounts on Schedule D lines 18 and 19,
-  taken as given. tenforty does not work the 28% Rate Gain Worksheet or the
+  taken as given; every graph return with either positive records
+  `federal.schedule_d.lines_18_19.final_amounts_as_supplied` to say so. That
+  record is generic: it does not mean tenforty found any particular source or
+  loss, and it detects none of those listed below. tenforty does not work the 28% Rate Gain Worksheet or the
   Unrecaptured Section 1250 Gain Worksheet, so it refuses either input
   (`UnsupportedInputError`, code `special_rate_gain_with_loss`) when
   `short_term_capital_gains` is negative, because those worksheets would
@@ -290,9 +297,9 @@ taxes on Schedule 2.
   losses and carryovers netted against the 28% and section 1250 groups;
   Form 4952 investment interest elected on line 4g; and Form 2555.
 - **28% rate gain and unrecaptured section 1250 gain: states.** No state
-  applies its own treatment of these gains. Oregon and Missouri start from
-  federal tax, so their tax follows the higher federal tax these gains
-  produce. Massachusetts (Schedule B collectibles) and Montana (Form 2 line 2)
+  applies its own treatment of these gains. Oregon and Missouri allow a
+  deduction or subtraction for federal tax, so the higher federal tax these
+  gains produce can increase that deduction and lower their state tax. Massachusetts (Schedule B collectibles) and Montana (Form 2 line 2)
   record what they leave out in `result.assumptions`. Missouri's 2025
   capital gain subtraction is not computed for any gain. Vermont's capital
   gain exclusion leaves these two groups out of the gain it excludes, but
