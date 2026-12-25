@@ -73,6 +73,26 @@ FOREIGN_TAX_CREDIT = "us_schedule_3_L1_foreign_tax_credit"
 LINE_13B = "us_schedule_r_L13b_nontaxable_pensions"
 
 
+def _benefits_and_wages(status: str, agi: float, nontaxable: float):
+    """Social Security and wages giving this AGI and nontaxable benefits.
+
+    Social Security Benefits Worksheet (Form 1040 instructions): with
+    provisional income (wages plus half the benefits) at or below the base
+    amount, line 6b is 0 and every benefit dollar is nontaxable. Above it and
+    up to the second threshold, line 6b is the smaller of half the benefits
+    and half the excess; when half the excess is the larger, benefits of
+    twice the nontaxable amount make half of them taxable and half not.
+    """
+    base, second = (25_000, 34_000) if status == "Single" else (32_000, 44_000)
+    if agi + nontaxable / 2 <= base:
+        return nontaxable, agi
+    benefits = 2 * nontaxable
+    wages = agi - nontaxable
+    provisional = wages + benefits / 2
+    assert provisional <= second and (provisional - base) / 2 >= benefits / 2
+    return benefits, wages
+
+
 def _read(name: str) -> list[dict[str, str]]:
     with (FIXTURES / name).open(newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
@@ -214,8 +234,9 @@ def test_schedule_r_arithmetic_reproduces_the_published_examples(example):
     The examples take the disability route (boxes 2 and 5) or are 2023 returns,
     neither of which tenforty computes, so each is checked as Schedule R
     arithmetic: a return with the same line 10 and line 15 (the age box with
-    the same amounts), the example's AGI as wages, its line 13c on the graph's
-    line 13b input, and its Credit Limit Worksheet line 1 as Schedule 2 tax
+    the same amounts), the example's AGI, its line 13c as nontaxable Social
+    Security (line 13a; line 13b has no input), and its Credit Limit
+    Worksheet line 1 as Schedule 2 tax
     (every modelled return here has regular tax 0). Line 11 is not computed;
     in every example line 12 equals line 10, which the test asserts. The 2023
     examples run on the 2024 graph: Schedule R's amounts did not change.
@@ -227,16 +248,19 @@ def test_schedule_r_arithmetic_reproduces_the_published_examples(example):
     assert lines["SR_L12"] == lines.get("SR_L10", lines["SR_L12"])
     line_15 = 7_500 if status == "Single" else 10_000
     agi = lines.get("SR_L14", 2 * lines["SR_L17"] + line_15)
+    benefits, wages = _benefits_and_wages(status, agi, lines["SR_L13c"])
     evaluator, _ = GraphBackend()._create_evaluator(
         TaxReturnInput(
             year=graph_year,
             filing_status=status,
             filer_65_or_older=filer_65,
             spouse_65_or_older=spouse_65,
-            w2_income=agi,
+            w2_income=wages,
+            social_security_benefits=benefits,
         )
     )
-    evaluator.set(LINE_13B, lines["SR_L13c"])
+    assert evaluator.eval("us_1040_L11_agi") == pytest.approx(agi, abs=TOLERANCE)
+    assert evaluator.eval(LINE_13B) == 0
     assert evaluator.eval("us_1040_L16_tax") == 0
     if "SR_L21" in lines:
         evaluator.set(EXCESS_APTC, lines["SR_L21"])

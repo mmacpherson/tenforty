@@ -71,9 +71,7 @@
             "year": 2025
         }
     ],
-    "inputs": [
-        0
-    ],
+    "inputs": [],
     "invariants": [],
     "meta": {
         "form_id": "us_schedule_r",
@@ -84,13 +82,6 @@
     "nodes": {
         "0": {
             "id": 0,
-            "name": "L13b_nontaxable_pensions",
-            "op": {
-                "type": "input"
-            }
-        },
-        "1": {
-            "id": 1,
             "op": {
                 "form": "us_1040",
                 "line": "Filer65",
@@ -98,13 +89,24 @@
                 "year": 2025
             }
         },
+        "1": {
+            "id": 1,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "5000"
+                }
+            }
+        },
         "10": {
             "id": 10,
             "op": {
-                "form": "us_1040",
-                "line": "Spouse65",
-                "type": "import",
-                "year": 2025
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "5000"
+                }
             }
         },
         "11": {
@@ -113,40 +115,30 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "5000"
+                    "n": "0"
                 }
             }
         },
         "12": {
             "id": 12,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 9,
+                "otherwise": 11,
+                "then": 10,
+                "type": "if_positive"
             }
         },
         "13": {
             "id": 13,
             "op": {
-                "cond": 10,
+                "cond": 4,
                 "otherwise": 12,
-                "then": 11,
+                "then": 8,
                 "type": "if_positive"
             }
         },
         "14": {
             "id": 14,
-            "op": {
-                "cond": 5,
-                "otherwise": 13,
-                "then": 9,
-                "type": "if_positive"
-            }
-        },
-        "15": {
-            "id": 15,
             "op": {
                 "form": "us_1040",
                 "line": "Filer65",
@@ -154,13 +146,23 @@
                 "year": 2025
             }
         },
-        "16": {
-            "id": 16,
+        "15": {
+            "id": 15,
             "op": {
                 "form": "us_1040",
                 "line": "LivedWithSpouse",
                 "type": "import",
                 "year": 2025
+            }
+        },
+        "16": {
+            "id": 16,
+            "op": {
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "17": {
@@ -169,27 +171,27 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "0"
+                    "n": "3750"
                 }
             }
         },
         "18": {
             "id": 18,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "3750"
-                }
+                "cond": 15,
+                "otherwise": 17,
+                "then": 16,
+                "type": "if_positive"
             }
         },
         "19": {
             "id": 19,
             "op": {
-                "cond": 16,
-                "otherwise": 18,
-                "then": 17,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "2": {
@@ -198,36 +200,36 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "5000"
+                    "n": "0"
                 }
             }
         },
         "20": {
             "id": 20,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 14,
+                "otherwise": 19,
+                "then": 18,
+                "type": "if_positive"
             }
         },
         "21": {
             "id": 21,
             "op": {
-                "cond": 15,
-                "otherwise": 20,
-                "then": 19,
-                "type": "if_positive"
+                "form": "us_1040",
+                "line": "Filer65",
+                "type": "import",
+                "year": 2025
             }
         },
         "22": {
             "id": 22,
             "op": {
-                "form": "us_1040",
-                "line": "Filer65",
-                "type": "import",
-                "year": 2025
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "5000"
+                }
             }
         },
         "23": {
@@ -236,36 +238,36 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "5000"
+                    "n": "0"
                 }
             }
         },
         "24": {
             "id": 24,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 21,
+                "otherwise": 23,
+                "then": 22,
+                "type": "if_positive"
             }
         },
         "25": {
             "id": 25,
             "op": {
-                "cond": 22,
-                "otherwise": 24,
-                "then": 23,
-                "type": "if_positive"
+                "form": "us_1040",
+                "line": "Filer65",
+                "type": "import",
+                "year": 2025
             }
         },
         "26": {
             "id": 26,
             "op": {
-                "form": "us_1040",
-                "line": "Filer65",
-                "type": "import",
-                "year": 2025
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "5000"
+                }
             }
         },
         "27": {
@@ -274,65 +276,54 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "5000"
+                    "n": "0"
                 }
             }
         },
         "28": {
             "id": 28,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 25,
+                "otherwise": 27,
+                "then": 26,
+                "type": "if_positive"
             }
         },
         "29": {
             "id": 29,
+            "name": "L10_initial_amount",
             "op": {
-                "cond": 26,
-                "otherwise": 28,
-                "then": 27,
-                "type": "if_positive"
+                "type": "by_status",
+                "values": {
+                    "head_of_household": 24,
+                    "married_joint": 13,
+                    "married_separate": 20,
+                    "qualifying_widow": 28,
+                    "single": 3
+                }
             }
         },
         "3": {
             "id": 3,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
+                "cond": 0,
+                "otherwise": 2,
+                "then": 1,
+                "type": "if_positive"
             }
         },
         "30": {
             "id": 30,
-            "name": "L10_initial_amount",
             "op": {
-                "type": "by_status",
-                "values": {
-                    "head_of_household": 25,
-                    "married_joint": 14,
-                    "married_separate": 21,
-                    "qualifying_widow": 29,
-                    "single": 4
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
                 }
             }
         },
         "31": {
             "id": 31,
-            "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "0"
-                }
-            }
-        },
-        "32": {
-            "id": 32,
             "op": {
                 "form": "us_1040",
                 "line": "L6a",
@@ -340,8 +331,8 @@
                 "year": 2025
             }
         },
-        "33": {
-            "id": 33,
+        "32": {
+            "id": 32,
             "op": {
                 "form": "us_1040",
                 "line": "L6b",
@@ -349,29 +340,40 @@
                 "year": 2025
             }
         },
+        "33": {
+            "id": 33,
+            "op": {
+                "left": 31,
+                "right": 32,
+                "type": "sub"
+            }
+        },
         "34": {
             "id": 34,
+            "name": "L13a_nontaxable_social_security",
             "op": {
-                "left": 32,
+                "left": 30,
                 "right": 33,
-                "type": "sub"
+                "type": "max"
             }
         },
         "35": {
             "id": 35,
-            "name": "L13a_nontaxable_social_security",
+            "name": "L13b_nontaxable_pensions",
             "op": {
-                "left": 31,
-                "right": 34,
-                "type": "max"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "36": {
             "id": 36,
             "name": "L13c_nontaxable_total",
             "op": {
-                "left": 35,
-                "right": 0,
+                "left": 34,
+                "right": 35,
                 "type": "add"
             }
         },
@@ -408,10 +410,10 @@
         "4": {
             "id": 4,
             "op": {
-                "cond": 1,
-                "otherwise": 3,
-                "then": 2,
-                "type": "if_positive"
+                "form": "us_1040",
+                "line": "Filer65",
+                "type": "import",
+                "year": 2025
             }
         },
         "40": {
@@ -517,7 +519,7 @@
             "id": 5,
             "op": {
                 "form": "us_1040",
-                "line": "Filer65",
+                "line": "Spouse65",
                 "type": "import",
                 "year": 2025
             }
@@ -526,7 +528,7 @@
             "id": 50,
             "name": "L19_reduced_amount",
             "op": {
-                "left": 30,
+                "left": 29,
                 "right": 49,
                 "type": "sub"
             }
@@ -619,10 +621,11 @@
         "6": {
             "id": 6,
             "op": {
-                "form": "us_1040",
-                "line": "Spouse65",
-                "type": "import",
-                "year": 2025
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "7500"
+                }
             }
         },
         "60": {
@@ -657,33 +660,32 @@
                 "type": "literal",
                 "value": {
                     "d": "1",
-                    "n": "7500"
+                    "n": "5000"
                 }
             }
         },
         "8": {
             "id": 8,
             "op": {
-                "type": "literal",
-                "value": {
-                    "d": "1",
-                    "n": "5000"
-                }
+                "cond": 5,
+                "otherwise": 7,
+                "then": 6,
+                "type": "if_positive"
             }
         },
         "9": {
             "id": 9,
             "op": {
-                "cond": 6,
-                "otherwise": 8,
-                "then": 7,
-                "type": "if_positive"
+                "form": "us_1040",
+                "line": "Spouse65",
+                "type": "import",
+                "year": 2025
             }
         }
     },
     "outputs": [
-        30,
-        35,
+        29,
+        34,
         37,
         50,
         54,

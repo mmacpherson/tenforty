@@ -55,11 +55,11 @@ usScheduleR year = form "us_schedule_r" year $ do
   l13a <-
     interior "L13a" "nontaxable_social_security" $
       importForm us1040L6a `subtractNotBelowZero` importForm us1040L6b
-  l13b <-
-    keyInput
-      "L13b"
-      "nontaxable_pensions"
-      "Nontaxable veterans' pensions and other pensions, annuities or disability benefits excluded under a law other than the Internal Revenue Code"
+  -- Line 13b: nontaxable veterans' pensions and other pensions, annuities
+  -- or disability benefits excluded under a law other than the Internal
+  -- Revenue Code. No input carries them, so the line is 0; leaving out a
+  -- qualifying amount overstates the credit.
+  l13b <- interior "L13b" "nontaxable_pensions" (dollars 0)
   l13c <- interior "L13c" "nontaxable_total" (l13a .+. l13b)
 
   l14 <- interior "L14" "agi" $ importForm us1040L11
