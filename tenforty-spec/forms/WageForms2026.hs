@@ -9,6 +9,7 @@ module WageForms2026 (wageForms, excludedInputs, boxInputs, boxDescriptors, requ
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Refundable2026 (refundable)
 import TenForty
 import US1040Core_2026 (ordinary1040With)
 import USForm2441_2026 (wageCare)
@@ -47,7 +48,8 @@ wageForms =
     ("us_schedule_1_2026.json", adjustments),
     ("us_schedule_se_2026.json", usScheduleSE_2026 >>= wire [("L2", lineRef "us_schedule_1" "FirstBusiness")]),
     ("us_schedule_se_b_2026.json", scheduleSEFor "us_schedule_se_b" >>= wire [("L2", lineRef "us_schedule_1" "SecondBusiness")]),
-    ("se_scope_2026.json", seScope)
+    ("se_scope_2026.json", seScope),
+    ("refunds_2026.json", refundable)
   ]
   where
     wire links frm = case connectInputs frm links of

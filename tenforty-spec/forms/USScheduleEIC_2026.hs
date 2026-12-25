@@ -1,6 +1,6 @@
-module USScheduleEIC_2026 (eicColumns2026) where
+module USScheduleEIC_2026 (eicColumns2026, wageEIC) where
 
-import ScheduleEICCommon (EicColumn (..))
+import ScheduleEICCommon (EicColumn (..), tableEntry)
 import TenForty
 
 -- Rev. Proc. 2025-32 §4.06(1), p. 15 and 26 USC §32(b)(1).
@@ -16,3 +16,14 @@ eicColumns2026 =
   where
     withChildren = threshold 23890 31160
     threshold other joint = byStatus other joint other other other
+
+-- Pub 596 ch. 4. In this wage-only slice AGI and earned income coincide.
+-- tableEntry is checked against every interval in the published table,
+-- including the maximum-credit rows and the eight shortened final rows.
+wageEIC :: Expr Dollars -> Expr Dollars -> Expr Dollars
+wageEIC wages children =
+  let (none, one, two, three) = eicColumns2026
+      at column = tableEntry column wages
+   in ifGte children (dollars 3) (at three) $
+        ifGte children (dollars 2) (at two) $
+          ifPos children (at one) (at none)

@@ -43,4 +43,4 @@ wageCredits = form "us_form_8812" 2026 $ do
       canonical = dollars 1 .*. (roundE (available .*. rate 10000) ./. dollars 10000)
       difference = (limit `subtractNotBelowZero` canonical) .+. (canonical `subtractNotBelowZero` limit)
   _ <- keyOutput "Mismatch" "provisional_limit" "Supplied limit disagrees with line 18" (ifPos count difference limit)
-  outputs ["L14", "Mismatch"]
+  outputs ["L4", "L12", "L14", "Mismatch"]
