@@ -1043,3 +1043,127 @@ def test_indiana_conventions_read_lowered_federal_values() -> None:
         if case["naturals"].get("w2_income"):
             expected.add(f8959)
         assert set(row["assumptions"]) == expected, case["case_id"]
+
+
+NEGATIVE_INPUT_KINDS = {"validation_error": "unsupported_input"}
+"""Python's pydantic refusal and the Rust preparer's refusal of the same input."""
+
+
+def _negative_input_cases() -> list[dict[str, Any]]:
+    """Negative counts and amounts, outside the pinned sample."""
+    probes = [
+        ("num_dependents", {"num_dependents": -1}),
+        ("num_ctc_dependents", {"num_dependents": 1, "num_ctc_dependents": -1}),
+        ("num_eitc_children", {"num_eitc_children": -1}),
+        ("tax_exempt_interest", {"tax_exempt_interest": -1.0}),
+        ("qbi_w2_wages", {"qbi_w2_wages": -1.0}),
+        ("state_and_local_taxes", {"state_and_local_taxes": -1.0}),
+        ("w2_income", {"w2_income": -1.0}),
+    ]
+    return [
+        {
+            "case_id": f"negative_{field}_{jurisdiction}_{year}",
+            "family": "negative_inputs",
+            "year": year,
+            "jurisdiction": jurisdiction,
+            "status": "Single",
+            "standard_or_itemized": "Auto",
+            "naturals": {"w2_income": 50_000} | naturals,
+            "state_facts": {},
+            "refused_field": field,
+        }
+        for year in (2024, 2025)
+        for jurisdiction in ("US", "NY")
+        for field, naturals in probes
+    ]
+
+
+@pytest.mark.requires_graph
+def test_both_preparers_refuse_the_same_negative_inputs() -> None:
+    """Python and Rust refuse each negative count and nonnegative amount alike.
+
+    Both name the input. Python raises pydantic's ValidationError while it
+    validates the public model; the Rust preparer reports unsupported_input
+    while it parses the natural. Zero of each is accepted by both.
+    """
+    cases = _negative_input_cases()
+    report = compare_shadow_runs(
+        cases, run_python_shadow(cases), run_rust_shadow(cases)
+    )
+    assert report["outcome_diffs"] == []
+    assert report["paired_error"] == len(cases)
+    assert {d["case_id"] for d in report["error_diffs"]} == {
+        c["case_id"] for c in cases
+    }
+    for diff, case in zip(report["error_diffs"], cases, strict=True):
+        python, rust = diff["python_error"], diff["rust_error"]
+        assert python["field"] == rust["field"] == case["refused_field"]
+        assert NEGATIVE_INPUT_KINDS[python["kind"]] == rust["kind"]
+
+    zeros = [
+        case
+        | {
+            "case_id": case["case_id"].replace("negative", "zero"),
+            "naturals": case["naturals"] | {case["refused_field"]: 0},
+        }
+        for case in cases
+    ]
+    report = compare_shadow_runs(
+        zeros, run_python_shadow(zeros), run_rust_shadow(zeros)
+    )
+    assert report["paired_ok"] == len(zeros)
+    assert report["binding_diffs"] == []
+
+
+@pytest.mark.requires_graph
+def test_rust_shadow_does_not_yet_repeat_the_special_gain_checks() -> None:
+    """Pin a known gap: the private Rust preparer lowers what Python refuses.
+
+    Python refuses special-rate gain above the long-term gain (model
+    validation) and beside a short-term loss (special_rate_gain_with_loss).
+    The private shadow preparer has neither check and prepares both returns;
+    the public paths all run the Python checks first. When the preparer gains
+    them, these become refusals on both sides.
+    """
+    base = {
+        "family": "special_gain_checks",
+        "jurisdiction": "US",
+        "status": "Single",
+        "standard_or_itemized": "Auto",
+        "state_facts": {},
+    }
+    cases = []
+    for year in (2024, 2025):
+        cases.append(
+            {
+                **base,
+                "case_id": f"special_oversum_{year}",
+                "year": year,
+                "naturals": {
+                    "w2_income": 100_000,
+                    "long_term_capital_gains": 10_000,
+                    "collectibles_gain": 20_000,
+                },
+            }
+        )
+        cases.append(
+            {
+                **base,
+                "case_id": f"special_short_term_loss_{year}",
+                "year": year,
+                "naturals": {
+                    "w2_income": 100_000,
+                    "short_term_capital_gains": -1_000,
+                    "long_term_capital_gains": 20_000,
+                    "collectibles_gain": 20_000,
+                },
+            }
+        )
+    rs_rows = run_rust_shadow(cases)
+    assert {row["case_id"]: row["outcome"] for row in rs_rows} == {
+        case["case_id"]: "ok" for case in cases
+    }
+    py_rows = run_python_shadow(cases)
+    assert {row["case_id"]: row["outcome"] for row in py_rows} == {
+        case["case_id"]: "error" for case in cases
+    }
