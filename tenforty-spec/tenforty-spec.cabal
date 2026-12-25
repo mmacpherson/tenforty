@@ -92,6 +92,7 @@ executable tenforty-compile
     DCFormD40_2025
     DEFormPITRES_2024
     DEFormPITRES_2025
+    FederalReportedAssumptions
     FederalTaxTable
     FLNoTax_2024
     FLNoTax_2025
@@ -426,6 +427,7 @@ test-suite tenforty-spec-test
     FederalChains2026
     FederalChainsSpec2026
     FederalLoweringSpec
+    FederalReportedAssumptions
     FederalTaxTable
     FederalTaxTable2026Spec
     FLNoTax_2024

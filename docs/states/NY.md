@@ -126,7 +126,8 @@ Each is a field of `state_facts.NY(...)`.
 | Single and separate, taxable income over $5M, AGI $25M or less | Refused, `UnsupportedInputError` (OTS's NY program used to end the Python process) | Computed | Upstream report 9; tenforty-s48h.94. Line 33 over $5,008,000 for wage returns |
 | 2021 only: joint AGI over $2,205,352 and under $5,049,998; head-of-household taxable income over $1,616,450; single AGI $1,127,500 to $1,127,547 | Refused: OTS's 2021 worksheets 4, 5, 14-16 and 9 depart from IT-201-I | No 2021 graph | Upstream report 9; no backend computes these 2021 returns |
 | Household credit when federal AGI is exactly a row ceiling ($5,000, $6,000, $7,000, $20,000, $22,000, $25,000, $28,000, $32,000) | The next row's credit, every OTS year 2018-2025. The difference is that row step, which depends on the table and household size (Single at $20,000: $40 against $45, so 2024-2025 Single with $20,000 of wages owes $461 against $456; joint household of three at $32,000: nothing against $30). The tax difference is at most the credit step and is zero when both credits cover the remaining tax. Separate from the Table 3 amounts and the dependents rows below | The published row | Tables read "over ... but not over" (IT-201-I p. 12). [Upstream report 28](../upstream-ots-reports.md); finding NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY; tenforty-32q9 |
-| Separate household credit | Half-dollar amounts, own AGI | Table 3 whole dollars, both spouses | Published Table 3 |
+| Separate household credit amounts (table 3) | Column 1 plus $8, $5 or $3 a person, with $37.50 and $32.50 in the $5,000-$7,000 rows: more than the printed cell in 32 of the 48 cells a separate household reaches (columns 2-7) and in every over-7 cell outside the $20,000-$25,000 rows, by an amount that depends on the cell, tabulated in report 29 (three people up to $5,000: $61 against $60; five people at $13,000: $62 against $60, so 2024-2025 line 46 is $139 against $141). Same in every OTS year 2018-2025; the $20,000-$25,000 rows agree. NY tax is lower by the cell's difference, and unchanged when both credits cover the remaining tax. On `backend="ots"` our map passes no household count (row below), so OTS's typed result is not a table 3 cell at all | The printed whole-dollar cell | Table 3 and notes 3 and 5 (IT-201-I pp. 12-13). [Upstream report 29](../upstream-ots-reports.md); finding NY-OTS-HOUSEHOLD-CREDIT-TABLE-3; tenforty-nbxb |
+| Separate household credit income | The filer's own federal AGI | Both spouses' federal AGI and dependents, from `spouse_federal_agi` and `spouse_dependents` | Note 4; OTS has no input for the spouse's AGI |
 | Line 39 | Cents | Whole dollars | IT-201-I p. 2 |
 | Line 36 and household size | Dependents not passed | From `num_dependents` | Our OTS map passes neither |
 | `tax_exempt_interest` | Ignored, reported as `state.tax_exempt_interest.not_added` | Read with the required fact | Line 20 |
@@ -155,6 +156,10 @@ Each is a field of `state_facts.NY(...)`.
 - **Dependent filers.** Nobody is taken to be claimable as a dependent. A
   dependent filer's standard deduction is $3,100, not $8,000, and gets no
   household credit.
+- **Blindness.** New York has no blindness deduction or exemption: the
+  line 34 standard deduction table is by filing status only (IT-201
+  instructions 2018-2025). `filer_blind` and `spouse_blind` do not change New
+  York tax, which starts from federal AGI, and record nothing.
 - **Separate filers' deduction.** Separate filers both take the standard
   deduction unless both itemize (IT-201 instructions, line 34). Computed from
   `spouse_claims_itemized_deductions` when given; reported when absent.
