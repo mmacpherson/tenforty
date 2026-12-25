@@ -26,6 +26,7 @@ _ALLOWED_GRAPH_LANE_SKIPS = {
     "Graph backend is available": "tests/unified_api_test.py",
     "builds the vendored OTS programs with a POSIX toolchain; tenforty never builds OTS on Windows": "tests/ots_patch_behavior_test.py",
     "the scope job runs on Linux": "tests/ci_scope_test.py",
+    "no C++ compiler to build the generated restore code": "tests/ots_file_scope_state_test.py",
 }
 
 
