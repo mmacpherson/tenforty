@@ -363,6 +363,8 @@ class Convention:
     text: str
     input_path: str | None
     future_input: str | None
+    unless_supplied: tuple[str, ...] = ()
+    """Inputs whose presence makes the convention unnecessary: none is made."""
 
     def record(self) -> Assumption:
         """Return the assumption record this convention reports."""
@@ -402,19 +404,23 @@ _CONVENTIONS: tuple[Convention, ...] = (
         value="all_wages_to_filer",
         text=(
             "Massachusetts Form 1 line 11 (Social Security, Medicare and "
-            "self-employment tax paid, up to $2,000 per person) is computed as if "
-            "one spouse earned all the household's wages: w2_income is a household "
-            "total, so the wage contributions are capped at $2,000 on one spouse's "
-            "line rather than up to $2,000 per earning spouse. Without "
-            "filer_self_employment_income and spouse_self_employment_income, the "
-            "wages share the filer's line with the household's self-employment "
-            "tax. With them, each spouse's own self-employment tax is capped on "
-            "their own line, and the wages join whichever line gives the smaller "
-            "deduction. A two-earner couple's Massachusetts tax is then at most "
-            "$100 high, or $180 with the 4% surtax, and never low."
+            "self-employment tax paid, up to $2,000 per person) is figured on one "
+            "line, as if one spouse paid it all: w2_income and "
+            "self_employment_income are household totals that do not say whose "
+            "they are. Social Security and Medicare are estimated from w2_income "
+            "(federal wages, W-2 box 1) and, with the household's self-employment "
+            "tax, capped at $2,000. Where both spouses paid, each spouse's own "
+            "line can reach $2,000, so the deduction can be understated and "
+            "Massachusetts tax overstated. Box 1 can also differ from the "
+            "Social Security and Medicare wages (boxes 3 and 5) the contributions "
+            "are paid on, which moves the estimate either way. On the graph "
+            "backend for 2024 and 2025, filer_self_employment_income and "
+            "spouse_self_employment_income, with each spouse's covered wages, "
+            "figure each spouse's line instead."
         ),
         input_path=None,
         future_input="tenforty-r6ap",
+        unless_supplied=("filer_self_employment_income",),
     ),
     Convention(
         id=NY_CITY_TAX_ID,
@@ -3811,7 +3817,8 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "transition",
         None,
         "Shipped in #425 on OTS and in the graph spec; reported on every MA joint "
-        "return until per-spouse earnings (tenforty-r6ap) exist.",
+        "return that does not split self-employment income and covered wages by "
+        "spouse (graph, 2024-2025), until per-spouse wages (tenforty-r6ap) exist.",
     ),
 )
 
@@ -4146,6 +4153,9 @@ def recorded_assumptions(
         and row.status in convention.statuses
         and row.year in convention.years
         and row.engine in convention.engines
+        and not any(
+            (inputs or {}).get(name) is not None for name in convention.unless_supplied
+        )
     ]
     long_term_gains = (inputs or {}).get("long_term_capital_gains")
     if (

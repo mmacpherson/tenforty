@@ -106,6 +106,10 @@ releasedDerivations =
             (QConcept "wages")
             (QInteger 0)
         ),
+    -- Whether the caller split self-employment income by owner: then each
+    -- spouse's own covered wages are known, which Massachusetts line 11 reads.
+    Derivation "se-split" DerivedConcept "Bool" $
+      QIf (CPresent "filer-business-income") (QInteger 1) (QInteger 0),
     Derivation "se-filer-profit" DerivedConcept "Dollars" $
       QIf
         (CPresent "filer-business-income")

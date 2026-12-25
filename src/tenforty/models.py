@@ -1209,6 +1209,12 @@ class TaxReturnInput(BaseModel):
 
     @computed_field  # type: ignore[prop-decorator]
     @property
+    def schedule_se_split(self) -> float:
+        """1 when self-employment income and covered wages are given per spouse; else 0."""
+        return 1.0 if self.splits_self_employment else 0.0
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
     def schedule_8812_qualifying_children(self) -> int:
         """Child tax credit qualifying children, Schedule 8812 line 4.
 

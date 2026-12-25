@@ -104,4 +104,4 @@ scheduleSE ident surfaces profitConcept wagesConcept = form ident 2025 $ do
     keyOutput "L11" "se_tax_deduction" "Deductible part of self-employment tax" $
       l10 .*. lit 0.5
 
-  outputs ["L2", "L3", "L4a", "L4c", "L4c_taxable", "L8a", "L8b", "L9", "L10", "L11"]
+  outputs ["L2", "L3", "L4a", "L4c", "L4c_taxable", "L5", "L8a", "L8b", "L9", "L10", "L11"]

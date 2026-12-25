@@ -1814,8 +1814,8 @@ mod tests {
             assert_eq!(validated.year, year);
             assert_eq!(validated.schema_version, 3);
             assert_eq!(validated.graph_sha256, sha256_hex(graph_str.as_bytes()));
-            assert_eq!(validated.concepts.len(), 40);
-            assert_eq!(validated.derivations.ordered.len(), 11);
+            assert_eq!(validated.concepts.len(), 41);
+            assert_eq!(validated.derivations.ordered.len(), 12);
             assert_eq!(
                 validated.federal_facts.len(),
                 if year == 2025 { 39 } else { 36 }

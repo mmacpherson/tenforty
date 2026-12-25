@@ -81,6 +81,10 @@ _OPTIONAL_SPOUSE_NATURALS = (
     "spouse_self_employment_income",
     "spouse_social_security_wages",
 )
+# Indicators of how other inputs were given, not amounts: a return whose forms
+# do not read one loses nothing. schedule_se_split says each spouse's covered
+# wages are known, which only Massachusetts Form 1 line 11 reads.
+_INDICATOR_NATURALS = {"schedule_se_split"}
 # Computed fields that exist only to fill an OTS form line the graph derives in
 # its own spec from the same naturals: Massachusetts lines 11a and 20 come
 # from the income naturals on both backends. Ohio's exemption count is likewise
@@ -357,7 +361,12 @@ def unsupported_inputs(
         state, year = tax_input.state, tax_input.year.value
         for natural_name, value in _natural_values(tax_input).items():
             key = (state, year, natural_name)
-            if key in found or value == 0 or value is None:
+            if (
+                key in found
+                or value == 0
+                or value is None
+                or natural_name in _INDICATOR_NATURALS
+            ):
                 continue
             if key not in reads:
                 reads[key] = _declared_rejection(

@@ -29,10 +29,13 @@
 - On a split return, PA-40 line 4 adds each spouse's positive business
   result, so one spouse's loss no longer offsets the other's income (PA
   DFO-02); `pa.pa_40.joint_class_household_totals` then covers lines 5 and 6
-  only. MA Form 1 line 11 caps each spouse's own self-employment tax at
-  $2,000 on their own line, with the estimated wage contributions on
-  whichever line gives the smaller deduction; the
-  `ma.form_1.line_11.one_earner` text on every MA joint return says so.
+  only. MA Form 1 lines 11a and 11b are each spouse's own Social Security
+  and Medicare on their own covered wages plus their own self-employment
+  tax, each capped at $2,000; `ma.form_1.line_11.one_earner` is then not
+  recorded. Medicare is taken on the covered wages (no input carries W-2 box
+  5), reported as `ma.form_1.line_11.covered_wages_as_medicare_wages` where
+  it could matter. Without the split, the `one_earner` text no longer claims
+  a maximum error or that the tax is never low.
 - The household sum of the pair, and the whole-dollar rounding of the OTS MA
   line 11 estimate and the OTS CA line 62 tax, no longer depend on the
   caller's ambient `decimal` context.

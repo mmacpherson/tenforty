@@ -151,16 +151,11 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- than \$2,000 per person (instructions line 11; c.62 3.B(a)(3)-(4)), in
   -- whole dollars. The statute names FICA and RRTA; the DOR instruction
   -- includes self-employment tax "as reported on your U.S. Form 1040", which
-  -- this follows. w2_income is a household aggregate, so a joint return takes
-  -- the one-earner reading of the wage contributions, a reported convention
-  -- (ma.form_1.line_11.one_earner): a two-earner couple over-pays by at most
-  -- the marginal rate on \$2,000: 5%, or 9% once the 4% surtax applies
-  -- (\$100 / \$180). Each spouse's own Schedule SE tax is known, so each
-  -- spouse's line (11a, 11b) carries their own SE tax under their own cap.
-  -- With only the filer's Schedule SE (every return without the per-spouse
-  -- split) the wages join the filer's line, as before. With a spouse's
-  -- Schedule SE the wages join whichever line gives the smaller deduction,
-  -- which keeps the convention's direction: the tax is never low.
+  -- this follows. w2_income is a household aggregate, so a joint return
+  -- without the per-spouse split takes the one-earner reading (11a =
+  -- min(\$2,000, paid), 11b = 0), a reported convention
+  -- (ma.form_1.line_11.one_earner): where both spouses paid, the deduction
+  -- can be understated.
   -- Line 11 is estimated from federal wages (box 1), as before state_wages.
   let positiveWages = greaterOf (importForm us1040L1z) (dollars 0)
       socialSecurityWages = smallerOf positiveWages (lit (maSocialSecurityWageBase y))
@@ -168,17 +163,37 @@ maForm1 y = form "ma_1" (maYear y) $ do
     interior "L11_fica" "fica_paid" $
       dollars 1 .*. ((socialSecurityWages .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveWages .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000)
   let capped amount = smallerOf (roundE amount) (lit (maContributionCap y))
-      filerSeTax = importForm usScheduleSeL10
-      spouseSeTax = importForm usScheduleSeBL10
-  wagesOnFilerLine <-
-    interior "L11_wages_on_11a" "contribution_deduction_wages_on_11a" $
-      capped (ficaPaid .+. filerSeTax) .+. capped spouseSeTax
-  wagesOnSpouseLine <-
-    interior "L11_wages_on_11b" "contribution_deduction_wages_on_11b" $
-      capped filerSeTax .+. capped (ficaPaid .+. spouseSeTax)
+  oneEarner <-
+    interior "L11_one_earner" "contribution_deduction_one_earner" $
+      capped (ficaPaid .+. importForm usScheduleSeL10)
+  -- With self-employment income and covered wages given per spouse (Form 1
+  -- lines 11a and 11b), each spouse's line is their own Social Security
+  -- (6.2% of their covered wages, W-2 box 3 plus box 7, up to the wage
+  -- base), their own Medicare and their own self-employment tax, each capped
+  -- at \$2,000. No input carries W-2 box 5, so Medicare is taken as 1.45% of
+  -- the same covered wages: exact when box 5 equals box 3 plus box 7, and a
+  -- spouse over the wage base is capped by Social Security alone. Reported
+  -- (ma.form_1.line_11.covered_wages_as_medicare_wages) where more Medicare
+  -- could still raise a line: wages on the return and a line under the cap.
+  let ownContributions covered seTax =
+        let positiveCovered = greaterOf covered (dollars 0)
+            socialSecurityCovered = smallerOf positiveCovered (lit (maSocialSecurityWageBase y))
+         in dollars 1 .*. ((socialSecurityCovered .*. rate (maSocialSecurityTaxRate y * 10000) .+. positiveCovered .*. rate (maMedicareTaxRate y * 10000)) ./. dollars 10000) .+. seTax
+  filerLine <-
+    interior "L11a" "contribution_deduction_filer" $
+      capped (ownContributions (importForm usScheduleSeL5) (importForm usScheduleSeL10))
+  spouseLine <-
+    interior "L11b" "contribution_deduction_spouse" $
+      capped (ownContributions (importForm usScheduleSeBL5) (importForm usScheduleSeBL10))
+  split <- factFor BoolUnit "SelfEmploymentSplit" "self_employment_split" "se-split" [MarriedJoint] [Python, Raw] "1 when self-employment income and covered wages are given per spouse"
   l11 <-
     interior "L11" "contribution_deduction" $
-      ifPos spouseSeTax (smallerOf wagesOnFilerLine wagesOnSpouseLine) wagesOnFilerLine
+      ifTrue split (filerLine .+. spouseLine) oneEarner
+  let underCap amount = ifPos (lit (maContributionCap y) .-. amount) (dollars 1) (dollars 0)
+  _ <-
+    interior "ReportCoveredWagesAsMedicare" "report_covered_wages_as_medicare_wages" $
+      ifTrue split (ifPos positiveWages (ifPos (underCap filerLine .+. underCap spouseLine) (dollars 1) (dollars 0)) (dollars 0)) (dollars 0)
+  reportedWhenLine "ma.form_1.line_11.covered_wages_as_medicare_wages" "" "ReportCoveredWagesAsMedicare" False "Massachusetts Form 1 lines 11a and 11b are figured for each spouse from their own covered wages (filer_social_security_wages and spouse_social_security_wages, W-2 box 3 plus box 7) and their own self-employment tax, each line capped at $2,000. No input carries W-2 box 5 (Medicare wages), so Medicare withholding is taken as 1.45% of the same covered wages. Where a spouse's box 5 is larger, for example in employment not covered by Social Security, that spouse's line, and so the deduction, can be understated and Massachusetts tax overstated."
 
   -- Line 14: rental deduction, half the rent paid for a Massachusetts
   -- principal residence (line 14a), not more than \$4,000, or \$2,000

@@ -12,16 +12,16 @@
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2024,
-        "sha256": "1d0be2e9739ffa9f4c9ed0945e359b618840d257b941075170fd1fc2bbd21cec",
-        "manifest_sha256": "3fa3767d1366b44ea48c1a5b3f3a4b8a7592c71f94001fab0e4166355af3f6a2"
+        "sha256": "109b0b4fc9f0050a8508adbc2bf40075f4e5d5fa6f79eab77784fca824675bab",
+        "manifest_sha256": "dc0cb468d8eb3b94dd9a2a19be46a8502d5844d0f6f930949fccee5d800f8529"
       },
       "2025": {
         "form_id": "resolved",
         "generated_by": "resolveForms",
         "schema_version": 3,
         "year": 2025,
-        "sha256": "25fb92194e257ca213aec24c833b79f4e2ca1bc915227ff96499ac92cc11953a",
-        "manifest_sha256": "f11ffc6fdc2f168e3c6920cb495b10d3418634842a35d7d81147e1b877128d59"
+        "sha256": "70afdafae639fca8037c44d6b5eedfd367515963056de18e07449524b2fddde8",
+        "manifest_sha256": "2573b356849dfc28fde7f94109fd4f2df5a067dad0798cb64ff24996013d5ed0"
       }
     }
   },
@@ -1517,8 +1517,20 @@
         ]
       },
       "reported_assumptions": {
-        "2024": [],
-        "2025": []
+        "2024": [
+          {
+            "id": "ma.form_1.line_11.covered_wages_as_medicare_wages",
+            "node": "ma_1_ReportCoveredWagesAsMedicare",
+            "text": "Massachusetts Form 1 lines 11a and 11b are figured for each spouse from their own covered wages (filer_social_security_wages and spouse_social_security_wages, W-2 box 3 plus box 7) and their own self-employment tax, each line capped at $2,000. No input carries W-2 box 5 (Medicare wages), so Medicare withholding is taken as 1.45% of the same covered wages. Where a spouse's box 5 is larger, for example in employment not covered by Social Security, that spouse's line, and so the deduction, can be understated and Massachusetts tax overstated."
+          }
+        ],
+        "2025": [
+          {
+            "id": "ma.form_1.line_11.covered_wages_as_medicare_wages",
+            "node": "ma_1_ReportCoveredWagesAsMedicare",
+            "text": "Massachusetts Form 1 lines 11a and 11b are figured for each spouse from their own covered wages (filer_social_security_wages and spouse_social_security_wages, W-2 box 3 plus box 7) and their own self-employment tax, each line capped at $2,000. No input carries W-2 box 5 (Medicare wages), so Medicare withholding is taken as 1.45% of the same covered wages. Where a spouse's box 5 is larger, for example in employment not covered by Social Security, that spouse's line, and so the deduction, can be understated and Massachusetts tax overstated."
+          }
+        ]
       },
       "validated": {
         "2024": true,

@@ -631,7 +631,59 @@ def test_pa_household_record_leaves_out_a_split_business():
     assert record.text.startswith("Pennsylvania PA-40 lines 4 ")
 
 
+PA_LINE_4 = "pa_40_L4Net_business_income_line"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("filer", "spouse", "line_4"),
+    [
+        # Each spouse's schedule is rounded to whole dollars before the two
+        # are added: 100 + 100, where the household's 200.80 would give 201.
+        (100.40, 100.40, 200.0),
+        # Only the income: the spouse's loss stays on their own schedule.
+        (100_000.0, -50_000.0, 100_000.0),
+        (-50_000.0, 100_000.0, 100_000.0),
+    ],
+)
+def test_pa_line_4_adds_each_spouses_rounded_income(year, filer, spouse, line_4):
+    """Structural: each owner is rounded, and only income is added.
+
+    The values are checked against the independent fixture once it lands.
+    """
+    assert _state_line("PA", PA_LINE_4, filer, spouse, year=year) == line_4
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_pa_both_losses_add_nothing_to_taxable_income(year):
+    """With both businesses lost, line 4 shows a loss and taxes nothing."""
+    assert _state_line("PA", PA_LINE_4, -100_000.0, -50_000.0, year=year) < 0
+    assert _state_line("PA", PA_TAXABLE, -100_000.0, -50_000.0, year=year) == 0
+
+
 MA_LINE_11 = "ma_1_L11_contribution_deduction"
+MA_ONE_EARNER = "ma.form_1.line_11.one_earner"
+MA_MEDICARE = "ma.form_1.line_11.covered_wages_as_medicare_wages"
+
+
+def _ma_split(year, filer, spouse, filer_wages, spouse_wages, **extra) -> dict:
+    return dict(
+        year=year,
+        filing_status="Married/Joint",
+        state="MA",
+        w2_income=filer_wages + spouse_wages,
+        filer_self_employment_income=filer,
+        spouse_self_employment_income=spouse,
+        filer_social_security_wages=filer_wages,
+        spouse_social_security_wages=spouse_wages,
+        **extra,
+    )
+
+
+def _ma_line_11(year, filer, spouse, filer_wages, spouse_wages):
+    inputs = _ma_split(year, filer, spouse, filer_wages, spouse_wages)
+    evaluator, _ = GraphBackend()._create_evaluator(TaxReturnInput(**inputs))
+    return evaluator.eval(MA_LINE_11)
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
@@ -647,51 +699,35 @@ def test_ma_caps_each_spouses_self_employment_tax_separately(year):
 
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize(
-    ("filer", "spouse", "wages"),
-    [
-        (50_000.0, 50_000.0, 40_000.0),
-        (5_000.0, 50_000.0, 10_000.0),
-        (5_000.0, 7_000.0, 20_000.0),
-    ],
+    ("filer", "spouse", "filer_wages", "spouse_wages"),
+    [(0.0, 50_000.0, 40_000.0, 0.0), (50_000.0, 0.0, 0.0, 40_000.0)],
 )
-def test_ma_wage_contributions_join_the_smaller_reading(year, filer, spouse, wages):
-    """Line 11 is the smaller of the two wage readings, whichever spouse files."""
+def test_ma_each_spouse_caps_their_own_wages_and_self_employment_tax(
+    year, filer, spouse, filer_wages, spouse_wages
+):
+    """Independent derivation (Form 1 instructions, line 11; c.62 s.3.B(a)(4)).
 
-    def line(f, s, filer_wages, spouse_wages):
-        return _state_line(
-            "MA",
-            MA_LINE_11,
-            f,
-            s,
-            year=year,
-            w2_income=wages,
-            filer_social_security_wages=filer_wages,
-            spouse_social_security_wages=spouse_wages,
-        )
+    One spouse's covered wages of $40,000 paid 7.65%, $3,060; the other's
+    $50,000 profit paid 15.3% of 92.35% of it, $7,064.78. Each line is
+    capped at $2,000, so line 11 is $4,000 whichever spouse earns which.
+    """
+    assert _ma_line_11(year, filer, spouse, filer_wages, spouse_wages) == 4_000.0
 
-    forward = line(filer, spouse, wages, 0.0)
-    assert forward == line(spouse, filer, 0.0, wages)
-    evaluator, _ = GraphBackend()._create_evaluator(
-        TaxReturnInput(
-            year=year,
-            filing_status="Married/Joint",
-            state="MA",
-            w2_income=wages,
-            filer_self_employment_income=filer,
-            spouse_self_employment_income=spouse,
-            filer_social_security_wages=wages,
-            spouse_social_security_wages=0.0,
-        )
-    )
-    on_11a = evaluator.eval("ma_1_L11_wages_on_11a")
-    on_11b = evaluator.eval("ma_1_L11_wages_on_11b")
-    assert forward == min(on_11a, on_11b)
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ma_line_11_rounds_each_spouses_line(year):
+    """Independent derivation: lines 11a and 11b in whole dollars, then added.
+
+    Filer: 7.65% of $10,000 covered wages, $765. Spouse: 15.3% of 92.35% of
+    $5,000, $706.4775, entered as $706. Line 11 is $1,471.
+    """
+    assert _ma_line_11(year, 0.0, 5_000.0, 10_000.0, 0.0) == 1_471.0
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
 @pytest.mark.parametrize("profit", [60_000.0, 3_000.0, -5_000.0])
-def test_ma_one_owner_split_is_the_legacy_line_11(year, profit):
-    """With the spouse's Schedule SE empty, the wages share the filer's line."""
+def test_ma_split_with_everything_on_the_filer_is_the_legacy_line_11(year, profit):
+    """With the filer earning all of it, the one-line reading is exact."""
     legacy, _ = GraphBackend()._create_evaluator(
         TaxReturnInput(
             year=year,
@@ -701,17 +737,50 @@ def test_ma_one_owner_split_is_the_legacy_line_11(year, profit):
             self_employment_income=profit,
         )
     )
-    split = _state_line(
-        "MA",
-        MA_LINE_11,
-        profit,
-        0.0,
-        year=year,
-        w2_income=30_000.0,
-        filer_social_security_wages=0.0,
-        spouse_social_security_wages=30_000.0,
-    )
+    split = _ma_line_11(year, profit, 0.0, 30_000.0, 0.0)
     assert split == legacy.eval(MA_LINE_11)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ma_one_earner_record_is_for_the_legacy_path(year):
+    """The one-line convention is reported only where ownership is unknown."""
+    legacy = evaluate_return(
+        year=year,
+        filing_status="Married/Joint",
+        state="MA",
+        w2_income=40_000.0,
+        self_employment_income=50_000.0,
+    )
+    (record,) = [r for r in legacy.assumptions if r.id == MA_ONE_EARNER]
+    assert record.value == "all_wages_to_filer"
+    assert "figured on one line" in record.text
+    assert "never low" not in record.text
+    split = evaluate_return(**_ma_split(year, 0.0, 50_000.0, 40_000.0, 0.0))
+    assert MA_ONE_EARNER not in {r.id for r in split.assumptions}
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("filer_wages", "spouse_wages", "reported"),
+    [
+        # Each line already at the $2,000 cap: more Medicare changes nothing.
+        (40_000.0, 30_000.0, False),
+        # Spouse's line under the cap: box 5 above box 3 could raise it.
+        (40_000.0, 10_000.0, True),
+        # No wages: nothing is estimated.
+        (0.0, 0.0, False),
+    ],
+)
+def test_ma_medicare_record_names_the_estimate_where_it_can_matter(
+    year, filer_wages, spouse_wages, reported
+):
+    """Covered wages stand in for Medicare wages (box 5), which is no input."""
+    result = evaluate_return(**_ma_split(year, 1_000.0, 0.0, filer_wages, spouse_wages))
+    records = [r for r in result.assumptions if r.id == MA_MEDICARE]
+    assert bool(records) is reported
+    if records:
+        assert records[0].value is None
+        assert "W-2 box 5" in records[0].text
 
 
 @pytest.mark.parametrize("year", [2024, 2025])
