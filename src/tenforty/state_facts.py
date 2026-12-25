@@ -2557,23 +2557,6 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         ),
     ),
     BlindnessProvision(
-        "me.form_1040me.line_17.blind_standard_deduction_not_applied",
-        "ME",
-        "not_applied",
-        False,
-        {
-            2024: "Maine's 2024 standard deduction is the federal Form 1040 line 12 "
-            "amount, which includes the additional amount for blindness, but "
-            "tenforty's Form 1040ME line 17 adds only the age boxes, so Maine tax "
-            "can be overstated.",
-            2025: "Maine's blind boxes (Form 1040ME lines 12b and 12d: $2,000 more "
-            "per box single and head of household, $1,600 married and qualifying "
-            "surviving spouse, line 17) are not applied, so Maine tax can be "
-            "overstated. A spouse's box counts only if you can claim an exemption "
-            "for the spouse.",
-        },
-    ),
-    BlindnessProvision(
         "mi.mi_1040.line_9b.special_exemption_not_applied",
         "MI",
         "not_applied",
@@ -2718,6 +2701,12 @@ BLINDNESS_THROUGH_FEDERAL: frozenset[tuple[str, int]] = frozenset(
 """(state, year) whose return starts from federal taxable income, which already
 carries the federal additional standard deduction for blindness."""
 
+BLINDNESS_APPLIED: frozenset[tuple[str, int]] = frozenset(
+    ("ME", year) for year in (2024, 2025)
+)
+"""(state, year) whose own blindness provision tenforty applies: Maine's line 17
+standard deduction counts the blind boxes (Form 1040ME lines 12b and 12d)."""
+
 BLINDNESS_NOT_RESEARCHED_ID = "state.blindness.provision_not_researched"
 CO_ADDBACK_AGI_THRESHOLD = 300_000
 """DR 0104 line 4 applies only when federal AGI exceeds $300,000."""
@@ -2741,21 +2730,22 @@ def state_blindness_assumptions(
 ) -> list[Assumption]:
     """Record each state blindness provision the return does not apply.
 
-    Neither engine applies a state's own exemption, deduction or credit for a
-    blind filer or spouse. A state with such a provision records each one; a
+    Apart from Maine's line 17 standard deduction (graph, 2024-2025), neither
+    engine applies a state's own exemption, deduction or credit for a blind
+    filer or spouse. A state with such a provision records each one; a
     state whose return starts from federal taxable income takes the federal
     additional standard deduction with it (Colorado also records its
     uncomputed line 4 addback where federal AGI can exceed $300,000, judged by
     the positive income inputs, an upper bound); a state whose instructions
-    have no provision records nothing; and a state not yet researched records
-    that it was not.
+    have no provision, or whose provision tenforty applies, records nothing;
+    and a state not yet researched records that it was not.
     """
     if not (row.state and (inputs.get("filer_blind") or inputs.get("spouse_blind"))):
         return []
     if OTSState(row.state) in NO_INCOME_TAX_STATES:
         return []
     key = (row.state, row.year)
-    if key in BLINDNESS_NO_PROVISION:
+    if key in BLINDNESS_NO_PROVISION or key in BLINDNESS_APPLIED:
         return []
     provisions = [
         provision

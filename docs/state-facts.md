@@ -430,9 +430,11 @@ joint-return contract.
 ## Blindness
 
 `filer_blind` and `spouse_blind` give the federal additional standard
-deduction. No state return applies its own blindness exemption, deduction or
-credit. A blind flag on a state return records one assumption per provision
-the state has and tenforty does not apply (see the table under
+deduction. Maine's 2024 and 2025 returns also count them as the blind boxes of
+the Form 1040ME line 17 standard deduction (lines 12b and 12d), so Maine
+records nothing. No other state return applies its own blindness exemption,
+deduction or credit. A blind flag on a state return records one assumption
+per provision the state has and tenforty does not apply (see the table under
 [Reported assumptions](#reported-assumptions)). Colorado and South Carolina
 start from federal taxable income, which already includes the federal amount,
 so they need no record (Colorado still records its uncomputed line 4 addback
@@ -493,7 +495,6 @@ does not mean the return makes no assumptions.
 | `ky.form_740.blind_personal_tax_credit_not_applied` | KY, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the personal tax credit for blind filers (Schedule ITC Section B, Form 740 line 17) is not applied. The credit amount, and for 2024 the provision itself, were not established from the instructions | graph (`not_applied`) | not yet an input |
 | `ma.form_1.line_2d.blindness_exemption_not_applied` | MA, 2018-2025, with `filer_blind`, or `spouse_blind` on a Married/Joint return: the blindness exemption ($2,200 for 2024-2025, line 2d; amounts for 2018-2023 not checked) is not applied; Massachusetts tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
 | `md.form_502.line_19.blind_exemption_not_applied` | MD, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the $1,000 blind exemption (line 19) is not applied unless `dependent_exemptions` gives a line 19 total that includes it; Maryland tax can be overstated | graph (`not_applied`) | `dependent_exemptions` (line 19 total) |
-| `me.form_1040me.line_17.blind_standard_deduction_not_applied` | ME, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the line 17 standard deduction are not applied (2024: Maine's deduction is the federal line 12 amount, but tenforty adds only the age boxes; 2025: $2,000 or $1,600 per box); Maine tax can be overstated | graph (`not_applied`) | not yet an input |
 | `mi.mi_1040.line_9b.special_exemption_not_applied` | MI, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the special exemption for a blind person ($3,300 for 2024, $3,400 for 2025, line 9b) is not applied; Michigan tax can be overstated | OTS and graph (`not_applied`) | not yet an input |
 | `mn.form_m1.line_4.blind_standard_deduction_not_applied` | MN, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the blind boxes of the Form M1 line 4 standard deduction table are not applied; Minnesota tax can be overstated | graph (`not_applied`) | not yet an input |
 | `mo.mo_1040.line_14.blind_standard_deduction_not_applied` | MO, 2024-2025, with `filer_blind`, or `spouse_blind` on a married return: the additional standard deduction for blindness (line 14) is not applied; Missouri tax can be overstated | graph (`not_applied`) | not yet an input |

@@ -22,6 +22,8 @@ from hypothesis import strategies as st
 
 import tenforty
 from tenforty import state_facts
+from tenforty.backends.graph import GraphBackend
+from tenforty.models import TaxReturnInput
 from tests.fixtures import ots_reference
 
 STATUSES = ["Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)"]
@@ -396,7 +398,7 @@ _GRAPH_RECORDS = {
     "KY": ["ky.form_740.blind_personal_tax_credit_not_applied"],
     "MA": ["ma.form_1.line_2d.blindness_exemption_not_applied"],
     "MD": ["md.form_502.line_19.blind_exemption_not_applied"],
-    "ME": ["me.form_1040me.line_17.blind_standard_deduction_not_applied"],
+    "ME": [],
     "MI": ["mi.mi_1040.line_9b.special_exemption_not_applied"],
     "MN": ["mn.form_m1.line_4.blind_standard_deduction_not_applied"],
     "MO": ["mo.mo_1040.line_14.blind_standard_deduction_not_applied"],
@@ -457,6 +459,82 @@ def test_colorado_records_the_addback_only_above_the_threshold(year):
     above = _blindness_ids(_graph(**common, w2_income=300_001))
     assert at == []
     assert above == ["co.dr_0104.line_4.deduction_addback_not_computed"]
+
+
+_ME_PHASEOUT_THRESHOLD = {
+    (2024, "Single"): 97_150,
+    (2024, "Married/Sep"): 97_150,
+    (2024, "Head_of_House"): 145_750,
+    (2024, "Married/Joint"): 194_300,
+    (2024, "Widow(er)"): 194_300,
+    (2025, "Single"): 100_000,
+    (2025, "Married/Sep"): 100_000,
+    (2025, "Head_of_House"): 150_000,
+    (2025, "Married/Joint"): 200_050,
+    (2025, "Widow(er)"): 200_050,
+}
+"""Form 1040ME line 17 worksheet line 2 (2024 and 2025 instructions, p.4)."""
+
+
+def _maine_line_17(**kwargs) -> float:
+    runtime, _ = GraphBackend()._create_evaluator(TaxReturnInput(state="ME", **kwargs))
+    return runtime.eval("me_1040me_L19_deduction")
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("filing_status", STATUSES)
+@pytest.mark.parametrize("age", [False, True])
+def test_maine_filer_blind_adds_one_box_to_line_17(year, filing_status, age):
+    """Structural: below the phase-out, filer_blind raises 1040ME line 17 by one box."""
+    common = dict(
+        year=year,
+        filing_status=filing_status,
+        w2_income=_ME_PHASEOUT_THRESHOLD[(year, filing_status)],
+        filer_65_or_older=age,
+    )
+    more = _maine_line_17(**common, filer_blind=True)
+    fewer = _maine_line_17(**common)
+    assert more - fewer == pytest.approx(PER_BOX[(year, filing_status)], abs=1e-6)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("filing_status", MARRIED)
+def test_maine_spouse_blind_adds_one_box_to_line_17(year, filing_status):
+    """Structural: spouse_blind adds one box to 1040ME line 17.
+
+    It counts on a joint return, and on a separate one as spouse_65_or_older
+    does (the spouse's exemption claimed, the chart's note).
+    """
+    common = dict(
+        year=year,
+        filing_status=filing_status,
+        w2_income=_ME_PHASEOUT_THRESHOLD[(year, filing_status)],
+        filer_blind=True,
+    )
+    more = _maine_line_17(**common, spouse_blind=True)
+    fewer = _maine_line_17(**common)
+    age = _maine_line_17(**common, spouse_65_or_older=True)
+    assert more - fewer == pytest.approx(PER_BOX[(year, filing_status)], abs=1e-6)
+    assert more == age
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("filing_status", STATUSES)
+def test_maine_blind_return_records_no_blindness_assumption(year, filing_status):
+    """Structural: Maine applies its blind boxes, so a blind return records none."""
+    married = filing_status in MARRIED
+    result = _graph(
+        year=year,
+        state="ME",
+        filing_status=filing_status,
+        w2_income=60_000,
+        filer_blind=True,
+        spouse_blind=married,
+    )
+    assert [a.id for a in result.assumptions if "blind" in a.id] == []
 
 
 @pytest.mark.requires_graph

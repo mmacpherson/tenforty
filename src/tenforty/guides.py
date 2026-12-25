@@ -320,7 +320,8 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "A blind filer or spouse gets the federal additional standard deduction when the standard deduction is taken. "
-                "State returns do not apply a state's own blindness exemption, deduction or credit. "
+                "Maine adds the blind boxes to its own standard deduction; no other state return applies "
+                "a state's own blindness exemption, deduction or credit. "
                 "Where tenforty knows the return's state has one, result.assumptions records each such provision as not applied; "
                 "where the state's provisions for that year were not researched, it records state.blindness.provision_not_researched instead. "
                 "In Indiana, Maryland and New Jersey a dependent_exemptions total that includes the blind exemption applies it."
