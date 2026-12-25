@@ -2,6 +2,10 @@ use super::{federal::*, *};
 use crate::structured_error::{ErrorKind, ErrorStage, StructuredError};
 
 const REQUEST_BYTES: usize = 64 * 1024;
+/// At most this many routed natural inputs per request. Every federal input
+/// the request routes counts (34 since the special-rate gains and the
+/// dependent-filer flags), so the cap leaves room above the shipped set.
+const ROUTES: usize = 64;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -77,7 +81,7 @@ pub(crate) fn run_federal(graph: &str, payload: &str) -> Result<String, Box<Stru
 
 fn run(graph: &str, request: Request) -> Result<String, Failure> {
     if request.raw.len() > 32
-        || request.routes.len() > 32
+        || request.routes.len() > ROUTES
         || request.require.len() > 32
         || !(1..=16).contains(&request.outputs.len())
         || request.routes.values().any(|list| list.len() > 8)

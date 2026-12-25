@@ -732,3 +732,38 @@ def test_native_solver_keeps_signed_totals_with_no_part(axis):
         _native_solve(model, axis, (-1_000.0, -1_000.0))
     except GraphSolverError:
         pass
+
+
+@pytest.mark.requires_graph
+def test_claimable_filer_with_collectibles_composes_both_worksheets():
+    """The dependent standard deduction and the Schedule D Tax Worksheet compose.
+
+    Independent derivation (2025 Form 1040 instructions, Standard Deduction
+    Worksheet for Dependents and Schedule D Tax Worksheet; 2025 Single): wages
+    5,000, long-term gain 20,000, all collectibles, claimable. Standard
+    deduction: larger of 1,350 and 5,000 + 450 = 5,450, below 15,000.
+    Taxable income 25,000 - 5,450 = 19,550, all of it below the gain, so the
+    worksheet taxes the 28% gain at the ordinary rates: Tax Table row
+    19,550-19,600, midpoint 19,575: 1,192.50 + 12% x (19,575 - 11,925) =
+    2,110.50, rounded 2,111.
+    """
+    kwargs = {
+        "year": 2025,
+        "filing_status": "Single",
+        "w2_income": 5_000,
+        "long_term_capital_gains": 20_000,
+        "collectibles_gain": 20_000,
+        "filer_claimable_as_dependent": True,
+        "backend": "graph",
+    }
+    result = tenforty.evaluate_return(**kwargs)
+    assert result.federal_taxable_income == 19_550
+    assert result.federal_income_tax == 2_111
+    ids = {record.id for record in result.assumptions}
+    assert {FINAL_AMOUNTS, "federal.form_8615.not_applied"} <= ids
+    del kwargs["backend"]
+    solved = tenforty.solve_for_income(
+        2_111, **kwargs | {"collectibles_gain": 5_000}, for_input="collectibles_gain"
+    )
+    replayed = tenforty.evaluate_return(**kwargs | {"collectibles_gain": solved})
+    assert abs(replayed.federal_income_tax - 2_111) <= tenforty.SOLVE_TOLERANCE
