@@ -143,10 +143,7 @@ def _entry(manifest: dict, jurisdiction: str, index: int) -> dict:
 
 
 REFUSED = {
-    "federal_reported_when_reserved": lambda m: m["federal"]["reported_when"].append(
-        {"id": "x", "input": "", "value": "v", "message": "m", "when": {"always": True}}
-    ),
-    "federal_invariants_reserved": lambda m: m["federal"]["invariants"].append({}),
+    "unsafe_integer_value": lambda m: _entry(m, "NY", 1).update(value=2**53),
     "federal_section_missing": lambda m: m["federal"].pop("reported_when"),
     "form_section_missing": lambda m: _form(m, "NY").pop("reported_when"),
     "unknown_key": lambda m: _entry(m, "NY", 0).update(scope="NY"),

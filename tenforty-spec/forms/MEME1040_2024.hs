@@ -84,17 +84,21 @@ meme1040_2024 = form "me_1040me" 2024 $ do
   -- Use larger of itemized or standard deduction
   itemized <- roundE <$> stateFact DollarsUnit "L17_itemized" "itemized_deductions" (itemizedDeductionsDescription "$35,250") [(status, ZeroIfAbsent) | status <- allFilingStatuses] False "https://www.maine.gov/revenue/tax-return-forms/individual-income-tax-2024"
   -- Line 17: the federal standard deduction (federal Form 1040 line 12), the
-  -- base amount plus a fixed amount per age-65 box (lines 12a and 12c). The spouse's box counts
-  -- on a joint return, and on a separate return only when the spouse's
-  -- exemption is claimed (the chart's MFS note), as the federal chart reads
-  -- spouse_65_or_older. The blind boxes have no input.
+  -- base amount plus a fixed amount per box checked on lines 12a-12d: 65 or
+  -- older and blind, for the filer and for the spouse. The spouse's boxes
+  -- count on a joint return, and on a separate return only when the
+  -- spouse's exemption is claimed (the chart's MFS note), as the federal
+  -- chart reads spouse_65_or_older and spouse_blind.
   filer65 <- factFor BoolUnit "Filer65" "filer_65_or_older" "filer-age-65" allFilingStatuses [Python, Raw] "Form 1040ME line 12a: filer 65 or older"
+  filerBlind <- factFor BoolUnit "FilerBlind" "filer_blind" "filer-blind" allFilingStatuses [Python, Raw] "Form 1040ME line 12b: filer blind"
   spouse65 <- factFor BoolUnit "Spouse65" "spouse_65_or_older" "spouse-age-65" allFilingStatuses [Python, Raw] "Form 1040ME line 12c: spouse 65 or older"
+  spouseBlind <- factFor BoolUnit "SpouseBlind" "spouse_blind" "spouse-blind" allFilingStatuses [Python, Raw] "Form 1040ME line 12d: spouse blind"
   let perBox = byStatusE (fmap lit meAdditionalStandardDeduction2024)
+      box checked = ifTrue checked perBox (dollars 0)
+      spouseBox checked = byStatusE (byStatus (dollars 0) (box checked) (box checked) (dollars 0) (dollars 0))
   additionalStdDed <-
     interior "AddStdDed" "me_additional_std_deduction" $
-      ifTrue filer65 perBox (dollars 0)
-        .+. byStatusE (byStatus (dollars 0) (ifTrue spouse65 perBox (dollars 0)) (ifTrue spouse65 perBox (dollars 0)) (dollars 0) (dollars 0))
+      sumOf [box filer65, box filerBlind, spouseBox spouse65, spouseBox spouseBlind]
   stdDed <-
     interior "StdDed" "me_std_deduction" $
       byStatusE (fmap lit meStandardDeduction2024) .+. additionalStdDed

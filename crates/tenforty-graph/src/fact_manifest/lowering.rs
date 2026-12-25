@@ -94,8 +94,8 @@ enum RawCondition {
 pub(super) struct RawFederal {
     write: RawWriteRule,
     facts: Vec<RawFederalFact>,
-    reported_when: Vec<serde_json::Value>,
-    invariants: Vec<serde_json::Value>,
+    pub(super) reported_when: Vec<super::reporting::RawReportedWhen>,
+    pub(super) invariants: Vec<super::reporting::RawInputInvariant>,
 }
 
 #[derive(Deserialize)]
@@ -528,11 +528,6 @@ pub(super) fn validate_federal<S, T>(
     table: &DerivationTable,
 ) -> Result<(Vec<FederalFact>, FederalCounts), ManifestError> {
     let RawWriteRule::Nonzero = raw.write;
-    if !raw.reported_when.is_empty() || !raw.invariants.is_empty() {
-        return Err(ManifestError::MetadataMismatch(
-            "federal.reported_when and federal.invariants are reserved and must be empty".into(),
-        ));
-    }
     let graph_inputs: HashSet<NodeId> = graph.inputs.iter().copied().collect();
     let mut seen_nodes = HashSet::new();
     let mut counts: FederalCounts = HashMap::new();

@@ -70,7 +70,8 @@ $105,000 or $140,000 (D-401 p. 13). Line 10a is `num_ctc_dependents`, which
 defaults to `num_dependents` (see Known gaps). Line 11 has no extra amount for
 age 65 or blindness (D-401 p. 14), so `filer_65_or_older`,
 `spouse_65_or_older`, `filer_blind` and `spouse_blind` do not change North
-Carolina tax and record nothing for 2024-2025.
+Carolina tax and record nothing (2023 on OTS too; the 2023 D-401 p. 14
+says the same).
 
 ## Required facts
 

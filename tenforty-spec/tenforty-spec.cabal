@@ -92,6 +92,7 @@ executable tenforty-compile
     DCFormD40_2025
     DEFormPITRES_2024
     DEFormPITRES_2025
+    FederalReportedAssumptions
     FederalTaxTable
     FLNoTax_2024
     FLNoTax_2025
@@ -169,6 +170,7 @@ executable tenforty-compile
     PA40_2024
     PA40_2025
     PA40Common
+    Refundable2026
     ReportedAssumptions
     RIForm1040_2024
     RIForm1040_2025
@@ -425,6 +427,7 @@ test-suite tenforty-spec-test
     FederalChains2026
     FederalChainsSpec2026
     FederalLoweringSpec
+    FederalReportedAssumptions
     FederalTaxTable
     FederalTaxTable2026Spec
     FLNoTax_2024
@@ -517,6 +520,8 @@ test-suite tenforty-spec-test
     PA40_2025
     PA40Common
     ReferenceEvaluator
+    Refundable2026
+    RefundableSpec2026
     ReportedAssumptions
     RIForm1040_2024
     RIForm1040_2025

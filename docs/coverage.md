@@ -1,7 +1,10 @@
 # What tenforty computes and what it leaves out
 
-tenforty estimates income tax for individuals filing Form 1040 as full-year
-US residents. It is a calculator: you give it amounts you have already
+tenforty estimates income tax on Form 1040 for individuals who were US
+citizens or resident aliens for the whole year, and state income tax for
+full-year residents of the state. It does not compute Form 1040-NR, a
+dual-status return, or a part-year resident or nonresident state return:
+see [Residency](#residency). It is a calculator: you give it amounts you have already
 totalled, such as wages, net business profit or net capital gains, and it
 works out the return from there. It is not a return preparer: it does not
 read source documents or ask about your situation. It accepts a federal
@@ -17,6 +20,71 @@ compute](#what-it-does-not-compute).** If one of them applies to you, the
 estimate can be off by that item's effect, in the direction shown. An item
 does not always move total tax: a return with no taxable income, or a
 credit already limited by something else, can come out the same.
+
+## Residency
+
+tenforty computes resident returns only. There is no input for residency,
+so a return outside this scope is not refused: it is computed as a resident
+return, which is the wrong return. Check residency before anything else;
+the [federal guide](api-reference.md#preparation-guides) asks it first.
+
+- **Federal.** Every return is a Form 1040 for a filer who was a US citizen
+  or resident alien for the whole year and, on a joint return, a spouse who
+  was too. A resident alien meets the green card test or the substantial
+  presence test (Publication 519, p. 4). A green card holder who claims
+  foreign residency under a tax treaty's tie-breaker rule is treated as a
+  nonresident for figuring tax (same page). A couple who chose to be treated
+  as US residents for the entire year counts as residents (Publication 519,
+  "Choosing Resident Alien Status", p. 11, and "Nonresident Spouse Treated
+  as a Resident", p. 13). The 2026 development path's `ResidentAllYear`
+  confirmation deliberately does not yet admit a couple relying on a
+  section 6013(g) or (h) election: that is a conservative admission rule
+  until the election, its effective year and worldwide-income coverage are
+  separately confirmed, not a statement that electing couples are
+  ineligible.
+  - A **nonresident alien** files Form 1040-NR, which cannot use married
+    filing jointly or head of household (Form 1040-NR instructions, p. 2).
+    Nonresident aliens cannot claim the standard deduction, except students
+    and business apprentices eligible for Article 21(2) of the US–India tax
+    treaty (Publication 519, p. 39; Form 1040-NR instructions, line 12,
+    pp. 20–21). They are taxed only on US-source income and certain income
+    connected with a US trade or business, and not every item of US-source
+    income is taxable (Publication 519, p. 15). Income effectively
+    connected with a US trade or business is taxed at the graduated rates
+    (Publication 519, p. 26). Certain US-source income that is not
+    effectively connected with a US trade or business is taxed at a flat
+    30% or a lower treaty rate (Publication 519, p. 30). A treaty can also
+    exempt income (Publication 519, p. 65).
+  - A **dual-status alien**, resident for only part of the year, cannot take
+    the standard deduction, even for the resident part, cannot use head of
+    household, and cannot file jointly without choosing resident status for
+    the whole year (Publication 519, p. 46; Form 1040-NR instructions,
+    p. 14; Form 1040 instructions, line 12c, p. 34).
+  - **Effect:** either direction. Tax can be understated, because the
+    resident return gives a standard deduction and the joint or head of
+    household rates. It can be overstated, because it taxes income a
+    nonresident return leaves out, and taxes at the graduated rates income
+    that a nonresident return taxes at a flat 30%, at a lower treaty rate or
+    not at all.
+- **States.** Every state return is the state's resident return for a
+  person who was a full-year resident of that state for its income tax, as
+  each [state page](../README.md#what-is-covered) says. Part-year resident and nonresident state returns are not computed.
+  `tenforty.state_facts.DEFAULT_INVENTORY` records this as the
+  `full_year_resident` baseline.
+
+Sources, retrieved 2026-12-24 (PDF page numbers; the 2024 editions carry
+the same rules):
+
+- [Publication 519 (2025)](https://www.irs.gov/pub/irs-prior/p519--2025.pdf),
+  US Tax Guide for Aliens: pp. 4, 11, 13, 15, 26, 30, 39, 46, 65. In the
+  [2024 edition](https://www.irs.gov/pub/irs-prior/p519--2024.pdf): pp. 4,
+  12, 13, 15, 27, 31, 41, 47, 68.
+- [Form 1040-NR instructions (2025)](https://www.irs.gov/pub/irs-prior/i1040nr--2025.pdf):
+  pp. 2, 14, 20–21. [2024](https://www.irs.gov/pub/irs-prior/i1040nr--2024.pdf):
+  pp. 2, 13, 19.
+- [Form 1040 instructions (2025)](https://www.irs.gov/pub/irs-prior/i1040gi--2025.pdf):
+  line 12c, p. 34. [2024](https://www.irs.gov/pub/irs-prior/i1040gi--2024.pdf):
+  Exception 3, p. 33.
 
 ## What it computes
 
@@ -160,13 +228,17 @@ taxes on Schedule 2.
 
 - **Blind filer or spouse: state provisions.** `filer_blind` and
   `spouse_blind` give the federal additional standard deduction for
-  blindness, in every year 2018-2025. A state's own blindness exemption,
-  deduction or credit is not applied, so state tax can be overstated. Where
-  tenforty knows the state has such a provision, the return records it in
-  `result.assumptions` as not applied. Where the state's provisions for that
-  year were not researched (some states in 2024-2025, and NY, NC, OH and PA
-  on OTS years), it records `state.blindness.provision_not_researched`
-  instead, which says only that nothing was checked. In IN, MD and NJ a
+  blindness, in every year 2018-2025. Maine (2024-2025) counts them as the
+  blind boxes of its own standard deduction. Any other state's own blindness
+  exemption, deduction or credit is not applied, so state tax can be
+  overstated. Where tenforty knows the state has such a provision, the
+  return records it in
+  `result.assumptions` as not applied. Montana and Utah, and Iowa and New
+  Mexico for the federal part, take the federal amount through a federal
+  figure their return reads. Where the state's provisions for that year were
+  not researched, it would record
+  `state.blindness.provision_not_researched` instead, which says only that
+  nothing was checked; no served state-year does now. In HI, IN, MD, NJ and, for 2024, LA a
   `dependent_exemptions` total that includes the blind exemption applies it.
   See [State facts](state-facts.md#blindness).
 - **Someone can claim you as a dependent.** `filer_claimable_as_dependent`
@@ -195,8 +267,9 @@ taxes on Schedule 2.
     [State facts](state-facts.md#dependent-filers).
   - **Joint returns** with tax: neither spouse can normally be claimed then,
     and `federal.dependent_filer.joint_return_with_tax` says so.
-- **Nonresident or dual-status alien.** The return is computed as a full-year
-  resident's Form 1040. Out of scope.
+- **Nonresident or dual-status alien, or a part-year or nonresident state
+  return.** The return is computed as a full-year resident's return. Out of
+  scope; see [Residency](#residency).
 - **Married filing jointly with self-employment income.** `w2_income` and
   `self_employment_income` are household totals, and Schedule SE is computed
   once, for one person, with none of the household's wages counted toward

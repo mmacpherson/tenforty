@@ -252,7 +252,11 @@ def test_python_and_manifest_lower_the_same_federal_inputs(case):
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("year", RELEASED_YEARS)
 def test_manifest_lowering_refuses_more_ctc_children_than_dependents(year):
-    """A negative derived count refuses with the derivation id; it is never written."""
+    """The federal.invariants bound refuses the request before any derivation.
+
+    It is a request validation error with no field, as Python's model
+    validator refuses the same input.
+    """
     rust = _rust_federal_inputs(
         year,
         "Married/Joint",
@@ -261,8 +265,8 @@ def test_manifest_lowering_refuses_more_ctc_children_than_dependents(year):
     )
     assert rust["outcome"] == "error"
     assert (rust["error"]["kind"], rust["error"]["field"]) == (
-        "invariant_failed",
-        "ctc-other-dependents",
+        "validation_error",
+        None,
     )
 
 

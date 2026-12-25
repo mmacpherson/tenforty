@@ -191,6 +191,11 @@ also checks owner flags, family allocation, contribution limits and the AGI
 floor for excluding the earned income credit. The compiler checks the input
 and output bindings. A successful raw evaluation alone proves no eligibility.
 
+The `ResidentAllYear` confirmation deliberately does not yet admit a couple
+relying on a section 6013(g) or (h) election. It is a conservative admission
+rule until the election, its effective year and worldwide-income coverage are
+separately confirmed, not a statement that electing couples are ineligible.
+
 Use the [Schedule 8812 cases](../tests/fixtures/dependent-households-2026/evidence.md)
 for the `dependents` variant. Head of Household requires an explicit choice
 of `dependents` or `care`. Confirm filing status and eligibility independently and supply
