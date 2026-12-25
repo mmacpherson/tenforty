@@ -1,0 +1,201 @@
+"""Confirmed wage households only. Credits remain separate from line 24a."""
+
+import csv
+from dataclasses import replace
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from tests.development_runner import (
+    DevelopmentRefusalError,
+    DevelopmentReturnRequest,
+    _filing_status_to_runtime,
+    admit_and_prepare,
+    evaluate_development_lines,
+    load_development_year,
+)
+
+pytestmark = pytest.mark.requires_graph
+FIXTURES = Path(__file__).parent / "fixtures/eic-actc-2026"
+
+
+def _records(file):
+    with (FIXTURES / file).open(encoding="utf-8") as stream:
+        return list(csv.DictReader(stream))
+
+
+def _request_for(loaded, row):
+    status = {
+        "single": "Single",
+        "mfj": "Married/Joint",
+        "hoh": "Head_of_House",
+        "qss": "Widow(er)",
+    }[row["status"]]
+    children = int(row["child_count"])
+    variant = {0: "eic_childless", 3: "eic_three"}.get(children, "eic_children")
+    h = next(h for h in loaded.coverage["households"] if h["filing_status"] == status)
+    v = h[variant]
+    owners = {"primary": "p"}
+    if status == "Married/Joint":
+        owners["spouse"] = "s"
+    amounts = {}
+    if children:
+        amounts["return"] = {
+            "qualifying_children": children,
+            "supplied_limit": Decimal(row["s8812_L13"]),
+            "provisional_earned_income": Decimal(row["W"]),
+        }
+    if children == 3:
+        for owner, prefix in owners.items():
+            amounts[owner] = {
+                f"w2_box{i}": Decimal(row[f"{prefix}_box{i}"]) for i in (4, 6)
+            }
+    return DevelopmentReturnRequest(
+        filing_status=status,
+        route="Ordinary",
+        variant=variant,
+        confirmations=dict.fromkeys(v["confirm_true"], True),
+        spouse_confirmations=dict.fromkeys(v["spouse_confirm_true"], True),
+        exclusions=dict.fromkeys(v["exclude_true"], True),
+        w2_boxes={
+            owner: {i: Decimal(row[f"{p}_box{i}"]) for i in (1, 5)}
+            for owner, p in owners.items()
+        },
+        variant_amounts=amounts,
+    )
+
+
+def test_refundable_lines_and_stops():
+    """Check individual lines only where the independent worksheet completed them."""
+    from tenforty.graphlib import Runtime
+
+    loaded = load_development_year(2026)
+    rows = _records("cases.csv")
+    branches = _records("branches.csv")
+    assert len(rows) == len({r["id"] for r in rows}) == 75
+    assert [r["W"] for r in rows if r["admit"] == "no"] == ["0.99"]
+    for row, branch in zip(rows, branches, strict=True):
+        assert row["id"] == branch["id"]
+        request = _request_for(loaded, row)
+        if row["admit"] == "no":
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                evaluate_development_lines(loaded, request)
+            assert "box1" in exc.value.field
+            continue
+        lines = evaluate_development_lines(loaded, request)
+        assert lines.keys() == {"L24a", "L27a", "L28"}
+        for line, value in lines.items():
+            assert value == pytest.approx(
+                float(row["f1040_" + line]), abs=1e-8, rel=0
+            ), (row["id"], line)
+        prepared = admit_and_prepare(loaded, request)
+        runtime = Runtime(
+            loaded.graph, _filing_status_to_runtime(request.filing_status)
+        )
+        for key, value in prepared.node_inputs.items():
+            runtime.set(key, value)
+        assert runtime.eval("refunds_IIB") == int(
+            branch["s8812_partIIB_taken"] == "yes"
+        ), row["id"]
+        for line, node in {
+            "16a": "unused",
+            "16b": "cap",
+            "17": "available",
+            "19": "excess",
+            "20": "earned_credit",
+            "21": "withheld",
+            "22": "other",
+            "23": "taxes",
+            "24": "offset",
+            "25": "net",
+            "26": "larger",
+            "27": "additional",
+        }.items():
+            expected = row["s8812_L" + line]
+            if expected:
+                assert runtime.eval("refunds_L" + line + "_" + node) == pytest.approx(
+                    float(expected), abs=1e-8, rel=0
+                ), (row["id"], line)
+
+
+def test_only_confirmed_variants_can_use_the_lower_floor():
+    """Remove each required fact and amount, including explicit zero amounts."""
+    loaded = load_development_year(2026)
+    for row in _records("cases.csv"):
+        if row["W"] != "15000":
+            continue
+        req = _request_for(loaded, row)
+        assert {
+            "EmploymentSSNByDueDate",
+            "USMainHomeAllYear",
+            "NotAnEICChild",
+            "NoDisallowanceOrForm8862",
+            "ResidentAllYear",
+            "ClaimApplicableRefundableCredits",
+        } <= req.confirmations.keys()
+        if row["child_count"] == "0":
+            assert "AtLeastOneFilerAge25Through64" in req.confirmations
+        else:
+            assert {
+                "SameChildrenForCTCAndEIC",
+                "NoChildJointReturnOrCompetingClaim",
+            } <= req.confirmations.keys()
+        for bucket in ("confirmations", "exclusions", "spouse_confirmations"):
+            flags = getattr(req, bucket)
+            for key in flags:
+                for invalid in (
+                    dict(flags, **{key: False}),
+                    {k: v for k, v in flags.items() if k != key},
+                ):
+                    with pytest.raises(DevelopmentRefusalError) as err:
+                        admit_and_prepare(loaded, replace(req, **{bucket: invalid}))
+                    assert key in err.value.field
+        with pytest.raises(DevelopmentRefusalError):
+            admit_and_prepare(loaded, replace(req, variant=None))
+        for owner, fields in req.variant_amounts.items():
+            for key in fields:
+                broken = dict(req.variant_amounts)
+                broken[owner] = {k: v for k, v in fields.items() if k != key}
+                with pytest.raises(DevelopmentRefusalError):
+                    admit_and_prepare(loaded, replace(req, variant_amounts=broken))
+        if row["child_count"] != "0":
+            for name, value in [
+                ("provisional_earned_income", Decimal("15000.01")),
+                ("qualifying_children", 0),
+                ("qualifying_children", 2 if req.variant == "eic_three" else 3),
+                ("supplied_limit", 1),
+            ]:
+                broken = dict(req.variant_amounts)
+                broken["return"] = dict(broken["return"], **{name: value})
+                with pytest.raises(DevelopmentRefusalError):
+                    evaluate_development_lines(
+                        loaded, replace(req, variant_amounts=broken)
+                    )
+
+
+def test_eic_lookup_matches_every_published_interval():
+    """Probe line 27a directly, independently of household eligibility and ACTC."""
+    from tenforty.graphlib import Runtime
+
+    loaded = load_development_year(2026)
+    inputs = loaded.coverage["input_nodes"]
+    table = FIXTURES.parent / "eic_table/eic_table_2026.csv"
+    with table.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 1413
+    for status in ("Single", "Married/Joint", "Head_of_House", "Widow(er)"):
+        runtime = Runtime(loaded.graph, _filing_status_to_runtime(status))
+        for node in loaded.graph.input_names():
+            runtime.set(node, 0)
+        for count in range(4):
+            column = ("mfj" if status == "Married/Joint" else "single") + f"_{count}"
+            runtime.set(inputs["us_form_8812_L4"], count)
+            for row in rows:
+                for wage in (int(row["at_least"]), int(row["but_less_than"]) - 0.01):
+                    runtime.set(inputs["wages_First"], wage)
+                    assert runtime.eval("refunds_L27a_eic") == int(row[column]), (
+                        status,
+                        count,
+                        wage,
+                    )

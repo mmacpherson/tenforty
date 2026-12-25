@@ -1,0 +1,49 @@
+-- | 2026 Form 1040 lines 27a and 28. Available only in confirmed wage
+-- variants. No line 32b recapture, payments total or refund calculation.
+module Refundable2026 (refundable, partII, payroll, refundableInputs) where
+
+import Data.Text (Text)
+import TenForty
+import USScheduleEIC_2026 (wageEIC)
+
+payroll :: Bool -> [(Text, Text, Text)]
+payroll joint =
+  [("B4A", "primary", "w2_box4"), ("B6A", "primary", "w2_box6")]
+    ++ [x | joint, x <- [("B4B", "spouse", "w2_box4"), ("B6B", "spouse", "w2_box6")]]
+
+refundableInputs :: [Text]
+refundableInputs = "refunds_L18a" : ["refunds_" <> k | (k, _, _) <- payroll True]
+
+-- https://www.irs.gov/pub/irs-pdf/f1040s8.pdf p. 2. The scope excludes
+-- Puerto Rico, combat pay, railroad and Additional Medicare withholding.
+-- Keep L18a stipulated pending final instructions. Arithmetic after a stop
+-- is internal: only the zero carry is meaningful. IIB marks lines 21-26.
+partII :: Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
+partII cap available earned withheld other eic = do
+  excess <- interior "L19" "excess" (earned `subtractNotBelowZero` dollars 2500)
+  ordinary <- interior "L20" "earned_credit" (excess .*. rate 0.15)
+  let zero = dollars 0
+  branch <- interior "IIB" "taken" (ifGte cap (dollars 5100) (ifGte ordinary available zero (dollars 1)) zero)
+  taxes <- interior "L23" "taxes" (withheld .+. other)
+  net <- interior "L25" "net" (taxes `subtractNotBelowZero` eic)
+  larger <- interior "L26" "larger" (greaterOf ordinary net)
+  interior "L27" "additional" (smallerOf available (ifPos branch larger ordinary))
+
+refundable :: Either FormError Form
+refundable = form "refunds" 2026 $ do
+  let children = importForm (lineRef "us_form_8812" "L4")
+      wages = importForm (lineRef "wages" "L1z")
+      remaining = importForm (lineRef "us_form_8812" "L12")
+      used = importForm (lineRef "us_form_8812" "L14")
+  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (wageEIC wages children)
+  unused <- interior "L16a" "unused" (remaining `subtractNotBelowZero` used)
+  cap <- interior "L16b" "cap" (children .*. rate 1700)
+  available <- interior "L17" "available" (smallerOf unused cap)
+  earned <- keyInput "L18a" "earned" "Provisional Schedule 8812 earned income"
+  boxes <- mapM (\(k, owner, field) -> keyInput (LineId k) (owner <> "_" <> field) "W-2 withholding") (payroll True)
+  held <- interior "L21" "withheld" (foldr (.+.) (dollars 0) boxes)
+  other <- interior "L22" "other" (dollars 0)
+  offset <- interior "L24" "offset" (credit .+. dollars 0)
+  additional <- partII cap available earned held other offset
+  _ <- keyOutput "L28" "actc" "Provisional Form 1040 additional child tax credit" (additional .+. dollars 0)
+  outputs ["L27a", "L28"]

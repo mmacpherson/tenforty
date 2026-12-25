@@ -71,6 +71,7 @@ class PreparedDevelopmentInputs:
     filing_status: str
     node_inputs: dict[str, float]
     allow_nonzero: tuple[str, ...] = ()
+    credit_outputs: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,7 @@ class _ResolvedHouseholdPolicy:
     w2_owners: tuple[str, ...] = ()
     box3_cap: Decimal | None = None
     allow_nonzero: tuple[str, ...] = ()
+    credit_outputs: Mapping[str, str] = field(default_factory=dict)
 
 
 def _require_non_bool_int(value: Any, *, stage: str, field: str) -> int:
@@ -538,6 +540,7 @@ def _resolve_household_policy(
         business_owners=business_owners,
         w2_owners=w2_owners,
         box3_cap=box3_cap,
+        credit_outputs=variant_spec.get("credit_outputs", {}),
         allow_nonzero=_require_str_list(
             variant_spec.get("allow_nonzero", []),
             stage="admit",
@@ -890,7 +893,18 @@ def _admit_and_prepare_wage_households(
 
     policy = _resolve_household_policy(matches[0], request.variant)
 
-    if policy.allow_nonzero and (
+    if policy.credit_outputs:
+        if (
+            not isinstance(policy.credit_outputs, Mapping)
+            or set(policy.credit_outputs) != {"L27a", "L28"}
+            or not all(isinstance(n, str) and n for n in policy.credit_outputs.values())
+            or policy.allow_nonzero != (coverage.get("eic_floor_guard"),)
+            or policy.box3_cap is not None
+        ):
+            raise DevelopmentRefusalError(
+                "Invalid credit output policy", stage="admit", field="credit_outputs"
+            )
+    elif policy.allow_nonzero and (
         policy.box3_cap is None
         or policy.allow_nonzero != (coverage.get("wage_medicare_guard"),)
     ):
@@ -1201,6 +1215,16 @@ def _admit_and_prepare_wage_households(
         if policy.count_total is not None:
             _check_counts(policy.count_total, exact_variant_amounts)
         _check_amount_constraints(policy.required_amounts, exact_variant_amounts)
+        for key, descriptor in policy.required_amounts.items():
+            if "equals_box1_total" in descriptor:
+                from fractions import Fraction
+
+                if descriptor["equals_box1_total"] is not True or Fraction(
+                    exact_variant_amounts[key]
+                ) != sum(map(Fraction, box1_amounts)):
+                    raise DevelopmentRefusalError(
+                        "Expected total box 1 wages", stage="admit", field=key
+                    )
 
     # Zero-fill declared inactive boxes, inactive variant inputs, and excluded inputs.
     excluded_inputs_zero = _require_str_list(
@@ -1268,6 +1292,7 @@ def _admit_and_prepare_wage_households(
         filing_status=policy.filing_status,
         node_inputs=node_inputs,
         allow_nonzero=policy.allow_nonzero,
+        credit_outputs=policy.credit_outputs,
     )
 
 
@@ -1290,7 +1315,14 @@ def evaluate_development_return(
     loaded: LoadedDevelopmentYear,
     request: DevelopmentReturnRequest,
 ) -> float:
-    """Admit, prepare, check require_zero guards, and return the declared output node."""
+    """Return total tax before refundable credits."""
+    return evaluate_development_lines(loaded, request)["L24a"]
+
+
+def evaluate_development_lines(
+    loaded: LoadedDevelopmentYear, request: DevelopmentReturnRequest
+) -> dict[str, float]:
+    """Return total tax and only the credit lines declared for this request."""
     from tenforty.graphlib import Runtime
 
     prepared = admit_and_prepare(loaded, request)
@@ -1343,7 +1375,16 @@ def evaluate_development_return(
             stage="evaluate",
             field="coverage.output",
         )
-    output_node = output_spec["node"]
+    return {
+        line: _read_output(runtime, node)
+        for line, node in {
+            "L24a": output_spec["node"],
+            **prepared.credit_outputs,
+        }.items()
+    }
+
+
+def _read_output(runtime: Any, output_node: str) -> float:
     try:
         result = runtime.eval(output_node)
     except Exception as exc:
