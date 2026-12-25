@@ -262,8 +262,9 @@ def test_marginal_rate_reads_the_blind_box():
 
     2025 Single, wages 65,000: taxable income is 49,250 without the box and
     47,250 with it, on either side of the 48,475 edge between the 12% and 22%
-    brackets (2025 Form 1040 instructions, Tax Computation Worksheet). Only a
-    flag that reaches the computation can change the rate.
+    brackets (Rev. Proc. 2024-40, Table 3, p.6,
+    https://www.irs.gov/pub/irs-drop/rp-24-40.pdf). Only a flag that reaches
+    the computation can change the rate.
     """
     common = dict(year=2025, filing_status="Single", w2_income=65_000)
     sighted = tenforty.marginal_rate(**common)
@@ -548,15 +549,16 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
     total tax goes up. Choosing the minimum-tax election instead would be a
     separate product decision (tenforty-z31).
 
-    The two totals are an independent derivation from the 2024 Form 6251
-    instructions (exemption 133,300 MFJ; 26% rate), not observed output:
+    Why the tax rises, as a retrospective explanation written after the
+    behaviour was observed (not independent evidence, so no amount is
+    asserted), from the 2024 Form 6251 instructions (exemption 133,300 MFJ;
+    26% rate):
     - after: line 1 is 0 - 32,300 = -32,300 (wages 0); line 2a adds back the
       32,300 standard deduction; line 2i adds the 133,301 ISO spread; AMTI
       133,301 less the 133,300 exemption is 1; 26% of 1 is 0.26; regular tax 0.
     - before: the legacy itemized_deductions convention on the graph counts
       the whole 30,751 as reducing AMTI (reported in result.assumptions), so
       AMTI is 133,301 - 30,751 = 102,550, under the exemption: 0.00.
-    Tolerance 0.005: whole-dollar inputs, the result is in cents.
     """
 
     def run(election, blind):
@@ -577,5 +579,3 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
     before = run("Auto", False).federal_total_tax
     after = run("Auto", True).federal_total_tax
     assert after > before
-    assert before == pytest.approx(0.0, abs=0.005)
-    assert after == pytest.approx(0.26, abs=0.005)
