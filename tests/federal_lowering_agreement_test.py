@@ -186,7 +186,9 @@ def federal_returns(draw):
         for name in ("qualified_tips", "qualified_overtime", "vehicle_loan_interest"):
             maybe(name, _cents)
     long_term = naturals.get("long_term_capital_gains", 0)
-    if long_term > 0 and draw(st.booleans()):
+    # A positive part beside a short-term loss is refused (special_rate_gain_with_loss).
+    short_term = naturals.get("short_term_capital_gains", 0)
+    if long_term > 0 and short_term >= 0 and draw(st.booleans()):
         cents = round(long_term * 100)
         collectibles = draw(st.integers(min_value=0, max_value=cents))
         naturals["collectibles_gain"] = collectibles / 100
