@@ -328,6 +328,7 @@ def test_batch_rows_agree_with_scalar(on_error):
         assert (JOINT_SCHEDULE_SE_ID in encoded) is recorded
 
 
+@pytest.mark.without_ots
 @pytest.mark.parametrize(
     ("year", "engine", "remedy"),
     [

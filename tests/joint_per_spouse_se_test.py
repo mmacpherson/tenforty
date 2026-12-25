@@ -6,7 +6,7 @@ instructions; see tests/fixtures/joint-per-spouse-se/evidence.md.
 
 import csv
 import math
-from decimal import Decimal
+from decimal import Decimal, Inexact, Rounded, localcontext
 from pathlib import Path
 
 import pytest
@@ -132,6 +132,7 @@ MEDICARE_WAGE_LINES = {
 }
 
 TWO_BUSINESSES = "federal.form_8995a.two_businesses"
+PA_JOINT_CLASSES = "pa.pa_40.joint_class_household_totals"
 
 
 def _amount(text: str) -> float:
@@ -429,6 +430,7 @@ def test_no_wages_reads_omitted_covered_wages_as_zero():
     )
 
 
+@pytest.mark.requires_ots
 @pytest.mark.filterwarnings("ignore::tenforty.models.OTSBackendDeprecationWarning")
 @pytest.mark.parametrize("year", [2018, 2023, 2024, 2025])
 def test_ots_refuses_the_split(year):
@@ -476,6 +478,248 @@ def test_split_solves_and_rates_each_spouse():
             self_employment_income=10.0,
             wrt="spouse_self_employment_income",
         )
+
+
+# The household total and the decimal context --------------------------------
+
+SKEWED = dict(
+    year=2025,
+    filing_status="Married/Joint",
+    w2_income=60_000.0,
+    filer_self_employment_income=98_765.43,
+    spouse_self_employment_income=43_210.87,
+    filer_social_security_wages=30_000.0,
+    spouse_social_security_wages=30_000.0,
+)
+
+
+def test_household_total_ignores_the_callers_decimal_context():
+    """A four-digit context that traps inexact results changes nothing."""
+    single = evaluate_return(**SKEWED)
+    columns = {k: [v] for k, v in SKEWED.items() if k not in ("year", "filing_status")}
+    batch = evaluate_returns(year=2025, filing_status="Married/Joint", **columns)
+    solve_inputs = dict(SKEWED, filer_self_employment_income=0.0)
+    solved = solve_for_income(
+        single.federal_total_tax,
+        **solve_inputs,
+        for_input="filer_self_employment_income",
+    )
+    with localcontext() as context:
+        context.prec = 4
+        context.traps[Inexact] = True
+        context.traps[Rounded] = True
+        assert TaxReturnInput(**SKEWED).self_employment_income == 141_976.3
+        assert evaluate_return(**SKEWED) == single
+        assert evaluate_returns(
+            year=2025, filing_status="Married/Joint", **columns
+        ).equals(batch)
+        assert (
+            solve_for_income(
+                single.federal_total_tax,
+                **solve_inputs,
+                for_input="filer_self_employment_income",
+            )
+            == solved
+        )
+
+
+def test_an_unrepresentable_household_total_is_refused():
+    """Two finite profits whose sum overflows a float are refused, not inf."""
+    with pytest.raises(ValueError, match="too large to represent"):
+        TaxReturnInput(
+            year=2025,
+            filing_status="Married/Joint",
+            filer_self_employment_income=1.7e308,
+            spouse_self_employment_income=1.7e308,
+        )
+
+
+# States reading each spouse's Schedule SE ------------------------------------
+
+
+def _state_line(state: str, node: str, filer: float, spouse: float, **extra):
+    year = extra.pop("year", 2025)
+    evaluator, _ = GraphBackend()._create_evaluator(
+        TaxReturnInput(
+            year=year,
+            filing_status="Married/Joint",
+            state=state,
+            filer_self_employment_income=filer,
+            spouse_self_employment_income=spouse,
+            **extra,
+        )
+    )
+    return evaluator.eval(node)
+
+
+PA_TAXABLE = "pa_40_L9_total_pa_taxable_income"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("filer", "spouse", "same_as"),
+    [
+        # Cancelling: the spouse's loss does not erase the filer's income.
+        (100_000.0, -100_000.0, (100_000.0, 0.0)),
+        # Unequal.
+        (100_000.0, -50_000.0, (100_000.0, 0.0)),
+        # Mirrored: the loss is the filer's.
+        (-100_000.0, 100_000.0, (0.0, 100_000.0)),
+        (-50_000.0, 100_000.0, (100_000.0, 0.0)),
+        # Both businesses lost: no business income for either spouse.
+        (-100_000.0, -50_000.0, (0.0, 0.0)),
+    ],
+)
+def test_pa_line_4_never_nets_one_spouses_loss_against_the_other(
+    year, filer, spouse, same_as
+):
+    """PA DFO-02 p.15: one spouse's loss may not offset the other's income."""
+    assert _state_line("PA", PA_TAXABLE, filer, spouse, year=year) == _state_line(
+        "PA", PA_TAXABLE, *same_as, year=year
+    )
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_pa_one_owner_split_is_the_legacy_return(year):
+    """With one owner, the split's PA return is the household one."""
+    for profit in (60_000.0, -60_000.0, 0.4):
+        split = evaluate_return(
+            year=year,
+            filing_status="Married/Joint",
+            state="PA",
+            filer_self_employment_income=profit,
+            spouse_self_employment_income=0.0,
+        )
+        legacy = evaluate_return(
+            year=year,
+            filing_status="Married/Joint",
+            state="PA",
+            self_employment_income=profit,
+        )
+        assert split.state_taxable_income == legacy.state_taxable_income
+        assert split.state_total_tax == legacy.state_total_tax
+
+
+def test_pa_household_record_leaves_out_a_split_business():
+    """Only the gain and rental classes can still bring the household record."""
+    business_only = evaluate_return(
+        year=2025,
+        filing_status="Married/Joint",
+        state="PA",
+        filer_self_employment_income=100_000.0,
+        spouse_self_employment_income=-100_000.0,
+    )
+    assert PA_JOINT_CLASSES not in {r.id for r in business_only.assumptions}
+    with_rent = evaluate_return(
+        year=2025,
+        filing_status="Married/Joint",
+        state="PA",
+        filer_self_employment_income=100_000.0,
+        spouse_self_employment_income=-100_000.0,
+        rental_income=5_000.0,
+    )
+    (record,) = [r for r in with_rent.assumptions if r.id == PA_JOINT_CLASSES]
+    assert record.text.startswith("Pennsylvania PA-40 lines 5 ")
+    assert "Line 4 (business income) is figured for each spouse" in record.text
+    legacy = evaluate_return(
+        year=2025,
+        filing_status="Married/Joint",
+        state="PA",
+        self_employment_income=-50_000.0,
+    )
+    (record,) = [r for r in legacy.assumptions if r.id == PA_JOINT_CLASSES]
+    assert record.text.startswith("Pennsylvania PA-40 lines 4 ")
+
+
+MA_LINE_11 = "ma_1_L11_contribution_deduction"
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ma_caps_each_spouses_self_employment_tax_separately(year):
+    """Form 1 lines 11a and 11b: $2,000 each, so two earners can deduct twice one."""
+    both = _state_line("MA", MA_LINE_11, 50_000.0, 50_000.0, year=year)
+    filer = _state_line("MA", MA_LINE_11, 50_000.0, 0.0, year=year)
+    spouse = _state_line("MA", MA_LINE_11, 0.0, 50_000.0, year=year)
+    assert filer == spouse
+    assert both == filer + spouse
+    assert both > filer
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    ("filer", "spouse", "wages"),
+    [
+        (50_000.0, 50_000.0, 40_000.0),
+        (5_000.0, 50_000.0, 10_000.0),
+        (5_000.0, 7_000.0, 20_000.0),
+    ],
+)
+def test_ma_wage_contributions_join_the_smaller_reading(year, filer, spouse, wages):
+    """Line 11 is the smaller of the two wage readings, whichever spouse files."""
+
+    def line(f, s, filer_wages, spouse_wages):
+        return _state_line(
+            "MA",
+            MA_LINE_11,
+            f,
+            s,
+            year=year,
+            w2_income=wages,
+            filer_social_security_wages=filer_wages,
+            spouse_social_security_wages=spouse_wages,
+        )
+
+    forward = line(filer, spouse, wages, 0.0)
+    assert forward == line(spouse, filer, 0.0, wages)
+    evaluator, _ = GraphBackend()._create_evaluator(
+        TaxReturnInput(
+            year=year,
+            filing_status="Married/Joint",
+            state="MA",
+            w2_income=wages,
+            filer_self_employment_income=filer,
+            spouse_self_employment_income=spouse,
+            filer_social_security_wages=wages,
+            spouse_social_security_wages=0.0,
+        )
+    )
+    on_11a = evaluator.eval("ma_1_L11_wages_on_11a")
+    on_11b = evaluator.eval("ma_1_L11_wages_on_11b")
+    assert forward == min(on_11a, on_11b)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("profit", [60_000.0, 3_000.0, -5_000.0])
+def test_ma_one_owner_split_is_the_legacy_line_11(year, profit):
+    """With the spouse's Schedule SE empty, the wages share the filer's line."""
+    legacy, _ = GraphBackend()._create_evaluator(
+        TaxReturnInput(
+            year=year,
+            filing_status="Married/Joint",
+            state="MA",
+            w2_income=30_000.0,
+            self_employment_income=profit,
+        )
+    )
+    split = _state_line(
+        "MA",
+        MA_LINE_11,
+        profit,
+        0.0,
+        year=year,
+        w2_income=30_000.0,
+        filer_social_security_wages=0.0,
+        spouse_social_security_wages=30_000.0,
+    )
+    assert split == legacy.eval(MA_LINE_11)
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_ma_no_tax_status_stays_reachable_on_a_split(year):
+    """Both spouses' Schedules SE are modelled facts, so No Tax Status can apply."""
+    assert (
+        _state_line("MA", "ma_1_NTS_UnmodelledFacts", 4_000.0, -1_000.0, year=year) == 0
+    )
 
 
 # Properties -----------------------------------------------------------------

@@ -25,6 +25,7 @@ from ._ots_extension import load_otslib
 from .errors import GraphInputError
 from .graph_scope import graph_state_in_scope
 from .models import (
+    DECIMAL_CONTEXT,
     FINITE_FLOAT_COLUMNS,
     LEGACY_ITEMIZED_MESSAGE,
     NATURAL_FORM_CONFIG,
@@ -1133,13 +1134,18 @@ def _ca_line_62(state: OTSState, state_return: dict[str, Any] | None) -> int:
     """
     if state != OTSState.CA or not state_return:
         return 0
+    context = DECIMAL_CONTEXT
     taxable_income = Decimal(str(state_return["L19"])).quantize(
-        Decimal(1), ROUND_HALF_UP
+        Decimal(1), ROUND_HALF_UP, context=context
     )
-    excess = taxable_income - _CA_LINE_62_THRESHOLD
+    excess = context.subtract(taxable_income, _CA_LINE_62_THRESHOLD)
     if excess <= 0:
         return 0
-    return int((excess * _CA_LINE_62_RATE).quantize(Decimal(1), ROUND_HALF_UP))
+    return int(
+        context.multiply(excess, _CA_LINE_62_RATE).quantize(
+            Decimal(1), ROUND_HALF_UP, context=context
+        )
+    )
 
 
 # OTS NY IT-201 picks a tax computation worksheet in `tax_computation_worksheet`

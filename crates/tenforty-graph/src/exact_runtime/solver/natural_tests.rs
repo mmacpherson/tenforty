@@ -562,6 +562,13 @@ fn exact_federal_point_and_solve_fan_out_raw_slots() {
     }
 }
 
+fn ratio(n: &str, d: &str) -> Amount {
+    Amount::Ratio(RatioText {
+        n: n.into(),
+        d: d.into(),
+    })
+}
+
 fn failure_code(failure: Failure) -> String {
     failure.into_structured().unwrap().code().to_string()
 }
@@ -578,8 +585,8 @@ fn exact_federal_split_prepares_each_owner_and_derives_the_household_total() {
         };
         let raw = [
             ("w2_income", amount("0")),
-            ("schedule_se_filer_profit", amount("-50.25")),
-            ("spouse_self_employment_income", amount("30.5")),
+            ("schedule_se_filer_profit", ratio("-201", "4")),
+            ("spouse_self_employment_income", ratio("61", "2")),
             ("schedule_se_ss_wages", amount("4")),
             ("spouse_social_security_wages", amount("5")),
         ];
@@ -594,7 +601,10 @@ fn exact_federal_split_prepares_each_owner_and_derives_the_household_total() {
             details: &split,
             require: &[],
         };
-        let at = |name| row.point(&[id(name)], u64::MAX).ok().unwrap().wire();
+        let at = |name| match row.point(&[id(name)], u64::MAX) {
+            Ok(value) => value.wire(),
+            Err(error) => panic!("{name}: {}", failure_code(error)),
+        };
         // Each owner's profit, of either sign, reaches only that owner's
         // Schedule SE and Form 8995 line; the household is the exact sum.
         for (name, value) in [
@@ -618,18 +628,18 @@ fn exact_federal_split_prepares_each_owner_and_derives_the_household_total() {
             (
                 "filer_self_employment_income",
                 "us_schedule_1_L3_business_income",
-                -40.0,
+                -41.0,
                 0.0,
-                "10.5",
-                -20.0,
+                "10",
+                -20.5,
             ),
             (
                 "spouse_self_employment_income",
                 "us_schedule_1_L3_business_income",
                 0.0,
-                60.0,
-                "-20.25",
-                30.0,
+                60.5,
+                "-20",
+                30.25,
             ),
             (
                 "spouse_self_employment_income",
@@ -704,13 +714,17 @@ fn exact_federal_split_prepares_each_owner_and_derives_the_household_total() {
                 amount("-1"),
                 "invalid_scalar",
             ),
-            ("self_employment_income", amount("-19.75"), "invalid_config"),
+            (
+                "self_employment_income",
+                ratio("-79", "4"),
+                "invalid_config",
+            ),
             ("self_employment_income", amount("0"), "invalid_config"),
         ] {
             let (field, value, code) = refused;
             let mut raw = vec![
-                ("schedule_se_filer_profit", amount("-50.25")),
-                ("spouse_self_employment_income", amount("30.5")),
+                ("schedule_se_filer_profit", ratio("-201", "4")),
+                ("spouse_self_employment_income", ratio("61", "2")),
             ];
             raw.retain(|(name, _)| *name != field);
             raw.push((field, value));

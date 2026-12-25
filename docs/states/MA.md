@@ -71,7 +71,11 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
   Security, Medicare and self-employment tax, capped at $2,000 per person)
   treats all wages as one spouse's. For two earners the household could
   deduct up to $2,000 more, $100 of tax. Both backends use this convention. A
-  per-spouse input is tracked as tenforty-r6ap.
+  per-spouse wage input is tracked as tenforty-r6ap. With
+  `filer_self_employment_income` and `spouse_self_employment_income` (graph,
+  2024-2025), each spouse's own self-employment tax is capped on their own
+  line (11a, 11b), and the estimated wage contributions join whichever line
+  gives the smaller deduction, so the tax is never low.
 - `ma.form_1.line_3.federal_wages`: line 3 is `w2_income` (box 1) while
   `state_wages` is absent; tax is understated by 5% of any public pension
   contributions. OTS reports it on every MA return with wages.

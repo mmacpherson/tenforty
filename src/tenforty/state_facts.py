@@ -2025,6 +2025,82 @@ _ME_EARNED_INCOME_CREDIT_TEXT = (
 )
 
 
+ME_SEPARATE_SPOUSE_EXEMPTION_ID = "me.form_1040me.line_13.spouse_exemption_not_included"
+ME_TWO_EXEMPTIONS: dict[int, int] = {2024: 10_000, 2025: 10_300}
+"""Form 1040ME line 18 for two line 13 exemptions ($5,000 or $5,150 each)."""
+
+
+_ME_SPOUSE_BOX_SOURCE = {
+    2024: "line 17 is federal Form 1040 line 12, whose chart counts the box "
+    "only if the spouse had no income, is not filing and cannot be claimed as "
+    "a dependent",
+    2025: "the Maine Standard Deduction Chart note",
+}
+
+
+def _me_separate_spouse_exemption_text(year: int, supplied: int | None) -> str:
+    total = ME_TWO_EXEMPTIONS[year]
+    if supplied is None:
+        line_13 = (
+            "line 13 counts one exemption by default, so Maine taxable income "
+            f"can be too high by up to ${total // 2:,}"
+        )
+    else:
+        line_13 = (
+            f"the dependent_exemptions total supplied (${supplied:,} after "
+            "rounding to whole dollars) is used as given and is less than the "
+            f"two-exemption total of ${total:,}, so Maine taxable income can be "
+            f"too high by up to ${total - supplied:,}"
+        )
+    return (
+        "On a married-filing-separately return, a spouse box (spouse_65_or_older "
+        "or spouse_blind) counts on Form 1040ME line 17 only if you can claim an "
+        f"exemption for your spouse ({_ME_SPOUSE_BOX_SOURCE[year]}), and that "
+        "same exemption makes line 13 two exemptions. The spouse's box enters "
+        f"the line 17 standard deduction calculation, but {line_13}. Pass "
+        f"dependent_exemptions={total} (the line 18 total for two exemptions) to "
+        "include the spouse's exemption."
+    )
+
+
+def me_separate_spouse_exemption_assumption(
+    row: FactRow, inputs: Mapping[str, object]
+) -> Assumption | None:
+    """Record a Maine separate return that takes a spouse box without the spouse's exemption.
+
+    Graph only (OTS has no Maine program). The chart counts boxes 12c and 12d
+    on a separate return only when the spouse's exemption can be claimed,
+    which also gives line 13 two exemptions. The forms round
+    dependent_exemptions to whole dollars and take the greater of it and one
+    exemption (MEME1040_2024.hs and MEME1040_2025.hs, lines 134-140), so the
+    record is suppressed once the rounded total reaches two exemptions. A
+    total at or below one exemption leaves the one-exemption default
+    (one_exemption); one between is used as given (below_two_exemptions).
+    """
+    if not (
+        row.state == "ME"
+        and row.engine == "graph"
+        and row.year in ME_TWO_EXEMPTIONS
+        and row.status == OTSFilingStatus.MARRIED_SEPARATE.value
+        and (inputs.get("spouse_65_or_older") or inputs.get("spouse_blind"))
+    ):
+        return None
+    total = ME_TWO_EXEMPTIONS[row.year]
+    supplied = _whole_dollars(inputs.get("dependent_exemptions"))
+    if supplied >= total:
+        return None
+    above_default = supplied > total // 2
+    return Assumption(
+        id=ME_SEPARATE_SPOUSE_EXEMPTION_ID,
+        state="ME",
+        input_path="dependent_exemptions",
+        value="below_two_exemptions" if above_default else "one_exemption",
+        text=_me_separate_spouse_exemption_text(
+            row.year, supplied if above_default else None
+        ),
+    )
+
+
 def me_line_assumptions(
     row: FactRow, inputs: Mapping[str, object]
 ) -> tuple[Assumption, ...]:
@@ -2044,6 +2120,9 @@ def me_line_assumptions(
     ):
         return ()
     records = []
+    separate_spouse = me_separate_spouse_exemption_assumption(row, inputs)
+    if separate_spouse is not None:
+        records.append(separate_spouse)
     if inputs.get("num_dependents"):
         records.append(
             Assumption(
@@ -2758,23 +2837,6 @@ BLINDNESS_PROVISIONS: tuple[BlindnessProvision, ...] = (
         ),
     ),
     BlindnessProvision(
-        "me.form_1040me.line_17.blind_standard_deduction_not_applied",
-        "ME",
-        "not_applied",
-        False,
-        {
-            2024: "Maine's 2024 standard deduction is the federal Form 1040 line 12 "
-            "amount, which includes the additional amount for blindness, but "
-            "tenforty's Form 1040ME line 17 adds only the age boxes, so Maine tax "
-            "can be overstated.",
-            2025: "Maine's blind boxes (Form 1040ME lines 12b and 12d: $2,000 more "
-            "per box single and head of household, $1,600 married and qualifying "
-            "surviving spouse, line 17) are not applied, so Maine tax can be "
-            "overstated. A spouse's box counts only if you can claim an exemption "
-            "for the spouse.",
-        },
-    ),
-    BlindnessProvision(
         "mi.mi_1040.line_9b.special_exemption_not_applied",
         "MI",
         "not_applied",
@@ -3015,6 +3077,12 @@ federal additional standard deduction for blindness and has no provision of its
 own: federal taxable income (CO, MT, SC), or Utah's taxpayer credit base (TC-40
 line 12)."""
 
+BLINDNESS_APPLIED: frozenset[tuple[str, int]] = frozenset(
+    ("ME", year) for year in (2024, 2025)
+)
+"""(state, year) whose own blindness provision tenforty applies: Maine's line 17
+standard deduction counts the blind boxes (Form 1040ME lines 12b and 12d)."""
+
 BLINDNESS_NOT_RESEARCHED_ID = "state.blindness.provision_not_researched"
 CO_ADDBACK_AGI_THRESHOLD = 300_000
 """DR 0104 line 4 applies only when federal AGI exceeds $300,000."""
@@ -3059,21 +3127,22 @@ def state_blindness_assumptions(
 ) -> list[Assumption]:
     """Record each state blindness provision the return does not apply.
 
-    Neither engine applies a state's own exemption, deduction or credit for a
-    blind filer or spouse. A state with such a provision records each one; a
+    Apart from Maine's line 17 standard deduction (graph, 2024-2025), neither
+    engine applies a state's own exemption, deduction or credit for a blind
+    filer or spouse. A state with such a provision records each one; a
     state whose return reads a federal figure that carries the federal
     additional standard deduction takes it with that figure (Colorado also records its
     uncomputed line 4 addback where federal AGI can exceed $300,000, judged by
     the positive income inputs, an upper bound); a state whose instructions
-    have no provision records nothing; and a state not yet researched records
-    that it was not.
+    have no provision, or whose provision tenforty applies, records nothing;
+    and a state not yet researched records that it was not.
     """
     if not (row.state and (inputs.get("filer_blind") or inputs.get("spouse_blind"))):
         return []
     if OTSState(row.state) in NO_INCOME_TAX_STATES:
         return []
     key = (row.state, row.year)
-    if key in BLINDNESS_NO_PROVISION:
+    if key in BLINDNESS_NO_PROVISION or key in BLINDNESS_APPLIED:
         return []
     provisions = [
         provision
@@ -3630,6 +3699,15 @@ DEFAULT_INVENTORY: tuple[DefaultDecision, ...] = (
         "exemption tax credit, which is refundable for residents and so not in "
         "state_total_tax (net tax); reported on graph ME returns with "
         "dependents, not computed (2025 needs each dependent's age).",
+    ),
+    DefaultDecision(
+        ME_SEPARATE_SPOUSE_EXEMPTION_ID,
+        "transition",
+        "dependent_exemptions",
+        "Review decision, 2026-12-25: a Maine married-filing-separately return "
+        "with a spouse box takes it on line 17 while line 13 keeps one exemption; "
+        "the default count is the owner's decision, so the omitted spouse "
+        "exemption is reported until dependent_exemptions supplies it.",
     ),
     DefaultDecision(
         ME_EARNED_INCOME_CREDIT_ID,

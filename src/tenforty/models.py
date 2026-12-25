@@ -10,7 +10,7 @@ import json
 import math
 import warnings
 from collections.abc import Callable, Iterable, Mapping
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Context, Decimal
 from enum import Enum
 from fractions import Fraction
 from functools import partial
@@ -36,6 +36,11 @@ except ImportError:
     class StrEnum(str, Enum):
         def __str__(self):  # noqa: D105
             return self.value
+
+
+DECIMAL_CONTEXT = Context(prec=60, rounding=ROUND_HALF_UP)
+"""A fixed context for whole-dollar rounding, so no result depends on the
+caller's ambient decimal context (precision, rounding or traps)."""
 
 
 class OTSErrorPolicy(StrEnum):
@@ -514,10 +519,12 @@ class TaxReturnInput(BaseModel):
     filing_status: OTSFilingStatus = OTSFilingStatus.SINGLE
     num_dependents: int = Field(
         default=0,
+        ge=0,
         description=(
             "Total number of dependents claimed on the return (the Form 1040 "
             "Dependents section): qualifying children and qualifying relatives "
-            "alike. Each is either a child tax credit qualifying child (see "
+            "alike; a count, so at least 0 (a negative count raises "
+            "ValidationError). Each is either a child tax credit qualifying child (see "
             "num_ctc_dependents) or gets the $500 credit for other dependents "
             "(Schedule 8812 lines 6-7). Both credits share the phase-out and the "
             "tax-liability limit, and together are federal_child_tax_credit (Form "
@@ -645,8 +652,11 @@ class TaxReturnInput(BaseModel):
     )
     w2_income: float = Field(
         default=0.0,
+        ge=0.0,
         description=(
-            "Wages, salaries and tips (federal W-2 box 1). Pennsylvania returns "
+            "Wages, salaries and tips (federal W-2 box 1), at least 0: box 1 "
+            "cannot be negative, so a negative amount raises ValidationError "
+            "(0 and -0.0 are accepted). Pennsylvania returns "
             "take it as PA-40 line 1a compensation and report "
             "pa.pa_40.line_1a.federal_wages, since PA also taxes elective "
             "deferrals box 1 leaves out; the PA graph takes W-2 box 16 instead "
@@ -756,7 +766,8 @@ class TaxReturnInput(BaseModel):
             "household total is figured as one Schedule SE; pass "
             "filer_self_employment_income and spouse_self_employment_income "
             "instead to figure one Schedule SE for each spouse (2024-2025, graph "
-            "backend). A nonzero value cannot be combined with that pair."
+            "backend), with which the PA graph also figures line 4 per spouse. "
+            "A nonzero value cannot be combined with that pair."
         ),
     )
     qbi_w2_wages: float = Field(default=0.0, ge=0.0)
@@ -929,7 +940,9 @@ class TaxReturnInput(BaseModel):
             "so True raises ValueError. The IL graph adds the spouse's $1,000 "
             "age allowance only for MFJ, subject to its federal-AGI limit. "
             "The MS graph counts the spouse's $1,500 age exemption for MFJ "
-            "and MFS, applying the form's half-share rule for MFS."
+            "and MFS, applying the form's half-share rule for MFS. On a Maine "
+            "MFS return the spouse's box also needs dependent_exemptions for the "
+            "spouse's exemption (see spouse_blind)."
         ),
     )
     filer_blind: bool = Field(
@@ -944,8 +957,11 @@ class TaxReturnInput(BaseModel):
             "for 2024; $2,000 / $1,600 for 2025; OTS applies its own year's chart "
             "for 2018-2023). It does not earn the 2025 Schedule 1-A senior "
             "deduction, which is for age only. The dependent-filer limit is not "
-            "modeled. State returns do not apply their own blindness exemptions, "
-            "deductions or credits. Where tenforty knows the state has one, "
+            "modeled. Maine counts it as a blind box of its own standard deduction "
+            "(Form 1040ME line 17). No other state return applies its own "
+            "blindness exemptions, deductions or credits automatically from the "
+            "blind flags. Where tenforty knows the "
+            "state has one, "
             "result.assumptions records that provision as not applied; for a "
             "state-year whose provisions were not researched it records "
             "state.blindness.provision_not_researched instead (no served "
@@ -962,7 +978,14 @@ class TaxReturnInput(BaseModel):
             "deduction for blindness. Married filing separately: adds it too, which "
             "the IRS allows when the spouse had no income, is not filing and cannot "
             "be claimed as a dependent. Any other filing status has no spouse box, "
-            "so True raises ValueError, as for spouse_65_or_older."
+            "so True raises ValueError, as for spouse_65_or_older. Maine counts "
+            "the spouse's box on Form 1040ME line 17 too; on a Maine "
+            "married-filing-separately return that requires the spouse's "
+            "exemption, which line 13 counts only when dependent_exemptions, "
+            "rounded to whole dollars, reaches the two-exemption total (10000 "
+            "for 2024, 10300 for 2025); until then "
+            "result.assumptions reports "
+            "me.form_1040me.line_13.spouse_exemption_not_included."
         ),
     )
     filer_self_employment_income: float | None = Field(
@@ -1119,7 +1142,11 @@ class TaxReturnInput(BaseModel):
         deduction = min(2_000.0, wage_tax + self_employment_tax)
         if self.year.value < 2024:
             return deduction
-        return float(Decimal(str(deduction)).quantize(Decimal(1), ROUND_HALF_UP))
+        return float(
+            Decimal(str(deduction)).quantize(
+                Decimal(1), ROUND_HALF_UP, context=DECIMAL_CONTEXT
+            )
+        )
 
     @computed_field  # type: ignore[prop-decorator]
     @property

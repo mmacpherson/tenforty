@@ -53,7 +53,5 @@ a node for within 1e-8 dollars: the forms carry exact figures and the graph
 evaluates exactly, so the only difference is the binary64 result. Lines the
 graph has no node for are listed in the test. Where box 5 differs from box 1,
 the lines that read box 5 are not comparable: tenforty reads household box 1
-there and records it. Two departures that reach no tax are pinned in
-`_graph_shows`: Schedule SE lines 4a and 4c on a business loss (the graph is
-wrong on those two lines), and Form 8995 line 11 below zero (the graph's node
-is Form 1040 line 15, which floors at zero).
+there and records it. Every other line is compared as derived, a loss on
+Schedule SE lines 4a and 4c and a negative Form 8995 line 11 included.

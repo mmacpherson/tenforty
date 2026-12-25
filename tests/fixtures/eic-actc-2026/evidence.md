@@ -1,11 +1,13 @@
 # Wage-only EIC and additional child tax credit, 2026
 
-An independent Claude subagent without repository access derived the examples on 2026-12-24 UTC. Claude reran the derivation and separately checked the admitted household arithmetic. The fixture retains inputs, the published EIC amounts and independent whole-return derivations. Join cases.csv to branches.csv on id for the cited rows, child ages, stop reasons and evidence labels. Join controls.csv to control-sources.csv on id for the stipulated lines.
+An independent Claude subagent without repository access derived the examples from sources retrieved on 2026-12-25 UTC. Claude reran the derivation and separately checked the admitted household arithmetic. The fixture retains inputs, the published EIC amounts and independent whole-return derivations. Join cases.csv to branches.csv on id for the cited rows, child ages, stop reasons and evidence labels. Join controls.csv to control-sources.csv on id for the stipulated lines.
 
 - **Independent derivation** applies to the household returns and to each synthetic arithmetic control.
 - **Published table row** applies to the EIC cells. The graph emulates the printed table with a midpoint formula and two empirical edge rules in ScheduleEICCommon.tableEntry. The IRS does not state those rules. Both ends of each of the 1,413 transcribed intervals are checked for four statuses and four child counts, including rows spanning the maximum.
 
-The 200 cases include 199 admitted households across all 14 status and child-count combinations. They cover wages where EIC has stopped but the additional child tax credit is still positive. With three children the Part II-B branch switches off at $33,900 for Single and $36,500 for joint, Head of Household and qualifying surviving spouse. At $95,000 for Single and Head of Household, [Form 6251](https://www.irs.gov/pub/irs-pdf/f6251.pdf) line 6 is $4,900. Line 7 is $1,274, below regular tax on line 10, so line 11 is zero.
+The 209 cases include 208 admitted households across all 14 status and child-count combinations. They cover wages where EIC has stopped but the additional child tax credit is still positive. With three children the Part II-B branch switches off at $33,900 for Single and $36,500 for joint, Head of Household and qualifying surviving spouse. At $95,000 for Single and Head of Household, [Form 6251](https://www.irs.gov/pub/irs-pdf/f6251.pdf) line 6 is $4,900. Line 7 is $1,274, below regular tax on line 10, so line 11 is zero.
+
+The nine rows marked `v3` in branches.csv bracket three more Schedule 8812 line 16a stops by one cent. At $36,500 for Single with one child, $54,850 for Single with two and $54,200 for joint with one, the Tax Table steps across the available child credit. Line 16a falls to zero, later worksheet lines stay blank and Form 1040 line 28 is zero. The published Tax Table and EIC Table intervals appear in each row’s source note.
 
 ## References
 

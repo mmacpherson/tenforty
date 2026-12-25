@@ -22,7 +22,8 @@ from hypothesis import strategies as st
 
 import tenforty
 from tenforty import routing, state_facts
-from tenforty.models import OTSState
+from tenforty.backends.graph import GraphBackend
+from tenforty.models import OTSState, TaxReturnInput
 from tests.fixtures import ots_reference
 
 STATUSES = ["Single", "Married/Joint", "Head_of_House", "Married/Sep", "Widow(er)"]
@@ -403,7 +404,7 @@ _GRAPH_RECORDS = {
     "KY": ["ky.form_740.blind_personal_tax_credit_not_applied"],
     "MA": ["ma.form_1.line_2d.blindness_exemption_not_applied"],
     "MD": ["md.form_502.line_19.blind_exemption_not_applied"],
-    "ME": ["me.form_1040me.line_17.blind_standard_deduction_not_applied"],
+    "ME": [],
     "MI": ["mi.mi_1040.line_9b.special_exemption_not_applied"],
     "MN": ["mn.form_m1.line_4.blind_standard_deduction_not_applied"],
     "MO": ["mo.mo_1040.line_14.blind_standard_deduction_not_applied"],
@@ -483,6 +484,82 @@ def test_colorado_records_the_addback_only_above_the_threshold(year):
     above = _blindness_ids(_graph(**common, w2_income=300_001))
     assert at == []
     assert above == ["co.dr_0104.line_4.deduction_addback_not_computed"]
+
+
+_ME_PHASEOUT_THRESHOLD = {
+    (2024, "Single"): 97_150,
+    (2024, "Married/Sep"): 97_150,
+    (2024, "Head_of_House"): 145_750,
+    (2024, "Married/Joint"): 194_300,
+    (2024, "Widow(er)"): 194_300,
+    (2025, "Single"): 100_000,
+    (2025, "Married/Sep"): 100_000,
+    (2025, "Head_of_House"): 150_000,
+    (2025, "Married/Joint"): 200_050,
+    (2025, "Widow(er)"): 200_050,
+}
+"""Form 1040ME line 17 worksheet line 2 (2024 and 2025 instructions, p.4)."""
+
+
+def _maine_line_17(**kwargs) -> float:
+    runtime, _ = GraphBackend()._create_evaluator(TaxReturnInput(state="ME", **kwargs))
+    return runtime.eval("me_1040me_L19_deduction")
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("filing_status", STATUSES)
+@pytest.mark.parametrize("age", [False, True])
+def test_maine_filer_blind_adds_one_box_to_line_17(year, filing_status, age):
+    """Structural: below the phase-out, filer_blind raises 1040ME line 17 by one box."""
+    common = dict(
+        year=year,
+        filing_status=filing_status,
+        w2_income=_ME_PHASEOUT_THRESHOLD[(year, filing_status)],
+        filer_65_or_older=age,
+    )
+    more = _maine_line_17(**common, filer_blind=True)
+    fewer = _maine_line_17(**common)
+    assert more - fewer == pytest.approx(PER_BOX[(year, filing_status)], abs=1e-6)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("filing_status", MARRIED)
+def test_maine_spouse_blind_adds_one_box_to_line_17(year, filing_status):
+    """Structural: spouse_blind adds one box to 1040ME line 17.
+
+    It counts on a joint return, and on a separate one as spouse_65_or_older
+    does (the spouse's exemption claimed, the chart's note).
+    """
+    common = dict(
+        year=year,
+        filing_status=filing_status,
+        w2_income=_ME_PHASEOUT_THRESHOLD[(year, filing_status)],
+        filer_blind=True,
+    )
+    more = _maine_line_17(**common, spouse_blind=True)
+    fewer = _maine_line_17(**common)
+    age = _maine_line_17(**common, spouse_65_or_older=True)
+    assert more - fewer == pytest.approx(PER_BOX[(year, filing_status)], abs=1e-6)
+    assert more == age
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("filing_status", STATUSES)
+def test_maine_blind_return_records_no_blindness_assumption(year, filing_status):
+    """Structural: Maine applies its blind boxes, so a blind return records none."""
+    married = filing_status in MARRIED
+    result = _graph(
+        year=year,
+        state="ME",
+        filing_status=filing_status,
+        w2_income=60_000,
+        filer_blind=True,
+        spouse_blind=married,
+    )
+    assert [a.id for a in result.assumptions if "blind" in a.id] == []
 
 
 @pytest.mark.requires_graph
@@ -706,6 +783,57 @@ def test_auto_switches_election_when_a_blind_box_makes_the_standard_larger():
     assert after > before
 
 
+_ME_SPOUSE_EXEMPTION_ID = "me.form_1040me.line_13.spouse_exemption_not_included"
+_ME_TWO_EXEMPTIONS = {2024: 10_000.0, 2025: 10_300.0}
+"""Form 1040ME line 18 for two line 13 exemptions, $5,000 or $5,150 each
+(2024 instructions p.4, 2025 p.4); docs/states/ME.md gives the same totals."""
+
+
+def _me_records(**kwargs) -> list[str]:
+    result = _graph(year=kwargs.pop("year"), state="ME", w2_income=70_000, **kwargs)
+    return [a.id for a in result.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("flag", ["spouse_blind", "spouse_65_or_older"])
+def test_maine_separate_spouse_box_reports_the_missing_exemption(year, flag):
+    """Structural: a Maine MFS spouse box without the two-exemption total is reported."""
+    common = dict(year=year, filing_status="Married/Sep", **{flag: True})
+    assert _me_records(**common) == [_ME_SPOUSE_EXEMPTION_ID]
+    supplied = dict(common, dependent_exemptions=_ME_TWO_EXEMPTIONS[year])
+    assert _me_records(**supplied) == []
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_spouse_exemption_record_only_on_a_separate_spouse_box(year):
+    """Structural: no record on a joint return or a separate return with no spouse box."""
+    joint = dict(year=year, filing_status="Married/Joint")
+    assert _me_records(**joint, spouse_blind=True, spouse_65_or_older=True) == []
+    assert _me_records(year=year, filing_status="Married/Sep", filer_blind=True) == []
+    for status in NOT_MARRIED:
+        assert _me_records(year=year, filing_status=status, filer_blind=True) == []
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_separate_spouse_exemption_total_lowers_taxable_income(year):
+    """Structural: the documented total adds exactly the spouse's exemption."""
+    common = dict(
+        year=year,
+        state="ME",
+        filing_status="Married/Sep",
+        w2_income=70_000,
+        spouse_blind=True,
+    )
+    one = _graph(**common)
+    two = _graph(**common, dependent_exemptions=_ME_TWO_EXEMPTIONS[year])
+    assert one.state_taxable_income - two.state_taxable_income == pytest.approx(
+        _ME_TWO_EXEMPTIONS[year] / 2, abs=1e-6
+    )
+
+
 @pytest.mark.parametrize(
     ("state", "ident"),
     [
@@ -739,3 +867,76 @@ def test_spouse_only_separate_return_is_a_possible_omission(state, ident):
     assert caveat not in with_filer.text
     assert caveat not in joint_spouse.text
     assert (caveat in spouse_only.text) == (state != "ND")
+
+
+_ME_HALF_DOLLAR_EDGES = {
+    # year: (a cent below the rounding edge, the edge); line 18 rounds the
+    # supplied total to whole dollars, half up (MEME1040_2024/2025.hs).
+    2024: (9_999.49, 9_999.50),
+    2025: (10_299.49, 10_299.50),
+}
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("flag", ["spouse_blind", "spouse_65_or_older"])
+def test_maine_spouse_exemption_record_follows_the_rounded_total(year, flag):
+    """Structural: the record goes exactly where the rounded total reaches two exemptions.
+
+    A cent below the half-dollar edge rounds to one dollar short: the record
+    stays and taxable income is $1 above the two-exemption figure; at the edge
+    the total rounds up to the full amount and the record goes.
+    """
+    below, edge = _ME_HALF_DOLLAR_EDGES[year]
+    common = dict(
+        year=year,
+        state="ME",
+        filing_status="Married/Sep",
+        w2_income=70_000,
+        **{flag: True},
+    )
+    full = _graph(**common, dependent_exemptions=_ME_TWO_EXEMPTIONS[year])
+    short = _graph(**common, dependent_exemptions=below)
+    rounded_up = _graph(**common, dependent_exemptions=edge)
+    short_ids = [a for a in short.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+    assert [a.value for a in short_ids] == ["below_two_exemptions"]
+    assert not [a for a in rounded_up.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+    assert rounded_up.state_taxable_income == full.state_taxable_income
+    assert short.state_taxable_income - full.state_taxable_income == pytest.approx(
+        1.0, abs=1e-6
+    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_maine_spouse_exemption_record_wording(year):
+    """Structural: the default says one exemption; an incomplete total says so."""
+    common = dict(
+        year=year,
+        state="ME",
+        filing_status="Married/Sep",
+        w2_income=70_000,
+        spouse_blind=True,
+    )
+    total = _ME_TWO_EXEMPTIONS[year]
+
+    def record(**kwargs):
+        result = _graph(**common, **kwargs)
+        (found,) = [a for a in result.assumptions if a.id == _ME_SPOUSE_EXEMPTION_ID]
+        return found
+
+    default = record()
+    assert default.value == "one_exemption"
+    assert "line 13 counts one exemption by default" in default.text
+    assert f"up to ${total / 2:,.0f}" in default.text
+    partial = record(dependent_exemptions=7_000)
+    assert partial.value == "below_two_exemptions"
+    assert "($7,000 after rounding to whole dollars) is used as given" in partial.text
+    assert f"less than the two-exemption total of ${total:,.0f}" in partial.text
+    assert f"up to ${total - 7_000:,.0f}" in partial.text
+    assert "by default" not in partial.text
+    seven = _graph(**common, dependent_exemptions=7_000)
+    full = _graph(**common, dependent_exemptions=total)
+    assert seven.state_taxable_income - full.state_taxable_income == pytest.approx(
+        total - 7_000, abs=1e-6
+    )

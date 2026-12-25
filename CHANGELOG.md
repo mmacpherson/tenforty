@@ -18,9 +18,27 @@
   `federal.form_8995a.two_businesses`). A net loss across the two records
   `federal.form_8995.qbi_loss_carryforward_not_tracked`.
 - On a split return `federal.schedule_se.joint_one_schedule_se` is not
-  recorded. OTS refuses the new inputs for every year.
+  recorded. Where it is recorded, its text now names these inputs (and
+  `backend='graph'` on OTS) as the way to figure a Schedule SE for each
+  spouse. OTS refuses the new inputs for every year.
+- Schedule SE line 4a carries a loss unchanged (92.35% applies only to a
+  positive line 3) and line 4c is signed, stopping under $400; the tax lines
+  read the stopped figure, so no tax changes. Form 8995 line 11 (graph
+  `us_form_8995_L12`) is the signed taxable income before the QBI deduction;
+  line 13 still floors it.
+- On a split return, PA-40 line 4 adds each spouse's positive business
+  result, so one spouse's loss no longer offsets the other's income (PA
+  DFO-02); `pa.pa_40.joint_class_household_totals` then covers lines 5 and 6
+  only. MA Form 1 line 11 caps each spouse's own self-employment tax at
+  $2,000 on their own line, with the estimated wage contributions on
+  whichever line gives the smaller deduction; the
+  `ma.form_1.line_11.one_earner` text on every MA joint return says so.
+- The household sum of the pair, and the whole-dollar rounding of the OTS MA
+  line 11 estimate and the OTS CA line 62 tax, no longer depend on the
+  caller's ambient `decimal` context.
 - `federal_se_tax` now reads Schedule 2 line 4 (both schedules). Calls
-  without the new inputs give the same results and records as before.
+  without the new inputs give the same figures as before; the two record
+  texts above change.
 
 ### Added — `filer_blind` and `spouse_blind`
 
@@ -31,8 +49,16 @@
   both engines. Blindness never gives the 2025 senior deduction.
 - `spouse_blind` follows `spouse_65_or_older`: Married/Joint or Married/Sep
   only; any other filing status raises `ValueError`.
-- A state's own blindness exemption, deduction or credit is not applied.
-  A blind flag on a state return records each such provision in
+- Maine 2024 and 2025 count each flag as a blind box (Form 1040ME lines 12b
+  and 12d) of the line 17 standard deduction, as the age boxes are counted,
+  so a blind filer's Maine tax can be lower (not where line 17 is fully
+  phased out, the tax is zero either way or Maine itemizes) and Maine
+  records no blindness assumption. A married-filing-separately return with
+  a spouse box and no `dependent_exemptions` total for the spouse's
+  exemption reports `me.form_1040me.line_13.spouse_exemption_not_included`. Single, blind, $40,000 of wages: Maine tax $1,070 for 2024
+  (was $1,186) and $1,035 for 2025 (was $1,151).
+- Any other state's own blindness exemption, deduction or credit is not
+  applied. A blind flag on a state return records each such provision in
   `result.assumptions`; see
   [State facts](docs/state-facts.md#blindness).
 - With both flags `False`, results are unchanged.
