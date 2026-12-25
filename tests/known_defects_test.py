@@ -269,6 +269,32 @@ def test_ots_hoh_high_income_matches_consensus():
     assert r.federal_income_tax == pytest.approx(52_185.00, abs=2.0)
 
 
+@pytest.mark.requires_ots
+@pytest.mark.xfail(
+    reason="F37: upstream OTS 2024 joint table starts the 37% bracket at "
+    "$731,201; the 2024 Tax Computation Worksheet says $731,200",
+    raises=AssertionError,
+    strict=True,
+)
+def test_ots_joint_37_percent_bracket_matches_the_worksheet():
+    """Married filing jointly, $1,000,000 wages: income tax $285,321.50.
+
+    Independent derivation from the 2024 Form 1040 instructions p.76 (Tax
+    Computation Worksheet section B, https://www.irs.gov/pub/irs-prior/i1040gi--2024.pdf#page=76):
+    taxable income 1,000,000 - 29,200 = 970,800; 970,800 x 0.37 - 73,874.50.
+    OTS gives $285,321.48; any other value fails outright.
+    """
+    r = evaluate_return(
+        year=2024, filing_status="Married/Joint", w2_income=1_000_000, backend="ots"
+    )
+    if r.federal_income_tax not in (
+        pytest.approx(285_321.50, abs=0.005),
+        pytest.approx(285_321.48, abs=0.005),
+    ):
+        pytest.fail(f"income tax {r.federal_income_tax}, a third value")
+    assert r.federal_income_tax == pytest.approx(285_321.50, abs=0.005)
+
+
 @pytest.mark.xfail(
     reason="F12: itemized_deductions category differs per engine, AMT diverges",
     strict=True,

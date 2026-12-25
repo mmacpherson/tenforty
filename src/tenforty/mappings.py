@@ -29,6 +29,9 @@ NATURAL_TO_NODE = {
     # Schedule D (capital gains/losses)
     "short_term_capital_gains": "us_schedule_d_L1a_short_term_totals",
     "long_term_capital_gains": "us_schedule_d_L8a_long_term_totals",
+    # Schedule D lines 18 and 19: parts of line 8a, not additions to it.
+    "collectibles_gain": "us_schedule_d_L18_collectibles_28_rate_gain",
+    "unrecaptured_section_1250_gain": "us_schedule_d_L19_unrecaptured_section_1250_gain",
     # Schedule 1 (approximation): map aggregate values into "other" buckets.
     "schedule_1_income": "us_schedule_1_L8z_other_income",
     "self_employment_income": "us_schedule_1_L3_business_income",
@@ -47,6 +50,10 @@ NATURAL_TO_NODE = {
     # Form 1040 blindness boxes: the additional standard deduction only.
     "filer_blind": "us_1040_FilerBlind",
     "spouse_blind": "us_1040_SpouseBlind",
+    # Form 1040 "Someone can claim you / your spouse as a dependent" boxes: the
+    # Standard Deduction Worksheet for Dependents.
+    "filer_claimable_as_dependent": "us_1040_FilerClaimable",
+    "spouse_claimable_as_dependent": "us_1040_SpouseClaimable",
     # Schedule 1-A (2025 onward; see FEDERAL_NATURAL_FIRST_YEAR).
     "qualified_tips": "us_schedule_1a_L4a_qualified_tips",
     "qualified_overtime": "us_schedule_1a_L14a_qualified_overtime",

@@ -6,11 +6,14 @@ module Tables2024
     -- * Standard Deduction
     standardDeduction2024,
     additionalStdDedPerBox2024,
+    dependentStdDedAddOn2024,
+    dependentStdDedMinimum2024,
     saltCap2024,
 
     -- * Qualified Dividends / Long-Term Capital Gains
     qualifiedDividend0PctMax2024,
     qualifiedDividend15PctMax2024,
+    scheduleDTaxWorksheetOrdinaryCap2024,
 
     -- * AMT Exemptions and Thresholds
     amtExemption2024,
@@ -126,6 +129,19 @@ standardDeduction2024 = byStatus 14600 29200 14600 21900 29200
 additionalStdDedPerBox2024 :: ByStatus (Amount Dollars)
 additionalStdDedPerBox2024 = byStatus 1950 1550 1550 1950 1550
 
+-- | Standard Deduction Worksheet for Dependents, 2024 Instructions for Form
+-- 1040, PDF p.34, line 2: "Is your earned income more than $850? Yes. Add
+
+-- $450 to your earned income. No. Enter $1,300." The two branches meet
+-- ($850 + $450 = $1,300), so line 2 is the larger of earned income
+-- plus $450 and $1,300.
+
+dependentStdDedAddOn2024 :: Amount Dollars
+dependentStdDedAddOn2024 = 450
+
+dependentStdDedMinimum2024 :: Amount Dollars
+dependentStdDedMinimum2024 = 1300
+
 -- | Schedule A (2024) line 5e: the smaller of line 5d or $10,000 ($5,000 MFS).
 saltCap2024 :: ByStatus (Amount Dollars)
 saltCap2024 = byStatus 10000 10000 5000 10000 10000
@@ -139,6 +155,13 @@ qualifiedDividend0PctMax2024 = byStatus 47025 94050 47025 63000 94050
 
 qualifiedDividend15PctMax2024 :: ByStatus (Amount Dollars)
 qualifiedDividend15PctMax2024 = byStatus 518900 583750 291850 551350 583750
+
+-- | Schedule D Tax Worksheet line 19: "Enter the smaller of line 1 or" this
+-- amount (2024 Instructions for Schedule D, p.16), the top of the 24% bracket.
+-- It caps the part of 28% rate and unrecaptured section 1250 gain taxed at
+-- ordinary rates. Order: Single, MFJ, MFS, HoH, QW
+scheduleDTaxWorksheetOrdinaryCap2024 :: ByStatus (Amount Dollars)
+scheduleDTaxWorksheetOrdinaryCap2024 = byStatus 191950 383900 191950 191950 383900
 
 -- | 2024 AMT exemption amounts
 -- Order: Single, MFJ, MFS, HoH, QW

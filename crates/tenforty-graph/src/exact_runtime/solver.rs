@@ -18,9 +18,12 @@ mod natural_direction;
 mod protocol;
 #[cfg(feature = "python")]
 mod qa;
+mod special_gain_domain;
 mod state_recipe;
 #[cfg(feature = "python")]
 pub(crate) use qa::{run_federal, run_ms_prepared};
+#[cfg(feature = "python")]
+use special_gain_domain::check_special_gain_domain;
 
 #[derive(Clone, Copy, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]

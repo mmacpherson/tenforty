@@ -261,6 +261,15 @@ def _federal(year: int) -> TaxGuide:
             ),
         ),
         Question(
+            ("filer_claimable_as_dependent", "spouse_claimable_as_dependent"),
+            (
+                "Can someone claim you as a dependent, or your spouse if you file jointly? If so, the standard "
+                "deduction is limited to earned income plus a small add-on (the Standard Deduction Worksheet for "
+                "Dependents), and you cannot claim dependents yourself. On a joint return, answer yes only if the "
+                "return is filed just to get back withheld or estimated tax."
+            ),
+        ),
+        Question(
             ("num_dependents", "num_ctc_dependents"),
             "How many dependents? How many qualify for the child tax credit? Give both counts, even if zero.",
         ),
@@ -280,6 +289,15 @@ def _federal(year: int) -> TaxGuide:
         Question(
             ("short_term_capital_gains", "long_term_capital_gains"),
             "Was the sale in a taxable account or a retirement account? For taxable sales, ask for net proceeds after fees, adjusted basis, holding period and other gains or losses. Enter net gains or losses by holding period. Never enter the sale price as the gain.",
+        ),
+        Question(
+            ("collectibles_gain", "unrecaptured_section_1250_gain"),
+            (
+                "Does the long-term gain include 28% rate gain (Schedule D line 18: collectibles such as art, coins, "
+                "precious metals, or a collectibles fund) or unrecaptured section 1250 gain (line 19: depreciation "
+                "taken on real property sold at a gain)? Enter each as the part of the long-term gain it is; "
+                "it is not added again. Zero if none."
+            ),
         ),
         Question(
             ("self_employment_income", "rental_income", "schedule_1_income"),
@@ -327,7 +345,6 @@ def _federal(year: int) -> TaxGuide:
             ),
             (
                 "Some situations are computed without their special treatment, also without a warning: "
-                "someone who can be claimed as a dependent gets the full standard deduction; "
                 "a nonresident or dual-status alien is computed as a full-year resident, which is outside scope."
             ),
             (
@@ -338,8 +355,9 @@ def _federal(year: int) -> TaxGuide:
                 "Below that, including a zero or negative total, no record appears, "
                 "yet if one spouse's business loss offsets the other spouse's profit, "
                 "self-employment tax on that profit is left out and tax can be understated. "
-                "28%-rate gains (such as collectibles gains) and unrecaptured section 1250 gains "
-                "are taxed at the 0%, 15% and 20% rates."
+                "28% rate gain and unrecaptured section 1250 gain are taken as the Schedule D line 18 and 19 amounts: "
+                "losses netted against them, the section 1202 exclusion and Form 4952 line 4g are not modeled, "
+                "and either amount with a short-term loss is refused."
             ),
             (
                 "A blind filer or spouse gets the federal additional standard deduction when the standard deduction is taken. "
@@ -354,6 +372,15 @@ def _federal(year: int) -> TaxGuide:
                 "For Hawaii that is the final Form N-11 line 25 total, in which a blind person's $7,000 disability exemption replaces that person's personal exemption and no dependents' exemptions or own age exemption are added (a non-disabled spouse's amounts still count). "
                 "For Louisiana 2024 it is the full exemption dollar total, the $4,500 or $9,000 base included, never a count or the $1,000 additional amounts alone. "
                 "On a married-filing-separately return, include a spouse's amount only if the state's rules allow it for that spouse, not because the federal spouse box is checked."
+            ),
+            (
+                "A filer who can be claimed as a dependent gets the limited standard deduction of the Standard Deduction Worksheet for Dependents. "
+                "Form 8615, the tax on certain children's unearned income, is not computed: "
+                "result.assumptions records federal.form_8615.not_applied when the unearned-income inputs are over the year's threshold, "
+                "unless the filer is marked 65 or older. "
+                "A state's own rule for a dependent filer is not applied; a return for a state with an income tax records "
+                "state.claimable_dependent.follows_federal_figure where the state reads the federal deduction or taxable income, "
+                "and state.claimable_dependent.provision_not_researched otherwise. A state without an income tax records nothing."
             ),
             (
                 f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "

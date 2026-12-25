@@ -172,8 +172,9 @@ def test_a_raw_form_is_unchanged_by_an_earlier_return_with_gains(year):
 def test_a_raw_form_keeps_its_tax_after_a_typed_return_with_gains():
     """A typed return before a raw one moved the raw form's tax, not only its lines.
 
-    2019: the raw form has other income and no gains. With ``Do_SchedD`` left
-    set it took its capital-gain worksheet from an empty Schedule D.
+    2019: the raw form has moving expenses (Schedule 1 line 13) and no
+    gains. With ``Do_SchedD`` left set it took its capital-gain worksheet
+    from an empty Schedule D.
     """
     raw = _form(2019, {"Status": "Single", "L1": 80000, "S1_13": 20000})
     gains = _return(year=2019, w2_income=50_000.0, long_term_capital_gains=20_000.0)

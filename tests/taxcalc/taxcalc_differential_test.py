@@ -45,6 +45,8 @@ from hypothesis import HealthCheck, example, given, settings, target  # noqa: E4
 from hypothesis import strategies as st  # noqa: E402
 
 from .taxcalc_policy import (  # noqa: E402
+    STANDARD_DEDUCTION,
+    basic_standard_deduction,
     comparison_bounds,
     election_violations,
     evaluate_components,
@@ -80,6 +82,12 @@ def _normalize_case(case):
     # blind box is drawn there only.
     if case["status"] != "Married/Joint":
         case.pop("spouse_blind", None)
+    # A claimable filer (TaxCalc's DSI) is drawn without self-employment
+    # income, so the policy's worksheet reads earned income as wages, and
+    # never as a qualifying surviving spouse, for whom the worksheet has no
+    # basic amount and tenforty refuses the flag.
+    if case["se"] or case["status"] == "Widow(er)":
+        case.pop("claimable", None)
     return case
 
 
@@ -111,6 +119,7 @@ def _case_strategy():
             ),
             "blind": st.booleans(),
             "spouse_blind": st.booleans(),
+            "claimable": st.booleans(),
         }
     ).map(_normalize_case)
 
@@ -159,10 +168,37 @@ _QBI_BUSINESS_INPUTS = st.one_of(
 
 
 def _add_qbi_business_inputs(case, business_inputs):
-    return {
+    case = {
         **case,
         "se": case["se"] or 100_000.0,
         **business_inputs,
+    }
+    # Self-employment income makes earned income depend on SE tax, which the
+    # policy's dependents' worksheet does not model.
+    case.pop("claimable", None)
+    return case
+
+
+@st.composite
+def _special_rate_gain_case_strategy(draw):
+    case = draw(_case_strategy())
+    long_term = float(
+        draw(st.one_of(st.sampled_from((20_000, 100_000)), st.integers(1, 250_000)))
+    )
+    kind = draw(st.sampled_from(("collectibles", "unrec1250", "both")))
+    share = draw(st.sampled_from((0.25, 0.5, 1.0)))
+    special = float(max(1, round(long_term * share)))
+    collectibles = {
+        "collectibles": special,
+        "unrec1250": 0.0,
+        "both": float(round(special / 2)),
+    }[kind]
+    return {
+        **case,
+        "stcg": abs(case["stcg"]),
+        "ltcg": long_term,
+        "collectibles": collectibles,
+        "unrec1250": special - collectibles,
     }
 
 
@@ -334,6 +370,10 @@ def taxcalc_batch(cases, wage_attribution="primary"):
                     "e00650": c["qual_div"],
                     "p22250": c["stcg"],
                     "p23250": c["ltcg"],
+                    # Schedule D lines 19 and 18: parts of p23250, taxed by
+                    # TaxCalc's Schedule D Tax Worksheet.
+                    "e24515": c.get("unrec1250", 0.0),
+                    "e24518": c.get("collectibles", 0.0),
                     "e19200": taxcalc_schedule_a_fields(c)["e19200"],
                     # AMT preference income (ISO exercise spread). Without this
                     # taxcalc is handed no preference at all and reports zero
@@ -383,7 +423,17 @@ def tenforty_components(case, backend):
     return evaluate_components(case, backend)
 
 
+def _ots_refuses(case) -> bool:
+    """OTS has no dependents' worksheet and refuses a case it limits."""
+    basic = STANDARD_DEDUCTION[(case["year"], case["status"])]
+    return bool(case.get("claimable")) and basic_standard_deduction(case) < basic
+
+
 def _assert_components_match_taxcalc(backend, cases):
+    if backend == "ots":
+        cases = [case for case in cases if not _ots_refuses(case)]
+        if not cases:
+            return
     expected = taxcalc_batch(cases)
     mfj_present = any(c["status"] == "Married/Joint" for c in cases)
     expected_alt = taxcalc_batch(cases, "spouse") if mfj_present else expected
@@ -453,6 +503,19 @@ def _assert_components_match_taxcalc(backend, cases):
 def test_components_match_taxcalc(backend, cases):
     """Every quantity falls within its modeled TaxCalc range and tolerance."""
     _assert_components_match_taxcalc(backend, cases)
+
+
+# TaxCalc is an expensive oracle, so special-rate cases are batched and bounded.
+# Graph only: OTS refuses both inputs in every year.
+@settings(
+    max_examples=20,
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
+)
+@given(cases=st.lists(_special_rate_gain_case_strategy(), min_size=1, max_size=30))
+def test_special_rate_gains_match_taxcalc(cases):
+    """Collectibles and unrecaptured section 1250 gain agree with TaxCalc's worksheet."""
+    _assert_components_match_taxcalc("graph", cases)
 
 
 # TaxCalc is an expensive oracle, so randomized QBI cases are batched and bounded.

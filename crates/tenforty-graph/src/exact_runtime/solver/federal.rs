@@ -45,6 +45,8 @@ pub(super) struct Details {
     pub spouse_65: bool,
     pub filer_blind: bool,
     pub spouse_blind: bool,
+    pub filer_claimable: bool,
+    pub spouse_claimable: bool,
     pub sstb: bool,
 }
 
@@ -77,7 +79,7 @@ pub(super) struct BoundFederal<'a> {
     amounts: BTreeMap<&'a str, (NodeId, bool)>,
     raw: Vec<Raw<'a>>,
     copies: Vec<(NodeId, NodeId)>,
-    fixed: [(NodeId, i64); 10],
+    fixed: [(NodeId, i64); 12],
     itemized: Option<(&'a Itemized, NodeId, NodeId)>,
     ms: Option<ms_natural::BoundMs>,
 }
@@ -92,7 +94,9 @@ fn amount_sign(field: &str) -> Option<bool> {
         | "state_and_local_taxes"
         | "qualified_tips"
         | "qualified_overtime"
-        | "vehicle_loan_interest" => Some(true),
+        | "vehicle_loan_interest"
+        | "collectibles_gain"
+        | "unrecaptured_section_1250_gain" => Some(true),
         "w2_income"
         | "self_employment_income"
         | "qualified_dividends"
@@ -245,6 +249,16 @@ impl<'a> FederalRow<'a> {
         {
             return Err(invalid("invalid_config"));
         }
+        let claimable = details.filer_claimable
+            || (details.spouse_claimable && self.status == FilingStatus::MarriedJoint);
+        if (details.spouse_claimable && self.status != FilingStatus::MarriedJoint)
+            || (details.filer_claimable && self.status == FilingStatus::QualifyingWidow)
+            || (claimable
+                && (details.dependents > 0
+                    || (details.eic_eligible == Some(true) && details.eic_children == Some(0))))
+        {
+            return Err(invalid("invalid_config"));
+        }
         let eic = details
             .eic_children
             .filter(|_| details.eic_eligible == Some(true));
@@ -264,6 +278,14 @@ impl<'a> FederalRow<'a> {
             (id("spouse_65_or_older")?, i64::from(details.spouse_65)),
             (id("filer_blind")?, i64::from(details.filer_blind)),
             (id("spouse_blind")?, i64::from(details.spouse_blind)),
+            (
+                id("filer_claimable_as_dependent")?,
+                i64::from(details.filer_claimable),
+            ),
+            (
+                id("spouse_claimable_as_dependent")?,
+                i64::from(details.spouse_claimable),
+            ),
             (id("qbi_is_sstb")?, i64::from(details.sstb)),
         ];
         let ms = self

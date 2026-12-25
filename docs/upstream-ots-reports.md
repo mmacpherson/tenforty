@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-29 (2026-12-24) and 30 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-31 (2026-12-24) and 32 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1404,8 +1404,6 @@ patched locally: it changes a computed figure. Recorded as strict xfails in
 `tests/parity/backend_parity_test.py` and as parity signature
 NY-OTS-HOUSEHOLD-CREDIT-BOUNDARY.
 
----
-
 ## 29. NY IT-201 household credit table 3: the separate-return amounts step by a fixed amount per person, not the printed rounded figures (finding NY-OTS-HOUSEHOLD-CREDIT-TABLE-3)
 
 **Status: draft, not sent.** Mike sends.
@@ -1510,7 +1508,96 @@ missing input, not raised here.
 
 ---
 
-## 30. US 1040: `Do_SDTW` and other file-scope worksheet state carry from one return to the next in one process (finding OTS-1040-FILE-SCOPE-STATE)
+## 30. Schedule D Tax Worksheet and Form 6251 Part III with 28% rate gain or unrecaptured section 1250 gain
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (US_1040)
+**Files:** `sched_D_tax_worksheet()` in `src/taxsolve_US_1040_YYYY.c`
+(2018 :1017, 2019 :1056, 2020 :1075, 2022 :1390, 2025 :1436) and the Form 6251
+Part III block (2020 :375-388; the same `amtws[35]` test at :383 in 2018 and
+:391 in 2025).
+
+Found while adding 28% rate gain (Schedule D line 18) and unrecaptured section
+1250 gain (line 19) to tenforty. The expected figures are an independent
+hand derivation from the IRS Schedule D instructions (Schedule D Tax
+Worksheet) and the Form 6251 instructions (Part III), 496 returns over
+2018-2025, kept as `tests/fixtures/special-rate-gains/cases.csv`. As we read
+the source and the forms:
+
+1. **Form 6251 lines 35-37 are never computed (every release with line 19).**
+   The block is guarded by `if (amtws[35] != 0.0)`, and `amtws[35]` is still
+   zero there, so the 25% tax on unrecaptured section 1250 gain is dropped from
+   line 38. The form's condition is "If line 14 is zero or blank, skip lines
+   35 through 37"; we think the test was meant to be `amtws[14] != 0.0`.
+   Reproducer: 2020 Single, wages $150,000, long-term gain $50,000, all of
+   it unrecaptured section 1250 gain, ISO spread $250,000 (Form 6251 line 2i).
+   OTS line 11 (AMT) is $12,500 below the form's figure: 25% of the $50,000
+   that line 36 should hold. 2021, 2024 and 2025 give the same $12,500.
+2. **2022-2025: lines 33-43 of the worksheet run only when line 1 equals line
+   32** (`if (absolutev( ws[1] - ws[32] ) < 0.01)`, 2022 :1445). The worksheet
+   says "If lines 1 and 32 are the same, skip lines 33 through 43". With the
+   test reversed, the 20%, 25% and 28% taxes are left out of line 45. Reproducer:
+   2022 Single, wages $700,000, long-term gain $100,000, all 28% rate gain:
+   OTS regular tax is $28,000 below the worksheet's (the 28% tax on line 42).
+   2023, 2024 and 2025 give the same $28,000.
+3. **2019: line 1 reads wages** (`ws[1] = L[1];`, :1062) where the worksheet
+   says Form 1040 line 11b, and line 45 (`ws[45] = ws[31] + ws[34] + ws[40] +
+   ws[43] + ws[44];`, :1135) adds lines 31, 34, 40 and 43, which are gain
+   amounts, instead of the taxes on lines 29, 32, 38 and 41. 2019 Single,
+   wages $700,000, long-term gain $100,000, all 28% rate gain: OTS regular tax
+   is $23,486 below the worksheet's.
+4. **2018: the worksheet follows the 2017 layout** (for example line 19 is
+   `largerof( ws[17], ws[18] )`, :1048), without the 2018 lines that tax 28% rate
+   gain at ordinary rates up to the top of the 24% bracket. 2018 Single, wages
+   $162,000, long-term gain $100,000, all 28% rate gain: OTS regular tax is
+   $300 above the worksheet's.
+
+Not part of this report: `Do_SDTW` is set once a worksheet runs and never
+cleared, which matters only when one process computes many returns. That is
+report 32. It no longer reaches a tenforty result: the binding restores
+OTS's file-scope variables before every native call (tenforty-pc3e). On the
+one 28% rate gain return a year that tenforty's tests run for 2020 and 2021,
+OTS matches the worksheet.
+
+Offered tentatively: we may be misreading the source. Not patched locally: it
+changes computed figures. tenforty refuses both inputs on OTS in every year
+(28% rate gain in 2020 and 2021 because it has not been enabled, not for a
+defect above), and records each defect as a strict xfail in
+`tests/special_rate_gains_fixture_test.py` (`test_ots_special_rate_gain_defect`).
+
+---
+
+## 31. 2024 joint 37% bracket starts at $731,201; should be $731,200
+
+**Status: draft, not sent.** Mike sends. Could go with report 1 (same table).
+
+**Release:** OpenTaxSolver2024_22.06 (US_1040)
+**File:** `src/taxsolve_US_1040_2024.c:82`, the `brkpt` row for married
+filing jointly (qualifying surviving spouse uses the same row):
+
+```c
+		{ 0.0,  23200.0,  94300.0, 201050.0, 383900.0, 487450.0, 731201.0, 9e19 },  /* Married, filing jointly. */
+```
+
+The 2024 Tax Computation Worksheet (Form 1040 instructions p. 76, section
+B) starts the 37% rate at $731,200. With $731,201, `TaxRateFormula` taxes
+the dollar between them at 35%, so tax on any joint amount above $731,200 is
+$0.02 low.
+
+**Reproducer:** 2024 married filing jointly, wages $1,000,000, long-term gain
+$100,000. QDCGTW line 5 is $970,800; line 22 is 970,800 x 0.37 - 73,874.50 =
+$285,321.50, and line 25 is $305,321.50. OTS gives $305,321.48.
+
+**Possible fix:** `731200.0`.
+
+Offered tentatively. Not patched locally: it changes a computed figure.
+Recorded as a strict xfail in `tests/special_rate_gains_fixture_test.py`
+(`2024-mfj-f_control-high`, regular and total tax pinned at -$0.02).
+
+---
+
+## 32. US 1040: `Do_SDTW` and other file-scope worksheet state carry from one return to the next in one process (finding OTS-1040-FILE-SCOPE-STATE)
 
 **Status: draft, not sent.** Mike sends.
 
@@ -1617,9 +1704,7 @@ loop that zeroes the line arrays, for example
 priority, since a standalone run is not affected; offered in case embedding
 matters to you.
 
-*Local note (not for sending):* numbered 30 as the next number after the
-highest on `main` (29) when this was drafted; PR #658 and PR #657 each draft a
-report 30 too, so whichever merges later renumbers. The vendored source is
+*Local note (not for sending):* the vendored source is
 unchanged and nothing here is patched. tenforty's Cython binding copies every
 file-scope variable of the program and of its year's routines back to its
 initializer before each native call (`_restore_fresh_process_state`,

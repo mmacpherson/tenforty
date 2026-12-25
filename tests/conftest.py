@@ -27,6 +27,8 @@ _ALLOWED_GRAPH_LANE_SKIPS = {
     "builds the vendored OTS programs with a POSIX toolchain; tenforty never builds OTS on Windows": "tests/ots_patch_behavior_test.py",
     "the scope job runs on Linux": "tests/ci_scope_test.py",
     "no C++ compiler to build the generated restore code": "tests/ots_file_scope_state_test.py",
+    "no nm to read the extension's symbol table": "tests/ots_file_scope_state_test.py",
+    "nm lists no OTS object in the extension's symbol table": "tests/ots_file_scope_state_test.py",
 }
 
 

@@ -308,9 +308,61 @@ usForm6251_2025 = form "us_form_6251" 2025 $ do
     interior "P3_pref_tax" "amt_pref_rate_tax" $
       ordTax .+. fifteenTax .+. twentyTax
 
+  -- Part III as printed, lines 12-40, for a return whose regular tax used
+  -- the Schedule D Tax Worksheet (28% rate or unrecaptured section 1250
+  -- gain). No transaction is refigured for the AMT (no input carries an AMT
+  -- basis difference), so the worksheet and Schedule D amounts are the
+  -- regular tax ones (2025 Instructions for Form 6251, "Lines 13, 14, and 15").
+  -- Part III has no 28% line: collectibles gain is not in line 13 (worksheet
+  -- line 13 leaves out line 12), so it stays in line 17 at 26%/28%.
+  -- Unrecaptured section 1250 gain is taxed at 25% on lines 35-37. The
+  -- computation above, which serves every other return, is left unchanged.
+  usesSdtw <-
+    interior "P3_uses_sdtw" "uses_schedule_d_tax_worksheet" $
+      importForm us1040UsesScheduleDTaxWorksheet
+  let amtTier amount =
+        (smallerOf amount l7Threshold .*. lit 0.26)
+          .+. ((amount `subtractNotBelowZero` l7Threshold) .*. lit 0.28)
+      unlessSkipped gate amount = ifPos gate amount (dollars 0)
+      p3l12 = l6
+  p3l13 <- interior "P3sd_13" "sdtw_line_13" $ importForm us1040Sdtw13
+  p3l14 <- interior "P3sd_14" "schedule_d_line_19" $ importForm usScheduleDL19
+  p3l15 <-
+    interior "P3sd_15" "sdtw_capital_gain" $
+      smallerOf (p3l13 .+. p3l14) (importForm us1040Sdtw10)
+  p3l16 <- interior "P3sd_16" "smaller_of_12_15" $ smallerOf p3l12 p3l15
+  p3l17 <- interior "P3sd_17" "taxed_at_amt_rates" $ p3l12 .-. p3l16
+  p3l18 <- interior "P3sd_18" "tax_at_amt_rates" $ amtTier p3l17
+  p3l19 <- interior "P3sd_19" "zero_rate_top" $ byStatusE (fmap lit qualifiedDividend0PctMax2025)
+  p3l20 <- interior "P3sd_20" "sdtw_line_14" $ importForm us1040Sdtw14
+  p3l21 <- interior "P3sd_21" "zero_rate_room" $ p3l19 `subtractNotBelowZero` p3l20
+  p3l22 <- interior "P3sd_22" "smaller_of_12_13" $ smallerOf p3l12 p3l13
+  p3l23 <- interior "P3sd_23" "taxed_at_0" $ smallerOf p3l21 p3l22
+  p3l24 <- interior "P3sd_24" "after_0" $ p3l22 .-. p3l23
+  p3l25 <- interior "P3sd_25" "fifteen_rate_top" $ byStatusE (fmap lit qualifiedDividend15PctMax2025)
+  p3l27 <- interior "P3sd_27" "sdtw_line_21" $ importForm us1040Sdtw21
+  p3l28 <- interior "P3sd_28" "lines_26_27" $ p3l21 .+. p3l27
+  p3l29 <- interior "P3sd_29" "fifteen_rate_room" $ p3l25 `subtractNotBelowZero` p3l28
+  p3l30 <- interior "P3sd_30" "taxed_at_15" $ smallerOf p3l24 p3l29
+  p3l31 <- interior "P3sd_31" "tax_at_15" $ p3l30 .*. lit 0.15
+  p3l32 <- interior "P3sd_32" "lines_23_30" $ p3l23 .+. p3l30
+  -- "If lines 32 and 12 are the same, skip lines 33 through 37."
+  let past15 = p3l12 .-. p3l32
+  p3l33 <- interior "P3sd_33" "taxed_at_20" $ unlessSkipped past15 (p3l22 .-. p3l32)
+  p3l34 <- interior "P3sd_34" "tax_at_20" $ p3l33 .*. lit 0.20
+  -- "If line 14 is zero or blank, skip lines 35 through 37."
+  let with1250 = ifPos p3l14 past15 (dollars 0)
+  p3l35 <- interior "P3sd_35" "lines_17_32_33" $ unlessSkipped with1250 (sumOf [p3l17, p3l32, p3l33])
+  p3l36 <- interior "P3sd_36" "taxed_at_25" $ unlessSkipped with1250 (p3l12 .-. p3l35)
+  p3l37 <- interior "P3sd_37" "tax_at_25" $ p3l36 .*. lit 0.25
+  p3l38 <- interior "P3sd_38" "part_iii_tax" $ sumOf [p3l18, p3l31, p3l34, p3l37]
+  p3l39 <- interior "P3sd_39" "tax_at_amt_rates_on_12" $ amtTier p3l12
+  p3l40 <- interior "P3sd_40" "part_iii_line_40" $ smallerOf p3l38 p3l39
+
   l7 <-
     interior "L7" "tentative_min_tax_before_cg" $
-      ifPos preferentialIncome (smallerOf prefRateTax simpleTax) simpleTax
+      ifPos usesSdtw p3l40 $
+        ifPos preferentialIncome (smallerOf prefRateTax simpleTax) simpleTax
 
   -- Line 8: Alternative minimum tax foreign tax credit
   l8 <- keyInput "L8" "amt_ftc" "Alternative minimum tax foreign tax credit"

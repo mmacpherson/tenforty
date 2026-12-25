@@ -34,6 +34,13 @@ WORKSHEET_CAPITAL_FACTS = {
     "us_schedule_d_L1a_short_term_totals",
     "us_schedule_d_L8a_long_term_totals",
 }
+# Schedule D lines 18 and 19 are parts of line 8a, never amounts of their own:
+# a positive one comes with at least as much line 8a gain, which the worksheet
+# places, and neither can be negative.
+LONG_TERM_GAIN_PARTS = {
+    "us_schedule_d_L18_collectibles_28_rate_gain",
+    "us_schedule_d_L19_unrecaptured_section_1250_gain",
+}
 WORKSHEET_ORDINARY_FACTS = {
     "us_schedule_1_L5_rental_income",
     "us_schedule_1_L8z_other_income",
@@ -168,7 +175,8 @@ def test_every_unmodelled_investment_fact_disables_nts(year, amount):
     capital_names = {
         name
         for name in graph.input_names()
-        if name.startswith("us_schedule_d_") and name not in WORKSHEET_CAPITAL_FACTS
+        if name.startswith("us_schedule_d_")
+        and name not in WORKSHEET_CAPITAL_FACTS | LONG_TERM_GAIN_PARTS
     }
     assert len(capital_names) == 13
     for name in capital_names:

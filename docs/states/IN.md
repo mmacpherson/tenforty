@@ -116,6 +116,10 @@ scalar and batch evaluations alike.
 
 ## Known gaps
 
+- **Filer someone can claim as a dependent**: the state's own rule for
+  such a filer was not researched and is not applied.
+  `filer_claimable_as_dependent`, or `spouse_claimable_as_dependent` on a
+  joint return, records `state.claimable_dependent.provision_not_researched`.
 - Credit for tax paid to other states, Schedule 6 line 5
   (tenforty-s48h.93): not computed; for income taxed elsewhere, up to the
   Indiana state and county tax on it.

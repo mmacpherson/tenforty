@@ -274,6 +274,57 @@ def test_the_generated_code_refuses_an_object_a_byte_copy_cannot_restore(tmp_pat
     assert "a byte copy does not restore probe::object" in refused.stderr
 
 
+_INDEX_PROBE = """
+#include <cstring>
+namespace probe { int object = 7; }
+%s
+namespace fresh = tenforty_fresh_process;
+int main() {
+    if (!fresh::snapshot()) return 1;
+    if (fresh::program_count() != 2) return 2;
+    probe::object = 9;
+    fresh::restore(-1);
+    fresh::restore(2);
+    if (probe::object != 9) return 3;
+    if (fresh::slot_count(-1) != 0 || fresh::slot_count(2) != 0) return 4;
+    if (std::strcmp(fresh::slot_name(-1, 0), "") != 0) return 5;
+    if (std::strcmp(fresh::slot_name(2, 0), "") != 0) return 6;
+    if (std::strcmp(fresh::slot_name(0, 1), "") != 0) return 7;
+    if (fresh::slot_changed(-1, 0) || fresh::slot_changed(2, 0)) return 8;
+    if (fresh::slot_changed(0, 1)) return 9;
+    if (fresh::slot_count(0) != 1) return 10;
+    if (std::strcmp(fresh::slot_name(0, 0), "probe::object") != 0) return 11;
+    if (!fresh::slot_changed(0, 0)) return 12;
+    fresh::restore(0);
+    if (probe::object != 7 || fresh::slot_changed(0, 0)) return 13;
+    return 0;
+}
+"""
+
+
+def test_the_generated_code_ignores_an_index_outside_its_tables(tmp_path):
+    """A negative or past-the-end program or slot reads and writes nothing.
+
+    The exit status names the first check that failed. Skips where there is
+    no C++ compiler.
+    """
+    if shutil.which("c++") is None:
+        pytest.skip("no C++ compiler to build the generated restore code")
+    names = ["probe::object"]
+    state = {(2099, "probe"): names, (2099, "routines"): names}
+    code = amalgamate.generate_fresh_state_code(state, {2099: {"probe": "main"}})
+    (tmp_path / "probe.cpp").write_text(_INDEX_PROBE % code, encoding="utf-8")
+    subprocess.run(
+        [shutil.which("c++"), "probe.cpp", "-o", "probe"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    ran = subprocess.run([tmp_path / "probe"], check=False)
+    assert ran.returncode == 0
+
+
 @pytest.mark.requires_ots
 @pytest.mark.parametrize("output", OUTPUTS, ids=lambda output: output.package)
 def test_the_compiled_module_keeps_its_index_maps_private(output):
