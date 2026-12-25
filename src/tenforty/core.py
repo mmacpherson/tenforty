@@ -1682,6 +1682,7 @@ def recorded_assumptions(
     ctc_children = _facts.ctc_qualifying_children_assumption(row, inputs)
     if ctc_children is not None:
         records.append(ctc_children)
+    records.extend(_facts.state_blindness_assumptions(row, inputs))
     return tuple(sorted(records, key=lambda record: record.id))
 
 
@@ -1890,6 +1891,8 @@ def evaluate_return(
     vehicle_loan_interest: float = 0.0,
     filer_65_or_older: bool = False,
     spouse_65_or_older: bool = False,
+    filer_blind: bool = False,
+    spouse_blind: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -1966,6 +1969,8 @@ def _evaluate_return(
     vehicle_loan_interest: float,
     filer_65_or_older: bool,
     spouse_65_or_older: bool,
+    filer_blind: bool,
+    spouse_blind: bool,
     num_ctc_dependents: int | None,
     tax_exempt_interest: float,
     num_eitc_children: int | None,
@@ -2009,6 +2014,8 @@ def _evaluate_return(
         vehicle_loan_interest=vehicle_loan_interest,
         filer_65_or_older=filer_65_or_older,
         spouse_65_or_older=spouse_65_or_older,
+        filer_blind=filer_blind,
+        spouse_blind=spouse_blind,
         federal_itemized=federal_itemized,
     )
     if supplied is not None:
@@ -2066,6 +2073,8 @@ def evaluate_returns(
     vehicle_loan_interest: list[float] | float = 0.0,
     filer_65_or_older: list[bool] | bool = False,
     spouse_65_or_older: list[bool] | bool = False,
+    filer_blind: list[bool] | bool = False,
+    spouse_blind: list[bool] | bool = False,
     num_ctc_dependents: list[int | None] | int | None = None,
     tax_exempt_interest: list[float] | float = 0.0,
     num_eitc_children: list[int | None] | int | None = None,
@@ -2141,6 +2150,8 @@ def _evaluate_returns(
     vehicle_loan_interest: list[float] | float,
     filer_65_or_older: list[bool] | bool,
     spouse_65_or_older: list[bool] | bool,
+    filer_blind: list[bool] | bool,
+    spouse_blind: list[bool] | bool,
     num_ctc_dependents: list[int | None] | int | None,
     tax_exempt_interest: list[float] | float,
     num_eitc_children: list[int | None] | int | None,
@@ -2205,6 +2216,8 @@ def _evaluate_returns(
     vehicle_loan_interest_values = ensure_list(vehicle_loan_interest)
     filer_65_or_older_values = ensure_list(filer_65_or_older)
     spouse_65_or_older_values = ensure_list(spouse_65_or_older)
+    filer_blind_values = ensure_list(filer_blind)
+    spouse_blind_values = ensure_list(spouse_blind)
 
     if mode == "zip":
         all_lists = [
@@ -2236,6 +2249,8 @@ def _evaluate_returns(
             ("vehicle_loan_interest", vehicle_loan_interest_values),
             ("filer_65_or_older", filer_65_or_older_values),
             ("spouse_65_or_older", spouse_65_or_older_values),
+            ("filer_blind", filer_blind_values),
+            ("spouse_blind", spouse_blind_values),
             ("tax_exempt_interest", tax_exempt_interests),
             ("num_eitc_children", nums_eitc_children),
             ("eitc_eligible", eitc_eligibles),
@@ -2284,6 +2299,8 @@ def _evaluate_returns(
         vehicle_loan_interest_values = broadcast(vehicle_loan_interest_values)
         filer_65_or_older_values = broadcast(filer_65_or_older_values)
         spouse_65_or_older_values = broadcast(spouse_65_or_older_values)
+        filer_blind_values = broadcast(filer_blind_values)
+        spouse_blind_values = broadcast(spouse_blind_values)
         tax_exempt_interests = broadcast(tax_exempt_interests)
         nums_eitc_children = broadcast(nums_eitc_children)
         eitc_eligibles = broadcast(eitc_eligibles)
@@ -2317,6 +2334,8 @@ def _evaluate_returns(
         "vehicle_loan_interest",
         "filer_65_or_older",
         "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
         "num_ctc_dependents",
         "tax_exempt_interest",
         "num_eitc_children",
@@ -2351,6 +2370,8 @@ def _evaluate_returns(
         vehicle_loan_interest_values,
         filer_65_or_older_values,
         spouse_65_or_older_values,
+        filer_blind_values,
+        spouse_blind_values,
         nums_ctc_dependents,
         tax_exempt_interests,
         nums_eitc_children,
@@ -2861,6 +2882,8 @@ def marginal_rate(
     vehicle_loan_interest: float = 0.0,
     filer_65_or_older: bool = False,
     spouse_65_or_older: bool = False,
+    filer_blind: bool = False,
+    spouse_blind: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -2918,6 +2941,8 @@ def marginal_rate(
         vehicle_loan_interest=vehicle_loan_interest,
         filer_65_or_older=filer_65_or_older,
         spouse_65_or_older=spouse_65_or_older,
+        filer_blind=filer_blind,
+        spouse_blind=spouse_blind,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -2964,6 +2989,8 @@ def marginal_rates(
     vehicle_loan_interest: float = 0.0,
     filer_65_or_older: bool = False,
     spouse_65_or_older: bool = False,
+    filer_blind: bool = False,
+    spouse_blind: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3020,6 +3047,8 @@ def marginal_rates(
         vehicle_loan_interest=vehicle_loan_interest,
         filer_65_or_older=filer_65_or_older,
         spouse_65_or_older=spouse_65_or_older,
+        filer_blind=filer_blind,
+        spouse_blind=spouse_blind,
         federal_itemized=federal_itemized,
         dependent_exemptions=dependent_exemptions,
     )
@@ -3065,6 +3094,8 @@ def solve_for_income(
     vehicle_loan_interest: float = 0.0,
     filer_65_or_older: bool = False,
     spouse_65_or_older: bool = False,
+    filer_blind: bool = False,
+    spouse_blind: bool = False,
     num_ctc_dependents: int | None = None,
     tax_exempt_interest: float = 0.0,
     num_eitc_children: int | None = None,
@@ -3186,6 +3217,8 @@ def solve_for_income(
         vehicle_loan_interest=vehicle_loan_interest,
         filer_65_or_older=filer_65_or_older,
         spouse_65_or_older=spouse_65_or_older,
+        filer_blind=filer_blind,
+        spouse_blind=spouse_blind,
         federal_itemized=federal_itemized,
     )
 

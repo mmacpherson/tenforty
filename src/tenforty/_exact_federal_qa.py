@@ -47,7 +47,14 @@ _DERIVED = frozenset(
     }
 )
 _FIXED = frozenset(
-    {"standard_or_itemized", "filer_65_or_older", "spouse_65_or_older", "qbi_is_sstb"}
+    {
+        "standard_or_itemized",
+        "filer_65_or_older",
+        "spouse_65_or_older",
+        "filer_blind",
+        "spouse_blind",
+        "qbi_is_sstb",
+    }
 )
 _AMOUNTS = frozenset(NATURAL_TO_NODES) - _DERIVED - _FIXED
 _OUTPUTS = {value: key for key, value in FEDERAL_OUTPUT_NODES.items()}
@@ -197,6 +204,8 @@ def _details(model: TaxReturnInput) -> dict:
         "deduction_choice": int(DEDUCTION_CHOICE_ENCODING[model.standard_or_itemized]),
         "filer_65": model.filer_65_or_older,
         "spouse_65": model.spouse_65_or_older,
+        "filer_blind": model.filer_blind,
+        "spouse_blind": model.spouse_blind,
         "sstb": model.qbi_is_sstb,
     }
 
