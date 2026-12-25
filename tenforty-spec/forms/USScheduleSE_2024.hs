@@ -14,23 +14,28 @@ import TenForty
 -- self-employment income, each spouse files a separate Schedule SE
 -- (i1040sse, "Joint Returns"); the second instance is the spouse's.
 usScheduleSE_2024 :: Either FormError Form
-usScheduleSE_2024 = scheduleSE "us_schedule_se" browserInput "se-filer-profit" "se-filer-ss-wages"
+usScheduleSE_2024 = scheduleSE "us_schedule_se" browserInput "se-filer-profit" "se-filer-ss-wages" keyInput
 
 -- | The spouse's Schedule SE on a joint return. Its own line 2 profit and
 -- its own line 8a covered wages; the return combines the two schedules.
+-- Its other input lines (farm profit, benefits, optional method) have no
+-- input for the spouse: they are zero.
 usScheduleSESpouse_2024 :: Either FormError Form
-usScheduleSESpouse_2024 = scheduleSE "us_schedule_se_b" pythonInput "spouse-business-income" "spouse-ss-wages"
+usScheduleSESpouse_2024 = scheduleSE "us_schedule_se_b" pythonInput "spouse-business-income" "spouse-ss-wages" noSpouseInput
 
-scheduleSE :: FormId -> [Surface] -> Text -> Text -> Either FormError Form
-scheduleSE ident surfaces profitConcept wagesConcept = form ident 2024 $ do
+noSpouseInput :: LineId -> Text -> Text -> FormBuilder (Expr Dollars)
+noSpouseInput lid name _ = interior lid name (dollars 0)
+
+scheduleSE :: FormId -> [Surface] -> Text -> Text -> (LineId -> Text -> Text -> FormBuilder (Expr Dollars)) -> Either FormError Form
+scheduleSE ident surfaces profitConcept wagesConcept otherInput = form ident 2024 $ do
   -- Part I: Self-Employment Tax (Short Schedule SE)
   -- Note: This implements the short form. Long form (Part II) has additional calculations.
 
   -- Line 1a: Net farm profit or loss from Schedule F
-  l1a <- keyInput "L1a" "farm_profit" "Net farm profit or loss from Schedule F, line 34"
+  l1a <- otherInput "L1a" "farm_profit" "Net farm profit or loss from Schedule F, line 34"
 
   -- Line 1b: Social security retirement/disability benefits (for certain filers)
-  l1b <- keyInput "L1b" "ss_benefits_received" "Social security retirement or disability benefits"
+  l1b <- otherInput "L1b" "ss_benefits_received" "Social security retirement or disability benefits"
 
   -- Line 2: Net profit or loss from Schedule C
   l2 <- keyInput "L2" "business_profit" "Net profit or loss from Schedule C, line 31"
@@ -48,7 +53,7 @@ scheduleSE ident surfaces profitConcept wagesConcept = form ident 2024 $ do
       ifPos l3 (l3 .*. lit seNetEarningsRate2024) l3
 
   -- Line 4b: If you elected optional methods, enter total from Part II, line 4b
-  l4b <- keyInput "L4b" "optional_method" "Optional method SE income from Part II"
+  l4b <- otherInput "L4b" "optional_method" "Optional method SE income from Part II"
 
   -- Line 4c: Combine lines 4a and 4b, signed. "If less than $400, stop;
   -- you don't owe self-employment tax."

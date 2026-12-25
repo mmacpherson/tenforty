@@ -2,10 +2,7 @@
     "imports": [],
     "inputs": [
         0,
-        1,
-        2,
-        3,
-        4
+        1
     ],
     "invariants": [],
     "meta": {
@@ -17,14 +14,14 @@
     "nodes": {
         "0": {
             "id": 0,
-            "name": "L1a_farm_profit",
+            "name": "L2_business_profit",
             "op": {
                 "type": "input"
             }
         },
         "1": {
             "id": 1,
-            "name": "L1b_ss_benefits_received",
+            "name": "L5_w2_ss_wages",
             "op": {
                 "type": "input"
             }
@@ -33,8 +30,8 @@
             "id": 10,
             "name": "L4c_total_se_earnings",
             "op": {
-                "left": 9,
-                "right": 3,
+                "left": 8,
+                "right": 9,
                 "type": "add"
             }
         },
@@ -101,7 +98,7 @@
             "id": 17,
             "op": {
                 "left": 15,
-                "right": 4,
+                "right": 1,
                 "type": "sub"
             }
         },
@@ -125,9 +122,13 @@
         },
         "2": {
             "id": 2,
-            "name": "L2_business_profit",
+            "name": "L1a_farm_profit",
             "op": {
-                "type": "input"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "20": {
@@ -226,9 +227,13 @@
         },
         "3": {
             "id": 3,
-            "name": "L4b_optional_method",
+            "name": "L1b_ss_benefits_received",
             "op": {
-                "type": "input"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         },
         "30": {
@@ -242,30 +247,23 @@
         },
         "4": {
             "id": 4,
-            "name": "L5_w2_ss_wages",
             "op": {
-                "type": "input"
+                "left": 2,
+                "right": 3,
+                "type": "add"
             }
         },
         "5": {
             "id": 5,
+            "name": "L3_net_se_earnings",
             "op": {
-                "left": 0,
-                "right": 1,
+                "left": 4,
+                "right": 0,
                 "type": "add"
             }
         },
         "6": {
             "id": 6,
-            "name": "L3_net_se_earnings",
-            "op": {
-                "left": 5,
-                "right": 2,
-                "type": "add"
-            }
-        },
-        "7": {
-            "id": 7,
             "op": {
                 "type": "literal",
                 "value": {
@@ -274,34 +272,45 @@
                 }
             }
         },
+        "7": {
+            "id": 7,
+            "op": {
+                "left": 5,
+                "right": 6,
+                "type": "mul"
+            }
+        },
         "8": {
             "id": 8,
+            "name": "L4a_adjusted_se_earnings",
             "op": {
-                "left": 6,
-                "right": 7,
-                "type": "mul"
+                "cond": 5,
+                "otherwise": 5,
+                "then": 7,
+                "type": "if_positive"
             }
         },
         "9": {
             "id": 9,
-            "name": "L4a_adjusted_se_earnings",
+            "name": "L4b_optional_method",
             "op": {
-                "cond": 6,
-                "otherwise": 6,
-                "then": 8,
-                "type": "if_positive"
+                "type": "literal",
+                "value": {
+                    "d": "1",
+                    "n": "0"
+                }
             }
         }
     },
     "outputs": [
         28,
         30,
-        2,
-        6,
-        9,
+        0,
+        5,
+        8,
         10,
         14,
-        4,
+        1,
         19,
         21,
         23
