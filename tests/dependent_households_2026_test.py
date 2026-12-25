@@ -31,9 +31,10 @@ def test_dependent_policy():
             assert "dependents" not in household
             continue
         policy = household["dependents"]
-        assert (household.get("required_variant") == ["dependents", "care"]) == (
-            status == "Head_of_House"
-        )
+        assert (
+            household.get("required_variant")
+            == ["dependents", "care", "eic_children", "eic_three"]
+        ) == (status == "Head_of_House")
         survivor = status == "Widow(er)"
         extra = (
             {
