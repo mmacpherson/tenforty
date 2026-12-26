@@ -8,15 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import evaluate_return
+from tenforty import core, evaluate_return, evaluate_returns
 from tenforty.models import FederalItemized
 from tenforty.state_facts import OH
 from tests.development_runner import DevelopmentRefusalError, load_development_year
 from tests.fixtures.development_preparation import (
     HANDLED,
     NEUTRAL,
+    BatchRefusal,
     HouseholdFacts,
     evaluate_2026,
+    evaluate_returns_2026,
+    result_2026,
 )
 
 
@@ -168,21 +171,58 @@ _REFUSALS = {
 
 
 def _check(loaded, facts, status, wages, row, admitted, **inputs):
-    def run():
-        return evaluate_2026(
-            loaded, facts, 2026, None, status, w2_income=wages, **inputs
-        )
-
+    args = (loaded, facts, 2026, None, status)
     assert admitted == (row["id"] not in _REFUSALS), row["id"]
-    if admitted:
-        expected = row.get("F1040_L24a", row.get("L24a"))
-        assert run() == {"L24a": pytest.approx(float(expected), abs=1e-8, rel=0)}, row[
-            "id"
-        ]
+    if not admitted:
+        for call in (evaluate_2026, evaluate_returns_2026):
+            with pytest.raises(DevelopmentRefusalError) as exc:
+                call(*args, w2_income=wages, **inputs)
+            assert (exc.value.stage, exc.value.field) == _REFUSALS[row["id"]], row["id"]
+        return
+
+    scalar = result_2026(*args, w2_income=wages, **inputs)
+    assert evaluate_2026(*args, w2_income=wages, **inputs) == {
+        "L24a": scalar.federal_total_tax
+    }
+    frame = evaluate_returns_2026(*args, w2_income=wages, **inputs)
+    assert frame.schema == core.BATCH_SCHEMA
+    batch = frame.row(0, named=True)
+    for name, value in scalar.model_dump(exclude={"assumptions"}).items():
+        assert batch[name] == value, (row["id"], name)
+    assert scalar.assumptions == ()
+    assert batch["assumptions"] == []
+    assert scalar.federal_earned_income_credit is None
+    assert scalar.total_tax == scalar.federal_total_tax == scalar.federal_income_tax
+    assert scalar.federal_amt == scalar.federal_se_tax == scalar.federal_niit == 0
+    assert scalar.federal_qbi_deduction == scalar.federal_additional_medicare_tax == 0
+    assert (
+        scalar.state_total_tax
+        == scalar.state_taxable_income
+        == scalar.state_adjusted_gross_income
+        == 0
+    )
+    assert scalar.state_effective_tax_rate is scalar.state_tax_bracket is None
+    for line, actual in (
+        ("L11a", scalar.federal_adjusted_gross_income),
+        ("L15", scalar.federal_taxable_income),
+        ("L19", scalar.federal_child_tax_credit),
+        ("L24a", scalar.federal_total_tax),
+    ):
+        expected = row.get("F1040_" + line, row.get(line))
+        if line == "L19" and expected is None:
+            assert actual == 0
+        else:
+            assert actual == pytest.approx(float(expected), abs=1e-8, rel=0), (
+                row["id"],
+                line,
+            )
+    if scalar.federal_taxable_income > 0:
+        assert (
+            scalar.federal_effective_tax_rate
+            == scalar.federal_total_tax / scalar.federal_taxable_income * 100
+        )
     else:
-        with pytest.raises(DevelopmentRefusalError) as exc:
-            run()
-        assert (exc.value.stage, exc.value.field) == _REFUSALS[row["id"]], row["id"]
+        assert scalar.federal_effective_tax_rate is None
 
 
 @pytest.mark.requires_graph
@@ -381,3 +421,197 @@ def test_joint_owner_facts_cannot_be_inferred(loaded):
                 loaded, replace(facts, **mutation), 2026, None, status, w2_income=75000
             )
         assert exc.value.field.startswith(name)
+
+
+def test_batch_signature_tracks_scalar():
+    """The only additional argument is the cross/zip mode."""
+    scalar = signature(evaluate_return).parameters
+    batch = signature(evaluate_returns).parameters
+    assert batch.keys() == scalar.keys() | {"mode"}
+    assert batch["mode"].default == "cross"
+    assert [name for name in batch if name != "mode"] == list(scalar)
+    for name, param in scalar.items():
+        assert batch[name].default == param.default
+        assert batch[name].kind == param.kind
+
+
+@pytest.mark.requires_graph
+def test_joint_bracket_at_threshold(loaded):
+    """Independent derivation, joint-wages-2026/evidence.md J10-J12.
+
+    https://www.irs.gov/pub/irs-pdf/p1040.pdf#page=14 Section B.
+    Use the rate in the listed worksheet row, including its upper end.
+    """
+    rows = [r for r in _rows("joint-wages") if r["id"] in {"J10", "J11", "J12"}]
+    facts = [
+        _facts(
+            loaded,
+            "Married/Joint",
+            box5=Decimal(r["box5a"]),
+            spouse_box1=Decimal(r["box1b"]),
+            spouse_box5=Decimal(r["box5b"]),
+        )
+        for r in rows
+    ]
+    frame = evaluate_returns_2026(
+        loaded,
+        facts,
+        2026,
+        filing_status=["Married/Joint"],
+        w2_income=[Decimal(r["box1a"]) + Decimal(r["box1b"]) for r in rows],
+        mode="zip",
+    )
+    assert frame["federal_tax_bracket"].to_list() == [12, 12, 22]
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("mode", ["cross", "zip"])
+def test_batch_order_and_echo(loaded, mode):
+    """Exercise scalar and singleton broadcasting, duplicate rows and input order."""
+    statuses = ["Single", "Married/Sep", "Single"]
+    wages = [50000, 60000, 50000]
+    pairs = (
+        [(s, w) for s in statuses for w in wages]
+        if mode == "cross"
+        else list(zip(statuses, wages, strict=True))
+    )
+    facts = [_facts(loaded, s, box5=w) for s, w in pairs]
+    frame = evaluate_returns_2026(
+        loaded,
+        facts,
+        [2026],
+        None,
+        statuses,
+        w2_income=wages,
+        num_ctc_dependents=[0],
+        backend="graph",
+        mode=mode,
+    )
+    assert frame.schema == core.BATCH_SCHEMA
+    assert frame.height == len(pairs)
+    for i, (s, w) in enumerate(pairs):
+        row = frame.row(i, named=True)
+        assert (row["year"], row["filing_status"], row["w2_income"]) == (2026, s, w)
+        assert row["num_ctc_dependents"] == 0
+        assert row["filer_social_security_wages"] is None
+        assert row["federal_itemized_amt"] is row["state_facts"] is None
+        scalar = result_2026(
+            loaded,
+            facts[i],
+            2026,
+            None,
+            s,
+            w2_income=w,
+            num_ctc_dependents=0,
+            backend="graph",
+        )
+        for key, value in scalar.model_dump(exclude={"assumptions"}).items():
+            assert row[key] == value
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("mode", ["cross", "zip"])
+def test_batch_errors_keep_original_position(loaded, mode, monkeypatch):
+    """A later admission failure must preempt evaluation of the first row."""
+    from tests.fixtures import development_preparation
+
+    def unexpected(*args):
+        pytest.fail("The batch started evaluating before every row was admitted")
+
+    monkeypatch.setattr(development_preparation, "_result", unexpected)
+    for change, stage, field in [
+        ({"w2_income": [50000, 1]}, "admit", "box1"),
+        (
+            {"spouse_self_employment_income": [None, 0]},
+            "prepare",
+            "spouse_self_employment_income",
+        ),
+        ({"year": [2026, 2025]}, "prepare", "year"),
+        ({"state": [None, "MA"]}, "prepare", "state"),
+    ]:
+        with pytest.raises(BatchRefusal, match="Row 1:") as exc:
+            evaluate_returns_2026(
+                loaded,
+                _facts(loaded),
+                mode=mode,
+                **{"year": 2026, "w2_income": 50000, **change},
+            )
+        assert (exc.value.row_index, exc.value.stage, exc.value.field) == (
+            1,
+            stage,
+            field,
+        )
+
+
+@pytest.mark.requires_graph
+def test_cross_graph_refusal_position(loaded):
+    """Only the last combination exceeds the S3 investment guard."""
+    facts = _facts(loaded, variant="interest_dividends", box5=198000)
+    with pytest.raises(BatchRefusal) as exc:
+        evaluate_returns_2026(
+            loaded,
+            facts,
+            2026,
+            w2_income=[197999, 198000],
+            taxable_interest=1000,
+            ordinary_dividends=[1000, 1000.01],
+        )
+    assert (exc.value.row_index, exc.value.stage, exc.value.field) == (
+        3,
+        "evaluate",
+        "wages_OverNIIT",
+    )
+
+
+@pytest.mark.requires_graph
+def test_batch_shape_and_controls(loaded):
+    """An empty product still has a schema and validates call-wide options."""
+    for mode in ("cross", "zip"):
+        frame = evaluate_returns_2026(loaded, [], 2026, w2_income=[], mode=mode)
+        assert frame.height == 0 and frame.schema == core.BATCH_SCHEMA
+    for key, value in [
+        ("mode", "unknown"),
+        ("state", "MA"),
+        ("spouse_self_employment_income", [0]),
+        ("backend", "ots"),
+        ("allow_unvalidated", True),
+        ("state_facts", OH(taxable_other_income=5)),
+        ("on_error", "ignore"),
+    ]:
+        with pytest.raises(DevelopmentRefusalError) as exc:
+            evaluate_returns_2026(loaded, [], 2026, w2_income=[], **{key: value})
+        assert exc.value.field == key
+    with pytest.raises(ValueError, match="filing_status=2, w2_income=3"):
+        evaluate_returns_2026(
+            loaded,
+            _facts(loaded),
+            2026,
+            filing_status=["Single", "Married/Sep"],
+            w2_income=[50000] * 3,
+            mode="zip",
+        )
+    with pytest.raises(DevelopmentRefusalError, match="facts"):
+        evaluate_returns_2026(loaded, [_facts(loaded)], 2026, w2_income=[50000] * 2)
+
+
+@pytest.mark.requires_graph
+def test_batch_preserves_assumption_metadata(loaded, monkeypatch):
+    """Exercise the frame transport with a synthetic record and a failed result."""
+    from tenforty.models import Assumption, InterpretedTaxReturn
+    from tests.fixtures import development_preparation
+
+    record = Assumption(
+        id="test.transport",
+        state=None,
+        input_path="w2_income",
+        value=0,
+        text="Test record",
+    )
+    results = iter(
+        [InterpretedTaxReturn(assumptions=(record,)), InterpretedTaxReturn.failed()]
+    )
+    monkeypatch.setattr(development_preparation, "_result", lambda *_: next(results))
+    frame = evaluate_returns_2026(
+        loaded, _facts(loaded), 2026, w2_income=[50000, 50000]
+    )
+    assert frame["assumptions"].to_list() == [[record.to_json()], None]

@@ -1344,9 +1344,18 @@ def evaluate_development_lines(
     loaded: LoadedDevelopmentYear, request: DevelopmentReturnRequest
 ) -> dict[str, float]:
     """Return total tax and only the credit lines declared for this request."""
+    return _evaluate_prepared(loaded, admit_and_prepare(loaded, request))
+
+
+def _evaluate_prepared(
+    loaded: LoadedDevelopmentYear,
+    prepared: PreparedDevelopmentInputs,
+    *,
+    additional_outputs: Mapping[str, str] | None = None,
+) -> dict[str, float]:
+    """Run one admitted row, checking all graph guards before reading outputs."""
     from tenforty.graphlib import Runtime
 
-    prepared = admit_and_prepare(loaded, request)
     runtime_status = _filing_status_to_runtime(prepared.filing_status)
     runtime = Runtime(loaded.graph, runtime_status)
     for node_name, value in prepared.node_inputs.items():
@@ -1399,6 +1408,7 @@ def evaluate_development_lines(
     return {
         line: _read_output(runtime, node)
         for line, node in {
+            **(additional_outputs or {}),
             "L24a": output_spec["node"],
             **prepared.credit_outputs,
         }.items()
