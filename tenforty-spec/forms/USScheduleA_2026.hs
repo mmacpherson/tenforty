@@ -40,7 +40,7 @@ itemizedDeductions = form "us_schedule_a" 2026 $ do
   start <- interior "IDW5" "start" (byStatusE (fmap dollars (byStatus 640600 768700 384350 640600 768700)))
   -- Only Schedule 1-A Part V can be present here. QBI is excluded.
   measure <- interior "IDW4" "measure" (agi .-. importForm (lineRef "us_schedule_1a" "L44"))
-  _ <- keyOutput "Over" "over" "Above the overall deduction threshold" (ifPos choice (measure `subtractNotBelowZero` start) (dollars 0))
+  _ <- keyOutput "Over" "over" "Above the overall deduction threshold" (ifPos (greaterOf choice unavailable) (measure `subtractNotBelowZero` start) (dollars 0))
   _ <- keyOutput "Applied" "applied" "Form 1040 line 12e" (ifPos use total standard)
   _ <- keyOutput "AddBack" "add_back" "Form 6251 line 2a" (ifPos use taxes standard)
   _ <- keyOutput "Difference" "difference" "Form 6251 line 3 non-tax adjustments" (ifPos use (other .-. alternative) (dollars 0))
