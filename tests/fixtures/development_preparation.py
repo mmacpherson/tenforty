@@ -11,7 +11,7 @@ from typing import Any, NoReturn
 import polars as pl
 
 from tenforty import core, evaluate_return, evaluate_returns
-from tenforty.models import InterpretedTaxReturn
+from tenforty.models import FederalItemized, InterpretedTaxReturn
 from tests.development_runner import (
     DevelopmentRefusalError,
     DevelopmentReturnRequest,
@@ -54,7 +54,12 @@ class ActiveBusinessFacts(OrdinaryFacts):
     """One active Schedule C per owner, with explicit acceptance of draft 8995."""
 
 
-Facts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts
+@dataclass(frozen=True)
+class ItemizedFacts(OrdinaryFacts):
+    """Wages and ISO with explicit Schedule A election and confirmed SALT facts."""
+
+
+Facts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts | ItemizedFacts
 
 
 SCALAR = signature(evaluate_return)
@@ -249,7 +254,10 @@ def _confirm_facts(policy, facts, values, *, signed_line9=False):
     if signed_line9:
         required += ("SignedLine9Verified",)
     if status == "Married/Sep":
-        required += ("SpouseNotItemizing",)
+        if isinstance(facts, ItemizedFacts) and "SpouseItemizes" in facts.confirmations:
+            required += ("SpouseItemizes",)
+        else:
+            required += ("SpouseNotItemizing",)
         if values["spouse_65_or_older"] or values["spouse_blind"]:
             required += ("SpouseNoGrossIncomeNotFilingNotClaimable",)
     _check_all_true_flags(facts.confirmations, required, bucket="confirmations")
@@ -286,11 +294,82 @@ _BUSINESS = frozenset(
 
 
 def _handled(facts):
+    if isinstance(facts, ItemizedFacts):
+        return HANDLED | {
+            "state_and_local_taxes",
+            "federal_itemized",
+            "filer_65_or_older",
+            "filer_blind",
+            "incentive_stock_option_gains",
+            "eitc_eligible",
+        }
     if isinstance(facts, ActiveBusinessFacts):
         return HANDLED | _BUSINESS
     if isinstance(facts, OrdinaryFacts):
         return HANDLED | ORDINARY
     return HANDLED
+
+
+def _itemized(
+    loaded: LoadedDevelopmentYear, facts: ItemizedFacts, values: dict
+) -> PreparedDevelopmentInputs:
+    status = values["filing_status"]
+    policy = loaded.coverage["itemized"]
+    _confirm_facts(policy, facts, values)
+    election = values["standard_or_itemized"]
+    if election not in ("Standard", "Itemized", "Auto"):
+        _refuse("standard_or_itemized", "requires Standard, Itemized or Auto")
+    for name in ("taxable_interest", "ordinary_dividends"):
+        if _cents(name, values[name]):
+            _refuse(name, "outside the itemized household")
+    boxes = _boxes(facts, status, values["w2_income"])
+    wages = _cents("w2_income", values["w2_income"])
+    iso = _cents("incentive_stock_option_gains", values["incentive_stock_option_gains"])
+    if status == "Married/Sep" and wages + iso > 64_020_000:
+        _refuse(
+            "incentive_stock_option_gains",
+            "requires the provisional separate-return adjustment",
+        )
+    item = values["federal_itemized"]
+    if item is not None and not isinstance(item, FederalItemized):
+        _refuse("federal_itemized", "requires FederalItemized or None")
+    regular = _cents("federal_itemized.regular_tax", item.regular_tax) if item else 0
+    alternative = _cents("federal_itemized.amt", item.amt) if item else 0
+    unavailable = "SpouseItemizes" in facts.confirmations
+    if unavailable and election == "Standard":
+        _refuse("standard_or_itemized", "spouse itemizes on a separate return")
+    assignments = {
+        "us_schedule_a_SpouseItemizes": int(unavailable),
+        "us_schedule_a_Alternative": alternative / 100,
+        "us_schedule_a_Use": ("Standard", "Itemized", "Auto").index(election),
+        "us_schedule_a_L5d": _cents(
+            "state_and_local_taxes", values["state_and_local_taxes"]
+        )
+        / 100,
+        "us_schedule_a_Other": regular / 100,
+        "us_form_6251_A2i": iso / 100,
+    }
+    for name in ("filer_65_or_older", "filer_blind"):
+        if type(values[name]) is not bool:
+            _refuse(name, "must be boolean")
+        if values[name] and (
+            wages < 6_000_000 or status not in ("Single", "Married/Joint")
+        ):
+            _refuse(name, "requires Single or Married/Joint wages of at least 60,000")
+        assignments[_BOXES[name]] = int(values[name])
+    for name in ("w2_income", "state_and_local_taxes", "incentive_stock_option_gains"):
+        if _cents(name, values[name]) > 500_000_000:
+            _refuse(name, "outside the five million dollar range")
+    if max(regular, alternative) > 500_000_000:
+        _refuse("federal_itemized", "outside the five million dollar range")
+    for person, key in (("primary", "First"), ("spouse", "Second")):
+        owner = boxes.get(person, {1: 0, 5: 0})
+        amount = _cents(person + "_box1", owner[1])
+        if _cents(person + "_box5", owner[5]) != amount:
+            _refuse(person + "_box5", "must equal box 1 for this household")
+        assignments["wages_" + key] = amount / 100
+        assignments["wages_" + key + "Med"] = amount / 100
+    return _bind_facts(loaded, status, policy, assignments)
 
 
 def _business(
@@ -449,13 +528,18 @@ def _prepare(
         _refuse("year", "must explicitly select 2026")
     if values["backend"] not in ("auto", "graph"):
         _refuse("backend", "must select auto or graph")
-    if values["standard_or_itemized"] not in ("Auto", "Standard"):
+    if not isinstance(facts, ItemizedFacts) and values["standard_or_itemized"] not in (
+        "Auto",
+        "Standard",
+    ):
         _refuse("standard_or_itemized", "must select Auto or Standard")
     status = values["filing_status"]
     if not isinstance(status, str) or status not in {
         h["filing_status"] for h in loaded.coverage["households"]
     }:
         _refuse("filing_status", "has no household")
+    if isinstance(facts, ItemizedFacts):
+        return _itemized(loaded, facts, values)
     if isinstance(facts, ActiveBusinessFacts):
         return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):

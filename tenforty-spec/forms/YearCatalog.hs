@@ -16,6 +16,7 @@ import TenForty
 import TenForty.Compile.JSON (verboseLineId)
 import TenForty.Compile.Manifest (statusLabel)
 import USForm6251_2026 (firstBandLimit)
+import USScheduleA_2026 (itemizedInputs)
 import USScheduleSE_2026 (earningsFloor, wageBase)
 import WageForms2026
 import WagePolicy2026
@@ -126,6 +127,13 @@ compileCoverage forms resolved WageHouseholds = do
                     "provisional_item" .= show BusinessDeduction,
                     "zero_inputs" .= (map fst raw \\ (boxInputs ++ [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active"]))
                   ],
+              "itemized"
+                .= object
+                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt],
+                    "confirmations" .= (["ResidentAllYear", "StatusVerified", "NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsOrOtherTaxes", "NoOtherAMTItems", "NoCommunityAllocation", "NonTaxAmountsNetOfComponentLimits", "NoDisabilityOrNontaxableBenefits", "NoQBIOrCarryovers", "NoOtherAgeOrBlindBoxes", "NoSALTExclusions", "AcceptDraftScheduleA"] :: [T.Text]),
+                    "provisional_item" .= show ItemizedWorksheet,
+                    "zero_inputs" .= (map fst raw \\ (boxInputs ++ itemizedInputs ++ ["us_form_6251_A2i", "us_schedule_1a_Filer65", "wages_FilerBlind"]))
+                  ],
               "ordinary_income"
                 .= object
                   [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
@@ -164,7 +172,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction deriving (Bounded, Enum, Show)
+data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | ItemizedWorksheet deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -178,18 +186,21 @@ describeProvisional households item =
     ]
   where
     extraPaths = case item of
+      ItemizedWorksheet -> ["/coverage/itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item"]
       _ -> []
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
       EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
+      ItemizedWorksheet -> ("i1040sca.pdf", "Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation.")
       BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit | h == Separate -> []
       ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h ++ refundChildren h]
       EarnedIncome8812 -> [variant <> "/required_amounts/refunds_L18a" | variant <- refundChildren h]
+      ItemizedWorksheet -> []
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 
 dependentVariants :: Household -> [T.Text]

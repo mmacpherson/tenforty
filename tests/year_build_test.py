@@ -73,12 +73,13 @@ def test_development_2026_wage_contract():
         "se_scope_Mismatch",
         "wages_OverNIIT",
         "us_form_8995_Over",
+        "us_schedule_a_Over",
     ]
     assert set(coverage["require_zero"]) <= {
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 67
+    assert len(inputs) == len(graph["inputs"]) == 72
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
