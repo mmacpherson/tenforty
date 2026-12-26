@@ -13,6 +13,7 @@ from tests.development_runner import (
     _filing_status_to_runtime,
     load_development_year,
 )
+from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     ActiveBusinessFacts,
@@ -150,6 +151,7 @@ def _raw(loaded, prepared, nodes):
 def test_active_lines(loaded, row):
     """Test actual form amounts and distinguish synthetic wages from admitted splits."""
     facts, args = _request(loaded, row)
+    check_combined_replay(loaded, facts, **args)
     nodes = {k: v for k, v in _nodes().items() if row.get(k)}
     if row["stop"]:
         with pytest.raises(DevelopmentRefusalError) as error:

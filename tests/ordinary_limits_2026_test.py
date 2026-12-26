@@ -12,6 +12,7 @@ from tests.development_runner import (
     _evaluate_prepared,
     load_development_year,
 )
+from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     _prepare,
@@ -164,6 +165,7 @@ def _prepare_row(loaded, facts, args):
 def test_ordinary_limits(loaded, group, row):
     """Drive draft MFS add-backs and given repayments only as worksheet controls."""
     facts, args = _inputs(loaded, row)
+    check_combined_replay(loaded, facts, **args)
     expected = _expected(group, row)
     repayment = row.get("given_s2_1a_excess_aptc_repayment")
     if row.get("PROV_f6251_6"):
