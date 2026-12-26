@@ -130,20 +130,59 @@ def _rows(slice_name):
         return list(csv.DictReader(handle))
 
 
+# The fixture admission notes and cases.csv inputs determine the failing
+# boundary. Pin the first check even where several exclusions apply. The
+# scalar adapter rejects MFS interest and qualified dividends before admission.
+_REFUSALS = {
+    # wages-2026/admission.md and joint-wages-2026/evidence.md
+    **{f"W{i:02}": ("admit", "box1") for i in range(1, 8)},
+    "J01": ("admit", "box1"),
+    "J21": ("admit", "box1"),
+    "J27": ("admit", "box5"),
+    # mfs-wages-2026: C1 is above the wage ceiling even below the AMT edge.
+    "G1-125000-hi": ("admit", "box1"),
+    "G1-0.99": ("admit", "box1"),
+    "G2-b5-125000.01": ("admit", "box5"),
+    **{f"C1-6251-{edge}": ("admit", "box1") for edge in ("lo", "at", "hi")},
+    **{
+        f"C2-8960-{edge}": ("prepare", "taxable_interest")
+        for edge in ("lo", "at", "hi")
+    },
+    # interest-dividends-2026/cases.csv, reason column
+    "S3-hi": ("evaluate", "wages_OverNIIT"),
+    "J3-hi": ("evaluate", "wages_OverNIIT"),
+    "S4-wage": ("admit", "box1"),
+    "J4-wage": ("admit", "box1"),
+    "S4-qdiv": ("prepare", "qualified_dividends"),
+    # dependent-households-2026: A0 below the floor, D2 above the ceiling.
+    **{
+        f"{status}-{edge}": ("admit", "box1")
+        for status in "SHJ"
+        for edge in ("A0", "D2")
+    },
+    # qss-wages-2026: wage admission precedes the EIC and phase-out guards.
+    "G1-62974-lo": ("admit", "box1"),
+    "G1-200000-hi": ("admit", "box1"),
+    "G3-b5-200000.01": ("admit", "box5"),
+}
+
+
 def _check(loaded, facts, status, wages, row, admitted, **inputs):
     def run():
         return evaluate_2026(
             loaded, facts, 2026, None, status, w2_income=wages, **inputs
         )
 
+    assert admitted == (row["id"] not in _REFUSALS), row["id"]
     if admitted:
         expected = row.get("F1040_L24a", row.get("L24a"))
         assert run() == {"L24a": pytest.approx(float(expected), abs=1e-8, rel=0)}, row[
             "id"
         ]
     else:
-        with pytest.raises(DevelopmentRefusalError):
+        with pytest.raises(DevelopmentRefusalError) as exc:
             run()
+        assert (exc.value.stage, exc.value.field) == _REFUSALS[row["id"]], row["id"]
 
 
 @pytest.mark.requires_graph
