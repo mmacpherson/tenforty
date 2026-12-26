@@ -213,3 +213,18 @@ def test_separate_filer_confirmations(loaded, flags, field):
     with pytest.raises(DevelopmentRefusalError) as error:
         result_2026(loaded, replace(facts, confirmations=confirmations | flags), **args)
     assert (error.value.stage, error.value.field) == ("admit", "confirmations." + field)
+
+
+def test_graph_checks_spouse_itemization_even_with_standard_requested(loaded):
+    """Exercise the graph directly with a combination rejected in preparation."""
+    row = next(r for r in _rows("limit") if r["id"] == "C-start-M-T100000-p")
+    facts, args = _request(loaded, row)
+    bound = SCALAR.bind(**(args | {"standard_or_itemized": "Standard"}))
+    bound.apply_defaults()
+    prepared = _prepare(loaded, facts, bound.arguments)
+    _evaluate_prepared(loaded, prepared)
+    spouse = loaded.coverage["input_nodes"]["us_schedule_a_SpouseItemizes"]
+    inputs = prepared.node_inputs | {spouse: 1}
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate_prepared(loaded, replace(prepared, node_inputs=inputs))
+    assert (error.value.stage, error.value.field) == ("evaluate", "us_schedule_a_Over")
