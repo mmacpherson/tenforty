@@ -59,6 +59,11 @@ class ItemizedFacts(OrdinaryFacts):
     """Wages and ISO with explicit Schedule A election and confirmed SALT facts."""
 
 
+@dataclass(frozen=True)
+class _OrdinaryWithScheduleA(ItemizedFacts):
+    """Both groups share a single set of owner and status facts."""
+
+
 LegacyFacts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts | ItemizedFacts
 Flags = Mapping[str, bool]
 
@@ -362,12 +367,16 @@ _ITEMIZED = frozenset(
 def _handled(facts):
     if isinstance(facts, CombinedFacts):
         if facts.ordinary is not None:
+            if facts.itemized is not None and facts.business is None:
+                return HANDLED | ORDINARY | _ITEMIZED
             return HANDLED | ORDINARY
         if facts.business is not None:
             return HANDLED | _BUSINESS
         if facts.itemized is not None:
             return HANDLED | _ITEMIZED
         return HANDLED
+    if isinstance(facts, _OrdinaryWithScheduleA):
+        return HANDLED | ORDINARY | _ITEMIZED
     if isinstance(facts, ItemizedFacts):
         return HANDLED | _ITEMIZED
     if isinstance(facts, ActiveBusinessFacts):
@@ -377,26 +386,10 @@ def _handled(facts):
     return HANDLED
 
 
-def _itemized(
-    loaded: LoadedDevelopmentYear, facts: ItemizedFacts, values: dict
-) -> PreparedDevelopmentInputs:
-    status = values["filing_status"]
-    policy = loaded.coverage["itemized"]
-    _confirm_facts(policy, facts, values)
+def _schedule_a(facts, values):
     election = values["standard_or_itemized"]
     if election not in ("Standard", "Itemized", "Auto"):
         _refuse("standard_or_itemized", "requires Standard, Itemized or Auto")
-    for name in ("taxable_interest", "ordinary_dividends"):
-        if _cents(name, values[name]):
-            _refuse(name, "outside the itemized household")
-    boxes = _boxes(facts, status, values["w2_income"])
-    wages = _cents("w2_income", values["w2_income"])
-    iso = _cents("incentive_stock_option_gains", values["incentive_stock_option_gains"])
-    if status == "Married/Sep" and wages + iso > 64_020_000:
-        _refuse(
-            "incentive_stock_option_gains",
-            "requires the provisional separate-return adjustment",
-        )
     item = values["federal_itemized"]
     if item is not None and not isinstance(item, FederalItemized):
         _refuse("federal_itemized", "requires FederalItemized or None")
@@ -414,8 +407,34 @@ def _itemized(
         )
         / 100,
         "us_schedule_a_Other": regular / 100,
-        "us_form_6251_A2i": iso / 100,
     }
+    for name in ("w2_income", "state_and_local_taxes", "incentive_stock_option_gains"):
+        if _cents(name, values[name]) > 500_000_000:
+            _refuse(name, "outside the five million dollar range")
+    if max(regular, alternative) > 500_000_000:
+        _refuse("federal_itemized", "outside the five million dollar range")
+    return assignments
+
+
+def _itemized(
+    loaded: LoadedDevelopmentYear, facts: ItemizedFacts, values: dict
+) -> PreparedDevelopmentInputs:
+    status = values["filing_status"]
+    policy = loaded.coverage["itemized"]
+    _confirm_facts(policy, facts, values)
+    assignments = _schedule_a(facts, values)
+    for name in ("taxable_interest", "ordinary_dividends"):
+        if _cents(name, values[name]):
+            _refuse(name, "outside the itemized household")
+    boxes = _boxes(facts, status, values["w2_income"])
+    wages = _cents("w2_income", values["w2_income"])
+    iso = _cents("incentive_stock_option_gains", values["incentive_stock_option_gains"])
+    if status == "Married/Sep" and wages + iso > 64_020_000:
+        _refuse(
+            "incentive_stock_option_gains",
+            "requires the provisional separate-return adjustment",
+        )
+    assignments["us_form_6251_A2i"] = iso / 100
     for name in ("filer_65_or_older", "filer_blind"):
         if type(values[name]) is not bool:
             _refuse(name, "must be boolean")
@@ -424,11 +443,6 @@ def _itemized(
         ):
             _refuse(name, "requires Single or Married/Joint wages of at least 60,000")
         assignments[_BOXES[name]] = int(values[name])
-    for name in ("w2_income", "state_and_local_taxes", "incentive_stock_option_gains"):
-        if _cents(name, values[name]) > 500_000_000:
-            _refuse(name, "outside the five million dollar range")
-    if max(regular, alternative) > 500_000_000:
-        _refuse("federal_itemized", "outside the five million dollar range")
     for person, key in (("primary", "First"), ("spouse", "Second")):
         owner = boxes.get(person, {1: 0, 5: 0})
         amount = _cents(person + "_box1", owner[1])
@@ -531,7 +545,15 @@ def _ordinary(
         if abs(cents[name]) > 125_000_000:
             _refuse(name, "exceeds the ordinary amount range")
     signed = cents["schedule_1_income"] < 0
+    itemizing = isinstance(facts, _OrdinaryWithScheduleA)
+    if itemizing:
+        policy = loaded.coverage["ordinary_itemized"]
     _confirm_facts(policy, facts, values, signed_line9=signed)
+    if itemizing:
+        schedule_a = _schedule_a(facts, values)
+        if schedule_a.keys() & assignments.keys():
+            _refuse("facts.itemized", "multiple writers for Schedule A")
+        assignments.update(schedule_a)
     if status == "Married/Sep":
         for k in ("qualified_tips", "qualified_overtime"):
             if cents[k]:
@@ -564,22 +586,31 @@ def _ordinary(
     lived = values["lived_with_spouse"]
     if lived is not None and (not separate or type(lived) is not bool):
         _refuse("lived_with_spouse", "requires a boolean for a separate return")
-    # Wages and other ordinary income alone cannot yield tax below the
-    # Schedule R cutoff. An ISO adjustment can supply line 18 tax there.
-    if (
-        separate
-        and values["filer_65_or_older"]
-        and agi < 1_250_000
-        and iso
-        and lived is None
-    ):
+    # A forced smaller deduction or ISO can leave tax below the age
+    # credit cutoff even when the standard deduction alone would not.
+    forced = itemizing and (
+        values["standard_or_itemized"] == "Itemized"
+        or "SpouseItemizes" in facts.confirmations
+    )
+    missing = (
+        separate and values["filer_65_or_older"] and agi < 1_250_000 and lived is None
+    )
+    if missing and (iso or forced):
         _refuse("lived_with_spouse", "needed for Schedule R eligibility")
     assignments["us_schedule_r_Apart"] = float(lived is False)
-    return _bind_facts(loaded, status, policy, assignments)
+    prepared = _bind_facts(loaded, status, policy, assignments)
+    # Auto's choice is a graph result. Defer only this check instead of
+    # reproducing the Schedule A cap and age-box arithmetic in Python.
+    return replace(
+        prepared,
+        check_auto_for_schedule_r=missing
+        and itemizing
+        and values["standard_or_itemized"] == "Auto",
+    )
 
 
 def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
-    """Select one writer per input while only isolated policies have evidence."""
+    """Select one writer per input and require scoped confirmations."""
     owners = facts.owners
     if not isinstance(owners, WageOwners):
         _refuse("facts.owners", "requires wage owners")
@@ -602,16 +633,29 @@ def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
         )
 
     if facts.ordinary is not None:
+        if facts.itemized is not None and facts.business is None:
+            if not isinstance(facts.ordinary, Mapping) or not isinstance(
+                facts.itemized, Mapping
+            ):
+                _refuse("facts.itemized", "requires two confirmation mappings")
+            # The ordinary group owns status, ages and all exclusions shared
+            # with Schedule A. The latter owns only its component evidence.
+            _check_all_true_flags(
+                facts.itemized,
+                tuple(loaded.coverage["ordinary_itemized"]["deduction_confirmations"]),
+                bucket="confirmations",
+            )
+            if facts.ordinary.keys() & facts.itemized.keys():
+                _refuse("facts.itemized", "duplicate confirmation")
+            return _OrdinaryWithScheduleA(
+                dict(facts.ordinary) | dict(facts.itemized), *boxes
+            )
         # Ordinary admission still checks every non-neutral argument. A second
         # group may contribute only confirmations consistent with that return.
-        if facts.business is not None or facts.itemized is not None:
-            # Supplemental confirmations exclude other income and adjustments.
+        if facts.business is not None:
             for name in _AMOUNTS:
-                if name == "incentive_stock_option_gains" and facts.business is None:
-                    continue
                 if _parse_amount(values[name], field=name)[0]:
                     _refuse(name, "incompatible with the additional confirmations")
-        if facts.business is not None:
             if any(values[name] for name in _BOXES):
                 _refuse("facts.business", "requires owners under 65 and not blind")
             _confirm_facts(
@@ -643,15 +687,6 @@ def _prepare(
     loaded: LoadedDevelopmentYear, facts: Facts, values: dict
 ) -> PreparedDevelopmentInputs:
     if isinstance(facts, CombinedFacts):
-        item = values["federal_itemized"]
-        if (
-            facts.ordinary is not None
-            and facts.itemized is not None
-            and isinstance(item, FederalItemized)
-            and item.regular_tax == item.amt == 0
-        ):
-            # Only the preparation copy changes. Batch echoes retain supplied zeros.
-            values = values | {"federal_itemized": None}
         facts = _resolve_groups(loaded, facts, values)
     if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
@@ -677,6 +712,8 @@ def _prepare(
         h["filing_status"] for h in loaded.coverage["households"]
     }:
         _refuse("filing_status", "has no household")
+    if isinstance(facts, _OrdinaryWithScheduleA):
+        return _ordinary(loaded, facts, values)
     if isinstance(facts, ItemizedFacts):
         return _itemized(loaded, facts, values)
     if isinstance(facts, ActiveBusinessFacts):

@@ -19,7 +19,7 @@ from tests.fixtures.development_preparation import (
     evaluate_returns_2026,
     result_2026,
 )
-from tests.fixtures.ordinary_lines_2026 import NODES, ordinary_request
+from tests.fixtures.ordinary_lines_2026 import AGE, INVESTMENT, NODES, ordinary_request
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/ordinary-limits-2026"
@@ -86,41 +86,6 @@ def _inputs(loaded, row):
     return facts, args
 
 
-INVESTMENT = {
-    "f8960_1": NODES["f1040_2b"],
-    "f8960_2": NODES["f1040_3b"],
-    "f8960_4a": NODES["s1_5"],
-    "f8960_4c": NODES["s1_5"],
-    "f8960_8": "us_form_8960_L8_net",
-    "f8960_12": "us_form_8960_L12_investment",
-    "f8960_13": NODES["f1040_11a"],
-    "f8960_14": "us_form_8960_L14_threshold",
-    "f8960_15": "us_form_8960_L15_excess",
-    "f8960_16": "us_form_8960_L16_base",
-    "f8960_17": "us_form_8960_L17_tax",
-    "s2_6": "us_form_8960_L17_tax",
-}
-AGE = {
-    "f1040_12d_box_count": NODES["f1040_12d_boxes"],
-    "schr_10": "us_schedule_r_L10_initial",
-    "schr_12": "us_schedule_r_L10_initial",
-    "schr_14": NODES["f1040_11a"],
-    "schr_15": "us_schedule_r_L15_threshold",
-    "schr_16": "us_schedule_r_L16_excess",
-    "schr_17": "us_schedule_r_L17_half",
-    "schr_18": "us_schedule_r_L17_half",
-    "schr_19": "us_schedule_r_L19_balance",
-    "schr_20": "us_schedule_r_L20_credit",
-    "schr_21": "us_schedule_r_L21_limit",
-    "schr_22": "us_schedule_r_L22_allowed",
-    "clw_1": NODES["f1040_18"],
-    "clw_3": "us_schedule_r_L21_limit",
-    "s3_6d": "us_schedule_r_L22_allowed",
-    "s3_7": "us_schedule_r_L22_allowed",
-    "s3_8": NODES["f1040_20"],
-    "s2_1a": "us_schedule_2_L1a_repayment",
-    "s2_1z": "us_schedule_2_L1a_repayment",
-}
 LINES = {
     **NODES,
     **INVESTMENT,

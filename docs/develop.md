@@ -203,11 +203,23 @@ amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
 fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
 compare raw assignments and result metadata or the refusal stage and field.
 
-An ordinary request can include neutral business or itemization evidence.
-Additional confirmations are checked even at zero. A forced election,
-a spouse who itemizes or an explicit joint split can affect a return
-even with zero amounts. Keep those requests on their own paths. A
-household credit limit always belongs to the isolated household group.
+For ordinary income with Schedule A, use the `ordinary_itemized` policy.
+Pass its `deduction_confirmations` keys in `itemized` and its other
+confirmations in `ordinary`. Supply each answer once. Separate filers
+add the spouse election to `ordinary`. Confirm that non-tax amounts
+precede section 68 and that line 12f charity is zero. Auto uses Standard
+at equality unless the spouse mandates Itemized, even when this results
+in higher tax. A separate filer aged 65 or older below $12,500 AGI
+must supply `lived_with_spouse` when itemizing or reporting an ISO
+adjustment. For Auto the graph checks the selected deduction during
+evaluation. Forced and spouse-mandated elections are known at preparation.
+The combined path uses ordinary income limits and Schedule A election
+guards. It accepts unequal boxes 1 and 5 and eligible spouse boxes.
+Confirm zero investment expenses, including no state tax allocated to
+investment income on Form 8960 line 9b.
+
+Neutral business confirmations are checked even at zero. Explicit
+joint splits and household credit limits stay on their own paths.
 
 Use `result_2026` for an `InterpretedTaxReturn` or `evaluate_returns_2026`
 for the released batch schema. The latter takes one facts bundle for the
