@@ -592,16 +592,21 @@ def _ordinary(
         values["standard_or_itemized"] == "Itemized"
         or "SpouseItemizes" in facts.confirmations
     )
-    if (
-        separate
-        and values["filer_65_or_older"]
-        and agi < 1_250_000
-        and (iso or forced)
-        and lived is None
-    ):
+    missing = (
+        separate and values["filer_65_or_older"] and agi < 1_250_000 and lived is None
+    )
+    if missing and (iso or forced):
         _refuse("lived_with_spouse", "needed for Schedule R eligibility")
     assignments["us_schedule_r_Apart"] = float(lived is False)
-    return _bind_facts(loaded, status, policy, assignments)
+    prepared = _bind_facts(loaded, status, policy, assignments)
+    # Auto's choice is a graph result. Defer only this check instead of
+    # reproducing the Schedule A cap and age-box arithmetic in Python.
+    return replace(
+        prepared,
+        check_auto_for_schedule_r=missing
+        and itemizing
+        and values["standard_or_itemized"] == "Auto",
+    )
 
 
 def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:

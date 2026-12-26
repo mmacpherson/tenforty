@@ -210,8 +210,9 @@ add the spouse election to `ordinary`. Confirm that non-tax amounts
 precede section 68 and that line 12f charity is zero. Auto uses Standard
 at equality unless the spouse mandates Itemized, even when this results
 in higher tax. A separate filer aged 65 or older below $12,500 AGI
-must supply `lived_with_spouse` when forcing itemization or when the
-spouse itemizes, as a smaller deduction can leave tax for Schedule R.
+must supply `lived_with_spouse` when itemizing or reporting an ISO
+adjustment. For Auto the graph checks the selected deduction during
+evaluation. Forced and spouse-mandated elections are known at preparation.
 The combined path uses ordinary income limits and Schedule A election
 guards. It accepts unequal boxes 1 and 5 and eligible spouse boxes.
 

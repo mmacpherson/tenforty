@@ -20,40 +20,12 @@ from tests.fixtures.development_preparation import (
     evaluate_returns_2026,
     result_2026,
 )
-from tests.fixtures.ordinary_lines_2026 import NODES, STATUS
+from tests.fixtures.ordinary_lines_2026 import ITEMIZED as NAMES
+from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/itemized-2026"
 ABS = 1e-8
-
-NAMES = {
-    **NODES,
-    "f1040_12e": "us_schedule_a_Applied",
-    "f1040_24a": "us_1040_L24a_total_tax",
-    "f6251_2a": "us_schedule_a_AddBack",
-    "f6251_2i": "us_form_6251_A2i",
-    "f6251_4_before_mfs": "us_form_6251_Before",
-    "s2_1z": "us_schedule_2_L1a_repayment",
-    "sa_5a": "us_schedule_a_L5d_paid",
-    "sa_5d": "us_schedule_a_L5d_paid",
-    "sa_5e": "us_schedule_a_L5e_allowed",
-    "sa_7": "us_schedule_a_L5e_allowed",
-    "sa_18": "us_schedule_a_L18_itemized",
-    "sw_2": NODES["f1040_11b"],
-    "sw_4": NODES["f1040_11b"],
-    **{f"sw_{n}": f"us_schedule_a_SW{n}" for n in (1, 5, 6, 7, 8, 9)},
-    "sw_10": "us_schedule_a_L5e_allowed",
-    "idw_1": "us_schedule_a_L18_itemized",
-    "idw_2": NODES["f1040_11b"],
-    "idw_4": "us_schedule_a_IDW4",
-    "f6251_3": "us_schedule_a_Difference",
-    "overall_screen_amount": "us_schedule_a_IDW4",
-    "idw_5": "us_schedule_a_IDW5",
-    "std_ded_amount": "us_schedule_a_Standard",
-    "sd_amount": "us_schedule_a_Standard",
-    "itemized_before_limit": "us_schedule_a_L18_itemized",
-    "itemized_before_overall": "us_schedule_a_L18_itemized",
-}
 
 
 @pytest.fixture(scope="module")

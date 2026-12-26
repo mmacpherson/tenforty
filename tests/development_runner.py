@@ -73,6 +73,7 @@ class PreparedDevelopmentInputs:
     allow_nonzero: tuple[str, ...] = ()
     credit_outputs: Mapping[str, str] = field(default_factory=dict)
     eic_ineligible: bool = False
+    check_auto_for_schedule_r: bool = False
 
 
 @dataclass(frozen=True)
@@ -1412,6 +1413,13 @@ def _evaluate_prepared(
                 stage="evaluate",
                 field=guard_node,
             )
+
+    if prepared.check_auto_for_schedule_r and runtime.eval("us_schedule_a_Selected"):
+        raise DevelopmentRefusalError(
+            "Auto selected Schedule A. Supply lived_with_spouse for Schedule R eligibility.",
+            stage="evaluate",
+            field="lived_with_spouse",
+        )
 
     output_spec = loaded.coverage.get("output")
     if not isinstance(output_spec, Mapping) or not isinstance(
