@@ -325,6 +325,7 @@ executable tenforty-compile
     USSchedule3_2025
     USScheduleA_2024
     USScheduleA_2025
+    USScheduleA_2026
     USScheduleB_2024
     USScheduleB_2025
     USScheduleD_2024
@@ -686,6 +687,7 @@ test-suite tenforty-spec-test
     USSchedule3_2025
     USScheduleA_2024
     USScheduleA_2025
+    USScheduleA_2026
     USScheduleB_2024
     USScheduleB_2025
     USScheduleD_2024

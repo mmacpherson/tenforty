@@ -14,6 +14,8 @@ MANIFEST = (
 def _check_catalog(coverage):
     assert coverage["active_business"]["provisional_item"] == "BusinessDeduction"
     bindings = {"/coverage/active_business/provisional_item": "BusinessDeduction"}
+    assert coverage["itemized"]["provisional_item"] == "ItemizedWorksheet"
+    bindings["/coverage/itemized/provisional_item"] = "ItemizedWorksheet"
     expected = {
         "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
@@ -43,6 +45,7 @@ def _check_catalog(coverage):
         "OrdinaryRoute": "i1040gi.pdf",
         "ChildCreditLimit": "i1040s8.pdf",
         "BusinessDeduction": "i8995.pdf",
+        "ItemizedWorksheet": "i1040sca.pdf",
     }
     items = coverage["provisional_items"]
     assert sorted(item["id"] for item in items) == sorted(sources)

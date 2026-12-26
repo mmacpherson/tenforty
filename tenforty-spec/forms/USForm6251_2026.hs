@@ -1,5 +1,5 @@
 -- | Form 6251 (2026), page 1, wage households with the
--- standard deduction. No other preferences, adjustments or credits.
+-- standard deduction or allowed Schedule A taxes and an ISO adjustment.
 -- https://www.irs.gov/pub/irs-pdf/f6251.pdf
 module USForm6251_2026 (prepare6251, wageAMT, checkBand, firstBandLimit) where
 
@@ -18,14 +18,14 @@ checkBand wages =
   unless (wages >= 0 && wages - 90100 <= fromIntegral firstBandLimit) (Left "Outside Form 6251 first rate band")
 
 -- Supply the same Form 1040 expressions in the isolated and combined graphs.
-amtLines :: Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
-amtLines iso senior agi deduction deductions regular = do
+amtLines :: Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> Expr Dollars -> FormBuilder (Expr Dollars)
+amtLines difference iso senior agi deduction deductions regular = do
   a1a <- interior "A1a" "deductions" (deductions .-. senior)
   a1b <- interior "A1b" "signed_income" (agi .-. a1a)
   a2a <- interior "A2a" "add_back" deduction
   -- 26 USC 55(d)(2), (4)(A)(ii). The separate-return adjustment
   -- above $640,200 is replayed only in provisional worksheet controls.
-  before <- interior "Before" "before_addback" (a1b .+. a2a .+. iso)
+  before <- interior "Before" "before_addback" (a1b .+. a2a .+. iso .+. difference)
   let adjustment = smallerOf (dollars 70100) ((before `subtractNotBelowZero` dollars 640200) .*. rate 0.5)
       nil = dollars 0
       threshold = byStatusE (fmap dollars (byStatus 500000 1000000 500000 500000 1000000))
@@ -47,7 +47,7 @@ wageAMT :: Either FormError Form
 wageAMT = form "us_form_6251" 2026 $ do
   let fromReturn lid = importForm (lineRef "us_1040" lid)
   iso <- keyInput "A2i" "iso" "Incentive stock option adjustment"
-  _ <- amtLines iso (importForm (lineRef "us_schedule_1a" "L43")) (fromReturn "L11a") (fromReturn "L12e") (fromReturn "L14") (fromReturn "L16" .+. importForm (lineRef "us_schedule_2" "L1a"))
+  _ <- amtLines (importForm (lineRef "us_schedule_a" "Difference")) iso (importForm (lineRef "us_schedule_1a" "L43")) (fromReturn "L11a") (importForm (lineRef "us_schedule_a" "AddBack")) (fromReturn "L14") (fromReturn "L16" .+. importForm (lineRef "us_schedule_2" "L1a"))
   outputs ["A11", "OverBand"]
 
 prepare6251 :: Double -> Double -> Either String (ComputationGraph, Map.Map Text Double)
@@ -58,6 +58,6 @@ prepare6251 wages regular = do
     agi <- keyInput "AGI" "wages" "Form 1040 line 11b"
     tax <- keyInput "Tax" "regular" "Form 1040 line 16"
     let deduction = dollars 16100
-    _ <- amtLines (dollars 0) (dollars 0) agi deduction deduction tax
+    _ <- amtLines (dollars 0) (dollars 0) (dollars 0) agi deduction deduction tax
     outputs ["A1a", "A1b", "A2a", "A4", "A5", "A6", "A7", "A9", "A10", "A11"]
   pure (compileForm frm, Map.fromList [("AGI", wages), ("Tax", regular)])

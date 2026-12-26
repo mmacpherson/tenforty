@@ -234,6 +234,22 @@ filers must have wages and AGI plus ISO each at most $640,200.
 Higher separate-return add-backs and supplied premium tax credit
 repayments are worksheet controls.
 
+Use `ItemizedFacts` with `eitc_eligible=False` for the
+[private Schedule A cases](../tests/fixtures/itemized-2026/evidence.md).
+Supply equal W-2 boxes 1 and 5 per owner, state and local taxes before
+the SALT cap, and `FederalItemized(regular_tax=..., amt=...)` for non-tax
+amounts after component limits and before section 68. Each aggregate
+and the ISO adjustment must be in whole cents from zero to $5 million.
+Filer age and blindness boxes require Single or Married/Joint and
+wages of at least $60,000. Confirm the exclusions and provisional
+Schedule A basis in the development manifest. Separate filers also
+confirm exactly one of `SpouseItemizes` and `SpouseNotItemizing`.
+The first requires itemization even at zero and rules out forced Standard.
+Otherwise Auto chooses the larger deduction and Standard on ties, even
+when Itemized would yield less tax. Auto and Itemized refuse above the
+section 68 threshold pending final instructions. Separate filers must
+also keep wages plus ISO at or below $640,200.
+
 Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
 [active business cases](../tests/fixtures/active-business-2026/evidence.md).
 Supply $60,000–$200,000 of wages with box 5 equal to box 1, and one active
