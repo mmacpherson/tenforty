@@ -87,6 +87,8 @@ compileCoverage forms resolved WageHouseholds = do
   unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
   let households = [OneOwner, TwoOwners, Head, Separate, Survivor]
       ordinaryKeys = boxInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_b_L1", "us_schedule_b_L5", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]]
+      ordinaryFacts = ["NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsBeyondAgeOrOtherTaxes", "NoOtherAMTItems", "PassiveRentAndNoInvestmentExpenses", "OtherIncomeIsNoninvestment", "NoDisabilityOrNontaxableBenefits", "AmountsEligibleAndFullyAllowed", "NoQBIOrCarryovers", "NoCommunityAllocation"] :: [T.Text]
+      deductionFacts = ["NoLine12fCharity", "BeforeSection68", "NonTaxAmountsNetOfComponentLimits", "NoSALTExclusions", "AcceptDraftScheduleA"] :: [T.Text]
       raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
       names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
@@ -134,10 +136,18 @@ compileCoverage forms resolved WageHouseholds = do
                     "provisional_item" .= show ItemizedWorksheet,
                     "zero_inputs" .= (map fst raw \\ (boxInputs ++ itemizedInputs ++ ["us_form_6251_A2i", "us_schedule_1a_Filer65", "wages_FilerBlind"]))
                   ],
+              "ordinary_itemized"
+                .= object
+                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
+                    "confirmations" .= (["ResidentAllYear", "StatusVerified"] ++ ordinaryFacts ++ deductionFacts),
+                    "deduction_confirmations" .= deductionFacts,
+                    "provisional_item" .= show ItemizedWorksheet,
+                    "zero_inputs" .= (map fst raw \\ (ordinaryKeys ++ itemizedInputs))
+                  ],
               "ordinary_income"
                 .= object
                   [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
-                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified", "NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsBeyondAgeOrOtherTaxes", "NoOtherAMTItems", "PassiveRentAndNoInvestmentExpenses", "OtherIncomeIsNoninvestment", "NoDisabilityOrNontaxableBenefits", "AmountsEligibleAndFullyAllowed", "NoQBIOrCarryovers", "NoCommunityAllocation"] :: [T.Text]),
+                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified"] ++ ordinaryFacts),
                     "zero_inputs" .= (map fst raw \\ ordinaryKeys)
                   ],
               "excluded_inputs_zero" .= excludedInputs,
@@ -186,7 +196,7 @@ describeProvisional households item =
     ]
   where
     extraPaths = case item of
-      ItemizedWorksheet -> ["/coverage/itemized/provisional_item"]
+      ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item"]
       _ -> []
     (source, condition) = case item of
@@ -446,6 +456,7 @@ confirmationDescriptions =
     describeFlag NoForm8958Allocation "No community income or deduction allocation applies to either spouse.",
     describeFlag EligibleForBasicDeductionOnly "The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness.",
     describeFlag SpouseDoesNotItemize "The spouse does not itemize. Form 1040 box 12b is clear.",
+    "BeforeSection68" .= ("Both supplied non-tax amounts are after component-specific limits but before any overall section 68 reduction." :: T.Text),
     describeFlag NoLine12fCharity "No non-itemizer charitable deduction on Form 1040 line 12f.",
     describeFlag NoCarLoanInterest "No vehicle loan interest deduction on Schedule 1-A Part IV.",
     describeFlag Under65 "This filer is under age 65 at year end.",

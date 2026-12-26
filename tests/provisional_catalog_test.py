@@ -16,6 +16,8 @@ def _check_catalog(coverage):
     bindings = {"/coverage/active_business/provisional_item": "BusinessDeduction"}
     assert coverage["itemized"]["provisional_item"] == "ItemizedWorksheet"
     bindings["/coverage/itemized/provisional_item"] = "ItemizedWorksheet"
+    assert coverage["ordinary_itemized"]["provisional_item"] == "ItemizedWorksheet"
+    bindings["/coverage/ordinary_itemized/provisional_item"] = "ItemizedWorksheet"
     expected = {
         "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
