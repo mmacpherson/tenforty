@@ -846,7 +846,7 @@ def _check_total_bounds(
             )
         total_cents = sum(c for c in cents_list if c is not None)
         in_range = low_cents <= total_cents <= high_cents
-        total_display: Any = Decimal(total_cents) / Decimal(100)
+        total_display: Any = Decimal(f"{total_cents}e-2")
     elif len(amounts) == 1:
         total_display = amounts[0]
         in_range = low <= amounts[0] <= high
