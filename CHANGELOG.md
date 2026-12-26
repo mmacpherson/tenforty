@@ -1,5 +1,50 @@
 ## [Unreleased]
 
+### Added — a Schedule SE for each spouse on 2024–2025 joint returns
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `filer_self_employment_income` and
+  `spouse_self_employment_income` (Married/Joint, 2024–2025, graph engine),
+  passed together, zero allowed. Each spouse with $400 of net earnings gets
+  their own Schedule SE, with their own wage base, and the taxes add on
+  Schedule 2 line 4. Their sum is the household `self_employment_income`.
+- `filer_social_security_wages` and `spouse_social_security_wages` (W-2 box 3
+  plus box 7) set each spouse's Schedule SE line 8a. With nonzero
+  `w2_income` both are required (`UnsupportedInputError`, code
+  `required_fact`); they are never inferred from `w2_income`.
+- Form 8995 lists each spouse's business separately, both net of their own
+  deductible half of self-employment tax. Above the Form 8995 limit a return
+  with a business for each spouse is refused (identifier
+  `federal.form_8995a.two_businesses`). A net loss across the two records
+  `federal.form_8995.qbi_loss_carryforward_not_tracked`.
+- On a split return `federal.schedule_se.joint_one_schedule_se` is not
+  recorded. Where it is recorded, its text now names these inputs (and
+  `backend='graph'` on OTS) as the way to figure a Schedule SE for each
+  spouse. OTS refuses the new inputs for every year.
+- Schedule SE line 4a carries a loss unchanged (92.35% applies only to a
+  positive line 3) and line 4c is signed, stopping under $400; the tax lines
+  read the stopped figure, so no tax changes. Form 8995 line 11 (graph
+  `us_form_8995_L12`) is the signed taxable income before the QBI deduction;
+  line 13 still floors it.
+- On a split return, PA-40 line 4 adds each spouse's positive business
+  result, so one spouse's loss no longer offsets the other's income (PA
+  DFO-02); `pa.pa_40.joint_class_household_totals` then covers lines 5 and 6
+  only. MA Form 1 lines 11a and 11b are each spouse's own Social Security
+  and Medicare on their own covered wages plus their own self-employment
+  tax, each capped at $2,000; `ma.form_1.line_11.one_earner` is then not
+  recorded. Medicare is taken on the covered wages (no input carries W-2 box
+  5), reported as `ma.form_1.line_11.covered_wages_as_medicare_wages` where
+  it could matter. Without the split, the `one_earner` text no longer claims
+  a maximum error or that the tax is never low.
+  Both states are checked against an independent derivation of 54 rows
+  (`tests/fixtures/joint-per-spouse-se-states/`).
+- The household sum of the pair, and the whole-dollar rounding of the OTS MA
+  line 11 estimate and the OTS CA line 62 tax, no longer depend on the
+  caller's ambient `decimal` context.
+- `federal_se_tax` now reads Schedule 2 line 4 (both schedules). Calls
+  without the new inputs give the same figures as before; the two record
+  texts above change.
+
 ### Fixed — 28% rate gain and unrecaptured section 1250 gain are taxed at their own rates
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and

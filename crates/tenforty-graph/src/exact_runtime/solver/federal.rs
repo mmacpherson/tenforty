@@ -48,6 +48,8 @@ pub(super) struct Details {
     pub filer_claimable: bool,
     pub spouse_claimable: bool,
     pub sstb: bool,
+    /// Self-employment income split by spouse, each with a Schedule SE.
+    pub split: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -70,6 +72,9 @@ struct Raw<'a> {
     node: Option<NodeId>,
     amount: &'a Amount,
     nonnegative: bool,
+    /// A split-only field on a return that is not split: a zero placeholder
+    /// the caller may send, never an input. Any other value is refused.
+    placeholder: bool,
 }
 
 pub(super) struct BoundFederal<'a> {
@@ -108,6 +113,18 @@ fn amount_sign(field: &str) -> Option<bool> {
         | "rental_income"
         | "itemized_deductions"
         | "incentive_stock_option_gains" => Some(false),
+        _ => None,
+    }
+}
+
+/// The sign rule for a raw field that exists only on a return split by
+/// spouse: each owner's own Schedule SE profit (signed) and covered wages
+/// (nonnegative). Outside that mode these routes are zero placeholders, never
+/// inputs or axes.
+fn split_sign(field: &str) -> Option<bool> {
+    match field {
+        "schedule_se_filer_profit" | "spouse_self_employment_income" => Some(false),
+        "schedule_se_ss_wages" | "spouse_social_security_wages" => Some(true),
         _ => None,
     }
 }
@@ -199,16 +216,39 @@ impl<'a> FederalRow<'a> {
             qualified_dividends: id("qualified_dividends")?,
             ordinary_dividends: id("ordinary_dividends")?,
             se_wages: id("schedule_se_ss_wages")?,
+            filer_profit: Some(id("schedule_se_filer_profit")?),
+            spouse_profit: if self.details.split {
+                if self.status != FilingStatus::MarriedJoint {
+                    return Err(invalid("invalid_config"));
+                }
+                Some(id("spouse_self_employment_income")?)
+            } else {
+                None
+            },
         };
+        let split = self.details.split;
         let amounts = primary
             .iter()
-            .filter_map(|(&field, node)| Some((field, ((*node)?, amount_sign(field)?))))
+            .filter_map(|(&field, node)| {
+                let sign =
+                    amount_sign(field).or_else(|| split.then(|| split_sign(field)).flatten());
+                Some((field, ((*node)?, sign?)))
+            })
             .collect();
         let mut seen = HashSet::new();
         let mut raw = Vec::new();
         for (field, amount) in self.raw {
             charge()?;
-            let nonnegative = amount_sign(field).ok_or_else(|| invalid("unknown_input"))?;
+            let split_field = split_sign(field);
+            let placeholder = split_field.is_some() && !self.details.split;
+            // On a split return the household business income is derived
+            // from the pair; a sent total would be silently replaced.
+            if self.details.split && *field == "self_employment_income" {
+                return Err(invalid("invalid_config"));
+            }
+            let nonnegative = amount_sign(field)
+                .or(split_field)
+                .ok_or_else(|| invalid("unknown_input"))?;
             if !seen.insert(field) {
                 return Err(invalid("invalid_config"));
             }
@@ -220,6 +260,7 @@ impl<'a> FederalRow<'a> {
                 node,
                 amount,
                 nonnegative,
+                placeholder,
             });
         }
         let itemized = self
@@ -477,7 +518,28 @@ impl<'a> FederalRow<'a> {
         }
         let node = match axis {
             "w2_income" => bound.bindings.wages,
-            "self_employment_income" => bound.bindings.self_employment,
+            "self_employment_income" if bound.bindings.spouse_profit.is_none() => {
+                bound.bindings.self_employment
+            }
+            "filer_self_employment_income" if bound.bindings.spouse_profit.is_some() => {
+                bound.filer_profit()
+            }
+            "filer_social_security_wages" if bound.bindings.spouse_profit.is_some() => {
+                bound.bindings.se_wages
+            }
+            // The preparation's own routes are never public axes: the filer's
+            // pair is named by its public fields above.
+            "self_employment_income"
+            | "filer_self_employment_income"
+            | "filer_social_security_wages"
+            | "schedule_se_filer_profit"
+            | "schedule_se_ss_wages" => {
+                return Outcome {
+                    result: Err(invalid("invalid_axis")),
+                    stats: Stats::default(),
+                    work: meter.spent(),
+                }
+            }
             "qualified_dividends" => bound.bindings.qualified_dividends,
             "ordinary_dividends" => bound.bindings.ordinary_dividends,
             field => match bound
@@ -505,7 +567,18 @@ impl BoundFederal<'_> {
     /// Whether a node is a raw amount axis with no preparation of its own,
     /// and so whether a candidate may overlay it. Prepared itemized carriers
     /// are held fixed.
+    fn filer_profit(&self) -> NodeId {
+        self.bindings
+            .filer_profit
+            .expect("a bound federal row binds the filer's Schedule SE profit")
+    }
+
     pub(super) fn plain_axis(&self, node: NodeId) -> bool {
+        if self.bindings.spouse_profit.is_some()
+            && (node == self.filer_profit() || node == self.bindings.se_wages)
+        {
+            return true;
+        }
         let natural = [
             self.bindings.wages,
             self.bindings.self_employment,
@@ -568,6 +641,12 @@ impl BoundFederal<'_> {
             };
             let value = raw.amount.read(site, meter)?;
             let zero = Exact::zero();
+            if raw.placeholder {
+                if value.compare(&zero, site)? != Some(Ordering::Equal) {
+                    return Err(Failure::Invalid("invalid_config", raw.node));
+                }
+                continue;
+            }
             if raw.nonnegative && value.lt(&zero, site)? {
                 return Err(Failure::Invalid("invalid_scalar", raw.node));
             }

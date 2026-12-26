@@ -155,6 +155,26 @@ It is raised under every `on_error` policy, before any return in
 a batch is computed. It is also a `NotImplementedError`, which is what that
 refusal raised before.
 
+A joint return whose self-employment income is split by spouse
+(`filer_self_employment_income` and `spouse_self_employment_income`) raises
+`UnsupportedInputError` in three places:
+
+- OTS figures one Schedule SE, so it refuses the four per-spouse inputs for
+  every year (`details["engine"]` is `"ots"`).
+- With nonzero `w2_income`, each spouse's covered wages are required: code
+  `required_fact`, `identifier` the first of `filer_social_security_wages`
+  and `spouse_social_security_wages` that is missing.
+- With a business for each spouse and taxable income before the qualified
+  business income deduction over the Form 8995 limit ($383,900 for 2024,
+  $394,600 for 2025), code `unsupported_input`, `identifier`
+  `federal.form_8995a.two_businesses`. In `evaluate_returns` the message
+  starts with the row and `details["row_index"]` names it. A rate or solve at
+  such a return is refused the same way.
+
+A rate or solve along `self_employment_income` on a split return, or along a
+per-spouse input on a return without the split, raises it with code
+`invalid_axis`.
+
 ### `BackendUnavailableError`
 
 Raised when the selected backend's compiled extension is not installed. It is
@@ -393,6 +413,12 @@ from tenforty import core
 # Raises ValueError: Unknown year/form combination: 1999/US_1040
 core.otslib._evaluate_form(1999, "US_1040", "Title: Test")
 ```
+
+Passing one of `filer_self_employment_income` and
+`spouse_self_employment_income` without the other, passing them on a status
+other than Married/Joint, passing either spouse's Social Security wages
+without them, or passing them with a nonzero `self_employment_income`, raises
+`ValueError` (a `ValidationError` from the model).
 
 Input validation errors (invalid state, filing status, etc.) are handled by
 pydantic and raise `ValidationError`:

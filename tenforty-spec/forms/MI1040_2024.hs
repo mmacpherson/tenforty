@@ -52,7 +52,7 @@ mi1040_2024 = form "mi_1040" 2024 $ do
   -- Schedule 1 line 2: the federal deduction for self-employment tax is added
   -- back ("Michigan residents enter the deduction taken for self-employment
   -- tax on your federal return", book, Schedule 1 line 2).
-  s1l2 <- interior "S1L2" "self_employment_tax_deduction" (roundE (importForm usScheduleSeL11))
+  s1l2 <- interior "S1L2" "self_employment_tax_deduction" (roundE (importForm usScheduleSeL11 .+. importForm usScheduleSeBL11))
 
   -- Line 9: Total (federal AGI + additions)
   l9 <-
