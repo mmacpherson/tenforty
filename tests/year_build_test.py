@@ -77,7 +77,7 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 53
+    assert len(inputs) == len(graph["inputs"]) == 62
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -91,6 +91,27 @@ def test_development_2026_wage_contract():
     }
     primary = ["wages_First", "wages_FirstMed"]
     both = [*primary, "wages_Second", "wages_SecondMed"]
+    ordinary = coverage["ordinary_income"]
+    assert set(ordinary["allow_nonzero"]) == {
+        coverage["eic_floor_guard"],
+        coverage["wage_medicare_guard"],
+        "us_form_6251_OverBand",
+    }
+    assert inputs.keys() - set(ordinary["zero_inputs"]) == {
+        *both,
+        "us_schedule_b_L1",
+        "us_schedule_b_L5",
+        "us_schedule_1_L5",
+        "us_schedule_1_L8z",
+        "wages_L2a",
+        "wages_FilerBlind",
+        "wages_SpouseBlind",
+        "us_schedule_1a_L4a",
+        "us_schedule_1a_L16a",
+        "us_schedule_1a_L28a",
+        "us_schedule_1a_Filer65",
+        "us_schedule_1a_Spouse65",
+    }
     assert set(coverage["excluded_inputs_zero"]) == inputs.keys() - set(both) - set(
         coverage["households"][0]["inactive_saver_zero"]
         + coverage["households"][0]["inactive_hsa_zero"]

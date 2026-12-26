@@ -25,10 +25,10 @@ prepare1040 route amounts = do
   pure (compileForm frm, amounts)
 
 ordinary1040 :: Either FormError Form
-ordinary1040 = ordinary1040With (.-.) (const id) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
+ordinary1040 = ordinary1040With (.-.) (const id) (const id) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
 
-ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
-ordinary1040With adjustedIncome afterCredits additionalTax = form "us_1040" 2026 $ do
+ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
+ordinary1040With adjustedIncome afterDeductions afterCredits additionalTax = form "us_1040" 2026 $ do
   defineTable federalBracketsTable2026
   income <- keyInput "L9" "income" "Total income"
   adjustments <- keyInput "L10" "adjustments" "Adjustments to income"
@@ -39,7 +39,7 @@ ordinary1040With adjustedIncome afterCredits additionalTax = form "us_1040" 2026
   business <- keyInput "L13b" "qbi" "Qualified business income deduction"
   l14 <- interior "L14" "deductions" (sumOf [deduction, charity, additional, business])
   -- Line 11b carries line 11a unchanged.
-  taxable <- interior "L15" "taxable_income" (agi `subtractNotBelowZero` l14)
+  taxable <- interior "L15" "taxable_income" (afterDeductions additional (agi `subtractNotBelowZero` l14))
   tax <- interior "L16" "ordinary_tax" (form1040TaxOnAmount "federal_brackets_2026" taxable)
   l17 <- additionalTax
   l18 <- interior "L18" "tax_before_credits" (tax .+. l17)
