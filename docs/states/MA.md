@@ -45,6 +45,21 @@ dollars, rounded half up, as the form requires; income lines and the Schedule B
 and D amounts are rounded before the No Tax Status and Limited Income Credit
 tests, so wages of $8,000.40 for a single filer are $8,000 and qualify.
 
+## Retirement income
+
+Form 1 has no line for Social Security, so `social_security_benefits` does
+not reach Massachusetts income, and No Tax Status and the limited income
+credit leave it out. `taxable_pensions` enters Form 1 line 4,
+`taxable_ira_distributions` Schedule X line 2 (so Form 1 line 9, outside the
+`taxable_other_income` bound), and `unemployment_compensation` line 8a, each
+at its federal taxable amount and rounded to whole dollars on its own line
+(2024 instructions pp. 9 and 19, 2025 pp. 10 and 20). Massachusetts's own treatment (contributory and
+Massachusetts public pensions, and a different taxable amount or basis) is
+not applied, so Massachusetts tax may be overstated or understated; the
+return records `state.retirement_income.not_applied`. The part of a gross
+distribution that is not federally taxable does not reach Massachusetts
+income, and is recorded the same way. The Massachusetts figure with them is provisional.
+
 ## Required facts
 
 | Fact | When | Why |
@@ -123,7 +138,7 @@ Income Credit caps what they owe at 10% of the excess, deductions or not.
 - `incentive_stock_option_gains` affects only the federal AMT.
 - Income the inputs cannot place exactly turns No Tax Status and the Limited
   Income Credit off rather than granting them. This covers Schedule D lines
-  other than 1a and 8a, pensions, Form 4797 and federal adjustments. Turning
+  other than 1a and 8a, Form 4797 and federal adjustments. Turning
   them off means more tax, never less.
 
 ## Differences from OTS

@@ -5,13 +5,16 @@ module US1040_2025
   )
 where
 
+import FederalReportedAssumptions
 import FederalTaxTable
 import FormRefs
+import SocialSecurityWorksheet
 import Tables2025
 import TenForty
 
 us1040_2025 :: Either FormError Form
 us1040_2025 = form "us_1040" 2025 $ do
+  retirementDistributionsAssumption
   defineTable federalBracketsTable2025
 
   -- Section: Income (Lines 1-8)
@@ -33,7 +36,7 @@ us1040_2025 = form "us_1040" 2025 $ do
     interior "L1z" "total_wages" $
       sumOf [l1a, l1b, l1c, l1d, l1e, l1f, l1g, l1h]
 
-  _l2a <- keyInput "L2a" "tax_exempt_interest" "Tax-exempt interest (EIC investment income; not taxed)"
+  l2a <- keyInput "L2a" "tax_exempt_interest" "Tax-exempt interest (EIC investment income; not taxed)"
   bindsConcept pythonInput "L2a" "tax-exempt-interest"
   l2b <- keyInput "L2b" "taxable_interest" "Taxable interest from 1099-INT"
   bindsConcept browserInput "L2b" "taxable-interest"
@@ -43,18 +46,43 @@ us1040_2025 = form "us_1040" 2025 $ do
   l3b <- keyInput "L3b" "ordinary_dividends" "Ordinary dividends from 1099-DIV"
   bindsConcept browserInput "L3b" "ordinary-dividends"
 
-  _l4a <- keyInput "L4a" "ira_distributions_gross" "Total IRA distributions received"
+  -- Lines 4a-5b: the caller gives the gross distribution (Form 1099-R box 1)
+  -- and the taxable amount; tenforty never assumes a distribution is fully
+  -- taxable. Only lines 4b and 5b reach income.
+  l4a <- keyInput "L4a" "ira_distributions_gross" "Total IRA distributions received (Form 1099-R box 1)"
+  bindsConcept pythonInput "L4a" "ira-distributions"
   l4b <- keyInput "L4b" "ira_distributions_taxable" "Taxable IRA distributions"
+  bindsConcept pythonInput "L4b" "taxable-ira-distributions"
 
-  _l5a <- keyInput "L5a" "pensions_gross" "Total pensions and annuities received"
+  l5a <- keyInput "L5a" "pensions_gross" "Total pensions and annuities received (Form 1099-R box 1)"
+  bindsConcept pythonInput "L5a" "pensions"
   l5b <- keyInput "L5b" "pensions_taxable" "Taxable pensions and annuities"
+  bindsConcept pythonInput "L5b" "taxable-pensions"
 
-  _l6a <- keyInput "L6a" "social_security_gross" "Total Social Security benefits received"
-  l6b <- keyInput "L6b" "social_security_taxable" "Taxable Social Security benefits"
+  -- Line 6a: net benefits, box 5 of every Form SSA-1099 and RRB-1099 (both
+  -- spouses on a joint return).
+  l6a <- keyInput "L6a" "social_security_gross" "Social Security benefits (box 5 of Forms SSA-1099 and RRB-1099)"
+  bindsConcept pythonInput "L6a" "social-security-benefits"
+  -- Married filing separately: whether the filer lived with the spouse at
+  -- any time in the year (the lived-apart marker beside line 6a).
+  livedWithSpouse <- keyInput "LivedWithSpouse" "lived_with_spouse" "Married filing separately: lived with the spouse at any time in the year"
+  bindsConcept pythonInput "LivedWithSpouse" "lived-with-spouse"
 
   l7 <- interior "L7" "capital_gain_loss" $ importForm usScheduleDL21
 
   l8 <- interior "L8" "schedule_1_income" $ importForm usSchedule1L10
+
+  -- Line 6b: the Social Security Benefits Worksheet.
+  taxableBenefits <-
+    socialSecurityWorksheet
+      SocialSecurityLines
+        { ssBenefits = l6a,
+          ssOtherIncome = sumOf [l1z, l2b, l3b, l4b, l5b, l7, l8],
+          ssTaxExemptInterest = l2a,
+          ssAdjustments = importForm usSchedule1SocialSecurityAdjustments,
+          ssLivedWithSpouse = livedWithSpouse
+        }
+  l6b <- interior "L6b" "social_security_taxable" taxableBenefits
 
   -- Line 9: Add lines 1z through 8.
   l9 <-
@@ -423,7 +451,7 @@ us1040_2025 = form "us_1040" 2025 $ do
       sumOf
         ( fmap
             (\amount -> greaterOf amount (dollars 0 .-. amount))
-            [l1b, l1c, l1d, l1e, l1f, l1g, l1h, l1i, _l2a, l2b, l3a, l3b, _l4a, l4b, _l5a, l5b, _l6a, l6b]
+            [l1b, l1c, l1d, l1e, l1f, l1g, l1h, l1i, l2a, l2b, l3a, l3b, l4a, l4b, l5a, l5b, l6a]
         )
         .+. importForm usSchedule1IncomeAdjustmentMagnitude
         .+. importForm usScheduleDCapitalFactsMagnitude
@@ -439,9 +467,13 @@ us1040_2025 = form "us_1040" 2025 $ do
       "L2b",
       "L3a",
       "L3b",
+      "L4a",
       "L4b",
+      "L5a",
       "L5b",
+      "L6a",
       "L6b",
+      "LivedWithSpouse",
       "L9",
       "L11",
       "DeductionChoice",

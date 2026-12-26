@@ -80,8 +80,23 @@ usForm8812_2024 = form "us_form_8812" 2024 $ do
     interior "L11" "credit_after_phaseout" $
       l5 `subtractNotBelowZero` l10
 
-  -- Line 12: Tax liability limit (from Form 1040, line 18)
-  l12 <- interior "L12" "tax_liability" $ importForm us1040L18
+  -- Line 12 (form line 13): Credit Limit Worksheet A (2024 Schedule 8812
+  -- instructions, p.4). Line 1 is Form 1040 line 18; line 2 adds the
+  -- Schedule 3 credits taken before this one: lines 1, 2, 3, 4, 6d and 6f
+  -- here. Lines 5b, 6l and 6m are not separate graph lines (line 5 combines
+  -- 5a and 5b, and 6l and 6m are absent), so they enter as 0. Line 3 is line
+  -- 1 less line 2, not below 0. Credit Limit Worksheet B applies only with
+  -- Forms 8396, 8839, 5695 Part II or 8859, which have no public input.
+  clwA1 <- interior "CLWA_L1" "clw_a_tax" $ importForm us1040L18
+  clwA2 <-
+    interior "CLWA_L2" "clw_a_prior_credits" $
+      importForm usSchedule3L1
+        .+. importForm usSchedule3L2
+        .+. importForm usSchedule3L3
+        .+. importForm usSchedule3L4
+        .+. importForm usSchedule3L6d
+        .+. importForm usSchedule3L6f
+  l12 <- interior "L12" "tax_liability" $ clwA1 `subtractNotBelowZero` clwA2
 
   -- Line 13: Credit for other dependents (limited to tax liability)
   -- This is the portion of credit attributable to other dependents (ODC)

@@ -620,7 +620,7 @@ def test_ots_special_rate_gain_defect(case_id, defect):
 def test_ots_control_return_is_unaffected_by_an_earlier_collectibles_return(year):
     """A control return after a collectibles return equals the control alone.
 
-    OTS never clears ``Do_SDTW`` between returns (upstream report 32). Until
+    OTS never clears ``Do_SDTW`` between returns (upstream report 33). Until
     the binding restored OTS's file-scope state before each call
     (tenforty-pc3e), the control inherited the worksheet path and an AMT of
     1,164 (2020) or 1,083 (2021) where the derivation has its own figure.

@@ -54,6 +54,15 @@ NATURAL_TO_NODE = {
     # Standard Deduction Worksheet for Dependents.
     "filer_claimable_as_dependent": "us_1040_FilerClaimable",
     "spouse_claimable_as_dependent": "us_1040_SpouseClaimable",
+    # Form 1040 lines 4a-6a and Schedule 1 line 7; line 6b is the Social
+    # Security Benefits Worksheet, which reads lived_with_spouse.
+    "social_security_benefits": "us_1040_L6a_social_security_gross",
+    "ira_distributions": "us_1040_L4a_ira_distributions_gross",
+    "taxable_ira_distributions": "us_1040_L4b_ira_distributions_taxable",
+    "pensions": "us_1040_L5a_pensions_gross",
+    "taxable_pensions": "us_1040_L5b_pensions_taxable",
+    "unemployment_compensation": "us_schedule_1_L7_unemployment",
+    "lived_with_spouse": "us_1040_LivedWithSpouse_lived_with_spouse",
     # Schedule 1-A (2025 onward; see FEDERAL_NATURAL_FIRST_YEAR).
     "qualified_tips": "us_schedule_1a_L4a_qualified_tips",
     "qualified_overtime": "us_schedule_1a_L14a_qualified_overtime",

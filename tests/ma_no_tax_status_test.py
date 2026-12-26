@@ -44,6 +44,15 @@ LONG_TERM_GAIN_PARTS = {
 WORKSHEET_ORDINARY_FACTS = {
     "us_schedule_1_L5_rental_income",
     "us_schedule_1_L8z_other_income",
+    # Retirement and unemployment income: taxable IRA and pension amounts
+    # reach Form 1 line 4, unemployment line 8a, and Social Security is
+    # excluded (instructions line 27). retirement_income_test.py covers them.
+    "us_1040_L4a_ira_distributions_gross",
+    "us_1040_L4b_ira_distributions_taxable",
+    "us_1040_L5a_pensions_gross",
+    "us_1040_L5b_pensions_taxable",
+    "us_1040_L6a_social_security_gross",
+    "us_schedule_1_L7_unemployment",
 }
 
 

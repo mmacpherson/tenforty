@@ -6,6 +6,7 @@ module FederalReportedAssumptions
   ( medicareWagesAssumption,
     childTaxCreditAssumptions,
     specialRateGainAssumption,
+    retirementDistributionsAssumption,
   )
 where
 
@@ -19,6 +20,15 @@ medicareWagesAssumption =
     (ReportText "w2_box_1")
     (ReportPositive "wages")
     "For Additional Medicare Tax (Form 8959), tenforty assumes W-2 box 5 equals box 1. If they differ, this estimate may be off. Keep w2_income at box 1."
+
+retirementDistributionsAssumption :: FormBuilder ()
+retirementDistributionsAssumption =
+  reportedWhen
+    "federal.retirement_distributions.no_additional_tax"
+    ""
+    (ReportText "qualified")
+    (ReportAny [ReportPositive "taxable-ira-distributions", ReportPositive "taxable-pensions"])
+    "taxable_ira_distributions and taxable_pensions are taken as ordinary income only: tenforty adds no additional tax on them. Additional tax can be due: the 10% tax on a distribution before age 59 1/2 unless an exception applies (Form 5329, Schedule 2 line 8), and the excise tax on a required minimum distribution not taken unless it is waived, which applies to the amount not distributed rather than to a distribution. If either applies, the federal tax is understated."
 
 childTaxCreditAssumptions :: FormBuilder ()
 childTaxCreditAssumptions = do

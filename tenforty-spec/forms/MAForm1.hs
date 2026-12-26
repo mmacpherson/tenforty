@@ -111,18 +111,24 @@ maForm1 y = form "ma_1" (maYear y) $ do
   wages <-
     interior "L3" "wages" $
       roundE (ifTrue (present "L3StateWages") stateWages (importForm us1040L1z))
+  -- Line 4: pensions and annuities (instructions, Line 4, 2024 p.9, 2025
+  -- p.10). IRA distributions go to Schedule X line 2 instead (below). The
+  -- Massachusetts taxable amount is taken as the federal one (taxable_pensions),
+  -- a disclosed approximation (state.retirement_income.not_applied).
   pensions <-
     interior "L4" "pensions" $
-      roundE (importForm us1040L4b .+. importForm us1040L5b)
+      roundE (importForm us1040L5b)
   businessIncome <-
     interior "L6a" "business_income" $
       roundE (importForm usSchedule1L3)
   rentalIncome <-
     interior "L7" "rental_income" $
       roundE (importForm usSchedule1L5)
-  -- The other federal Schedule 1 income lines (alimony, Form 4797, farm,
-  -- unemployment and lines 8a-8s) reach graph MA only through raw inputs;
-  -- they are entered as reported and disable No Tax Status below.
+  -- The other federal Schedule 1 income lines: unemployment compensation
+  -- (public input, Schedule 1 line 7, Form 1 line 8a), and alimony, Form
+  -- 4797, farm and lines 8a-8s, which reach graph MA only through raw inputs.
+  -- They are entered as reported; the raw-only lines disable No Tax Status
+  -- below.
   otherScheduleOneLines <-
     interior "L5to8_other" "other_schedule_1_lines" $
       roundE (importForm usSchedule1L10 .-. importForm usSchedule1L1 .-. importForm usSchedule1L3 .-. importForm usSchedule1L5 .-. importForm usSchedule1L8z)
@@ -139,10 +145,21 @@ maForm1 y = form "ma_1" (maYear y) $ do
   _ <-
     interior "Schedule1IncomePositive" "schedule_1_income_positive" $
       ifPos otherIncomeRounded otherIncomeRounded (dollars 0)
+  -- Schedule X line 2: IRA/Keogh distributions (instructions, Schedule X,
+  -- 2024 p.19, 2025 p.20), taken at the federal taxable amount
+  -- (taxable_ira_distributions), a disclosed approximation. The other
+  -- Schedule X lines come from taxable_other_income, whose bound against
+  -- schedule_1_income does not count the IRA amount.
+  scheduleXOther <-
+    interior "SchX_Other" "schedule_x_other" $
+      roundE taxableOther
+  scheduleXIra <-
+    interior "SchX_L2" "schedule_x_ira_distributions" $
+      roundE (importForm us1040L4b)
   l9 <-
     interior "L9" "other_income" $
-      roundE taxableOther
-  requireThat (Require "ma_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "L9") (IntegerLine "Schedule1IncomePositive")] "state_facts.MA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
+      scheduleXOther .+. scheduleXIra
+  requireThat (Require "ma_taxable_other_income_bound" allFilingStatuses [] [] [LessEqual (IntegerLine "SchX_Other") (IntegerLine "Schedule1IncomePositive")] "state_facts.MA.taxable_other_income cannot exceed a positive schedule_1_income, and must be 0 when schedule_1_income is not positive.")
   l10 <-
     keyOutput "L10" "ma_total_income" "Total Massachusetts 5% income" $
       sumOf [wages, pensions, businessIncome, rentalIncome, otherScheduleOneLines, l9]
@@ -413,11 +430,15 @@ maForm1 y = form "ma_1" (maYear y) $ do
   -- its taxable part, ordinary and qualified
   -- dividends, Schedule C business income with its computed SE deduction,
   -- Schedule E rental income, Schedule 1 line 8z other income, Schedule D
-  -- lines 1a and 8a). Everything else counted in the federal non-wage
-  -- magnitude (other Schedule D lines and carryovers, which differ from the
-  -- Massachusetts carryover, Form 4797, pensions and IRA
-  -- distributions, federal adjustments) and the raw 12% collectibles bucket
-  -- disable it. Each fact enters by absolute value, so signed amounts cannot
+  -- lines 1a and 8a, and the retirement lines: pensions, gross and taxable,
+  -- which reach line 4 at the taxable amount, and IRA distributions, which
+  -- reach line 9 through Schedule X line 2 the same way; Social Security,
+  -- which Massachusetts excludes; and Schedule 1 line 7 unemployment, which
+  -- reaches line 8a through the other Schedule 1 lines). Everything else
+  -- counted in the federal non-wage magnitude (other Schedule D lines and
+  -- carryovers, which differ from the Massachusetts carryover, Form 4797,
+  -- federal adjustments) and the raw 12% collectibles bucket disable it. Each
+  -- fact enters by absolute value, so signed amounts cannot
   -- cancel; business profit on the Schedules SE that differs from Schedule 1 line
   -- 3 also disables it. Amounts under half a dollar enter a whole-dollar form
   -- as zero, which also absorbs floating residue in the subtraction.
@@ -436,7 +457,13 @@ maForm1 y = form "ma_1" (maYear y) $ do
               usScheduleSeL11,
               usScheduleSeBL11,
               usScheduleDL1a,
-              usScheduleDL8a
+              usScheduleDL8a,
+              us1040L4a,
+              us1040L4b,
+              us1040L5a,
+              us1040L5b,
+              us1040L6a,
+              usSchedule1L7
             ]
   ntsUnmodelledFacts <-
     interior "NTS_UnmodelledFacts" "nts_unmodelled_facts" $
@@ -555,4 +582,4 @@ maForm1 y = form "ma_1" (maYear y) $ do
   publicOutput "state_adjusted_gross_income" "L27_ws7"
   publicOutput "state_taxable_income" "L19"
   publicOutput "state_total_tax" "TaxAfterLimitedIncomeCredit"
-  outputs ["L10", "L17", "L22", "L27", "L28", "L28b", "L29"]
+  outputs ["L4", "SchX_L2", "L9", "L10", "L17", "L22", "L27", "L28", "L28b", "L29"]

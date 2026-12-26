@@ -12,6 +12,7 @@ from tenforty.form_manifest import _validate_conditional_facts, manifest_for
 F8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
 CTC_ALL = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
 FEDERAL = {F8959, CTC_ALL}
+RETIREMENT = "federal.retirement_distributions.no_additional_tax"
 SPECIAL_GAINS = "federal.schedule_d.lines_18_19.final_amounts_as_supplied"
 
 # SHA-256 of each record's canonical JSON as the hand-written graph code wrote
@@ -216,7 +217,7 @@ def test_shipped_federal_sections_pass_the_reader():
     """The unmodified manifest is accepted, so each refusal below is the mutation's."""
     manifest = deepcopy(manifest_for(2025))
     assert [e["id"] for e in manifest["federal"]["reported_when"]] == sorted(
-        FEDERAL | {SPECIAL_GAINS}
+        FEDERAL | {RETIREMENT, SPECIAL_GAINS}
     )
     assert manifest["federal"]["invariants"] == [
         {
@@ -281,3 +282,18 @@ def test_positive_predicate_is_strictly_positive_on_a_signed_amount(value, holds
         _report_condition_holds(condition, fields, inputs, frozenset(inputs), {})
         is holds
     )
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+def test_retirement_record_matches_the_ots_record_and_needs_a_taxable_amount(year):
+    """The declared record is the OTS route's, reported only for a positive taxable amount."""
+
+    def records(**inputs):
+        result = evaluate_return(year=year, backend="graph", **inputs)
+        return [r for r in result.assumptions if r.id == RETIREMENT]
+
+    assert records(ira_distributions=5_000, taxable_ira_distributions=0) == []
+    assert records(pensions=5_000, taxable_pensions=0) == []
+    (graph_record,) = records(pensions=5_000, taxable_pensions=1)
+    (ira_record,) = records(ira_distributions=5_000, taxable_ira_distributions=5_000)
+    assert graph_record == ira_record == state_facts.RETIREMENT_DISTRIBUTIONS_ASSUMPTION

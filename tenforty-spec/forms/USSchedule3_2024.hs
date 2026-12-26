@@ -21,7 +21,7 @@ usSchedule3_2024 = form "us_schedule_3" 2024 $ do
   l6a <- keyInput "L6a" "general_business" "General business credit from Form 3800"
   l6b <- keyInput "L6b" "prior_year_min_tax" "Credit for prior year minimum tax from Form 8801"
   l6c <- keyInput "L6c" "adoption_credit" "Adoption credit from Form 8839"
-  l6d <- keyInput "L6d" "dc_homebuyer" "DC first-time homebuyer credit from Form 8859"
+  l6d <- interior "L6d" "elderly_disabled" $ importForm usScheduleRL22
   l6e <- keyInput "L6e" "alternative_motor_vehicle" "Alternative motor vehicle credit from Form 8910"
   l6f <- keyInput "L6f" "qualified_plug_in" "Qualified plug-in motor vehicle credit from Form 8936"
   l6g <- keyInput "L6g" "mortgage_interest" "Mortgage interest credit from Form 8396"
@@ -61,4 +61,4 @@ usSchedule3_2024 = form "us_schedule_3" 2024 $ do
     keyOutput "L15" "total_other_refundable" "Total other payments and refundable credits (add lines 9-12 and 14)" $
       l9 .+. l10 .+. l11 .+. l12 .+. l14
 
-  outputs ["L7", "L8", "L14", "L15"]
+  outputs ["L1", "L2", "L3", "L4", "L6d", "L6f", "L7", "L8", "L14", "L15"]

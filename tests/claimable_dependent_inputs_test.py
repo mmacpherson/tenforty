@@ -62,6 +62,7 @@ def test_spouse_flag_is_refused_off_a_joint_return(status, year):
         tenforty.evaluate_return(
             year=year,
             filing_status=status,
+            **_lived_with_spouse(status),
             w2_income=10_000,
             spouse_claimable_as_dependent=True,
         )
@@ -626,6 +627,18 @@ def test_no_record_without_a_flag():
 # --- properties (inherit the profile's example count) -------------------------
 
 _STATUS = st.sampled_from(["Single", "Married/Joint", "Married/Sep", "Head_of_House"])
+
+
+def _lived_with_spouse(status: str) -> dict:
+    """Say a separate filer lived with the spouse, which bars Schedule R.
+
+    A 65-or-older separate filer's credit for the elderly needs the fact, and
+    living together bars the credit, so these returns vary only the standard
+    deduction.
+    """
+    return {"lived_with_spouse": True} if status == "Married/Sep" else {}
+
+
 _DOLLARS = st.integers(0, 300_000).map(float)
 
 
@@ -646,6 +659,7 @@ def test_explicit_false_is_the_default(
     common = dict(
         year=year,
         filing_status=status,
+        **_lived_with_spouse(status),
         w2_income=wages,
         taxable_interest=interest,
         self_employment_income=business,
@@ -684,6 +698,7 @@ def test_the_limited_deduction_never_exceeds_the_full_one(
     common = dict(
         year=year,
         filing_status=status,
+        **_lived_with_spouse(status),
         w2_income=wages,
         taxable_interest=interest,
         self_employment_income=business,
@@ -718,6 +733,7 @@ def test_the_deduction_is_monotone_in_earned_income(year, status, low, step, age
     common = dict(
         year=year,
         filing_status=status,
+        **_lived_with_spouse(status),
         taxable_interest=300_000,
         filer_65_or_older=age,
         filer_claimable_as_dependent=True,

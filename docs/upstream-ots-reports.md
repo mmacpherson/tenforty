@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-31 (2026-12-24) and 32 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-31 (2026-12-24) and 32-33 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1555,7 +1555,7 @@ the source and the forms:
 
 Not part of this report: `Do_SDTW` is set once a worksheet runs and never
 cleared, which matters only when one process computes many returns. That is
-report 32. It no longer reaches a tenforty result: the binding restores
+report 33. It no longer reaches a tenforty result: the binding restores
 OTS's file-scope variables before every native call (tenforty-pc3e). On the
 one 28% rate gain return a year that tenforty's tests run for 2020 and 2021,
 OTS matches the worksheet.
@@ -1597,7 +1597,66 @@ Recorded as a strict xfail in `tests/special_rate_gains_fixture_test.py`
 
 ---
 
-## 32. US 1040: `Do_SDTW` and other file-scope worksheet state carry from one return to the next in one process (finding OTS-1040-FILE-SCOPE-STATE)
+## 32. Social Security worksheet: no way to enter a married-filing-separately filer who lived with the spouse (finding OTS-SS-MFS-LIVED-WITH)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2024_22.06 and OpenTaxSolver2025_23.06 (US_1040)
+**Files:** `SocSec_Worksheet()` in `src/taxsolve_US_1040_2024.c` and
+`src/taxsolve_US_1040_2025.c`
+
+```c
+ if (status == MARRIED_FILING_JOINTLY)
+  ws[8] = 32000.0;
+ else
+  ws[8] = 25000.0;
+ ...
+ if (status == MARRIED_FILING_JOINTLY)
+  ws[10] = 12000.0;
+ else
+  ws[10] = 9000.0;
+```
+
+The Social Security Benefits Worksheet (Form 1040 instructions, 2024 and 2025
+p.32) gives $25,000 on line 8 and $9,000 on line 10 to a married-filing-
+separately filer only if they "lived apart from your spouse for all of" the
+year. One who lived with the spouse "at any time" skips lines 8 through 15,
+multiplies line 7 by 85% and enters the result on line 16; Pub. 915 calls this
+a base amount of zero.
+
+This is missing support, not a wrong result on inputs OTS can express. As far
+as we can see, no input states whether a separate filer lived with the spouse
+at any time during the year, and every separate return takes the lived-apart
+amounts, which are right for a filer who did live apart all year. The 2025
+`CkSepLivedApart` line is a different fact: its comment reads "If status is MFS
+or HoH, and lived apart for last 6-months?", the six-month test for being
+considered unmarried, so it cannot carry the worksheet's all-year condition
+either way (a filer who lived apart for the last six months may still have
+lived with the spouse earlier in the year).
+
+**Example (Pub. 915 Example 4, 2024 and 2025):** married filing separately,
+lived with the spouse during the year, benefits $4,000, other income $8,000.
+The published worksheet gives line 6b $3,400 (85% of $10,000 is $8,500; 85% of
+benefits is $3,400; the smaller). Entered in OTS, the only expressible return
+is a separate filer, which OTS computes as lived apart: $10,000 is under the
+$25,000 base, so line 6b is 0.
+
+**Suggested addition:** a separate yes/no input, "lived with spouse at any
+time during the year", that for a separate filer sets line 16 to 85% of line
+7 and skips lines 8 through 15.
+
+Offered tentatively, as a feature request: this may be a deliberate
+simplification, since the lived-with case is uncommon. Not patched locally.
+No strict xfail or known-defect signature is recorded, because no OTS input
+states the condition, so there is no computation on expressible inputs to
+witness (as for report 27): tenforty refuses such a
+return on OTS (`UnsupportedInputError`, "upstream OTS report 32") and the graph
+backend computes both cases. tenforty does not use OTS for Social Security
+before 2024, so earlier releases were not examined.
+
+---
+
+## 33. US 1040: `Do_SDTW` and other file-scope worksheet state carry from one return to the next in one process (finding OTS-1040-FILE-SCOPE-STATE)
 
 **Status: draft, not sent.** Mike sends.
 

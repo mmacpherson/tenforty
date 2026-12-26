@@ -95,6 +95,37 @@
   [State facts](docs/state-facts.md#dependent-filers).
 - With both flags `False`, results are unchanged.
 
+### Added — Social Security, IRA, pension and unemployment income (2024–2025)
+
+- `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and
+  `solve_for_income` take keyword-only `social_security_benefits` (Form
+  SSA-1099 box 5), `ira_distributions` and `taxable_ira_distributions`
+  (Form 1040 lines 4a and 4b), `pensions` and `taxable_pensions` (lines 5a
+  and 5b), `unemployment_compensation` (Schedule 1 line 7) and
+  `lived_with_spouse`. Taxable Social Security benefits come from the Social
+  Security Benefits Worksheet, line by line, on the graph engine.
+- A positive gross distribution requires its taxable amount (0 allowed);
+  tenforty never takes a distribution as fully taxable. `lived_with_spouse`
+  is required on a Married/Sep return with benefits and refused on any
+  other status.
+- The credit for the elderly (Schedule R) is computed for a filer or spouse
+  65 or older. It also lowers total tax on returns without the new inputs:
+  a 65-or-older filer with a small regular tax or AMT (for example 2024
+  Single with AGI from $16,555 to $17,499, or a forced itemized return) now
+  owes less. A Married/Sep filer 65 or older whose credit depends on it must
+  give `lived_with_spouse`.
+- The child tax credit and credit for other dependents (Schedule 8812) now
+  use only the tax left after the Schedule 3 credits taken first (Credit
+  Limit Worksheet A: Schedule 3 lines 1, 2, 3, 4, 6d and 6f), so Schedule R
+  and the child credit never use the same tax.
+- Positive taxable IRA or pension amounts record
+  `federal.retirement_distributions.no_additional_tax`; state returns
+  record `state.retirement_income.not_applied` and are provisional. New
+  Jersey refuses positive taxable IRA and pension amounts and Mississippi
+  unemployment compensation. OTS 2018–2023 refuses the new inputs.
+- With every new input zero or absent, results are unchanged except for the
+  Schedule R credit above.
+
 ### Added — `filer_blind` and `spouse_blind`
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and

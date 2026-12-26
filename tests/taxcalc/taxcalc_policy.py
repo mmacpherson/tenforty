@@ -74,6 +74,60 @@ _AGE_65 = 65
 _AGE_UNDER_65 = 40
 
 
+# Optional retirement income case keys (2024-2025). Absent keys mean none, so
+# every earlier case and golden is unchanged.
+RETIREMENT_CASE_KEYS = {
+    "ss": "social_security_benefits",
+    "ira": "ira_distributions",
+    "ira_taxable": "taxable_ira_distributions",
+    "pension": "pensions",
+    "pension_taxable": "taxable_pensions",
+    "unemp": "unemployment_compensation",
+    "exempt_int": "tax_exempt_interest",
+}
+
+
+def tenforty_retirement_inputs(case: dict) -> dict:
+    """Map a case's retirement keys to tenforty keyword inputs.
+
+    TaxCalc treats every separate filer as having lived apart from the spouse
+    all year, for the Social Security base amount and for Schedule R box 8
+    (calcfunctions.SSBenefits and SchR, 6.9.0), and its records cannot say
+    otherwise. A Married/Sep case with benefits or an age box therefore
+    passes lived_with_spouse=False; the lived-with case has no TaxCalc
+    counterpart and is checked against the retirement income fixture instead.
+    """
+    inputs = {
+        name: case[key] for key, name in RETIREMENT_CASE_KEYS.items() if key in case
+    }
+    if case["status"] == "Married/Sep" and (
+        case.get("ss", 0.0) > 0 or case.get("age65") or case.get("spouse65")
+    ):
+        inputs["lived_with_spouse"] = False
+    return inputs
+
+
+def taxcalc_retirement_fields(case: dict) -> dict:
+    """TaxCalc record fields for the retirement keys (records_variables.json, 6.9.0).
+
+    e02400 is gross Social Security (TaxCalc works out c02500, the taxable
+    part), e01400 taxable IRA distributions, e01700 taxable pensions,
+    e02300 unemployment compensation and e00400 tax-exempt interest. e01500,
+    total pensions, is set to the taxable amount: TaxCalc's SchR takes
+    e01500 - e01700 as Schedule R line 13b, but line 13b is pensions
+    excluded from income by law (veterans' and similar), not the untaxed
+    part of a Form 1099-R distribution, and tenforty takes it as 0.
+    """
+    return {
+        "e02400": case.get("ss", 0.0),
+        "e01400": case.get("ira_taxable", 0.0),
+        "e01500": case.get("pension_taxable", 0.0),
+        "e01700": case.get("pension_taxable", 0.0),
+        "e02300": case.get("unemp", 0.0),
+        "e00400": case.get("exempt_int", 0.0),
+    }
+
+
 def tenforty_obbba_inputs(case: dict) -> dict:
     """Map a case's optional OBBBA keys to tenforty keyword inputs."""
     return {name: case[key] for key, name in OBBBA_CASE_KEYS.items() if key in case}
@@ -1234,6 +1288,7 @@ def tenforty_inputs(case: dict) -> dict:
         "incentive_stock_option_gains": case.get("iso", 0.0),
         "standard_or_itemized": case["std_or_item"],
         **tenforty_obbba_inputs(case),
+        **tenforty_retirement_inputs(case),
     }
 
 

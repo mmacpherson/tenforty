@@ -61,7 +61,8 @@ def test_nonnegative_concepts_are_the_amounts_the_model_refuses_below_zero(year)
     """The Rust preparer refuses a negative amount exactly where the public model does.
 
     A count concept is always refused below zero by its unit, so only Money
-    concepts carry the flag.
+    concepts carry the flag. An optional amount, such as a taxable
+    distribution, is refused below zero when given.
     """
     concepts = manifest_for(year)["concepts"]
     declared = {c["field"] for c in concepts if c.get("nonnegative_public_amount")}

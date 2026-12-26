@@ -4,6 +4,7 @@ Compares today's Python graph preparation against the private manifest-driven
 Rust shadow preparer (`graphlib._qa_shadow_prepare`) on a focused sample across
 2024 and 2025:
   - Federal child counts (omitted, explicit zero, active, refusal)
+  - Federal retirement income (explicit zeros, active amounts)
   - Ohio joint qualifying-income boolean (omitted, explicit False, active True, refusal)
   - Indiana required county (omitted, explicit 0, active 29, out-of-range invariant refusal)
   - New York notices & conventions (omitted, explicit 0, active, MFS conventions, refusal)
@@ -204,6 +205,41 @@ def build_shadow_cases() -> list[dict[str, Any]]:
                 "long_term_capital_gains": 50_000,
                 "collectibles_gain": 20_000,
                 "unrecaptured_section_1250_gain": 10_000,
+            },
+        )
+
+        # 1b. Federal retirement income: explicit zeros, active amounts
+        add(
+            f"fed_retirement_zero_{year}",
+            "federal_retirement_income",
+            year,
+            "US",
+            "Single",
+            {
+                "w2_income": 30_000,
+                "social_security_benefits": 0,
+                "ira_distributions": 0,
+                "taxable_ira_distributions": 0,
+                "pensions": 0,
+                "taxable_pensions": 0,
+                "unemployment_compensation": 0,
+            },
+        )
+        add(
+            f"fed_retirement_active_{year}",
+            "federal_retirement_income",
+            year,
+            "US",
+            "Married/Sep",
+            {
+                "w2_income": 30_000,
+                "social_security_benefits": 18_000,
+                "ira_distributions": 10_000,
+                "taxable_ira_distributions": 6_000,
+                "pensions": 12_000,
+                "taxable_pensions": 12_000,
+                "unemployment_compensation": 3_000,
+                "lived_with_spouse": False,
             },
         )
 
@@ -766,12 +802,12 @@ def test_live_shadow_preparation_sample() -> None:
     rs_rows = run_rust_shadow(cases)
 
     report = compare_shadow_runs(cases, py_rows, rs_rows)
-    assert report["total_cases"] == 54
-    assert report["paired_ok"] == 40
+    assert report["total_cases"] == 58
+    assert report["paired_ok"] == 44
     assert report["paired_error"] == 14
 
     # 1. State-declared normalized_inputs and presence_flags captured from Python's
-    # real _ExactRuntime.set() calls must match Rust 36/36 (0 diffs).
+    # real _ExactRuntime.set() calls must match Rust 44/44 (0 diffs).
     state_input_and_presence_diffs = [
         d
         for d in report["binding_diffs"]
@@ -793,7 +829,7 @@ def test_live_shadow_preparation_sample() -> None:
         assert py_by_id[f"ny_omitted_{year}"]["bound_facts"] == {}
 
     # Federal inputs (`us_*` nodes): the manifest's `federal` lowering reaches the
-    # same nodes with the same values as Python's mapping on all 36 successes.
+    # same nodes with the same values as Python's mapping on all 44 successes.
     # The agreement is not vacuous: the child counts, the W-2 fan-out and
     # interest each reach their nodes on both sides.
     fed_binding_diffs = [
@@ -801,6 +837,12 @@ def test_live_shadow_preparation_sample() -> None:
     ]
     assert fed_binding_diffs == [], fed_binding_diffs
     rs_by_id = {row["case_id"]: row for row in rs_rows}
+    for year in (2024, 2025):
+        retirement_fed = rs_by_id[f"fed_retirement_active_{year}"]["federal_inputs"]
+        assert retirement_fed["us_1040_L6a_social_security_gross"] == "18000"
+        assert retirement_fed["us_1040_L4b_ira_distributions_taxable"] == "6000"
+        assert retirement_fed["us_1040_L5b_pensions_taxable"] == "12000"
+        assert retirement_fed["us_schedule_1_L7_unemployment"] == "3000"
     for year in (2024, 2025):
         omitted_fed = rs_by_id[f"fed_ctc_omitted_{year}"]["federal_inputs"]
         zero_fed = rs_by_id[f"fed_ctc_zero_{year}"]["federal_inputs"]
@@ -862,15 +904,26 @@ def test_live_shadow_preparation_sample() -> None:
     } == {f"fed_se_household_{y}": ([joint_se], []) for y in (2024, 2025)}
     f8959 = "federal.form_8959.line_1.w2_box_1_used_as_box_5"
     ctc_all = "federal.schedule_8812.line_4.all_dependents_qualifying_children"
+    retirement = "federal.retirement_distributions.no_additional_tax"
     ok_ids = [row["case_id"] for row in py_rows if row["outcome"] == "ok"]
-    assert len(ok_ids) == 40
+    assert len(ok_ids) == 44
     for rows in (py_rows, rs_rows):
         for row in rows:
             if row["outcome"] != "ok":
                 continue
-            federal = {f8959, ctc_all} & set(row["assumptions"])
-            expected = {f8959} | (
-                {ctc_all} if row["case_id"].startswith("fed_ctc_omitted_") else set()
+            federal = {f8959, ctc_all, retirement} & set(row["assumptions"])
+            expected = (
+                {f8959}
+                | (
+                    {ctc_all}
+                    if row["case_id"].startswith("fed_ctc_omitted_")
+                    else set()
+                )
+                | (
+                    {retirement}
+                    if row["case_id"].startswith("fed_retirement_active_")
+                    else set()
+                )
             )
             assert federal == expected, row["case_id"]
 

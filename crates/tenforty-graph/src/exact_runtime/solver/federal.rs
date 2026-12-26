@@ -47,6 +47,7 @@ pub(super) struct Details {
     pub spouse_blind: bool,
     pub filer_claimable: bool,
     pub spouse_claimable: bool,
+    pub lived_with_spouse: bool,
     pub sstb: bool,
     /// Self-employment income split by spouse, each with a Schedule SE.
     pub split: bool,
@@ -84,7 +85,7 @@ pub(super) struct BoundFederal<'a> {
     amounts: BTreeMap<&'a str, (NodeId, bool)>,
     raw: Vec<Raw<'a>>,
     copies: Vec<(NodeId, NodeId)>,
-    fixed: [(NodeId, i64); 12],
+    fixed: [(NodeId, i64); 13],
     itemized: Option<(&'a Itemized, NodeId, NodeId)>,
     ms: Option<ms_natural::BoundMs>,
 }
@@ -94,6 +95,12 @@ pub(super) struct BoundFederal<'a> {
 fn amount_sign(field: &str) -> Option<bool> {
     match field {
         "tax_exempt_interest"
+        | "social_security_benefits"
+        | "ira_distributions"
+        | "taxable_ira_distributions"
+        | "pensions"
+        | "taxable_pensions"
+        | "unemployment_compensation"
         | "qbi_w2_wages"
         | "qbi_ubia"
         | "state_and_local_taxes"
@@ -287,6 +294,7 @@ impl<'a> FederalRow<'a> {
                     self.status,
                     FilingStatus::MarriedJoint | FilingStatus::MarriedSeparate
                 ))
+            || (details.lived_with_spouse && !matches!(self.status, FilingStatus::MarriedSeparate))
         {
             return Err(invalid("invalid_config"));
         }
@@ -326,6 +334,10 @@ impl<'a> FederalRow<'a> {
             (
                 id("spouse_claimable_as_dependent")?,
                 i64::from(details.spouse_claimable),
+            ),
+            (
+                id("lived_with_spouse")?,
+                i64::from(details.lived_with_spouse),
             ),
             (id("qbi_is_sstb")?, i64::from(details.sstb)),
         ];

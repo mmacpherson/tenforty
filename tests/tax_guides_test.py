@@ -144,6 +144,19 @@ def test_interview_asks_about_blindness_beside_age():
     assert questions.index(blind) == questions.index(age) + 1
 
 
+def test_interview_asks_about_retirement_income_and_its_stops():
+    """Each new input is asked, with the cases tenforty does not compute."""
+    questions = tf.guide(year=2025).questions
+    benefits = next(q for q in questions if "social_security_benefits" in q.inputs)
+    assert benefits.inputs == ("social_security_benefits", "lived_with_spouse")
+    assert "lump-sum" in benefits.prompt and "Form 2555" in benefits.prompt
+    distributions = next(q for q in questions if "taxable_pensions" in q.inputs)
+    assert "never assumed" in distributions.prompt
+    for stop in ("Form 5329", "required minimum distribution", "Form 4972"):
+        assert stop in distributions.prompt
+    assert any(q.inputs == ("unemployment_compensation",) for q in questions)
+
+
 @pytest.mark.parametrize("year", [2024, 2025])
 def test_interview_asks_about_residency_first(year):
     """Federal and state residency is the first question, with the consequence stated."""
@@ -206,7 +219,6 @@ def test_federal_guide_says_what_is_left_out(year):
     left_out = " ".join(checklist.limitations)
     for phrase in (
         "left out of the result, without a warning or a record in `result.assumptions`",
-        "Social Security, pensions, IRA distributions and unemployment compensation",
         "other than the deductible half of self-employment tax",
         "education, child and dependent care and saver's credits",
         "records each such provision as not applied",
@@ -220,7 +232,8 @@ def test_federal_guide_says_what_is_left_out(year):
         "either amount with a short-term loss is refused",
         "docs/coverage.md",
         "https://github.com/mmacpherson/tenforty/blob/main/docs/coverage.md",
-        "federal-only workaround",
+        "state.retirement_income.not_applied",
+        "the under-65 disability route",
     ):
         assert phrase in left_out
         assert phrase in str(checklist)

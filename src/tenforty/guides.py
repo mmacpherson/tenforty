@@ -322,8 +322,45 @@ def _federal(year: int) -> TaxGuide:
             ),
         ),
         Question(
+            ("social_security_benefits", "lived_with_spouse"),
+            (
+                "What is the total in box 5 (net benefits) of all Forms SSA-1099 and RRB-1099? "
+                "Filing separately with benefits: did you live with your spouse at any time during the year? "
+                "Stop, out of scope: a lump-sum payment of benefits for an earlier year (the Pub. 915 election), "
+                "repayments larger than the year's benefits (box 5 below zero), and a return filing Form 2555, "
+                "4563 or 8815 or excluding employer adoption benefits or Puerto Rico income: "
+                "each changes the Social Security Benefits Worksheet."
+            ),
+        ),
+        Question(
+            (
+                "ira_distributions",
+                "taxable_ira_distributions",
+                "pensions",
+                "taxable_pensions",
+            ),
+            (
+                "For each Form 1099-R from a traditional IRA, or from a pension, annuity or employer plan: "
+                "the gross distribution (box 1) and the taxable amount. The taxable amount is box 2a, or the amount "
+                "you work out: after Form 8606 basis, by the Simplified Method, for a Roth distribution, "
+                "a rollover, a conversion or a qualified charitable distribution. Give 0 if none is taxable; "
+                "it is never assumed. Stop, out of scope: the 10% additional tax on an early distribution "
+                "(Form 5329), the excise tax on a missed required minimum distribution, and Form 4972 "
+                "lump-sum averaging. tenforty assumes none applies and records "
+                "federal.retirement_distributions.no_additional_tax."
+            ),
+        ),
+        Question(
+            ("unemployment_compensation",),
+            "What unemployment compensation is in Form 1099-G box 1, less any you repaid in the same year?",
+        ),
+        Question(
             ("self_employment_income", "rental_income", "schedule_1_income"),
-            "Any net business, rental or other Schedule 1 income? Count each amount once.",
+            (
+                "Any net business, rental or other Schedule 1 income? Count each amount once: "
+                "Social Security, IRA, pension and unemployment amounts have their own inputs and "
+                "do not belong in schedule_1_income."
+            ),
         ),
         Question(
             ("standard_or_itemized", "federal_itemized", "state_and_local_taxes"),
@@ -381,8 +418,9 @@ def _federal(year: int) -> TaxGuide:
             "Withholding, payments and refundable credits affect your balance. This estimate cannot tell you your refund.",
             (
                 "Items with no input are left out of the result, without a warning or a record in `result.assumptions`. "
-                "They include Social Security, pensions, IRA distributions and unemployment compensation; "
-                "adjustments to income other than the deductible half of self-employment tax; "
+                "They include adjustments to income other than the deductible half of self-employment tax "
+                "(a traditional IRA deduction while covered by a workplace plan also changes the Social Security "
+                "worksheet, Pub. 590-A, and is out of scope); "
                 "and Schedule 3 credits such as the education, child and dependent care and saver's credits."
             ),
             (
@@ -419,8 +457,16 @@ def _federal(year: int) -> TaxGuide:
                 "and state.claimable_dependent.provision_not_researched otherwise. A state without an income tax records nothing."
             ),
             (
-                f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate, "
-                "and for the federal-only workaround for some retirement income and unemployment, with its state caveat."
+                "Social Security benefits, IRA distributions, pensions and unemployment compensation are computed "
+                "federally: the Social Security Benefits Worksheet, Form 1040 lines 4a-6b and Schedule 1 line 7. "
+                "The credit for the elderly (Schedule R) is computed for a filer or spouse 65 or older; "
+                "the under-65 disability route and nontaxable veterans' and other non-Code pensions (line 13b, taken as 0) are not. "
+                "State returns take this income as federally taxed: a state's own exclusions, subtractions and credits "
+                "for it are not applied, and result.assumptions records state.retirement_income.not_applied, "
+                "so state figures with retirement income are provisional."
+            ),
+            (
+                f"See docs/coverage.md ({COVERAGE_URL}) for each item's effect on the estimate."
             ),
         ),
         example=_example(year, None),

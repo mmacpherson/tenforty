@@ -180,6 +180,7 @@ executable tenforty-compile
     SDNoTax_2024
     SDNoTax_2025
     SeparateSpouseDeduction
+    SocialSecurityWorksheet
     StateTaxTable
     Tables2024
     Tables2025
@@ -328,6 +329,7 @@ executable tenforty-compile
     USScheduleEIC_2024
     USScheduleEIC_2025
     USScheduleEIC_2026
+    USScheduleR
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
@@ -535,6 +537,7 @@ test-suite tenforty-spec-test
     SEHouseholds2026
     SeparateSpouseDeduction
     SeparateWages2026
+    SocialSecurityWorksheet
     StateTaxTable
     Tables2024
     Tables2025
@@ -683,6 +686,7 @@ test-suite tenforty-spec-test
     USScheduleEIC_2024
     USScheduleEIC_2025
     USScheduleEIC_2026
+    USScheduleR
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
