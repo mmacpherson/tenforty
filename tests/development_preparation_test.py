@@ -12,6 +12,7 @@ from tenforty import core, evaluate_return, evaluate_returns
 from tenforty.models import FederalItemized
 from tenforty.state_facts import OH
 from tests.development_runner import DevelopmentRefusalError, load_development_year
+from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     HANDLED,
     NEUTRAL,
@@ -172,6 +173,9 @@ _REFUSALS = {
 
 def _check(loaded, facts, status, wages, row, admitted, **inputs):
     args = (loaded, facts, 2026, None, status)
+    check_combined_replay(
+        loaded, facts, year=2026, filing_status=status, w2_income=wages, **inputs
+    )
     assert admitted == (row["id"] not in _REFUSALS), row["id"]
     if not admitted:
         for call in (evaluate_2026, evaluate_returns_2026):

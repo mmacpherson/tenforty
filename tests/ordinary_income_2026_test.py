@@ -12,6 +12,7 @@ from tests.development_runner import (
     _evaluate_prepared,
     load_development_year,
 )
+from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     _prepare,
@@ -79,6 +80,7 @@ def _control(loaded, facts, args, field, node):
 def test_ordinary_lines(loaded, row):
     """Compare each numeric cell on the implemented lines, preserving skipped lines."""
     facts, args = ordinary_request(loaded, row)
+    check_combined_replay(loaded, facts, **args)
     expected = _expected(row)
     provisional = bool(row.get("PROV_f1040_24a"))
     if provisional:

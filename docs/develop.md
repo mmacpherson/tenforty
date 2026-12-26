@@ -194,6 +194,21 @@ Schedule 8812 line 13. These paths return line 24a. The
 [signature test](../tests/development_preparation_test.py) requires a policy
 for each parameter and checks that unsupported values name the field.
 
+For the same private calls, `CombinedFacts` takes one `WageOwners`
+and optional groups. Pass the household confirmations, exclusions,
+spouse confirmations and credit limit in `household=HouseholdPolicy(...)`.
+Alternatively pass the relevant manifest confirmations as `ordinary`,
+`business` or `itemized`. The call arguments still carry the dollar
+amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
+fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
+compare raw assignments and result metadata or the refusal stage and field.
+
+An ordinary request can include neutral business or itemization evidence.
+Additional confirmations are checked even at zero. A forced election,
+a spouse who itemizes or an explicit joint split can affect a return
+even with zero amounts. Keep those requests on their own paths. A
+household credit limit always belongs to the isolated household group.
+
 Use `result_2026` for an `InterpretedTaxReturn` or `evaluate_returns_2026`
 for the released batch schema. The latter takes one facts bundle for the
 whole call or a list aligned with the expanded rows. Cross follows signature

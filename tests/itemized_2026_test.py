@@ -12,6 +12,7 @@ from tests.development_runner import (
     _evaluate_prepared,
     load_development_year,
 )
+from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     ItemizedFacts,
@@ -131,6 +132,7 @@ def _id(row):
 def test_itemized_lines(loaded, row):
     """Check admitted transfers or the exact guard before competing readings diverge."""
     facts, args = _request(loaded, row)
+    check_combined_replay(loaded, facts, **args)
     if row.get("election_permissible") == "no":
         with pytest.raises(DevelopmentRefusalError) as error:
             result_2026(loaded, facts, **args)

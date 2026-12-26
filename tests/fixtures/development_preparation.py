@@ -59,7 +59,61 @@ class ItemizedFacts(OrdinaryFacts):
     """Wages and ISO with explicit Schedule A election and confirmed SALT facts."""
 
 
-Facts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts | ItemizedFacts
+LegacyFacts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts | ItemizedFacts
+Flags = Mapping[str, bool]
+
+
+@dataclass(frozen=True)
+class WageOwners:
+    """Box 1 total stays on the scalar call. Joint callers supply the split."""
+
+    primary_box5: Decimal | float | int
+    spouse_box1: Decimal | float | int | None = None
+    spouse_box5: Decimal | float | int | None = None
+
+
+@dataclass(frozen=True)
+class HouseholdPolicy:
+    """Wage household evidence, including the optional provisional credit limit."""
+
+    confirmations: Flags
+    exclusions: Flags
+    spouse_confirmations: Flags
+    supplied_limit: Decimal | float | int | None = None
+
+
+@dataclass(frozen=True)
+class CombinedFacts:
+    """One set of owners and scoped confirmations. Amounts use the scalar signature."""
+
+    owners: WageOwners
+    household: HouseholdPolicy | None = None
+    ordinary: Flags | None = None
+    business: Flags | None = None
+    itemized: Flags | None = None
+
+    @classmethod
+    def from_legacy(cls, facts: LegacyFacts) -> "CombinedFacts":
+        """Preserve each fixture's evidence without inferring a missing answer."""
+        owners = WageOwners(facts.primary_box5, facts.spouse_box1, facts.spouse_box5)
+        if isinstance(facts, HouseholdFacts):
+            return cls(
+                owners,
+                household=HouseholdPolicy(
+                    facts.confirmations,
+                    facts.exclusions,
+                    facts.spouse_confirmations,
+                    facts.supplied_limit,
+                ),
+            )
+        if isinstance(facts, ActiveBusinessFacts):
+            return cls(owners, business=facts.confirmations)
+        if isinstance(facts, ItemizedFacts):
+            return cls(owners, itemized=facts.confirmations)
+        return cls(owners, ordinary=facts.confirmations)
+
+
+Facts = LegacyFacts | CombinedFacts
 
 
 SCALAR = signature(evaluate_return)
@@ -293,16 +347,29 @@ _BUSINESS = frozenset(
 )
 
 
+_ITEMIZED = frozenset(
+    {
+        "state_and_local_taxes",
+        "federal_itemized",
+        "filer_65_or_older",
+        "filer_blind",
+        "incentive_stock_option_gains",
+        "eitc_eligible",
+    }
+)
+
+
 def _handled(facts):
+    if isinstance(facts, CombinedFacts):
+        if facts.ordinary is not None:
+            return HANDLED | ORDINARY
+        if facts.business is not None:
+            return HANDLED | _BUSINESS
+        if facts.itemized is not None:
+            return HANDLED | _ITEMIZED
+        return HANDLED
     if isinstance(facts, ItemizedFacts):
-        return HANDLED | {
-            "state_and_local_taxes",
-            "federal_itemized",
-            "filer_65_or_older",
-            "filer_blind",
-            "incentive_stock_option_gains",
-            "eitc_eligible",
-        }
+        return HANDLED | _ITEMIZED
     if isinstance(facts, ActiveBusinessFacts):
         return HANDLED | _BUSINESS
     if isinstance(facts, OrdinaryFacts):
@@ -511,9 +578,81 @@ def _ordinary(
     return _bind_facts(loaded, status, policy, assignments)
 
 
+def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
+    """Select one writer per input while only isolated policies have evidence."""
+    owners = facts.owners
+    if not isinstance(owners, WageOwners):
+        _refuse("facts.owners", "requires wage owners")
+    boxes = (owners.primary_box5, owners.spouse_box1, owners.spouse_box5)
+    if facts.household is not None:
+        policy = facts.household
+        if not isinstance(policy, HouseholdPolicy) or any(
+            group is not None
+            for group in (facts.ordinary, facts.itemized, facts.business)
+        ):
+            _refuse("facts.household", "requires an isolated wage household")
+        return HouseholdFacts(
+            policy.confirmations,
+            policy.exclusions,
+            owners.primary_box5,
+            policy.spouse_confirmations,
+            owners.spouse_box1,
+            owners.spouse_box5,
+            policy.supplied_limit,
+        )
+
+    if facts.ordinary is not None:
+        # Ordinary admission still checks every non-neutral argument. A second
+        # group may contribute only confirmations consistent with that return.
+        if facts.business is not None or facts.itemized is not None:
+            # Supplemental confirmations exclude other income and adjustments.
+            for name in _AMOUNTS:
+                if name == "incentive_stock_option_gains" and facts.business is None:
+                    continue
+                if _parse_amount(values[name], field=name)[0]:
+                    _refuse(name, "incompatible with the additional confirmations")
+        if facts.business is not None:
+            if any(values[name] for name in _BOXES):
+                _refuse("facts.business", "requires owners under 65 and not blind")
+            _confirm_facts(
+                loaded.coverage["active_business"],
+                ActiveBusinessFacts(facts.business, *boxes),
+                values,
+            )
+        if facts.itemized is not None:
+            if not isinstance(facts.itemized, Mapping):
+                _refuse("facts.itemized", "requires a confirmation mapping")
+            if "SpouseItemizes" in facts.itemized:
+                _refuse("facts.itemized", "spouse itemization changes the election")
+            _confirm_facts(
+                loaded.coverage["itemized"],
+                ItemizedFacts(facts.itemized, *boxes),
+                values,
+            )
+        return OrdinaryFacts(facts.ordinary, *boxes)
+    if facts.business is not None:
+        if facts.itemized is not None:
+            _refuse("facts.itemized", "cannot yet combine with an active business")
+        return ActiveBusinessFacts(facts.business, *boxes)
+    if facts.itemized is not None:
+        return ItemizedFacts(facts.itemized, *boxes)
+    _refuse("facts", "requires at least one confirmed group")
+
+
 def _prepare(
     loaded: LoadedDevelopmentYear, facts: Facts, values: dict
 ) -> PreparedDevelopmentInputs:
+    if isinstance(facts, CombinedFacts):
+        item = values["federal_itemized"]
+        if (
+            facts.ordinary is not None
+            and facts.itemized is not None
+            and isinstance(item, FederalItemized)
+            and item.regular_tax == item.amt == 0
+        ):
+            # Only the preparation copy changes. Batch echoes retain supplied zeros.
+            values = values | {"federal_itemized": None}
+        facts = _resolve_groups(loaded, facts, values)
     if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
     handled = _handled(facts)
