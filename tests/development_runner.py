@@ -72,6 +72,7 @@ class PreparedDevelopmentInputs:
     node_inputs: dict[str, float]
     allow_nonzero: tuple[str, ...] = ()
     credit_outputs: Mapping[str, str] = field(default_factory=dict)
+    eic_ineligible: bool = False
 
 
 @dataclass(frozen=True)
@@ -1266,7 +1267,23 @@ def _admit_and_prepare_wage_households(
             )
         logical_assignments[zero_name] = 0.0
 
-    input_nodes = coverage.get("input_nodes")
+    return _bind_inputs(
+        loaded,
+        policy.filing_status,
+        logical_assignments,
+        policy.allow_nonzero,
+        policy.credit_outputs,
+    )
+
+
+def _bind_inputs(
+    loaded: LoadedDevelopmentYear,
+    status: str,
+    logical_assignments: Mapping[str, float],
+    allow_nonzero: tuple[str, ...],
+    credit_outputs: Mapping[str, str],
+) -> PreparedDevelopmentInputs:
+    input_nodes = loaded.coverage.get("input_nodes")
     if not isinstance(input_nodes, Mapping):
         raise DevelopmentRefusalError(
             "Coverage block missing input_nodes mapping",
@@ -1310,10 +1327,10 @@ def _admit_and_prepare_wage_households(
         )
 
     return PreparedDevelopmentInputs(
-        filing_status=policy.filing_status,
+        filing_status=status,
         node_inputs=node_inputs,
-        allow_nonzero=policy.allow_nonzero,
-        credit_outputs=policy.credit_outputs,
+        allow_nonzero=allow_nonzero,
+        credit_outputs=credit_outputs,
     )
 
 

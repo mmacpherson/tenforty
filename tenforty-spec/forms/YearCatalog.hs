@@ -85,6 +85,7 @@ compileCoverage :: [Form] -> ComputationGraph -> Coverage -> Either String (Valu
 compileCoverage forms resolved WageHouseholds = do
   unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
   let households = [OneOwner, TwoOwners, Head, Separate, Survivor]
+      ordinaryKeys = boxInputs ++ ["us_schedule_b_L1", "us_schedule_b_L5", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]]
       raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
       names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
@@ -102,6 +103,7 @@ compileCoverage forms resolved WageHouseholds = do
   guards <- traverse (uncurry exported) zeroChecks
   eic <- exported "refunds" "L27a"
   actc <- exported "refunds" "L28"
+  bandGuard <- exported "us_form_6251" "OverBand"
   floorGuard <- exported "us_schedule_1" "LowAGI"
   total <- exported "us_1040" "L24a"
   case [k | k <- cgOutputs resolved, names [k] == [total]] of
@@ -114,6 +116,12 @@ compileCoverage forms resolved WageHouseholds = do
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
+              "ordinary_income"
+                .= object
+                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard],
+                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified", "NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsOrOtherTaxes", "NoOtherAMTItems", "AmountsEligibleAndFullyAllowed", "NoQBIOrCarryovers", "NoCommunityAllocation"] :: [T.Text]),
+                    "zero_inputs" .= (map fst raw \\ ordinaryKeys)
+                  ],
               "excluded_inputs_zero" .= excludedInputs,
               "require_zero" .= guards,
               "wage_medicare_guard" .= allowed,

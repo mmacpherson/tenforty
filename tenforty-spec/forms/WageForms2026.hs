@@ -18,6 +18,7 @@ import USForm8812_2026 (wageCredits)
 import USForm8880_2026 (wageForm8880)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
+import USSchedule1A_2026 (schedule1A)
 import USScheduleSE_2026 (earningsFloor, scheduleSEFor, usScheduleSE_2026)
 import WagePolicy2026 (Household (..), box1Floor, investmentLimit, seCeiling, seMinimum)
 
@@ -37,7 +38,7 @@ wageForms =
   [ ("wages_2026.json", wageLines),
     ("us_schedule_b_2026.json", scheduleB),
     ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare"), ("SE6", lineRef "us_schedule_1" "Earnings")]),
-    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L13b", lineRef "se_scope" "Supplied"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
+    ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "wages" "L12e"), ("L13a", lineRef "us_schedule_1a" "L44"), ("L13b", lineRef "se_scope" "Supplied"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
     ("us_form_6251_2026.json", wageAMT),
     ("us_schedule_2_2026.json", schedule),
     ("us_form_2441_2026.json", wageCare >>= wire [("L4", lineRef "wages" "EarnedA"), ("Spouse", lineRef "wages" "EarnedB"), ("L7", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
@@ -49,7 +50,8 @@ wageForms =
     ("us_schedule_se_2026.json", usScheduleSE_2026 >>= wire [("L2", lineRef "us_schedule_1" "FirstBusiness")]),
     ("us_schedule_se_b_2026.json", scheduleSEFor "us_schedule_se_b" >>= wire [("L2", lineRef "us_schedule_1" "SecondBusiness")]),
     ("se_scope_2026.json", seScope),
-    ("refunds_2026.json", refundable)
+    ("refunds_2026.json", refundable),
+    ("us_schedule_1a_2026.json", schedule1A)
   ]
   where
     wire links frm = case connectInputs frm links of
@@ -75,8 +77,13 @@ wageForms =
     afterCredits dependents balance =
       let units = roundE (balance .*. rate 10000)
        in ifPos dependents (ifPos units balance (dollars 0)) balance
+    -- Schedule 1-A combines cents and a 6% phase-out. Recover the
+    -- four decimal places before looking up a row at its lower edge.
+    afterDeductions additional amount =
+      let units = roundE (amount .*. rate 10000)
+       in ifPos additional (dollars 1 .*. (units ./. dollars 10000)) amount
     core =
-      ordinary1040With adjustedIncome afterCredits $
+      ordinary1040With adjustedIncome afterDeductions afterCredits $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
     -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 2, 4 and 8.
     credits = form "us_schedule_3" 2026 $ do
@@ -94,7 +101,11 @@ wageForms =
       second <- keyInput "SecondBusiness" "profit" "Second business Schedule C line 31"
       profit <- keyOutput "L3" "business" "Total Schedule C profit" (first .+. second)
       _ <- keyOutput "Earnings" "se_earnings" "Combined Schedule SE line 6 for Form 8959" (combinedSE "L6")
-      _ <- keyOutput "L10" "other_income" "Additional income" (profit .+. dollars 0)
+      -- Final Schedule E line 41 is supplied net of any disallowed losses.
+      rent <- keyInput "L5" "rental" "Allowed rental income or loss"
+      other <- keyInput "L8z" "other" "Other income"
+      l9 <- interior "L9" "total_other" (other .+. dollars 0)
+      _ <- keyOutput "L10" "other_income" "Additional income" (sumOf [profit, rent, l9])
       l13 <- interior "L13" "hsa" (importForm (lineRef "us_form_8889" "Deduction") .+. dollars 0)
       l15 <- interior "L15" "half_se" (combinedSE "L13")
       _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. l15)
@@ -102,7 +113,7 @@ wageForms =
           single = threshold OneOwner
           cutoff = byStatusE (byStatus single (threshold TwoOwners) (dollars 0) single single)
       _ <- keyOutput "LowAGI" "eic" "AGI below verified EIC floor" (cutoff `subtractNotBelowZero` importForm (lineRef "us_1040" "L11a"))
-      outputs ["FirstBusiness", "SecondBusiness", "Earnings", "L3", "L10", "L15", "L26", "LowAGI"]
+      outputs ["FirstBusiness", "SecondBusiness", "Earnings", "L3", "L5", "L8z", "L10", "L15", "L26", "LowAGI"]
     schedule = form "us_schedule_2" 2026 $ do
       -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 2–4, 11, 15, 17b, 17d, 20–21.
       -- Line 1z and other Part II taxes are excluded. Withholding on one
@@ -119,7 +130,7 @@ wageForms =
       outputs ["L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["us_1040_" <> k | k <- ["L12f", "L13a", "L24b"]] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = ["us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -184,6 +195,7 @@ wageLines = form "wages" 2026 $ do
   _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (b .+. dollars 0)
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
+  _ <- keyInput "L2a" "exempt_interest" "Tax-exempt interest outside private activity bonds"
   interest <- interior "L2b" "interest" (importForm (lineRef "us_schedule_b" "L4") .+. dollars 0)
   _ <- keyInput "L3a" "qualified" "1099-DIV box 1b (must be zero)"
   dividends <- interior "L3b" "dividends" (importForm (lineRef "us_schedule_b" "L6") .+. dollars 0)
@@ -194,9 +206,21 @@ wageLines = form "wages" 2026 $ do
       investment = interest .+. dividends
       combined = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends) ./. dollars 100)
       limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head Survivor))
-  income <- keyOutput "L9" "income" "Total income" (ifPos investment combined total .+. l8)
+  -- The signed-income household has cent inputs. Keep Schedule C
+  -- calculations on their own path, including sub-cent SE deductions.
+  let signed = importForm (lineRef "us_schedule_1" "L5") .+. importForm (lineRef "us_schedule_1" "L8z")
+      withOther = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends .+. cents l8) ./. dollars 100)
+      ordinary = ifPos investment combined total .+. l8
+  income <- keyOutput "L9" "income" "Total income" (ifPos signed withOther (ifPos (dollars 0 .-. signed) withOther ordinary))
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
-  _ <- keyOutput "L12e" "deduction" "Basic standard deduction" (byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200)))
+  -- https://www.irs.gov/pub/irs-pdf/f1040s.pdf p. 4, line 12e chart.
+  blind <- keyInput "FilerBlind" "filer_blind" "Filer blind"
+  spouseBlind <- keyInput "SpouseBlind" "spouse_blind" "Spouse blind"
+  let age k = importForm (lineRef "us_schedule_1a" k)
+      base = byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200))
+      extra = byStatusE (fmap rate (byStatus 2050 1650 1650 2050 1650))
+  boxCount <- interior "L12d" "boxes" (sumOf [age "Filer65", blind, age "Spouse65", spouseBlind])
+  _ <- keyOutput "L12e" "deduction" "Standard deduction" (base .+. boxCount .*. extra)
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
   outputs ["EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare", "OverNIIT"]
 

@@ -203,16 +203,31 @@ its zero-based position, stage and field. Only `on_error="raise"` is admitted.
 
 The bracket is the rate at line 15, including the upper endpoint of the
 bracket. The effective rate uses line 24a divided by positive taxable
-income. EIC is undetermined in this adapter. Assumptions are empty because
+income. EIC is undetermined for `HouseholdFacts`. Assumptions are empty because
 these households supply Medicare wages and any qualifying child count
 explicitly. The underlying runner also supports separate EIC variants.
+
+Use `OrdinaryFacts` with `eitc_eligible=False` for the
+[ordinary-income cases](../tests/fixtures/ordinary-2026/evidence.md).
+Confirm status and standard deduction eligibility, all-year residence for
+each filer, no dependency or community allocation, eligibility for each
+amount, rental losses allowed in full, and no QBI, carryovers, credits,
+other income, adjustments, taxes or AMT items. Separate filers must confirm
+that the spouse does not itemize. A separate filer's spouse box requires
+no spouse gross income, no spouse return and no claim by another taxpayer.
+Enter tips and overtime within wages. Supply the net Schedule E amount and
+only nonnegative Schedule 1 line 8z income. Tax-exempt interest excludes
+private activity bonds. This path accepts Additional Medicare Tax and
+both AMT bands, while requiring zero AMT. It excludes wages above $1.5
+million ($640,200 if separate), AGI above $125,000 with other taxable
+income, and AGI below $60,000 with any age or blindness box.
 
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
 [Form 8880](../tests/fixtures/saver-households-2026/evidence.md) and
 [Form 8889](../tests/fixtures/hsa-households-2026/evidence.md) replays to exercise
 the graph. The raw graph computes arithmetic for prepared inputs. Admission
-separately requires the ordinary tax route, all confirmations and exclusions,
+for these replays requires the ordinary tax route, all confirmations and exclusions,
 each owner's boxes 1 and 5, totals within the declared bounds and zero tax
 on Form 6251 line 11 and Form 8959 line 12. The development graph accepts
 the saver credit and HSA deductions in separate scenarios. The HSA path

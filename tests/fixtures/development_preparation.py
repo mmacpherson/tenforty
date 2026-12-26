@@ -1,7 +1,7 @@
 """Exercise the scalar public argument contract against the private 2026 graph."""
 
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from inspect import signature
 from itertools import product
@@ -17,6 +17,8 @@ from tests.development_runner import (
     DevelopmentReturnRequest,
     LoadedDevelopmentYear,
     PreparedDevelopmentInputs,
+    _bind_inputs,
+    _check_all_true_flags,
     _evaluate_prepared,
     _exact_cents_or_none,
     _parse_amount,
@@ -35,6 +37,19 @@ class HouseholdFacts:
     spouse_box1: Decimal | float | int | None = None
     spouse_box5: Decimal | float | int | None = None
     supplied_limit: Decimal | float | int | None = None
+
+
+@dataclass(frozen=True)
+class OrdinaryFacts:
+    """Standard deduction and substantiated ordinary amounts, no credits."""
+
+    confirmations: Mapping[str, bool]
+    primary_box5: Decimal | float | int
+    spouse_box1: Decimal | float | int | None = None
+    spouse_box5: Decimal | float | int | None = None
+
+
+Facts = HouseholdFacts | OrdinaryFacts
 
 
 SCALAR = signature(evaluate_return)
@@ -127,7 +142,7 @@ def _cents(name: str, value: Any) -> int:
     return cents
 
 
-def _boxes(facts: HouseholdFacts, status: str, wages: Any) -> dict:
+def _boxes(facts: Facts, status: str, wages: Any) -> dict:
     total = _cents("w2_income", wages)
     if status != "Married/Joint":
         if facts.spouse_box1 is not None or facts.spouse_box5 is not None:
@@ -201,13 +216,122 @@ def _variant(facts: HouseholdFacts, values: dict) -> tuple[str | None, dict]:
     return None, {}
 
 
-def _prepare(
-    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, values: dict
+_AMOUNTS = {
+    "rental_income": "us_schedule_1_L5",
+    "schedule_1_income": "us_schedule_1_L8z",
+    "taxable_interest": "us_schedule_b_L1",
+    "ordinary_dividends": "us_schedule_b_L5",
+    "tax_exempt_interest": "wages_L2a",
+    "qualified_tips": "us_schedule_1a_L4a",
+    "qualified_overtime": "us_schedule_1a_L16a",
+    "vehicle_loan_interest": "us_schedule_1a_L28a",
+}
+_BOXES = {
+    "filer_65_or_older": "us_schedule_1a_Filer65",
+    "spouse_65_or_older": "us_schedule_1a_Spouse65",
+    "filer_blind": "wages_FilerBlind",
+    "spouse_blind": "wages_SpouseBlind",
+}
+ORDINARY = frozenset({*_AMOUNTS, *_BOXES, "eitc_eligible"})
+
+
+def _ordinary(
+    loaded: LoadedDevelopmentYear, facts: OrdinaryFacts, values: dict
 ) -> PreparedDevelopmentInputs:
-    if not isinstance(facts, HouseholdFacts):
+    policy = loaded.coverage["ordinary_income"]
+    status = values["filing_status"]
+    required = tuple(policy["confirmations"])
+    if status == "Married/Sep":
+        required += ("SpouseNotItemizing",)
+        if values["spouse_65_or_older"] or values["spouse_blind"]:
+            required += ("SpouseNoGrossIncomeNotFilingNotClaimable",)
+    _check_all_true_flags(facts.confirmations, required, bucket="confirmations")
+    if values["eitc_eligible"] is not False:
+        _refuse("eitc_eligible", "requires explicit ineligibility")
+    for k in ("num_dependents", "num_ctc_dependents"):
+        if k == "num_ctc_dependents" and values[k] is None:
+            continue
+        if type(values[k]) is not int or values[k] != 0:
+            _refuse(k, "requires zero for the no-credit calculation")
+
+    boxes = _boxes(facts, status, values["w2_income"])
+    wages = _cents("w2_income", values["w2_income"])
+    primary = _cents("primary_box5", facts.primary_box5)
+    spouse = _cents("spouse_box5", boxes.get("spouse", {}).get(5, 0))
+    if wages > 150_000_000:
+        _refuse("w2_income", "exceeds the wage range")
+    if primary + spouse > 150_000_000:
+        _refuse("box5", "exceeds the Medicare wage range")
+    if status == "Married/Sep" and wages > 64_020_000:
+        _refuse("w2_income", "requires the provisional Form 6251 line 4 adjustment")
+    assignments = {
+        "wages_First": float(boxes["primary"][1]),
+        "wages_FirstMed": primary / 100,
+        "wages_Second": float(boxes.get("spouse", {}).get(1, 0)),
+        "wages_SecondMed": spouse / 100,
+    }
+    for name, node in _BOXES.items():
+        if type(values[name]) is not bool:
+            _refuse(name, "must be boolean")
+        if (
+            name.startswith("spouse_")
+            and values[name]
+            and status not in ("Married/Sep", "Married/Joint")
+        ):
+            _refuse(name, "requires a married return")
+        assignments[node] = float(values[name])
+    cents = {}
+    for name, node in _AMOUNTS.items():
+        amount, assignments[node] = _parse_amount(
+            values[name],
+            field=name,
+            require_whole_cents=True,
+            require_nonnegative=name != "rental_income",
+        )
+        cents[name] = _exact_cents_or_none(amount)
+        if abs(cents[name]) > 6_100_000:
+            _refuse(name, "exceeds the ordinary amount range")
+    if status == "Married/Sep":
+        for k in ("qualified_tips", "qualified_overtime"):
+            if cents[k]:
+                _refuse(k, "requires joint filing if married")
+    if cents["qualified_tips"] + cents["qualified_overtime"] > wages:
+        _refuse("w2_income", "must include all qualified tips and overtime")
+    # Keep investment income and rental profits below every NIIT threshold.
+    income = (
+        "rental_income",
+        "schedule_1_income",
+        "taxable_interest",
+        "ordinary_dividends",
+    )
+    if (
+        any(cents[k] for k in income)
+        and wages + sum(cents[k] for k in income) > 12_500_000
+    ):
+        _refuse("income", "requires NIIT screening")
+    if (
+        any(values[k] for k in _BOXES)
+        and wages + sum(cents[k] for k in income) < 6_000_000
+    ):
+        _refuse("income", "outside the age and blindness scope")
+    for key in policy["zero_inputs"]:
+        if key in assignments:
+            _refuse(key, "cannot be both assigned and excluded")
+        assignments[key] = 0
+    prepared = _bind_inputs(
+        loaded, status, assignments, tuple(policy["allow_nonzero"]), {}
+    )
+    return replace(prepared, eic_ineligible=True)
+
+
+def _prepare(
+    loaded: LoadedDevelopmentYear, facts: Facts, values: dict
+) -> PreparedDevelopmentInputs:
+    if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
+    handled = HANDLED | ORDINARY if isinstance(facts, OrdinaryFacts) else HANDLED
     for name, value in values.items():
-        if name not in HANDLED:
+        if name not in handled:
             _check_neutral(name, value)
     if (
         loaded.year != 2026
@@ -224,6 +348,8 @@ def _prepare(
         h["filing_status"] for h in loaded.coverage["households"]
     }:
         _refuse("filing_status", "has no household")
+    if isinstance(facts, OrdinaryFacts):
+        return _ordinary(loaded, facts, values)
     variant, amounts = _variant(facts, values)
     request = DevelopmentReturnRequest(
         filing_status=status,
@@ -242,6 +368,7 @@ _RESULT_NODES = {
     "agi": "us_1040_L11a_agi",
     "taxable": "us_1040_L15_taxable_income",
     "bracket": "us_1040_L15BracketRate_ordinary_bracket_rate",
+    # Line 13b is supplied on the existing SE route and zero on wage returns.
     "qbi": "se_scope_Supplied",
     "amt": "us_form_6251_A11",
     "se": "us_schedule_2_L4_se_tax",
@@ -252,12 +379,13 @@ _RESULT_NODES = {
 
 
 def _result(
-    loaded: LoadedDevelopmentYear, prepared: PreparedDevelopmentInputs
+    loaded: LoadedDevelopmentYear,
+    prepared: PreparedDevelopmentInputs,
 ) -> InterpretedTaxReturn:
     lines = _evaluate_prepared(loaded, prepared, additional_outputs=_RESULT_NODES)
     tax = lines["L24a"]
     # The wage variants require actual box 5 and explicit child counts.
-    # Their investment scope excludes NIIT and their EIC inputs are unset.
+    # Their investment scope excludes NIIT and EIC is zero only with an explicit negative answer.
     return InterpretedTaxReturn(
         total_tax=tax,
         federal_total_tax=tax,
@@ -271,13 +399,13 @@ def _result(
         federal_niit=0,
         federal_additional_medicare_tax=lines["medicare_wages"] + lines["medicare_se"],
         federal_child_tax_credit=lines["children"],
-        federal_earned_income_credit=None,
+        federal_earned_income_credit=0 if prepared.eic_ineligible else None,
         assumptions=(),
     )
 
 
 def result_2026(
-    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, /, *args, **kwargs
+    loaded: LoadedDevelopmentYear, facts: Facts, /, *args, **kwargs
 ) -> InterpretedTaxReturn:
     """Bind the released scalar signature and map a private return to its result model."""
     bound = SCALAR.bind(*args, **kwargs)
@@ -286,7 +414,7 @@ def result_2026(
 
 
 def evaluate_2026(
-    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, /, *args, **kwargs
+    loaded: LoadedDevelopmentYear, facts: Facts, /, *args, **kwargs
 ) -> dict[str, float]:
     """Return the admitted total for the line-based fixture replays."""
     return {"L24a": result_2026(loaded, facts, *args, **kwargs).federal_total_tax}
@@ -359,7 +487,7 @@ def _frame_row(values: dict, result: InterpretedTaxReturn) -> dict:
 
 def evaluate_returns_2026(
     loaded: LoadedDevelopmentYear,
-    facts: HouseholdFacts | list[HouseholdFacts],
+    facts: Facts | list[Facts],
     /,
     *args,
     **kwargs,
@@ -375,8 +503,9 @@ def evaluate_returns_2026(
         for year in years if isinstance(years, list) else [years]:
             if type(year) is not int or year != 2026 or loaded.year != year:
                 _refuse("year", "must explicitly select 2026")
+        handled = HANDLED | ORDINARY if isinstance(facts, OrdinaryFacts) else HANDLED
         for name, value in bound.arguments.items():
-            if name not in HANDLED and name not in _CONTROLS:
+            if name not in handled and name not in _CONTROLS:
                 for entry in value if isinstance(value, list) else [value]:
                     _check_neutral(name, entry)
     if isinstance(facts, list) and len(facts) != size:
