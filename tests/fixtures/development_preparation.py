@@ -49,7 +49,12 @@ class OrdinaryFacts:
     spouse_box5: Decimal | float | int | None = None
 
 
-Facts = HouseholdFacts | OrdinaryFacts
+@dataclass(frozen=True)
+class ActiveBusinessFacts(OrdinaryFacts):
+    """One active Schedule C per owner, with explicit acceptance of draft 8995."""
+
+
+Facts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts
 
 
 SCALAR = signature(evaluate_return)
@@ -235,12 +240,11 @@ _BOXES = {
 ORDINARY = frozenset({*_AMOUNTS, *_BOXES, "eitc_eligible"})
 
 
-def _ordinary(
-    loaded: LoadedDevelopmentYear, facts: OrdinaryFacts, values: dict
-) -> PreparedDevelopmentInputs:
-    policy = loaded.coverage["ordinary_income"]
+def _confirm_no_credits(policy, facts, values):
     status = values["filing_status"]
     required = tuple(policy["confirmations"])
+    if isinstance(facts, ActiveBusinessFacts) and status != "Married/Joint":
+        required += ("CoveredWagesEqualCappedBox1",)
     if status == "Married/Sep":
         required += ("SpouseNotItemizing",)
         if values["spouse_65_or_older"] or values["spouse_blind"]:
@@ -254,6 +258,93 @@ def _ordinary(
         if type(values[k]) is not int or values[k] != 0:
             _refuse(k, "requires zero for the no-credit calculation")
 
+
+def _bind_no_credits(loaded, status, policy, assignments):
+    for key in policy["zero_inputs"]:
+        if key in assignments:
+            _refuse(key, "cannot be both assigned and excluded")
+        assignments[key] = 0
+    prepared = _bind_inputs(
+        loaded, status, assignments, tuple(policy["allow_nonzero"]), {}
+    )
+    return replace(prepared, eic_ineligible=True)
+
+
+_BUSINESS = frozenset(
+    {
+        "self_employment_income",
+        "filer_self_employment_income",
+        "spouse_self_employment_income",
+        "filer_social_security_wages",
+        "spouse_social_security_wages",
+        "eitc_eligible",
+    }
+)
+
+
+def _handled(facts):
+    if isinstance(facts, ActiveBusinessFacts):
+        return HANDLED | _BUSINESS
+    if isinstance(facts, OrdinaryFacts):
+        return HANDLED | ORDINARY
+    return HANDLED
+
+
+def _business(
+    loaded: LoadedDevelopmentYear, facts: ActiveBusinessFacts, values: dict
+) -> PreparedDevelopmentInputs:
+    status = values["filing_status"]
+    policy = loaded.coverage["active_business"]
+    _confirm_no_credits(policy, facts, values)
+    for name in ("taxable_interest", "ordinary_dividends"):
+        if _cents(name, values[name]):
+            _refuse(name, "is outside the active business household")
+    boxes = _boxes(facts, status, values["w2_income"])
+    joint = status == "Married/Joint"
+    household = "self_employment_income"
+    if joint:
+        if _cents(household, values[household]):
+            _refuse(household, "cannot be combined with two owner amounts")
+    else:
+        for name in sorted(_BUSINESS - {household, "eitc_eligible"}):
+            if values[name] is not None:
+                _refuse(name, "requires a joint return")
+    if not 6_000_000 <= _cents("w2_income", values["w2_income"]) <= 20_000_000:
+        _refuse("w2_income", "outside the wage range for active businesses")
+    assignments = {"us_form_8995_Active": 1.0}
+    for owner, box_owner, wage_key, profit_key, se in (
+        ("filer", "primary", "First", "FirstBusiness", "us_schedule_se"),
+        ("spouse", "spouse", "Second", "SecondBusiness", "us_schedule_se_b"),
+    ):
+        business = f"{owner}_self_employment_income" if joint else household
+        wage = _cents(box_owner + "_box1", boxes.get(box_owner, {}).get(1, 0))
+        medicare = _cents(box_owner + "_box5", boxes.get(box_owner, {}).get(5, 0))
+        if medicare != wage:
+            _refuse(box_owner + "_box5", "must equal box 1 in this household")
+        field = f"{owner}_social_security_wages"
+        covered = _cents(field, values[field]) if joint else min(wage, 18_450_000)
+        if covered > min(medicare, 18_450_000):
+            _refuse(field, "exceeds box 5 or the Social Security wage base")
+        amount, profit = _parse_amount(
+            values[business] if box_owner in boxes else 0,
+            field=business,
+            require_whole_cents=True,
+        )
+        if not -50_000 <= amount <= 400_000:
+            _refuse(business, "outside the supported profit and loss range")
+        assignments["wages_" + wage_key] = wage / 100
+        assignments["wages_" + wage_key + "Med"] = medicare / 100
+        assignments["us_schedule_1_" + profit_key] = profit
+        assignments[se + "_L8a"] = covered / 100
+    return _bind_no_credits(loaded, status, policy, assignments)
+
+
+def _ordinary(
+    loaded: LoadedDevelopmentYear, facts: OrdinaryFacts, values: dict
+) -> PreparedDevelopmentInputs:
+    policy = loaded.coverage["ordinary_income"]
+    status = values["filing_status"]
+    _confirm_no_credits(policy, facts, values)
     boxes = _boxes(facts, status, values["w2_income"])
     wages = _cents("w2_income", values["w2_income"])
     primary = _cents("primary_box5", facts.primary_box5)
@@ -314,14 +405,7 @@ def _ordinary(
         and wages + sum(cents[k] for k in income) < 6_000_000
     ):
         _refuse("income", "outside the age and blindness scope")
-    for key in policy["zero_inputs"]:
-        if key in assignments:
-            _refuse(key, "cannot be both assigned and excluded")
-        assignments[key] = 0
-    prepared = _bind_inputs(
-        loaded, status, assignments, tuple(policy["allow_nonzero"]), {}
-    )
-    return replace(prepared, eic_ineligible=True)
+    return _bind_no_credits(loaded, status, policy, assignments)
 
 
 def _prepare(
@@ -329,7 +413,7 @@ def _prepare(
 ) -> PreparedDevelopmentInputs:
     if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
-    handled = HANDLED | ORDINARY if isinstance(facts, OrdinaryFacts) else HANDLED
+    handled = _handled(facts)
     for name, value in values.items():
         if name not in handled:
             _check_neutral(name, value)
@@ -348,6 +432,8 @@ def _prepare(
         h["filing_status"] for h in loaded.coverage["households"]
     }:
         _refuse("filing_status", "has no household")
+    if isinstance(facts, ActiveBusinessFacts):
+        return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):
         return _ordinary(loaded, facts, values)
     variant, amounts = _variant(facts, values)
@@ -368,8 +454,8 @@ _RESULT_NODES = {
     "agi": "us_1040_L11a_agi",
     "taxable": "us_1040_L15_taxable_income",
     "bracket": "us_1040_L15BracketRate_ordinary_bracket_rate",
-    # Line 13b is supplied on the existing SE route and zero on wage returns.
-    "qbi": "se_scope_Supplied",
+    # Line 13b selects the computed or explicitly supplied deduction.
+    "qbi": "us_form_8995_Applied",
     "amt": "us_form_6251_A11",
     "se": "us_schedule_2_L4_se_tax",
     "medicare_wages": "us_form_8959_L12_additional_medicare_wages_rrta",
@@ -503,7 +589,7 @@ def evaluate_returns_2026(
         for year in years if isinstance(years, list) else [years]:
             if type(year) is not int or year != 2026 or loaded.year != year:
                 _refuse("year", "must explicitly select 2026")
-        handled = HANDLED | ORDINARY if isinstance(facts, OrdinaryFacts) else HANDLED
+        handled = _handled(facts)
         for name, value in bound.arguments.items():
             if name not in handled and name not in _CONTROLS:
                 for entry in value if isinstance(value, list) else [value]:

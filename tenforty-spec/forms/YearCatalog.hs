@@ -101,6 +101,7 @@ compileCoverage forms resolved WageHouseholds = do
     _ -> Left "Expected Schedule SE line 8a covered wages to reach line 9"
   allowed <- uncurry exported wageMedicare
   guards <- traverse (uncurry exported) zeroChecks
+  suppliedOnly <- traverse (uncurry exported) [("se_scope", lid) | lid <- ["LowSE", "Ceiling", "Minimum", "Mismatch"]]
   eic <- exported "refunds" "L27a"
   actc <- exported "refunds" "L28"
   bandGuard <- exported "us_form_6251" "OverBand"
@@ -116,6 +117,13 @@ compileCoverage forms resolved WageHouseholds = do
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
+              "active_business"
+                .= object
+                  [ "allow_nonzero" .= ([allowed, floorGuard, bandGuard] ++ suppliedOnly),
+                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified", "Under65NotBlindNotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsOrOtherTaxes", "NoOtherAMTItems", "NoCommunityAllocation", "ActiveNonfarmNonSSTB", "RegularSEMethod", "LossesFullyAllowed", "NoCarryovers", "AcceptDraft8995"] :: [T.Text]),
+                    "provisional_item" .= show BusinessDeduction,
+                    "zero_inputs" .= (map fst raw \\ (boxInputs ++ [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active"]))
+                  ],
               "ordinary_income"
                 .= object
                   [ "allow_nonzero" .= [allowed, floorGuard, bandGuard],
@@ -164,9 +172,12 @@ describeProvisional households item =
     [ "id" .= show item,
       "source" .= ("https://www.irs.gov/pub/irs-pdf/" <> source :: T.Text),
       "replace_when" .= (condition :: T.Text),
-      "paths" .= ["/coverage/households/" <> T.pack (show index) <> "/" <> path | (index, h) <- zip [0 :: Int ..] households, path <- paths h]
+      "paths" .= (extraPaths ++ ["/coverage/households/" <> T.pack (show index) <> "/" <> path | (index, h) <- zip [0 :: Int ..] households, path <- paths h])
     ]
   where
+    extraPaths = case item of
+      BusinessDeduction -> ["/coverage/active_business/provisional_item"]
+      _ -> []
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")

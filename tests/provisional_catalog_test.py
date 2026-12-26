@@ -12,7 +12,8 @@ MANIFEST = (
 
 
 def _check_catalog(coverage):
-    bindings = {}
+    assert coverage["active_business"]["provisional_item"] == "BusinessDeduction"
+    bindings = {"/coverage/active_business/provisional_item": "BusinessDeduction"}
     expected = {
         "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),

@@ -222,6 +222,15 @@ both AMT bands, while requiring zero AMT. It excludes wages above $1.5
 million ($640,200 if separate), AGI above $125,000 with other taxable
 income, and AGI below $60,000 with any age or blindness box.
 
+Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
+[active business cases](../tests/fixtures/active-business-2026/evidence.md).
+Supply $60,000–$200,000 of wages with box 5 equal to box 1, and one active
+business per owner with a net result from −$50,000 to $400,000. Joint
+returns need both profits and both covered wage amounts, including zeros.
+Other filers confirm covered wages equal box 1 capped at $184,500.
+Confirm full loss allowance and eligibility for the provisional Form 8995
+calculation. Returns requiring Form 8995-A are refused.
+
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
 [Form 8880](../tests/fixtures/saver-households-2026/evidence.md) and
