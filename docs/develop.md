@@ -179,9 +179,20 @@ out of the build directory before retrying.
 Run `make spec-development` separately. Commit the resolved graph and
 manifest under `tenforty-spec/development/` for tests. Read the manifest's
 `coverage` field to see what the graph can do. For 2026, `wage_households`
-describes Single, joint and Head of Household returns with one W-2 per
-filer. The only output is Form 1040 line 24a, total tax. Public callers
-still cannot select 2026.
+covers all five filing statuses within the declared household limits. Total
+tax is Form 1040 line 24a. The EIC variants also return lines 27a and 28
+separately. Public callers still cannot select 2026.
+
+The [private scalar adapter](../tests/fixtures/development_preparation.py) binds the
+released `evaluate_return` signature. Pass the verified development year,
+`HouseholdFacts` and the scalar arguments, including an explicit `year=2026`.
+Supply confirmations, exclusions and each owner's box 5. For joint returns
+supply the spouse's box 1 as well. The adapter subtracts it from household
+`w2_income` in cents. It selects ordinary wages, interest and ordinary
+dividends, or dependents with an explicit child count and provisional
+Schedule 8812 line 13. These paths return line 24a. The
+[signature test](../tests/development_preparation_test.py) requires a policy
+for each parameter and checks that unsupported values name the field.
 
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
