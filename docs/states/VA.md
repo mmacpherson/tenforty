@@ -54,6 +54,17 @@ payment, so it is not subtracted in `state_total_tax`. Nobody on a return
 that claims the age deduction or the 65-or-over exemption may take any of
 them.
 
+## Retirement income
+
+Form 760 starts from federal adjusted gross income, and its line 5
+subtraction reads only `state_facts.VA(taxable_social_security=...)`, the
+Social Security part of `schedule_1_income`. Taxable benefits from
+`social_security_benefits` stay in Virginia income: the line 5 subtraction
+and the age deduction's income test are not applied to them, and the return
+records `state.retirement_income.not_applied`; the Virginia figure is
+provisional. Giving `social_security_benefits` together with a positive
+`taxable_social_security` is refused, since it carries the benefits twice.
+
 ## Required facts
 
 | Fact | When | Why |

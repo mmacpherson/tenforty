@@ -129,6 +129,7 @@ import USScheduleD_2024
 import USScheduleD_2025
 import USScheduleEIC_2024
 import USScheduleEIC_2025
+import USScheduleR
 import USScheduleSE_2024
 import USScheduleSE_2025
 import UTTC40_2024
@@ -159,6 +160,8 @@ allForms =
     ("us_schedule_2_2025.json", usSchedule2_2025),
     ("us_schedule_3_2024.json", usSchedule3_2024),
     ("us_schedule_3_2025.json", usSchedule3_2025),
+    ("us_schedule_r_2024.json", usScheduleR 2024),
+    ("us_schedule_r_2025.json", usScheduleR 2025),
     ("us_schedule_a_2024.json", usScheduleA_2024),
     ("us_schedule_a_2025.json", usScheduleA_2025),
     ("us_schedule_b_2024.json", usScheduleB_2024),

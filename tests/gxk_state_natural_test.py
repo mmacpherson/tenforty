@@ -380,3 +380,36 @@ def test_undeclared_income_tax_jurisdiction_is_not_formless(year, jurisdiction, 
     with pytest.raises(GraphInputError) as refused:
         _native_point(graph, request)
     assert refused.value.code == "invalid_config"
+
+
+def test_transport_caps_admit_64_routes_and_refuse_65():
+    """The federal routes outgrew the old 32 cap; 64 is accepted and 65 refused.
+
+    Empty extra routes carry no input, so only the count changes.
+    """
+    import json
+
+    graph, request = _captured_request(
+        year=2025, state="CA", eitc_eligible=False, w2_income=50_000
+    )
+    assert 32 < len(request["routes"]) <= 64
+
+    def padded(field, count):
+        edited = json.loads(json.dumps(request))
+        index = 0
+        while len(edited[field]) < count:
+            if field == "routes":
+                edited["routes"][f"pad_{index}"] = []
+            else:
+                edited["raw"].append(edited["raw"][0])
+            index += 1
+        return edited
+
+    assert (
+        _native_point(graph, padded("routes", 64))["point"]
+        == _native_point(graph, request)["point"]
+    )
+    for field in ("routes", "raw"):
+        with pytest.raises(GraphInputError) as refused:
+            _native_point(graph, padded(field, 65))
+        assert refused.value.code == "invalid_config"

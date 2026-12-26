@@ -58,6 +58,12 @@ def test_gradient_vector_matches_scalar_api(graph_backend):
         "schedule_1_income",
         "itemized_deductions",
         "state_and_local_taxes",
+        "social_security_benefits",
+        "ira_distributions",
+        "taxable_ira_distributions",
+        "pensions",
+        "taxable_pensions",
+        "unemployment_compensation",
         "incentive_stock_option_gains",
     ]
     for natural_name, vector_gradient in gradients.items():

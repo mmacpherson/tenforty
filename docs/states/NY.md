@@ -42,6 +42,15 @@ range; and tax computation worksheets 1-16 above $107,650 of New York AGI.
 Line 36 is $1,000 for each of `num_dependents`. Every line is in whole
 dollars, rounded half up, as the form requires.
 
+## Retirement income
+
+IT-201 line 27 subtracts the taxable Social Security benefits on Form 1040
+line 6b, so `social_security_benefits` is applied. The pension and annuity
+exclusion (line 29) is not applied to `taxable_ira_distributions` or
+`taxable_pensions`; those and `unemployment_compensation` reach New York
+income as federally taxed and record `state.retirement_income.not_applied`.
+The New York figure with them is provisional.
+
 ## Facts
 
 Each is a field of `state_facts.NY(...)`.

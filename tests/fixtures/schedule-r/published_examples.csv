@@ -1,0 +1,57 @@
+example,year,source,line,published,derived,match,note,evidence_kind
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L10,5000,5000,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L11,15000,15000,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L12,5000,5000,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L13c,700,700,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L17,3800,3800,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L18,4500,4500,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L19,500,500,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L20,75,75,yes,,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L21,51,51,yes,TI 500: Tax Table i1040gi--2024.pdf p.64 row 500-525 column Single = 51,published worked example
+i1040sr-2024-Ex1-Jesse,2024,i1040sr--2024.pdf pp.5-6 Example 1,SR_L22,51,51,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L10,7500,7500,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L11,8100,8100,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L12,7500,7500,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L13c,2000,2000,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L17,9675,9675,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L18,11675,11675,yes,,published worked example
+i1040sr-2024-Ex2-Riley-Parker,2024,i1040sr--2024.pdf p.6 Example 2,SR_L19,-4175,-4175,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L10,5000,5000,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L11,15900,15900,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L12,5000,5000,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L13c,700,700,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L17,4250,4250,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L18,4950,4950,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L19,50,50,yes,,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L20,8,7.5,yes,published figure is whole-dollar rounded (7.5 -> 8),published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L21,26,26,yes,TI 250: Tax Table i1040gi--2025.pdf p.68 row 250-275 column Single = 26,published worked example
+i1040sr-2025-Ex1-Jesse,2025,i1040sr--2025.pdf p.5 Example 1,SR_L22,8,7.5,yes,published figure is whole-dollar rounded (7.5 -> 8),published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L10,7500,7500,yes,,published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L11,13000,13000,yes,,published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L12,7500,7500,yes,,published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L13c,2000,2000,yes,,published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L17,15000,15000,yes,,published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L18,17000,17000,yes,,published worked example
+i1040sr-2025-Ex2-Riley-Parker,2025,i1040sr--2025.pdf p.5 Example 2,SR_L19,-9500,-9500,yes,,published worked example
+p524-2023-5step-example,2023,p524.pdf (2023) p.7 Example applying the 5-step process,SR_L12,5000,5000,yes,,published worked example
+p524-2023-5step-example,2023,p524.pdf (2023) p.7 Example applying the 5-step process,SR_L13c,3200,3200,yes,,published worked example
+p524-2023-5step-example,2023,p524.pdf (2023) p.7 Example applying the 5-step process,SR_L17,2315,2315,yes,,published worked example
+p524-2023-5step-example,2023,p524.pdf (2023) p.7 Example applying the 5-step process,SR_L18,5515,5515,yes,,published worked example
+p524-2023-5step-example,2023,p524.pdf (2023) p.7 Example applying the 5-step process,SR_L19,0,0,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L10,5000,5000,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L11,14200,14200,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L12,5000,5000,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L13c,700,700,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L17,3400,3400,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L18,4100,4100,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L19,900,900,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L20,135,135,yes,,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L21,46,46,yes,TI 450: Tax Table i1040gi--2023.pdf p.65 row 450-475 column Single = 46,published worked example
+p524-2023-Ex1-Jesse,2023,p524.pdf (2023) p.7 Example 1,SR_L22,46,46,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L10,7500,7500,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L11,8100,8100,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L12,7500,7500,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L13c,2000,2000,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L17,8925,8925,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L18,10925,10925,yes,,published worked example
+p524-2023-Ex2-Riley-Parker,2023,p524.pdf (2023) pp.7-8 Example 2,SR_L19,-3425,-3425,yes,,published worked example

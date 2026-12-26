@@ -109,18 +109,22 @@ Each appears in `result.assumptions` only where it can change the result.
   $66,819 joint for 2024; $61,555 and $68,675 for 2025) and Ohio tax remains
   after the joint filing credit.
 - `oh.schedule_of_credits.retirement_income_credit.not_claimed`: no
-  `retirement_income` was given, `taxable_other_income` is at least $501,
+  `retirement_income` was given, `taxable_other_income` plus
+  `taxable_ira_distributions` and `taxable_pensions` (their sum rounded to
+  whole dollars) is at least $501,
   MAGI less exemptions is under $100,000 and tax remains before the joint
   filing credit, so a retirement income credit of $25 to $200 per return may
   be missed. The credit is for income from a pension, profit-sharing or
   retirement plan (such as a traditional IRA or 401(k)) received on account
   of retirement and included in Ohio AGI, with no age requirement (IT 1040
   booklet, Schedule of Credits line 2, p. 28 for 2025; Table 2 starts at
-  $501). No input carries such income except the Ohio-taxed part of
-  `schedule_1_income`, so a return without $501 of it, such as wages only,
-  cannot have the credit and is not reported. That part may instead be
+  $501). Such income can come only from `taxable_ira_distributions`,
+  `taxable_pensions` and the Ohio-taxed part of `schedule_1_income`, so a
+  return without $501 of them, such as wages only, cannot have the credit and
+  is not reported. That part of `schedule_1_income` may instead be
   unemployment compensation, gambling winnings or other income that earns no
-  credit, so the record says the credit applies only to retirement income;
+  credit, and a distribution may not be on account of retirement, so the
+  record says the credit applies only to retirement income;
   pass `state_facts.OH(retirement_income=...)` with that amount, or 0, to
   settle it (review decisions, 2026-12-18 and the maintainer, 2026-12-19).
 

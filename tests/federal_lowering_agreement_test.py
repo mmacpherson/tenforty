@@ -55,7 +55,7 @@ def test_federal_facts_reach_the_nodes_python_maps(year):
     manifest = manifest_for(year)
     facts = manifest["federal"]["facts"]
     nodes = [fact["node"] for fact in facts]
-    assert len(nodes) == len(set(nodes)) == (43 if year == 2025 else 40)
+    assert len(nodes) == len(set(nodes)) == (50 if year == 2025 else 47)
     assert nodes == sorted(nodes)
     assert manifest["federal"]["write"] == "nonzero"
 
@@ -182,6 +182,23 @@ def federal_returns(draw):
         "incentive_stock_option_gains",
     ):
         maybe(name, _signed_cents)
+    for name in ("social_security_benefits", "unemployment_compensation"):
+        maybe(name, _cents)
+    for gross, taxable in (
+        ("ira_distributions", "taxable_ira_distributions"),
+        ("pensions", "taxable_pensions"),
+    ):
+        if draw(st.booleans()):
+            amount = draw(_cents)
+            naturals[gross] = amount
+            if amount > 0 or draw(st.booleans()):
+                naturals[taxable] = draw(
+                    st.sampled_from([0.0, amount, round(amount / 2, 2)])
+                )
+    if status == "Married/Sep" and naturals.get("social_security_benefits"):
+        naturals["lived_with_spouse"] = draw(st.booleans())
+    elif status == "Married/Sep" and draw(st.booleans()):
+        naturals["lived_with_spouse"] = draw(st.booleans())
     if year >= 2025:
         for name in ("qualified_tips", "qualified_overtime", "vehicle_loan_interest"):
             maybe(name, _cents)
