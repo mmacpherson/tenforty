@@ -208,19 +208,31 @@ these households supply Medicare wages and any qualifying child count
 explicitly. The underlying runner also supports separate EIC variants.
 
 Use `OrdinaryFacts` with `eitc_eligible=False` for the
-[ordinary-income cases](../tests/fixtures/ordinary-2026/evidence.md).
+[ordinary-income cases](../tests/fixtures/ordinary-2026/evidence.md)
+and [NIIT, ISO and age credit cases](../tests/fixtures/ordinary-limits-2026/evidence.md).
 Confirm status and standard deduction eligibility, all-year residence for
 each filer, no dependency or community allocation, eligibility for each
-amount, rental losses allowed in full, and no QBI, carryovers, credits,
-other income, adjustments, taxes or AMT items. Separate filers must confirm
-that the spouse does not itemize. A separate filer's spouse box requires
-no spouse gross income, no spouse return and no claim by another taxpayer.
-Enter tips and overtime within wages. Supply the net Schedule E amount and
-only nonnegative Schedule 1 line 8z income. Tax-exempt interest excludes
-private activity bonds. This path accepts Additional Medicare Tax and
-both AMT bands, while requiring zero AMT. It excludes wages above $1.5
-million ($640,200 if separate), AGI above $125,000 with other taxable
-income, and AGI below $60,000 with any age or blindness box.
+amount, passive rent with fully allowed losses, no investment expenses,
+no QBI or carryovers and no other taxes, adjustments or credits. Separate
+filers confirm the spouse does not itemize. A separate filer's spouse
+box requires no spouse gross income, no spouse return and no claim by
+another taxpayer.
+
+Enter tips and overtime within wages. Supply net Schedule E rent and
+noninvestment other income. Negative `schedule_1_income` requires
+`SignedLine9Verified` and is a supplied Schedule 1 line 9 contribution.
+Confirm source-specific adjustments separately before using this path.
+Tax-exempt interest excludes private activity bonds. Enter a nonnegative
+ISO adjustment on Form 6251 line 2i. Separate filers aged 65 or older
+with AGI below $12,500 and an ISO adjustment must give
+`lived_with_spouse` for Schedule R. Only the age route is covered,
+with no disability or nontaxable benefits.
+
+The ordinary path limits wages and Medicare wages to $5 million each
+and other individual amounts to $1.25 million in magnitude. Separate
+filers must have wages and AGI plus ISO each at most $640,200.
+Higher separate-return add-backs and supplied premium tax credit
+repayments are worksheet controls.
 
 Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
 [active business cases](../tests/fixtures/active-business-2026/evidence.md).

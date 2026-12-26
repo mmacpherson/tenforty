@@ -311,6 +311,7 @@ executable tenforty-compile
     USForm8959_2026
     USForm8960_2024
     USForm8960_2025
+    USForm8960_2026
     USForm8995_2024
     USForm8995_2025
     USForm8995_2026
@@ -332,6 +333,7 @@ executable tenforty-compile
     USScheduleEIC_2025
     USScheduleEIC_2026
     USScheduleR
+    USScheduleR_2026
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026
@@ -670,6 +672,7 @@ test-suite tenforty-spec-test
     USForm8959_2026
     USForm8960_2024
     USForm8960_2025
+    USForm8960_2026
     USForm8995_2024
     USForm8995_2025
     USForm8995_2026
@@ -691,6 +694,7 @@ test-suite tenforty-spec-test
     USScheduleEIC_2025
     USScheduleEIC_2026
     USScheduleR
+    USScheduleR_2026
     USScheduleSE_2024
     USScheduleSE_2025
     USScheduleSE_2026

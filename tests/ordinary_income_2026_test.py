@@ -14,18 +14,14 @@ from tests.development_runner import (
 )
 from tests.fixtures.development_preparation import (
     SCALAR,
-    OrdinaryFacts,
     _prepare,
     evaluate_returns_2026,
     result_2026,
 )
-from tests.fixtures.ordinary_lines_2026 import NODES
+from tests.fixtures.ordinary_lines_2026 import NODES, ordinary_request
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/ordinary-2026"
-STATUS = dict(
-    S="Single", J="Married/Joint", M="Married/Sep", Q="Widow(er)", H="Head_of_House"
-)
 # Under $2^21, forty binary64 operations at a full ulp each cost < $1e-8.
 ABS = 1e-8
 
@@ -44,53 +40,6 @@ def _rows():
 def loaded():
     """Share the private graph across the four evidence sets."""
     return load_development_year(2026)
-
-
-def _request(loaded, row):
-    status = STATUS[row.get("status") or row["filing_status"]]
-
-    def amount(name):
-        return Decimal(row.get(name) or "0")
-
-    def aged(person):
-        dob = row.get(person + "_dob")
-        return bool(dob and dob < "1962-01-02")
-
-    def boxes(key):
-        return [Decimal(v) for v in row.get(key, row["W"]).split("|")]
-
-    args = dict(
-        year=2026,
-        filing_status=status,
-        w2_income=amount("W"),
-        eitc_eligible=False,
-        rental_income=amount("rental_income"),
-        schedule_1_income=amount("schedule_1_8z"),
-        taxable_interest=amount("taxable_interest"),
-        ordinary_dividends=amount("ordinary_dividends"),
-        tax_exempt_interest=amount("tax_exempt_interest"),
-        qualified_tips=amount("tips") or amount("tips_in_W"),
-        qualified_overtime=amount("overtime") or amount("overtime_in_W"),
-        vehicle_loan_interest=amount("car_interest"),
-        filer_65_or_older=aged("filer"),
-        spouse_65_or_older=aged("spouse"),
-        filer_blind=row.get("filer_blind") == "1",
-        spouse_blind=row.get("spouse_blind") == "1",
-    )
-    confirmations = dict.fromkeys(
-        loaded.coverage["ordinary_income"]["confirmations"], True
-    )
-    if status == "Married/Sep":
-        confirmations["SpouseNotItemizing"] = True
-        if args["spouse_65_or_older"] or args["spouse_blind"]:
-            confirmations["SpouseNoGrossIncomeNotFilingNotClaimable"] = True
-    joint = status == "Married/Joint"
-    return OrdinaryFacts(
-        confirmations,
-        boxes("w2_box5")[0],
-        [*boxes("w2_box1"), 0][1] if joint else None,
-        [*boxes("w2_box5"), 0][1] if joint else None,
-    ), args
 
 
 def _expected(row):
@@ -114,7 +63,9 @@ def _control(loaded, facts, args, field, node):
     # Exercise the line arithmetic separately, without admitting a return.
     with pytest.raises(DevelopmentRefusalError) as refusal:
         result_2026(loaded, facts, **args)
-    assert refusal.value.field == field
+    assert refusal.value.field == (
+        "confirmations.SignedLine9Verified" if field == "schedule_1_income" else field
+    )
     neutral = args | {field: 0}
     base = _prepare_case(loaded, facts, neutral)
     return replace(
@@ -127,7 +78,7 @@ def _control(loaded, facts, args, field, node):
 @pytest.mark.parametrize("row", list(_rows()))
 def test_ordinary_lines(loaded, row):
     """Compare each numeric cell on the implemented lines, preserving skipped lines."""
-    facts, args = _request(loaded, row)
+    facts, args = ordinary_request(loaded, row)
     expected = _expected(row)
     provisional = bool(row.get("PROV_f1040_24a"))
     if provisional:
@@ -164,7 +115,7 @@ def test_ordinary_batch_and_guards(loaded):
     """Exercise signed income in zip order and refuse missing attestations."""
     with (ROOT / "signed/cases.csv").open(encoding="utf-8") as stream:
         rows = [r for r in csv.DictReader(stream) if float(r["schedule_1_8z"]) >= 0]
-    inputs = [_request(loaded, row) for row in rows]
+    inputs = [ordinary_request(loaded, row) for row in rows]
     columns = {
         key: [
             float(a[key]) if isinstance(a[key], Decimal) else a[key] for _, a in inputs
@@ -209,7 +160,7 @@ def test_separate_spouse_boxes_need_both_confirmations(loaded):
             for r in csv.DictReader(stream)
             if r["status"] == "M" and r["spouse_blind"] == "1"
         )
-    facts, args = _request(loaded, row)
+    facts, args = ordinary_request(loaded, row)
     for key in ("SpouseNotItemizing", "SpouseNoGrossIncomeNotFilingNotClaimable"):
         flags = dict(facts.confirmations)
         del flags[key]
@@ -221,13 +172,13 @@ def test_separate_spouse_boxes_need_both_confirmations(loaded):
 def test_ordinary_scope_boundaries(loaded):
     """Refuse unsupported amounts before executing any batch row."""
     with (ROOT / "wages/cases.csv").open(encoding="utf-8") as stream:
-        facts, args = _request(loaded, next(csv.DictReader(stream)))
+        facts, args = ordinary_request(loaded, next(csv.DictReader(stream)))
     for key, value, error in (
-        ("w2_income", 1_500_000.01, "w2_income"),
+        ("w2_income", 5_000_000.01, "w2_income"),
         ("qualified_overtime", 1, "w2_income"),
         ("qualified_dividends", 1, "qualified_dividends"),
-        ("rental_income", -61_000.01, "rental_income"),
-        ("filer_65_or_older", True, "income"),
+        ("rental_income", -1_250_000.01, "rental_income"),
+        ("filer_65_or_older", 1, "filer_65_or_older"),
         ("tax_exempt_interest", -0.01, "tax_exempt_interest"),
     ):
         with pytest.raises(DevelopmentRefusalError) as refusal:

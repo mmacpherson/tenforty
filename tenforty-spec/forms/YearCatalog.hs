@@ -85,7 +85,7 @@ compileCoverage :: [Form] -> ComputationGraph -> Coverage -> Either String (Valu
 compileCoverage forms resolved WageHouseholds = do
   unless (all ((== 2026) . formYear) forms) (Left "2026 wage policy requires 2026 forms")
   let households = [OneOwner, TwoOwners, Head, Separate, Survivor]
-      ordinaryKeys = boxInputs ++ ["us_schedule_b_L1", "us_schedule_b_L5", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]]
+      ordinaryKeys = boxInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_b_L1", "us_schedule_b_L5", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]]
       raw = [(unFormId (formId f) <> "_" <> unLineId (lineId ln), unFormId (formId f) <> "_" <> verboseLineId ln) | f <- forms, ln <- formInputs f]
       names keys = [name | k <- keys, Just name <- [Map.lookup k (cgNodes resolved) >>= nodeName]]
       exported owner lid = case [unFormId owner <> "_" <> verboseLineId ln | f <- forms, formId f == owner, ln <- formOutputs f, lineId ln == lid] of
@@ -104,6 +104,8 @@ compileCoverage forms resolved WageHouseholds = do
   suppliedOnly <- traverse (uncurry exported) [("se_scope", lid) | lid <- ["LowSE", "Ceiling", "Minimum", "Mismatch"]]
   eic <- exported "refunds" "L27a"
   actc <- exported "refunds" "L28"
+  amt <- exported "us_form_6251" "A11"
+  niit <- exported "wages" "OverNIIT"
   bandGuard <- exported "us_form_6251" "OverBand"
   floorGuard <- exported "us_schedule_1" "LowAGI"
   total <- exported "us_1040" "L24a"
@@ -126,8 +128,8 @@ compileCoverage forms resolved WageHouseholds = do
                   ],
               "ordinary_income"
                 .= object
-                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard],
-                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified", "NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsOrOtherTaxes", "NoOtherAMTItems", "AmountsEligibleAndFullyAllowed", "NoQBIOrCarryovers", "NoCommunityAllocation"] :: [T.Text]),
+                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
+                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified", "NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsBeyondAgeOrOtherTaxes", "NoOtherAMTItems", "PassiveRentAndNoInvestmentExpenses", "OtherIncomeIsNoninvestment", "NoDisabilityOrNontaxableBenefits", "AmountsEligibleAndFullyAllowed", "NoQBIOrCarryovers", "NoCommunityAllocation"] :: [T.Text]),
                     "zero_inputs" .= (map fst raw \\ ordinaryKeys)
                   ],
               "excluded_inputs_zero" .= excludedInputs,

@@ -1,5 +1,9 @@
 """Shared 2026 ordinary-return output names, including folded transfers."""
 
+from decimal import Decimal
+
+from tests.fixtures.development_preparation import OrdinaryFacts
+
 
 def _lines(prefix, nodes):
     return {prefix + k: v for k, v in nodes.items()}
@@ -67,6 +71,7 @@ NODES = {
         "f6251_" + line: "us_form_6251_A" + line
         for line in "1a 1b 4 5 6 7 9 10 11".split()
     },
+    "f6251_4_before_mfs_addback": "us_form_6251_Before",
     "f6251_2a": "wages_L12e_deduction",
     "f8959_1": "wages_Medicare",
     "f8959_15": "us_form_8959_L4_total_medicare_wages",
@@ -84,3 +89,55 @@ NODES = {
         for key in "2_total_interest 3_excluded 4_taxable_interest 6_dividends".split()
     },
 }
+
+STATUS = dict(
+    S="Single", J="Married/Joint", M="Married/Sep", Q="Widow(er)", H="Head_of_House"
+)
+
+
+def ordinary_request(loaded, row):
+    """Translate the common W-2 and age columns to private household facts."""
+    status = STATUS[row.get("status") or row["filing_status"]]
+
+    def amount(name):
+        return Decimal(row.get(name) or "0")
+
+    def aged(person):
+        dob = row.get(person + "_dob")
+        return bool(dob and dob < "1962-01-02")
+
+    def boxes(key):
+        return [Decimal(v) for v in row.get(key, row["W"]).split("|")]
+
+    args = dict(
+        year=2026,
+        filing_status=status,
+        w2_income=amount("W"),
+        eitc_eligible=False,
+        rental_income=amount("rental_income"),
+        schedule_1_income=amount("schedule_1_8z"),
+        taxable_interest=amount("taxable_interest"),
+        ordinary_dividends=amount("ordinary_dividends"),
+        tax_exempt_interest=amount("tax_exempt_interest"),
+        qualified_tips=amount("tips") or amount("tips_in_W"),
+        qualified_overtime=amount("overtime") or amount("overtime_in_W"),
+        vehicle_loan_interest=amount("car_interest"),
+        filer_65_or_older=aged("filer"),
+        spouse_65_or_older=aged("spouse"),
+        filer_blind=row.get("filer_blind") == "1",
+        spouse_blind=row.get("spouse_blind") == "1",
+    )
+    confirmations = dict.fromkeys(
+        loaded.coverage["ordinary_income"]["confirmations"], True
+    )
+    if status == "Married/Sep":
+        confirmations["SpouseNotItemizing"] = True
+        if args["spouse_65_or_older"] or args["spouse_blind"]:
+            confirmations["SpouseNoGrossIncomeNotFilingNotClaimable"] = True
+    joint = status == "Married/Joint"
+    return OrdinaryFacts(
+        confirmations,
+        boxes("w2_box5")[0],
+        [*boxes("w2_box1"), 0][1] if joint else None,
+        [*boxes("w2_box5"), 0][1] if joint else None,
+    ), args
