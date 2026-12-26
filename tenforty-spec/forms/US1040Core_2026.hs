@@ -51,4 +51,7 @@ ordinary1040With adjustedIncome afterCredits additionalTax = form "us_1040" 2026
   total <- keyOutput "L24a" "total_tax" "Total tax" (l22 .+. l23)
   l24b <- keyInput "L24b" "form_1062" "Form 1062 line 15"
   _ <- keyOutput "L24c" "combined" "Sum of lines 24a and 24b" (total .+. l24b)
-  outputs ["L11a", "L12e", "L14", "L15", "L16", "L18", "L24a", "L24c"]
+  _ <-
+    keyOutput "L15BracketRate" "ordinary_bracket_rate" "Rate-schedule bracket at taxable income" $
+      dollars 1 .*. bracketRateAt federalBracketsTable2026 taxable
+  outputs ["L11a", "L12e", "L14", "L15", "L16", "L18", "L24a", "L24c", "L15BracketRate"]

@@ -1,19 +1,26 @@
 """Exercise the scalar public argument contract against the private 2026 graph."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from inspect import signature
+from itertools import product
+from math import prod
 from typing import Any, NoReturn
 
-from tenforty import evaluate_return
+import polars as pl
+
+from tenforty import core, evaluate_return, evaluate_returns
+from tenforty.models import InterpretedTaxReturn
 from tests.development_runner import (
     DevelopmentRefusalError,
     DevelopmentReturnRequest,
     LoadedDevelopmentYear,
+    PreparedDevelopmentInputs,
+    _evaluate_prepared,
     _exact_cents_or_none,
     _parse_amount,
-    evaluate_development_lines,
+    admit_and_prepare,
 )
 
 
@@ -194,13 +201,11 @@ def _variant(facts: HouseholdFacts, values: dict) -> tuple[str | None, dict]:
     return None, {}
 
 
-def evaluate_2026(
-    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, /, *args, **kwargs
-) -> dict[str, float]:
-    """Bind the released scalar signature and return admitted 2026 form lines."""
-    bound = SCALAR.bind(*args, **kwargs)
-    bound.apply_defaults()
-    values = bound.arguments
+def _prepare(
+    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, values: dict
+) -> PreparedDevelopmentInputs:
+    if not isinstance(facts, HouseholdFacts):
+        _refuse("facts", "requires explicit household facts")
     for name, value in values.items():
         if name not in HANDLED:
             _check_neutral(name, value)
@@ -230,4 +235,164 @@ def evaluate_2026(
         w2_boxes=_boxes(facts, status, values["w2_income"]),
         variant_amounts=amounts,
     )
-    return evaluate_development_lines(loaded, request)
+    return admit_and_prepare(loaded, request)
+
+
+_RESULT_NODES = {
+    "agi": "us_1040_L11a_agi",
+    "taxable": "us_1040_L15_taxable_income",
+    "bracket": "us_1040_L15BracketRate_ordinary_bracket_rate",
+    "qbi": "se_scope_Supplied",
+    "amt": "us_form_6251_A11",
+    "se": "us_schedule_2_L4_se_tax",
+    "medicare_wages": "us_form_8959_L12_additional_medicare_wages_rrta",
+    "medicare_se": "us_form_8959_L18_additional_medicare_se",
+    "children": "us_form_8812_L14_credit",
+}
+
+
+def _result(
+    loaded: LoadedDevelopmentYear, prepared: PreparedDevelopmentInputs
+) -> InterpretedTaxReturn:
+    lines = _evaluate_prepared(loaded, prepared, additional_outputs=_RESULT_NODES)
+    tax = lines["L24a"]
+    # The wage variants require actual box 5 and explicit child counts.
+    # Their investment scope excludes NIIT and their EIC inputs are unset.
+    return InterpretedTaxReturn(
+        total_tax=tax,
+        federal_total_tax=tax,
+        federal_adjusted_gross_income=lines["agi"],
+        federal_taxable_income=lines["taxable"],
+        federal_tax_bracket=100 * lines["bracket"],
+        federal_effective_tax_rate=core._effective_rate(tax, lines["taxable"]),
+        federal_qbi_deduction=lines["qbi"],
+        federal_amt=lines["amt"],
+        federal_se_tax=lines["se"],
+        federal_niit=0,
+        federal_additional_medicare_tax=lines["medicare_wages"] + lines["medicare_se"],
+        federal_child_tax_credit=lines["children"],
+        federal_earned_income_credit=None,
+        assumptions=(),
+    )
+
+
+def result_2026(
+    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, /, *args, **kwargs
+) -> InterpretedTaxReturn:
+    """Bind the released scalar signature and map a private return to its result model."""
+    bound = SCALAR.bind(*args, **kwargs)
+    bound.apply_defaults()
+    return _result(loaded, _prepare(loaded, facts, bound.arguments))
+
+
+def evaluate_2026(
+    loaded: LoadedDevelopmentYear, facts: HouseholdFacts, /, *args, **kwargs
+) -> dict[str, float]:
+    """Return the admitted total for the line-based fixture replays."""
+    return {"L24a": result_2026(loaded, facts, *args, **kwargs).federal_total_tax}
+
+
+class BatchRefusal(DevelopmentRefusalError):
+    """A failure at the original zero-based row in the requested order."""
+
+    def __init__(self, index: int, cause: DevelopmentRefusalError):
+        """Preserve the original stage and field."""
+        super().__init__(
+            f"Row {index}: {cause.reason}", stage=cause.stage, field=cause.field
+        )
+        self.row_index = index
+
+
+_BATCH = signature(evaluate_returns)
+_CONTROLS = {"mode", "backend", "on_error", "allow_unvalidated", "state_facts"}
+
+
+def _rows(values: dict) -> tuple[int, Iterator[dict]]:
+    mode = values["mode"]
+    controls = {name: values[name] for name in _CONTROLS - {"mode"}}
+    if mode not in ("zip", "cross"):
+        _refuse("mode", "must select zip or cross")
+    if controls["backend"] not in ("auto", "graph"):
+        _refuse("backend", "must select auto or graph")
+    for name in ("allow_unvalidated", "on_error", "state_facts"):
+        _check_neutral(name, controls[name])
+    axes = {
+        name: value if isinstance(value, list) else [value]
+        for name, value in values.items()
+        if name not in _CONTROLS
+    }
+    if mode == "cross":
+        size = prod(map(len, axes.values()))
+        combinations = product(*axes.values())
+    else:
+        lengths = {name: len(axis) for name, axis in axes.items() if len(axis) != 1}
+        if len(set(lengths.values())) > 1:
+            detail = ", ".join(f"{k}={v}" for k, v in sorted(lengths.items()))
+            raise ValueError(
+                f"All list inputs must have the same length, got: {detail}"
+            )
+        size = next(iter(lengths.values()), 1)
+        combinations = zip(
+            *(axis * size if len(axis) == 1 else axis for axis in axes.values()),
+            strict=True,
+        )
+    return size, (dict(zip(axes, row, strict=True)) | controls for row in combinations)
+
+
+def _frame_row(values: dict, result: InterpretedTaxReturn) -> dict:
+    # The released year converter intentionally excludes development years.
+    echo = values | core._federal_itemized_echo(values)
+    row = {
+        name: core._COLUMN_CONVERTERS[name](echo[name])
+        for name in core._INPUT_COLUMNS
+        if name != "year"
+    }
+    row["year"] = values["year"]
+    row.update(result.model_dump(exclude={"assumptions"}))
+    row["assumptions"] = (
+        None
+        if result.assumptions is None
+        else [a.to_json() for a in result.assumptions]
+    )
+    return row
+
+
+def evaluate_returns_2026(
+    loaded: LoadedDevelopmentYear,
+    facts: HouseholdFacts | list[HouseholdFacts],
+    /,
+    *args,
+    **kwargs,
+) -> pl.DataFrame:
+    """Apply one household or a fact bundle per expanded row, in request order."""
+    bound = _BATCH.bind(*args, **kwargs)
+    bound.apply_defaults()
+    size, rows = _rows(bound.arguments)
+    if not size:
+        # No row will run admission. Still enforce year selection and the
+        # unsupported-input policy for every supplied axis.
+        years = bound.arguments["year"]
+        for year in years if isinstance(years, list) else [years]:
+            if type(year) is not int or year != 2026 or loaded.year != year:
+                _refuse("year", "must explicitly select 2026")
+        for name, value in bound.arguments.items():
+            if name not in HANDLED and name not in _CONTROLS:
+                for entry in value if isinstance(value, list) else [value]:
+                    _check_neutral(name, entry)
+    if isinstance(facts, list) and len(facts) != size:
+        _refuse("facts", f"requires one entry per expanded row ({size})")
+    prepared = []
+    for index, values in enumerate(rows):
+        household = facts[index] if isinstance(facts, list) else facts
+        try:
+            prepared.append((values, _prepare(loaded, household, values)))
+        except DevelopmentRefusalError as error:
+            raise BatchRefusal(index, error) from error
+
+    results = []
+    for index, (values, inputs) in enumerate(prepared):
+        try:
+            results.append(_frame_row(values, _result(loaded, inputs)))
+        except DevelopmentRefusalError as error:
+            raise BatchRefusal(index, error) from error
+    return pl.DataFrame(results, schema=core.BATCH_SCHEMA)

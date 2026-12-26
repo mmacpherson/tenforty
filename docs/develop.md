@@ -194,6 +194,19 @@ Schedule 8812 line 13. These paths return line 24a. The
 [signature test](../tests/development_preparation_test.py) requires a policy
 for each parameter and checks that unsupported values name the field.
 
+Use `result_2026` for an `InterpretedTaxReturn` or `evaluate_returns_2026`
+for the released batch schema. The latter takes one facts bundle for the
+whole call or a list aligned with the expanded rows. Cross follows signature
+order with the last axis varying fastest. Zip broadcasts singletons. The
+adapter admits every row before evaluating the first. A refused row reports
+its zero-based position, stage and field. Only `on_error="raise"` is admitted.
+
+The bracket is the rate at line 15, including the upper endpoint of the
+bracket. The effective rate uses line 24a divided by positive taxable
+income. EIC is undetermined in this adapter. Assumptions are empty because
+these households supply Medicare wages and any qualifying child count
+explicitly. The underlying runner also supports separate EIC variants.
+
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
 [Form 8880](../tests/fixtures/saver-households-2026/evidence.md) and
