@@ -135,7 +135,7 @@ investmentLimit TwoOwners = 250000
 investmentLimit _ = 200000
 
 zeroChecks :: [(FormId, LineId)]
-zeroChecks = [("us_form_6251", "A11"), wageMedicare, ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits"), ("se_scope", "LowSE"), ("se_scope", "Ceiling"), ("us_form_6251", "OverBand"), ("se_scope", "Minimum"), ("se_scope", "Mismatch"), ("wages", "OverNIIT")]
+zeroChecks = [("us_form_6251", "A11"), wageMedicare, ("us_form_8889", "Invalid"), ("us_form_8889", "Excess"), ("us_schedule_1", "LowAGI"), ("us_form_8812", "Mismatch"), ("us_form_2441", "Benefits"), ("se_scope", "LowSE"), ("se_scope", "Ceiling"), ("us_form_6251", "OverBand"), ("se_scope", "Minimum"), ("se_scope", "Mismatch"), ("wages", "OverNIIT"), ("us_form_8995", "Over")]
 
 -- The saver path replaces NoCredits with NoOtherCredits. The form can
 -- allow one eligible spouse to claim alone. This narrower policy requires
