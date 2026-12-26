@@ -41,7 +41,7 @@ class HouseholdFacts:
 
 @dataclass(frozen=True)
 class OrdinaryFacts:
-    """Standard deduction and substantiated ordinary amounts, no credits."""
+    """Standard deduction and substantiated amounts, age route only on Schedule R."""
 
     confirmations: Mapping[str, bool]
     primary_box5: Decimal | float | int
@@ -222,6 +222,7 @@ def _variant(facts: HouseholdFacts, values: dict) -> tuple[str | None, dict]:
 
 
 _AMOUNTS = {
+    "incentive_stock_option_gains": "us_form_6251_A2i",
     "rental_income": "us_schedule_1_L5",
     "schedule_1_income": "us_schedule_1_L8z",
     "taxable_interest": "us_schedule_b_L1",
@@ -237,14 +238,16 @@ _BOXES = {
     "filer_blind": "wages_FilerBlind",
     "spouse_blind": "wages_SpouseBlind",
 }
-ORDINARY = frozenset({*_AMOUNTS, *_BOXES, "eitc_eligible"})
+ORDINARY = frozenset({*_AMOUNTS, *_BOXES, "eitc_eligible", "lived_with_spouse"})
 
 
-def _confirm_no_credits(policy, facts, values):
+def _confirm_facts(policy, facts, values, *, signed_line9=False):
     status = values["filing_status"]
     required = tuple(policy["confirmations"])
     if isinstance(facts, ActiveBusinessFacts) and status != "Married/Joint":
         required += ("CoveredWagesEqualCappedBox1",)
+    if signed_line9:
+        required += ("SignedLine9Verified",)
     if status == "Married/Sep":
         required += ("SpouseNotItemizing",)
         if values["spouse_65_or_older"] or values["spouse_blind"]:
@@ -256,10 +259,10 @@ def _confirm_no_credits(policy, facts, values):
         if k == "num_ctc_dependents" and values[k] is None:
             continue
         if type(values[k]) is not int or values[k] != 0:
-            _refuse(k, "requires zero for the no-credit calculation")
+            _refuse(k, "requires zero dependents in this calculation")
 
 
-def _bind_no_credits(loaded, status, policy, assignments):
+def _bind_facts(loaded, status, policy, assignments):
     for key in policy["zero_inputs"]:
         if key in assignments:
             _refuse(key, "cannot be both assigned and excluded")
@@ -295,7 +298,7 @@ def _business(
 ) -> PreparedDevelopmentInputs:
     status = values["filing_status"]
     policy = loaded.coverage["active_business"]
-    _confirm_no_credits(policy, facts, values)
+    _confirm_facts(policy, facts, values)
     for name in ("taxable_interest", "ordinary_dividends"):
         if _cents(name, values[name]):
             _refuse(name, "is outside the active business household")
@@ -336,7 +339,7 @@ def _business(
         assignments["wages_" + wage_key + "Med"] = medicare / 100
         assignments["us_schedule_1_" + profit_key] = profit
         assignments[se + "_L8a"] = covered / 100
-    return _bind_no_credits(loaded, status, policy, assignments)
+    return _bind_facts(loaded, status, policy, assignments)
 
 
 def _ordinary(
@@ -344,14 +347,13 @@ def _ordinary(
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
-    _confirm_no_credits(policy, facts, values)
     boxes = _boxes(facts, status, values["w2_income"])
     wages = _cents("w2_income", values["w2_income"])
     primary = _cents("primary_box5", facts.primary_box5)
     spouse = _cents("spouse_box5", boxes.get("spouse", {}).get(5, 0))
-    if wages > 150_000_000:
+    if wages > 500_000_000:
         _refuse("w2_income", "exceeds the wage range")
-    if primary + spouse > 150_000_000:
+    if primary + spouse > 500_000_000:
         _refuse("box5", "exceeds the Medicare wage range")
     if status == "Married/Sep" and wages > 64_020_000:
         _refuse("w2_income", "requires the provisional Form 6251 line 4 adjustment")
@@ -377,35 +379,57 @@ def _ordinary(
             values[name],
             field=name,
             require_whole_cents=True,
-            require_nonnegative=name != "rental_income",
+            require_nonnegative=name not in ("rental_income", "schedule_1_income"),
         )
         cents[name] = _exact_cents_or_none(amount)
-        if abs(cents[name]) > 6_100_000:
+        if abs(cents[name]) > 125_000_000:
             _refuse(name, "exceeds the ordinary amount range")
+    signed = cents["schedule_1_income"] < 0
+    _confirm_facts(policy, facts, values, signed_line9=signed)
     if status == "Married/Sep":
         for k in ("qualified_tips", "qualified_overtime"):
             if cents[k]:
                 _refuse(k, "requires joint filing if married")
     if cents["qualified_tips"] + cents["qualified_overtime"] > wages:
         _refuse("w2_income", "must include all qualified tips and overtime")
-    # Keep investment income and rental profits below every NIIT threshold.
-    income = (
-        "rental_income",
-        "schedule_1_income",
-        "taxable_interest",
-        "ordinary_dividends",
+    # A signed total identifies no particular line 8 source or EIC election.
+    assignments["us_schedule_1_NetOther"] = (
+        assignments["us_schedule_1_L8z"] if signed else 0
     )
+    if signed:
+        assignments["us_schedule_1_L8z"] = 0
+    agi = wages + sum(
+        cents[k]
+        for k in (
+            "rental_income",
+            "schedule_1_income",
+            "taxable_interest",
+            "ordinary_dividends",
+        )
+    )
+    iso = cents["incentive_stock_option_gains"]
+    separate = status == "Married/Sep"
+    # Line 4 before the adjustment is at most AGI plus the ISO preference.
+    if separate and agi + iso > 64_020_000:
+        _refuse(
+            "incentive_stock_option_gains" if iso else "income",
+            "requires the provisional Form 6251 line 4 adjustment",
+        )
+    lived = values["lived_with_spouse"]
+    if lived is not None and (not separate or type(lived) is not bool):
+        _refuse("lived_with_spouse", "requires a boolean for a separate return")
+    # Wages and other ordinary income alone cannot yield tax below the
+    # Schedule R cutoff. An ISO adjustment can supply line 18 tax there.
     if (
-        any(cents[k] for k in income)
-        and wages + sum(cents[k] for k in income) > 12_500_000
+        separate
+        and values["filer_65_or_older"]
+        and agi < 1_250_000
+        and iso
+        and lived is None
     ):
-        _refuse("income", "requires NIIT screening")
-    if (
-        any(values[k] for k in _BOXES)
-        and wages + sum(cents[k] for k in income) < 6_000_000
-    ):
-        _refuse("income", "outside the age and blindness scope")
-    return _bind_no_credits(loaded, status, policy, assignments)
+        _refuse("lived_with_spouse", "needed for Schedule R eligibility")
+    assignments["us_schedule_r_Apart"] = float(lived is False)
+    return _bind_facts(loaded, status, policy, assignments)
 
 
 def _prepare(
@@ -457,6 +481,7 @@ _RESULT_NODES = {
     # Line 13b selects the computed or explicitly supplied deduction.
     "qbi": "us_form_8995_Applied",
     "amt": "us_form_6251_A11",
+    "niit": "us_form_8960_L17_tax",
     "se": "us_schedule_2_L4_se_tax",
     "medicare_wages": "us_form_8959_L12_additional_medicare_wages_rrta",
     "medicare_se": "us_form_8959_L18_additional_medicare_se",
@@ -471,7 +496,7 @@ def _result(
     lines = _evaluate_prepared(loaded, prepared, additional_outputs=_RESULT_NODES)
     tax = lines["L24a"]
     # The wage variants require actual box 5 and explicit child counts.
-    # Their investment scope excludes NIIT and EIC is zero only with an explicit negative answer.
+    # EIC is zero only with an explicit negative answer.
     return InterpretedTaxReturn(
         total_tax=tax,
         federal_total_tax=tax,
@@ -482,7 +507,7 @@ def _result(
         federal_qbi_deduction=lines["qbi"],
         federal_amt=lines["amt"],
         federal_se_tax=lines["se"],
-        federal_niit=0,
+        federal_niit=lines["niit"],
         federal_additional_medicare_tax=lines["medicare_wages"] + lines["medicare_se"],
         federal_child_tax_credit=lines["children"],
         federal_earned_income_credit=0 if prepared.eic_ineligible else None,
