@@ -374,9 +374,9 @@ def test_marginal_rate_on_collectibles_above_the_24_percent_bracket_top():
 # --- OTS -------------------------------------------------------------------
 
 # OTS refuses both inputs in every year (core._OTS_REFUSED_SPECIAL_GAIN_YEARS):
-# each year's worksheet or Form 6251 is wrong for them, and in 2020-2021,
-# where the worksheet itself is right, running it leaves a flag set that
-# miscomputes every later OTS return in the process. The control rows run.
+# each year's worksheet or Form 6251 is wrong for them, except collectibles
+# in 2020-2021, where no defect is known and the input has not been enabled.
+# The control rows run.
 # Before 2024 OTS computes neither the net investment income tax nor the
 # Additional Medicare Tax (recorded as an assumption), so those years compare
 # taxable income, regular tax and AMT.
@@ -509,8 +509,8 @@ def test_ots_reference_refuses_special_rate_gains(row):
 
 
 # Upstream defects, witnessed with the refusal lifted. Each runs OTS in a
-# fresh interpreter, because a Schedule D Tax Worksheet run leaves OTS state
-# that would miscompute later OTS returns in this test process. Strict: an
+# fresh interpreter, because lifting the refusal changes this module's state
+# for every later test in the process. Strict: an
 # OTS release that fixes the defect fails the witness, which then says to
 # retire it and its refusal (docs/upstream-ots-reports.md report 30).
 _WITNESS = """
@@ -615,40 +615,24 @@ def test_ots_special_rate_gain_defect(case_id, defect):
     _known_defect(row, _fresh_ots(case_id)[0], defect)
 
 
-# AMT a control row inherits after the low collectibles row runs first in the
-# same process, by year.
-_LEAKED_CONTROL_AMT = {2020: 1_164.0, 2021: 1_083.0}
-
-
 @pytest.mark.requires_ots
-@pytest.mark.parametrize("year", sorted(_LEAKED_CONTROL_AMT))
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="OTS never clears Do_SDTW between returns in one process (a state "
-    "reset, which the vendoring policy does not let us patch); on an XPASS "
-    "retire the year's collectibles refusal",
-)
-def test_ots_worksheet_state_does_not_leak_into_the_next_return(year):
-    """A control return after a collectibles return gets its own AMT (it does not yet).
+@pytest.mark.parametrize("year", [2020, 2021])
+def test_ots_control_return_is_unaffected_by_an_earlier_collectibles_return(year):
+    """A control return after a collectibles return equals the control alone.
 
-    In a fresh process OTS computes both rows right on their own (2020-2021
-    is where the worksheet is right and only this leak forces the refusal).
-    Any setup that goes wrong, or any third AMT, fails outright.
+    OTS never clears ``Do_SDTW`` between returns (upstream report 33). Until
+    the binding restored OTS's file-scope state before each call
+    (tenforty-pc3e), the control inherited the worksheet path and an AMT of
+    1,164 (2020) or 1,083 (2021) where the derivation has its own figure.
+    Both rows also match the derivation, so the comparison is not between
+    two wrong results.
     """
     collectibles = _row(f"{year}-single-a_collectibles-low")
     control = _row(f"{year}-single-f_control-low")
     (alone,) = _fresh_ots(control["case_id"])
-    if alone["amt"] != pytest.approx(_amount(control, "amt"), abs=TOLERANCE):
-        pytest.fail(f"control alone: AMT {alone['amt']}")
     first, after = _fresh_ots(collectibles["case_id"], control["case_id"])
-    for name, value in _ots_fields(
-        collectibles, _expected_results(collectibles)
-    ).items():
-        if first[name] != pytest.approx(value, abs=TOLERANCE):
-            pytest.fail(f"collectibles row: {name} {first[name]} != {value}")
-    if after["amt"] == pytest.approx(_amount(control, "amt"), abs=TOLERANCE):
-        return
-    if after["amt"] == pytest.approx(_LEAKED_CONTROL_AMT[year], abs=TOLERANCE):
-        raise AssertionError(f"control after collectibles: AMT {after['amt']}")
-    pytest.fail(f"control after collectibles: AMT {after['amt']}, a third value")
+    assert _ots_fields(collectibles, first) == pytest.approx(
+        _ots_fields(collectibles, _expected_results(collectibles)), abs=TOLERANCE
+    )
+    assert alone["amt"] == pytest.approx(_amount(control, "amt"), abs=TOLERANCE)
+    assert after == alone

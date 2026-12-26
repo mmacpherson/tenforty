@@ -414,10 +414,11 @@ and in addition:
   accepted from 2020.
 - **28% rate gain and unrecaptured section 1250 gain are refused.** A
   positive `collectibles_gain` or `unrecaptured_section_1250_gain` raises
-  `UnsupportedInputError` (code `ots_special_rate_gain`) in every OTS year:
-  each year's Schedule D Tax Worksheet or Form 6251 Part III miscomputes
-  them ([upstream report 30](upstream-ots-reports.md)). No backend computes
-  them for 2018–2023.
+  `UnsupportedInputError` (code `ots_special_rate_gain`) in every OTS year.
+  The year's Schedule D Tax Worksheet or Form 6251 Part III miscomputes
+  them ([upstream report 30](upstream-ots-reports.md)), except
+  `collectibles_gain` in 2020 and 2021: no defect is known there, and it
+  has not been enabled. No backend computes them for 2018–2023.
 - **No net investment income tax or Additional Medicare Tax.** Both are
   reported as zero. A return where either can apply records
   `federal.form_8960.niit_not_computed_ots_pre_2024` or

@@ -268,7 +268,7 @@ def test_rate_and_solver_entries_refuse_the_loss(entry):
     [
         (2018, "collectibles_gain", "pre-2018 layout"),
         (2019, "collectibles_gain", "starts from wages"),
-        (2021, "collectibles_gain", "never clears"),
+        (2021, "collectibles_gain", "has not enabled it for 2020 and 2021"),
         (2023, "collectibles_gain", "lines 33-43 only when line 1"),
         (2019, "unrecaptured_section_1250_gain", "no line for Schedule D line 19"),
         (2022, "unrecaptured_section_1250_gain", "lines 35-37"),

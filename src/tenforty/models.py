@@ -784,7 +784,7 @@ class TaxReturnInput(BaseModel):
             "box 2d, Schedule K-1, Form 2439) are not inputs. Computed by the "
             "federal graph for 2024-2025 only: OTS refuses a positive amount in "
             "every year (its Schedule D Tax Worksheet is wrong for it, or in "
-            "2020-2021 leaves state that corrupts later returns). States do not "
+            "2020-2021 has not been enabled). States do not "
             "apply their own treatment of collectibles; states that start from "
             "federal tax follow it. See result.assumptions."
         ),

@@ -973,13 +973,13 @@ _OTS_REFUSED_INCOMPLETE_YEARS = {
 }
 
 
-# Special-rate gains OTS cannot compute, refused on every OTS year: upstream
-# defects (docs/upstream-ots-reports.md report 30), and in 2020-2021, where the
-# worksheet is right, a flag that survives into the next return in the process.
-_OTS_SPECIAL_GAIN_STATE_LEAK = (
-    "its Schedule D Tax Worksheet sets a flag that OTS, built to file one "
-    "return per run, never clears, so every later OTS return in the same "
-    "process takes its tax and AMT from that worksheet"
+# Special-rate gains refused on every OTS year: upstream defects
+# (docs/upstream-ots-reports.md report 30), and collectibles in 2020-2021,
+# where no defect is known and the input has not been enabled.
+_OTS_SPECIAL_GAIN_NOT_ENABLED = (
+    "tenforty has not enabled it for 2020 and 2021. No defect is known in "
+    "that Schedule D Tax Worksheet, but tenforty's tests check it against an "
+    "independent derivation on one return a year only"
 )
 _OTS_REFUSED_SPECIAL_GAIN_YEARS: dict[
     str, tuple[tuple[range | tuple[int, ...], str], ...]
@@ -1001,7 +1001,7 @@ _OTS_REFUSED_SPECIAL_GAIN_YEARS: dict[
                 "taxes on them"
             ),
         ),
-        (range(2020, 2022), _OTS_SPECIAL_GAIN_STATE_LEAK),
+        (range(2020, 2022), _OTS_SPECIAL_GAIN_NOT_ENABLED),
         (
             range(2022, 2026),
             (

@@ -10,7 +10,7 @@ acknowledged it on 2026-06-29. [OpenTaxSolver 2025 v23.07](https://opentaxsolver
 includes the Arizona fix for 2025 and corrects report 12. Leave both out of
 the next email. Mike sends the remaining reports after review.
 
-**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-31 (2026-12-24) and 32 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
+**Pending from the November 4 bundle** are reports 1, 4–11 and 13–18. Reports 22 and 23 (2026-11-07 and later), 24-26 (2026-12-18), 28-31 (2026-12-24) and 32-33 (2026-12-25) are newer and not yet in that bundle. Report 3 is withdrawn
 (our own error). Report 9 was rewritten on 2026-12-18: its worksheet 10 and 11
 items are now reproduced end to end. The "Pending adjudication" section at the end lists
 OTS-vs-Tax-Calculator disagreements that are **not** yet established as OTS
@@ -1553,17 +1553,17 @@ the source and the forms:
    $162,000, long-term gain $100,000, all 28% rate gain: OTS regular tax is
    $300 above the worksheet's.
 
-Not reported, because it is not a defect in a program that files one return
-per run: `Do_SDTW` is set once a worksheet runs and never cleared, which
-matters only when, as in tenforty, one process computes many returns. (2020
-and 2021 compute the worksheet itself correctly.) The typed inputs are
-refused for this reason; the raw `evaluate_form` route still reaches the
-flag through the template's `D13` and `Collectibles` lines and is tracked
-separately (tenforty-pc3e).
+Not part of this report: `Do_SDTW` is set once a worksheet runs and never
+cleared, which matters only when one process computes many returns. That is
+report 33. It no longer reaches a tenforty result: the binding restores
+OTS's file-scope variables before every native call (tenforty-pc3e). On the
+one 28% rate gain return a year that tenforty's tests run for 2020 and 2021,
+OTS matches the worksheet.
 
 Offered tentatively: we may be misreading the source. Not patched locally: it
-changes computed figures. tenforty refuses both inputs on OTS in every year,
-and records each defect as a strict xfail in
+changes computed figures. tenforty refuses both inputs on OTS in every year
+(28% rate gain in 2020 and 2021 because it has not been enabled, not for a
+defect above), and records each defect as a strict xfail in
 `tests/special_rate_gains_fixture_test.py` (`test_ots_special_rate_gain_defect`).
 
 ---
@@ -1598,9 +1598,6 @@ Recorded as a strict xfail in `tests/special_rate_gains_fixture_test.py`
 ---
 
 ## 32. Social Security worksheet: no way to enter a married-filing-separately filer who lived with the spouse (finding OTS-SS-MFS-LIVED-WITH)
-
-**Numbering:** PR #659 may also draft a report 32. Whichever lands second
-renumbers.
 
 **Status: draft, not sent.** Mike sends.
 
@@ -1656,6 +1653,124 @@ witness (as for report 27): tenforty refuses such a
 return on OTS (`UnsupportedInputError`, "upstream OTS report 32") and the graph
 backend computes both cases. tenforty does not use OTS for Social Security
 before 2024, so earlier releases were not examined.
+
+---
+
+## 33. US 1040: `Do_SDTW` and other file-scope worksheet state carry from one return to the next in one process (finding OTS-1040-FILE-SCOPE-STATE)
+
+**Status: draft, not sent.** Mike sends.
+
+**Releases:** OpenTaxSolver2018_16.06 through OpenTaxSolver2025_23.06 (every
+tracked release)
+**File:** `src/taxsolve_US_1040_2019.c:65, 999-1006, 1793-1806` (the same
+code is at `taxsolve_US_1040_2018.c:60, 960-967, 1768-1776` and
+`taxsolve_US_1040_2025.c:71, 1379-1386, 2627-2635`)
+
+This only matters to a host that calls a program's `main` more than once in
+one process. OTS run as shipped, one return per process, is not affected, so
+this may well be outside what OTS means to support. We mention it because the
+effect on the second return is large and silent, and the change looks small.
+
+```c
+int Do_SchedD=No, Do_QDCGTW=No, Do_SDTW=No;
+...
+        if ((SchedD[18] == 0.0) && (SchedD[19] == 0.0))
+	 { /*yes*/
+	  Do_QDCGTW = Yes;
+	 } /*yes*/
+	else
+	 { /*no*/
+	  Do_SDTW = Yes;
+	  Do_QDCGTW = No;
+	 } /*no*/
+...
+   if ((!Do_SDTW) && (!Do_QDCGTW) && ((L3a > 0.0) || (Sched1[13] > 0.0) || ((SchedD[15] > 0.0) && (SchedD[16] > 0.0)) ))
+    Do_QDCGTW = Yes;
+   if (Do_QDCGTW)
+    { ... capgains_qualdividends_worksheets( status ); }
+   else
+   if (Do_SDTW)
+    { ... sched_D_tax_worksheet( status ); }
+```
+
+The three flags are file-scope and start at `No`. `main` zeroes the line
+arrays (`L`, `SchedD`, `ws_sched_D`, `amtws` and the rest) but, as far as we
+can see, never assigns `No` to the flags. Once a return with 28%-rate gain or
+unrecaptured section 1250 gain sets `Do_SDTW`, it stays set for every later
+return in that process. A later return with no such gain then:
+
+- runs `sched_D_tax_worksheet` even with no capital gains at all, when
+  `Do_QDCGTW` is not set for it, and takes its line 12a from that worksheet
+  over zeroed Schedule D lines; or
+- runs the Qualified Dividends and Capital Gain Tax Worksheet as it should,
+  but takes the `Do_SDTW` branches of Form 6251 Part III
+  (`amtws[15] = smallerof( amtws[13] + amtws[14], ws_sched_D[10] )` with
+  `ws_sched_D[10]` zero), which overstates the AMT.
+
+**Reproducer.** We compiled the unmodified release source as C with `main`
+renamed, and called it for two input files in one process:
+
+```c
+int ots_1040_main(int argc, char *argv[]);
+int main(int argc, char **argv) {
+  for (int i = 1; i < argc; i++) {
+    char *args[] = {"ots", argv[i], 0};
+    if (ots_1040_main(2, args) != 0) return 1;
+  }
+  return 0;
+}
+```
+
+```
+cc -w -c -Dmain=ots_1040_main taxsolve_US_1040_2019.c -o ots.o
+cc -w driver.c ots.o -o harness -lm
+./harness first.txt second.txt
+```
+
+`first.txt` is the 2019 template with `Status Single`, `D13 100000;` and
+`Collectibles 100000;`. With these second returns (2019, Single, one
+dependent line left at the template default):
+
+| Second return | Alone | After `first.txt` |
+|---|---|---|
+| `L1 80000;`, no gains | L12a 10,780.00, L16 10,780.00 | "Doing 'Schedule D Tax Worksheet'", L12a 13,464.00, L16 13,464.00 |
+| `L1 42200;` and one long-term sale of 100,000 at zero basis | Form 6251 line 11 0.00, L16 17,002.75 | Form 6251 line 11 1,327.25, L16 18,330.00 |
+
+The 2018 program built the same way gives, for `L1 42000;` and the same sale,
+Form 6251 line 11 0.00 alone and 1,519.00 after its `first.txt`; total tax
+17,123.00 and 18,642.00. We have not run a released OTS binary this way, and
+could not, since each is one return per process.
+
+**Other state of the same kind.** Reading the same program, these also look
+to be set by one return and not put back by the next. We saw the first change
+a later return's figures and have not found a figure the others change:
+
+- `Do_SchedD`: after any return with a Schedule D entry, a later return with
+  none prints the whole Schedule D block (all 0.00), and
+  `capgains_qualdividends_worksheets` takes its line 3 from the zeroed
+  Schedule D instead of `Sched1[13]`. In the 2019 build above, `L1 80000;`
+  with `S1_13 20000;` gives worksheet line 3 20,000.00 and L12a 4,408.75
+  alone, and line 3 0.00 and L12a 6,380.00 after the 42,200 return with the
+  long-term sale.
+- `Do_QDCGTW`, `qcgws6`, `qcgws7`: left from an earlier return's worksheet;
+  Form 6251 Part III reads `qcgws6` and `qcgws7`.
+- `total_sales`, and `over65` in the years that have it (report 15 covers the
+  2025 pair `over65you` / `over65spouse`).
+
+**Possible fix:** assign the initial values at the top of `main`, beside the
+loop that zeroes the line arrays, for example
+`Do_SchedD = Do_QDCGTW = Do_SDTW = No;  qcgws6 = qcgws7 = 0.0;`. Low
+priority, since a standalone run is not affected; offered in case embedding
+matters to you.
+
+*Local note (not for sending):* the vendored source is
+unchanged and nothing here is patched. tenforty's Cython binding copies every
+file-scope variable of the program and of its year's routines back to its
+initializer before each native call (`_restore_fresh_process_state`,
+tenforty-pc3e), so no tenforty result depends on this. The binding restore is
+permanent, not a workaround waiting on this report: it holds for every OTS
+program, whatever upstream changes. `tests/ots_fresh_process_state_test.py`
+has the sequences above as fresh-process comparisons.
 
 ---
 
