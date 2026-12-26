@@ -38,7 +38,7 @@ itemizedDeductions = form "us_schedule_a" 2026 $ do
   -- Exclude any row that needs the overall limitation until the
   -- section 68 calculation and AMT treatment are settled.
   start <- interior "IDW5" "start" (byStatusE (fmap dollars (byStatus 640600 768700 384350 640600 768700)))
-  -- Only Schedule 1-A Part V can be present here. QBI is excluded.
+  -- Line 13a includes all four Schedule 1-A parts. QBI is excluded.
   measure <- interior "IDW4" "measure" (agi .-. importForm (lineRef "us_schedule_1a" "L44"))
   _ <- keyOutput "Over" "over" "Above the overall deduction threshold" (ifPos (greaterOf choice unavailable) (measure `subtractNotBelowZero` start) (dollars 0))
   _ <- keyOutput "Applied" "applied" "Form 1040 line 12e" (ifPos use total standard)

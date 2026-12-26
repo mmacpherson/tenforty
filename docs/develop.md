@@ -215,6 +215,8 @@ adjustment. For Auto the graph checks the selected deduction during
 evaluation. Forced and spouse-mandated elections are known at preparation.
 The combined path uses ordinary income limits and Schedule A election
 guards. It accepts unequal boxes 1 and 5 and eligible spouse boxes.
+Confirm zero investment expenses, including no state tax allocated to
+investment income on Form 8960 line 9b.
 
 Neutral business confirmations are checked even at zero. Explicit
 joint splits and household credit limits stay on their own paths.

@@ -31,6 +31,8 @@ LINES = {
     **ITEMIZED,
     **AGE,
     **INVESTMENT,
+    "sec68_measure_11b_minus_13ab": ITEMIZED["idw_4"],
+    "idw_3": ITEMIZED["f1040_13a"],  # No QBI in this slice.
     "std_amount": "us_schedule_a_Standard",
     "itemized_after_overall": "us_schedule_a_L18_itemized",
     "overall_screen_threshold": "us_schedule_a_IDW5",
@@ -46,11 +48,14 @@ def loaded():
     return load_development_year(2026)
 
 
-def _credits():
-    with (ROOT / "credits/cases.csv").open(encoding="utf-8") as stream:
+def _rows(group, count):
+    with (ROOT / group / "cases.csv").open(encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
-    assert len(rows) == 78
+    assert len(rows) == count
     return rows
+
+
+ROWS = _rows("credits", 78) + _rows("salt", 66)
 
 
 def _request(loaded, row):
@@ -63,6 +68,11 @@ def _request(loaded, row):
             if row["spouse_itemizes"] == "yes"
             else "SpouseNotItemizing"
         ] = True
+    if Decimal(row["N"]) < 0:
+        flags["SignedLine9Verified"] = True
+    filer = row.get("filer_dob", row.get("filer_born"))
+    partner = row.get("spouse_dob", row.get("spouse_born"))
+    apart = row.get("lived_apart_all_2026", row.get("mfs_lived_apart"))
     spouse = 0 if row["status"] == "J" else None
     facts = CombinedFacts(
         WageOwners(Decimal(row["W"]), spouse, spouse), ordinary=flags, itemized=item
@@ -73,11 +83,16 @@ def _request(loaded, row):
         w2_income=Decimal(row["W"]),
         standard_or_itemized=row["election"],
         eitc_eligible=False,
-        filer_65_or_older=row["filer_dob"] < "1962-01-02",
-        spouse_65_or_older=bool(row["spouse_dob"] and row["spouse_dob"] < "1962-01-02"),
-        lived_with_spouse={"yes": False, "no": True, "": None}[
-            row["lived_apart_all_2026"]
+        filer_65_or_older=filer < "1962-01-02",
+        spouse_65_or_older=bool(partner and partner < "1962-01-02"),
+        lived_with_spouse={"yes": False, "yes (all year)": False, "no": True, "": None}[
+            apart
         ],
+        filer_blind=row.get("filer_blind") == "1",
+        spouse_blind=row.get("spouse_blind") == "1",
+        qualified_tips=Decimal(row.get("tips", "0")),
+        qualified_overtime=Decimal(row.get("overtime", "0")),
+        vehicle_loan_interest=Decimal(row.get("vehicle_interest", "0")),
         state_and_local_taxes=Decimal(row["T"]),
         federal_itemized=FederalItemized(
             regular_tax=float(row["R"]), amt=float(row["A"])
@@ -99,20 +114,22 @@ def _expected(row):
         name = (
             key.removeprefix("PROV_")
             .lower()
+            .replace("saltws_", "sw_")
             .replace("sch", "s")
             .replace("sr_", "schr_")
             .replace("sb_", "schb_")
         )
+        if name == "s1_8z" and Decimal(row["N"]) < 0:
+            # A signed aggregate enters line 9 directly.
+            continue
         if name in LINES:
             assert name not in cells
             cells[name] = float(cell)
     return cells
 
 
-@pytest.mark.parametrize(
-    "row", _credits(), ids=lambda r: "provisional-schedule-a-" + r["id"]
-)
-def test_credit_lines(loaded, row):
+@pytest.mark.parametrize("row", ROWS, ids=lambda r: "provisional-schedule-a-" + r["id"])
+def test_combined_lines(loaded, row):
     """Keep skipped cells distinct from explicit zeros and test the actual election."""
     facts, args = _request(loaded, row)
     bound = SCALAR.bind(**args)
@@ -125,8 +142,11 @@ def test_credit_lines(loaded, row):
         additional_outputs={k: LINES[k] for k in expected}
         | {"selected": "us_schedule_a_Selected", "elect": "us_schedule_a_Elect"},
     )
-    assert actual["selected"] == int(row["deduction_selected"] == "Itemized")
-    assert actual["elect"] == int(row["schA_19_elect_below_std"] == "X")
+    assert actual["selected"] == int(
+        row.get("deduction_selected", row.get("selection")) == "Itemized"
+    )
+    if "schA_19_elect_below_std" in row:
+        assert actual["elect"] == int(row["schA_19_elect_below_std"] == "X")
     for name, amount in expected.items():
         assert actual[name] == pytest.approx(amount, abs=ABS, rel=0), name
     result = result_2026(loaded, facts, **args)
@@ -135,9 +155,9 @@ def test_credit_lines(loaded, row):
     )
 
 
-def test_credit_zip(loaded):
-    """Exercise the entire age-credit grid through one mixed-status batch."""
-    rows = _credits()
+def test_combined_zip(loaded):
+    """Exercise the credit and SALT grids through one mixed-status batch."""
+    rows = ROWS
     requests = [_request(loaded, r) for r in rows]
     frame = evaluate_returns_2026(
         loaded,
@@ -154,8 +174,8 @@ def test_missing_living_answer_follows_auto_election(loaded):
     """Vary only the raw component amount and keep original row coordinates."""
     row = next(
         r
-        for r in _credits()
-        if r["shape"] == "M65apart"
+        for r in ROWS
+        if r.get("shape") == "M65apart"
         and r["election"] == "Auto"
         and r["spouse_itemizes"] == "no"
         and not Decimal(r["X"])
