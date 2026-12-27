@@ -112,6 +112,12 @@ def _check_catalog(coverage):
             item["source"] == "https://www.irs.gov/pub/irs-pdf/" + sources[item["id"]]
         )
         assert item["replace_when"].strip() and item["paths"]
+        if item["id"] in ("BusinessDeduction", "BusinessPhaseIn"):
+            for reference in ("surviving-spouse", "$201,750", "$403,500"):
+                assert reference in item["replace_when"]
+        if item["id"] == "BusinessPhaseIn":
+            for reference in ("UBIA", "199A(i)", "199A(d)(3)", "reduced QBI"):
+                assert reference in item["replace_when"]
         if item["id"] == "PreferentialAMT":
             for reference in ("line 13", "15%", "55(b)(3)(C)(ii)", "1(h)(1)(C)(ii)"):
                 assert reference in item["replace_when"]

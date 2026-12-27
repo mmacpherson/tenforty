@@ -155,17 +155,20 @@ def phase_in_lines():
         f8995_12="us_form_8995_L12_net_capital_gain",
         ncg_199a="us_form_8995_L12_net_capital_gain",
         sa_total_pre68=names["sa_18"],
-        f8995a_24="us_form_8995_A24",
         stat_qbi_deduction=names["f8995_17"],
-        **{f"f8995a_{n}": f"us_form_8995_A{n}" for n in (2, 3, 22, 23, 26)},
+        **{
+            f"f8995a_{n}": f"us_form_8995_A{n}"
+            for n in (*range(2, 14), 19, *range(21, 27))
+        },
     )
-    # Parts III and IV with no business wages, UBIA, REIT, PTP or cooperative amounts.
+    # No patron adjustment, REIT, PTP or cooperative amounts.
     for line, source in {
+        16: "a_13",
         17: "a_3",
-        19: "a_3",
+        18: "a_10",
         20: "_11",
-        27: "a_26",
-        32: "a_26",
+        27: "a_13",
+        32: "a_13",
         33: "_11",
         34: "_12",
         35: "_13",

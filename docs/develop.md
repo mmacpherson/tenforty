@@ -412,15 +412,33 @@ For the [higher-income cases](../tests/fixtures/active-business-2026/high/eviden
 pass `BusinessPolicy` in `CombinedFacts.business` alongside ordinary facts.
 Replace `NoQBIOrCarryovers` with the business extension confirmations.
 Declare a spouse business explicitly even at break-even. A single filer-owned
-business can use provisional Form 8995-A with zero business wages and UBIA.
+business can use provisional Form 8995-A.
 Above the Form 8995 threshold, supply `qbi_is_sstb=True` for a specified
 service business or `False` for another business. At or below the threshold
 the calculation is the same either way. The provisional
 minimum tests income after the Schedule A service reduction. Using full
-income changes 14 evidence rows. Two non-service businesses can use Form
+income changes 14 of the higher-income cases. Two non-service businesses can use Form
 8995 up to the joint threshold. The combined path allows household box 1
 and box 5 up to $5 million each and profits from −$100,000 to $1.25 million
 per owner. It supports gains and itemizing within their existing limits.
+
+For [business wages and property](../tests/fixtures/active-business-2026/property/evidence.md),
+replace `NoBusinessWagesOrUBIA` with both `property_confirmations` from
+the business extension. Enter `qbi_w2_wages` as wages paid by the business,
+already expensed in Schedule C profit. Enter `qbi_ubia` as the unadjusted
+basis of qualified property immediately after acquisition. Each input
+takes nonnegative whole cents. A nonzero amount requires a single
+business. The owner's own W-2 wages still enter through `w2_income`.
+
+For a specified service business in the phase-in range, Schedule A of
+Form 8995-A reduces business income, wages and basis by the same
+percentage. Part II selects the greater of half the wages or a quarter
+of wages plus 2.5% of basis. Part III phases in only the excess of
+the tentative deduction over that limit. The private calculation uses
+the reduced service income for the $1,000 minimum test and the $201,750
+threshold for a qualifying surviving spouse. Both readings await final
+2026 instructions.
+
 The [mixed cases](../tests/fixtures/active-business-2026/mixed/evidence.md)
 include age and blind boxes, employee tips and overtime, vehicle interest,
 passive rent and verified other income. Active profit is excluded from

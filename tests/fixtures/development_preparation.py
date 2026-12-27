@@ -430,8 +430,14 @@ def _has_gains(facts):
     )
 
 
+_BUSINESS_LIMIT_INPUTS = {
+    "qbi_w2_wages": "us_form_8995_Paid",
+    "qbi_ubia": "us_form_8995_UBIA",
+}
+
+
 def _with_business(handled):
-    return handled | _BUSINESS | {"qbi_is_sstb"}
+    return handled | _BUSINESS | {"qbi_is_sstb"} | _BUSINESS_LIMIT_INPUTS.keys()
 
 
 _RETIREMENT = {
@@ -954,10 +960,27 @@ def _ordinary(
         required = list(extension["confirmations"])
         if status != "Married/Joint":
             required.append("CoveredWagesEqualCappedBox1")
+        extra = _business_inputs(boxes, status, values, extension=business)
+        use_limits = isinstance(business.confirmations, Mapping) and any(
+            k in business.confirmations for k in extension["property_confirmations"]
+        )
+        for name, node in _BUSINESS_LIMIT_INPUTS.items():
+            amount, extra[node] = _parse_amount(
+                values[name],
+                field=name,
+                require_nonnegative=True,
+                require_whole_cents=True,
+            )
+            if amount and business.spouse_business:
+                _refuse(name, "cannot allocate a household amount to two businesses")
+            if amount and not use_limits:
+                _refuse(name, "requires verified business wages and property basis")
+        if use_limits:
+            required.remove("NoBusinessWagesOrUBIA")
+            required.extend(extension["property_confirmations"])
         _check_all_true_flags(
             business.confirmations, tuple(required), bucket="confirmations"
         )
-        extra = _business_inputs(boxes, status, values, extension=business)
         if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
             _refuse("facts.business", "invalid business input bindings")
         assignments.update(extra)
