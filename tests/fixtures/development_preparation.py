@@ -66,7 +66,9 @@ class ItemizedFacts(OrdinaryFacts):
 
 @dataclass(frozen=True)
 class _OrdinaryWithScheduleA(ItemizedFacts):
-    """Both groups share a single set of owner and status facts."""
+    """Ordinary income and optional gains share the Schedule A election."""
+
+    preferential: bool = False
 
 
 LegacyFacts = HouseholdFacts | OrdinaryFacts | ActiveBusinessFacts | ItemizedFacts
@@ -377,11 +379,20 @@ _ITEMIZED = frozenset(
 )
 
 
+def _has_gains(facts):
+    return isinstance(facts, _PreferentialFacts) or (
+        isinstance(facts, _OrdinaryWithScheduleA) and facts.preferential
+    )
+
+
 def _handled(facts):
-    if isinstance(facts, _PreferentialFacts) or (
+    if _has_gains(facts) or (
         isinstance(facts, CombinedFacts) and facts.gains is not None
     ):
-        return HANDLED | ORDINARY | _GAINS.keys()
+        itemizing = isinstance(facts, _OrdinaryWithScheduleA) or (
+            isinstance(facts, CombinedFacts) and facts.itemized is not None
+        )
+        return HANDLED | ORDINARY | _GAINS.keys() | (_ITEMIZED if itemizing else set())
     if isinstance(facts, CombinedFacts):
         if facts.ordinary is not None:
             if facts.itemized is not None and facts.business is None:
@@ -551,9 +562,7 @@ def _ordinary(
             _refuse(name, "requires a married return")
         assignments[node] = float(values[name])
     cents = {}
-    preferential = isinstance(facts, _PreferentialFacts)
-    if preferential:
-        policy = loaded.coverage["preferential_income"]
+    preferential = _has_gains(facts)
     for name, node in (_AMOUNTS | _GAINS if preferential else _AMOUNTS).items():
         amount, assignments[node] = _parse_amount(
             values[name],
@@ -590,7 +599,11 @@ def _ordinary(
         assignments["us_schedule_b_L5"] = cents["ordinary_dividends"] / 100
     signed = cents["schedule_1_income"] < 0
     itemizing = isinstance(facts, _OrdinaryWithScheduleA)
-    if itemizing:
+    if preferential:
+        policy = loaded.coverage[
+            "preferential_itemized" if itemizing else "preferential_income"
+        ]
+    elif itemizing:
         policy = loaded.coverage["ordinary_itemized"]
     _confirm_facts(policy, facts, values, signed_line9=signed)
     if itemizing:
@@ -665,17 +678,25 @@ def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
         _refuse("facts.owners", "requires wage owners")
     boxes = (owners.primary_box5, owners.spouse_box1, owners.spouse_box5)
     if facts.gains is not None:
-        if facts.ordinary is None or any(
-            g is not None for g in (facts.household, facts.business, facts.itemized)
+        if (
+            facts.ordinary is None
+            or facts.household is not None
+            or facts.business is not None
         ):
             _refuse(
-                "facts.gains", "requires the ordinary standard deduction group alone"
+                "facts.gains",
+                "requires ordinary income without business or household groups",
             )
-        policy = loaded.coverage["preferential_income"]
+        policy = loaded.coverage[
+            "preferential_itemized"
+            if facts.itemized is not None
+            else "preferential_income"
+        ]
         _check_all_true_flags(
             facts.gains, tuple(policy["gain_confirmations"]), bucket="confirmations"
         )
-        return _PreferentialFacts(facts.ordinary, *boxes)
+        if facts.itemized is None:
+            return _PreferentialFacts(facts.ordinary, *boxes)
     if facts.household is not None:
         policy = facts.household
         if not isinstance(policy, HouseholdPolicy) or any(
@@ -701,15 +722,22 @@ def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
                 _refuse("facts.itemized", "requires two confirmation mappings")
             # The ordinary group owns status, ages and all exclusions shared
             # with Schedule A. The latter owns only its component evidence.
+            policy = loaded.coverage[
+                "preferential_itemized"
+                if facts.gains is not None
+                else "ordinary_itemized"
+            ]
             _check_all_true_flags(
                 facts.itemized,
-                tuple(loaded.coverage["ordinary_itemized"]["deduction_confirmations"]),
+                tuple(policy["deduction_confirmations"]),
                 bucket="confirmations",
             )
             if facts.ordinary.keys() & facts.itemized.keys():
                 _refuse("facts.itemized", "duplicate confirmation")
             return _OrdinaryWithScheduleA(
-                dict(facts.ordinary) | dict(facts.itemized), *boxes
+                dict(facts.ordinary) | dict(facts.itemized),
+                *boxes,
+                preferential=facts.gains is not None,
             )
         # Ordinary admission still checks every non-neutral argument. A second
         # group may contribute only confirmations consistent with that return.

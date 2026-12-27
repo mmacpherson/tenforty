@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from tenforty import FederalItemized
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -31,6 +32,13 @@ ABS = 1e-8
 LINES = {
     **ITEMIZED,
     **INVESTMENT,
+    "std_amount": "us_schedule_a_Standard",
+    "sa_18_screen_measure": ITEMIZED["idw_4"],
+    "idw_3": ITEMIZED["f1040_13a"],
+    "f6251_3_houseboat_interest": ITEMIZED["f6251_3"],
+    "s1a_37": ITEMIZED["f1040_11b"],
+    "itemized_before_s68": ITEMIZED["sa_18"],
+    "itemized_after_s68": ITEMIZED["sa_18"],
     "sb_6": "us_schedule_b_L6_dividends",
     **{
         "sd_" + name.split("_")[0]: "us_schedule_d_L" + name
@@ -90,6 +98,11 @@ def _expected(row):
             .replace("_l", "_")
             .replace("qdcg_", "qdcgtw_")
         )
+        if "regular_route" in row:
+            # This set uses schD for the form and SD for its tax worksheet.
+            if key.startswith("PROV_SD_"):
+                k = k.replace("sd_", "sdtw_")
+            k = k.replace("qd_", "qdcgtw_").replace("saltws_", "sw_")
         if k[0].isdigit():
             k = "f" + k
         if k in LINES:
@@ -102,6 +115,7 @@ def _cases():
         ("qualified", 133),
         ("special", 77),
         ("amt", 101),
+        ("itemized", 94),
     ):
         with (ROOT / group / "cases.csv").open(encoding="utf-8") as stream:
             rows = list(csv.DictReader(stream))
@@ -120,18 +134,43 @@ def loaded():
 
 def _request(loaded, row):
     status = row["status"]
-    policy = loaded.coverage["preferential_income"]
+    itemizing = "election" in row
+    policy = loaded.coverage[
+        "preferential_itemized" if itemizing else "preferential_income"
+    ]
     flags = dict.fromkeys(policy["confirmations"], True)
     if status == "M":
-        flags["SpouseNotItemizing"] = True
+        flags[
+            "SpouseItemizes"
+            if row.get("spouse_itemizes") == "Y"
+            else "SpouseNotItemizing"
+        ] = True
     spouse = 0 if status == "J" else None
+    deductions = (
+        {key: flags.pop(key) for key in policy["deduction_confirmations"]}
+        if itemizing
+        else None
+    )
     facts = CombinedFacts(
         WageOwners(Decimal(row["W"]), spouse, spouse),
         ordinary=flags,
+        itemized=deductions,
         gains=dict.fromkeys(policy["gain_confirmations"], True),
     )
     return facts, dict(
         year=2026,
+        standard_or_itemized=row.get("election", "Auto"),
+        state_and_local_taxes=Decimal(row.get("T", "0")),
+        federal_itemized=FederalItemized(
+            regular_tax=float(row["R"]), amt=float(row["A"])
+        )
+        if itemizing
+        else None,
+        filer_65_or_older=row.get("filer_age") == "65",
+        filer_blind=row.get("filer_blind") == "Y",
+        qualified_tips=Decimal(row.get("tips", "0")),
+        qualified_overtime=Decimal(row.get("overtime", "0")),
+        vehicle_loan_interest=Decimal(row.get("vehicle_interest", "0")),
         filing_status=STATUS[status],
         eitc_eligible=False,
         w2_income=Decimal(row["W"]),
@@ -194,11 +233,30 @@ def test_preferential_lines(loaded, row):
         prepared,
         additional_outputs={k: LINES[k] for k in expected}
         | {
+            "itemized": "us_schedule_a_Selected",
+            "elect": "us_schedule_a_Elect",
+            "over": "us_schedule_a_Over",
             "special": "us_schedule_d_Special",
             "preferred": "us_schedule_d_Preferential",
         },
     )
     route = row.get("route", row.get("PROV_route"))
+    if "regular_route" in row:
+        route = {
+            "QDCG Tax Worksheet": "QDCGTW",
+            "Schedule D Tax Worksheet": "SDTW",
+            "Tax Computation Worksheet": "TT/TCW",
+        }[row["regular_route"]]
+        assert actual["itemized"] == int(row["selection"] == "Itemized")
+        assert actual["over"] == 0
+        if row["PROV_SA_19_box"]:
+            assert actual["elect"] == int(row["PROV_SA_19_box"] == "Yes")
+        assert (actual["sa_18_screen_measure"] > 384350) == (
+            row["PROV_SA_18_screen_yes"] == "Yes"
+        )
+        if row["PROV_SA_18_screen_yes"] == "Yes":
+            assert row["PROV_IDW_6"] == "No"
+            assert actual["idw_4"] <= actual["idw_5"]
     assert route in ("SDTW", "QDCGTW", "TT/TCW")
     assert actual["special"] == int(route == "SDTW")
     assert actual["preferred"] == int(route != "TT/TCW")
@@ -303,7 +361,59 @@ def test_qualified_floor_and_owner_checks(loaded):
     assert _prepared(loaded, facts, args) == _prepared(
         loaded, facts, args | {"ordinary_dividends": 6000}
     )
-    for extra in (dict(itemized={}), dict(business={}), dict(ordinary=None)):
+    with pytest.raises(DevelopmentRefusalError, match="Missing required confirmations"):
+        result_2026(loaded, replace(facts, itemized={}), **args)
+    for extra in (dict(business={}), dict(ordinary=None)):
         with pytest.raises(DevelopmentRefusalError) as err:
             result_2026(loaded, replace(facts, **extra), **args)
         assert err.value.field == "facts.gains"
+
+
+@given(
+    status=st.sampled_from(tuple(STATUS)),
+    cents=st.integers(0, 30_000_000),
+    taxes=st.integers(0, 8_000_000),
+    other=st.integers(0, 8_000_000),
+)
+def test_zero_gains_preserve_schedule_a(loaded, status, cents, taxes, other):
+    """Drop the gain group and keep both the elected deduction and the result."""
+    row = ROWS[0] | dict(
+        status=status,
+        W=str(Decimal(cents) / 100),
+        election="Auto",
+        R=str(Decimal(other) / 100),
+        A="0",
+        T=str(Decimal(taxes) / 100),
+        ST="0",
+        LT="0",
+    )
+    facts, args = _request(loaded, row)
+    ordinary = replace(facts, gains=None)
+    assert _prepared(loaded, facts, args) == _prepared(loaded, ordinary, args)
+    assert result_2026(loaded, facts, **args) == result_2026(loaded, ordinary, **args)
+
+
+def test_gains_move_itemized_return_across_both_guards(loaded):
+    """A cent of LT gain can cross section 68 or the separate add-back threshold."""
+    for status, wages, election, stage, field in [
+        ("S", 640600, "Auto", "evaluate", "us_schedule_a_Over"),
+        ("M", 640200, "Standard", "prepare", "income"),
+    ]:
+        facts, args = _request(
+            loaded,
+            ROWS[0]
+            | dict(
+                status=status,
+                W=str(wages),
+                election=election,
+                T="0",
+                R="0",
+                A="0",
+                ST="0",
+                LT="0",
+            ),
+        )
+        result_2026(loaded, facts, **args)
+        with pytest.raises(DevelopmentRefusalError) as err:
+            result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
+        assert (err.value.stage, err.value.field) == (stage, field)

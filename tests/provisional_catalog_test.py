@@ -18,14 +18,17 @@ def _check_catalog(coverage):
     bindings["/coverage/itemized/provisional_item"] = "ItemizedWorksheet"
     assert coverage["ordinary_itemized"]["provisional_item"] == "ItemizedWorksheet"
     bindings["/coverage/ordinary_itemized/provisional_item"] = "ItemizedWorksheet"
+    assert coverage["preferential_itemized"]["provisional_item"] == "ItemizedWorksheet"
+    bindings["/coverage/preferential_itemized/provisional_item"] = "ItemizedWorksheet"
     for key, item in {
         "regular": "OrdinaryRoute",
         "special": "ScheduleDWorksheet",
         "amt": "PreferentialAMT",
         "niit": "GainNIIT",
     }.items():
-        assert coverage["preferential_income"][key] == item
-        bindings[f"/coverage/preferential_income/{key}"] = item
+        for group in ("preferential_income", "preferential_itemized"):
+            assert coverage[group][key] == item
+            bindings[f"/coverage/{group}/{key}"] = item
     expected = {
         "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
