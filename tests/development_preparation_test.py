@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from tenforty import core, evaluate_return, evaluate_returns
-from tenforty.models import FederalItemized
+from tenforty.models import FederalItemized, LegacyItemizedDeductionsWarning
 from tenforty.state_facts import OH
 from tests.development_runner import DevelopmentRefusalError, load_development_year
 from tests.fixtures.combined_replay import check_combined_replay
@@ -84,7 +84,7 @@ def _witness(name):
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize("name", NEUTRAL)
-def test_unavailable_input_refused_by_name(loaded, name):
+def test_unavailable_input_refused_by_name(loaded, name, recwarn):
     """Exercise each unsupported argument with a non-default value."""
     with pytest.raises(DevelopmentRefusalError) as exc:
         evaluate_2026(
@@ -92,6 +92,8 @@ def test_unavailable_input_refused_by_name(loaded, name):
         )
     assert (exc.value.stage, exc.value.field) == ("prepare", name)
     assert name in str(exc.value)
+    if name == "itemized_deductions":
+        recwarn.pop(LegacyItemizedDeductionsWarning)
 
 
 @pytest.mark.requires_graph

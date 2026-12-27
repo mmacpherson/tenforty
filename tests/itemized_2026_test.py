@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import FederalItemized
+from tenforty import FederalItemized, LegacyItemizedDeductionsWarning, state_facts
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -202,3 +202,121 @@ def test_graph_checks_spouse_itemization_even_with_standard_requested(loaded):
     with pytest.raises(DevelopmentRefusalError) as error:
         _evaluate_prepared(loaded, replace(prepared, node_inputs=inputs))
     assert (error.value.stage, error.value.field) == ("evaluate", "us_schedule_a_Over")
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        r
+        for group in ("choice", "salt", "limit")
+        for r in _rows(group)
+        if float(r["R"]) == float(r["A"]) > 0
+    ],
+    ids=_id,
+)
+def test_legacy_aggregate(loaded, row):
+    """Use equal-amount cases only. The warning follows input, the record follows selection."""
+    facts, args = _request(loaded, row)
+    args["itemized_deductions"] = args.pop("federal_itemized").regular_tax
+    check_combined_replay(loaded, facts, **args)
+    with pytest.warns(
+        LegacyItemizedDeductionsWarning, match="itemized_deductions is deprecated"
+    ) as warnings:
+        if _blocked(row):
+            with pytest.raises(DevelopmentRefusalError) as error:
+                result_2026(loaded, facts, **args)
+            assert (error.value.stage, error.value.field) == (
+                "evaluate",
+                "us_schedule_a_Over",
+            )
+            return
+        result = result_2026(loaded, facts, **args)
+    assert len(warnings) == 1
+    expected = dict(_expected(row))
+    assert result.federal_total_tax == pytest.approx(
+        expected["f1040_24a"], abs=ABS, rel=0
+    )
+    assert result.federal_taxable_income == pytest.approx(
+        expected["f1040_15"], abs=ABS, rel=0
+    )
+    assert result.federal_amt == pytest.approx(expected["f6251_11"], abs=ABS, rel=0)
+    selected = row.get("selection") or row.get("selected") or row["selected_deduction"]
+    if selected == "itemized":
+        (record,) = result.assumptions
+        assert (record.id, record.input_path, record.value) == (
+            "federal.itemized_deductions.legacy_amt",
+            "federal_itemized.amt",
+            "allowed",
+        )
+        assert record == state_facts.legacy_itemized_assumption("graph")
+    else:
+        assert selected == "standard"
+        assert result.assumptions == ()
+
+
+@pytest.mark.parametrize("mode", ["zip", "cross"])
+def test_legacy_batch(loaded, mode):
+    """Preserve the aggregate input and warn once even when two rows itemize."""
+    row = next(r for r in _rows("choice") if float(r["R"]) == float(r["A"]) > 0)
+    facts, args = _request(loaded, row)
+    amount = args.pop("federal_itemized").regular_tax
+    args.update(
+        mode=mode,
+        standard_or_itemized=["Standard", "Itemized", "Itemized"],
+        itemized_deductions=[amount, amount, amount] if mode == "zip" else amount,
+    )
+    with pytest.warns(LegacyItemizedDeductionsWarning) as warnings:
+        frame = evaluate_returns_2026(loaded, facts, **args)
+    assert len(warnings) == 1
+    assert frame["itemized_deductions"].to_list() == [amount] * 3
+    for col in ("federal_itemized_regular_tax", "federal_itemized_amt"):
+        assert frame[col].null_count() == 3
+    record = state_facts.legacy_itemized_assumption("graph").to_json()
+    assert frame["assumptions"].to_list() == [[], [record], [record]]
+
+
+def test_legacy_conflict(loaded):
+    """Even disjoint rows cannot use both formats in a single request."""
+    facts, args = _request(loaded, _rows("choice")[0])
+    with (
+        pytest.warns(LegacyItemizedDeductionsWarning),
+        pytest.raises(DevelopmentRefusalError) as error,
+    ):
+        result_2026(loaded, facts, **args, itemized_deductions=1)
+    assert error.value.field == "itemized_deductions"
+    args["federal_itemized"] = [args["federal_itemized"], None]
+    with pytest.raises(DevelopmentRefusalError) as error:
+        evaluate_returns_2026(
+            loaded, facts, **args, mode="zip", itemized_deductions=[0, 1]
+        )
+    assert error.value.field == "itemized_deductions"
+
+
+@pytest.mark.parametrize("bad", [-1, 0.001, 5000000.01])
+def test_legacy_amount_limits(loaded, bad):
+    """Use the same whole-cent support envelope as the structured fields."""
+    facts, args = _request(loaded, _rows("choice")[0])
+    args.pop("federal_itemized")
+    with (
+        pytest.warns(LegacyItemizedDeductionsWarning),
+        pytest.raises(DevelopmentRefusalError) as error,
+    ):
+        result_2026(loaded, facts, **args, itemized_deductions=bad)
+    assert error.value.field == "itemized_deductions"
+
+
+def test_legacy_zero_is_neutral(loaded, recwarn):
+    """The default zero permits structured deductions without a warning or record."""
+    facts, args = _request(
+        loaded,
+        next(
+            r
+            for r in _rows("choice")
+            if r["R"] != r["A"] and r["selection"] == "itemized"
+        ),
+    )
+    result = result_2026(loaded, facts, **args, itemized_deductions=0)
+    frame = evaluate_returns_2026(loaded, facts, **args, itemized_deductions=0)
+    assert result.assumptions == ()
+    assert frame["assumptions"].to_list() == [[]]
+    assert not any(w.category is LegacyItemizedDeductionsWarning for w in recwarn)
