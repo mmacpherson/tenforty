@@ -1,7 +1,7 @@
 -- | Schedule D (2026) page 2 and Form 1040 line 7a.
 -- https://www.irs.gov/pub/irs-pdf/f1040sd.pdf
 -- Both special amounts are supplied after their component worksheets.
-module USScheduleD_2026 (scheduleD, gainInputs, regularTax, partIII, recoverCent) where
+module USScheduleD_2026 (scheduleD, gainInputs, regularTax, partIII) where
 
 import Data.Text (Text)
 import FederalTaxTable (form1040TaxOnAmount)
@@ -14,9 +14,7 @@ scheduleD :: Either FormError Form
 scheduleD = form "us_schedule_d" 2026 $ do
   short <- keyInput "L7" "short" "Net short-term gain or loss"
   long <- keyInput "L15" "long" "Net long-term gain or loss"
-  -- Opposite signs can put a one-cent gain or loss at a Tax Table edge.
-  let cents x = roundE (x .*. rate 100)
-  net <- interior "L16" "net" (dollars 1 .*. ((cents short .+. cents long) ./. dollars 100))
+  net <- interior "L16" "net" (short .+. long)
   let yes x = ifPos x (dollars 1) (dollars 0)
   eligible <- interior "L17" "both_gains" (yes (smallerOf net long))
   collectibles <- keyInput "L18" "collectibles" "28% rate gain included in line 15"
@@ -41,22 +39,6 @@ fifteenTop = byStatusE (fmap dollars (byStatus 545500 613700 306850 579600 61370
 fromD :: LineId -> Expr Dollars
 fromD lid = importForm (lineRef "us_schedule_d" lid)
 
--- Report amounts at whole-cent boundaries without letting cancellation
--- send a worksheet's ordinary base to the preceding Tax Table row.
-ordinaryBase :: Expr Dollars -> Expr Dollars -> Expr Dollars
-ordinaryBase total preferred = recoverCent (total `subtractNotBelowZero` preferred)
-
-recoverCent :: Expr Dollars -> Expr Dollars
-recoverCent raw =
-  -- Cancellation error follows total income, even for a small base.
-  -- At $5 million one binary64 ulp is about $9.3e-10. A $1e-8 window
-  -- absorbs several ulps while moving continuous tax by at most
-  -- \$3.7e-9 at 37%. A genuine sub-cent base just below a Tax Table
-  -- boundary within this window can still land in the higher row.
-  let cent = dollars 1 .*. (roundE (raw .*. rate 100) ./. dollars 100)
-      distance = greaterOf (raw .-. cent) (cent .-. raw)
-   in ifGte (dollars 1e-8) distance cent raw
-
 -- https://www.irs.gov/pub/irs-dft/i1040gi--dft.pdf line 16
 -- https://www.irs.gov/pub/irs-dft/i1040sd--dft.pdf Schedule D Tax Worksheet
 regularTax :: Expr Dollars -> FormBuilder (Expr Dollars)
@@ -68,7 +50,7 @@ regularTax taxable = do
   q2 <- cell "Q2" (importForm (lineRef "wages" "L3a"))
   q3 <- cell "Q3" (max0 (smallerOf (fromD "L15") (fromD "L16")))
   q4 <- cell "Q4" (q2 .+. q3)
-  q5 <- cell "Q5" (ordinaryBase taxable q4)
+  q5 <- cell "Q5" (subtractNotBelowZero taxable q4)
   q6 <- cell "Q6" zeroTop
   q7 <- cell "Q7" (smallerOf taxable q6)
   q8 <- cell "Q8" (smallerOf q5 q7)
@@ -95,7 +77,7 @@ regularTax taxable = do
   d11 <- cell "D11" (fromD "L18" .+. fromD "L19")
   d12 <- cell "D12" (smallerOf q3 d11)
   d13 <- cell "D13" (q4 `subtractNotBelowZero` d12)
-  d14 <- cell "D14" (ordinaryBase taxable d13)
+  d14 <- cell "D14" (subtractNotBelowZero taxable d13)
   d17 <- cell "D17" (smallerOf d14 q7)
   d19 <- cell "D19" (smallerOf taxable top24)
   d20 <- cell "D20" (smallerOf d14 d19)

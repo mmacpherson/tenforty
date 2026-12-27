@@ -23,6 +23,7 @@ from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     ActiveBusinessFacts,
+    BatchRefusal,
     BusinessPolicy,
     WageOwners,
     _prepare,
@@ -92,10 +93,9 @@ def _inputs(loaded, facts, args):
 
 
 def _raw(loaded, prepared, nodes):
-    from tenforty.graphlib import Runtime
 
     # For a stopped 8995-A row only upstream cells have evidence.
-    runtime = Runtime(loaded.graph, _filing_status_to_runtime(prepared.filing_status))
+    runtime = loaded.graph.runtime(_filing_status_to_runtime(prepared.filing_status))
     for name, value in prepared.node_inputs.items():
         runtime.set(name, value)
     return {k: runtime.eval(v) for k, v in nodes.items()}
@@ -572,3 +572,97 @@ def test_business_gains_tax_table_edges(loaded, qualified):
             assert actual["f1040_24a"] == pytest.approx(
                 midpoint_tax + 5651.82, abs=ABS, rel=0
             ), (n, line)
+
+
+def _sole_business(loaded, status, wages, profit):
+    return phase_in_request(
+        loaded,
+        dict(
+            status=status,
+            W=wages,
+            filer_box5=wages,
+            F=profit,
+            B="",
+            spouse_box1="0",
+            spouse_box5="0",
+            spouse_box3="0",
+            filer_covered_wages=min(Decimal(wages), 184500),
+            mode="Standard",
+            F_class="nonSSTB",
+            O="0",
+            QD="0",
+            ST="0",
+            LT="0",
+            X="0",
+            I="0",
+            T="0",
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "wages,profit,taxable,tax",
+    [
+        ("43223.17", "45565.11", "59999.999999998", 7907),
+        ("39925.91", "50000", "60000", 7918),
+        ("36628.65", "54434.89", "60000.000000002", 7918),
+    ],
+)
+@pytest.mark.parametrize("transport", [Decimal, float])
+def test_business_subcent_table_boundary(
+    loaded, wages, profit, taxable, tax, transport
+):
+    """AGY witness and reflections. Pub 1040 (2026) Tax Table, Single, pp. 9-10."""
+    facts, args = _sole_business(loaded, "S", wages, profit)
+    args.update(
+        w2_income=transport(wages),
+        self_employment_income=transport(profit),
+        vehicle_loan_interest=1000,
+    )
+    actual = _evaluate_prepared(
+        loaded,
+        _inputs(loaded, facts, args),
+        additional_outputs={
+            "ti": "us_1040_L15_taxable_income",
+            "tax": "us_1040_L16_ordinary_tax",
+        },
+    )
+    assert actual["ti"] == float(taxable)
+    assert actual["tax"] == tax
+
+
+@pytest.mark.parametrize(
+    "status,threshold,deduction",
+    [
+        ("S", 201750, 16100),
+        ("H", 201750, 24150),
+        ("Q", 201750, 32200),
+        ("M", 201775, 16100),
+        ("J", 403500, 32200),
+    ],
+)
+def test_business_type_at_threshold(loaded, status, threshold, deduction):
+    """$100 profit is below the Schedule SE stop. Route on AGI less the standard deduction."""
+    wages = Decimal(threshold + deduction - 100)
+    low, tie, high = [
+        _sole_business(loaded, status, wages + step, 100)
+        for step in (Decimal("-0.01"), 0, Decimal("0.01"))
+    ]
+    for facts, args in (low, tie, high):
+        explicit = result_2026(loaded, facts, **args)
+        args.pop("qbi_is_sstb")
+        if facts == high[0]:
+            with pytest.raises(DevelopmentRefusalError) as error:
+                result_2026(loaded, facts, **args)
+            assert (error.value.stage, error.value.field) == ("evaluate", "qbi_is_sstb")
+            result_2026(loaded, facts, **args, qbi_is_sstb=True)
+        else:
+            assert result_2026(loaded, facts, **args) == explicit
+    with pytest.raises(BatchRefusal) as batch:
+        evaluate_returns_2026(
+            loaded,
+            [low[0], tie[0], high[0]],
+            mode="zip",
+            **(tie[1] | {"w2_income": [a["w2_income"] for _, a in (low, tie, high)]}),
+        )
+    assert (batch.value.row_index, batch.value.field) == (2, "qbi_is_sstb")

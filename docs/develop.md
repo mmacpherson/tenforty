@@ -194,6 +194,19 @@ Schedule 8812 line 13. These paths return line 24a. The
 [signature test](../tests/development_preparation_test.py) requires a policy
 for each parameter and checks that unsupported values name the field.
 
+The runner evaluates each row with the released exact runtime. It reads
+a float using its shortest decimal spelling and accepts a Decimal only
+when the native input transport preserves that spelling's value. Whole-cent
+policies still apply. Each worksheet uses the exact upstream amounts,
+including when picking a Tax Table row. A value on a row boundary takes
+the row starting there. The runner returns floats for requested outputs.
+
+For these private comparisons, the existing absolute fixture allowance
+of $0.00000001 covers conversion of the final line values to binary64.
+Even at $5 million one unit in the last place is less than $0.000000001.
+No allowance enters a worksheet decision. Test discontinuities directly
+using the printed table cell, and check tiny positive balances by equality.
+
 For the same private calls, `CombinedFacts` takes one `WageOwners`
 and optional groups. Pass the household confirmations, exclusions,
 spouse confirmations and credit limit in `household=HouseholdPolicy(...)`.
@@ -370,7 +383,9 @@ pass `BusinessPolicy` in `CombinedFacts.business` alongside ordinary facts.
 Replace `NoQBIOrCarryovers` with the business extension confirmations.
 Declare a spouse business explicitly even at break-even. A single filer-owned
 business can use provisional Form 8995-A with zero business wages and UBIA.
-For a specified service business, set `qbi_is_sstb=True`. The provisional
+Above the Form 8995 threshold, supply `qbi_is_sstb=True` for a specified
+service business or `False` for another business. At or below the threshold
+the calculation is the same either way. The provisional
 minimum tests income after the Schedule A service reduction. Using full
 income changes 14 evidence rows. Two non-service businesses can use Form
 8995 up to the joint threshold. The combined path allows household box 1

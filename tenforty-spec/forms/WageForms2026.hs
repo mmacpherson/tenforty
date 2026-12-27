@@ -9,20 +9,20 @@ module WageForms2026 (wageForms, excludedInputs, boxInputs, boxDescriptors, requ
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Refundable2026 (netOfHalfSE, refundable)
+import Refundable2026 (refundable)
 import TenForty
 import US1040Core_2026 (ordinary1040With)
 import USForm2441_2026 (wageCare)
 import USForm6251_2026 (wageAMT)
 import USForm8812_2026 (wageCredits)
-import USForm8880_2026 (wageForm8880)
+import USForm8880_2026 (usForm8880_2026)
 import USForm8889_2026 (wageHSA)
 import USForm8959_2026 (usForm8959_2026)
 import USForm8960_2026 (investmentTax)
 import USForm8995_2026 (simpleBusiness)
 import USSchedule1A_2026 (schedule1A)
 import USScheduleA_2026 (itemizedDeductions, itemizedInputs)
-import USScheduleD_2026 (gainInputs, recoverCent, regularTax, scheduleD)
+import USScheduleD_2026 (gainInputs, regularTax, scheduleD)
 import USScheduleR_2026 (ageCredit)
 import USScheduleSE_2026 (earningsFloor, scheduleSEFor, usScheduleSE_2026)
 import WagePolicy2026 (Household (..), box1Floor, investmentLimit, seCeiling, seMinimum)
@@ -49,7 +49,7 @@ wageForms =
     ("us_schedule_2_2026.json", schedule),
     ("us_form_2441_2026.json", wageCare >>= wire [("L4", lineRef "wages" "EarnedA"), ("Spouse", lineRef "wages" "EarnedB"), ("L7", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_form_8812_2026.json", wageCredits >>= wire [("Credits", lineRef "us_schedule_3" "L8"), ("L1", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
-    ("us_form_8880_2026.json", wageForm8880 >>= wire [("S2", lineRef "us_schedule_3" "L2"), ("S6d", lineRef "us_schedule_r" "L22"), ("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
+    ("us_form_8880_2026.json", usForm8880_2026 >>= wire [("S2", lineRef "us_schedule_3" "L2"), ("S6d", lineRef "us_schedule_r" "L22"), ("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_schedule_3_2026.json", credits),
     ("us_form_8889_2026.json", wageHSA),
     ("us_schedule_1_2026.json", adjustments),
@@ -67,33 +67,8 @@ wageForms =
     wire links frm = case connectInputs frm links of
       Left lid -> Left (UndefinedLine lid lid)
       Right wired -> Right wired
-    -- Equal whole-cent changes to wages and the HSA deduction must not
-    -- move AGI across a Tax Table boundary. Recover the integer cents
-    -- before subtracting. Single wages can have finer precision, so
-    -- preserve raw subtraction when the wage fails a cent round trip.
-    -- Schedule SE line 13 can have sub-cent precision. Keep it intact.
-    adjustedIncome wages deduction =
-      let toCents amount = roundE (amount .*. rate 100)
-          fromCents amount = dollars 1 .*. (amount ./. dollars 100)
-          raw = wages .-. deduction
-          exact = fromCents (toCents wages .-. toCents deduction)
-          delta = wages .-. fromCents (toCents wages)
-          single = ifPos delta raw (ifPos (dollars 0 .-. delta) raw exact)
-          profit = importForm (lineRef "us_schedule_1" "L3")
-          business = greaterOf profit (dollars 0 .-. profit) .+. importForm (lineRef "us_schedule_1" "L15")
-       in ifPos business (netOfHalfSE wages deduction) $ ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
-    -- A credit can exhaust the last dollar of AMT to within binary64
-    -- noise. Sub-cent tax after Schedule SE or a preferential worksheet
-    -- can be real, so only suppress residuals below half a nanodollar.
-    afterCredits dependents balance =
-      let units = roundE (balance .*. rate 1e9)
-       in ifPos dependents (ifPos units balance (dollars 0)) balance
-    -- Schedule 1-A can now coexist with the deductible half of SE
-    -- tax and QBI phase-in fractions. Preserve sub-cent amounts.
-    afterDeductions additional amount =
-      ifPos additional (recoverCent amount) amount
     core =
-      ordinary1040With ["Q4", "Q5", "D13", "D14", "D21"] regularTax adjustedIncome afterDeductions afterCredits $
+      ordinary1040With ["Q4", "Q5", "D13", "D14", "D21"] regularTax $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
     -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 2, 4 and 8.
     credits = form "us_schedule_3" 2026 $ do
@@ -199,14 +174,11 @@ wageLines = form "wages" 2026 $ do
   b <- keyInput "Second" "spouse" "Spouse W-2 box 1"
   c <- keyInput "FirstMed" "primary_medicare" "Primary W-2 box 5"
   d <- keyInput "SecondMed" "spouse_medicare" "Spouse W-2 box 5"
-  -- Joint admission has checked each amount is in whole cents. Restore the
-  -- cent sum after binary addition solely to remove floating-point noise.
-  -- This implements no tax rounding rule.
   let joint x y = byStatusE (byStatus x y x x x)
-      combine x y = joint x $ roundE ((x .+. y) .*. rate 100) .*. rate 0.01
+      combine x y = joint x (x .+. y)
   -- Draft Pub 503 p. 12 includes Schedule C profit below the SE filing
   -- floor. Each owner subtracts only that owner's Schedule SE line 13.
-  let earned pay owner se = netOfHalfSE (pay .+. importForm (lineRef "us_schedule_1" owner)) (importForm (lineRef se "L13"))
+  let earned pay owner se = (pay .+. importForm (lineRef "us_schedule_1" owner)) .-. importForm (lineRef se "L13")
   _ <- keyOutput "EarnedA" "earned_a" "Primary earned income" (earned a "FirstBusiness" "us_schedule_se")
   _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (earned b "SecondBusiness" "us_schedule_se_b")
   wages <- interior "L1a" "wages" (combine a b)
@@ -216,20 +188,10 @@ wageLines = form "wages" 2026 $ do
   _ <- keyInput "L3a" "qualified" "1099-DIV box 1b"
   dividends <- interior "L3b" "dividends" (importForm (lineRef "us_schedule_b" "L6") .+. dollars 0)
   l8 <- interior "L8" "other_income" (importForm (lineRef "us_schedule_1" "L10"))
-  -- Only this variant adds whole-cent investment amounts. Sum in cents
-  -- before comparing against the NIIT threshold or a Tax Table edge.
-  let cents x = roundE (x .*. rate 100)
-      investment = interest .+. dividends
-      combined = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends) ./. dollars 100)
+  let investment = interest .+. dividends
       limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head Survivor))
-  -- The signed-income household has cent inputs. Keep Schedule C
-  -- calculations on their own path, including sub-cent SE deductions.
-  let gain = importForm (lineRef "us_schedule_d" "Allowed")
-      magnitude x = greaterOf x (dollars 0 .-. x)
-      signed = sumOf (map magnitude [gain, importForm (lineRef "us_schedule_1" "L5"), importForm (lineRef "us_schedule_1" "L9")])
-      withOther = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends .+. cents gain .+. cents l8) ./. dollars 100)
-      ordinary = ifPos investment combined total .+. l8
-  income <- keyOutput "L9" "income" "Total income" (ifPos signed withOther ordinary)
+      gain = importForm (lineRef "us_schedule_d" "Allowed")
+  income <- keyOutput "L9" "income" "Total income" (sumOf [total, investment, gain, l8])
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   -- https://www.irs.gov/pub/irs-pdf/f1040s.pdf p. 4, line 12e chart.
   blind <- keyInput "FilerBlind" "filer_blind" "Filer blind"
@@ -263,16 +225,9 @@ seScope = form "se_scope" 2026 $ do
   -- supplements the AGI guard. It is a scope restriction, not an EIC test.
   _ <- keyOutput "LowSE" "earnings" "Earnings below scope" (perBusiness shortfall)
   _ <- keyOutput "Ceiling" "threshold" "Above QBI threshold" (active (before `subtractNotBelowZero` threshold))
-  -- Profit in cents times .9235, then three-place rates and division
-  -- by two give at most ten decimals. Recover those integer units
-  -- before taking 20% so the guard compares exact decimal inputs.
-  let units x = roundE (x .*. rate 1e10)
-      centUnits x = roundE (x .*. rate 100) .*. rate 1e8
-      -- Attribute each half-tax deduction to its owner before combining.
-      basis = perBusiness $ \key schedule -> centUnits (importForm (lineRef "us_schedule_1" key)) .-. units (importForm (lineRef schedule "L13"))
-      -- Wages enter the taxable-income cap only, never the business basis.
-      cap = basis .+. centUnits wages .-. units standard
-      stipulated = dollars 1 .*. (smallerOf basis cap ./. dollars 5e10)
+  let basis = perBusiness $ \key schedule -> importForm (lineRef "us_schedule_1" key) .-. importForm (lineRef schedule "L13")
+      cap = basis .+. wages .-. standard
+      stipulated = smallerOf basis cap .*. rate 0.2
       difference = (supplied `subtractNotBelowZero` stipulated) .+. (stipulated `subtractNotBelowZero` supplied)
   _ <- keyOutput "Minimum" "minimum" "Minimum deduction could apply" (active (dollars (fromIntegral seMinimum) `subtractNotBelowZero` stipulated))
   _ <- keyOutput "Mismatch" "mismatch" "Supplied line 13b disagrees" (ifPos profit difference supplied)

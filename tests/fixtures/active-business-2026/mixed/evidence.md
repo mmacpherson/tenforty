@@ -49,7 +49,7 @@ with $200,000 ISO use $750 against AMT.
 Each row identifies draft dependencies and Tax Table lookups. All 107
 computations through 1040 line 24a remain provisional. Use exact products,
 parse decimals and fractions with Fraction, and compare populated numeric
-cells with absolute $1e-8 tolerance for binary evaluation only. Blank cells
+cells with absolute $1e-8 tolerance for final conversion to binary64 only. Blank cells
 are skipped. Tax Table entries use the published rows.
 
 ## Sources

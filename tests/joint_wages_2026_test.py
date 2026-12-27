@@ -44,12 +44,13 @@ LINES = {
 @pytest.mark.requires_graph
 def test_joint_wages_2026():
     """Check joint admission, box ownership and 20 independent lines per return."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
     with (FIXTURES / "cases.csv").open(encoding="utf-8") as stream:
         cases = {row["id"]: row for row in csv.DictReader(stream)}
     data = json.loads((FIXTURES / "replay.json").read_text(encoding="utf-8"))
-    graph = Graph.from_json(GRAPH.read_text(encoding="utf-8"))
+    graph = DevelopmentGraph.from_json(GRAPH.read_text(encoding="utf-8"))
     assert graph.output_names() == [LINES["L24a"]]
     requests = data["requests"]
     assert len(cases) == len(requests) == 27
@@ -67,7 +68,7 @@ def test_joint_wages_2026():
             continue
         assert "refusal" not in request
         case = cases[key]
-        runtime = Runtime(graph, FilingStatus.married_joint())
+        runtime = graph.runtime(FilingStatus.married_joint())
         inputs = request["inputs"]
         assert {k: inputs[k] for k in BOXES} == {
             k: float(case[v]) for k, v in BOXES.items()

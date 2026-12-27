@@ -5,7 +5,6 @@ module USScheduleA_2026 (itemizedDeductions, itemizedInputs) where
 
 import Data.Text (Text)
 import TenForty
-import USScheduleD_2026 (recoverCent)
 
 itemizedInputs :: [Text]
 itemizedInputs = ["us_schedule_a_Use", "us_schedule_a_L5d", "us_schedule_a_Other", "us_schedule_a_Alternative", "us_schedule_a_SpouseItemizes"]
@@ -33,7 +32,7 @@ itemizedDeductions = form "us_schedule_a" 2026 $ do
   total <- interior "L18" "itemized" (taxes .+. other)
   -- The SALT phase-down now includes AGI after fractional SE tax.
   -- Standard is whole dollars. Use the same tie test for line 19.
-  let difference = recoverCent total .-. standard
+  let difference = total .-. standard
       auto = ifPos difference (dollars 1) (dollars 0)
   use <- interior "Selected" "selected" (ifPos unavailable (dollars 1) (ifGte choice (dollars 2) auto choice))
   -- Exclude any row that needs the overall limitation until the

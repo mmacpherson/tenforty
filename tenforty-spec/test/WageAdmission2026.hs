@@ -6,7 +6,7 @@ import Control.Monad (forM_, unless, when)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import ReferenceEvaluator (evalGraphWithInputs, findNodeByName)
+import ReferenceEvaluator (evalExactNode, findNodeByName)
 import TenForty (ComputationGraph (..), FilingStatus, FormId, LineId, unFormId, unLineId)
 import US1040Core_2026 (TaxRoute)
 import WagePolicy2026
@@ -55,7 +55,7 @@ requireZeroLine status label (g, values) = do
   let description = if label == "us_form_6251_A11" then "Form 6251 line 11" else label
   case findNodeByName (cgNodes g) label of
     Nothing -> Left ("Missing " ++ description)
-    Just _ -> unless (evalGraphWithInputs g status values label == 0) (Left ("Nonzero " ++ description))
+    Just node -> unless (evalExactNode g status values node == 0) (Left ("Nonzero " ++ description))
 
 checkExclusions :: Credit -> Map.Map Exclusion Bool -> Either String ()
 checkExclusions credit supplied = do
