@@ -41,6 +41,7 @@ def _check_catalog(coverage):
             bindings[f"/coverage/{group}/{key}"] = item
     for item, key, groups in (
         ("DistributionLines", "placement", ("retirement",)),
+        ("DependentDeduction", "worksheet", ("claimable",)),
         ("SocialSecurityWorksheet", "benefits", ("retirement",)),
         ("InvestmentNIIT", "niit", ("retirement",)),
         (
@@ -99,6 +100,7 @@ def _check_catalog(coverage):
         "ScheduleDWorksheet": "i1040sd.pdf",
         "PreferentialAMT": "i6251.pdf",
         "DistributionLines": "i1040gi.pdf",
+        "DependentDeduction": "i1040gi.pdf",
         "SocialSecurityWorksheet": "i1040gi.pdf",
         "BaseAMT": "i6251.pdf",
         "InvestmentNIIT": "i8960.pdf",

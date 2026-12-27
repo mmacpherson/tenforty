@@ -1472,6 +1472,7 @@ def _evaluate_prepared(
         and runtime.eval("us_schedule_r_L17_half") < 3750
         and (
             prepared.node_inputs["us_form_6251_A2i"]
+            or prepared.node_inputs["wages_Claimable"]
             or runtime.eval("us_schedule_a_Selected")
         )
     ):

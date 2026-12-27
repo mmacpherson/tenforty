@@ -359,7 +359,10 @@ _BOXES = {
     "filer_blind": "wages_FilerBlind",
     "spouse_blind": "wages_SpouseBlind",
 }
-ORDINARY = frozenset({*_AMOUNTS, *_BOXES, "eitc_eligible", "lived_with_spouse"})
+_CLAIMABLE = "filer_claimable_as_dependent"
+ORDINARY = frozenset(
+    {_CLAIMABLE, *_AMOUNTS, *_BOXES, "eitc_eligible", "lived_with_spouse"}
+)
 
 
 def _confirm_facts(policy, facts, values, *, signed_line9=False, with_credits=False):
@@ -875,6 +878,40 @@ def _investment_credits(policy, boxes, values):
     return inputs
 
 
+def _claimable_policy(loaded, policy, values, cents, retirement_income):
+    # Signed other income can include worksheet earnings. Gross benefits
+    # alone do not determine the taxable portion for the Form 8615 screen.
+    for key in (
+        "schedule_1_income",
+        "social_security_benefits",
+        "incentive_stock_option_gains",
+    ):
+        if values[key]:
+            _refuse(key, "outside the dependent worksheet and child AMT evidence")
+    # Whole cents, with qualified dividends already included exactly once.
+    # Do not let a business or passive loss shelter positive unearned income.
+    gains = cents.get("short_term_capital_gains", 0) + cents.get(
+        "long_term_capital_gains", 0
+    )
+    unearned = (
+        retirement_income
+        + cents["taxable_interest"]
+        + cents["ordinary_dividends"]
+        + max(0, cents["rental_income"])
+        + max(0, gains)
+    )
+    if unearned > 270_000:
+        _refuse(_CLAIMABLE, "unearned income above $2,700 requires a Form 8615 review")
+    return dict(
+        policy,
+        confirmations=[
+            loaded.coverage["claimable"]["confirmation"] if k == "NotClaimable" else k
+            for k in policy["confirmations"]
+        ],
+        zero_inputs=[k for k in policy["zero_inputs"] if k != "wages_Claimable"],
+    )
+
+
 def _ordinary(
     loaded: LoadedDevelopmentYear,
     facts: OrdinaryFacts,
@@ -885,6 +922,16 @@ def _ordinary(
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
+    claimable = values[_CLAIMABLE]
+    if type(claimable) is not bool:
+        _refuse(_CLAIMABLE, "must be boolean")
+    if claimable:
+        if status == "Married/Joint":
+            _refuse(_CLAIMABLE, "joint refund-only filing cannot be established")
+        if status == "Widow(er)":
+            _refuse(_CLAIMABLE, "no surviving spouse amount on worksheet line 3")
+        if eic is not None or values["num_dependents"]:
+            _refuse(_CLAIMABLE, "requires no dependents or family credit claims")
     boxes = _boxes(facts, status, values["w2_income"])
     wages = _cents("w2_income", values["w2_income"])
     primary = _cents("primary_box5", facts.primary_box5)
@@ -1083,6 +1130,9 @@ def _ordinary(
             confirmations=[k for k in policy["confirmations"] if k not in replaced],
             zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
+    if claimable:
+        policy = _claimable_policy(loaded, policy, values, cents, retirement_income)
+        assignments["wages_Claimable"] = 1
     _confirm_facts(
         policy,
         facts,
@@ -1149,7 +1199,7 @@ def _ordinary(
     missing = (
         separate and values["filer_65_or_older"] and agi < 1_250_000 and lived is None
     )
-    if not business and missing and (iso or forced):
+    if not business and missing and (claimable or iso or forced):
         _refuse("lived_with_spouse", "needed for Schedule R eligibility")
     assignments["us_schedule_r_Apart"] = float(lived is False)
     prepared = _bind_facts(loaded, status, policy, assignments)
@@ -1284,6 +1334,14 @@ def _prepare(
     *,
     sstb_supplied: bool = True,
 ) -> PreparedDevelopmentInputs:
+    if (
+        values["spouse_claimable_as_dependent"] is True
+        and values["filing_status"] == "Married/Joint"
+    ):
+        _refuse(
+            "spouse_claimable_as_dependent",
+            "joint refund-only filing cannot be established",
+        )
     business = None
     eic = None
     retirement = None

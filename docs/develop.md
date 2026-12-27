@@ -216,6 +216,22 @@ amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
 fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
 compare raw assignments and result metadata or the refusal stage and field.
 
+For a [claimable filer](../tests/fixtures/claimable-2026/evidence.md),
+set `filer_claimable_as_dependent=True` and replace `NotClaimable` in
+ordinary confirmations with `ClaimableStatusVerified`. Verify eligibility
+separately. The private worksheet covers Single, Head of Household and
+Married/Sep without dependent or family credit claims. When the spouse
+itemizes, supply `SpouseItemizes` and Schedule A facts. The available
+standard deduction is zero. Supply the living answer for separate
+filers aged 65 or older below the Schedule R income cutoff.
+
+Either claimable flag on a joint return, claimable surviving spouses
+and unearned income over $2,700 on a claimable return trigger named
+refusals. The last limit is a conservative Form 8615 screen for all ages.
+The worksheet also excludes aggregate Schedule 1 other income, Social
+Security benefits and ISO adjustments pending evidence on earnings,
+taxable benefits and child AMT.
+
 For [retirement income and unemployment](../tests/fixtures/retirement-2026/evidence.md),
 pass the manifest's seven retirement confirmations in `CombinedFacts.retirement`
 alongside ordinary facts. They require qualified plans, an IRA rollover
