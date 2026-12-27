@@ -121,7 +121,7 @@ wageForms =
 
 retirementInputs, excludedInputs, boxInputs :: [Text]
 retirementInputs = ["wages_L6a", "wages_GrossIRA", "wages_L4b", "wages_GrossPension", "wages_L5b", "us_schedule_1_L7"]
-excludedInputs = retirementInputs ++ ["refunds_OtherQC", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_form_8995_Paid", "us_form_8995_UBIA", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = retirementInputs ++ ["wages_Claimable", "refunds_OtherQC", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_form_8995_Paid", "us_form_8995_UBIA", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -181,7 +181,7 @@ wageLines = form "wages" 2026 $ do
   -- Draft Pub 503 p. 12 includes Schedule C profit below the SE filing
   -- floor. Each owner subtracts only that owner's Schedule SE line 13.
   let earned pay owner se = (pay .+. importForm (lineRef "us_schedule_1" owner)) .-. importForm (lineRef se "L13")
-  _ <- keyOutput "EarnedA" "earned_a" "Primary earned income" (earned a "FirstBusiness" "us_schedule_se")
+  earnedA <- keyOutput "EarnedA" "earned_a" "Primary earned income" (earned a "FirstBusiness" "us_schedule_se")
   _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (earned b "SecondBusiness" "us_schedule_se_b")
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
@@ -234,7 +234,14 @@ wageLines = form "wages" 2026 $ do
       base = byStatusE (fmap dollars (byStatus 16100 32200 16100 24150 32200))
       extra = byStatusE (fmap rate (byStatus 2050 1650 1650 2050 1650))
   boxCount <- interior "L12d" "boxes" (sumOf [age "Filer65", blind, age "Spouse65", spouseBlind])
-  _ <- keyOutput "L12e" "deduction" "Standard deduction" (base .+. boxCount .*. extra)
+  -- Draft 1040 instructions p. 38. Only the primary filer can be
+  -- claimable here. Schedule 1 lines 6, 8r, 8t and 8u are excluded.
+  claimable <- keyInput "Claimable" "claimable" "Line 12a filer"
+  dep2 <- interior "Dep2" "earned_limit" (greaterOf (dollars 1350) (earnedA .+. dollars 450))
+  dep3 <- interior "Dep3" "basic" base
+  dep4a <- interior "Dep4a" "limited" (smallerOf dep2 dep3)
+  addition <- interior "Dep4b" "addition" (boxCount .*. extra)
+  _ <- keyOutput "L12e" "deduction" "Standard deduction" (ifPos claimable dep4a dep3 .+. addition)
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
   outputs ["Untaxed", "L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
 

@@ -31,7 +31,7 @@ itemizedDeductions = form "us_schedule_a" 2026 $ do
   taxes <- interior "L5e" "allowed" (smallerOf paid cap)
   total <- interior "L18" "itemized" (taxes .+. other)
   -- The SALT phase-down now includes AGI after fractional SE tax.
-  -- Standard is whole dollars. Use the same tie test for line 19.
+  -- A dependent’s standard deduction can also be fractional.
   let difference = total .-. standard
       auto = ifPos difference (dollars 1) (dollars 0)
   use <- interior "Selected" "selected" (ifPos unavailable (dollars 1) (ifGte choice (dollars 2) auto choice))
