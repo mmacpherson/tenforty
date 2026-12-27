@@ -57,6 +57,27 @@ The [gains fixtures](../../gains-2026/amt/evidence.md) cover the regular
 and AMT worksheet transfers. Both interpretations of the last group's
 interest and ISO inputs are separate cases.
 
+## Exact Tax Table edges
+
+The independent review of #674 supplied a Single household family with
+$40,000 profit, wages of $62.50 × n less $21,074.09 for n from 338 to
+593, and wholly qualified dividends of $5,000, $123.45, $0.01 or $777.77.
+Schedule SE lines 4a and 10–13 give $40,000 × .9235 × .153 = $5,651.82
+and a $2,825.91 deduction. After the $16,100 standard deduction, the
+income limit on Form 8995 lines 11–15 leaves 80% of $62.50 × n as the
+ordinary base. Qualified dividends stay in the zero band. Each base is
+exactly the start of a $50 row. Pub. 1040 Tax Table, Single column,
+$16,900 through the row beginning at $29,650, agrees with Rev. Proc.
+2025-32 §4.01 p.11 at every midpoint (the independent high derivation
+checked the table). Compute $1,240 plus 12% of the midpoint excess over
+$12,400. Each excess is a multiple of $25, so the tax is integral.
+
+A structural control subtracts $50 of wages and adds $40 of long-term
+gain entirely in collectibles. The QBI income limit falls by $10.
+Taxable income and the ordinary Tax Table row therefore stay fixed.
+Compare the exact table cell on both worksheet lines (Q22 or D44)
+and apply the same binary arithmetic tolerance to the whole return.
+
 ## Retrieved sources
 
 | File | Retrieved UTC | SHA-256 |

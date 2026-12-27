@@ -691,3 +691,54 @@ def test_second_business_at_threshold(loaded):
             with pytest.raises(DevelopmentRefusalError) as error:
                 result_2026(loaded, facts, **args)
             assert error.value.field == "us_form_8995_Over"
+
+
+@pytest.mark.parametrize("qualified", ["5000", "123.45", "0.01", "777.77"])
+def test_business_gains_tax_table_edges(loaded, qualified):
+    """The independent review family lands on 256 exact Tax Table row starts."""
+    for n in range(338, 594):
+        wages = Decimal("62.50") * n - Decimal("21074.09")
+        row = dict(
+            status="S",
+            W=wages,
+            filer_box5=wages,
+            F="40000",
+            B="",
+            mode="Standard",
+            F_class="nonSSTB",
+            O=qualified,
+            QD=qualified,
+            ST="0",
+            LT="0",
+            X="0",
+            I="0",
+            T="0",
+        )
+        base = 50 * n
+        midpoint_tax = 1240 + (base + 25 - 12400) * 12 // 100
+        # Moving $50 of wages into $40 of collectibles preserves D14:
+        # QBI's income limit falls by $10 and D13 still excludes collectibles.
+        for special in (False, True):
+            if special:
+                row.update(W=wages - 50, filer_box5=wages - 50, LT="40")
+            facts, args = _high_request(loaded, row)
+            if special:
+                args["collectibles_gain"] = 40
+            line = "sdtw_14" if special else "qdcgtw_5"
+            table = "sdtw_44" if special else "qdcgtw_22"
+            actual = _evaluate_prepared(
+                loaded,
+                _inputs(loaded, facts, args),
+                additional_outputs={
+                    key: LINES[key] for key in (line, table, "f1040_16", "f1040_24a")
+                },
+            )
+            assert actual[line] == pytest.approx(base, abs=ABS, rel=0), (n, line)
+            assert actual[table] == midpoint_tax, (n, table)
+            assert actual["f1040_16"] == pytest.approx(midpoint_tax, abs=ABS, rel=0), (
+                n,
+                line,
+            )
+            assert actual["f1040_24a"] == pytest.approx(
+                midpoint_tax + 5651.82, abs=ABS, rel=0
+            ), (n, line)
