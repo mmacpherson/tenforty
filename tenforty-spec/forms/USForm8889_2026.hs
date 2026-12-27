@@ -50,7 +50,6 @@ wageHSA = form "us_form_8889" 2026 $ do
       family = ifPos (familyA .+. familyB) one z
       split = ifPos both family z
       familyLimit = dollars 8750
-      cents x = roundE (x .*. rate 100) .*. rate 0.01
       invalidFlag x = ifPos x (ifPos (x .-. one) one (one .-. x)) z
       owner suffix active allocation = do
         let lid n = LineId ("L" <> n <> suffix)
@@ -66,15 +65,13 @@ wageHSA = form "us_form_8889" 2026 $ do
         l7 <- ownerLine "7" "catch_up" catchUp
         l8 <- ownerLine "8" "available" (l6 .+. l7)
         l11 <- ownerLine "11" "funding" employer
-        l12 <- ownerLine "12" "remaining" (cents (l8 `subtractNotBelowZero` l11))
+        l12 <- ownerLine "12" "remaining" (l8 `subtractNotBelowZero` l11)
         l13 <- ownerLine "13" "deduction" (smallerOf personal l12)
-        let excess = sumOf [cents (employer `subtractNotBelowZero` l8), cents (personal `subtractNotBelowZero` l12)]
+        let excess = sumOf [employer `subtractNotBelowZero` l8, personal `subtractNotBelowZero` l12]
         pure (l13, excess, invalidFlag older, older)
   (a, ea, fa, _) <- owner "A" one share
-  (b, eb, fb, olderB) <- owner "B" both (cents (familyLimit .-. share))
-  -- Whole-cent amounts only. Remove binary noise before testing excess
-  -- and before subtracting the combined deduction from gross income.
-  _ <- keyOutput "Deduction" "combined" "Combined line 13" (cents (a .+. b))
+  (b, eb, fb, olderB) <- owner "B" both (familyLimit .-. share)
+  _ <- keyOutput "Deduction" "combined" "Combined line 13" (a .+. b)
   _ <-
     keyOutput "Invalid" "facts" "Invalid flag or allocation" $
       sumOf [fa, fb, invalidFlag both, invalidFlag familyA, invalidFlag familyB, ifPos both z (familyB .+. olderB), ifPos split (share `subtractNotBelowZero` familyLimit) share]

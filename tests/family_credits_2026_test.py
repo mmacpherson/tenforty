@@ -365,3 +365,29 @@ def test_owner_wage_confirmation(loaded):
     with pytest.raises(DevelopmentRefusalError) as exc:
         result_2026(loaded, facts, **args)
     assert exc.value.field == "filer_social_security_wages"
+
+
+def test_subcent_balance_after_child_credit(loaded):
+    """The 15% layer exceeds the two-child credit by exactly a quarter nanodollar."""
+    facts, args = _request(
+        loaded,
+        dict(
+            status="J",
+            in_W="5002.89",
+            w2_filer_box1="5002.89",
+            w2_spouse_box1="0",
+            in_child_ages="7/9",
+            in_qdiv="128300",
+            in_F="29623.26",
+        ),
+    )
+    bound = SCALAR.bind(**args)
+    bound.apply_defaults()
+    actual = _evaluate_prepared(
+        loaded,
+        _prepare(loaded, facts, bound.arguments),
+        additional_outputs={
+            "balance": "us_1040_L22_tax_after_credits",
+        },
+    )
+    assert actual["balance"] == 2.5e-10

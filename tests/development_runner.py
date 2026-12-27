@@ -3,7 +3,7 @@
 Loads a development graph and manifest from ``tenforty-spec/development/``,
 verifies artifact integrity, admits and prepares raw household requests strictly
 from the manifest's ``coverage`` block, and evaluates them through the existing
-Rust ``Graph``/``Runtime`` without exposing development years to any public API.
+Rust exact runtime without exposing development years to any public API.
 """
 
 from __future__ import annotations
@@ -40,11 +40,44 @@ class DevelopmentRefusalError(ValueError):
 
 
 @dataclass(frozen=True)
+class DevelopmentGraph:
+    """Read the graph's input inventory and evaluate values exactly."""
+
+    exact: Any
+    inventory: Any
+
+    @classmethod
+    def from_json(cls, source: str) -> DevelopmentGraph:
+        """Both native loaders consume the same source."""
+        from tenforty.graphlib import Graph
+        from tenforty.graphlib import graphlib as native
+
+        return cls(
+            native._ExactGraph.from_json(source),
+            Graph.from_json(source),
+        )
+
+    def input_names(self) -> list[str]:
+        """Return the input nodes in graph order."""
+        return self.inventory.input_names()
+
+    def output_names(self) -> list[str]:
+        """Return the published graph outputs."""
+        return self.inventory.output_names()
+
+    def runtime(self, status):
+        """Construct an independent value evaluator for one row."""
+        from tenforty.graphlib import graphlib as native
+
+        return native._ExactRuntime(self.exact, status)
+
+
+@dataclass(frozen=True)
 class LoadedDevelopmentYear:
     """Verified development graph, manifest, and coverage block for one tax year."""
 
     year: int
-    graph: Any
+    graph: DevelopmentGraph
     manifest: dict[str, Any]
     coverage: dict[str, Any]
     graph_sha256: str
@@ -74,7 +107,8 @@ class PreparedDevelopmentInputs:
     credit_outputs: Mapping[str, str] = field(default_factory=dict)
     eic_ineligible: bool = False
     check_auto_for_schedule_r: bool = False
-    schedule_r_before_se_cents: int | None = None
+    check_business_schedule_r: bool = False
+    check_business_type: bool = False
     legacy_itemized: bool = False
 
 
@@ -246,10 +280,9 @@ def load_development_year(
             field="coverage",
         )
 
-    from tenforty.graphlib import Graph
-
     try:
-        graph = Graph.from_json(graph_bytes.decode("utf-8"))
+        source = graph_bytes.decode("utf-8")
+        graph = DevelopmentGraph.from_json(source)
     except Exception as exc:
         raise DevelopmentRefusalError(
             f"Failed to load development graph into Rust runtime: {exc}",
@@ -731,6 +764,7 @@ def _parse_amount(
     raw: Any,
     *,
     field: str,
+    transport_field: str | None = None,
     require_positive: bool = False,
     require_nonnegative: bool = False,
     require_whole_cents: bool = False,
@@ -798,6 +832,14 @@ def _parse_amount(
             f"Amount for {field} must be in whole cents, got {amount}",
             stage="admit",
             field=field,
+        )
+    # The native input reader parses the shortest decimal spelling of the
+    # transport float. Refuse values that would change in that round trip.
+    if Decimal(str(as_float)) != amount:
+        raise DevelopmentRefusalError(
+            f"Amount for {field} cannot round-trip exactly through the decimal input reader",
+            stage="admit",
+            field=transport_field or field,
         )
     return amount, as_float
 
@@ -1204,6 +1246,7 @@ def _admit_and_prepare_wage_households(
                 amount, as_float = _parse_amount(
                     provided_fields[field_name],
                     field=f"variant_amounts.{owner}.{field_name}",
+                    transport_field=logical_name,
                     require_nonnegative=policy.amounts_nonnegative,
                     require_whole_cents=policy.required_amounts[logical_name].get(
                         "whole_cents", policy.amounts_whole_cents
@@ -1374,10 +1417,8 @@ def _evaluate_prepared(
     additional_outputs: Mapping[str, str] | None = None,
 ) -> dict[str, float]:
     """Run one admitted row, checking all graph guards before reading outputs."""
-    from tenforty.graphlib import Runtime
-
     runtime_status = _filing_status_to_runtime(prepared.filing_status)
-    runtime = Runtime(loaded.graph, runtime_status)
+    runtime = loaded.graph.runtime(runtime_status)
     for node_name, value in prepared.node_inputs.items():
         runtime.set(node_name, value)
 
@@ -1416,15 +1457,19 @@ def _evaluate_prepared(
                 field=guard_node,
             )
 
-    # Compare the gross excess in cents with the graph's deductible half.
-    # Cent profits * .9235 * three-place rates / 2 need at most ten places.
-    # With one owner and profit up to 1.25 million, the half is under 30,000,
-    # so its scaled integer fits comfortably below 2**53.
-    gross = prepared.schedule_r_before_se_cents
+    if prepared.check_business_type and runtime.eval("us_form_8995_A22") > 0:
+        raise DevelopmentRefusalError(
+            "Supply qbi_is_sstb above the Form 8995 threshold.",
+            stage="evaluate",
+            field="qbi_is_sstb",
+        )
+    # Line 17 is half the excess over $5,000 for separate filers.
+    # At $3,750 the initial amount is exhausted even if they lived apart.
+    # Half of a ten-place AGI has a minimum step of 5e-11, larger than
+    # the output float spacing at $3,750 (less than 5e-13).
     if (
-        gross is not None
-        and (gross - 1_250_000) * 100_000_000
-        < round(runtime.eval("us_schedule_1_L15_half_se") * 10_000_000_000)
+        prepared.check_business_schedule_r
+        and runtime.eval("us_schedule_r_L17_half") < 3750
         and (
             prepared.node_inputs["us_form_6251_A2i"]
             or runtime.eval("us_schedule_a_Selected")

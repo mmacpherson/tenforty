@@ -111,7 +111,7 @@ def _dependent_amounts(row):
 @pytest.mark.requires_graph
 def test_survivor_households():
     """Joint ordinary tax, personal Medicare wages and nonjoint Schedule 8812."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     path = Path(__file__).parent / "fixtures/qss-wages-2026/cases.csv"
@@ -179,7 +179,7 @@ def test_survivor_households():
         assert evaluate_development_return(loaded, request) == pytest.approx(
             float(row["F1040_L24a"]), abs=1e-8, rel=0
         ), row["id"]
-        runtime = Runtime(loaded.graph, FilingStatus.qualifying_widow())
+        runtime = loaded.graph.runtime(FilingStatus.qualifying_widow())
         for node, value in admit_and_prepare(loaded, request).node_inputs.items():
             runtime.set(node, value)
         for column, node in lines.items():

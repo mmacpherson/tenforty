@@ -594,7 +594,7 @@ def test_loader_refuses_corrupted_development_artifacts(
 @pytest.mark.requires_graph
 def test_evaluator_refuses_nonzero_require_zero_guard():
     """S01 stipulates line 16 so AMT (us_form_6251_A11) > 0; runner must refuse."""
-    from tenforty.graphlib import Graph
+    from tests.development_runner import DevelopmentGraph
 
     loaded = load_development_year(2026)
     (control,) = _read_csv("form6251-2026/synthetic.csv")
@@ -607,7 +607,7 @@ def test_evaluator_refuses_nonzero_require_zero_guard():
     regular["op"] = {"type": "literal", "value": {"n": control["L16"], "d": "1"}}
     mutated = LoadedDevelopmentYear(
         year=loaded.year,
-        graph=Graph.from_json(json.dumps(raw)),
+        graph=DevelopmentGraph.from_json(json.dumps(raw)),
         manifest=loaded.manifest,
         coverage=loaded.coverage,
         graph_sha256=loaded.graph_sha256,
@@ -1183,3 +1183,12 @@ def test_public_entry_points_still_refuse_2026(backend):
             filing_status="Single",
             backend=backend,
         )
+
+
+def test_decimal_transport_refuses_lost_digits():
+    """A decimal amount must survive the native reader's round trip."""
+    from tests.development_runner import _parse_amount
+
+    with pytest.raises(DevelopmentRefusalError, match="round-trip") as error:
+        _parse_amount(Decimal("40000.00000000000001"), field="box1")
+    assert error.value.field == "box1"

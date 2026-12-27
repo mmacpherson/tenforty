@@ -41,7 +41,7 @@ Retain provisional labels through Form 1040 line 13b and downstream until
 the final 8995 instructions confirm the draft layout. Use Pub 1040's joint
 $82,400 to under $82,450 row for OWN-D-W0 and the Tax Computation Worksheet
 for the other rows. Keep products unrounded. The parent fixture's absolute
-tolerance of $0.00000001 allows for binary arithmetic on six-figure values
+tolerance of $0.00000001 allows for final conversion to binary64 on six-figure values
 while preserving sub-cent changes at the wage-base and Medicare thresholds.
 
 ## Source ledger

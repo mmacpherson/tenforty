@@ -49,7 +49,7 @@ into the net on 4c. Compare that net and the tax on line 17.
 
 All 96 cases retain provisional labels until final instructions confirm
 the calculation. Preserve unrounded products. As in the parent fixture,
-the absolute tolerance of $0.00000001 accommodates binary64 operations
+the absolute tolerance of $0.00000001 accommodates final conversion to binary64
 on six-figure amounts and remains well below one cent.
 
 ## Sources

@@ -118,7 +118,7 @@ def test_separate_policy():
 
 def test_separate_cases():
     """Compare admitted lines with the independent CSV and pin refusal fields."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     with (Path(__file__).parent / "fixtures/mfs-wages-2026/cases.csv").open(
@@ -152,7 +152,7 @@ def test_separate_cases():
         assert evaluate_development_return(loaded, request) == pytest.approx(
             float(row["F1040_L24a"]), abs=1e-8, rel=0
         ), row["id"]
-        runtime = Runtime(loaded.graph, FilingStatus.married_separate())
+        runtime = loaded.graph.runtime(FilingStatus.married_separate())
         for node, value in admit_and_prepare(loaded, request).node_inputs.items():
             runtime.set(node, value)
         for column, node in LINES.items():

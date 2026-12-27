@@ -1,6 +1,6 @@
 -- | 2026 Form 1040 lines 27a and 28. Confirmed wage and active
 -- business households through the individual credit transfers.
-module Refundable2026 (refundable, partII, payroll, refundableInputs, netOfHalfSE) where
+module Refundable2026 (refundable, partII, payroll, refundableInputs) where
 
 import Data.Text (Text)
 import TenForty
@@ -32,18 +32,6 @@ partII cap available earned withheld other eic = do
   larger <- interior "L26" "larger" (greaterOf ordinary net)
   interior "L27" "additional" (smallerOf available (ifPos branch larger ordinary))
 
--- Credit rates, EIC rows and the 8812 phase-out switch at exact dollar
--- boundaries. Gross inputs have whole cents. Line 15 needs ten decimal
--- places (profit times .9235 times .153 divided by two). Subtract in
--- those units below $900,000, covering every credit threshold here
--- within 2^53. Above that keep the unscaled amount.
-netOfHalfSE :: Expr Dollars -> Expr Dollars -> Expr Dollars
-netOfHalfSE gross deduction =
-  let cents = roundE (gross .*. rate 100)
-      units = cents .*. rate 1e8 .-. roundE (deduction .*. rate 1e10)
-      raw = gross .-. deduction
-   in ifGte (greaterOf gross (dollars 0 .-. gross)) (dollars 900000) raw (dollars 1 .*. (units ./. dollars 1e10))
-
 refundable :: Either FormError Form
 refundable = form "refunds" 2026 $ do
   older <- keyInput "OtherQC" "older" "Additional qualifying children for EIC only"
@@ -52,15 +40,13 @@ refundable = form "refunds" 2026 $ do
       wages = importForm (lineRef "wages" "L1z")
       -- Draft Worksheet B and the Schedule 8812 Earned Income Chart.
       -- One active Schedule C per owner, without optional methods.
-      earnedFrom pay = netOfHalfSE (pay .+. importForm (lineRef "us_schedule_1" "L3")) (importForm (lineRef "us_schedule_1" "L15"))
+      earnedFrom pay = (pay .+. importForm (lineRef "us_schedule_1" "L3")) .-. importForm (lineRef "us_schedule_1" "L15")
       remaining = importForm (lineRef "us_form_8812" "L12")
       used = importForm (lineRef "us_form_8812" "L14")
   -- Pub 596 Worksheet 1. Losses cannot offset other investment categories.
-  -- Sum in cents so the inclusive $12,200 limit survives split inputs.
-  let cents x = roundE (x .*. rate 100)
-      sources = [lineRef "wages" "L2a", lineRef "us_schedule_b" "L4", lineRef "us_schedule_b" "L6", lineRef "us_schedule_d" "L16", lineRef "us_schedule_1" "L5"]
-      total = sumOf (map (cents . max0 . importForm) sources)
-  investment <- interior "Investment" "income" (dollars 1 .*. (total ./. dollars 100))
+  let sources = [lineRef "wages" "L2a", lineRef "us_schedule_b" "L4", lineRef "us_schedule_b" "L6", lineRef "us_schedule_d" "L16", lineRef "us_schedule_1" "L5"]
+      total = sumOf (map (max0 . importForm) sources)
+  investment <- interior "Investment" "income" total
   barred <- keyInput "Barred" "ineligible" "Age or separated-spouse condition failed"
   let agi = importForm (lineRef "us_1040" "L11a")
       threshold = byStatusE (fmap dollars (byStatus 23890 31160 23890 23890 23890))

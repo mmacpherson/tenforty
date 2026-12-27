@@ -36,7 +36,7 @@ rises across the minimum. Treat line 13b and downstream totals as
 provisional on positive QBI. Rev. Proc. 2025-32 supplies the final taxable
 income limits. Each row identifies its Tax Table interval or rate band
 and source. Blank cells skip a line. Explicit zeros count. The tolerance
-allows binary64 propagation through the products and subtractions
+allows conversion of each final line to binary64
 (less than 100 ulps at $2^19) while distinguishing fractional cents.
 
 ## Source snapshots

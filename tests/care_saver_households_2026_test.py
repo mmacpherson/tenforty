@@ -180,7 +180,7 @@ def _case(loaded, row):
 
 def test_joint_credit_order():
     """Check intermediate credits even when a different split could give the same total."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     path = Path(__file__).parent / "fixtures/care-saver-households-2026/cases.csv"
@@ -205,7 +205,7 @@ def test_joint_credit_order():
         req = _case(loaded, row)
         result = evaluate_development_return(loaded, req)
         assert result == pytest.approx(float(row["F1040_L24a"]), abs=1e-8, rel=0), key
-        runtime = Runtime(loaded.graph, FilingStatus.married_joint())
+        runtime = loaded.graph.runtime(FilingStatus.married_joint())
         for name, value in admit_and_prepare(loaded, req).node_inputs.items():
             runtime.set(name, value)
         stop = ""

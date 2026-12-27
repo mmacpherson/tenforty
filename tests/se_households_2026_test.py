@@ -107,11 +107,11 @@ def test_scope():
 @pytest.mark.parametrize("row", CASES, ids=lambda row: row["id"])
 def test_profit(row):
     """Check each admitted carry and total or the specific first refusal."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     req = _request(loaded, row)
-    runtime = Runtime(loaded.graph, FilingStatus.single())
+    runtime = loaded.graph.runtime(FilingStatus.single())
     for k, v in admit_and_prepare(loaded, req).node_inputs.items():
         runtime.set(k, v)
     if row["id"] in REFUSALS:
@@ -138,7 +138,8 @@ def test_profit(row):
 
 def test_isolated_ceiling():
     """The exact pre-QBI boundary is unreachable with whole-cent profit."""
-    from tenforty.graphlib import FilingStatus, Graph, Runtime
+    from tenforty.graphlib import FilingStatus
+    from tests.development_runner import DevelopmentGraph
 
     loaded = load_development_year(2026)
     row = next(r for r in CASES if r["id"] == "R08")
@@ -154,7 +155,9 @@ def test_isolated_ceiling():
             "type": "literal",
             "value": {"n": str(income.numerator), "d": str(income.denominator)},
         }
-        runtime = Runtime(Graph.from_json(json.dumps(raw)), FilingStatus.single())
+        runtime = DevelopmentGraph.from_json(json.dumps(raw)).runtime(
+            FilingStatus.single()
+        )
         for name, value in inputs.items():
             runtime.set(name, value)
         assert (runtime.eval("se_scope_Ceiling") == 0) == (control["admit"] == "yes")
@@ -162,12 +165,12 @@ def test_isolated_ceiling():
 
 def test_minimum_is_excluded():
     """Synthetic probe below the EIC floor with at most $900 before QBI."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     row = {"profit": "17000", "admit": "no"}
     inputs = admit_and_prepare(loaded, _request(loaded, row)).node_inputs
-    runtime = Runtime(loaded.graph, FilingStatus.single())
+    runtime = loaded.graph.runtime(FilingStatus.single())
     for name, value in inputs.items():
         runtime.set(name, value)
     assert runtime.eval("se_scope_Minimum") > 0

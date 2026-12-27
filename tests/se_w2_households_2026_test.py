@@ -215,7 +215,7 @@ def test_case_inventory():
 @pytest.mark.parametrize("row", CASES, ids=lambda r: r["id"])
 def test_mixed_return(row):
     """Verify the two distinct Medicare carries, QBI, AMT and total or the exact refusal."""
-    from tenforty.graphlib import FilingStatus, Runtime
+    from tenforty.graphlib import FilingStatus
 
     loaded = load_development_year(2026)
     boxes = {i: Decimal(row[f"box{i}"]) for i in (1, 3, 5)}
@@ -231,7 +231,7 @@ def test_mixed_return(row):
     assert evaluate_development_return(loaded, req) == pytest.approx(
         float(row["F1040_L24a"]), abs=1e-8, rel=0
     )
-    runtime = Runtime(loaded.graph, FilingStatus.single())
+    runtime = loaded.graph.runtime(FilingStatus.single())
     for name, amount in admit_and_prepare(loaded, req).node_inputs.items():
         runtime.set(name, amount)
     for field, node in MIXED_LINES.items():

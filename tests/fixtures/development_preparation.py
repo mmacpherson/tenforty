@@ -768,6 +768,8 @@ def _investment_credits(policy, boxes, values):
         if owner in boxes:
             if type(birthday) is not date or birthday > date(2026, 12, 31):
                 _refuse(who + "_birth", "requires a birth date through year end")
+            # Pub 596 Rule 11 counts age 25 the day before the birthday,
+            # but age 65 on the birthday itself.
             age_ok |= date(1961, 12, 31) < birthday < date(2002, 1, 2)
             if values[who + "_65_or_older"] != (birthday < date(1962, 1, 2)):
                 _refuse(
@@ -1029,12 +1031,10 @@ def _ordinary(
         prepared,
         # The gross-profit bound above cannot decide Schedule R. Graph
         # AGI includes the owner-specific deductible half of SE tax.
-        schedule_r_before_se_cents=agi
-        if business is not None
+        check_business_schedule_r=business is not None
         and separate
         and values["filer_65_or_older"]
-        and lived is None
-        else None,
+        and lived is None,
         check_auto_for_schedule_r=business is None
         and missing
         and itemizing
@@ -1144,7 +1144,11 @@ def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
 
 
 def _prepare(
-    loaded: LoadedDevelopmentYear, facts: Facts, values: dict
+    loaded: LoadedDevelopmentYear,
+    facts: Facts,
+    values: dict,
+    *,
+    sstb_supplied: bool = True,
 ) -> PreparedDevelopmentInputs:
     business = None
     eic = None
@@ -1219,11 +1223,18 @@ def _prepare(
             if isinstance(facts, _OrdinaryWithScheduleA)
             else _itemized(loaded, facts, values)
         )
-        return replace(prepared, legacy_itemized=values["itemized_deductions"] != 0)
+        return replace(
+            prepared,
+            legacy_itemized=values["itemized_deductions"] != 0,
+            check_business_type=business is not None and not sstb_supplied,
+        )
     if isinstance(facts, ActiveBusinessFacts):
         return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):
-        return _ordinary(loaded, facts, values, business, eic)
+        return replace(
+            _ordinary(loaded, facts, values, business, eic),
+            check_business_type=business is not None and not sstb_supplied,
+        )
     variant, amounts = _variant(facts, values)
     request = DevelopmentReturnRequest(
         filing_status=status,
@@ -1291,9 +1302,12 @@ def result_2026(
 ) -> InterpretedTaxReturn:
     """Bind the released scalar signature and map a private return to its result model."""
     bound = SCALAR.bind(*args, **kwargs)
+    sstb_supplied = "qbi_is_sstb" in bound.arguments
     bound.apply_defaults()
     core.warn_legacy_itemized([bound.arguments["itemized_deductions"]])
-    return _result(loaded, _prepare(loaded, facts, bound.arguments))
+    return _result(
+        loaded, _prepare(loaded, facts, bound.arguments, sstb_supplied=sstb_supplied)
+    )
 
 
 def evaluate_2026(
@@ -1377,6 +1391,7 @@ def evaluate_returns_2026(
 ) -> pl.DataFrame:
     """Apply one household or a fact bundle per expanded row, in request order."""
     bound = _BATCH.bind(*args, **kwargs)
+    sstb_supplied = "qbi_is_sstb" in bound.arguments
     bound.apply_defaults()
     # The released batch contract excludes mixed formats across the entire
     # request, even when the two amounts occur on different zipped rows.
@@ -1408,7 +1423,12 @@ def evaluate_returns_2026(
     for index, values in enumerate(rows):
         household = facts[index] if isinstance(facts, list) else facts
         try:
-            prepared.append((values, _prepare(loaded, household, values)))
+            prepared.append(
+                (
+                    values,
+                    _prepare(loaded, household, values, sstb_supplied=sstb_supplied),
+                )
+            )
         except DevelopmentRefusalError as error:
             raise BatchRefusal(index, error) from error
 

@@ -44,7 +44,6 @@ wageCredits = form "us_form_8812" 2026 $ do
   automatic <- keyInput "AutoLimit" "compute" "Compute provisional Worksheet A on the supported credit set"
   let available = tax `subtractNotBelowZero` credits
   (count, limit) <- withLimit (ifPos automatic available)
-  let canonical = dollars 1 .*. (roundE (available .*. rate 10000) ./. dollars 10000)
-      difference = (limit `subtractNotBelowZero` canonical) .+. (canonical `subtractNotBelowZero` limit)
+  let difference = (limit `subtractNotBelowZero` available) .+. (available `subtractNotBelowZero` limit)
   _ <- keyOutput "Mismatch" "provisional_limit" "Supplied limit disagrees with line 18" (ifPos automatic (dollars 0) (ifPos count difference limit))
   outputs ["L4", "L12", "L14", "Mismatch"]

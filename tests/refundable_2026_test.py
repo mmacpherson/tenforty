@@ -88,8 +88,6 @@ def test_refundable_households_describe_all_required_facts():
 
 def test_refundable_lines_and_stops():
     """Check individual lines only where the independent worksheet completed them."""
-    from tenforty.graphlib import Runtime
-
     loaded = load_development_year(2026)
     rows = _records("cases.csv")
     branches = _records("branches.csv")
@@ -118,9 +116,7 @@ def test_refundable_lines_and_stops():
                 float(row["f1040_" + line]), abs=1e-8, rel=0
             ), (row["id"], line)
         prepared = admit_and_prepare(loaded, request)
-        runtime = Runtime(
-            loaded.graph, _filing_status_to_runtime(request.filing_status)
-        )
+        runtime = loaded.graph.runtime(_filing_status_to_runtime(request.filing_status))
         for key, value in prepared.node_inputs.items():
             runtime.set(key, value)
         assert runtime.eval("refunds_IIB") == int(
@@ -208,8 +204,6 @@ def test_only_confirmed_variants_can_use_the_lower_floor():
 
 def test_eic_lookup_matches_every_published_interval():
     """Probe line 27a directly, independently of household eligibility and ACTC."""
-    from tenforty.graphlib import Runtime
-
     loaded = load_development_year(2026)
     inputs = loaded.coverage["input_nodes"]
     table = FIXTURES.parent / "eic_table/eic_table_2026.csv"
@@ -217,7 +211,7 @@ def test_eic_lookup_matches_every_published_interval():
         rows = list(csv.DictReader(stream))
     assert len(rows) == 1413
     for status in ("Single", "Married/Joint", "Head_of_House", "Widow(er)"):
-        runtime = Runtime(loaded.graph, _filing_status_to_runtime(status))
+        runtime = loaded.graph.runtime(_filing_status_to_runtime(status))
         for node in loaded.graph.input_names():
             runtime.set(node, 0)
         for count in range(4):

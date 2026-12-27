@@ -51,7 +51,7 @@ only upstream evidence and require refusal at us_form_8995_Over.
 
 Keep the exact ratios through the worksheets. Parse both decimal and n/d
 cells with Fraction before comparison. The absolute $1e-8 tolerance is
-for binary evaluation of unrounded products and ratios only, as in the
+for final conversion of unrounded products and ratios only, as in the
 [owner cases](../owners/evidence.md). Blank cells have no expectation.
 The [gains fixtures](../../gains-2026/amt/evidence.md) cover the regular
 and AMT worksheet transfers. Both interpretations of the last group's
@@ -76,7 +76,7 @@ A structural control subtracts $50 of wages and adds $40 of long-term
 gain entirely in collectibles. The QBI income limit falls by $10.
 Taxable income and the ordinary Tax Table row therefore stay fixed.
 Compare the exact table cell on both worksheet lines (Q22 or D44)
-and apply the same binary arithmetic tolerance to the whole return.
+and apply the same output conversion tolerance to the whole return.
 
 ### Large preferential income
 
@@ -137,3 +137,28 @@ row on the second worksheet. These comparisons check row stability.
 | [f8960.pdf](https://www.irs.gov/pub/irs-pdf/f8960.pdf) | 2026-12-27T02:00:45Z | `1f830ecfc27b7500bb3057fd9a8836f521f27532d9d5d2e3a0360cc801b2c42b` |
 | [i8960--dft.pdf](https://www.irs.gov/pub/irs-dft/i8960--dft.pdf) | 2026-12-27T02:00:45Z | `fcf06c3f4e3e24fa717542febc05e72b6eae3335b0352e61b1f83bd96198a11a` |
 | [i1040tt.pdf](https://www.irs.gov/pub/irs-pdf/i1040tt.pdf) | 2026-12-27T02:00:46Z | `c2d2ddd8a3f7a6b4cf7d77b468ff69931e3ef134d855335580e61095b78fe0e9` |
+
+### Fractional amounts on either side of a row
+
+**Independent derivation and published table rows.** AGY's 2026 review
+on December 27 supplied a Single filer with $43,223.17 wages, $45,565.11
+profit and $1,000 deductible vehicle interest. Schedule SE lines 4a and
+10–13 leave a fraction 1 − .9235 × .153 / 2 of profit. Form 8995 lines
+5 and 15 give 20% of that net amount. The income cap exceeds the component
+in all three cases. Subtract $16,100 and $1,000 from wages and add 80%
+of net profit. At wages $39,925.91 and profit $50,000 the result is exactly
+$60,000. AGY's pair gives $59,999.999999998. Reflect both inputs about the
+exact pair to get $36,628.65 and $54,434.89, yielding $60,000.000000002.
+[Pub. 1040](https://www.irs.gov/pub/irs-pdf/p1040.pdf), Single column,
+pp. 9–10, prints $7,907 for $59,950 to under $60,000 and $7,918 for
+$60,000 to under $60,050. See the [source ledger](../minimum/evidence.md)
+for the December 27 retrieval and digest.
+
+AGY also supplied a joint return with two qualifying children. Subtract
+the same half-tax fraction from $29,623.26 profit. Add $5,002.89 wages
+and $128,300 qualified dividends, then subtract $32,200 and the $400
+minimum. The [qualified dividends worksheet](../../gains-2026/qualified/evidence.md)
+gives 15% of $128,233.333333335 less the $98,900 zero-rate band.
+Schedule 8812 line 14 uses $4,400, leaving exactly $0.00000000025 on
+Form 1040 line 22. Compare the converted balance directly. A dollar
+tolerance would miss a zero result.

@@ -441,8 +441,7 @@ def test_joint_worksheet_resplits_with_float_sum_drift_match_exactly(
     """Equal joint totals in the Tax Computation Worksheet range match exactly across splits.
 
     Even when raw IEEE 754 ``float(b1) + float(b2)`` differs by 1 ULP across
-    two splits of the same whole-cent total, ``WageForms2026`` restores the
-    exact cent sum ``round((x + y) * 100) * 0.01`` so total tax is bit-identical.
+    two splits of the same total, exact decimal addition keeps tax identical.
     """
     target = _make_development_target(year, filing_status)
     start = max(target.box1_min_cents, 13_500_000)
@@ -751,7 +750,6 @@ DEPENDENTS_TARGET_SPECS, JOINT_DEPENDENTS_TARGET_SPECS = _discover_dependents_ta
 
 
 def _make_dependents_target(year: int, filing_status: str) -> DependentsHouseholdTarget:
-    from tenforty.graphlib import Runtime
 
     loaded = _loaded_development_year(year)
     (policy,) = [
@@ -806,21 +804,14 @@ def _make_dependents_target(year: int, filing_status: str) -> DependentsHousehol
     ) -> tuple[float, float]:
         # Probe with limit=0 to read Form 1040 line 18 directly from the graph
         # (line 18 is upstream of Form 8812 line 13 and Schedule 3 line 8).
-        # Pass Decimal(repr(line_18)) into evaluate_development_return; the
-        # graph canonicalises line 18 to four decimals before checking the
-        # us_form_8812_Mismatch guard.
         probe_prepared = admit_and_prepare(
             loaded, _build_req(w2_boxes, qc, od, Decimal(0))
         )
-        runtime = Runtime(loaded.graph, runtime_status)
+        runtime = loaded.graph.runtime(runtime_status)
         for node_name, value in probe_prepared.node_inputs.items():
             runtime.set(node_name, value)
         line_18 = float(runtime.eval(line18_node))
-        # The graph canonicalises Form 1040 line 18 to four decimal places
-        # (round(available * 10000) / 10000) before comparing supplied_limit
-        # in us_form_8812_Mismatch; match that canonical decimal via repr.
-        canonical_limit = Decimal(repr(round(line_18, 4)))
-        real_req = _build_req(w2_boxes, qc, od, canonical_limit)
+        real_req = _build_req(w2_boxes, qc, od, Decimal(str(line_18)))
         total_tax = evaluate_development_return(loaded, real_req)
         return line_18, total_tax
 
@@ -1021,7 +1012,6 @@ CARE_TARGET_SPECS, JOINT_CARE_TARGET_SPECS = _discover_care_targets()
 
 
 def _make_care_target(year: int, filing_status: str) -> CareHouseholdTarget:
-    from tenforty.graphlib import Runtime
 
     loaded = _loaded_development_year(year)
     (policy,) = [
@@ -1087,19 +1077,16 @@ def _make_care_target(year: int, filing_status: str) -> CareHouseholdTarget:
     ) -> float:
         # Probe with limit=0 to read both Form 1040 line 18 and Schedule 3 line 8
         # directly from the graph (the care credit does not depend on line 13).
-        # Canonicalise max(0, line_18 - s3_l8) to four decimals via repr to match
-        # USForm8812_2026's us_form_8812_Mismatch guard.
         probe_prepared = admit_and_prepare(
             loaded, _build_req(w2_boxes, qc, persons, expenses, Decimal(0))
         )
-        runtime = Runtime(loaded.graph, runtime_status)
+        runtime = loaded.graph.runtime(runtime_status)
         for node_name, value in probe_prepared.node_inputs.items():
             runtime.set(node_name, value)
         line_18 = float(runtime.eval(line18_node))
         s3_l8 = float(runtime.eval(s3_l8_node))
-        available = max(0.0, line_18 - s3_l8)
-        canonical_limit = Decimal(repr(round(available, 4)))
-        real_req = _build_req(w2_boxes, qc, persons, expenses, canonical_limit)
+        available = max(Decimal(0), Decimal(str(line_18)) - Decimal(str(s3_l8)))
+        real_req = _build_req(w2_boxes, qc, persons, expenses, available)
         return evaluate_development_return(loaded, real_req)
 
     return CareHouseholdTarget(
