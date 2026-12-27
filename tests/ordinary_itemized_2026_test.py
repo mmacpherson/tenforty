@@ -32,7 +32,6 @@ LINES = {
     **AGE,
     **INVESTMENT,
     "sec68_measure_11b_minus_13ab": ITEMIZED["idw_4"],
-    "idw_3": ITEMIZED["f1040_13a"],  # No QBI in this slice.
     "std_amount": "us_schedule_a_Standard",
     "itemized_after_overall": "us_schedule_a_L18_itemized",
     "overall_screen_threshold": "us_schedule_a_IDW5",

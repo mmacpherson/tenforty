@@ -326,8 +326,13 @@ income changes 14 evidence rows. Two non-service businesses can use Form
 8995 up to the joint threshold. The combined path allows household box 1
 and box 5 up to $5 million each and profits from −$100,000 to $1.25 million
 per owner. It supports gains and itemizing within their existing limits.
-Age and blind boxes, Schedule 1-A deductions, rental and other Schedule 1
-income and household credits remain outside this combination.
+The [mixed cases](../tests/fixtures/active-business-2026/mixed/evidence.md)
+include age and blind boxes, employee tips and overtime, vehicle interest,
+passive rent and verified other income. Active profit is excluded from
+net investment income. A separate filer aged 65 or older must supply
+`lived_with_spouse` if AGI after the SE deduction is below $12,500 and
+either Schedule A is selected or there is an ISO adjustment. Other
+household credits remain outside this combination.
 
 The [minimum cases](../tests/fixtures/active-business-2026/minimum/evidence.md)
 test the provisional $400 minimum on aggregate active QBI of at least

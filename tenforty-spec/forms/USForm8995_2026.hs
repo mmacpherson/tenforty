@@ -36,8 +36,8 @@ simpleBusiness = form "us_form_8995" 2026 $ do
   spanAmount <- interior "A23" "range" (byStatusE (fmap dollars (byStatus 75000 150000 75000 75000 75000)))
   -- With no business wages or UBIA the entire component is subject
   -- to the phase-in. An SSTB first reduces QBI itself on Schedule A.
-  let reduction = minE (rate 1) (excess ./. spanAmount)
-      remaining = rate 1 .-. reduction
+  reduction <- interior "A24" "per_dollar" (dollars 1 .*. minE (rate 1) (excess ./. spanAmount))
+  let remaining = rate 1 .-. (reduction ./. dollars 1)
   active <- interior "A2" "active" (ifPos service (positive .*. remaining) positive)
   tentative <- interior "A3" "tentative" (active .*. rate 0.2)
   phased <- interior "A26" "phased" (tentative .*. remaining)

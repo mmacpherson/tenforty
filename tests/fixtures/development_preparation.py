@@ -394,18 +394,7 @@ def _has_gains(facts):
 
 
 def _with_business(handled):
-    return (
-        (handled | _BUSINESS | {"qbi_is_sstb"})
-        - _BOXES.keys()
-        - {
-            "rental_income",
-            "schedule_1_income",
-            "qualified_tips",
-            "qualified_overtime",
-            "vehicle_loan_interest",
-            "lived_with_spouse",
-        }
-    )
+    return handled | _BUSINESS | {"qbi_is_sstb"}
 
 
 def _handled(facts):
@@ -739,7 +728,7 @@ def _ordinary(
     missing = (
         separate and values["filer_65_or_older"] and agi < 1_250_000 and lived is None
     )
-    if missing and (iso or forced):
+    if not business and missing and (iso or forced):
         _refuse("lived_with_spouse", "needed for Schedule R eligibility")
     assignments["us_schedule_r_Apart"] = float(lived is False)
     prepared = _bind_facts(loaded, status, policy, assignments)
@@ -747,7 +736,14 @@ def _ordinary(
     # reproducing the Schedule A cap and age-box arithmetic in Python.
     return replace(
         prepared,
-        check_auto_for_schedule_r=missing
+        # The gross-profit bound above cannot decide Schedule R. Graph
+        # AGI includes the owner-specific deductible half of SE tax.
+        check_business_for_schedule_r=business is not None
+        and separate
+        and values["filer_65_or_older"]
+        and lived is None,
+        check_auto_for_schedule_r=business is None
+        and missing
         and itemizing
         and values["standard_or_itemized"] == "Auto",
     )

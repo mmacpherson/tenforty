@@ -22,7 +22,7 @@ import USForm8960_2026 (investmentTax)
 import USForm8995_2026 (simpleBusiness)
 import USSchedule1A_2026 (schedule1A)
 import USScheduleA_2026 (itemizedDeductions, itemizedInputs)
-import USScheduleD_2026 (gainInputs, regularTax, scheduleD)
+import USScheduleD_2026 (gainInputs, recoverCent, regularTax, scheduleD)
 import USScheduleR_2026 (ageCredit)
 import USScheduleSE_2026 (earningsFloor, scheduleSEFor, usScheduleSE_2026)
 import WagePolicy2026 (Household (..), box1Floor, investmentLimit, seCeiling, seMinimum)
@@ -87,11 +87,10 @@ wageForms =
     afterCredits dependents balance =
       let units = roundE (balance .*. rate 10000)
        in ifPos dependents (ifPos units balance (dollars 0)) balance
-    -- Schedule 1-A combines cents and a 6% phase-out. Recover the
-    -- four decimal places before looking up a row at its lower edge.
+    -- Schedule 1-A can now coexist with the deductible half of SE
+    -- tax and QBI phase-in fractions. Preserve sub-cent amounts.
     afterDeductions additional amount =
-      let units = roundE (amount .*. rate 10000)
-       in ifPos additional (dollars 1 .*. (units ./. dollars 10000)) amount
+      ifPos additional (recoverCent amount) amount
     core =
       ordinary1040With ["Q4", "Q5", "D13", "D14", "D21"] regularTax adjustedIncome afterDeductions afterCredits $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)

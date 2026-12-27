@@ -74,6 +74,7 @@ class PreparedDevelopmentInputs:
     credit_outputs: Mapping[str, str] = field(default_factory=dict)
     eic_ineligible: bool = False
     check_auto_for_schedule_r: bool = False
+    check_business_for_schedule_r: bool = False
 
 
 @dataclass(frozen=True)
@@ -1414,6 +1415,19 @@ def _evaluate_prepared(
                 field=guard_node,
             )
 
+    if (
+        prepared.check_business_for_schedule_r
+        and runtime.eval("us_1040_L11a_agi") < 12500
+        and (
+            prepared.node_inputs["us_form_6251_A2i"]
+            or runtime.eval("us_schedule_a_Selected")
+        )
+    ):
+        raise DevelopmentRefusalError(
+            "Supply lived_with_spouse for Schedule R eligibility after the SE deduction.",
+            stage="evaluate",
+            field="lived_with_spouse",
+        )
     if prepared.check_auto_for_schedule_r and runtime.eval("us_schedule_a_Selected"):
         raise DevelopmentRefusalError(
             "Auto selected Schedule A. Supply lived_with_spouse for Schedule R eligibility.",
