@@ -304,10 +304,13 @@ also keep wages plus ISO at or below $640,200.
 
 Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
 [active business cases](../tests/fixtures/active-business-2026/evidence.md).
-Supply $0–$200,000 of wages with box 5 equal to box 1, and one active
-business per owner with a net result from −$50,000 to $400,000. Joint
-returns need both profits and both covered wage amounts, including zeros.
-Other filers confirm covered wages equal box 1 capped at $184,500.
+Supply up to $300,000 each in household box 1 and box 5 totals, and one
+active business per owner with a net result from −$100,000 to $400,000.
+The [owner cases](../tests/fixtures/active-business-2026/owners/evidence.md)
+vary wage ownership and the two totals independently. Joint returns need
+both profits and both covered wage amounts (box 3 plus box 7), including
+zeros. Other filers confirm covered wages equal box 1 capped at $184,500.
+Each covered amount must fit within that owner's box 5 and the wage base.
 Confirm full loss allowance and eligibility for the provisional Form 8995
 calculation. Confirm material participation in each business with
 `ActiveNonfarmNonSSTB`. Returns requiring Form 8995-A are refused.

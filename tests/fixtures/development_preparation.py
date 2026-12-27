@@ -500,8 +500,13 @@ def _business(
         for name in sorted(_BUSINESS - {household, "eitc_eligible"}):
             if values[name] is not None:
                 _refuse(name, "requires a joint return")
-    if _cents("w2_income", values["w2_income"]) > 20_000_000:
+    if _cents("w2_income", values["w2_income"]) > 30_000_000:
         _refuse("w2_income", "outside the wage range for active businesses")
+    medicare_cents = {
+        owner: _cents(owner + "_box5", box[5]) for owner, box in boxes.items()
+    }
+    if sum(medicare_cents.values()) > 30_000_000:
+        _refuse("box5", "outside the Medicare wage range for active businesses")
     assignments = {"us_form_8995_Active": 1.0}
     for owner, box_owner, wage_key, profit_key, se in (
         ("filer", "primary", "First", "FirstBusiness", "us_schedule_se"),
@@ -509,9 +514,7 @@ def _business(
     ):
         business = f"{owner}_self_employment_income" if joint else household
         wage = _cents(box_owner + "_box1", boxes.get(box_owner, {}).get(1, 0))
-        medicare = _cents(box_owner + "_box5", boxes.get(box_owner, {}).get(5, 0))
-        if medicare != wage:
-            _refuse(box_owner + "_box5", "must equal box 1 in this household")
+        medicare = medicare_cents.get(box_owner, 0)
         field = f"{owner}_social_security_wages"
         covered = _cents(field, values[field]) if joint else min(wage, 18_450_000)
         if covered > min(medicare, 18_450_000):
@@ -521,7 +524,7 @@ def _business(
             field=business,
             require_whole_cents=True,
         )
-        if not -50_000 <= amount <= 400_000:
+        if not -100_000 <= amount <= 400_000:
             _refuse(business, "outside the supported profit and loss range")
         assignments["wages_" + wage_key] = wage / 100
         assignments["wages_" + wage_key + "Med"] = medicare / 100
