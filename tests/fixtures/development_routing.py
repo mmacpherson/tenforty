@@ -110,6 +110,15 @@ class PrivateRoutes:
         year = values["year"]
         if year != self.loaded.year:
             return evaluate_return(*args, **kwargs)
+        return _result(self.loaded, self.prepare_scalar(facts, values, supplied))
+
+    def prepare_scalar(self, facts, values, supplied):
+        """Share private scalar validation and selection with planning rates."""
+        year = values["year"]
+        if year != self.loaded.year:
+            raise DevelopmentRefusalError(
+                "Expected development year", stage="prepare", field="year"
+            )
         core.validate_on_error(values["on_error"])
         if values["state_facts"] is not None:
             raise UnsupportedReturnError("Private routing requires no state facts")
@@ -117,7 +126,7 @@ class PrivateRoutes:
         _validate(values)
         engine = self._route(year, values["state"], values)
         core._require_available(engine, [(year, values["state"])])
-        return _result(self.loaded, self._prepare_row(facts, values, supplied))
+        return self._prepare_row(facts, values, supplied)
 
     def batch(self, facts: Facts | list[Facts], /, *args, **kwargs):
         """Route all groups, preflight inputs, then evaluate in expanded order."""

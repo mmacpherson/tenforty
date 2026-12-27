@@ -1,0 +1,247 @@
+"""Private 2026 planning rates. Values and admission always use exact arithmetic."""
+
+from math import isfinite
+
+from tests.development_runner import (
+    DevelopmentRefusalError,
+    _evaluate_prepared,
+    _filing_status_to_runtime,
+)
+from tests.fixtures.development_preparation import (
+    _AMOUNTS,
+    _BUSINESS_LIMIT_INPUTS,
+    _GAINS,
+    _RESULT_NODES,
+    _RETIREMENT,
+    SCALAR,
+    BusinessPolicy,
+    CombinedFacts,
+    FamilyCredits,
+    _cents,
+)
+from tests.fixtures.development_routing import PrivateRoutes
+
+
+def _excluded(groups, values):
+    if values["filing_status"] == "Married/Sep":
+        yield "qualified_tips"
+        yield "qualified_overtime"
+    if values["short_term_capital_gains"] < 0:
+        yield "collectibles_gain"
+        yield "unrecaptured_section_1250_gain"
+    eic = groups.investment_eic
+    if eic is None:
+        return
+    yield from (
+        "qualified_tips",
+        "qualified_overtime",
+        "vehicle_loan_interest",
+        "collectibles_gain",
+        "unrecaptured_section_1250_gain",
+    )
+    if not isinstance(eic, FamilyCredits):
+        yield "schedule_1_income"
+        yield "incentive_stock_option_gains"
+    elif eic.chain is not None:
+        yield from (
+            "rental_income",
+            "schedule_1_income",
+            "taxable_interest",
+            "tax_exempt_interest",
+            "ordinary_dividends",
+            *_GAINS,
+        )
+
+
+def _axes(loaded, facts, values):
+    """One dollar to the primary earner, holding the spouse's pay fixed."""
+    groups = (
+        facts if isinstance(facts, CombinedFacts) else CombinedFacts.from_legacy(facts)
+    )
+    joint = values["filing_status"] == "Married/Joint"
+    wages = ["wages_First", "wages_FirstMed"]
+    axes = {"w2_income": wages}
+    if groups.investment_eic or (
+        groups.retirement is not None and values["num_dependents"]
+    ):
+        wages.append("refunds_L18a")
+    if groups.ordinary is not None and (
+        groups.business is None or isinstance(groups.business, BusinessPolicy)
+    ):
+        axes.update({k: [v] for k, v in _AMOUNTS.items()})
+        if values["schedule_1_income"] < 0:
+            axes["schedule_1_income"] = ["us_schedule_1_NetOther"]
+    if groups.household and (
+        values["taxable_interest"] or values["ordinary_dividends"]
+    ):
+        for name in ("ordinary_dividends", "taxable_interest"):
+            axes[name] = [_AMOUNTS[name]]
+    if groups.itemized is not None and (
+        groups.business is None or isinstance(groups.business, BusinessPolicy)
+    ):
+        axes["state_and_local_taxes"] = ["us_schedule_a_L5d"]
+        axes["incentive_stock_option_gains"] = [
+            _AMOUNTS["incentive_stock_option_gains"]
+        ]
+        if values["federal_itemized"] is None:
+            axes["itemized_deductions"] = [
+                "us_schedule_a_Other",
+                "us_schedule_a_Alternative",
+            ]
+    if groups.gains is not None:
+        axes.update({k: [v] for k, v in _GAINS.items()})
+        # Total dividends are max(ordinary, qualified). At equality, either
+        # increasing argument raises the total.
+        ordinary = _cents("ordinary_dividends", values["ordinary_dividends"])
+        qualified = _cents("qualified_dividends", values["qualified_dividends"])
+        if qualified >= ordinary:
+            axes["qualified_dividends"].append(_AMOUNTS["ordinary_dividends"])
+        if qualified > ordinary:
+            axes["ordinary_dividends"] = []
+    if groups.retirement is not None:
+        axes.update({k: [v] for k, v in _RETIREMENT.items() if values[k] is not None})
+    policy = groups.business
+    extension = isinstance(policy, BusinessPolicy)
+    if extension or (policy is not None and groups.ordinary is None):
+        if joint:
+            axes["filer_self_employment_income"] = ["us_schedule_1_FirstBusiness"]
+            if not extension or policy.spouse_business:
+                axes["spouse_self_employment_income"] = ["us_schedule_1_SecondBusiness"]
+            if groups.investment_eic:
+                if (
+                    _cents("w2_income", values["w2_income"])
+                    - _cents("spouse_box1", groups.owners.spouse_box1)
+                    < 18_450_000
+                ):
+                    wages.append("us_schedule_se_L8a")
+            else:
+                axes["filer_social_security_wages"] = ["us_schedule_se_L8a"]
+                axes["spouse_social_security_wages"] = ["us_schedule_se_b_L8a"]
+        else:
+            axes["self_employment_income"] = ["us_schedule_1_FirstBusiness"]
+            if _cents("w2_income", values["w2_income"]) < 18_450_000:
+                wages.append("us_schedule_se_L8a")
+        if (
+            extension
+            and not policy.spouse_business
+            and all(
+                policy.confirmations.get(c)
+                for c in loaded.coverage["business_extension"]["property_confirmations"]
+            )
+        ):
+            axes.update({k: [v] for k, v in _BUSINESS_LIMIT_INPUTS.items()})
+    for excluded in _excluded(groups, values):
+        axes.pop(excluded, None)
+    names = loaded.coverage["input_nodes"]
+    return {name: [names[node] for node in nodes] for name, nodes in axes.items()}
+
+
+def _outputs(loaded, prepared, output):
+    if output in ("total_tax", "federal_total_tax"):
+        return [loaded.coverage["output"]["node"]]
+    if output == "federal_earned_income_credit" and "L27a" in prepared.credit_outputs:
+        return [prepared.credit_outputs["L27a"]]
+    keys = {
+        "federal_adjusted_gross_income": ["agi"],
+        "federal_taxable_income": ["taxable"],
+        "federal_qbi_deduction": ["qbi"],
+        "federal_child_tax_credit": ["children"],
+        "federal_amt": ["amt"],
+        "federal_niit": ["niit"],
+        "federal_se_tax": ["se"],
+        "federal_additional_medicare_tax": ["medicare_wages", "medicare_se"],
+    }
+    if output not in keys:
+        raise DevelopmentRefusalError(
+            "Unavailable rate output", stage="rate", field=output
+        )
+    return [_RESULT_NODES[k] for k in keys[output]]
+
+
+def _checked_rate(exact, floating, outputs, name, seeds):
+    def refuse(reason):
+        raise DevelopmentRefusalError(reason, stage="rate", field=name)
+
+    if not seeds:
+        return 0.0
+    rate = 0.0
+    for node in outputs:
+        # decisions.rs classifies Op exhaustively. Compare the union so a
+        # decision reached by only one evaluator also invalidates the rate.
+        expected = exact._decision_trace(node, seeds)
+        actual = floating._decision_trace(node, seeds)
+        if expected != actual:
+            first = min(
+                i
+                for i in expected.keys() | actual.keys()
+                if expected.get(i) != actual.get(i)
+            )
+            refuse(f"Planning decisions disagree at NodeId {first} for {node}")
+        if floating._gradient_method(node, seeds) not in ("directional", "reverse"):
+            # A finite forward probe can cross a second boundary.
+            refuse(f"Cannot certify a forward difference for {node}")
+        rate += floating.gradient_multi(node, seeds)
+    if not isfinite(rate):
+        refuse("Non-finite planning rate")
+    return rate
+
+
+def _rates(loaded, facts, args, kwargs, output, wrt):
+    from tenforty.graphlib import Runtime
+
+    bound = SCALAR.bind(*args, **kwargs)
+    supplied = frozenset(bound.arguments)
+    bound.apply_defaults()
+    routes = PrivateRoutes(loaded, {2026: frozenset({None})})
+    prepared = routes.prepare_scalar(facts, bound.arguments, supplied)
+    _evaluate_prepared(loaded, prepared)
+    outputs = _outputs(loaded, prepared, output)
+    axes = _axes(loaded, facts, bound.arguments)
+    status = _filing_status_to_runtime(prepared.filing_status)
+    exact = loaded.graph.runtime(status)
+    floating = Runtime(loaded.graph.inventory, status)
+    for node, value in prepared.node_inputs.items():
+        exact.set(node, value)
+        floating.set(node, value)
+    if (
+        prepared.filing_status == "Married/Sep"
+        and bound.arguments["filer_65_or_older"]
+        and bound.arguments["lived_with_spouse"] is None
+        and exact.eval("us_schedule_r_L17_half") < 3750
+    ):
+        raise DevelopmentRefusalError(
+            "Schedule R can affect a rate even with zero tax",
+            stage="rate",
+            field="lived_with_spouse",
+        )
+    if wrt is not None:
+        if wrt not in axes:
+            raise DevelopmentRefusalError(
+                "Unavailable rate axis", stage="rate", field=wrt
+            )
+        return _checked_rate(exact, floating, outputs, wrt, axes[wrt])
+    rates = {}
+    for name, seeds in axes.items():
+        try:
+            rates[name] = _checked_rate(exact, floating, outputs, name, seeds)
+        except DevelopmentRefusalError:
+            rates[name] = None
+    return rates
+
+
+def marginal_rate_2026(
+    loaded, facts, /, *args, wrt="w2_income", output="total_tax", **kwargs
+) -> float:
+    """Check one increasing direction against the exact branch choices."""
+    if not isinstance(wrt, str):
+        raise DevelopmentRefusalError(
+            "Expected a named axis", stage="rate", field="wrt"
+        )
+    return _rates(loaded, facts, args, kwargs, output, wrt)
+
+
+def marginal_rates_2026(
+    loaded, facts, /, *args, output="total_tax", **kwargs
+) -> dict[str, float | None]:
+    """Share admission and runtime setup. None marks an uncertified rate."""
+    return _rates(loaded, facts, args, kwargs, output, None)
