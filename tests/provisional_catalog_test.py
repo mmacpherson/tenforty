@@ -14,6 +14,11 @@ MANIFEST = (
 def _check_catalog(coverage):
     assert coverage["active_business"]["provisional_item"] == "BusinessDeduction"
     bindings = {"/coverage/active_business/provisional_item": "BusinessDeduction"}
+    extension = coverage["business_extension"]
+    assert extension["provisional_item"] == "BusinessDeduction"
+    assert extension["phase_in"] == "BusinessPhaseIn"
+    bindings["/coverage/business_extension/provisional_item"] = "BusinessDeduction"
+    bindings["/coverage/business_extension/phase_in"] = "BusinessPhaseIn"
     assert coverage["itemized"]["provisional_item"] == "ItemizedWorksheet"
     bindings["/coverage/itemized/provisional_item"] = "ItemizedWorksheet"
     assert coverage["ordinary_itemized"]["provisional_item"] == "ItemizedWorksheet"
@@ -58,6 +63,7 @@ def _check_catalog(coverage):
         "OrdinaryRoute": "i1040gi.pdf",
         "ChildCreditLimit": "i1040s8.pdf",
         "BusinessDeduction": "i8995.pdf",
+        "BusinessPhaseIn": "i8995a.pdf",
         "ItemizedWorksheet": "i1040sca.pdf",
         "ScheduleDWorksheet": "i1040sd.pdf",
         "PreferentialAMT": "i6251.pdf",

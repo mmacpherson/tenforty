@@ -3,10 +3,12 @@
 import csv
 from dataclasses import replace
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
+from tenforty import FederalItemized
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -17,10 +19,14 @@ from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     ActiveBusinessFacts,
+    BusinessPolicy,
+    CombinedFacts,
+    WageOwners,
     _prepare,
     evaluate_returns_2026,
     result_2026,
 )
+from tests.fixtures.gain_lines_2026 import LINES
 from tests.fixtures.ordinary_lines_2026 import INVESTMENT, NODES
 from tests.fixtures.se_lines_2026 import MIXED_LINES
 
@@ -457,3 +463,231 @@ def test_business_owner_bounds(loaded, field, amount):
     with pytest.raises(DevelopmentRefusalError) as error:
         result_2026(loaded, facts, **args)
     assert (error.value.stage, error.value.field) == ("prepare", field)
+
+
+HIGH = _business_rows("high", 150)
+
+
+def _high_request(loaded, row):
+    joint = row["status"] == "J"
+    itemized = row["mode"] != "Standard"
+    gains = any(Decimal(row[k]) for k in ("LT", "ST", "QD"))
+    coverage = loaded.coverage
+    prefix = "preferential" if gains else "ordinary"
+    policy = coverage[prefix + ("_itemized" if itemized else "_income")]
+    ordinary = dict.fromkeys(policy["confirmations"], True)
+    del ordinary["NoQBIOrCarryovers"]
+    business = dict.fromkeys(coverage["business_extension"]["confirmations"], True)
+    if not joint:
+        business["CoveredWagesEqualCappedBox1"] = True
+    if row["status"] == "M":
+        ordinary["SpouseNotItemizing"] = True
+    deductions = None
+    if itemized:
+        deductions = {k: ordinary.pop(k) for k in policy["deduction_confirmations"]}
+    facts = CombinedFacts(
+        WageOwners(
+            Decimal(row["filer_box5"]),
+            Decimal(row["spouse_box1"]) if joint else None,
+            Decimal(row["spouse_box5"]) if joint else None,
+        ),
+        ordinary=ordinary,
+        business=BusinessPolicy(business, bool(row["B"])),
+        itemized=deductions,
+        gains=dict.fromkeys(policy["gain_confirmations"], True) if gains else None,
+    )
+    args = dict(
+        year=2026,
+        filing_status=STATUS[row["status"]],
+        eitc_eligible=False,
+        w2_income=Decimal(row["W"]),
+        taxable_interest=Decimal(row["I"]),
+        ordinary_dividends=Decimal(row["O"]),
+        qualified_dividends=Decimal(row["QD"]),
+        long_term_capital_gains=Decimal(row["LT"]),
+        short_term_capital_gains=Decimal(row["ST"]),
+        incentive_stock_option_gains=Decimal(row["X"]),
+        qbi_is_sstb=row["F_class"] == "SSTB",
+        standard_or_itemized=row["mode"],
+        state_and_local_taxes=Decimal(row["T"]),
+        federal_itemized=FederalItemized(
+            regular_tax=float(row["R"]), amt=float(row["A"])
+        )
+        if itemized
+        else None,
+    )
+    if joint:
+        args.update(
+            filer_self_employment_income=Decimal(row["F"]),
+            spouse_self_employment_income=Decimal(row["B"] or "0"),
+            filer_social_security_wages=Decimal(row["filer_covered_wages"]),
+            spouse_social_security_wages=Decimal(row["spouse_box3"]),
+        )
+    else:
+        args["self_employment_income"] = Decimal(row["F"])
+    return facts, args
+
+
+def _high_nodes(row):
+    names = LINES.copy()
+    for k, v in _nodes().items():
+        if k.startswith("PROV_8995_"):
+            line = k.removeprefix("PROV_8995_")
+            names["f8995_" + line + ("_c" if line in ("1i", "1ii") else "")] = v
+        elif k.startswith(("SEA_", "SEB_")):
+            names[k.replace("SEA_", "seF_l").replace("SEB_", "seB_l")] = v
+    names.update(
+        active_qbi_for_minimum="us_form_8995_A2",
+        stat_ti_before_qbi=names["f8995_11"],
+        qbiF_after_attrib=names["f8995_1i_c"],
+        qbiB_after_attrib=names["f8995_1ii_c"],
+        f8995_12="us_form_8995_L12_net_capital_gain",
+        ncg_199a="us_form_8995_L12_net_capital_gain",
+        sa_total_pre68=names["sa_18"],
+        stat_qbi_deduction=names["f8995_17"],
+        **{f"f8995a_{n}": f"us_form_8995_A{n}" for n in (2, 3, 22, 23, 26)},
+    )
+    # Parts III and IV with no business wages, UBIA, REIT, PTP or cooperative amounts.
+    for line, source in {
+        17: "a_3",
+        19: "a_3",
+        20: "_11",
+        27: "a_26",
+        32: "a_26",
+        33: "_11",
+        34: "_12",
+        35: "_13",
+        36: "_14",
+        37: "_15",
+        39: "_15",
+        40: "_16",
+        41: "_17",
+    }.items():
+        names[f"f8995a_{line}"] = names["f8995" + source]
+    nodes = {}
+    for k, v in row.items():
+        if not v or k.startswith(("ALTmin_", "PROV_ALTmin_", "alt_")):
+            continue
+        key = (
+            k.removeprefix("PROV_")
+            .replace("sch2_", "s2_")
+            .replace("qdcg_", "qdcgtw_")
+            .replace("schA_", "sa_")
+            .replace("saltws_l", "sw_")
+        )
+        if key in names:
+            nodes[k] = names[key]
+    return nodes
+
+
+def _high_value(v):
+    if v in ("Yes", "No"):
+        return int(v == "Yes")
+    return float(Fraction(v))
+
+
+@pytest.mark.parametrize(
+    "row",
+    HIGH,
+    ids=lambda r: (
+        ("routing-control-" if r["routing_control"] == "1" else "provisional-")
+        + r["id"]
+    ),
+)
+def test_high_business(loaded, row):
+    """Compare exact-fraction QBI phase-ins and all reached transfers."""
+    facts, args = _high_request(loaded, row)
+    nodes = _high_nodes(row)
+    prepared = _inputs(loaded, facts, args)
+    if row["routing_control"] == "1":
+        with pytest.raises(DevelopmentRefusalError) as error:
+            result_2026(loaded, facts, **args)
+        assert (error.value.stage, error.value.field) == (
+            "evaluate",
+            "us_form_8995_Over",
+        )
+        actual = _raw(loaded, prepared, nodes)
+    else:
+        assert {
+            "PROV_f1040_13b",
+            "PROV_f1040_15",
+            "PROV_f1040_16",
+            "PROV_f6251_11",
+            "PROV_f1040_24a",
+        } <= nodes.keys()
+        result = result_2026(loaded, facts, **args)
+        assert result.federal_total_tax == pytest.approx(
+            _high_value(row["PROV_f1040_24a"]), abs=ABS, rel=0
+        )
+        actual = _evaluate_prepared(loaded, prepared, additional_outputs=nodes)
+    for k in nodes:
+        assert actual[k] == pytest.approx(_high_value(row[k]), abs=ABS, rel=0), k
+    assert (actual["stat_ti_before_qbi"] > _high_value(row["thr_199a"])) == row[
+        "PROV_required_form"
+    ].startswith("8995-A")
+
+
+def test_phase_in_zip(loaded):
+    """Compare both QBI forms and their total taxes in one batch."""
+    rows = [r for r in HIGH if r["routing_control"] == "0"]
+    assert len(rows) == 146
+    requests = [_high_request(loaded, row) for row in rows]
+    frame = evaluate_returns_2026(
+        loaded,
+        [facts for facts, _ in requests],
+        mode="zip",
+        **{
+            key: [args.get(key, SCALAR.parameters[key].default) for _, args in requests]
+            for key in {key for _, args in requests for key in args}
+        },
+    )
+    for field, cell in (
+        ("federal_total_tax", "PROV_f1040_24a"),
+        ("federal_qbi_deduction", "PROV_f1040_13b"),
+    ):
+        assert frame[field].to_list() == pytest.approx(
+            [_high_value(row[cell]) for row in rows], rel=0, abs=ABS
+        )
+
+
+def test_phase_in_scope(loaded):
+    """Require explicit business scope and valid owner wage facts."""
+    facts, args = _high_request(
+        loaded, next(r for r in HIGH if r["status"] == "S" and Decimal(r["W"]) > 0)
+    )
+    flags = facts.business.confirmations
+    for key in flags:
+        policy = BusinessPolicy(flags | {key: False}, False)
+        with pytest.raises(DevelopmentRefusalError) as error:
+            result_2026(loaded, replace(facts, business=policy), **args)
+        assert error.value.field == f"confirmations.{key}"
+    for key in ("qbi_w2_wages", "qbi_ubia", "qbi_is_sstb"):
+        with pytest.raises(DevelopmentRefusalError) as error:
+            result_2026(loaded, facts, **(args | {key: 1}))
+        assert error.value.field == key
+    with pytest.raises(DevelopmentRefusalError) as error:
+        result_2026(loaded, replace(facts, owners=WageOwners(0)), **args)
+    assert error.value.field == "primary_box5"
+
+
+def test_second_business_at_threshold(loaded):
+    """A zero profit is still a business. Joint threshold plus standard, less $100 of profit below the SE stop."""
+    facts, args = _high_request(
+        loaded, next(r for r in HIGH if r["routing_control"] == "1")
+    )
+    wages = Decimal("403500") + 32200 - 100
+    args.update(
+        filer_self_employment_income=100,
+        spouse_self_employment_income=0,
+        filer_social_security_wages=184500,
+        spouse_social_security_wages=0,
+    )
+    for step in (Decimal(0), Decimal("0.01")):
+        facts = replace(facts, owners=WageOwners(wages + step, 0, 0))
+        args["w2_income"] = wages + step
+        if not step:
+            result_2026(loaded, facts, **args)
+        else:
+            with pytest.raises(DevelopmentRefusalError) as error:
+                result_2026(loaded, facts, **args)
+            assert error.value.field == "us_form_8995_Over"

@@ -44,7 +44,12 @@ fromD lid = importForm (lineRef "us_schedule_d" lid)
 -- Report amounts at whole-cent boundaries without letting cancellation
 -- send a worksheet's ordinary base to the preceding Tax Table row.
 ordinaryBase :: Expr Dollars -> Expr Dollars -> Expr Dollars
-ordinaryBase total preferred = dollars 1 .*. (roundE ((total `subtractNotBelowZero` preferred) .*. rate 10000) ./. dollars 10000)
+ordinaryBase total preferred =
+  -- The deductible half and Form 8995-A phase-in can leave more
+  -- than four decimal places. Preserve those through both worksheets.
+  let raw = total `subtractNotBelowZero` preferred
+      business = importForm (lineRef "us_schedule_1" "L15") .+. importForm (lineRef "us_form_8995" "Applied")
+   in ifPos business raw (dollars 1 .*. (roundE (raw .*. rate 10000) ./. dollars 10000))
 
 -- https://www.irs.gov/pub/irs-dft/i1040gi--dft.pdf line 16
 -- https://www.irs.gov/pub/irs-dft/i1040sd--dft.pdf Schedule D Tax Worksheet
