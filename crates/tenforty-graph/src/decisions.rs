@@ -2,6 +2,7 @@
 //! on an evaluator. Each request starts with the caller's inputs and cold caches.
 use crate::eval::{EvalError, EvaluationGraph, EvaluationMeter, NodeMap, NodeSet, Runtime};
 use crate::exact_limits::OperationSite;
+use crate::exact_number::Exact;
 use crate::graph::{FilingStatus, Graph, NodeId, Op, TaxTableQuantizeMode};
 use crate::operation_math::Scalar;
 use crate::operations::{self, BracketView, Context, DirectionResolver, Jet, Mode, Tangent};
@@ -282,6 +283,71 @@ where
     if axes.is_empty() {
         return Ok(result);
     }
+    planning_tangent(
+        graph,
+        status,
+        inputs,
+        meter,
+        root,
+        &seeds,
+        |id, mode, pass| {
+            if let Some(item) = describe(
+                graph,
+                status,
+                site(id),
+                pass.selected,
+                &mut parents,
+                |k| inputs.contains_key(&k),
+                |k, actual| {
+                    let child = (k, if actual { Mode::True } else { mode });
+                    pass.jets
+                        .get(&child)
+                        .ok_or(EvalError::NodeNotFound(k))?
+                        .clone()
+                },
+            )? {
+                result.entry(id).or_default().insert(
+                    if mode == Mode::True {
+                        "true"
+                    } else {
+                        "planning"
+                    },
+                    item,
+                );
+            }
+            Ok(())
+        },
+    )?;
+    // Intersect output demand with forward reachability from the requested axes.
+    let mut reached = NodeSet::default();
+    let mut queue: Vec<_> = seeds.keys().copied().collect();
+    while let Some(id) = queue.pop() {
+        if reached.insert(id) {
+            queue.extend(parents.remove(&id).unwrap_or_default());
+        }
+    }
+    result.retain(|id, _| reached.contains(id));
+    Ok(result)
+}
+
+/// The trace and the rate use the same suspended operations. An empty
+/// observer avoids describing decisions or constructing the dependency map.
+fn planning_tangent<'a, S: Scalar, T, M: EvaluationMeter<'a>>(
+    graph: &'a Graph<S, T>,
+    status: FilingStatus,
+    inputs: &NodeMap<S>,
+    meter: M,
+    root: NodeId,
+    seeds: &NodeMap<S>,
+    mut observe: impl FnMut(NodeId, Mode, &Pass<'_, S, T>) -> Result<(), EvalError>,
+) -> Result<S, EvalError>
+where
+    Graph<S, T>: EvaluationGraph<S>,
+{
+    let site = |node| OperationSite {
+        node,
+        meter: meter.meter(),
+    };
     let mut pass = Pass {
         graph,
         status,
@@ -317,48 +383,57 @@ where
             if !v.is_finite() || !d.is_finite() {
                 return Err(here.limit());
             }
-            if let Some(item) = describe(
-                graph,
-                status,
-                here,
-                pass.selected,
-                &mut parents,
-                |k| inputs.contains_key(&k),
-                |k, actual| {
-                    let child = (k, if actual { Mode::True } else { mode });
-                    pass.jets
-                        .get(&child)
-                        .ok_or(EvalError::NodeNotFound(k))?
-                        .clone()
-                },
-            )? {
-                result.entry(id).or_default().insert(
-                    if mode == Mode::True {
-                        "true"
-                    } else {
-                        "planning"
-                    },
-                    item,
-                );
-            }
+            observe(id, mode, &pass)?;
         }
         active.remove(&key);
         stack.pop();
         pass.jets.insert(key, jet);
     }
-    pass.jets
+    let (_, Tangent(rate)) = pass
+        .jets
         .remove(&start)
         .ok_or(EvalError::NodeNotFound(root))??;
-    // Intersect output demand with forward reachability from the requested axes.
-    let mut reached = NodeSet::default();
-    let mut queue: Vec<_> = seeds.keys().copied().collect();
-    while let Some(id) = queue.pop() {
-        if reached.insert(id) {
-            queue.extend(parents.remove(&id).unwrap_or_default());
+    Ok(rate)
+}
+
+pub(crate) fn planning_sum(
+    graph: &crate::exact_graph::ExactGraph,
+    status: FilingStatus,
+    inputs: &NodeMap<Exact>,
+    meter: &crate::exact_limits::WorkMeter,
+    outputs: &[NodeId],
+    axes: &[NodeId],
+) -> Result<Exact, EvalError> {
+    let graph = &graph.data;
+    let site = |node| OperationSite {
+        node,
+        meter: Some(meter),
+    };
+    let mut seeds = NodeMap::default();
+    for &id in axes {
+        graph.require_continuous_axis(id)?;
+        graph.writable_fact(id)?;
+        if !graph.inputs.contains(&id) {
+            return Err(EvalError::NonWritableNode(graph.node_label(id)));
         }
+        let seed = seeds.entry(id).or_insert_with(Exact::zero);
+        *seed = seed.add(&Exact::one(), site(id))?;
     }
-    result.retain(|id, _| reached.contains(id));
-    Ok(result)
+    let mut point = Runtime::with_inputs(
+        graph,
+        status,
+        inputs.iter().map(|(&i, v)| (i, v.clone())),
+        meter,
+    );
+    let mut sum = Exact::zero();
+    for &root in outputs {
+        // At a jump the point and its right limit can visit different arms.
+        // Both must be defined for a planning rate at this return.
+        point.resolve(root)?;
+        let d = planning_tangent(graph, status, inputs, meter, root, &seeds, |_, _, _| Ok(()))?;
+        sum = sum.add(&d, site(root))?;
+    }
+    Ok(sum)
 }
 
 #[cfg(test)]
@@ -406,6 +481,20 @@ mod tests {
             &["x".into()],
         )
         .unwrap();
+        let rate = planning_sum(&graph, FilingStatus::Single, &inputs, &meter, &[4], &[0]).unwrap();
+        assert_eq!(rate.to_f64(&meter).unwrap(), 1.);
+        let exhausted = WorkMeter::new(limits, 0);
+        assert!(matches!(
+            planning_sum(
+                &graph,
+                FilingStatus::Single,
+                &inputs,
+                &exhausted,
+                &[4],
+                &[0]
+            ),
+            Err(EvalError::ResourceLimit(_))
+        ));
         assert_eq!(t[&4]["point"], ("max", "eq", "2".into()));
         assert_eq!(t[&4]["planning"], ("max", "eq", "3".into()));
     }
