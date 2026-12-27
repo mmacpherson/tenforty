@@ -104,6 +104,17 @@ class BusinessPolicy:
 
 
 @dataclass(frozen=True)
+class CreditChain:
+    """Current care expenses and eligible W-2 deferrals by owner."""
+
+    confirmations: Flags
+    people: int
+    expenses: Decimal | float | int
+    filer_deferral: Decimal | float | int
+    spouse_deferral: Decimal | float | int = 0
+
+
+@dataclass(frozen=True)
 class InvestmentEIC:
     """Wage earners with explicit child counts and Pub 596 Rules 3 and 11 facts."""
 
@@ -113,6 +124,14 @@ class InvestmentEIC:
     shared_last_six_months: bool | None = None
     separation_agreement: bool | None = None
     apart_at_year_end: bool | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class FamilyCredits(InvestmentEIC):
+    """The dependent, CTC and EIC counts on the call are independently confirmed."""
+
+    family_confirmations: Flags
+    chain: CreditChain | None = None
 
 
 @dataclass(frozen=True)
@@ -622,39 +641,117 @@ def _separate_eic_barred(policy: InvestmentEIC, separate: bool) -> bool:
     _refuse("apart_at_year_end", "needed for the separated-spouse test")
 
 
+def _credit_chain(chain: CreditChain, boxes, values):
+    if values["filing_status"] not in ("Single", "Married/Joint"):
+        _refuse("filing_status", "requires a single or joint care household")
+    if values["num_eitc_children"] not in (1, 2):
+        _refuse("num_eitc_children", "requires one or two qualifying children")
+    if (
+        type(chain.people) is not int
+        or not 1 <= chain.people <= values["num_eitc_children"]
+    ):
+        _refuse("people", "requires a count of eligible children within the household")
+    inputs = {
+        "us_form_2441_Persons": chain.people,
+        "us_form_2441_L2d": _cents("expenses", chain.expenses) / 100,
+    }
+    for owner, who, suffix in (("primary", "filer", "a"), ("spouse", "spouse", "b")):
+        key = who + "_deferral"
+        amount = _cents(key, getattr(chain, key))
+        box1 = _cents(owner + "_box1", boxes.get(owner, {}).get(1, 0))
+        box5 = _cents(owner + "_box5", boxes.get(owner, {}).get(5, 0))
+        if amount > 100_000 or box5 != box1 + amount:
+            _refuse(
+                key,
+                "requires up to $1,000 per earner and box 5 equal to box 1 plus the deferral",
+            )
+        covered = values[who + "_social_security_wages"]
+        if (
+            covered is not None
+            and _cents(who + "_social_security_wages", covered) != box5
+        ):
+            _refuse(who + "_social_security_wages", "requires box 3 equal to box 5")
+        inputs["us_form_8880_L2" + suffix] = amount / 100
+    return inputs
+
+
 def _investment_credits(policy, boxes, values):
     status = values["filing_status"]
     children = values["num_eitc_children"]
-    if type(children) is not int or not 0 <= children <= 3:
-        _refuse("num_eitc_children", "supply zero through three qualifying children")
+    family = isinstance(policy, FamilyCredits)
+    chain = policy.chain if family else None
+    maximum = 4 if family else 3
+    if type(children) is not int or not 0 <= children <= maximum:
+        _refuse(
+            "num_eitc_children", f"supply zero through {maximum} qualifying children"
+        )
     if not children and status not in ("Single", "Married/Joint"):
         _refuse("num_eitc_children", "childless cases require Single or joint filing")
-    for name in ("num_dependents", "num_ctc_dependents"):
-        if type(values[name]) is not int or values[name] != children:
-            _refuse(name, "requires the same children for both credits")
+    dependents = values["num_dependents"]
+    eligible = values["num_ctc_dependents"]
+    if type(dependents) is not int or not children <= dependents <= maximum:
+        _refuse("num_dependents", "must include all EIC children")
+    if type(eligible) is not int or not 0 <= eligible <= children:
+        _refuse("num_ctc_dependents", "requires a confirmed subset of the EIC children")
+    if not family:
+        for name in ("num_dependents", "num_ctc_dependents"):
+            if values[name] != children:
+                _refuse(name, "requires the same children for both credits")
     for name in (
-        "schedule_1_income",
         "qualified_tips",
         "qualified_overtime",
         "vehicle_loan_interest",
-        "incentive_stock_option_gains",
         "collectibles_gain",
         "unrecaptured_section_1250_gain",
         "filer_blind",
         "spouse_blind",
-        "lived_with_spouse",
         "eitc_eligible",
     ):
         _check_neutral(name, values[name])
+    if not family:
+        _check_neutral("lived_with_spouse", values["lived_with_spouse"])
+        _check_neutral("schedule_1_income", values["schedule_1_income"])
+        _check_neutral(
+            "incentive_stock_option_gains", values["incentive_stock_option_gains"]
+        )
+    elif values["lived_with_spouse"] is False and (
+        policy.shared_last_six_months is True or policy.apart_at_year_end is False
+    ):
+        _refuse("lived_with_spouse", "inconsistent with EIC residence answers")
+    elif _parse_amount(values["schedule_1_income"], field="schedule_1_income")[0] < 0:
+        _refuse("schedule_1_income", "requires nonnegative, non-earned line 9 income")
+    if chain is not None:
+        for name in (
+            "rental_income",
+            "schedule_1_income",
+            "taxable_interest",
+            "tax_exempt_interest",
+            "ordinary_dividends",
+            "qualified_dividends",
+            "short_term_capital_gains",
+            "long_term_capital_gains",
+        ):
+            if _parse_amount(values[name], field=name)[0]:
+                _refuse(name, "requires no other or investment income alongside care")
     wages = _cents("w2_income", values["w2_income"])
-    if not 100 <= wages <= 9_500_000:
+    if family:
+        if wages > 50_000_000 or (eligible >= 3 and wages > 9_500_000):
+            _refuse(
+                "w2_income",
+                "family wage limit $500,000, or $95,000 with potential Part II-B",
+            )
+    elif not 100 <= wages <= 9_500_000:
         _refuse("w2_income", "requires ordinary wages from $1 through $95,000")
     barred = _separate_eic_barred(policy, status == "Married/Sep")
     inputs = {
-        "us_form_8812_L4": children,
+        "us_form_8812_L4": eligible,
         "us_form_8812_AutoLimit": 1,
         "refunds_L18a": wages / 100,
     }
+    if family:
+        inputs.update(
+            us_form_8812_L6=dependents - eligible, refunds_OtherQC=children - eligible
+        )
     age_ok = False
     for owner, who, suffix in (("primary", "filer", "A"), ("spouse", "spouse", "B")):
         birthday = getattr(policy, who + "_birth")
@@ -670,8 +767,19 @@ def _investment_credits(policy, boxes, values):
         elif birthday is not None or values["spouse_65_or_older"]:
             _refuse("spouse_birth", "requires joint filing")
         pay = _cents(owner + "_box1", boxes.get(owner, {}).get(1, 0))
-        if pay != _cents(owner + "_box5", boxes.get(owner, {}).get(5, 0)):
+        if chain is None and pay != _cents(
+            owner + "_box5", boxes.get(owner, {}).get(5, 0)
+        ):
             _refuse(owner + "_box5", "requires equal wage boxes for this owner")
+        if family and chain is None:
+            key = who + "_social_security_wages"
+            if values[key] is not None and _cents(key, values[key]) != min(
+                pay, 18_450_000
+            ):
+                _refuse(key, "requires covered wages equal to capped box 1")
+        if family and eligible < 3:
+            # Fewer than three qualifying children. No Part II-B withholding.
+            pay = 0
         # Annual employee amounts in cents under EachW2Boxes1And3And5Equal.
         for box, bps in ((4, 620), (6, 145)):
             inputs[f"refunds_B{box}{suffix}"] = ((pay * bps + 5000) // 10000) / 100
@@ -780,11 +888,52 @@ def _ordinary(
         )
     if eic is not None:
         extension = loaded.coverage["investment_eic"]
+        required = set(extension["confirmations"])
+        keys = set(extension["inputs"])
+        chain = None
+        if isinstance(eic, FamilyCredits):
+            family_policy = loaded.coverage["family_credits"]
+            required.remove("OnlySameEligibleChildrenForCTCAndEIC")
+            required.remove("EachW2Boxes1And3And5Equal")
+            # Only Part II-B reads withholding. Above the wage base a
+            # W-2 may include Additional Medicare Tax in box 6.
+            count = values["num_ctc_dependents"]
+            if type(count) is int and count < 3:
+                required.remove("NoAdditionalMedicareOrRailroadWithholding")
+            if eic.chain is None:
+                required.add(family_policy["payroll_confirmation"])
+            keys.update(family_policy["inputs"])
+            _check_all_true_flags(
+                eic.family_confirmations,
+                tuple(family_policy["confirmations"]),
+                bucket="confirmations",
+            )
+            chain = eic.chain
+        if chain is not None:
+            chain_policy = loaded.coverage["credit_chain"]
+            required.remove("NoOtherCreditsOrTaxes")
+            if business and status != "Married/Joint":
+                _refuse(
+                    "facts.business",
+                    "care with Schedule C requires separate owner wages on a joint return",
+                )
+            _check_all_true_flags(
+                chain.confirmations,
+                tuple(chain_policy["confirmations"]),
+                bucket="confirmations",
+            )
         _check_all_true_flags(
-            eic.confirmations, tuple(extension["confirmations"]), bucket="confirmations"
+            eic.confirmations, tuple(required), bucket="confirmations"
         )
         extra = _investment_credits(eic, boxes, values)
-        if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
+        if chain is not None:
+            keys.update(chain_policy["inputs"])
+            extra.update(_credit_chain(chain, boxes, values))
+        if (
+            set(extra) != keys
+            or extra.keys() & assignments.keys()
+            or not keys.issubset(policy["zero_inputs"])
+        ):
             _refuse("investment_eic", "invalid credit bindings")
         assignments.update(extra)
         policy = dict(
@@ -859,7 +1008,7 @@ def _ordinary(
     assignments["us_schedule_r_Apart"] = float(lived is False)
     prepared = _bind_facts(loaded, status, policy, assignments)
     if eic is not None:
-        return replace(
+        prepared = replace(
             prepared,
             eic_ineligible=False,
             credit_outputs=loaded.coverage["investment_eic"]["credit_outputs"],
@@ -991,18 +1140,32 @@ def _prepare(
     eic = None
     if isinstance(facts, CombinedFacts):
         eic = facts.investment_eic
-        if eic is not None and (
-            not isinstance(eic, InvestmentEIC)
-            or facts.gains is None
-            or facts.ordinary is None
-            or any(
-                k is not None for k in (facts.household, facts.business, facts.itemized)
-            )
-        ):
-            _refuse(
-                "investment_eic",
-                "requires ordinary income and gains with the standard deduction",
-            )
+        if eic is not None:
+            if (
+                not isinstance(eic, InvestmentEIC)
+                or facts.ordinary is None
+                or facts.household is not None
+            ):
+                _refuse(
+                    "investment_eic",
+                    "requires ordinary income without a wage-only household",
+                )
+            if isinstance(eic, FamilyCredits):
+                if eic.chain is not None and not isinstance(eic.chain, CreditChain):
+                    _refuse("chain", "requires explicit care and saver facts")
+                if facts.business is not None and not isinstance(
+                    facts.business, BusinessPolicy
+                ):
+                    _refuse("facts.business", "requires an active business policy")
+            elif (
+                facts.gains is None
+                or facts.business is not None
+                or facts.itemized is not None
+            ):
+                _refuse(
+                    "investment_eic",
+                    "requires ordinary income and gains with the standard deduction",
+                )
         if isinstance(facts.business, BusinessPolicy):
             if facts.ordinary is None or facts.household is not None:
                 _refuse(

@@ -9,7 +9,7 @@ module WageForms2026 (wageForms, excludedInputs, boxInputs, boxDescriptors, requ
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Refundable2026 (refundable)
+import Refundable2026 (netOfHalfSE, refundable)
 import TenForty
 import US1040Core_2026 (ordinary1040With)
 import USForm2441_2026 (wageCare)
@@ -49,7 +49,7 @@ wageForms =
     ("us_schedule_2_2026.json", schedule),
     ("us_form_2441_2026.json", wageCare >>= wire [("L4", lineRef "wages" "EarnedA"), ("Spouse", lineRef "wages" "EarnedB"), ("L7", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_form_8812_2026.json", wageCredits >>= wire [("Credits", lineRef "us_schedule_3" "L8"), ("L1", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
-    ("us_form_8880_2026.json", wageForm8880 >>= wire [("S2", lineRef "us_schedule_3" "L2"), ("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
+    ("us_form_8880_2026.json", wageForm8880 >>= wire [("S2", lineRef "us_schedule_3" "L2"), ("S6d", lineRef "us_schedule_r" "L22"), ("L8", lineRef "us_1040" "L11a"), ("Tax18", lineRef "us_1040" "L18")]),
     ("us_schedule_3_2026.json", credits),
     ("us_form_8889_2026.json", wageHSA),
     ("us_schedule_1_2026.json", adjustments),
@@ -79,13 +79,14 @@ wageForms =
           exact = fromCents (toCents wages .-. toCents deduction)
           delta = wages .-. fromCents (toCents wages)
           single = ifPos delta raw (ifPos (dollars 0 .-. delta) raw exact)
-       in ifPos (importForm (lineRef "us_schedule_1" "L15")) raw $ ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
-    -- In the dependent households, cents times two-place rates give
-    -- at most four decimal places on lines 18–21 (the same units as
-    -- the Schedule 8812 limit check). Test for zero in those units.
-    -- Keep every positive balance and the finer SE amounts unrounded.
+          profit = importForm (lineRef "us_schedule_1" "L3")
+          business = greaterOf profit (dollars 0 .-. profit) .+. importForm (lineRef "us_schedule_1" "L15")
+       in ifPos business (netOfHalfSE wages deduction) $ ifPos deduction (byStatusE (byStatus single exact raw raw raw)) raw
+    -- A credit can exhaust the last dollar of AMT to within binary64
+    -- noise. Sub-cent tax after Schedule SE or a preferential worksheet
+    -- can be real, so only suppress residuals below half a nanodollar.
     afterCredits dependents balance =
-      let units = roundE (balance .*. rate 10000)
+      let units = roundE (balance .*. rate 1e9)
        in ifPos dependents (ifPos units balance (dollars 0)) balance
     -- Schedule 1-A can now coexist with the deductible half of SE
     -- tax and QBI phase-in fractions. Preserve sub-cent amounts.
@@ -143,7 +144,7 @@ wageForms =
       outputs ["L1a", "L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = ["refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = ["refunds_OtherQC", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -203,9 +204,11 @@ wageLines = form "wages" 2026 $ do
   -- This implements no tax rounding rule.
   let joint x y = byStatusE (byStatus x y x x x)
       combine x y = joint x $ roundE ((x .+. y) .*. rate 100) .*. rate 0.01
-  -- Ordinary wages only, no deemed earnings or community allocation.
-  _ <- keyOutput "EarnedA" "earned_a" "Primary earned income" (a .+. dollars 0)
-  _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (b .+. dollars 0)
+  -- Draft Pub 503 p. 12 includes Schedule C profit below the SE filing
+  -- floor. Each owner subtracts only that owner's Schedule SE line 13.
+  let earned pay owner se = netOfHalfSE (pay .+. importForm (lineRef "us_schedule_1" owner)) (importForm (lineRef se "L13"))
+  _ <- keyOutput "EarnedA" "earned_a" "Primary earned income" (earned a "FirstBusiness" "us_schedule_se")
+  _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (earned b "SecondBusiness" "us_schedule_se_b")
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
   _ <- keyInput "L2a" "exempt_interest" "Tax-exempt interest outside private activity bonds"

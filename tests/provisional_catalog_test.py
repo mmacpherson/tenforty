@@ -17,6 +17,8 @@ def _check_catalog(coverage):
     for key, item in (("limit", "ChildCreditLimit"), ("earned", "EarnedIncome8812")):
         assert coverage["investment_eic"][key] == item
         bindings[f"/coverage/investment_eic/{key}"] = item
+    assert coverage["credit_chain"]["earned"] == "CreditEarnings"
+    bindings["/coverage/credit_chain/earned"] = "CreditEarnings"
     extension = coverage["business_extension"]
     assert extension["provisional_item"] == "BusinessDeduction"
     assert extension["phase_in"] == "BusinessPhaseIn"
@@ -63,6 +65,7 @@ def _check_catalog(coverage):
     declared = {}
     sources = {
         "EarnedIncome8812": "i1040s8.pdf",
+        "CreditEarnings": "p503.pdf",
         "OrdinaryRoute": "i1040gi.pdf",
         "ChildCreditLimit": "i1040s8.pdf",
         "BusinessDeduction": "i8995.pdf",
