@@ -138,6 +138,14 @@ compileCoverage forms resolved WageHouseholds = do
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
+              "investment_eic"
+                .= object
+                  [ "limit" .= show ChildCreditLimit,
+                    "earned" .= show EarnedIncome8812,
+                    "credit_outputs" .= object ["L27a" .= eic, "L28" .= actc],
+                    "confirmations" .= (["EmploymentSSNsAndUSHomeAllYear", "NotAnEICChild", "NoPuertoRicoResidency", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "NoOtherCreditsOrTaxes", "OnlySameEligibleChildrenForCTCAndEIC", "ChildrenInUSHomeAllYear", "EachW2Boxes1And3And5Equal", "AcceptProvisional8812"] :: [T.Text]),
+                    "inputs" .= (["us_form_8812_AutoLimit", "us_form_8812_L4", "refunds_Barred"] ++ refundableInputs)
+                  ],
               "business_extension"
                 .= object
                   [ "inputs" .= [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB"],
@@ -229,8 +237,8 @@ describeProvisional households item =
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item", "/coverage/business_extension/provisional_item"]
       BusinessPhaseIn -> ["/coverage/business_extension/phase_in"]
-      ChildCreditLimit -> []
-      EarnedIncome8812 -> []
+      ChildCreditLimit -> ["/coverage/investment_eic/limit"]
+      EarnedIncome8812 -> ["/coverage/investment_eic/earned"]
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 routing, Tax Table and Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")

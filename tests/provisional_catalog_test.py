@@ -14,6 +14,9 @@ MANIFEST = (
 def _check_catalog(coverage):
     assert coverage["active_business"]["provisional_item"] == "BusinessDeduction"
     bindings = {"/coverage/active_business/provisional_item": "BusinessDeduction"}
+    for key, item in (("limit", "ChildCreditLimit"), ("earned", "EarnedIncome8812")):
+        assert coverage["investment_eic"][key] == item
+        bindings[f"/coverage/investment_eic/{key}"] = item
     extension = coverage["business_extension"]
     assert extension["provisional_item"] == "BusinessDeduction"
     assert extension["phase_in"] == "BusinessPhaseIn"

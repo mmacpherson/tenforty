@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import date
 from decimal import Decimal
 from inspect import signature
 from itertools import product
@@ -103,6 +104,18 @@ class BusinessPolicy:
 
 
 @dataclass(frozen=True)
+class InvestmentEIC:
+    """Wage earners with explicit child counts and Pub 596 Rules 3 and 11 facts."""
+
+    confirmations: Flags
+    filer_birth: date
+    spouse_birth: date | None = None
+    shared_last_six_months: bool | None = None
+    separation_agreement: bool | None = None
+    apart_at_year_end: bool | None = None
+
+
+@dataclass(frozen=True)
 class CombinedFacts:
     """One set of owners and scoped confirmations. Amounts use the scalar signature."""
 
@@ -112,6 +125,7 @@ class CombinedFacts:
     business: Flags | BusinessPolicy | None = None
     itemized: Flags | None = None
     gains: Flags | None = None
+    investment_eic: InvestmentEIC | None = None
 
     @classmethod
     def from_legacy(cls, facts: LegacyFacts) -> "CombinedFacts":
@@ -328,7 +342,7 @@ _BOXES = {
 ORDINARY = frozenset({*_AMOUNTS, *_BOXES, "eitc_eligible", "lived_with_spouse"})
 
 
-def _confirm_facts(policy, facts, values, *, signed_line9=False):
+def _confirm_facts(policy, facts, values, *, signed_line9=False, with_credits=False):
     status = values["filing_status"]
     required = tuple(policy["confirmations"])
     if isinstance(facts, ActiveBusinessFacts) and status != "Married/Joint":
@@ -343,6 +357,8 @@ def _confirm_facts(policy, facts, values, *, signed_line9=False):
         if values["spouse_65_or_older"] or values["spouse_blind"]:
             required += ("SpouseNoGrossIncomeNotFilingNotClaimable",)
     _check_all_true_flags(facts.confirmations, required, bucket="confirmations")
+    if with_credits:
+        return
     if values["eitc_eligible"] is not False:
         _refuse("eitc_eligible", "requires explicit ineligibility")
     for k in ("num_dependents", "num_ctc_dependents"):
@@ -574,11 +590,101 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
     return assignments
 
 
+def _separate_eic_barred(policy: InvestmentEIC, separate: bool) -> bool:
+    for field_name in (
+        "shared_last_six_months",
+        "separation_agreement",
+        "apart_at_year_end",
+    ):
+        answer = getattr(policy, field_name)
+        if answer is not None and (not separate or type(answer) is not bool):
+            _refuse(field_name, "requires a separate return and a boolean")
+    if not separate:
+        return False
+    if policy.shared_last_six_months is False:
+        if policy.apart_at_year_end is False:
+            _refuse(
+                "apart_at_year_end",
+                "inconsistent with separate homes for the last six months",
+            )
+        return False
+    if policy.apart_at_year_end and policy.separation_agreement:
+        return False
+    if policy.shared_last_six_months is None:
+        _refuse("shared_last_six_months", "needed for the separated-spouse test")
+    if policy.apart_at_year_end is False or policy.separation_agreement is False:
+        return True
+    if policy.separation_agreement is None:
+        _refuse(
+            "separation_agreement",
+            "need a written agreement or decree and separate homes at year end",
+        )
+    _refuse("apart_at_year_end", "needed for the separated-spouse test")
+
+
+def _investment_credits(policy, boxes, values):
+    status = values["filing_status"]
+    children = values["num_eitc_children"]
+    if type(children) is not int or not 0 <= children <= 3:
+        _refuse("num_eitc_children", "supply zero through three qualifying children")
+    if not children and status not in ("Single", "Married/Joint"):
+        _refuse("num_eitc_children", "childless cases require Single or joint filing")
+    for name in ("num_dependents", "num_ctc_dependents"):
+        if type(values[name]) is not int or values[name] != children:
+            _refuse(name, "requires the same children for both credits")
+    for name in (
+        "schedule_1_income",
+        "qualified_tips",
+        "qualified_overtime",
+        "vehicle_loan_interest",
+        "incentive_stock_option_gains",
+        "collectibles_gain",
+        "unrecaptured_section_1250_gain",
+        "filer_blind",
+        "spouse_blind",
+        "lived_with_spouse",
+        "eitc_eligible",
+    ):
+        _check_neutral(name, values[name])
+    wages = _cents("w2_income", values["w2_income"])
+    if not 100 <= wages <= 9_500_000:
+        _refuse("w2_income", "requires ordinary wages from $1 through $95,000")
+    barred = _separate_eic_barred(policy, status == "Married/Sep")
+    inputs = {
+        "us_form_8812_L4": children,
+        "us_form_8812_AutoLimit": 1,
+        "refunds_L18a": wages / 100,
+    }
+    age_ok = False
+    for owner, who, suffix in (("primary", "filer", "A"), ("spouse", "spouse", "B")):
+        birthday = getattr(policy, who + "_birth")
+        if owner in boxes:
+            if type(birthday) is not date or birthday > date(2026, 12, 31):
+                _refuse(who + "_birth", "requires a birth date through year end")
+            age_ok |= date(1961, 12, 31) < birthday < date(2002, 1, 2)
+            if values[who + "_65_or_older"] != (birthday < date(1962, 1, 2)):
+                _refuse(
+                    who + "_65_or_older",
+                    "must match the standard deduction birth-date test",
+                )
+        elif birthday is not None or values["spouse_65_or_older"]:
+            _refuse("spouse_birth", "requires joint filing")
+        pay = _cents(owner + "_box1", boxes.get(owner, {}).get(1, 0))
+        if pay != _cents(owner + "_box5", boxes.get(owner, {}).get(5, 0)):
+            _refuse(owner + "_box5", "requires equal wage boxes for this owner")
+        # Annual employee amounts in cents under EachW2Boxes1And3And5Equal.
+        for box, bps in ((4, 620), (6, 145)):
+            inputs[f"refunds_B{box}{suffix}"] = ((pay * bps + 5000) // 10000) / 100
+    inputs["refunds_Barred"] = int(barred or (not children and not age_ok))
+    return inputs
+
+
 def _ordinary(
     loaded: LoadedDevelopmentYear,
     facts: OrdinaryFacts,
     values: dict,
     business: BusinessPolicy | None = None,
+    eic: InvestmentEIC | None = None,
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
@@ -672,7 +778,27 @@ def _ordinary(
             zero_inputs=[key for key in policy["zero_inputs"] if key not in extra],
             allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
         )
-    _confirm_facts(policy, facts, values, signed_line9=signed)
+    if eic is not None:
+        extension = loaded.coverage["investment_eic"]
+        _check_all_true_flags(
+            eic.confirmations, tuple(extension["confirmations"]), bucket="confirmations"
+        )
+        extra = _investment_credits(eic, boxes, values)
+        if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
+            _refuse("investment_eic", "invalid credit bindings")
+        assignments.update(extra)
+        policy = dict(
+            policy,
+            confirmations=[
+                k
+                for k in policy["confirmations"]
+                if k != "NoCreditsBeyondAgeOrOtherTaxes"
+            ],
+            zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
+        )
+    _confirm_facts(
+        policy, facts, values, signed_line9=signed, with_credits=eic is not None
+    )
     if itemizing:
         schedule_a = _schedule_a(facts, values)
         if schedule_a.keys() & assignments.keys():
@@ -732,6 +858,12 @@ def _ordinary(
         _refuse("lived_with_spouse", "needed for Schedule R eligibility")
     assignments["us_schedule_r_Apart"] = float(lived is False)
     prepared = _bind_facts(loaded, status, policy, assignments)
+    if eic is not None:
+        return replace(
+            prepared,
+            eic_ineligible=False,
+            credit_outputs=loaded.coverage["investment_eic"]["credit_outputs"],
+        )
     # Auto's choice is a graph result. Defer only this check instead of
     # reproducing the Schedule A cap and age-box arithmetic in Python.
     return replace(
@@ -856,7 +988,21 @@ def _prepare(
     loaded: LoadedDevelopmentYear, facts: Facts, values: dict
 ) -> PreparedDevelopmentInputs:
     business = None
+    eic = None
     if isinstance(facts, CombinedFacts):
+        eic = facts.investment_eic
+        if eic is not None and (
+            not isinstance(eic, InvestmentEIC)
+            or facts.gains is None
+            or facts.ordinary is None
+            or any(
+                k is not None for k in (facts.household, facts.business, facts.itemized)
+            )
+        ):
+            _refuse(
+                "investment_eic",
+                "requires ordinary income and gains with the standard deduction",
+            )
         if isinstance(facts.business, BusinessPolicy):
             if facts.ordinary is None or facts.household is not None:
                 _refuse(
@@ -869,6 +1015,8 @@ def _prepare(
     if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
     handled = _handled(facts)
+    if eic is not None:
+        handled = handled | {"num_eitc_children"}
     if business:
         handled = _with_business(handled)
     for name, value in values.items():
@@ -893,13 +1041,13 @@ def _prepare(
     }:
         _refuse("filing_status", "has no household")
     if isinstance(facts, _OrdinaryWithScheduleA):
-        return _ordinary(loaded, facts, values, business)
+        return _ordinary(loaded, facts, values, business, eic)
     if isinstance(facts, ItemizedFacts):
         return _itemized(loaded, facts, values)
     if isinstance(facts, ActiveBusinessFacts):
         return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):
-        return _ordinary(loaded, facts, values, business)
+        return _ordinary(loaded, facts, values, business, eic)
     variant, amounts = _variant(facts, values)
     request = DevelopmentReturnRequest(
         filing_status=status,
@@ -936,7 +1084,7 @@ def _result(
     lines = _evaluate_prepared(loaded, prepared, additional_outputs=_RESULT_NODES)
     tax = lines["L24a"]
     # The wage variants require actual box 5 and explicit child counts.
-    # EIC is zero only with an explicit negative answer.
+    # Credit groups compute EIC. An explicit exclusion also determines zero.
     return InterpretedTaxReturn(
         total_tax=tax,
         federal_total_tax=tax,
@@ -950,7 +1098,9 @@ def _result(
         federal_niit=lines["niit"],
         federal_additional_medicare_tax=lines["medicare_wages"] + lines["medicare_se"],
         federal_child_tax_credit=lines["children"],
-        federal_earned_income_credit=0 if prepared.eic_ineligible else None,
+        federal_earned_income_credit=0
+        if prepared.eic_ineligible
+        else lines.get("L27a"),
         assumptions=(),
     )
 

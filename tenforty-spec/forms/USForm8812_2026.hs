@@ -1,5 +1,4 @@
--- | Schedule 8812 Part I only. The caller establishes dependent eligibility
--- and supplies line 13. Worksheet A remains provisional pending the final
+-- | Schedule 8812 Part I only. The caller establishes dependent eligibility. Worksheet A remains provisional pending the final
 -- instructions. This never computes ACTC or any payment or refund.
 -- https://www.irs.gov/pub/irs-pdf/f1040s8.pdf (2026, p. 1)
 module USForm8812_2026 (partI, wageCredits) where
@@ -7,7 +6,10 @@ module USForm8812_2026 (partI, wageCredits) where
 import TenForty
 
 partI :: FormBuilder (Expr Dollars, Expr Dollars)
-partI = do
+partI = withLimit id
+
+withLimit :: (Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars, Expr Dollars)
+withLimit choose = do
   agi <- keyInput "L1" "agi" "Form 1040 line 11b"
   -- No excluded Puerto Rico income, Form 2555 or Form 4563.
   let zero = dollars 0
@@ -24,23 +26,25 @@ partI = do
   rounded <- interior "L10" "excess" (full .+. ifPos (excess .-. full) (dollars 1000) zero)
   reduction <- interior "L11" "reduction" (rounded .*. rate 0.05)
   remaining <- interior "L12" "remaining" (total `subtractNotBelowZero` reduction)
-  limit <- keyInput "L13" "supplied_limit" "Provisional Credit Limit Worksheet A result"
+  supplied <- keyInput "L13" "supplied_limit" "Provisional Credit Limit Worksheet A result"
+  limit <- interior "Limit" "worksheet_a" (choose supplied)
   -- At the line 12 stop only the zero carry to Form 1040 is meaningful.
   _ <- keyOutput "L14" "credit" "Form 1040 line 19" (smallerOf remaining limit)
   pure (children .+. others, limit)
 
 wageCredits :: Either FormError Form
 wageCredits = form "us_form_8812" 2026 $ do
-  (count, limit) <- partI
   -- In the no-other-credit slice we accept a supplied limit only when
   -- it equals line 18. Cent wages times two-decimal rates can have four
   -- decimal places. Recover that exact decimal before comparing the input.
   tax <- keyInput "Tax18" "before_credits" "Form 1040 line 18"
   -- With no other offsets the provisional limit uses the remaining
-  -- tax after Schedule 3 lines 2 and 4.
+  -- tax after the supported Schedule 3 credits.
   credits <- keyInput "Credits" "prior_credits" "Schedule 3 line 8"
+  automatic <- keyInput "AutoLimit" "compute" "Compute provisional Worksheet A on the supported credit set"
   let available = tax `subtractNotBelowZero` credits
-      canonical = dollars 1 .*. (roundE (available .*. rate 10000) ./. dollars 10000)
+  (count, limit) <- withLimit (ifPos automatic available)
+  let canonical = dollars 1 .*. (roundE (available .*. rate 10000) ./. dollars 10000)
       difference = (limit `subtractNotBelowZero` canonical) .+. (canonical `subtractNotBelowZero` limit)
-  _ <- keyOutput "Mismatch" "provisional_limit" "Supplied limit disagrees with line 18" (ifPos count difference limit)
+  _ <- keyOutput "Mismatch" "provisional_limit" "Supplied limit disagrees with line 18" (ifPos automatic (dollars 0) (ifPos count difference limit))
   outputs ["L4", "L12", "L14", "Mismatch"]
