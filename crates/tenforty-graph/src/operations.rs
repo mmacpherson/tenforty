@@ -23,6 +23,9 @@ pub(crate) trait DirectionResolver<S = f64> {
     fn jet(&mut self, id: NodeId, mode: Mode) -> Result<Jet<S>, EvalError>;
     fn input(&mut self, id: NodeId) -> Result<Value<S>, EvalError>;
     fn present(&self, id: NodeId) -> bool;
+    // A trace resolver observes the actual decision, including planning probes.
+    // The normal resolver has no observer state or runtime switch.
+    fn selected(&mut self, _arm: NodeId) {}
     fn probe(&mut self, id: NodeId, mode: Mode) -> Result<Jet<S>, EvalError> {
         self.jet(id, mode)
     }
@@ -297,6 +300,17 @@ pub(crate) fn direction(
         op,
         direction(OperationSite::unmetered(id), context, mode, resolver)
     )
+}
+
+#[cfg(any(test, feature = "python"))]
+pub(crate) fn trace_direction<S: Scalar>(
+    op: &Op<S>,
+    site: OperationSite<'_>,
+    context: Context<'_, impl Tables<S>>,
+    mode: Mode,
+    resolver: &mut impl DirectionResolver<S>,
+) -> Result<Jet<S>, EvalError> {
+    dispatch!(Op, op, direction(site, context, mode, resolver))
 }
 
 use Boundary::{ContinuousTie, Deferred, Jump, Smooth};
@@ -711,6 +725,7 @@ impl<S: Scalar, const MAX: bool> Definition<S> for Extremum<MAX> {
         } else {
             Self::choose_left(left_value, right_value, id)?
         };
+        resolver.selected(if choose_left { self.0 } else { self.1 });
         Ok(if choose_left { left } else { right })
     }
 }
@@ -1467,6 +1482,7 @@ impl<S: Scalar> Definition<S> for IfPositive {
         let (condition, Tangent(motion)) = resolver.jet(self.condition, mode)?;
         let zero = S::zero();
         if condition.gt(&zero, id)? || (condition.eqv(&zero, id)? && true_motion.gt(&zero, id)?) {
+            resolver.selected(self.then);
             return resolver.jet(self.then, mode);
         }
         let legal = resolver.jet(self.otherwise, mode)?;
@@ -1476,11 +1492,15 @@ impl<S: Scalar> Definition<S> for IfPositive {
             && motion.gt(&zero, id)?
         {
             match resolver.probe(self.then, mode) {
-                Ok(candidate) if candidate.0.eqv(&legal.0, id)? => return Ok(candidate),
+                Ok(candidate) if candidate.0.eqv(&legal.0, id)? => {
+                    resolver.selected(self.then);
+                    return Ok(candidate);
+                }
                 Err(error @ EvalError::ResourceLimit(_)) => return Err(error),
                 _ => {}
             }
         }
+        resolver.selected(self.otherwise);
         Ok(legal)
     }
 }
