@@ -89,8 +89,10 @@ LINES = {
 
 def _expected(row):
     for key, v in row.items():
-        if not v:
+        if not v or key.startswith(("STAT1_", "STAT2_", "PROV_L10_")):
             continue
+        if key == "schD_20" and v == "Yes (QDCGTW)":
+            v = "Yes"
         k = (
             key.removeprefix("PROV_")
             .lower()
@@ -115,6 +117,7 @@ def _cases():
         ("qualified", 133),
         ("special", 77),
         ("amt", 101),
+        ("amt-transfer", 6),
         ("itemized", 94),
     ):
         with (ROOT / group / "cases.csv").open(encoding="utf-8") as stream:
@@ -241,6 +244,10 @@ def test_preferential_lines(loaded, row):
         },
     )
     route = row.get("route", row.get("PROV_route"))
+    if "line4_minus_TI" in row:
+        route = route.partition(" (")[0]
+        assert actual["f6251_13"] == pytest.approx(expected["qdcgtw_4"], abs=ABS, rel=0)
+        assert actual["f6251_11"] > 0
     if "regular_route" in row:
         route = {
             "QDCG Tax Worksheet": "QDCGTW",
