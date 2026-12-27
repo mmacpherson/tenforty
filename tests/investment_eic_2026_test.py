@@ -13,6 +13,7 @@ from tests.development_runner import (
     _evaluate_prepared,
     load_development_year,
 )
+from tests.fixtures.child_lines_2026 import child_lines
 from tests.fixtures.development_preparation import (
     SCALAR,
     CombinedFacts,
@@ -109,61 +110,9 @@ def _nodes():
             "eicA_3": "us_1040_L11a_agi",
             "eicA_5": "refunds_A5",
             "eicA_6": "refunds_L27a_eic",
-            "s8812_1": "us_1040_L11a_agi",
-            "s8812_13": "us_form_8812_Limit_worksheet_a",
         }
     )
-    for line, label in enumerate(
-        (
-            "modified",
-            "children",
-            "child_credit",
-            "others",
-            "other_credit",
-            "combined",
-            "threshold",
-            "excess",
-            "reduction",
-            "remaining",
-        ),
-        3,
-    ):
-        nodes[f"s8812_{line}"] = f"us_form_8812_L{line}_{label}"
-    nodes["s8812_14"] = nodes["f1040_19"]
-    for line, label in zip(
-        (
-            "16a",
-            "16b",
-            "17",
-            "18a",
-            "19",
-            "20",
-            "21",
-            "22",
-            "23",
-            "24",
-            "25",
-            "26",
-            "27",
-        ),
-        (
-            "unused",
-            "cap",
-            "available",
-            "earned",
-            "excess",
-            "earned_credit",
-            "withheld",
-            "other",
-            "taxes",
-            "offset",
-            "net",
-            "larger",
-            "additional",
-        ),
-        strict=True,
-    ):
-        nodes["s8812_" + line] = f"refunds_L{line}_{label}"
+    nodes.update(child_lines())
     return nodes
 
 

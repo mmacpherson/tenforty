@@ -138,6 +138,18 @@ compileCoverage forms resolved WageHouseholds = do
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
+              "family_credits"
+                .= object
+                  [ "payroll_confirmation" .= ("Box5EqualsBox1CoveredWagesCappedAnnualFICA" :: T.Text),
+                    "inputs" .= (["us_form_8812_L6", "refunds_OtherQC"] :: [T.Text]),
+                    "confirmations" .= (["VerifiedChildAndOtherDependentCounts", "AllCTCChildrenAlsoEIC", "VerifiedEICChildCount", "NoOtherEarningsOrAdjustments", "OtherLine9NonEarned", "NoPassiveQBI", "AcceptProvisionalCreditEarnings"] :: [T.Text])
+                  ],
+              "credit_chain"
+                .= object
+                  [ "earned" .= show CreditEarnings,
+                    "inputs" .= (["us_form_2441_Persons", "us_form_2441_L2d", "us_form_8880_L2a", "us_form_8880_L2b"] :: [T.Text]),
+                    "confirmations" .= (["CarePaidForWorkNoBenefits", "EligibleSaversNoDistributions", "DeferralsExcludedFromBox1Only", "NoOtherCreditsOrTaxes", "AcceptProvisionalCreditEarnings"] :: [T.Text])
+                  ],
               "investment_eic"
                 .= object
                   [ "limit" .= show ChildCreditLimit,
@@ -216,7 +228,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | GainNIIT deriving (Bounded, Enum, Show)
+data Provisional = CreditEarnings | OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | GainNIIT deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -237,6 +249,7 @@ describeProvisional households item =
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item", "/coverage/business_extension/provisional_item"]
       BusinessPhaseIn -> ["/coverage/business_extension/phase_in"]
+      CreditEarnings -> ["/coverage/credit_chain/earned"]
       ChildCreditLimit -> ["/coverage/investment_eic/limit"]
       EarnedIncome8812 -> ["/coverage/investment_eic/earned"]
     (source, condition) = case item of
@@ -244,6 +257,7 @@ describeProvisional households item =
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
       PreferentialAMT -> ("i6251.pdf", "Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii).")
       GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
+      CreditEarnings -> ("p503.pdf", "Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
       EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       ItemizedWorksheet -> ("i1040sca.pdf", "Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation.")
@@ -254,6 +268,7 @@ describeProvisional households item =
       ChildCreditLimit | h == Separate -> []
       ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h ++ refundChildren h]
       EarnedIncome8812 -> [variant <> "/required_amounts/refunds_L18a" | variant <- refundChildren h]
+      CreditEarnings -> []
       ScheduleDWorksheet -> []
       PreferentialAMT -> []
       GainNIIT -> []
