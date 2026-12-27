@@ -75,6 +75,7 @@ class PreparedDevelopmentInputs:
     eic_ineligible: bool = False
     check_auto_for_schedule_r: bool = False
     schedule_r_before_se_cents: int | None = None
+    legacy_itemized: bool = False
 
 
 @dataclass(frozen=True)

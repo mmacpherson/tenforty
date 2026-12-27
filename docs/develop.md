@@ -297,9 +297,9 @@ its zero-based position, stage and field. Only `on_error="raise"` is admitted.
 
 The bracket is the rate at line 15, including the upper endpoint of the
 bracket. The effective rate uses line 24a divided by positive taxable
-income. EIC is undetermined for `HouseholdFacts`. Assumptions are empty because
-these households supply Medicare wages and any qualifying child count
-explicitly. The underlying runner also supports separate EIC variants.
+income. EIC is undetermined for `HouseholdFacts`. These households supply Medicare wages and any
+qualifying child count explicitly. The Schedule A path reports the
+legacy AMT convention when it applies. The underlying runner also supports separate EIC variants.
 
 Use `OrdinaryFacts` with `eitc_eligible=False` for the
 [ordinary-income cases](../tests/fixtures/ordinary-2026/evidence.md)
@@ -343,6 +343,14 @@ Otherwise Auto chooses the larger deduction and Standard on ties, even
 when Itemized would yield less tax. Auto and Itemized refuse above the
 section 68 threshold pending final instructions. Separate filers must
 also keep wages plus ISO at or below $640,200.
+
+The private Schedule A adapter also accepts the deprecated
+`itemized_deductions` under the same limits. The released graph convention
+allows the whole non-tax amount for both regular tax and AMT. Supply
+`federal_itemized` instead when the two amounts differ. A nonzero aggregate
+warns once per call and cannot share a call with a structured amount,
+even on different batch rows. Only rows that use the nonzero aggregate
+and actually itemize report `federal.itemized_deductions.legacy_amt`.
 
 Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
 [active business cases](../tests/fixtures/active-business-2026/evidence.md).

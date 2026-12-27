@@ -11,7 +11,7 @@ from typing import Any, NoReturn
 
 import polars as pl
 
-from tenforty import core, evaluate_return, evaluate_returns
+from tenforty import core, evaluate_return, evaluate_returns, state_facts
 from tenforty.models import FederalItemized, InterpretedTaxReturn
 from tests.development_runner import (
     DevelopmentRefusalError,
@@ -414,6 +414,7 @@ _ITEMIZED = frozenset(
     {
         "state_and_local_taxes",
         "federal_itemized",
+        "itemized_deductions",
         "filer_65_or_older",
         "filer_blind",
         "incentive_stock_option_gains",
@@ -470,8 +471,14 @@ def _schedule_a(facts, values):
     item = values["federal_itemized"]
     if item is not None and not isinstance(item, FederalItemized):
         _refuse("federal_itemized", "requires FederalItemized or None")
-    regular = _cents("federal_itemized.regular_tax", item.regular_tax) if item else 0
-    alternative = _cents("federal_itemized.amt", item.amt) if item else 0
+    legacy = _cents("itemized_deductions", values["itemized_deductions"])
+    if legacy and item is not None:
+        _refuse("itemized_deductions", "cannot be combined with federal_itemized")
+    # The released graph allows the whole legacy non-tax amount for AMT.
+    regular = (
+        _cents("federal_itemized.regular_tax", item.regular_tax) if item else legacy
+    )
+    alternative = _cents("federal_itemized.amt", item.amt) if item else legacy
     unavailable = "SpouseItemizes" in facts.confirmations
     if unavailable and election == "Standard":
         _refuse("standard_or_itemized", "spouse itemizes on a separate return")
@@ -489,7 +496,10 @@ def _schedule_a(facts, values):
         if _cents(name, values[name]) > 500_000_000:
             _refuse(name, "outside the five million dollar range")
     if max(regular, alternative) > 500_000_000:
-        _refuse("federal_itemized", "outside the five million dollar range")
+        _refuse(
+            "itemized_deductions" if legacy else "federal_itemized",
+            "outside the five million dollar range",
+        )
     return assignments
 
 
@@ -1203,10 +1213,13 @@ def _prepare(
         h["filing_status"] for h in loaded.coverage["households"]
     }:
         _refuse("filing_status", "has no household")
-    if isinstance(facts, _OrdinaryWithScheduleA):
-        return _ordinary(loaded, facts, values, business, eic)
     if isinstance(facts, ItemizedFacts):
-        return _itemized(loaded, facts, values)
+        prepared = (
+            _ordinary(loaded, facts, values, business, eic)
+            if isinstance(facts, _OrdinaryWithScheduleA)
+            else _itemized(loaded, facts, values)
+        )
+        return replace(prepared, legacy_itemized=values["itemized_deductions"] != 0)
     if isinstance(facts, ActiveBusinessFacts):
         return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):
@@ -1244,7 +1257,10 @@ def _result(
     loaded: LoadedDevelopmentYear,
     prepared: PreparedDevelopmentInputs,
 ) -> InterpretedTaxReturn:
-    lines = _evaluate_prepared(loaded, prepared, additional_outputs=_RESULT_NODES)
+    nodes = _RESULT_NODES
+    if prepared.legacy_itemized:
+        nodes = nodes | {"itemizes": "us_schedule_a_Selected"}
+    lines = _evaluate_prepared(loaded, prepared, additional_outputs=nodes)
     tax = lines["L24a"]
     # The wage variants require actual box 5 and explicit child counts.
     # Credit groups compute EIC. An explicit exclusion also determines zero.
@@ -1264,7 +1280,9 @@ def _result(
         federal_earned_income_credit=0
         if prepared.eic_ineligible
         else lines.get("L27a"),
-        assumptions=(),
+        assumptions=(state_facts.legacy_itemized_assumption("graph"),)
+        if lines.get("itemizes")
+        else (),
     )
 
 
@@ -1274,6 +1292,7 @@ def result_2026(
     """Bind the released scalar signature and map a private return to its result model."""
     bound = SCALAR.bind(*args, **kwargs)
     bound.apply_defaults()
+    core.warn_legacy_itemized([bound.arguments["itemized_deductions"]])
     return _result(loaded, _prepare(loaded, facts, bound.arguments))
 
 
@@ -1359,6 +1378,17 @@ def evaluate_returns_2026(
     """Apply one household or a fact bundle per expanded row, in request order."""
     bound = _BATCH.bind(*args, **kwargs)
     bound.apply_defaults()
+    # The released batch contract excludes mixed formats across the entire
+    # request, even when the two amounts occur on different zipped rows.
+    legacy = bound.arguments["itemized_deductions"]
+    legacy = legacy if isinstance(legacy, list) else [legacy]
+    structured = bound.arguments["federal_itemized"]
+    structured = structured if isinstance(structured, list) else [structured]
+    if any(x is not None for x in structured) and any(x != 0 for x in legacy):
+        _refuse(
+            "itemized_deductions", "cannot be combined with federal_itemized in a batch"
+        )
+    core.warn_legacy_itemized(legacy)
     size, rows = _rows(bound.arguments)
     if not size:
         # No row will run admission. Still enforce year selection and the

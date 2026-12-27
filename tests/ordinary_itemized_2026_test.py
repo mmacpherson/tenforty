@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tenforty import FederalItemized
+from tenforty import FederalItemized, LegacyItemizedDeductionsWarning, state_facts
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -194,3 +194,30 @@ def test_missing_living_answer_follows_auto_election(loaded):
             **(args | {"federal_itemized": [args["federal_itemized"], more]}),
         )
     assert (batch.value.row_index, batch.value.field) == (1, "lived_with_spouse")
+
+
+def test_combined_legacy_zip(loaded):
+    """Check separate amounts, election and disclosure together on mixed-income rows."""
+    rows = [r for r in ROWS if Decimal(r["R"]) == Decimal(r["A"]) > 0]
+    assert len(rows) == 73
+    facts, args = zip(*(_request(loaded, r) for r in rows), strict=True)
+    for values in args:
+        values["itemized_deductions"] = values.pop("federal_itemized").regular_tax
+    with pytest.warns(LegacyItemizedDeductionsWarning) as warnings:
+        frame = evaluate_returns_2026(
+            loaded,
+            list(facts),
+            mode="zip",
+            **{k: [a[k] for a in args] for k in args[0]},
+        )
+    assert len(warnings) == 1
+    record = state_facts.legacy_itemized_assumption("graph").to_json()
+    for r, actual in zip(rows, frame.iter_rows(named=True), strict=True):
+        expected = _expected(r)
+        for key, cell in (
+            ("federal_amt", "f6251_11"),
+            ("federal_total_tax", "f1040_24a"),
+        ):
+            assert actual[key] == pytest.approx(expected[cell], abs=ABS, rel=0), r["id"]
+        selected = r.get("deduction_selected", r.get("selection"))
+        assert actual["assumptions"] == ([record] if selected == "Itemized" else [])
