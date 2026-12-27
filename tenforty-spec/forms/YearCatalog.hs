@@ -17,6 +17,7 @@ import TenForty.Compile.JSON (verboseLineId)
 import TenForty.Compile.Manifest (statusLabel)
 import USForm6251_2026 (firstBandLimit)
 import USScheduleA_2026 (itemizedInputs)
+import USScheduleD_2026 (gainInputs)
 import USScheduleSE_2026 (earningsFloor, wageBase)
 import WageForms2026
 import WagePolicy2026
@@ -144,6 +145,17 @@ compileCoverage forms resolved WageHouseholds = do
                     "provisional_item" .= show ItemizedWorksheet,
                     "zero_inputs" .= (map fst raw \\ (ordinaryKeys ++ itemizedInputs))
                   ],
+              "preferential_income"
+                .= object
+                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
+                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified"] ++ ordinaryFacts),
+                    "gain_confirmations" .= (["EligibleQualifiedDividends", "FinalScheduleDComponents", "NoForm4952OrBasisDifference", "AcceptDraftGainWorksheets"] :: [T.Text]),
+                    "regular" .= show OrdinaryRoute,
+                    "special" .= show ScheduleDWorksheet,
+                    "amt" .= show PreferentialAMT,
+                    "niit" .= show GainNIIT,
+                    "zero_inputs" .= (map fst raw \\ (ordinaryKeys ++ gainInputs ++ ["wages_L3a"]))
+                  ],
               "ordinary_income"
                 .= object
                   [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
@@ -182,7 +194,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | ItemizedWorksheet deriving (Bounded, Enum, Show)
+data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | GainNIIT deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -196,11 +208,19 @@ describeProvisional households item =
     ]
   where
     extraPaths = case item of
+      OrdinaryRoute -> ["/coverage/preferential_income/regular"]
+      ScheduleDWorksheet -> ["/coverage/preferential_income/special"]
+      PreferentialAMT -> ["/coverage/preferential_income/amt"]
+      GainNIIT -> ["/coverage/preferential_income/niit"]
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item"]
-      _ -> []
+      ChildCreditLimit -> []
+      EarnedIncome8812 -> []
     (source, condition) = case item of
-      OrdinaryRoute -> ("i1040gi.pdf", "Verify and implement line 16 routing from final 2026 Form 1040 instructions.")
+      OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 routing, Tax Table and Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
+      ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
+      PreferentialAMT -> ("i6251.pdf", "Verify the Part III transfers and exemption worksheet against final instructions.")
+      GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
       EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       ItemizedWorksheet -> ("i1040sca.pdf", "Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation.")
@@ -210,6 +230,9 @@ describeProvisional households item =
       ChildCreditLimit | h == Separate -> []
       ChildCreditLimit -> [variant <> "/required_amounts/us_form_8812_L13" | variant <- dependentVariants h ++ refundChildren h]
       EarnedIncome8812 -> [variant <> "/required_amounts/refunds_L18a" | variant <- refundChildren h]
+      ScheduleDWorksheet -> []
+      PreferentialAMT -> []
+      GainNIIT -> []
       ItemizedWorksheet -> []
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 

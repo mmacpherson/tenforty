@@ -1,0 +1,309 @@
+"""Independent 2026 Schedule D, line 16 and preferential AMT worksheet cases."""
+
+import csv
+from dataclasses import replace
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from tests.development_runner import (
+    DevelopmentRefusalError,
+    _evaluate_prepared,
+    load_development_year,
+)
+from tests.fixtures.development_preparation import (
+    SCALAR,
+    CombinedFacts,
+    WageOwners,
+    _prepare,
+    evaluate_returns_2026,
+    result_2026,
+)
+from tests.fixtures.ordinary_lines_2026 import INVESTMENT, ITEMIZED, STATUS
+
+pytestmark = pytest.mark.requires_graph
+ROOT = Path(__file__).parent / "fixtures/gains-2026"
+ABS = 1e-8
+# Transfers folded into their source nodes under equal basis and no 4952 election.
+LINES = {
+    **ITEMIZED,
+    **INVESTMENT,
+    "sb_6": "us_schedule_b_L6_dividends",
+    **{
+        "sd_" + name.split("_")[0]: "us_schedule_d_L" + name
+        for name in "7_short 15_long 16_net 17_both_gains 18_collectibles 19_unrecaptured 20_no_special 21_loss 22_has_qualified".split()
+    },
+    "f1040_7a": "us_schedule_d_Allowed",
+    "f8960_5a": "us_schedule_d_Allowed",
+    "f8960_5d": "us_schedule_d_Allowed",
+    **{f"qdcgtw_{i}": f"us_1040_Q{i}" for i in range(2, 26)},
+    "qdcgtw_1": ITEMIZED["f1040_15"],
+    "qdcgtw_11": "us_1040_Q9",
+    "qdcgtw_24": "us_1040_Ordinary",
+    **{f"sdtw_{i}": f"us_1040_D{i}" for i in range(11, 48)},
+    "sdtw_1": ITEMIZED["f1040_15"],
+    "sdtw_37": ITEMIZED["f1040_15"],
+    "sdtw_46": "us_1040_Ordinary",
+    **{
+        f"sdtw_{i}": f"us_1040_Q{q}"
+        for i, q in [
+            (7, 3),
+            (9, 3),
+            (10, 4),
+            (15, 6),
+            (16, 7),
+            (18, 5),
+            (26, 13),
+            (27, 14),
+        ]
+    },
+    **{f"f6251_{i}": f"us_form_6251_A{i}" for i in range(13, 41)},
+    "qdcgtw_2": ITEMIZED["f1040_3a"],
+    "sdtw_2": ITEMIZED["f1040_3a"],
+    "sdtw_6": ITEMIZED["f1040_3a"],
+    "f6251_14": "us_schedule_d_L19_unrecaptured",
+    "regular_tax_all_ti": "us_1040_Ordinary",
+    "ordinary_rate_tax": "us_1040_Ordinary",
+    "ord_tax_on_15": "us_1040_Ordinary",
+    "f6251_flat_26_28": "us_form_6251_A39",
+    "f6251_12": ITEMIZED["f6251_6"],
+    "f6251_26": "us_form_6251_A21",
+    "f6251_4_after": ITEMIZED["f6251_4"],
+    **{
+        "f6251_4_" + k: "us_form_6251_Before"
+        for k in ("pre", "before", "pre_addback", "before_addback")
+    },
+}
+
+
+def _expected(row):
+    for key, v in row.items():
+        if not v:
+            continue
+        k = (
+            key.removeprefix("PROV_")
+            .lower()
+            .replace("sch", "s")
+            .replace("_l", "_")
+            .replace("qdcg_", "qdcgtw_")
+        )
+        if k[0].isdigit():
+            k = "f" + k
+        if k in LINES:
+            yield k, (int(v == "Yes") if v in ("Yes", "No") else float(v))
+
+
+def _cases():
+    for group, count in (
+        ("net", 75),
+        ("qualified", 133),
+        ("special", 77),
+        ("amt", 101),
+    ):
+        with (ROOT / group / "cases.csv").open(encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == count
+        yield from rows
+
+
+ROWS = list(_cases())
+
+
+@pytest.fixture(scope="module")
+def loaded():
+    """Load the checked development graph for scalar and batch evaluation."""
+    return load_development_year(2026)
+
+
+def _request(loaded, row):
+    status = row["status"]
+    policy = loaded.coverage["preferential_income"]
+    flags = dict.fromkeys(policy["confirmations"], True)
+    if status == "M":
+        flags["SpouseNotItemizing"] = True
+    spouse = 0 if status == "J" else None
+    facts = CombinedFacts(
+        WageOwners(Decimal(row["W"]), spouse, spouse),
+        ordinary=flags,
+        gains=dict.fromkeys(policy["gain_confirmations"], True),
+    )
+    return facts, dict(
+        year=2026,
+        filing_status=STATUS[status],
+        eitc_eligible=False,
+        w2_income=Decimal(row["W"]),
+        ordinary_dividends=Decimal(row["O"]),
+        qualified_dividends=Decimal(row["QD"]),
+        short_term_capital_gains=Decimal(row["ST"]),
+        long_term_capital_gains=Decimal(row["LT"]),
+        collectibles_gain=Decimal(row["C"]),
+        unrecaptured_section_1250_gain=Decimal(row["U"]),
+        incentive_stock_option_gains=Decimal(row["X"]),
+    )
+
+
+def _control(row):
+    return row["status"] == "M" and Decimal(row["W"]) > 640200
+
+
+def _prepared(loaded, facts, args):
+    bound = SCALAR.bind(**args)
+    bound.apply_defaults()
+    return _prepare(loaded, facts, bound.arguments)
+
+
+@pytest.mark.parametrize(
+    "row",
+    ROWS,
+    ids=lambda r: (
+        "provisional-" + ("addback-control-" if _control(r) else "") + r["id"]
+    ),
+)
+def test_preferential_lines(loaded, row):
+    """Compare each populated line, the selected route and the prepared result."""
+    facts, args = _request(loaded, row)
+    cells = list(_expected(row))
+    expected = dict(cells)
+    assert len(cells) == len(expected)
+    assert {"f1040_15", "f1040_16", "f1040_24a"} <= expected.keys()
+    if _control(row):
+        with pytest.raises(DevelopmentRefusalError) as refusal:
+            result_2026(loaded, facts, **args)
+        assert (refusal.value.stage, refusal.value.field) == ("prepare", "w2_income")
+        # Exercise the draft MFS add-back only below the private adapter.
+        prepared = _prepared(
+            loaded, replace(facts, owners=WageOwners(0)), args | {"w2_income": 0}
+        )
+        nodes = loaded.coverage["input_nodes"]
+        prepared = replace(
+            prepared,
+            node_inputs=prepared.node_inputs
+            | {nodes[k]: float(row["W"]) for k in ("wages_First", "wages_FirstMed")},
+        )
+    else:
+        prepared = _prepared(loaded, facts, args)
+        result = result_2026(loaded, facts, **args)
+        assert result.federal_total_tax == pytest.approx(
+            expected["f1040_24a"], abs=ABS, rel=0
+        )
+    actual = _evaluate_prepared(
+        loaded,
+        prepared,
+        additional_outputs={k: LINES[k] for k in expected}
+        | {
+            "special": "us_schedule_d_Special",
+            "preferred": "us_schedule_d_Preferential",
+        },
+    )
+    route = row.get("route", row.get("PROV_route"))
+    assert route in ("SDTW", "QDCGTW", "TT/TCW")
+    assert actual["special"] == int(route == "SDTW")
+    assert actual["preferred"] == int(route != "TT/TCW")
+    for k, value in expected.items():
+        assert actual[k] == pytest.approx(value, rel=0, abs=ABS), k
+
+
+def test_gain_zip(loaded):
+    """Mix statuses and both worksheet routes in the same batch."""
+    rows = [r for r in ROWS if not _control(r)]
+    requests = [_request(loaded, r) for r in rows]
+    frame = evaluate_returns_2026(
+        loaded,
+        [f for f, _ in requests],
+        mode="zip",
+        **{k: [v[k] for _, v in requests] for k in requests[0][1]},
+    )
+    assert frame["federal_total_tax"].to_list() == pytest.approx(
+        [dict(_expected(r))["f1040_24a"] for r in rows], abs=ABS, rel=0
+    )
+
+
+@pytest.mark.parametrize(
+    ("updates", "field"),
+    [
+        (dict(short_term_capital_gains=-0.01), "short_term_capital_gains"),
+        (dict(collectibles_gain=10000.01), "long_term_capital_gains"),
+        (dict(unrecaptured_section_1250_gain=0.01), "long_term_capital_gains"),
+        (dict(collectibles_gain=-1), "collectibles_gain"),
+        (dict(qualified_dividends=-1), "qualified_dividends"),
+        (dict(long_term_capital_gains=10000.001), "long_term_capital_gains"),
+        (dict(incentive_stock_option_gains=1500000.01), "incentive_stock_option_gains"),
+        (dict(filing_status="Married/Sep", w2_income=640200), "income"),
+    ],
+)
+def test_invalid_gain(loaded, updates, field):
+    """A loss with either special part requires unsupported character netting."""
+    facts, args = _request(loaded, ROWS[0])
+    args.update(
+        short_term_capital_gains=0,
+        long_term_capital_gains=10000,
+        collectibles_gain=10000,
+    )
+    if field == "income":
+        facts = replace(
+            facts,
+            owners=WageOwners(640200),
+            ordinary=facts.ordinary | {"SpouseNotItemizing": True},
+        )
+    with pytest.raises(DevelopmentRefusalError) as e:
+        result_2026(loaded, facts, **(args | updates))
+    assert e.value.field == field
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        "EligibleQualifiedDividends",
+        "FinalScheduleDComponents",
+        "NoForm4952OrBasisDifference",
+        "AcceptDraftGainWorksheets",
+    ],
+)
+@pytest.mark.parametrize("answer", [False, None])
+def test_requires_gain_scope(loaded, flag, answer):
+    """Refuse a missing or negative answer to each scope question."""
+    facts, args = _request(loaded, ROWS[0])
+    gains = dict(facts.gains)
+    if answer is None:
+        del gains[flag]
+    else:
+        gains[flag] = answer
+    with pytest.raises(DevelopmentRefusalError, match=flag):
+        result_2026(loaded, replace(facts, gains=gains), **args)
+
+
+@given(
+    status=st.sampled_from(tuple(STATUS)),
+    w=st.integers(0, 500_000_000),
+    dividends=st.integers(0, 125_000_000),
+)
+def test_zero_gains_reduce_to_ordinary(loaded, status, w, dividends):
+    """Zero components preserve assignments, income and taxes across statuses."""
+    if status == "M":
+        w = min(w, 64_020_000)
+    facts, args = _request(
+        loaded,
+        ROWS[0] | dict(status=status, W=str(Decimal(w) / 100), O="0", ST="0", LT="0"),
+    )
+    args["ordinary_dividends"] = (
+        min(dividends, 64_020_000 - w if status == "M" else dividends) / 100
+    )
+    ordinary = replace(facts, gains=None)
+    assert _prepared(loaded, facts, args) == _prepared(loaded, ordinary, args)
+    assert result_2026(loaded, facts, **args) == result_2026(loaded, ordinary, **args)
+
+
+def test_qualified_floor_and_owner_checks(loaded):
+    """Normalize total dividends and reject incompatible groups."""
+    facts, args = _request(loaded, ROWS[0])
+    args.update(qualified_dividends=6000, ordinary_dividends=100)
+    assert _prepared(loaded, facts, args) == _prepared(
+        loaded, facts, args | {"ordinary_dividends": 6000}
+    )
+    for extra in (dict(itemized={}), dict(business={}), dict(ordinary=None)):
+        with pytest.raises(DevelopmentRefusalError) as err:
+            result_2026(loaded, replace(facts, **extra), **args)
+        assert err.value.field == "facts.gains"

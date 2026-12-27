@@ -25,10 +25,10 @@ prepare1040 route amounts = do
   pure (compileForm frm, amounts)
 
 ordinary1040 :: Either FormError Form
-ordinary1040 = ordinary1040With (.-.) (const id) (const id) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
+ordinary1040 = ordinary1040With [] (pure . form1040TaxOnAmount "federal_brackets_2026") (.-.) (const id) (const id) (keyInput "L17" "additional_income_tax" "Schedule 2 line 3")
 
-ordinary1040With :: (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
-ordinary1040With adjustedIncome afterDeductions afterCredits additionalTax = form "us_1040" 2026 $ do
+ordinary1040With :: [LineId] -> (Expr Dollars -> FormBuilder (Expr Dollars)) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> (Expr Dollars -> Expr Dollars -> Expr Dollars) -> FormBuilder (Expr Dollars) -> Either FormError Form
+ordinary1040With transfers taxMethod adjustedIncome afterDeductions afterCredits additionalTax = form "us_1040" 2026 $ do
   defineTable federalBracketsTable2026
   income <- keyInput "L9" "income" "Total income"
   adjustments <- keyInput "L10" "adjustments" "Adjustments to income"
@@ -40,7 +40,7 @@ ordinary1040With adjustedIncome afterDeductions afterCredits additionalTax = for
   l14 <- interior "L14" "deductions" (sumOf [deduction, charity, additional, business])
   -- Line 11b carries line 11a unchanged.
   taxable <- interior "L15" "taxable_income" (afterDeductions additional (agi `subtractNotBelowZero` l14))
-  tax <- interior "L16" "ordinary_tax" (form1040TaxOnAmount "federal_brackets_2026" taxable)
+  tax <- taxMethod taxable >>= interior "L16" "ordinary_tax"
   l17 <- additionalTax
   l18 <- interior "L18" "tax_before_credits" (tax .+. l17)
   children <- keyInput "L19" "dependent_credits" "Schedule 8812 credits"
@@ -54,4 +54,4 @@ ordinary1040With adjustedIncome afterDeductions afterCredits additionalTax = for
   _ <-
     keyOutput "L15BracketRate" "ordinary_bracket_rate" "Rate-schedule bracket at taxable income" $
       dollars 1 .*. bracketRateAt federalBracketsTable2026 taxable
-  outputs ["L11a", "L12e", "L14", "L15", "L16", "L18", "L24a", "L24c", "L15BracketRate"]
+  outputs $ transfers ++ ["L11a", "L12e", "L14", "L15", "L16", "L18", "L24a", "L24c", "L15BracketRate"]

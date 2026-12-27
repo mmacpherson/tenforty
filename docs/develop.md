@@ -203,6 +203,24 @@ amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
 fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
 compare raw assignments and result metadata or the refusal stage and field.
 
+For qualified dividends or Schedule D with the standard deduction, use
+the `preferential_income` policy. Supply `confirmations` in `ordinary` and
+`gain_confirmations` in `gains`. Separate filers also confirm
+`SpouseNotItemizing`. Enter ordinary dividends including the eligible
+qualified portion. Preparation raises the total to at least that portion.
+Supply signed net short and long gains and final lines 18 and 19 included
+in the latter. A short-term loss with either special component is refused.
+Confirm no Form 4952, carryovers or AMT basis differences. The split
+between special and other gain is supplied, with no transaction reconstruction.
+
+This path uses the ordinary input bounds with an ISO adjustment up to
+$1.5 million. Each gain input is limited to $1.25 million in magnitude.
+The separate-return $640,200 AMT screen still applies. The line 16
+worksheets, AMT transfers and Form 8960 line 5a remain provisional.
+Use the [independent cases](../tests/gains_2026_test.py) to check all
+three routes. Combining gains with itemization, active business or
+dependent credits requires separate coverage.
+
 For ordinary income with Schedule A, use the `ordinary_itemized` policy.
 Pass its `deduction_confirmations` keys in `itemized` and its other
 confirmations in `ordinary`. Supply each answer once. Separate filers

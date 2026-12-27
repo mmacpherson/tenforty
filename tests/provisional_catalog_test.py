@@ -18,6 +18,14 @@ def _check_catalog(coverage):
     bindings["/coverage/itemized/provisional_item"] = "ItemizedWorksheet"
     assert coverage["ordinary_itemized"]["provisional_item"] == "ItemizedWorksheet"
     bindings["/coverage/ordinary_itemized/provisional_item"] = "ItemizedWorksheet"
+    for key, item in {
+        "regular": "OrdinaryRoute",
+        "special": "ScheduleDWorksheet",
+        "amt": "PreferentialAMT",
+        "niit": "GainNIIT",
+    }.items():
+        assert coverage["preferential_income"][key] == item
+        bindings[f"/coverage/preferential_income/{key}"] = item
     expected = {
         "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
@@ -48,6 +56,9 @@ def _check_catalog(coverage):
         "ChildCreditLimit": "i1040s8.pdf",
         "BusinessDeduction": "i8995.pdf",
         "ItemizedWorksheet": "i1040sca.pdf",
+        "ScheduleDWorksheet": "i1040sd.pdf",
+        "PreferentialAMT": "i6251.pdf",
+        "GainNIIT": "i8960.pdf",
     }
     items = coverage["provisional_items"]
     assert sorted(item["id"] for item in items) == sorted(sources)

@@ -1,4 +1,4 @@
--- | At most one W-2 per spouse and one Schedule C per active owner, ordinary route only. Line 24a estimates total tax,
+-- | At most one W-2 per spouse and one Schedule C per active owner, including net investment gains. Line 24a estimates total tax,
 -- not a refund or balance due. These are supplied facts, not eligibility tests.
 -- Form 1040 (2026), pp. 1–2, lines 1a, 1z, 9 and 12e
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
@@ -22,6 +22,7 @@ import USForm8960_2026 (investmentTax)
 import USForm8995_2026 (simpleBusiness)
 import USSchedule1A_2026 (schedule1A)
 import USScheduleA_2026 (itemizedDeductions, itemizedInputs)
+import USScheduleD_2026 (gainInputs, regularTax, scheduleD)
 import USScheduleR_2026 (ageCredit)
 import USScheduleSE_2026 (earningsFloor, scheduleSEFor, usScheduleSE_2026)
 import WagePolicy2026 (Household (..), box1Floor, investmentLimit, seCeiling, seMinimum)
@@ -40,6 +41,7 @@ connectInputs frm links = do
 wageForms :: [(FilePath, Either FormError Form)]
 wageForms =
   [ ("wages_2026.json", wageLines),
+    ("us_schedule_d_2026.json", scheduleD >>= wire [("Qualified", lineRef "wages" "L3a")]),
     ("us_schedule_b_2026.json", scheduleB),
     ("us_form_8959_2026.json", usForm8959_2026 >>= wire [("L1", lineRef "wages" "Medicare"), ("SE6", lineRef "us_schedule_1" "Earnings")]),
     ("us_1040_2026.json", core >>= wire [("L9", lineRef "wages" "L9"), ("L10", lineRef "us_schedule_1" "L26"), ("L12e", lineRef "us_schedule_a" "Applied"), ("L13a", lineRef "us_schedule_1a" "L44"), ("L13b", lineRef "us_form_8995" "Applied"), ("L19", lineRef "us_form_8812" "L14"), ("L20", lineRef "us_schedule_3" "L8"), ("L23", lineRef "us_schedule_2" "L21")]),
@@ -91,7 +93,7 @@ wageForms =
       let units = roundE (amount .*. rate 10000)
        in ifPos additional (dollars 1 .*. (units ./. dollars 10000)) amount
     core =
-      ordinary1040With adjustedIncome afterDeductions afterCredits $
+      ordinary1040With ["Q4", "Q5", "D13", "D14", "D21"] regularTax adjustedIncome afterDeductions afterCredits $
         interior "L17" "additional_income_tax" (importForm (lineRef "us_schedule_2" "L3") .+. dollars 0)
     -- https://www.irs.gov/pub/irs-pdf/f1040s3.pdf lines 2, 4 and 8.
     credits = form "us_schedule_3" 2026 $ do
@@ -142,7 +144,7 @@ wageForms =
       outputs ["L1a", "L3", "L21"]
 
 excludedInputs, boxInputs :: [Text]
-excludedInputs = itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6d", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -209,7 +211,7 @@ wageLines = form "wages" 2026 $ do
   total <- interior "L1z" "earned" wages
   _ <- keyInput "L2a" "exempt_interest" "Tax-exempt interest outside private activity bonds"
   interest <- interior "L2b" "interest" (importForm (lineRef "us_schedule_b" "L4") .+. dollars 0)
-  _ <- keyInput "L3a" "qualified" "1099-DIV box 1b (must be zero)"
+  _ <- keyInput "L3a" "qualified" "1099-DIV box 1b"
   dividends <- interior "L3b" "dividends" (importForm (lineRef "us_schedule_b" "L6") .+. dollars 0)
   l8 <- interior "L8" "other_income" (importForm (lineRef "us_schedule_1" "L10"))
   -- Only this variant adds whole-cent investment amounts. Sum in cents
@@ -220,10 +222,12 @@ wageLines = form "wages" 2026 $ do
       limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head Survivor))
   -- The signed-income household has cent inputs. Keep Schedule C
   -- calculations on their own path, including sub-cent SE deductions.
-  let signed = importForm (lineRef "us_schedule_1" "L5") .+. importForm (lineRef "us_schedule_1" "L9")
-      withOther = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends .+. cents l8) ./. dollars 100)
+  let gain = importForm (lineRef "us_schedule_d" "Allowed")
+      magnitude x = greaterOf x (dollars 0 .-. x)
+      signed = sumOf (map magnitude [gain, importForm (lineRef "us_schedule_1" "L5"), importForm (lineRef "us_schedule_1" "L9")])
+      withOther = dollars 1 .*. ((cents total .+. cents interest .+. cents dividends .+. cents gain .+. cents l8) ./. dollars 100)
       ordinary = ifPos investment combined total .+. l8
-  income <- keyOutput "L9" "income" "Total income" (ifPos signed withOther (ifPos (dollars 0 .-. signed) withOther ordinary))
+  income <- keyOutput "L9" "income" "Total income" (ifPos signed withOther ordinary)
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   -- https://www.irs.gov/pub/irs-pdf/f1040s.pdf p. 4, line 12e chart.
   blind <- keyInput "FilerBlind" "filer_blind" "Filer blind"
@@ -234,7 +238,7 @@ wageLines = form "wages" 2026 $ do
   boxCount <- interior "L12d" "boxes" (sumOf [age "Filer65", blind, age "Spouse65", spouseBlind])
   _ <- keyOutput "L12e" "deduction" "Standard deduction" (base .+. boxCount .*. extra)
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
-  outputs ["EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare", "OverNIIT"]
+  outputs ["L3a", "EarnedA", "EarnedB", "L1z", "L9", "L12e", "Medicare", "OverNIIT"]
 
 -- | Development admission only. Form 1040 line 13b is supplied, never
 -- inferred. See tests/fixtures/se-households-2026/evidence.md for the
