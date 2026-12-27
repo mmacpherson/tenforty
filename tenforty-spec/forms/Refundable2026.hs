@@ -38,7 +38,21 @@ refundable = form "refunds" 2026 $ do
       wages = importForm (lineRef "wages" "L1z")
       remaining = importForm (lineRef "us_form_8812" "L12")
       used = importForm (lineRef "us_form_8812" "L14")
-  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (wageEIC wages children)
+  -- Pub 596 Worksheet 1. Losses cannot offset other investment categories.
+  -- Sum in cents so the inclusive $12,200 limit survives split inputs.
+  let cents x = roundE (x .*. rate 100)
+      sources = [lineRef "wages" "L2a", lineRef "us_schedule_b" "L4", lineRef "us_schedule_b" "L6", lineRef "us_schedule_d" "L16", lineRef "us_schedule_1" "L5"]
+      total = sumOf (map (cents . max0 . importForm) sources)
+  investment <- interior "Investment" "income" (dollars 1 .*. (total ./. dollars 100))
+  barred <- keyInput "Barred" "ineligible" "Age or separated-spouse condition failed"
+  let agi = importForm (lineRef "us_1040" "L11a")
+      threshold = byStatusE (fmap dollars (byStatus 23890 31160 23890 23890 23890))
+      childless = byStatusE (fmap dollars (byStatus 10860 18140 10860 10860 10860))
+  first <- interior "A2" "earned" (wageEIC wages children)
+  second <- interior "A5" "agi" (wageEIC agi children)
+  -- Below the step 5 threshold AGI can be smaller than wages after a loss.
+  let lookupCredit = ifGte agi (ifPos children threshold childless) (smallerOf first second) first
+  credit <- keyOutput "L27a" "eic" "Form 1040 earned income credit" (ifPos barred (dollars 0) (ifGte (dollars 12200) investment lookupCredit (dollars 0)))
   unused <- interior "L16a" "unused" (remaining `subtractNotBelowZero` used)
   cap <- interior "L16b" "cap" (children .*. rate 1700)
   available <- interior "L17" "available" (smallerOf unused cap)

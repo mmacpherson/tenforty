@@ -17,13 +17,13 @@ eicColumns2026 =
     withChildren = threshold 23890 31160
     threshold other joint = byStatus other joint other other other
 
--- Pub 596 ch. 4. In this wage-only slice AGI and earned income coincide.
+-- Pub 596 ch. 4. Worksheet A looks up earned income and, when required, AGI.
 -- tableEntry is checked against every interval in the published table,
 -- including the maximum-credit rows and the eight shortened final rows.
 wageEIC :: Expr Dollars -> Expr Dollars -> Expr Dollars
-wageEIC wages children =
+wageEIC amount children =
   let (none, one, two, three) = eicColumns2026
-      at column = tableEntry column wages
+      at column = tableEntry column amount
    in ifGte children (dollars 3) (at three) $
         ifGte children (dollars 2) (at two) $
           ifPos children (at one) (at none)

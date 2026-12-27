@@ -203,6 +203,19 @@ amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
 fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
 compare raw assignments and result metadata or the refusal stage and field.
 
+For [EIC with investment income](../tests/fixtures/eic-actc-2026/investment/evidence.md),
+add `investment_eic=InvestmentEIC(...)` to the preferential-income path.
+Use its manifest confirmations in place of `NoCreditsBeyondAgeOrOtherTaxes`.
+Supply birth dates, consistent age boxes, and matching explicit dependent,
+CTC and EIC counts from zero to three. Leave `eitc_eligible` unset.
+Childless cases cover Single and joint returns. Separate filers supply
+residence and, where needed, legal separation facts. Household wages
+range from $1 to $95,000 with equal boxes 1, 3 and 5 per owner.
+This group uses the standard deduction, excludes business income and
+computes the provisional Schedule 8812 limit. The private scalar and
+batch results include EIC. The line runner keeps lines 27a and 28
+separate from total tax.
+
 For qualified dividends or Schedule D with the standard deduction, use
 the `preferential_income` policy. Supply `confirmations` in `ordinary` and
 `gain_confirmations` in `gains`. Separate filers also confirm

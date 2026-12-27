@@ -79,7 +79,7 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
-    assert len(inputs) == len(graph["inputs"]) == 78
+    assert len(inputs) == len(graph["inputs"]) == 80
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
@@ -95,6 +95,11 @@ def test_development_2026_wage_contract():
     both = [*primary, "wages_Second", "wages_SecondMed"]
     ordinary = coverage["ordinary_income"]
     gains = coverage["preferential_income"]
+    assert (
+        {"refunds_Barred", "us_form_8812_AutoLimit"}
+        <= set(coverage["investment_eic"]["inputs"])
+        <= set(gains["zero_inputs"])
+    )
     assert set(ordinary["zero_inputs"]) - set(gains["zero_inputs"]) == {
         "wages_L3a",
         "us_schedule_d_L7",
