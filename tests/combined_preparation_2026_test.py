@@ -78,6 +78,11 @@ def test_zero_group_reduces_to_ordinary(loaded, status, data, election, group):
         eitc_eligible=False,
     )
     ordinary = result_2026(loaded, base, **args).model_dump()
+    retirement = dict.fromkeys(loaded.coverage["retirement"]["confirmations"], True)
+    assert (
+        result_2026(loaded, replace(base, retirement=retirement), **args).model_dump()
+        == ordinary
+    )
     if group == "itemized":
         args.update(
             federal_itemized=FederalItemized(regular_tax=0, amt=0),

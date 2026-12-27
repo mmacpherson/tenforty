@@ -138,6 +138,13 @@ compileCoverage forms resolved WageHouseholds = do
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
+              "retirement"
+                .= object
+                  [ "inputs" .= retirementInputs,
+                    "placement" .= show DistributionLines,
+                    "niit" .= show InvestmentNIIT,
+                    "confirmations" .= (["UntaxedIRAIsRolloverOrBasis", "UntaxedPensionIsCodeCostRecovery", "QualifiedPlansOnly", "NoEarlyDistributionTax", "NoMissedDistributionTax", "NoPreRetirementDisabilityPension", "NoOtherScheduleRExclusions"] :: [T.Text])
+                  ],
               "family_credits"
                 .= object
                   [ "eic_worksheet" .= show EICLookup,
@@ -238,7 +245,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = CreditEarnings | OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | BaseAMT | InvestmentNIIT | EICLookup | GainNIIT deriving (Bounded, Enum, Show)
+data Provisional = CreditEarnings | OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | BaseAMT | InvestmentNIIT | EICLookup | DistributionLines | GainNIIT deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -256,7 +263,8 @@ describeProvisional households item =
       ScheduleDWorksheet -> ["/coverage/preferential_income/special", "/coverage/preferential_itemized/special"]
       PreferentialAMT -> ["/coverage/preferential_income/amt", "/coverage/preferential_itemized/amt"]
       BaseAMT -> ["/coverage/ordinary_income/base_amt", "/coverage/ordinary_itemized/base_amt", "/coverage/active_business/base_amt", "/coverage/business_extension/base_amt", "/coverage/itemized/base_amt"]
-      InvestmentNIIT -> ["/coverage/ordinary_income/investment_niit", "/coverage/ordinary_itemized/investment_niit", "/coverage/business_extension/investment_niit"]
+      DistributionLines -> ["/coverage/retirement/placement"]
+      InvestmentNIIT -> ["/coverage/retirement/niit", "/coverage/ordinary_income/investment_niit", "/coverage/ordinary_itemized/investment_niit", "/coverage/business_extension/investment_niit"]
       EICLookup -> ["/coverage/investment_eic/eic_worksheet", "/coverage/family_credits/eic_worksheet"]
       GainNIIT -> ["/coverage/preferential_income/niit", "/coverage/preferential_itemized/niit"]
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
@@ -270,7 +278,8 @@ describeProvisional households item =
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
       PreferentialAMT -> ("i6251.pdf", "Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii).")
       BaseAMT -> ("i6251.pdf", "Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments.")
-      InvestmentNIIT -> ("i8960.pdf", "Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b.")
+      DistributionLines -> ("i1040gi.pdf", "Verify fully taxable and partial distributions on lines 4a/b and 5a/b, disability pension routing and Schedule 1 line 7 against final instructions.")
+      InvestmentNIIT -> ("i8960.pdf", "Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b.")
       EICLookup -> ("i1040gi.pdf", "Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the published Pub 596 table.")
       GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
       CreditEarnings -> ("p503.pdf", "Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions.")
@@ -288,6 +297,7 @@ describeProvisional households item =
       ScheduleDWorksheet -> []
       PreferentialAMT -> []
       BaseAMT -> []
+      DistributionLines -> []
       InvestmentNIIT -> []
       EICLookup -> []
       GainNIIT -> []

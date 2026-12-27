@@ -216,6 +216,19 @@ amounts. `CombinedFacts.from_legacy(facts)` translates any of the four
 fixture types. The [replay checks](../tests/fixtures/combined_replay.py)
 compare raw assignments and result metadata or the refusal stage and field.
 
+For [retirement income and unemployment](../tests/fixtures/retirement-2026/evidence.md),
+pass the manifest's seven retirement confirmations in `CombinedFacts.retirement`
+alongside ordinary facts. They require qualified plans, an IRA rollover
+or basis recovery for any untaxed IRA amount, pension cost recovery under
+the Code for any untaxed pension amount, no other Schedule R exclusions,
+no early or missed distribution tax and no disability pension before
+minimum retirement age. Supply the taxable amount explicitly for each
+positive gross distribution, even when taxable income from it is zero.
+Each amount must be in whole cents from $0 through $1,250,000.
+This group supports itemizing, gains, the business extension and the
+age route of Schedule R. Household credits, EIC and Social Security
+benefits remain outside this group.
+
 For [EIC with investment income](../tests/fixtures/eic-actc-2026/investment/evidence.md),
 add `investment_eic=InvestmentEIC(...)` to the preferential-income path.
 Use its manifest confirmations in place of `NoCreditsBeyondAgeOrOtherTaxes`.
