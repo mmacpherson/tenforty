@@ -1,6 +1,6 @@
 """Private 2026 planning rates. Values and admission always use exact arithmetic."""
 
-from math import isfinite
+from dataclasses import dataclass
 
 from tests.development_runner import (
     DevelopmentRefusalError,
@@ -158,37 +158,16 @@ def _outputs(loaded, prepared, output):
     return [_RESULT_NODES[k] for k in keys[output]]
 
 
-def _checked_rate(exact, floating, outputs, name, seeds):
-    def refuse(reason):
-        raise DevelopmentRefusalError(reason, stage="rate", field=name)
-
+def _rate(exact, outputs, name, seeds):
     if not seeds:
         return 0.0
-    rate = 0.0
-    for node in outputs:
-        # decisions.rs classifies Op exhaustively. Compare the union so a
-        # decision reached by only one evaluator also invalidates the rate.
-        expected = exact._decision_trace(node, seeds)
-        actual = floating._decision_trace(node, seeds)
-        if expected != actual:
-            first = min(
-                i
-                for i in expected.keys() | actual.keys()
-                if expected.get(i) != actual.get(i)
-            )
-            refuse(f"Planning decisions disagree at NodeId {first} for {node}")
-        if floating._gradient_method(node, seeds) not in ("directional", "reverse"):
-            # A finite forward probe can cross a second boundary.
-            refuse(f"Cannot certify a forward difference for {node}")
-        rate += floating.gradient_multi(node, seeds)
-    if not isfinite(rate):
-        refuse("Non-finite planning rate")
-    return rate
+    try:
+        return exact._planning_rate(outputs, seeds)
+    except (ValueError, OverflowError) as exc:
+        raise DevelopmentRefusalError(str(exc), stage="rate", field=name) from exc
 
 
-def _rates(loaded, facts, args, kwargs, output, wrt):
-    from tenforty.graphlib import Runtime
-
+def _point(loaded, facts, args, kwargs, output, wrt):
     bound = SCALAR.bind(*args, **kwargs)
     supplied = frozenset(bound.arguments)
     bound.apply_defaults()
@@ -199,10 +178,8 @@ def _rates(loaded, facts, args, kwargs, output, wrt):
     axes = _axes(loaded, facts, bound.arguments)
     status = _filing_status_to_runtime(prepared.filing_status)
     exact = loaded.graph.runtime(status)
-    floating = Runtime(loaded.graph.inventory, status)
     for node, value in prepared.node_inputs.items():
         exact.set(node, value)
-        floating.set(node, value)
     if (
         prepared.filing_status == "Married/Sep"
         and bound.arguments["filer_65_or_older"]
@@ -214,34 +191,70 @@ def _rates(loaded, facts, args, kwargs, output, wrt):
             stage="rate",
             field="lived_with_spouse",
         )
-    if wrt is not None:
-        if wrt not in axes:
-            raise DevelopmentRefusalError(
-                "Unavailable rate axis", stage="rate", field=wrt
-            )
-        return _checked_rate(exact, floating, outputs, wrt, axes[wrt])
-    rates = {}
-    for name, seeds in axes.items():
-        try:
-            rates[name] = _checked_rate(exact, floating, outputs, name, seeds)
-        except DevelopmentRefusalError:
-            rates[name] = None
-    return rates
+    if wrt is not None and wrt not in axes:
+        raise DevelopmentRefusalError("Unavailable rate axis", stage="rate", field=wrt)
+    return prepared, exact, outputs, axes
+
+
+@dataclass(frozen=True)
+class RateDiagnostic:
+    """Planning slopes and NodeIds with unequal decision records."""
+
+    exact: float
+    floating: float
+    differences: frozenset[int]
+
+
+def diagnose_rate_2026(
+    loaded, facts, /, *args, wrt="w2_income", output="total_tax", **kwargs
+) -> RateDiagnostic:
+    """Compare both passes on identical assignments, only when requested."""
+    from tenforty.graphlib import Runtime
+
+    prepared, exact, outputs, axes = _point(loaded, facts, args, kwargs, output, wrt)
+    seeds = axes[wrt]
+    if not seeds:
+        return RateDiagnostic(0.0, 0.0, frozenset())
+    floating = Runtime(
+        loaded.graph.inventory, _filing_status_to_runtime(prepared.filing_status)
+    )
+    for node, value in prepared.node_inputs.items():
+        floating.set(node, value)
+    differences = set()
+    for node in outputs:
+        left = exact._decision_trace(node, seeds)
+        right = floating._decision_trace(node, seeds)
+        differences.update(
+            i for i in left.keys() | right.keys() if left.get(i) != right.get(i)
+        )
+    return RateDiagnostic(
+        _rate(exact, outputs, wrt, seeds),
+        sum(floating.gradient_multi(node, seeds) for node in outputs),
+        frozenset(differences),
+    )
 
 
 def marginal_rate_2026(
     loaded, facts, /, *args, wrt="w2_income", output="total_tax", **kwargs
 ) -> float:
-    """Check one increasing direction against the exact branch choices."""
+    """Compose the increasing direction before choosing branches at ties."""
     if not isinstance(wrt, str):
         raise DevelopmentRefusalError(
             "Expected a named axis", stage="rate", field="wrt"
         )
-    return _rates(loaded, facts, args, kwargs, output, wrt)
+    _, exact, outputs, axes = _point(loaded, facts, args, kwargs, output, wrt)
+    return _rate(exact, outputs, wrt, axes[wrt])
 
 
 def marginal_rates_2026(
     loaded, facts, /, *args, output="total_tax", **kwargs
 ) -> dict[str, float | None]:
-    """Share admission and runtime setup. None marks an uncertified rate."""
-    return _rates(loaded, facts, args, kwargs, output, None)
+    """Share admission and runtime setup. None marks an evaluation failure on that axis."""
+    _, exact, outputs, axes = _point(loaded, facts, args, kwargs, output, None)
+    rates = {}
+    for name, seeds in axes.items():
+        try:
+            rates[name] = _rate(exact, outputs, name, seeds)
+        except DevelopmentRefusalError:
+            rates[name] = None
+    return rates
