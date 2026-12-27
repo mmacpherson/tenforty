@@ -315,6 +315,20 @@ Confirm full loss allowance and eligibility for the provisional Form 8995
 calculation. Confirm material participation in each business with
 `ActiveNonfarmNonSSTB`. Returns requiring Form 8995-A are refused.
 
+For the [higher-income cases](../tests/fixtures/active-business-2026/high/evidence.md),
+pass `BusinessPolicy` in `CombinedFacts.business` alongside ordinary facts.
+Replace `NoQBIOrCarryovers` with the business extension confirmations.
+Declare a spouse business explicitly even at break-even. A single filer-owned
+business can use provisional Form 8995-A with zero business wages and UBIA.
+For a specified service business, set `qbi_is_sstb=True`. The provisional
+minimum tests income after the Schedule A service reduction. Using full
+income changes 14 evidence rows. Two non-service businesses can use Form
+8995 up to the joint threshold. The combined path allows household box 1
+and box 5 up to $5 million each and profits from −$100,000 to $1.25 million
+per owner. It supports gains and itemizing within their existing limits.
+Age and blind boxes, Schedule 1-A deductions, rental and other Schedule 1
+income and household credits remain outside this combination.
+
 The [minimum cases](../tests/fixtures/active-business-2026/minimum/evidence.md)
 test the provisional $400 minimum on aggregate active QBI of at least
 $1,000 after each owner's deductible half of SE tax. Crossing that edge

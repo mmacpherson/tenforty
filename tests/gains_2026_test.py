@@ -23,68 +23,12 @@ from tests.fixtures.development_preparation import (
     evaluate_returns_2026,
     result_2026,
 )
-from tests.fixtures.ordinary_lines_2026 import INVESTMENT, ITEMIZED, STATUS
+from tests.fixtures.gain_lines_2026 import LINES
+from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/gains-2026"
 ABS = 1e-8
-# Transfers folded into their source nodes under equal basis and no 4952 election.
-LINES = {
-    **ITEMIZED,
-    **INVESTMENT,
-    "std_amount": "us_schedule_a_Standard",
-    "sa_18_screen_measure": ITEMIZED["idw_4"],
-    "idw_3": ITEMIZED["f1040_13a"],
-    "f6251_3_houseboat_interest": ITEMIZED["f6251_3"],
-    "s1a_37": ITEMIZED["f1040_11b"],
-    "itemized_before_s68": ITEMIZED["sa_18"],
-    "itemized_after_s68": ITEMIZED["sa_18"],
-    "sb_6": "us_schedule_b_L6_dividends",
-    **{
-        "sd_" + name.split("_")[0]: "us_schedule_d_L" + name
-        for name in "7_short 15_long 16_net 17_both_gains 18_collectibles 19_unrecaptured 20_no_special 21_loss 22_has_qualified".split()
-    },
-    "f1040_7a": "us_schedule_d_Allowed",
-    "f8960_5a": "us_schedule_d_Allowed",
-    "f8960_5d": "us_schedule_d_Allowed",
-    **{f"qdcgtw_{i}": f"us_1040_Q{i}" for i in range(2, 26)},
-    "qdcgtw_1": ITEMIZED["f1040_15"],
-    "qdcgtw_11": "us_1040_Q9",
-    "qdcgtw_24": "us_1040_Ordinary",
-    **{f"sdtw_{i}": f"us_1040_D{i}" for i in range(11, 48)},
-    "sdtw_1": ITEMIZED["f1040_15"],
-    "sdtw_37": ITEMIZED["f1040_15"],
-    "sdtw_46": "us_1040_Ordinary",
-    **{
-        f"sdtw_{i}": f"us_1040_Q{q}"
-        for i, q in [
-            (7, 3),
-            (9, 3),
-            (10, 4),
-            (15, 6),
-            (16, 7),
-            (18, 5),
-            (26, 13),
-            (27, 14),
-        ]
-    },
-    **{f"f6251_{i}": f"us_form_6251_A{i}" for i in range(13, 41)},
-    "qdcgtw_2": ITEMIZED["f1040_3a"],
-    "sdtw_2": ITEMIZED["f1040_3a"],
-    "sdtw_6": ITEMIZED["f1040_3a"],
-    "f6251_14": "us_schedule_d_L19_unrecaptured",
-    "regular_tax_all_ti": "us_1040_Ordinary",
-    "ordinary_rate_tax": "us_1040_Ordinary",
-    "ord_tax_on_15": "us_1040_Ordinary",
-    "f6251_flat_26_28": "us_form_6251_A39",
-    "f6251_12": ITEMIZED["f6251_6"],
-    "f6251_26": "us_form_6251_A21",
-    "f6251_4_after": ITEMIZED["f6251_4"],
-    **{
-        "f6251_4_" + k: "us_form_6251_Before"
-        for k in ("pre", "before", "pre_addback", "before_addback")
-    },
-}
 
 
 def _expected(row):
@@ -424,3 +368,71 @@ def test_gains_move_itemized_return_across_both_guards(loaded):
         with pytest.raises(DevelopmentRefusalError) as err:
             result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
         assert (err.value.stage, err.value.field) == (stage, field)
+
+
+@pytest.mark.parametrize(
+    "status,wages,dividends,short,long,base,total",
+    [
+        ("H", 90350, "6085.53", "-10685.35", "317480.23", 66200, 62247.81708),
+        ("M", 65550, "15438.84", "-9677.90", "323229.22", 49450, 68859.55808),
+    ],
+)
+def test_large_gain_at_table_edge(
+    loaded, status, wages, dividends, short, long, base, total
+):
+    """Independent review calculations in active-business-2026/high/evidence.md."""
+    facts, args = _request(
+        loaded,
+        dict(
+            status=status,
+            W=wages,
+            O=dividends,
+            QD=dividends,
+            ST=short,
+            LT=long,
+            C=0,
+            U=0,
+            X=0,
+        ),
+    )
+    result = _evaluate_prepared(
+        loaded,
+        _prepared(loaded, facts, args),
+        additional_outputs={k: LINES[k] for k in ("qdcgtw_5", "f1040_24a")},
+    )
+    assert result["qdcgtw_5"] == base
+    assert result["f1040_24a"] == pytest.approx(total, rel=0, abs=ABS)
+
+
+@pytest.mark.parametrize(
+    "status,wages,base", [("S", 65550, 49450), ("H", 90350, 66200)]
+)
+def test_large_gain_preserves_table_row(loaded, status, wages, base):
+    """Hold the ordinary component fixed while increasing preferential income."""
+    row = dict(status=status, W=wages, O=0, QD=0, ST=0, LT=0, C=0, U=0, X=0)
+    facts, args = _request(loaded, row)
+    control = _evaluate_prepared(
+        loaded,
+        _prepared(loaded, facts, args),
+        additional_outputs={"regular": LINES["f1040_16"]},
+    )
+    for gain in range(300000, 1250001, 25000):
+        for special in (0, 100):
+            # D14 includes the collectibles, so reduce wages by the same amount.
+            facts, args = _request(
+                loaded,
+                row
+                | dict(
+                    W=wages - special, O="6085.53", QD="6085.53", LT=gain, C=special
+                ),
+            )
+            line, table = (
+                ("sdtw_14", "sdtw_44") if special else ("qdcgtw_5", "qdcgtw_22")
+            )
+            result = _evaluate_prepared(
+                loaded,
+                _prepared(loaded, facts, args),
+                additional_outputs={k: LINES[k] for k in (line, table)},
+            )
+            assert result[line] == base, (gain, line)
+            assert result[table] == control["regular"], (gain, table)

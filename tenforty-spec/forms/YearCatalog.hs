@@ -138,6 +138,14 @@ compileCoverage forms resolved WageHouseholds = do
               "provisional_items" .= map (describeProvisional households) [minBound .. maxBound],
               "input_nodes" .= Map.fromList raw,
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
+              "business_extension"
+                .= object
+                  [ "inputs" .= [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB"],
+                    "allow_nonzero" .= suppliedOnly,
+                    "confirmations" .= (["MaterialParticipation", "DomesticNonfarm", "RegularSEMethod", "LossesFullyAllowed", "NoOtherQBIOrCarryovers", "NoBusinessWagesOrUBIA", "AcceptDraft8995", "AcceptDraft8995A"] :: [T.Text]),
+                    "provisional_item" .= show BusinessDeduction,
+                    "phase_in" .= show BusinessPhaseIn
+                  ],
               "active_business"
                 .= object
                   [ "allow_nonzero" .= ([allowed, floorGuard, bandGuard] ++ suppliedOnly),
@@ -200,7 +208,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | GainNIIT deriving (Bounded, Enum, Show)
+data Provisional = OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | GainNIIT deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -219,7 +227,8 @@ describeProvisional households item =
       PreferentialAMT -> ["/coverage/preferential_income/amt", "/coverage/preferential_itemized/amt"]
       GainNIIT -> ["/coverage/preferential_income/niit", "/coverage/preferential_itemized/niit"]
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
-      BusinessDeduction -> ["/coverage/active_business/provisional_item"]
+      BusinessDeduction -> ["/coverage/active_business/provisional_item", "/coverage/business_extension/provisional_item"]
+      BusinessPhaseIn -> ["/coverage/business_extension/phase_in"]
       ChildCreditLimit -> []
       EarnedIncome8812 -> []
     (source, condition) = case item of
@@ -230,6 +239,7 @@ describeProvisional households item =
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
       EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       ItemizedWorksheet -> ("i1040sca.pdf", "Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation.")
+      BusinessPhaseIn -> ("i8995a.pdf", "Check the 2026 phase-in and Schedule A percentages. Resolve whether 199A(i) tests SSTB income after the 199A(d)(3) reduction or full QBI for the $400 minimum on lines 40 and 41. Currently use reduced QBI.")
       BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Reconcile Rev. Proc. 2025-32 section 2.12 with 26 USC 199A(i). Verify that $1,000 of aggregate active QBI gates only the $400 minimum and that the minimum can exceed pre-QBI taxable income. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
@@ -240,6 +250,7 @@ describeProvisional households item =
       PreferentialAMT -> []
       GainNIIT -> []
       ItemizedWorksheet -> []
+      BusinessPhaseIn -> []
       BusinessDeduction -> [variant <> "/required_amounts/se_scope_Supplied" | variant <- seVariants h]
 
 dependentVariants :: Household -> [T.Text]

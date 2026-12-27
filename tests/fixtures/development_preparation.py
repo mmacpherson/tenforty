@@ -95,13 +95,21 @@ class HouseholdPolicy:
 
 
 @dataclass(frozen=True)
+class BusinessPolicy:
+    """One active business per declared owner. A zero profit still counts."""
+
+    confirmations: Flags
+    spouse_business: bool
+
+
+@dataclass(frozen=True)
 class CombinedFacts:
     """One set of owners and scoped confirmations. Amounts use the scalar signature."""
 
     owners: WageOwners
     household: HouseholdPolicy | None = None
     ordinary: Flags | None = None
-    business: Flags | None = None
+    business: Flags | BusinessPolicy | None = None
     itemized: Flags | None = None
     gains: Flags | None = None
 
@@ -385,7 +393,24 @@ def _has_gains(facts):
     )
 
 
+def _with_business(handled):
+    return (
+        (handled | _BUSINESS | {"qbi_is_sstb"})
+        - _BOXES.keys()
+        - {
+            "rental_income",
+            "schedule_1_income",
+            "qualified_tips",
+            "qualified_overtime",
+            "vehicle_loan_interest",
+            "lived_with_spouse",
+        }
+    )
+
+
 def _handled(facts):
+    if isinstance(facts, CombinedFacts) and isinstance(facts.business, BusinessPolicy):
+        return _with_business(_handled(replace(facts, business=None)))
     if _has_gains(facts) or (
         isinstance(facts, CombinedFacts) and facts.gains is not None
     ):
@@ -491,6 +516,11 @@ def _business(
         if _cents(name, values[name]):
             _refuse(name, "is outside the active business household")
     boxes = _boxes(facts, status, values["w2_income"])
+    assignments = _business_inputs(boxes, status, values)
+    return _bind_facts(loaded, status, policy, assignments)
+
+
+def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None = None):
     joint = status == "Married/Joint"
     household = "self_employment_income"
     if joint:
@@ -500,14 +530,31 @@ def _business(
         for name in sorted(_BUSINESS - {household, "eitc_eligible"}):
             if values[name] is not None:
                 _refuse(name, "requires a joint return")
-    if _cents("w2_income", values["w2_income"]) > 30_000_000:
+    limit = 500_000_000 if extension else 30_000_000
+    if _cents("w2_income", values["w2_income"]) > limit:
         _refuse("w2_income", "outside the wage range for active businesses")
     medicare_cents = {
         owner: _cents(owner + "_box5", box[5]) for owner, box in boxes.items()
     }
-    if sum(medicare_cents.values()) > 30_000_000:
+    if sum(medicare_cents.values()) > limit:
         _refuse("box5", "outside the Medicare wage range for active businesses")
     assignments = {"us_form_8995_Active": 1.0}
+    if extension:
+        second = extension.spouse_business
+        if type(second) is not bool or (second and not joint):
+            _refuse(
+                "spouse_business",
+                "requires a boolean and a joint return for two businesses",
+            )
+        service = values["qbi_is_sstb"]
+        if type(service) is not bool or (service and second):
+            _refuse(
+                "qbi_is_sstb",
+                "requires a boolean and a single business for SSTB treatment",
+            )
+        assignments.update(
+            us_form_8995_One=int(not second), us_form_8995_SSTB=int(service)
+        )
     for owner, box_owner, wage_key, profit_key, se in (
         ("filer", "primary", "First", "FirstBusiness", "us_schedule_se"),
         ("spouse", "spouse", "Second", "SecondBusiness", "us_schedule_se_b"),
@@ -518,23 +565,31 @@ def _business(
         field = f"{owner}_social_security_wages"
         covered = _cents(field, values[field]) if joint else min(wage, 18_450_000)
         if covered > min(medicare, 18_450_000):
+            if not joint:
+                _refuse("primary_box5", "below the confirmed covered wages")
             _refuse(field, "exceeds box 5 or the Social Security wage base")
         amount, profit = _parse_amount(
             values[business] if box_owner in boxes else 0,
             field=business,
             require_whole_cents=True,
         )
-        if not -100_000 <= amount <= 400_000:
+        if extension and owner == "spouse" and not extension.spouse_business and amount:
+            _refuse(business, "requires a declared second business")
+        if not -100_000 <= amount <= (1_250_000 if extension else 400_000):
             _refuse(business, "outside the supported profit and loss range")
-        assignments["wages_" + wage_key] = wage / 100
-        assignments["wages_" + wage_key + "Med"] = medicare / 100
+        if not extension:
+            assignments["wages_" + wage_key] = wage / 100
+            assignments["wages_" + wage_key + "Med"] = medicare / 100
         assignments["us_schedule_1_" + profit_key] = profit
         assignments[se + "_L8a"] = covered / 100
-    return _bind_facts(loaded, status, policy, assignments)
+    return assignments
 
 
 def _ordinary(
-    loaded: LoadedDevelopmentYear, facts: OrdinaryFacts, values: dict
+    loaded: LoadedDevelopmentYear,
+    facts: OrdinaryFacts,
+    values: dict,
+    business: BusinessPolicy | None = None,
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
@@ -608,6 +663,26 @@ def _ordinary(
         ]
     elif itemizing:
         policy = loaded.coverage["ordinary_itemized"]
+    if business:
+        extension = loaded.coverage["business_extension"]
+        required = list(extension["confirmations"])
+        if status != "Married/Joint":
+            required.append("CoveredWagesEqualCappedBox1")
+        _check_all_true_flags(
+            business.confirmations, tuple(required), bucket="confirmations"
+        )
+        extra = _business_inputs(boxes, status, values, extension=business)
+        if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
+            _refuse("facts.business", "invalid business input bindings")
+        assignments.update(extra)
+        policy = dict(
+            policy,
+            confirmations=[
+                key for key in policy["confirmations"] if key != "NoQBIOrCarryovers"
+            ],
+            zero_inputs=[key for key in policy["zero_inputs"] if key not in extra],
+            allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
+        )
     _confirm_facts(policy, facts, values, signed_line9=signed)
     if itemizing:
         schedule_a = _schedule_a(facts, values)
@@ -643,6 +718,10 @@ def _ordinary(
     iso = cents["incentive_stock_option_gains"]
     separate = status == "Married/Sep"
     # Line 4 before the adjustment is at most AGI plus the ISO preference.
+    if business and separate:
+        # Gross Schedule C profit bounds the increase before subtracting
+        # the deductible half and the QBI deduction.
+        agi += _exact_cents_or_none(Decimal(str(values["self_employment_income"])))
     if separate and agi + iso > 64_020_000:
         _refuse(
             "incentive_stock_option_gains" if iso else "income",
@@ -778,11 +857,22 @@ def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
 def _prepare(
     loaded: LoadedDevelopmentYear, facts: Facts, values: dict
 ) -> PreparedDevelopmentInputs:
+    business = None
     if isinstance(facts, CombinedFacts):
+        if isinstance(facts.business, BusinessPolicy):
+            if facts.ordinary is None or facts.household is not None:
+                _refuse(
+                    "facts.business",
+                    "requires ordinary facts without household credits",
+                )
+            business = facts.business
+            facts = replace(facts, business=None)
         facts = _resolve_groups(loaded, facts, values)
     if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
     handled = _handled(facts)
+    if business:
+        handled = _with_business(handled)
     for name, value in values.items():
         if name not in handled:
             _check_neutral(name, value)
@@ -805,13 +895,13 @@ def _prepare(
     }:
         _refuse("filing_status", "has no household")
     if isinstance(facts, _OrdinaryWithScheduleA):
-        return _ordinary(loaded, facts, values)
+        return _ordinary(loaded, facts, values, business)
     if isinstance(facts, ItemizedFacts):
         return _itemized(loaded, facts, values)
     if isinstance(facts, ActiveBusinessFacts):
         return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):
-        return _ordinary(loaded, facts, values)
+        return _ordinary(loaded, facts, values, business)
     variant, amounts = _variant(facts, values)
     request = DevelopmentReturnRequest(
         filing_status=status,
