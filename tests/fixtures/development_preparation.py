@@ -50,6 +50,11 @@ class OrdinaryFacts:
 
 
 @dataclass(frozen=True)
+class _PreferentialFacts(OrdinaryFacts):
+    """Ordinary inputs with eligible dividends and net Schedule D components."""
+
+
+@dataclass(frozen=True)
 class ActiveBusinessFacts(OrdinaryFacts):
     """One active Schedule C per owner, with explicit acceptance of draft 8995."""
 
@@ -96,6 +101,7 @@ class CombinedFacts:
     ordinary: Flags | None = None
     business: Flags | None = None
     itemized: Flags | None = None
+    gains: Flags | None = None
 
     @classmethod
     def from_legacy(cls, facts: LegacyFacts) -> "CombinedFacts":
@@ -296,6 +302,13 @@ _AMOUNTS = {
     "qualified_overtime": "us_schedule_1a_L16a",
     "vehicle_loan_interest": "us_schedule_1a_L28a",
 }
+_GAINS = {
+    "qualified_dividends": "wages_L3a",
+    "short_term_capital_gains": "us_schedule_d_L7",
+    "long_term_capital_gains": "us_schedule_d_L15",
+    "collectibles_gain": "us_schedule_d_L18",
+    "unrecaptured_section_1250_gain": "us_schedule_d_L19",
+}
 _BOXES = {
     "filer_65_or_older": "us_schedule_1a_Filer65",
     "spouse_65_or_older": "us_schedule_1a_Spouse65",
@@ -365,6 +378,10 @@ _ITEMIZED = frozenset(
 
 
 def _handled(facts):
+    if isinstance(facts, _PreferentialFacts) or (
+        isinstance(facts, CombinedFacts) and facts.gains is not None
+    ):
+        return HANDLED | ORDINARY | _GAINS.keys()
     if isinstance(facts, CombinedFacts):
         if facts.ordinary is not None:
             if facts.itemized is not None and facts.business is None:
@@ -534,16 +551,43 @@ def _ordinary(
             _refuse(name, "requires a married return")
         assignments[node] = float(values[name])
     cents = {}
-    for name, node in _AMOUNTS.items():
+    preferential = isinstance(facts, _PreferentialFacts)
+    if preferential:
+        policy = loaded.coverage["preferential_income"]
+    for name, node in (_AMOUNTS | _GAINS if preferential else _AMOUNTS).items():
         amount, assignments[node] = _parse_amount(
             values[name],
             field=name,
             require_whole_cents=True,
-            require_nonnegative=name not in ("rental_income", "schedule_1_income"),
+            require_nonnegative=name
+            not in (
+                "rental_income",
+                "schedule_1_income",
+                "short_term_capital_gains",
+                "long_term_capital_gains",
+            ),
         )
         cents[name] = _exact_cents_or_none(amount)
-        if abs(cents[name]) > 125_000_000:
+        limit = (
+            150_000_000
+            if preferential and name == "incentive_stock_option_gains"
+            else 125_000_000
+        )
+        if abs(cents[name]) > limit:
             _refuse(name, "exceeds the ordinary amount range")
+    if preferential:
+        special = cents["collectibles_gain"] + cents["unrecaptured_section_1250_gain"]
+        if special and special > cents["long_term_capital_gains"]:
+            _refuse("long_term_capital_gains", "must include both special amounts")
+        if special and cents["short_term_capital_gains"] < 0:
+            _refuse(
+                "short_term_capital_gains", "cannot net a loss against special amounts"
+            )
+        # As on the released route, qualified dividends are a subset of total dividends.
+        cents["ordinary_dividends"] = max(
+            cents["qualified_dividends"], cents["ordinary_dividends"]
+        )
+        assignments["us_schedule_b_L5"] = cents["ordinary_dividends"] / 100
     signed = cents["schedule_1_income"] < 0
     itemizing = isinstance(facts, _OrdinaryWithScheduleA)
     if itemizing:
@@ -575,6 +619,11 @@ def _ordinary(
             "ordinary_dividends",
         )
     )
+    if preferential:
+        agi += max(
+            -150_000 if status == "Married/Sep" else -300_000,
+            cents["short_term_capital_gains"] + cents["long_term_capital_gains"],
+        )
     iso = cents["incentive_stock_option_gains"]
     separate = status == "Married/Sep"
     # Line 4 before the adjustment is at most AGI plus the ISO preference.
@@ -615,6 +664,18 @@ def _resolve_groups(loaded, facts: CombinedFacts, values: dict) -> LegacyFacts:
     if not isinstance(owners, WageOwners):
         _refuse("facts.owners", "requires wage owners")
     boxes = (owners.primary_box5, owners.spouse_box1, owners.spouse_box5)
+    if facts.gains is not None:
+        if facts.ordinary is None or any(
+            g is not None for g in (facts.household, facts.business, facts.itemized)
+        ):
+            _refuse(
+                "facts.gains", "requires the ordinary standard deduction group alone"
+            )
+        policy = loaded.coverage["preferential_income"]
+        _check_all_true_flags(
+            facts.gains, tuple(policy["gain_confirmations"]), bucket="confirmations"
+        )
+        return _PreferentialFacts(facts.ordinary, *boxes)
     if facts.household is not None:
         policy = facts.household
         if not isinstance(policy, HouseholdPolicy) or any(

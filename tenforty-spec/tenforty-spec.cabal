@@ -330,6 +330,7 @@ executable tenforty-compile
     USScheduleB_2025
     USScheduleD_2024
     USScheduleD_2025
+    USScheduleD_2026
     USScheduleEIC_2024
     USScheduleEIC_2025
     USScheduleEIC_2026
@@ -692,6 +693,7 @@ test-suite tenforty-spec-test
     USScheduleB_2025
     USScheduleD_2024
     USScheduleD_2025
+    USScheduleD_2026
     USScheduleEIC_2024
     USScheduleEIC_2025
     USScheduleEIC_2026

@@ -1,4 +1,4 @@
--- | Form 8960 page 1, interest, dividends and fully allowed passive rent.
+-- | Form 8960 page 1, interest, dividends allowed investment gains or losses and passive rent.
 -- https://www.irs.gov/pub/irs-pdf/f8960.pdf
 -- https://www.law.cornell.edu/uscode/text/26/1411 (b), (d)
 module USForm8960_2026 (investmentTax) where
@@ -12,7 +12,8 @@ investmentTax = form "us_form_8960" 2026 $ do
       interest = importForm (lineRef "us_schedule_b" "L4")
       dividends = importForm (lineRef "us_schedule_b" "L6")
       passive = importForm (lineRef "us_schedule_1" "L5")
-  income <- interior "L8" "net" (sumOf [interest, dividends, passive])
+  gain <- interior "L5a" "gain" (importForm (lineRef "us_schedule_d" "Allowed"))
+  income <- interior "L8" "net" (sumOf [interest, dividends, passive, gain])
   investment <- interior "L12" "investment" (max0 income)
   -- No section 911 exclusion or allocable deductions.
   limit <- interior "L14" "threshold" (byStatusE (fmap (dollars . fromIntegral . investmentLimit) threshold))
