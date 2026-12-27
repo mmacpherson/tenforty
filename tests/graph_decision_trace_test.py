@@ -190,3 +190,105 @@ def test_released_gain_tie_and_private_observation():
     assert a and z
     assert any(v["point"] == ("table", "eq", "967") for v in z.values() if "point" in v)
     assert before == (f.gradient_multi(output, axes), f.eval(output), e.eval(output))
+
+
+def test_exact_planning_sums_before_conversion():
+    """Converting the individual slopes first would erase the residual."""
+    from tests.fixtures.graph_json import literal
+
+    _, exact = _pair(
+        literal("-0.99999999999999999999"),
+        dict(type="mul", left=0, right=2),
+    )
+    exact.set("x", 2)
+    assert exact._planning_rate(["out"], ["x"]) == -1
+    assert exact._planning_rate(["x", "out"], ["x"]) == 1e-20
+    assert exact._planning_rate(["out", "x"], ["x"]) == 1e-20
+
+
+def test_exact_planning_composes_seeds_before_tie_breaking():
+    """max(x + 0.1, z) at (0.2, 0.3) moves by one along (1, 1)."""
+    floating, exact = _pair(
+        dict(type="literal", value=0.1),
+        dict(type="add", left=0, right=2),
+        dict(type="max", left=3, right=1),
+    )
+    for runtime in floating, exact:
+        runtime.set("x", 0.2)
+        runtime.set("z", 0.3)
+    trace = exact._decision_trace("out", ["z"])
+    assert trace[4]["planning"] == ("max", "eq", "1")
+    assert exact._planning_rate(["out"], ["z"]) == 1
+    assert exact._planning_rate(["out"], ["x"]) == 1
+    assert exact._planning_rate(["out"], ["x", "z"]) == 1
+    assert trace == exact._decision_trace("out", ["z"])
+    assert exact.eval("out") == 0.3
+    exact.set("z", 0.29)
+    assert exact._planning_rate(["out"], ["z"]) == 0
+
+
+@pytest.mark.parametrize("sign,rate", [(1, 0.2), (-1, -0.1)])
+def test_exact_planning_table_motion(sign, rate):
+    """Midpoints 75 and 125 straddle the bracket. Whole-dollar rounding passes the slope."""
+    _, exact = _pair(
+        dict(type="literal", value=sign),
+        dict(type="mul", left=0, right=2),
+        dict(type="tax_table_quantize", arg=3, step=50, output_offset=25, mode="floor"),
+        dict(type="bracket_tax", income=4, table="t"),
+        dict(type="tax_table_quantize", arg=5, step=1, output_offset=0, mode="round"),
+        tables={
+            "t": dict(
+                brackets=_uniform(
+                    [dict(threshold=100, rate=0.1), dict(threshold=None, rate=0.2)]
+                )
+            )
+        },
+    )
+    exact.set("x", sign * 100)
+    assert exact._planning_rate(["out"], ["x"]) == rate
+
+
+def test_exact_planning_floor_and_continuous_phase():
+    """A step contributes zero. The sloping interval includes only its left edge."""
+    _, exact = _pair(
+        dict(type="phase_out", agi=0, threshold=_uniform(100), base=10, rate=0.25),
+        dict(type="floor", arg=0),
+        dict(type="add", left=2, right=3),
+    )
+    for x, slope in [(99, 0), (100, -0.25), (139, -0.25), (140, 0)]:
+        exact.set("x", x)
+        assert exact._planning_rate(["out"], ["x"]) == slope
+
+
+def test_exact_planning_requires_point_and_direction():
+    """At x=0, moving right switches arms. Division by zero in either visited arm fails."""
+    for otherwise, then in ((0, 2), (2, 0)):
+        _, exact = _pair(
+            dict(type="div", left=0, right=1),
+            dict(type="if_positive", cond=0, then=then, otherwise=otherwise),
+        )
+        exact.set("x", 0)
+        exact.set("z", 0)
+        with pytest.raises(ValueError, match=r"[Dd]ivision"):
+            exact._planning_rate(["out"], ["x"])
+        exact.set("z", 2)
+        assert exact._planning_rate(["out"], ["x"]) == (0.5 if then == 2 else 1)
+
+
+@pytest.mark.parametrize(
+    "outputs,axes",
+    [
+        ([], ["x"]),
+        (["out"], []),
+        (["missing"], ["x"]),
+        (["out"], ["missing"]),
+        (["out"], ["out"]),
+    ],
+)
+def test_exact_planning_rejects_bad_requests(outputs, axes):
+    """Avoid returning a plausible zero for an unsupported direction."""
+    _, exact = _pair(dict(type="add", left=0, right=1))
+    exact.set("x", 0)
+    exact.set("z", 0)
+    with pytest.raises(ValueError):
+        exact._planning_rate(outputs, axes)
