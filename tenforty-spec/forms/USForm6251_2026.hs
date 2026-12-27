@@ -60,6 +60,6 @@ prepare6251 wages regular = do
     agi <- keyInput "AGI" "wages" "Form 1040 line 11b"
     tax <- keyInput "Tax" "regular" "Form 1040 line 16"
     let deduction = dollars 16100
-    _ <- amtLines (\flat -> pure . flat) (dollars 0) (dollars 0) (dollars 0) agi deduction deduction tax
+    _ <- amtLines (pure .) (dollars 0) (dollars 0) (dollars 0) agi deduction deduction tax
     outputs ["A1a", "A1b", "A2a", "A4", "A5", "A6", "A7", "A9", "A10", "A11"]
   pure (compileForm frm, Map.fromList [("AGI", wages), ("Tax", regular)])
