@@ -738,10 +738,12 @@ def _ordinary(
         prepared,
         # The gross-profit bound above cannot decide Schedule R. Graph
         # AGI includes the owner-specific deductible half of SE tax.
-        check_business_for_schedule_r=business is not None
+        schedule_r_before_se_cents=agi
+        if business is not None
         and separate
         and values["filer_65_or_older"]
-        and lived is None,
+        and lived is None
+        else None,
         check_auto_for_schedule_r=business is None
         and missing
         and itemizing

@@ -74,7 +74,7 @@ class PreparedDevelopmentInputs:
     credit_outputs: Mapping[str, str] = field(default_factory=dict)
     eic_ineligible: bool = False
     check_auto_for_schedule_r: bool = False
-    check_business_for_schedule_r: bool = False
+    schedule_r_before_se_cents: int | None = None
 
 
 @dataclass(frozen=True)
@@ -1415,9 +1415,15 @@ def _evaluate_prepared(
                 field=guard_node,
             )
 
+    # Compare the gross excess in cents with the graph's deductible half.
+    # Cent profits * .9235 * three-place rates / 2 need at most ten places.
+    # With one owner and profit up to 1.25 million, the half is under 30,000,
+    # so its scaled integer fits comfortably below 2**53.
+    gross = prepared.schedule_r_before_se_cents
     if (
-        prepared.check_business_for_schedule_r
-        and runtime.eval("us_1040_L11a_agi") < 12500
+        gross is not None
+        and (gross - 1_250_000) * 100_000_000
+        < round(runtime.eval("us_schedule_1_L15_half_se") * 10_000_000_000)
         and (
             prepared.node_inputs["us_form_6251_A2i"]
             or runtime.eval("us_schedule_a_Selected")

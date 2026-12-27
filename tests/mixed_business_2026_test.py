@@ -224,3 +224,49 @@ def test_section_68_screen_uses_qbi(loaded):
             **args,
         )
     assert (error.value.stage, error.value.field) == ("evaluate", "us_schedule_a_Over")
+
+
+@pytest.mark.parametrize(
+    ("profit", "rent", "wage", "below"),
+    [
+        (40000, "-25674.15", "1000.05", True),
+        (40000, "-25674.15", "1000.06", False),
+        (40000, "-25674.15", "1000.07", False),
+        (160000, "-137196.36", "999.99", True),
+        (160000, "-137196.36", "1000.00", False),
+        (160000, "-137196.36", "1000.01", False),
+        (1500, "0", "11105.97", True),
+    ],
+)
+def test_separate_business_schedule_r_cutoff(loaded, profit, rent, wage, below):
+    """Missing-answer screen only, with fully allowed rental losses.
+
+    All earnings fit below the wage base. Half SE = profit * .9235 * .153 / 2,
+    giving 2,825.91 and 11,303.64 for the two triples around AGI 12,500.
+    At 1,500 profit the deduction is 105.971625, leaving AGI 12,499.998375.
+    """
+    facts, args = _request(
+        loaded, next(r for r in ROWS if r["id"] == "3d-M-apart-age65-X0")
+    )
+    facts = replace(facts, owners=replace(facts.owners, primary_box5=Decimal(wage)))
+    args.update(
+        w2_income=Decimal(wage),
+        rental_income=Decimal(rent),
+        self_employment_income=profit,
+        lived_with_spouse=None,
+    )
+    if below:
+        with pytest.raises(DevelopmentRefusalError) as error:
+            result_2026(loaded, facts, **args)
+        assert (error.value.stage, error.value.field) == (
+            "evaluate",
+            "lived_with_spouse",
+        )
+    else:
+        omitted = result_2026(loaded, facts, **args)
+        for lived in (True, False):
+            args["lived_with_spouse"] = lived
+            explicit = result_2026(loaded, facts, **args)
+            assert omitted.federal_total_tax == pytest.approx(
+                explicit.federal_total_tax, abs=ABS, rel=0
+            )
