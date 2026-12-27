@@ -225,7 +225,7 @@ describeProvisional households item =
     (source, condition) = case item of
       OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 routing, Tax Table and Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
-      PreferentialAMT -> ("i6251.pdf", "Verify the Part III transfers and exemption worksheet against final instructions.")
+      PreferentialAMT -> ("i6251.pdf", "Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii).")
       GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
       EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")

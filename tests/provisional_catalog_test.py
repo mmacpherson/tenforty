@@ -70,6 +70,9 @@ def _check_catalog(coverage):
             item["source"] == "https://www.irs.gov/pub/irs-pdf/" + sources[item["id"]]
         )
         assert item["replace_when"].strip() and item["paths"]
+        if item["id"] == "PreferentialAMT":
+            for reference in ("line 13", "15%", "55(b)(3)(C)(ii)", "1(h)(1)(C)(ii)"):
+                assert reference in item["replace_when"]
         for path in item["paths"]:
             assert path not in declared
             declared[path] = item["id"]
