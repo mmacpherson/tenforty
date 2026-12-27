@@ -208,13 +208,42 @@ add `investment_eic=InvestmentEIC(...)` to the preferential-income path.
 Use its manifest confirmations in place of `NoCreditsBeyondAgeOrOtherTaxes`.
 Supply birth dates, consistent age boxes, and matching explicit dependent,
 CTC and EIC counts from zero to three. Leave `eitc_eligible` unset.
-Childless cases cover Single and joint returns. Separate filers supply
+Childless cases cover Single and joint returns. This EIC group requires
+a qualifying child for the separate-filer exception. Childless separate
+filers use the ordinary group with explicit EIC ineligibility. Separate filers supply
 residence and, where needed, legal separation facts. Household wages
 range from $1 to $95,000 with equal boxes 1, 3 and 5 per owner.
 This group uses the standard deduction, excludes business income and
 computes the provisional Schedule 8812 limit. The private scalar and
 batch results include EIC. The line runner keeps lines 27a and 28
 separate from total tax.
+
+For [separate dependent counts and business earnings](../tests/fixtures/family-credits-2026/evidence.md),
+use `FamilyCredits` in `investment_eic`. Replace the same-child and
+equal-box confirmations with the family confirmations and the payroll
+confirmation. All CTC children must count for EIC. Other dependents may
+include older children and parents. Supply at most four dependents and
+up to $500,000 of wages ($95,000 with three or more CTC children).
+Confirm non-earned, noninvestment Schedule 1 other income, equal boxes
+1 and 5 and covered wages capped at the wage base. Only with three or
+more CTC children, also confirm `NoAdditionalMedicareOrRailroadWithholding`
+and ordinary employee withholding rounded half up annually per owner
+and box. Supply the separate-filer living answer when Schedule R could
+apply, in addition to the EIC residence facts.
+
+For the [combined credit limit worksheets](../tests/fixtures/credit-order-2026/evidence.md),
+supply the `chain` field of `FamilyCredits` with a `CreditChain` for
+Single or joint filers with one or two qualifying children. Use ordinary
+facts plus the chain confirmations in place of `NoOtherCreditsOrTaxes`
+and the family payroll confirmation. Supply eligible care expenses and
+each earner's elective deferrals (up to $1,000). Here boxes 3 and 5
+equal box 1 plus deferrals. Use no investment income. This path permits
+Schedule A, ISO adjustments and, for joint filers, separate net
+Schedule C amounts per owner.
+The private line tests also supply repayment controls directly on the
+graph. Credits apply in order from care through Schedule R and saver
+to dependent credits. Earned income includes the individual owner's
+Schedule C profit or loss less the deductible half of SE tax.
 
 For qualified dividends or Schedule D with the standard deduction, use
 the `preferential_income` policy. Supply `confirmations` in `ordinary` and

@@ -37,7 +37,8 @@ def _read(group):
 
 
 CHILDREN = _read("children")
-ROWS = CHILDREN
+PAYROLL = _read("payroll")
+ROWS = CHILDREN + PAYROLL
 
 
 @pytest.fixture(scope="module")
@@ -249,6 +250,22 @@ def test_family(loaded, row):
             expected["f1040_24a"], abs=1e-8, rel=0
         )
         assert result.federal_earned_income_credit == expected["f1040_27a"]
+
+
+def test_confirm_non_earned(loaded):
+    """Other income alone cannot establish the earned-income treatment."""
+    row = next(r for r in PAYROLL if float(r["other_income_s1_8z_nonearned"] or 0))
+    facts, args = _request(loaded, row)
+    policy = facts.investment_eic
+    flags = dict(policy.family_confirmations)
+    del flags["OtherLine9NonEarned"]
+    with pytest.raises(DevelopmentRefusalError) as exc:
+        result_2026(
+            loaded,
+            replace(facts, investment_eic=replace(policy, family_confirmations=flags)),
+            **args,
+        )
+    assert exc.value.field == "confirmations.OtherLine9NonEarned"
 
 
 def test_children_batch(loaded):
