@@ -368,3 +368,71 @@ def test_gains_move_itemized_return_across_both_guards(loaded):
         with pytest.raises(DevelopmentRefusalError) as err:
             result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
         assert (err.value.stage, err.value.field) == (stage, field)
+
+
+@pytest.mark.parametrize(
+    "status,wages,dividends,short,long,base,total",
+    [
+        ("H", 90350, "6085.53", "-10685.35", "317480.23", 66200, 62247.81708),
+        ("M", 65550, "15438.84", "-9677.90", "323229.22", 49450, 68859.55808),
+    ],
+)
+def test_large_gain_at_table_edge(
+    loaded, status, wages, dividends, short, long, base, total
+):
+    """Independent review calculations in active-business-2026/high/evidence.md."""
+    facts, args = _request(
+        loaded,
+        dict(
+            status=status,
+            W=wages,
+            O=dividends,
+            QD=dividends,
+            ST=short,
+            LT=long,
+            C=0,
+            U=0,
+            X=0,
+        ),
+    )
+    result = _evaluate_prepared(
+        loaded,
+        _prepared(loaded, facts, args),
+        additional_outputs={k: LINES[k] for k in ("qdcgtw_5", "f1040_24a")},
+    )
+    assert result["qdcgtw_5"] == base
+    assert result["f1040_24a"] == pytest.approx(total, rel=0, abs=ABS)
+
+
+@pytest.mark.parametrize(
+    "status,wages,base", [("S", 65550, 49450), ("H", 90350, 66200)]
+)
+def test_large_gain_preserves_table_row(loaded, status, wages, base):
+    """Hold the ordinary component fixed while increasing preferential income."""
+    row = dict(status=status, W=wages, O=0, QD=0, ST=0, LT=0, C=0, U=0, X=0)
+    facts, args = _request(loaded, row)
+    control = _evaluate_prepared(
+        loaded,
+        _prepared(loaded, facts, args),
+        additional_outputs={"regular": LINES["f1040_16"]},
+    )
+    for gain in range(300000, 1250001, 25000):
+        for special in (0, 100):
+            # D14 includes the collectibles, so reduce wages by the same amount.
+            facts, args = _request(
+                loaded,
+                row
+                | dict(
+                    W=wages - special, O="6085.53", QD="6085.53", LT=gain, C=special
+                ),
+            )
+            line, table = (
+                ("sdtw_14", "sdtw_44") if special else ("qdcgtw_5", "qdcgtw_22")
+            )
+            result = _evaluate_prepared(
+                loaded,
+                _prepared(loaded, facts, args),
+                additional_outputs={k: LINES[k] for k in (line, table)},
+            )
+            assert result[line] == base, (gain, line)
+            assert result[table] == control["regular"], (gain, table)

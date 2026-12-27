@@ -78,6 +78,27 @@ Taxable income and the ordinary Tax Table row therefore stay fixed.
 Compare the exact table cell on both worksheet lines (Q22 or D44)
 and apply the same binary arithmetic tolerance to the whole return.
 
+### Large preferential income
+
+The independent #669 differential supplied two more cases during #674
+review. Rev. Proc. 2025-32 §§4.01, 4.03 and 4.14 give the rates, capital
+gain thresholds and standard deductions. Use Pub. 1040 rows starting
+at the bases below for worksheet line 22, then add lines 18 and 21
+and Form 8960 line 17. Neither case has AMT or Additional Medicare Tax.
+
+- Head of household has $90,350 less $24,150, leaving $66,200.
+  At midpoint $66,225 the table gives $7,593. Qualified dividends and
+  net gain total $312,880.41. Adding 15% of that and 3.8% of
+  $203,230.41 gives $62,247.81708.
+- Married separate has $65,550 less $16,100, leaving $49,450.
+  At midpoint $49,475 the table gives $5,689. The preferential
+  $328,990.16 splits into $257,400 at 15% and $71,590.16 at 20%.
+  Add 3.8% of $269,540.16 to reach $68,859.55808.
+
+The companion structural test varies long-term gain from $300,000 to
+$1,250,000. Moving $100 from wages to collectibles preserves the ordinary
+row on the second worksheet. These comparisons check row stability.
+
 ## Retrieved sources
 
 | File | Retrieved UTC | SHA-256 |

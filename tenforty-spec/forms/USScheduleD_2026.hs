@@ -45,12 +45,15 @@ fromD lid = importForm (lineRef "us_schedule_d" lid)
 -- send a worksheet's ordinary base to the preceding Tax Table row.
 ordinaryBase :: Expr Dollars -> Expr Dollars -> Expr Dollars
 ordinaryBase total preferred =
-  -- Below the Tax Table cutoff the scaled base fits below 10^15,
-  -- within the exact integer range. Ten places retain the deductible
-  -- half of SE tax and avoid rounding phase-in fractions to cents.
+  -- Cancellation error follows total income, even for a small base.
+  -- At $5 million one binary64 ulp is about $9.3e-10. A $1e-8 window
+  -- absorbs several ulps while moving continuous tax by at most
+  -- \$3.7e-9 at 37%. A genuine sub-cent base just below a Tax Table
+  -- boundary within this window can still land in the higher row.
   let raw = total `subtractNotBelowZero` preferred
-      tableBase = dollars 1 .*. (roundE (raw .*. rate 1e10) ./. dollars 1e10)
-   in ifGte raw (dollars 100000) raw tableBase
+      cent = dollars 1 .*. (roundE (raw .*. rate 100) ./. dollars 100)
+      distance = greaterOf (raw .-. cent) (cent .-. raw)
+   in ifGte (dollars 1e-8) distance cent raw
 
 -- https://www.irs.gov/pub/irs-dft/i1040gi--dft.pdf line 16
 -- https://www.irs.gov/pub/irs-dft/i1040sd--dft.pdf Schedule D Tax Worksheet
