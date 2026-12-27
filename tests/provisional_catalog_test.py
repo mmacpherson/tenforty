@@ -114,6 +114,13 @@ def _check_catalog(coverage):
             item["source"] == "https://www.irs.gov/pub/irs-pdf/" + sources[item["id"]]
         )
         assert item["replace_when"].strip() and item["paths"]
+        if item["id"] == "OrdinaryRoute":
+            assert "line 16 method selection" in item["replace_when"]
+            assert (
+                "Qualified Dividends and Capital Gain Tax Worksheet"
+                in item["replace_when"]
+            )
+            assert "Tax Table" not in item["replace_when"]
         if item["id"] in ("BusinessDeduction", "BusinessPhaseIn"):
             for reference in ("surviving-spouse", "$201,750", "$403,500"):
                 assert reference in item["replace_when"]

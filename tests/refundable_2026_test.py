@@ -203,22 +203,33 @@ def test_only_confirmed_variants_can_use_the_lower_floor():
 
 
 def test_eic_lookup_matches_every_published_interval():
-    """Probe line 27a directly, independently of household eligibility and ACTC."""
+    """Published Pub. 1040 pp. 16-27 rows including all eight split intervals.
+
+    Test lookup after eligibility. For separate filers stipulate the
+    separated-spouse exception and at least one qualifying child.
+    """
     loaded = load_development_year(2026)
     inputs = loaded.coverage["input_nodes"]
     table = FIXTURES.parent / "eic_table/eic_table_2026.csv"
     with table.open(encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows) == 1413
-    for status in ("Single", "Married/Joint", "Head_of_House", "Widow(er)"):
+    for status in (
+        "Single",
+        "Married/Joint",
+        "Head_of_House",
+        "Widow(er)",
+        "Married/Sep",
+    ):
         runtime = loaded.graph.runtime(_filing_status_to_runtime(status))
         for node in loaded.graph.input_names():
             runtime.set(node, 0)
-        for count in range(4):
+        for count in range(1 if status == "Married/Sep" else 0, 4):
             column = ("mfj" if status == "Married/Joint" else "single") + f"_{count}"
             runtime.set(inputs["us_form_8812_L4"], count)
             for row in rows:
-                for wage in (int(row["at_least"]), int(row["but_less_than"]) - 0.01):
+                lo, hi = int(row["at_least"]), int(row["but_less_than"])
+                for wage in (lo, (lo + hi) / 2, hi - 0.01):
                     runtime.set(inputs["wages_First"], wage)
                     assert runtime.eval("refunds_L27a_eic") == int(row[column]), (
                         status,
