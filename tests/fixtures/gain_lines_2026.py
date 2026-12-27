@@ -8,7 +8,6 @@ LINES = {
     **INVESTMENT,
     "std_amount": "us_schedule_a_Standard",
     "sa_18_screen_measure": ITEMIZED["idw_4"],
-    "idw_3": ITEMIZED["f1040_13a"],
     "f6251_3_houseboat_interest": ITEMIZED["f6251_3"],
     "s1a_37": ITEMIZED["f1040_11b"],
     "itemized_before_s68": ITEMIZED["sa_18"],

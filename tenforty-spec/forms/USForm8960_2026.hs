@@ -12,6 +12,11 @@ investmentTax = form "us_form_8960" 2026 $ do
       interest = importForm (lineRef "us_schedule_b" "L4")
       dividends = importForm (lineRef "us_schedule_b" "L6")
       passive = importForm (lineRef "us_schedule_1" "L5")
+      business = importForm (lineRef "us_schedule_1" "L3")
+  -- Draft instructions p.2 exclude active Schedule C earnings. With
+  -- no other businesses the net on line 4c is exactly passive rent.
+  _ <- keyOutput "L4a" "combined" "Schedule C and passive rent" (business .+. passive)
+  _ <- keyOutput "L4b" "excluded" "Exclude active Schedule C income" (dollars 0 .-. business)
   gain <- interior "L5a" "gain" (importForm (lineRef "us_schedule_d" "Allowed"))
   income <- interior "L8" "net" (sumOf [interest, dividends, passive, gain])
   investment <- interior "L12" "investment" (max0 income)
@@ -20,4 +25,4 @@ investmentTax = form "us_form_8960" 2026 $ do
   excess <- interior "L15" "excess" (importForm (lineRef "us_1040" "L11a") `subtractNotBelowZero` limit)
   base <- interior "L16" "base" (smallerOf investment excess)
   _ <- keyOutput "L17" "tax" "Net investment income tax" (base .*. rate 0.038)
-  outputs ["L17"]
+  outputs ["L4a", "L4b", "L17"]

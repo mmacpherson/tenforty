@@ -3,24 +3,27 @@
 import csv
 from dataclasses import replace
 from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 
 import pytest
 
-from tenforty import FederalItemized
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _filing_status_to_runtime,
     load_development_year,
 )
+from tests.fixtures.business_lines_2026 import (
+    business_nodes,
+    cell_value,
+    phase_in_nodes,
+    phase_in_request,
+)
 from tests.fixtures.combined_replay import check_combined_replay
 from tests.fixtures.development_preparation import (
     SCALAR,
     ActiveBusinessFacts,
     BusinessPolicy,
-    CombinedFacts,
     WageOwners,
     _prepare,
     evaluate_returns_2026,
@@ -28,7 +31,6 @@ from tests.fixtures.development_preparation import (
 )
 from tests.fixtures.gain_lines_2026 import LINES
 from tests.fixtures.ordinary_lines_2026 import INVESTMENT, NODES
-from tests.fixtures.se_lines_2026 import MIXED_LINES
 
 pytestmark = pytest.mark.requires_graph
 ROOT = Path(__file__).parent / "fixtures/active-business-2026"
@@ -89,60 +91,6 @@ def _inputs(loaded, facts, args):
     return _prepare(loaded, facts, bound.arguments)
 
 
-def _se_nodes(letter, owner, form):
-    lines = {
-        key[4:]: name.replace("us_schedule_se_", form + "_")
-        for key, name in MIXED_LINES.items()
-        if key.startswith("SE_L")
-    }
-    lines.update({"2": owner, "3": owner, "4c": lines["4a"], "8d": lines["8a"]})
-    return {"SE" + letter + "_" + k: v for k, v in lines.items()}
-
-
-def _nodes():
-    nodes = {}
-    for group, prefix in (
-        ("f1040_", "F1040_"),
-        ("f6251_", "A_"),
-        ("f8959_", "M_"),
-        ("s1_", "S1_"),
-        ("s2_", "S2_"),
-    ):
-        nodes.update(
-            {
-                prefix + k[len(group) :]: v
-                for k, v in NODES.items()
-                if k.startswith(group)
-            }
-        )
-    nodes.update(_se_nodes("A", "us_schedule_1_FirstBusiness", "us_schedule_se"))
-    nodes.update(_se_nodes("B", "us_schedule_1_SecondBusiness", "us_schedule_se_b"))
-    for line in (
-        "1i_filer",
-        "1ii_spouse",
-        "2_total",
-        "4_positive",
-        "5_component",
-        "11_before",
-        "13_taxable",
-        "14_limit",
-        "15_limited",
-        "16_minimum",
-        "17_deduction",
-        "18_loss",
-    ):
-        nodes["PROV_8995_" + line.split("_")[0]] = "us_form_8995_L" + line
-    nodes.update(
-        QBI_A=nodes["PROV_8995_1i"],
-        QBI_B=nodes["PROV_8995_1ii"],
-        PROV_8995_10=nodes["PROV_8995_5"],
-        F1040_24a="us_1040_L24a_total_tax",
-        F1040_24b="us_1040_L24b_form_1062",
-        F1040_24c="us_1040_L24c_combined",
-    )
-    return nodes
-
-
 def _raw(loaded, prepared, nodes):
     from tenforty.graphlib import Runtime
 
@@ -158,7 +106,7 @@ def test_active_lines(loaded, row):
     """Test actual form amounts and distinguish synthetic wages from admitted splits."""
     facts, args = _request(loaded, row)
     check_combined_replay(loaded, facts, **args)
-    nodes = {k: v for k, v in _nodes().items() if row.get(k)}
+    nodes = {k: v for k, v in business_nodes().items() if row.get(k)}
     if row["stop"]:
         with pytest.raises(DevelopmentRefusalError) as error:
             result_2026(loaded, facts, **args)
@@ -339,7 +287,7 @@ def _cell(row, name):
 
 def _business_nodes(row):
     names = NODES | INVESTMENT | {"f1040_24a": "us_1040_L24a_total_tax"}
-    for key, node in _nodes().items():
+    for key, node in business_nodes().items():
         if key.startswith("PROV_8995_"):
             names[key.removeprefix("PROV_")] = node
         elif key.startswith(("SEA_", "SEB_")):
@@ -468,124 +416,6 @@ def test_business_owner_bounds(loaded, field, amount):
 HIGH = _business_rows("high", 150)
 
 
-def _high_request(loaded, row):
-    joint = row["status"] == "J"
-    itemized = row["mode"] != "Standard"
-    gains = any(Decimal(row[k]) for k in ("LT", "ST", "QD"))
-    coverage = loaded.coverage
-    prefix = "preferential" if gains else "ordinary"
-    policy = coverage[prefix + ("_itemized" if itemized else "_income")]
-    ordinary = dict.fromkeys(policy["confirmations"], True)
-    del ordinary["NoQBIOrCarryovers"]
-    business = dict.fromkeys(coverage["business_extension"]["confirmations"], True)
-    if not joint:
-        business["CoveredWagesEqualCappedBox1"] = True
-    if row["status"] == "M":
-        ordinary["SpouseNotItemizing"] = True
-    deductions = None
-    if itemized:
-        deductions = {k: ordinary.pop(k) for k in policy["deduction_confirmations"]}
-    facts = CombinedFacts(
-        WageOwners(
-            Decimal(row["filer_box5"]),
-            Decimal(row["spouse_box1"]) if joint else None,
-            Decimal(row["spouse_box5"]) if joint else None,
-        ),
-        ordinary=ordinary,
-        business=BusinessPolicy(business, bool(row["B"])),
-        itemized=deductions,
-        gains=dict.fromkeys(policy["gain_confirmations"], True) if gains else None,
-    )
-    args = dict(
-        year=2026,
-        filing_status=STATUS[row["status"]],
-        eitc_eligible=False,
-        w2_income=Decimal(row["W"]),
-        taxable_interest=Decimal(row["I"]),
-        ordinary_dividends=Decimal(row["O"]),
-        qualified_dividends=Decimal(row["QD"]),
-        long_term_capital_gains=Decimal(row["LT"]),
-        short_term_capital_gains=Decimal(row["ST"]),
-        incentive_stock_option_gains=Decimal(row["X"]),
-        qbi_is_sstb=row["F_class"] == "SSTB",
-        standard_or_itemized=row["mode"],
-        state_and_local_taxes=Decimal(row["T"]),
-        federal_itemized=FederalItemized(
-            regular_tax=float(row["R"]), amt=float(row["A"])
-        )
-        if itemized
-        else None,
-    )
-    if joint:
-        args.update(
-            filer_self_employment_income=Decimal(row["F"]),
-            spouse_self_employment_income=Decimal(row["B"] or "0"),
-            filer_social_security_wages=Decimal(row["filer_covered_wages"]),
-            spouse_social_security_wages=Decimal(row["spouse_box3"]),
-        )
-    else:
-        args["self_employment_income"] = Decimal(row["F"])
-    return facts, args
-
-
-def _high_nodes(row):
-    names = LINES.copy()
-    for k, v in _nodes().items():
-        if k.startswith("PROV_8995_"):
-            line = k.removeprefix("PROV_8995_")
-            names["f8995_" + line + ("_c" if line in ("1i", "1ii") else "")] = v
-        elif k.startswith(("SEA_", "SEB_")):
-            names[k.replace("SEA_", "seF_l").replace("SEB_", "seB_l")] = v
-    names.update(
-        active_qbi_for_minimum="us_form_8995_A2",
-        stat_ti_before_qbi=names["f8995_11"],
-        qbiF_after_attrib=names["f8995_1i_c"],
-        qbiB_after_attrib=names["f8995_1ii_c"],
-        f8995_12="us_form_8995_L12_net_capital_gain",
-        ncg_199a="us_form_8995_L12_net_capital_gain",
-        sa_total_pre68=names["sa_18"],
-        stat_qbi_deduction=names["f8995_17"],
-        **{f"f8995a_{n}": f"us_form_8995_A{n}" for n in (2, 3, 22, 23, 26)},
-    )
-    # Parts III and IV with no business wages, UBIA, REIT, PTP or cooperative amounts.
-    for line, source in {
-        17: "a_3",
-        19: "a_3",
-        20: "_11",
-        27: "a_26",
-        32: "a_26",
-        33: "_11",
-        34: "_12",
-        35: "_13",
-        36: "_14",
-        37: "_15",
-        39: "_15",
-        40: "_16",
-        41: "_17",
-    }.items():
-        names[f"f8995a_{line}"] = names["f8995" + source]
-    nodes = {}
-    for k, v in row.items():
-        if not v or k.startswith(("ALTmin_", "PROV_ALTmin_", "alt_")):
-            continue
-        key = (
-            k.removeprefix("PROV_")
-            .replace("sch2_", "s2_")
-            .replace("qdcg_", "qdcgtw_")
-            .replace("schA_", "sa_")
-            .replace("saltws_l", "sw_")
-        )
-        if key in names:
-            nodes[k] = names[key]
-    return nodes
-
-
-def _high_value(v):
-    if v in ("Yes", "No"):
-        return int(v == "Yes")
-    return float(Fraction(v))
-
-
 @pytest.mark.parametrize(
     "row",
     HIGH,
@@ -596,8 +426,8 @@ def _high_value(v):
 )
 def test_high_business(loaded, row):
     """Compare exact-fraction QBI phase-ins and all reached transfers."""
-    facts, args = _high_request(loaded, row)
-    nodes = _high_nodes(row)
+    facts, args = phase_in_request(loaded, row)
+    nodes = phase_in_nodes(row)
     prepared = _inputs(loaded, facts, args)
     if row["routing_control"] == "1":
         with pytest.raises(DevelopmentRefusalError) as error:
@@ -617,12 +447,12 @@ def test_high_business(loaded, row):
         } <= nodes.keys()
         result = result_2026(loaded, facts, **args)
         assert result.federal_total_tax == pytest.approx(
-            _high_value(row["PROV_f1040_24a"]), abs=ABS, rel=0
+            cell_value(row["PROV_f1040_24a"]), abs=ABS, rel=0
         )
         actual = _evaluate_prepared(loaded, prepared, additional_outputs=nodes)
     for k in nodes:
-        assert actual[k] == pytest.approx(_high_value(row[k]), abs=ABS, rel=0), k
-    assert (actual["stat_ti_before_qbi"] > _high_value(row["thr_199a"])) == row[
+        assert actual[k] == pytest.approx(cell_value(row[k]), abs=ABS, rel=0), k
+    assert (actual["stat_ti_before_qbi"] > cell_value(row["thr_199a"])) == row[
         "PROV_required_form"
     ].startswith("8995-A")
 
@@ -631,7 +461,7 @@ def test_phase_in_zip(loaded):
     """Compare both QBI forms and their total taxes in one batch."""
     rows = [r for r in HIGH if r["routing_control"] == "0"]
     assert len(rows) == 146
-    requests = [_high_request(loaded, row) for row in rows]
+    requests = [phase_in_request(loaded, row) for row in rows]
     frame = evaluate_returns_2026(
         loaded,
         [facts for facts, _ in requests],
@@ -646,13 +476,13 @@ def test_phase_in_zip(loaded):
         ("federal_qbi_deduction", "PROV_f1040_13b"),
     ):
         assert frame[field].to_list() == pytest.approx(
-            [_high_value(row[cell]) for row in rows], rel=0, abs=ABS
+            [cell_value(row[cell]) for row in rows], rel=0, abs=ABS
         )
 
 
 def test_phase_in_scope(loaded):
     """Require explicit business scope and valid owner wage facts."""
-    facts, args = _high_request(
+    facts, args = phase_in_request(
         loaded, next(r for r in HIGH if r["status"] == "S" and Decimal(r["W"]) > 0)
     )
     flags = facts.business.confirmations
@@ -672,7 +502,7 @@ def test_phase_in_scope(loaded):
 
 def test_second_business_at_threshold(loaded):
     """A zero profit is still a business. Joint threshold plus standard, less $100 of profit below the SE stop."""
-    facts, args = _high_request(
+    facts, args = phase_in_request(
         loaded, next(r for r in HIGH if r["routing_control"] == "1")
     )
     wages = Decimal("403500") + 32200 - 100
@@ -721,7 +551,7 @@ def test_business_gains_tax_table_edges(loaded, qualified):
         for special in (False, True):
             if special:
                 row.update(W=wages - 50, filer_box5=wages - 50, LT="40")
-            facts, args = _high_request(loaded, row)
+            facts, args = phase_in_request(loaded, row)
             if special:
                 args["collectibles_gain"] = 40
             line = "sdtw_14" if special else "qdcgtw_5"

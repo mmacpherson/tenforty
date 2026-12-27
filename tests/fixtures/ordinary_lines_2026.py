@@ -199,6 +199,7 @@ ITEMIZED = {
     "sw_10": "us_schedule_a_L5e_allowed",
     "idw_1": "us_schedule_a_L18_itemized",
     "idw_2": NODES["f1040_11b"],
+    "idw_3": "us_schedule_a_IDW3",
     "idw_4": "us_schedule_a_IDW4",
     "f6251_3": "us_schedule_a_Difference",
     "overall_screen_amount": "us_schedule_a_IDW4",
