@@ -435,6 +435,7 @@ def _with_business(handled):
 
 
 _RETIREMENT = {
+    "social_security_benefits": "wages_L6a",
     "ira_distributions": "wages_GrossIRA",
     "taxable_ira_distributions": "wages_L4b",
     "pensions": "wages_GrossPension",
@@ -444,9 +445,37 @@ _RETIREMENT = {
 
 
 def _retirement_inputs(coverage, flags, values):
-    _check_all_true_flags(flags, tuple(coverage["confirmations"]), bucket="retirement")
+    required = list(coverage["confirmations"])
+    benefits = _cents("social_security_benefits", values["social_security_benefits"])
+    if benefits:
+        required.extend(coverage["benefit_confirmations"])
+        if (
+            values["filing_status"] == "Married/Sep"
+            and values["lived_with_spouse"] is None
+        ):
+            _refuse(
+                "lived_with_spouse", "required for positive Social Security benefits"
+            )
+    children = values["num_dependents"]
+    if type(children) is not int or not 0 <= children <= 2:
+        _refuse("num_dependents", "supports at most two qualifying children")
+    if children:
+        if (
+            type(values["num_ctc_dependents"]) is not int
+            or values["num_ctc_dependents"] != children
+        ):
+            _refuse(
+                "num_ctc_dependents", "all dependents must qualify for the child credit"
+            )
+        if values["eitc_eligible"] is not False:
+            _refuse("eitc_eligible", "requires explicit ineligibility")
+        required.extend(coverage["child_confirmations"])
+    _check_all_true_flags(flags, tuple(required), bucket="retirement")
     unemployment = "unemployment_compensation"
-    cents = {unemployment: _cents(unemployment, values[unemployment])}
+    cents = {
+        unemployment: _cents(unemployment, values[unemployment]),
+        "social_security_benefits": benefits,
+    }
     income = cents[unemployment]
     for gross in ("ira_distributions", "pensions"):
         taxable = f"taxable_{gross}"
@@ -465,7 +494,11 @@ def _retirement_inputs(coverage, flags, values):
     for name, amount in cents.items():
         if amount > 125_000_000:
             _refuse(name, "exceeds the ordinary amount range")
-    return {node: cents[name] / 100 for name, node in _RETIREMENT.items()}, income
+    # For the separate AMT screen use the gross benefit as an upper
+    # bound. Positive benefits already require the living answer.
+    return {
+        node: cents[name] / 100 for name, node in _RETIREMENT.items()
+    }, income + benefits
 
 
 def _handled(facts):
@@ -996,21 +1029,43 @@ def _ordinary(
             zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
     retirement_income = 0
+    retirement_children = False
     if retirement is not None:
         extension = loaded.coverage["retirement"]
         extra, retirement_income = _retirement_inputs(extension, retirement, values)
+        expected = set(extension["inputs"])
+        replaced = set()
+        if extra["wages_L6a"]:
+            replaced.add("NoDisabilityOrNontaxableBenefits")
+        retirement_children = values["num_dependents"] > 0
+        if retirement_children:
+            # One or two qualifying children never reach Part II-B.
+            extra.update(
+                us_form_8812_L4=values["num_dependents"],
+                us_form_8812_AutoLimit=1,
+                refunds_Barred=1,
+                refunds_L18a=wages / 100,
+            )
+            expected.update(extension["child_inputs"])
+            replaced.add("NoCreditsBeyondAgeOrOtherTaxes")
         if (
-            set(extra) != set(extension["inputs"])
+            set(extra) != expected
             or extra.keys() & assignments.keys()
             or not extra.keys() <= set(policy["zero_inputs"])
         ):
             _refuse("retirement", "invalid retirement input bindings")
         assignments.update(extra)
         policy = dict(
-            policy, zero_inputs=[k for k in policy["zero_inputs"] if k not in extra]
+            policy,
+            confirmations=[k for k in policy["confirmations"] if k not in replaced],
+            zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
     _confirm_facts(
-        policy, facts, values, signed_line9=signed, with_credits=eic is not None
+        policy,
+        facts,
+        values,
+        signed_line9=signed,
+        with_credits=eic is not None or retirement_children,
     )
     if itemizing:
         schedule_a = _schedule_a(facts, values)
@@ -1075,10 +1130,10 @@ def _ordinary(
         _refuse("lived_with_spouse", "needed for Schedule R eligibility")
     assignments["us_schedule_r_Apart"] = float(lived is False)
     prepared = _bind_facts(loaded, status, policy, assignments)
-    if eic is not None:
+    if eic is not None or retirement_children:
         prepared = replace(
             prepared,
-            eic_ineligible=False,
+            eic_ineligible=retirement_children,
             credit_outputs=loaded.coverage["investment_eic"]["credit_outputs"],
         )
     # Auto's choice is a graph result. Defer only this check instead of

@@ -120,7 +120,7 @@ wageForms =
       outputs ["L1a", "L3", "L21"]
 
 retirementInputs, excludedInputs, boxInputs :: [Text]
-retirementInputs = ["wages_GrossIRA", "wages_L4b", "wages_GrossPension", "wages_L5b", "us_schedule_1_L7"]
+retirementInputs = ["wages_L6a", "wages_GrossIRA", "wages_L4b", "wages_GrossPension", "wages_L5b", "us_schedule_1_L7"]
 excludedInputs = retirementInputs ++ ["refunds_OtherQC", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
@@ -185,7 +185,7 @@ wageLines = form "wages" 2026 $ do
   _ <- keyOutput "EarnedB" "earned_b" "Spouse earned income" (earned b "SecondBusiness" "us_schedule_se_b")
   wages <- interior "L1a" "wages" (combine a b)
   total <- interior "L1z" "earned" wages
-  _ <- keyInput "L2a" "exempt_interest" "Tax-exempt interest outside private activity bonds"
+  exempt <- keyInput "L2a" "exempt_interest" "Tax-exempt interest outside private activity bonds"
   interest <- interior "L2b" "interest" (importForm (lineRef "us_schedule_b" "L4") .+. dollars 0)
   _ <- keyInput "L3a" "qualified" "1099-DIV box 1b"
   dividends <- interior "L3b" "dividends" (importForm (lineRef "us_schedule_b" "L6") .+. dollars 0)
@@ -202,7 +202,30 @@ wageLines = form "wages" 2026 $ do
   let investment = interest .+. dividends
       limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head Survivor))
       gain = importForm (lineRef "us_schedule_d" "Allowed")
-  income <- keyOutput "L9" "income" "Total income" (sumOf [total, investment, taxableIRA, taxablePension, gain, l8])
+  -- 1040 instructions (draft), p. 35. Pub 915 Worksheet 1 includes an
+  -- extra line for exclusions, zero for these households.
+  benefits <- keyInput "L6a" "benefits" "Household SSA-1099 box 5"
+  half <- interior "SS2" "half" (benefits .*. rate 0.5)
+  other <- interior "SS3" "income" (sumOf [total, investment, taxableIRA, taxablePension, gain, l8])
+  combined <- interior "SS5" "combined" (sumOf [half, other, exempt])
+  let adjustments = importForm (lineRef "us_schedule_1" "L26")
+      apart = importForm (lineRef "us_schedule_r" "Apart")
+      separate x = byStatusE (byStatus (dollars 0) (dollars 0) x (dollars 0) (dollars 0))
+  box <- interior "L6d" "apart" (separate apart)
+  netIncome <- interior "SS7" "net" (combined `subtractNotBelowZero` adjustments)
+  threshold <- interior "SS8" "base" (joint (dollars 25000) (dollars 32000))
+  excess <- interior "SS9" "excess" (netIncome `subtractNotBelowZero` threshold)
+  width <- interior "SS10" "width" (joint (dollars 9000) (dollars 12000))
+  upper <- interior "SS11" "upper" (excess `subtractNotBelowZero` width)
+  lower <- interior "SS12" "lower" (smallerOf excess width)
+  firstTier <- interior "SS13" "first" (lower .*. rate 0.5)
+  limited <- interior "SS14" "limited" (smallerOf half firstTier)
+  secondTier <- interior "SS15" "second" (upper .*. rate 0.85)
+  beforeCap <- interior "SS16" "before_cap" (ifPos (separate (dollars 1) .-. box) (netIncome .*. rate 0.85) (limited .+. secondTier))
+  ceiling85 <- interior "SS17" "cap" (benefits .*. rate 0.85)
+  taxable <- interior "L6b" "taxable_benefits" (smallerOf beforeCap ceiling85)
+  _ <- keyOutput "Untaxed" "benefits" "Untaxed Social Security for Schedule R" (benefits .-. taxable)
+  income <- keyOutput "L9" "income" "Total income" (other .+. taxable)
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   -- https://www.irs.gov/pub/irs-pdf/f1040s.pdf p. 4, line 12e chart.
   blind <- keyInput "FilerBlind" "filer_blind" "Filer blind"
@@ -213,7 +236,7 @@ wageLines = form "wages" 2026 $ do
   boxCount <- interior "L12d" "boxes" (sumOf [age "Filer65", blind, age "Spouse65", spouseBlind])
   _ <- keyOutput "L12e" "deduction" "Standard deduction" (base .+. boxCount .*. extra)
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
-  outputs ["L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
+  outputs ["Untaxed", "L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
 
 -- | Development admission only. Form 1040 line 13b is supplied, never
 -- inferred. See tests/fixtures/se-households-2026/evidence.md for the

@@ -165,7 +165,7 @@ AGE = {
     "schr_15": "us_schedule_r_L15_threshold",
     "schr_16": "us_schedule_r_L16_excess",
     "schr_17": "us_schedule_r_L17_half",
-    "schr_18": "us_schedule_r_L17_half",
+    "schr_18": "us_schedule_r_L18_reduction",
     "schr_19": "us_schedule_r_L19_balance",
     "schr_20": "us_schedule_r_L20_credit",
     "schr_21": "us_schedule_r_L21_limit",
