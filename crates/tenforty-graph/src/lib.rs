@@ -6,6 +6,8 @@ pub mod autodiff;
     all(target_arch = "wasm32", feature = "exact-runtime-qa")
 ))]
 mod canonical_float;
+#[cfg(any(test, feature = "python"))]
+mod decisions;
 pub mod eval;
 pub mod exact;
 #[cfg(any(

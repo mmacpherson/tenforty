@@ -335,6 +335,25 @@ impl ExactRuntime {
             .map_err(|error| eval_error(ErrorStage::Invariant, error))
     }
 
+    /// Decision records by node and pass. Empty axes request point decisions only.
+    fn _decision_trace(
+        &self,
+        output: &str,
+        axes: Vec<String>,
+    ) -> PyResult<crate::decisions::Trace> {
+        let limits = self.graph.limits;
+        let meter = crate::exact_limits::WorkMeter::new(limits, limits.eval_work);
+        crate::decisions::trace(
+            &self.graph.data,
+            self.status,
+            &self.inputs,
+            &meter,
+            output,
+            &axes,
+        )
+        .map_err(|e| eval_error(ErrorStage::Point, e))
+    }
+
     fn eval(&mut self, name: &str) -> PyResult<f64> {
         Ok(self.eval_many(vec![name.to_owned()])?[0])
     }

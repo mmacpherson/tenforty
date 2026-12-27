@@ -291,6 +291,34 @@ pub fn gradient_sums(
     gradient_slices(runtime, output, &input_slices)
 }
 
+/// Identify whether the directional trace describes the actual gradient
+/// dispatch or is a diagnostic replay for a non-table output.
+#[cfg(feature = "python")]
+pub(crate) fn gradient_method(
+    runtime: &mut Runtime,
+    output: NodeId,
+    inputs: &[NodeId],
+) -> Result<&'static str, EvalError> {
+    for &axis in inputs {
+        runtime.graph().require_continuous_axis(axis)?;
+    }
+    let (adjoints, order) = adjoints_with_order(runtime, output, Mode::Planning)?;
+    // For one output the order contains only its status-resolved ancestors.
+    if order.iter().any(|id| {
+        runtime
+            .graph()
+            .nodes
+            .get(id)
+            .is_some_and(|n| matches!(n.op, Op::TaxTableQuantize { .. }))
+    }) {
+        Ok("directional")
+    } else if has_active_kink(runtime, &adjoints, inputs, &order)? {
+        Ok("forward")
+    } else {
+        Ok("reverse")
+    }
+}
+
 fn has_active_kink(
     runtime: &Runtime,
     adjoints: &NodeMap<f64>,
