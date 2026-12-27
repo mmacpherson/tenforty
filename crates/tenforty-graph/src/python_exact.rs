@@ -335,6 +335,33 @@ impl ExactRuntime {
             .map_err(|error| eval_error(ErrorStage::Invariant, error))
     }
 
+    /// Increasing unit direction across the named inputs. Sum the output
+    /// tangents before rounding the result once to binary64.
+    fn _planning_rate(&self, outputs: Vec<String>, axes: Vec<String>) -> PyResult<f64> {
+        if outputs.is_empty() || axes.is_empty() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "Supply at least one output and one axis",
+            ));
+        }
+        let limits = self.graph.limits;
+        let meter = crate::exact_limits::WorkMeter::new(limits, limits.eval_work);
+        let rate = crate::decisions::planning_sum(
+            &self.graph,
+            self.status,
+            &self.inputs,
+            &meter,
+            &output_nodes(&self.graph, &outputs)?,
+            &output_nodes(&self.graph, &axes)?,
+        )
+        .map_err(|e| eval_error(ErrorStage::Point, e))?;
+        rate.to_f64(&meter).map_err(|kind| {
+            raise(*record(
+                ErrorStage::Output,
+                PointFailure::NoFloatView(None, kind),
+            ))
+        })
+    }
+
     /// Decision records by node and pass. Empty axes request point decisions only.
     fn _decision_trace(
         &self,
