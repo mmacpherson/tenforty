@@ -39,6 +39,28 @@ def _check_catalog(coverage):
         for group in ("preferential_income", "preferential_itemized"):
             assert coverage[group][key] == item
             bindings[f"/coverage/{group}/{key}"] = item
+    for item, key, groups in (
+        (
+            "BaseAMT",
+            "base_amt",
+            (
+                "ordinary_income",
+                "ordinary_itemized",
+                "active_business",
+                "business_extension",
+                "itemized",
+            ),
+        ),
+        (
+            "InvestmentNIIT",
+            "investment_niit",
+            ("ordinary_income", "ordinary_itemized", "business_extension"),
+        ),
+        ("EICLookup", "eic_worksheet", ("investment_eic", "family_credits")),
+    ):
+        for group in groups:
+            assert coverage[group][key] == item
+            bindings[f"/coverage/{group}/{key}"] = item
     expected = {
         "refunds_L18a": ("EarnedIncome8812", "provisional_earned_income"),
         "us_form_8812_L13": ("ChildCreditLimit", "supplied_limit"),
@@ -73,6 +95,9 @@ def _check_catalog(coverage):
         "ItemizedWorksheet": "i1040sca.pdf",
         "ScheduleDWorksheet": "i1040sd.pdf",
         "PreferentialAMT": "i6251.pdf",
+        "BaseAMT": "i6251.pdf",
+        "InvestmentNIIT": "i8960.pdf",
+        "EICLookup": "i1040gi.pdf",
         "GainNIIT": "i8960.pdf",
     }
     items = coverage["provisional_items"]

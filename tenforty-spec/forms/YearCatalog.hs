@@ -140,7 +140,8 @@ compileCoverage forms resolved WageHouseholds = do
               "box_descriptors" .= Map.map describeBox (Map.insert socialSecurityBox ("business_owner", 3) (Map.insert secondBox ("business_owner", 3) descriptors)),
               "family_credits"
                 .= object
-                  [ "payroll_confirmation" .= ("Box5EqualsBox1CoveredWagesCappedAnnualFICA" :: T.Text),
+                  [ "eic_worksheet" .= show EICLookup,
+                    "payroll_confirmation" .= ("Box5EqualsBox1CoveredWagesCappedAnnualFICA" :: T.Text),
                     "inputs" .= (["us_form_8812_L6", "refunds_OtherQC"] :: [T.Text]),
                     "confirmations" .= (["VerifiedChildAndOtherDependentCounts", "AllCTCChildrenAlsoEIC", "VerifiedEICChildCount", "NoOtherEarningsOrAdjustments", "OtherLine9NonEarned", "NoPassiveQBI", "AcceptProvisionalCreditEarnings"] :: [T.Text])
                   ],
@@ -152,7 +153,8 @@ compileCoverage forms resolved WageHouseholds = do
                   ],
               "investment_eic"
                 .= object
-                  [ "limit" .= show ChildCreditLimit,
+                  [ "eic_worksheet" .= show EICLookup,
+                    "limit" .= show ChildCreditLimit,
                     "earned" .= show EarnedIncome8812,
                     "credit_outputs" .= object ["L27a" .= eic, "L28" .= actc],
                     "confirmations" .= (["EmploymentSSNsAndUSHomeAllYear", "NotAnEICChild", "NoPuertoRicoResidency", "ClaimApplicableRefundableCredits", "NoAdditionalMedicareOrRailroadWithholding", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "NoOtherCreditsOrTaxes", "OnlySameEligibleChildrenForCTCAndEIC", "ChildrenInUSHomeAllYear", "EachW2Boxes1And3And5Equal", "AcceptProvisional8812"] :: [T.Text]),
@@ -160,7 +162,9 @@ compileCoverage forms resolved WageHouseholds = do
                   ],
               "business_extension"
                 .= object
-                  [ "inputs" .= [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB"],
+                  [ "investment_niit" .= show InvestmentNIIT,
+                    "base_amt" .= show BaseAMT,
+                    "inputs" .= [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB"],
                     "allow_nonzero" .= suppliedOnly,
                     "confirmations" .= (["MaterialParticipation", "DomesticNonfarm", "RegularSEMethod", "LossesFullyAllowed", "NoOtherQBIOrCarryovers", "NoBusinessWagesOrUBIA", "AcceptDraft8995", "AcceptDraft8995A"] :: [T.Text]),
                     "provisional_item" .= show BusinessDeduction,
@@ -168,21 +172,25 @@ compileCoverage forms resolved WageHouseholds = do
                   ],
               "active_business"
                 .= object
-                  [ "allow_nonzero" .= ([allowed, floorGuard, bandGuard] ++ suppliedOnly),
+                  [ "base_amt" .= show BaseAMT,
+                    "allow_nonzero" .= ([allowed, floorGuard, bandGuard] ++ suppliedOnly),
                     "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified", "Under65NotBlindNotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsOrOtherTaxes", "NoOtherAMTItems", "NoCommunityAllocation", "ActiveNonfarmNonSSTB", "RegularSEMethod", "LossesFullyAllowed", "NoCarryovers", "AcceptDraft8995"] :: [T.Text]),
                     "provisional_item" .= show BusinessDeduction,
                     "zero_inputs" .= (map fst raw \\ (boxInputs ++ [firstProfit, secondProfit, socialSecurityBox, secondBox, "us_form_8995_Active"]))
                   ],
               "itemized"
                 .= object
-                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt],
+                  [ "base_amt" .= show BaseAMT,
+                    "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt],
                     "confirmations" .= (["ResidentAllYear", "StatusVerified", "NotClaimable", "NoOtherIncomeOrAdjustments", "NoCreditsOrOtherTaxes", "NoOtherAMTItems", "NoCommunityAllocation", "NonTaxAmountsNetOfComponentLimits", "NoDisabilityOrNontaxableBenefits", "NoQBIOrCarryovers", "NoOtherAgeOrBlindBoxes", "NoSALTExclusions", "AcceptDraftScheduleA"] :: [T.Text]),
                     "provisional_item" .= show ItemizedWorksheet,
                     "zero_inputs" .= (map fst raw \\ (boxInputs ++ itemizedInputs ++ ["us_form_6251_A2i", "us_schedule_1a_Filer65", "wages_FilerBlind"]))
                   ],
               "ordinary_itemized"
                 .= object
-                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
+                  [ "investment_niit" .= show InvestmentNIIT,
+                    "base_amt" .= show BaseAMT,
+                    "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
                     "confirmations" .= (["ResidentAllYear", "StatusVerified"] ++ ordinaryFacts ++ deductionFacts),
                     "deduction_confirmations" .= deductionFacts,
                     "provisional_item" .= show ItemizedWorksheet,
@@ -192,7 +200,9 @@ compileCoverage forms resolved WageHouseholds = do
               "preferential_itemized" .= preferential True,
               "ordinary_income"
                 .= object
-                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
+                  [ "investment_niit" .= show InvestmentNIIT,
+                    "base_amt" .= show BaseAMT,
+                    "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
                     "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified"] ++ ordinaryFacts),
                     "zero_inputs" .= (map fst raw \\ ordinaryKeys)
                   ],
@@ -228,7 +238,7 @@ compileCoverage forms resolved (OrdinaryTaxLookup owner supplied result) = do
       resolved
     )
 
-data Provisional = CreditEarnings | OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | GainNIIT deriving (Bounded, Enum, Show)
+data Provisional = CreditEarnings | OrdinaryRoute | ChildCreditLimit | EarnedIncome8812 | BusinessDeduction | BusinessPhaseIn | ItemizedWorksheet | ScheduleDWorksheet | PreferentialAMT | BaseAMT | InvestmentNIIT | EICLookup | GainNIIT deriving (Bounded, Enum, Show)
 
 -- JSON pointers into the manifest distinguish a condition shared by all
 -- households from a supplied amount specific to a variant.
@@ -245,6 +255,9 @@ describeProvisional households item =
       OrdinaryRoute -> ["/coverage/preferential_income/regular", "/coverage/preferential_itemized/regular"]
       ScheduleDWorksheet -> ["/coverage/preferential_income/special", "/coverage/preferential_itemized/special"]
       PreferentialAMT -> ["/coverage/preferential_income/amt", "/coverage/preferential_itemized/amt"]
+      BaseAMT -> ["/coverage/ordinary_income/base_amt", "/coverage/ordinary_itemized/base_amt", "/coverage/active_business/base_amt", "/coverage/business_extension/base_amt", "/coverage/itemized/base_amt"]
+      InvestmentNIIT -> ["/coverage/ordinary_income/investment_niit", "/coverage/ordinary_itemized/investment_niit", "/coverage/business_extension/investment_niit"]
+      EICLookup -> ["/coverage/investment_eic/eic_worksheet", "/coverage/family_credits/eic_worksheet"]
       GainNIIT -> ["/coverage/preferential_income/niit", "/coverage/preferential_itemized/niit"]
       ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item", "/coverage/business_extension/provisional_item"]
@@ -256,6 +269,9 @@ describeProvisional households item =
       OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 routing, Tax Table and Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
       PreferentialAMT -> ("i6251.pdf", "Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii).")
+      BaseAMT -> ("i6251.pdf", "Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments.")
+      InvestmentNIIT -> ("i8960.pdf", "Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b.")
+      EICLookup -> ("i1040gi.pdf", "Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the published Pub 596 table.")
       GainNIIT -> ("i8960.pdf", "Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a.")
       CreditEarnings -> ("p503.pdf", "Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions.")
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
@@ -271,6 +287,9 @@ describeProvisional households item =
       CreditEarnings -> []
       ScheduleDWorksheet -> []
       PreferentialAMT -> []
+      BaseAMT -> []
+      InvestmentNIIT -> []
+      EICLookup -> []
       GainNIIT -> []
       ItemizedWorksheet -> []
       BusinessPhaseIn -> []
