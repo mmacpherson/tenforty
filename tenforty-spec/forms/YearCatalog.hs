@@ -113,6 +113,21 @@ compileCoverage forms resolved WageHouseholds = do
   bandGuard <- exported "us_form_6251" "OverBand"
   floorGuard <- exported "us_schedule_1" "LowAGI"
   total <- exported "us_1040" "L24a"
+  let preferential withScheduleA =
+        let extraInputs = if withScheduleA then itemizedInputs else []
+            statusFact = if withScheduleA then "StatusVerified" else "StatusAndStandardDeductionVerified"
+            extraFacts = if withScheduleA then deductionFacts else []
+         in object $
+              [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
+                "confirmations" .= (["ResidentAllYear", statusFact] ++ ordinaryFacts ++ extraFacts),
+                "gain_confirmations" .= (["EligibleQualifiedDividends", "FinalScheduleDComponents", "NoForm4952OrBasisDifference", "AcceptDraftGainWorksheets"] :: [T.Text]),
+                "regular" .= show OrdinaryRoute,
+                "special" .= show ScheduleDWorksheet,
+                "amt" .= show PreferentialAMT,
+                "niit" .= show GainNIIT,
+                "zero_inputs" .= (map fst raw \\ (ordinaryKeys ++ gainInputs ++ ["wages_L3a"] ++ extraInputs))
+              ]
+                ++ if withScheduleA then ["deduction_confirmations" .= deductionFacts, "provisional_item" .= show ItemizedWorksheet] else []
   case [k | k <- cgOutputs resolved, names [k] == [total]] of
     [key] ->
       pure
@@ -145,17 +160,8 @@ compileCoverage forms resolved WageHouseholds = do
                     "provisional_item" .= show ItemizedWorksheet,
                     "zero_inputs" .= (map fst raw \\ (ordinaryKeys ++ itemizedInputs))
                   ],
-              "preferential_income"
-                .= object
-                  [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
-                    "confirmations" .= (["ResidentAllYear", "StatusAndStandardDeductionVerified"] ++ ordinaryFacts),
-                    "gain_confirmations" .= (["EligibleQualifiedDividends", "FinalScheduleDComponents", "NoForm4952OrBasisDifference", "AcceptDraftGainWorksheets"] :: [T.Text]),
-                    "regular" .= show OrdinaryRoute,
-                    "special" .= show ScheduleDWorksheet,
-                    "amt" .= show PreferentialAMT,
-                    "niit" .= show GainNIIT,
-                    "zero_inputs" .= (map fst raw \\ (ordinaryKeys ++ gainInputs ++ ["wages_L3a"]))
-                  ],
+              "preferential_income" .= preferential False,
+              "preferential_itemized" .= preferential True,
               "ordinary_income"
                 .= object
                   [ "allow_nonzero" .= [allowed, floorGuard, bandGuard, amt, niit],
@@ -208,11 +214,11 @@ describeProvisional households item =
     ]
   where
     extraPaths = case item of
-      OrdinaryRoute -> ["/coverage/preferential_income/regular"]
-      ScheduleDWorksheet -> ["/coverage/preferential_income/special"]
-      PreferentialAMT -> ["/coverage/preferential_income/amt"]
-      GainNIIT -> ["/coverage/preferential_income/niit"]
-      ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item"]
+      OrdinaryRoute -> ["/coverage/preferential_income/regular", "/coverage/preferential_itemized/regular"]
+      ScheduleDWorksheet -> ["/coverage/preferential_income/special", "/coverage/preferential_itemized/special"]
+      PreferentialAMT -> ["/coverage/preferential_income/amt", "/coverage/preferential_itemized/amt"]
+      GainNIIT -> ["/coverage/preferential_income/niit", "/coverage/preferential_itemized/niit"]
+      ItemizedWorksheet -> ["/coverage/itemized/provisional_item", "/coverage/ordinary_itemized/provisional_item", "/coverage/preferential_itemized/provisional_item"]
       BusinessDeduction -> ["/coverage/active_business/provisional_item"]
       ChildCreditLimit -> []
       EarnedIncome8812 -> []

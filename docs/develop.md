@@ -218,8 +218,15 @@ $1.5 million. Each gain input is limited to $1.25 million in magnitude.
 The separate-return $640,200 AMT screen still applies. The line 16
 worksheets, AMT transfers and Form 8960 line 5a remain provisional.
 Use the [independent cases](../tests/gains_2026_test.py) to check all
-three routes. Combining gains with itemization, active business or
-dependent credits requires separate coverage.
+three routes. Active businesses and dependent credits remain separate.
+
+To add Schedule A to gains, use `preferential_itemized`. Supply
+`gain_confirmations` in `gains`, move the `deduction_confirmations` keys
+from `confirmations` into `itemized` and supply the rest in `ordinary`.
+Use the spouse election and expense confirmations below. The allowed
+gain or loss enters AGI for the SALT cap. Crossing the common Schedule A
+line 18 screen alone does not cause refusal. The graph checks the
+status-specific section 68 threshold.
 
 For ordinary income with Schedule A, use the `ordinary_itemized` policy.
 Pass its `deduction_confirmations` keys in `itemized` and its other
