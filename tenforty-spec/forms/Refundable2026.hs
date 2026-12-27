@@ -47,7 +47,7 @@ refundable = form "refunds" 2026 $ do
   let sources = [lineRef "wages" "L2a", lineRef "us_schedule_b" "L4", lineRef "us_schedule_b" "L6", lineRef "us_schedule_d" "L16", lineRef "us_schedule_1" "L5"]
       total = sumOf (map (max0 . importForm) sources)
   investment <- interior "Investment" "income" total
-  barred <- keyInput "Barred" "ineligible" "Age or separated-spouse condition failed"
+  barred <- keyInput "Barred" "ineligible" "EIC ineligibility supplied or determined by age or residence"
   let agi = importForm (lineRef "us_1040" "L11a")
       threshold = byStatusE (fmap dollars (byStatus 23890 31160 23890 23890 23890))
       childless = byStatusE (fmap dollars (byStatus 10860 18140 10860 10860 10860))

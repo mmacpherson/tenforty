@@ -226,8 +226,25 @@ minimum retirement age. Supply the taxable amount explicitly for each
 positive gross distribution, even when taxable income from it is zero.
 Each amount must be in whole cents from $0 through $1,250,000.
 This group supports itemizing, gains, the business extension and the
-age route of Schedule R. Household credits, EIC and Social Security
-benefits remain outside this group.
+age route of Schedule R.
+
+For [Social Security](../tests/fixtures/benefits-2026/evidence.md), enter
+the household's combined SSA-1099 box 5 as `social_security_benefits`.
+With positive benefits replace the ordinary
+`NoDisabilityOrNontaxableBenefits` flag with the retirement group's
+`benefit_confirmations`. These cover the age route only, with no
+repayments, lump-sum election, worksheet exclusions or special adjustments.
+A separate filer must give `lived_with_spouse` whenever benefits are
+positive. Answer true for any time together during the year. The separate
+AMT screen uses the full benefit as a conservative upper bound.
+
+For one or two verified qualifying children, replace the ordinary
+`NoCreditsBeyondAgeOrOtherTaxes` flag with the retirement group's
+`child_confirmations`. Set both dependent and CTC counts to the number
+of qualifying children and confirm EIC ineligibility with `eitc_eligible=False`.
+Other dependents and the three-child payroll calculation require a
+different group. Do not combine retirement facts with the household
+or investment EIC groups.
 
 For [EIC with investment income](../tests/fixtures/eic-actc-2026/investment/evidence.md),
 add `investment_eic=InvestmentEIC(...)` to the preferential-income path.
@@ -346,7 +363,7 @@ Tax-exempt interest excludes private activity bonds. Enter a nonnegative
 ISO adjustment on Form 6251 line 2i. Separate filers aged 65 or older
 with AGI below $12,500 and an ISO adjustment must give
 `lived_with_spouse` for Schedule R. Only the age route is covered,
-with no disability or nontaxable benefits.
+with untaxed Social Security covered by the retirement group.
 
 The ordinary path limits wages and Medicare wages to $5 million each
 and other individual amounts to $1.25 million in magnitude. Separate

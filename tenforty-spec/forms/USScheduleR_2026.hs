@@ -1,4 +1,4 @@
--- | Age route, boxes 1, 3, 7 and 8. No disability or nontaxable benefits.
+-- | Age route, boxes 1, 3, 7 and 8. Social Security is the only exclusion.
 -- https://www.irs.gov/pub/irs-pdf/f1040sr.pdf p.2
 -- https://www.irs.gov/pub/irs-pdf/i1040sr.pdf Credit Limit Worksheet
 module USScheduleR_2026 (ageCredit) where
@@ -19,9 +19,11 @@ ageCredit = form "us_schedule_r" 2026 $ do
   threshold <- interior "L15" "threshold" (byStatusE (fmap dollars (byStatus 7500 10000 5000 7500 7500)))
   excess <- interior "L16" "excess" (importForm (lineRef "us_1040" "L11a") `subtractNotBelowZero` threshold)
   half <- interior "L17" "half" (excess .*. rate 0.5)
-  balance <- interior "L19" "balance" (amount .-. half)
+  untaxed <- interior "L13a" "untaxed" (importForm (lineRef "wages" "Untaxed") .+. dollars 0)
+  reduction <- interior "L18" "reduction" (untaxed .+. half)
+  balance <- interior "L19" "balance" (amount .-. reduction)
   credit <- interior "L20" "credit" (max0 balance .*. rate 0.15)
   -- Schedule 3 lines 1 and 6l are excluded. Line 2 has priority.
   available <- interior "L21" "limit" (importForm (lineRef "us_1040" "L18") `subtractNotBelowZero` importForm (lineRef "us_schedule_3" "L2"))
   _ <- keyOutput "L22" "allowed" "Credit for the elderly" (smallerOf credit available)
-  outputs ["L22"]
+  outputs ["Apart", "L22"]
