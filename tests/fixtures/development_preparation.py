@@ -500,7 +500,7 @@ def _business(
         for name in sorted(_BUSINESS - {household, "eitc_eligible"}):
             if values[name] is not None:
                 _refuse(name, "requires a joint return")
-    if not 6_000_000 <= _cents("w2_income", values["w2_income"]) <= 20_000_000:
+    if _cents("w2_income", values["w2_income"]) > 20_000_000:
         _refuse("w2_income", "outside the wage range for active businesses")
     assignments = {"us_form_8995_Active": 1.0}
     for owner, box_owner, wage_key, profit_key, se in (

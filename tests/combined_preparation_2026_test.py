@@ -52,7 +52,7 @@ def _both(loaded, owners, status):
 def test_zero_group_reduces_to_ordinary(loaded, status, data, election, group):
     """A valid zero contribution preserves the whole scalar result and records."""
     if group == "business":
-        low, high = 60_000, 200_000
+        low, high = 0, 200_000
     else:
         low = 0
         high = 640_200 if status == "Married/Sep" else 5_000_000

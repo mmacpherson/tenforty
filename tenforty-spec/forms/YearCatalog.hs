@@ -230,7 +230,7 @@ describeProvisional households item =
       ChildCreditLimit -> ("i1040s8.pdf", "Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions.")
       EarnedIncome8812 -> ("i1040s8.pdf", "Verify Schedule 8812 line 18a from the final instructions before relying on line 28.")
       ItemizedWorksheet -> ("i1040sca.pdf", "Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation.")
-      BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
+      BusinessDeduction -> ("i8995.pdf", "Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Reconcile Rev. Proc. 2025-32 section 2.12 with 26 USC 199A(i). Verify that $1,000 of aggregate active QBI gates only the $400 minimum and that the minimum can exceed pre-QBI taxable income. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis.")
     paths h = case item of
       OrdinaryRoute -> ["required_route"]
       ChildCreditLimit | h == Separate -> []

@@ -304,12 +304,20 @@ also keep wages plus ISO at or below $640,200.
 
 Use `ActiveBusinessFacts` with `eitc_eligible=False` for the
 [active business cases](../tests/fixtures/active-business-2026/evidence.md).
-Supply $60,000–$200,000 of wages with box 5 equal to box 1, and one active
+Supply $0–$200,000 of wages with box 5 equal to box 1, and one active
 business per owner with a net result from −$50,000 to $400,000. Joint
 returns need both profits and both covered wage amounts, including zeros.
 Other filers confirm covered wages equal box 1 capped at $184,500.
 Confirm full loss allowance and eligibility for the provisional Form 8995
-calculation. Returns requiring Form 8995-A are refused.
+calculation. Confirm material participation in each business with
+`ActiveNonfarmNonSSTB`. Returns requiring Form 8995-A are refused.
+
+The [minimum cases](../tests/fixtures/active-business-2026/minimum/evidence.md)
+test the provisional $400 minimum on aggregate active QBI of at least
+$1,000 after each owner's deductible half of SE tax. Crossing that edge
+can lower tax as profit rises. The full deduction enters line 13b even
+when it exceeds income before QBI. Line 15 floors at zero, while Form
+6251 line 1b keeps its sign.
 
 Use the [Single](../tests/fixtures/wages-2026/replay.md),
 [joint](../tests/fixtures/joint-wages-2026/evidence.md),
