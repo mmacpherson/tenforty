@@ -145,6 +145,7 @@ class CombinedFacts:
     itemized: Flags | None = None
     gains: Flags | None = None
     investment_eic: InvestmentEIC | None = None
+    retirement: Flags | None = None
 
     @classmethod
     def from_legacy(cls, facts: LegacyFacts) -> "CombinedFacts":
@@ -433,7 +434,43 @@ def _with_business(handled):
     return handled | _BUSINESS | {"qbi_is_sstb"}
 
 
+_RETIREMENT = {
+    "ira_distributions": "wages_GrossIRA",
+    "taxable_ira_distributions": "wages_L4b",
+    "pensions": "wages_GrossPension",
+    "taxable_pensions": "wages_L5b",
+    "unemployment_compensation": "us_schedule_1_L7",
+}
+
+
+def _retirement_inputs(coverage, flags, values):
+    _check_all_true_flags(flags, tuple(coverage["confirmations"]), bucket="retirement")
+    unemployment = "unemployment_compensation"
+    cents = {unemployment: _cents(unemployment, values[unemployment])}
+    income = cents[unemployment]
+    for gross in ("ira_distributions", "pensions"):
+        taxable = f"taxable_{gross}"
+        cents[gross] = _cents(gross, values[gross])
+        value = values[taxable]
+        if value is None:
+            if cents[gross]:
+                _refuse(
+                    taxable, "supply the taxable amount, including an explicit zero"
+                )
+            value = 0
+        cents[taxable] = _cents(taxable, value)
+        if cents[taxable] > cents[gross]:
+            _refuse(taxable, "cannot exceed the gross distribution")
+        income += cents[taxable]
+    for name, amount in cents.items():
+        if amount > 125_000_000:
+            _refuse(name, "exceeds the ordinary amount range")
+    return {node: cents[name] / 100 for name, node in _RETIREMENT.items()}, income
+
+
 def _handled(facts):
+    if isinstance(facts, CombinedFacts) and facts.retirement is not None:
+        return _handled(replace(facts, retirement=None)) | _RETIREMENT.keys()
     if isinstance(facts, CombinedFacts) and isinstance(facts.business, BusinessPolicy):
         return _with_business(_handled(replace(facts, business=None)))
     if _has_gains(facts) or (
@@ -805,6 +842,7 @@ def _ordinary(
     values: dict,
     business: BusinessPolicy | None = None,
     eic: InvestmentEIC | None = None,
+    retirement: Flags | None = None,
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
@@ -957,6 +995,20 @@ def _ordinary(
             ],
             zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
+    retirement_income = 0
+    if retirement is not None:
+        extension = loaded.coverage["retirement"]
+        extra, retirement_income = _retirement_inputs(extension, retirement, values)
+        if (
+            set(extra) != set(extension["inputs"])
+            or extra.keys() & assignments.keys()
+            or not extra.keys() <= set(policy["zero_inputs"])
+        ):
+            _refuse("retirement", "invalid retirement input bindings")
+        assignments.update(extra)
+        policy = dict(
+            policy, zero_inputs=[k for k in policy["zero_inputs"] if k not in extra]
+        )
     _confirm_facts(
         policy, facts, values, signed_line9=signed, with_credits=eic is not None
     )
@@ -977,13 +1029,17 @@ def _ordinary(
     )
     if signed:
         assignments["us_schedule_1_L8z"] = 0
-    agi = wages + sum(
-        cents[k]
-        for k in (
-            "rental_income",
-            "schedule_1_income",
-            "taxable_interest",
-            "ordinary_dividends",
+    agi = (
+        wages
+        + retirement_income
+        + sum(
+            cents[k]
+            for k in (
+                "rental_income",
+                "schedule_1_income",
+                "taxable_interest",
+                "ordinary_dividends",
+            )
         )
     )
     if preferential:
@@ -1152,7 +1208,22 @@ def _prepare(
 ) -> PreparedDevelopmentInputs:
     business = None
     eic = None
+    retirement = None
     if isinstance(facts, CombinedFacts):
+        retirement = facts.retirement
+        if retirement is not None and (
+            facts.ordinary is None
+            or facts.household is not None
+            or facts.investment_eic is not None
+            or (
+                facts.business is not None
+                and not isinstance(facts.business, BusinessPolicy)
+            )
+        ):
+            _refuse(
+                "retirement",
+                "requires ordinary facts without household or family credits",
+            )
         eic = facts.investment_eic
         if eic is not None:
             if (
@@ -1192,6 +1263,8 @@ def _prepare(
     if not isinstance(facts, (HouseholdFacts, OrdinaryFacts)):
         _refuse("facts", "requires explicit household facts")
     handled = _handled(facts)
+    if retirement is not None:
+        handled = handled | _RETIREMENT.keys()
     if eic is not None:
         handled = handled | {"num_eitc_children"}
     if business:
@@ -1219,7 +1292,7 @@ def _prepare(
         _refuse("filing_status", "has no household")
     if isinstance(facts, ItemizedFacts):
         prepared = (
-            _ordinary(loaded, facts, values, business, eic)
+            _ordinary(loaded, facts, values, business, eic, retirement)
             if isinstance(facts, _OrdinaryWithScheduleA)
             else _itemized(loaded, facts, values)
         )
@@ -1232,7 +1305,7 @@ def _prepare(
         return _business(loaded, facts, values)
     if isinstance(facts, OrdinaryFacts):
         return replace(
-            _ordinary(loaded, facts, values, business, eic),
+            _ordinary(loaded, facts, values, business, eic, retirement),
             check_business_type=business is not None and not sstb_supplied,
         )
     variant, amounts = _variant(facts, values)

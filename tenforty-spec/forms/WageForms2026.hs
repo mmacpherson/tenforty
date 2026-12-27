@@ -4,7 +4,7 @@
 -- https://www.irs.gov/pub/irs-pdf/f1040.pdf
 -- Rev. Proc. 2025-32 §4.14, basic standard deduction
 -- https://www.irs.gov/pub/irs-drop/rp-25-32.pdf
-module WageForms2026 (wageForms, excludedInputs, boxInputs, boxDescriptors, requiredBoxes, connectInputs) where
+module WageForms2026 (wageForms, retirementInputs, excludedInputs, boxInputs, boxDescriptors, requiredBoxes, connectInputs) where
 
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
@@ -89,10 +89,11 @@ wageForms =
       _ <- keyOutput "Earnings" "se_earnings" "Combined Schedule SE line 6 for Form 8959" (combinedSE "L6")
       -- Final Schedule E line 41 is supplied net of any disallowed losses.
       rent <- keyInput "L5" "rental" "Allowed rental income or loss"
+      unemployment <- keyInput "L7" "unemployment" "Unemployment compensation"
       other <- keyInput "L8z" "other" "Other income"
       net <- keyInput "NetOther" "net" "Supplied noninvestment contribution to Schedule 1 line 9"
       l9 <- interior "L9" "total_other" (other .+. net)
-      _ <- keyOutput "L10" "other_income" "Additional income" (sumOf [profit, rent, l9])
+      _ <- keyOutput "L10" "other_income" "Additional income" (sumOf [profit, rent, unemployment, l9])
       l13 <- interior "L13" "hsa" (importForm (lineRef "us_form_8889" "Deduction") .+. dollars 0)
       l15 <- interior "L15" "half_se" (combinedSE "L13")
       _ <- keyOutput "L26" "adjustments" "Adjustments to income" (l13 .+. l15)
@@ -118,8 +119,9 @@ wageForms =
       _ <- keyOutput "L21" "other_taxes" "Other taxes" (l15 .+. l20)
       outputs ["L1a", "L3", "L21"]
 
-excludedInputs, boxInputs :: [Text]
-excludedInputs = ["refunds_OtherQC", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+retirementInputs, excludedInputs, boxInputs :: [Text]
+retirementInputs = ["wages_GrossIRA", "wages_L4b", "wages_GrossPension", "wages_L5b", "us_schedule_1_L7"]
+excludedInputs = retirementInputs ++ ["refunds_OtherQC", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -187,11 +189,20 @@ wageLines = form "wages" 2026 $ do
   interest <- interior "L2b" "interest" (importForm (lineRef "us_schedule_b" "L4") .+. dollars 0)
   _ <- keyInput "L3a" "qualified" "1099-DIV box 1b"
   dividends <- interior "L3b" "dividends" (importForm (lineRef "us_schedule_b" "L6") .+. dollars 0)
+  -- Draft i1040 pp. 29-32. Fully taxable distributions leave the gross
+  -- line blank (numeric zero). Keep the supplied gross for verification.
+  ira <- keyInput "GrossIRA" "gross_ira" "IRA distributions"
+  taxableIRA <- keyInput "L4b" "taxable_ira" "Taxable IRA distributions"
+  pension <- keyInput "GrossPension" "gross_pension" "Pensions and annuities"
+  taxablePension <- keyInput "L5b" "taxable_pension" "Taxable pensions and annuities"
+  let reported gross taxable = ifPos (gross .-. taxable) gross (dollars 0)
+  _ <- interior "L4a" "ira" (reported ira taxableIRA)
+  _ <- interior "L5a" "pension" (reported pension taxablePension)
   l8 <- interior "L8" "other_income" (importForm (lineRef "us_schedule_1" "L10"))
   let investment = interest .+. dividends
       limit = byStatusE (fmap (dollars . fromIntegral . investmentLimit) (byStatus OneOwner TwoOwners Separate Head Survivor))
       gain = importForm (lineRef "us_schedule_d" "Allowed")
-  income <- keyOutput "L9" "income" "Total income" (sumOf [total, investment, gain, l8])
+  income <- keyOutput "L9" "income" "Total income" (sumOf [total, investment, taxableIRA, taxablePension, gain, l8])
   _ <- keyOutput "OverNIIT" "" "Outside the zero NIIT range" (ifPos investment (income `subtractNotBelowZero` limit) (dollars 0))
   -- https://www.irs.gov/pub/irs-pdf/f1040s.pdf p. 4, line 12e chart.
   blind <- keyInput "FilerBlind" "filer_blind" "Filer blind"
