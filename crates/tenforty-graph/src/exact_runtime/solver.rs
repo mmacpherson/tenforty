@@ -10,6 +10,8 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 
 mod coordinates;
+#[cfg(feature = "python")]
+pub(crate) mod development;
 mod federal;
 mod ms_natural;
 mod natural;
@@ -194,6 +196,8 @@ struct Solver<'a, 'g> {
     stats: Stats,
     #[cfg(test)]
     visited: HashSet<u64>,
+    #[cfg(feature = "python")]
+    development: Option<development::Row>,
     natural: Option<&'a natural::NaturalRow<'a>>,
 }
 
@@ -244,6 +248,8 @@ fn solve_with_meter(
         #[cfg(test)]
         visited: HashSet::new(),
         natural,
+        #[cfg(feature = "python")]
+        development: None,
     };
     let result = solver.run();
     Outcome {
@@ -381,7 +387,7 @@ impl Solver<'_, '_> {
                 graph.validate_set(id, coordinate)?;
             }
         }
-        Ok(ExactRuntime {
+        let snapshot = ExactRuntime {
             graph: self.runtime.graph,
             status: self.runtime.status,
             limits: self.runtime.limits,
@@ -392,7 +398,12 @@ impl Solver<'_, '_> {
                 .map(|(&id, value)| (id, value.clone()))
                 .chain(self.axes.iter().map(|&id| (id, coordinate.clone())))
                 .collect(),
-        })
+        };
+        #[cfg(feature = "python")]
+        if let Some(row) = &self.development {
+            return row.prepare(snapshot, coordinate, self.meter);
+        }
+        Ok(snapshot)
     }
 
     fn evaluate(&self, value: f64, problem: &Problem) -> Result<Trial, Failure> {
@@ -425,6 +436,13 @@ impl Solver<'_, '_> {
                 .natural
                 .and_then(|row| row.state)
                 .map_or(&[][..], |state| state.conditional.as_slice());
+            #[cfg(feature = "python")]
+            let sum = if let Some(row) = &self.development {
+                row.evaluate(snapshot, self.outputs[0], self.meter)?
+            } else {
+                evaluate_prepared(snapshot, self.outputs, require, conditional, self.meter)?
+            };
+            #[cfg(not(feature = "python"))]
             let sum = evaluate_prepared(snapshot, self.outputs, require, conditional, self.meter)?;
             let residual = sum.sub(&problem.target, site)?;
             let sign = residual
@@ -586,6 +604,15 @@ impl Solver<'_, '_> {
         let origin = self.trial(seed, problem)?;
         if origin.accepted {
             return self.replay(origin, problem);
+        }
+        #[cfg(feature = "python")]
+        if let Some(row) = &self.development {
+            if let Some(proposal) = row.proposal(self, &origin, lower, upper)? {
+                let trial = self.trial(proposal, problem)?;
+                if trial.accepted {
+                    return self.replay(trial, problem);
+                }
+            }
         }
         let toward = if origin.sign.is_gt() { -1.0 } else { 1.0 };
         let mut sides = [(toward, Some(origin.clone())), (-toward, Some(origin))];

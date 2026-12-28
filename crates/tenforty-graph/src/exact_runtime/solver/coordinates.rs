@@ -3,18 +3,15 @@ use super::{Config, Failure};
 #[derive(Clone, Copy)]
 pub(super) enum Coordinates {
     Binary64,
-    #[cfg(test)]
+    #[cfg(any(test, feature = "python"))]
     Cents,
 }
 
 impl Coordinates {
     pub(super) fn validate(self, config: &Config) -> Result<(), Failure> {
         match self {
-            Self::Binary64 => {
-                let _ = config;
-                Ok(())
-            }
-            #[cfg(test)]
+            Self::Binary64 => Ok(()),
+            #[cfg(any(test, feature = "python"))]
             Self::Cents => {
                 // At most 500 million cents. Both endpoints and their sum in
                 // cents are exact integers below 2^53. Recovering cents from
@@ -37,7 +34,7 @@ impl Coordinates {
     pub(super) fn probe(self, value: f64) -> f64 {
         match self {
             Self::Binary64 => value,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "python"))]
             Self::Cents => (value * 100.0).round() / 100.0,
         }
     }
@@ -56,7 +53,7 @@ impl Coordinates {
                     adjacent
                 })
             }
-            #[cfg(test)]
+            #[cfg(any(test, feature = "python"))]
             Self::Cents => {
                 let lo = (lower * 100.0).round();
                 let hi = (upper * 100.0).round();
