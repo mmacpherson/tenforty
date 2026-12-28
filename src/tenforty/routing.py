@@ -17,7 +17,7 @@ from typing import Literal
 
 from ._ots_extension import OTS_RETIRING_FROM_YEAR
 from .form_manifest import manifest_years
-from .graph_scope import exclusion_reasons, graph_state_in_scope
+from .graph_scope import NO_INCOME_TAX_STATES, exclusion_reasons, graph_state_in_scope
 from .mappings import STATE_FORM_NAMES
 from .models import (
     NATURAL_FORM_CONFIG,
@@ -72,7 +72,7 @@ def _years_text(years: tuple[int, ...]) -> str:
 def graph_covers(year: int, state: OTSState | None) -> bool:
     """Whether the graph backend ships a return for this year and state."""
     if year == 2026:
-        return state is None or state == OTSState.NONE
+        return state is None or state == OTSState.NONE or state in NO_INCOME_TAX_STATES
     return year in GRAPH_YEARS and (state is None or state in STATE_FORM_NAMES)
 
 
@@ -233,6 +233,13 @@ def select_backend(
 
     if tax_year == 2026 and type(getattr(year, "value", year)) is not int:
         raise UnsupportedReturnError(f"Use the integer year 2026, received {year!r}")
+    if tax_year == 2026 and tax_state and not graph_covers(tax_year, tax_state):
+        raise UnsupportedReturnError(
+            f"The 2026 state estimate is not yet available for {tax_state.value}.",
+            code="state_year_unavailable",
+            identifier=tax_state.value,
+            details={"year": tax_year},
+        )
     if backend == "ots":
         return _ots_choice(tax_year, tax_state)
     if backend == "graph":

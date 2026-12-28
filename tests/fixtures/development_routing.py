@@ -1,14 +1,15 @@
 """Exercise extra household facts and hypothetical state coverage."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import product
 
 import polars as pl
 
-from tenforty import UnsupportedReturnError, core, evaluate_return, routing, state_facts
-from tenforty.mappings import STATE_FORM_NAMES, state_output_lines
-from tenforty.models import OTSState, TaxReturnInput
+from tenforty import UnsupportedReturnError, core, evaluate_return, routing
+from tenforty.federal.states import _zero_routes
+from tenforty.federal.states import with_state as with_state
+from tenforty.models import TaxReturnInput
 from tests.development_runner import DevelopmentRefusalError, LoadedDevelopmentYear
 from tests.fixtures.development_preparation import (
     _BATCH,
@@ -33,53 +34,6 @@ def _axis(value):
     return value if isinstance(value, list) else [value]
 
 
-def _zero_routes(loaded):
-    """Admit only independently covered states with one matching compiler declaration."""
-    if loaded.year != 2026:
-        return {}
-    nodes = {}
-    inventory = loaded.manifest["inventory"]
-    for code in ("AK", "FL", "NV", "SD", "TN", "TX", "WA", "WY"):
-        state = OTSState(code)
-        form = STATE_FORM_NAMES[state]
-        entries = [r for r in inventory if r["form"] == form]
-        if len(entries) != 1:
-            continue
-        declarations = entries[0].get("no_individual_income_tax", [])
-        line = state_output_lines(state, loaded.year).get("state_total_tax")
-        if (
-            line
-            and len(declarations) == 1
-            and declarations[0].get("statement")
-            and declarations[0].get("node") == f"{form}_{line}"
-        ):
-            nodes[code] = declarations[0]["node"]
-    return nodes
-
-
-def with_state(loaded, values, prepared):
-    """Attach the declared output and the same state disclosures as released returns."""
-    state = routing._state_value(values["state"])
-    if state is None:
-        return prepared
-    node = _zero_routes(loaded).get(state.value)
-    if not node:
-        raise UnsupportedReturnError(
-            f"No private state evaluator for {loaded.year}/{state.value}"
-        )
-    row = state_facts.fact_row(loaded.year, state, values["filing_status"], "graph")
-    records = state_facts.recorded_assumptions(
-        row,
-        {},
-        inputs={"long_term_capital_gains": float(values["long_term_capital_gains"])},
-    )
-    return replace(
-        prepared,
-        state_tax_node=node,
-        state_records=tuple(r for r in records if r.state == state.value),
-    )
-
-
 @dataclass(frozen=True)
 class PrivateRoutes:
     """Only entries in ready can route privately. None denotes a federal form."""
@@ -94,7 +48,9 @@ class PrivateRoutes:
 
     def select(self, year, state=None, *, backend="auto", allow_unvalidated=False):
         """Require a ready form before any opt-in to unvalidated calculation."""
-        if year != self.loaded.year or self.ready.get(year) == {None}:
+        if year != self.loaded.year or (
+            self.ready.get(year) == {None} and routing._state_value(state) is None
+        ):
             return routing.select_backend(
                 backend, year, state, allow_unvalidated=allow_unvalidated
             )

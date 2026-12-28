@@ -137,6 +137,12 @@ def _check_development_isolation() -> None:
         "2026 rates",
     )
     _require(tf.guide(year=2026).year == 2026, "2026 guide")
+    for code in "AK FL NV SD TN TX WA WY".split():
+        resident = tf.evaluate_return(year=2026, state=code, **SMOKE_RETURN)
+        _require(
+            resident.total_tax == result.total_tax and resident.state_total_tax == 0,
+            f"2026 {code}",
+        )
     for operation, error, kwargs in (
         (tf.evaluate_return, ValidationError, {}),
         (tf.evaluate_returns, tf.UnsupportedReturnError, {}),

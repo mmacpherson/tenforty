@@ -2272,7 +2272,9 @@ def evaluate_return(
     ``federal_missing_fact`` means a missing fact the caller can supply using
     the argument named by ``identifier``. ``federal_pending_guidance`` means
     waiting on final official guidance. ``federal_out_of_scope`` means
-    outside this estimate's scope.
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
 
     See ``tenforty.guide(year=2025)`` for a federal checklist and example.
     Add ``state="IN"`` to the guide for Indiana facts.
@@ -2515,7 +2517,9 @@ def evaluate_returns(
     ``federal_missing_fact`` means a missing fact the caller can supply using
     the argument named by ``identifier``. ``federal_pending_guidance`` means
     waiting on final official guidance. ``federal_out_of_scope`` means
-    outside this estimate's scope.
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
 
     Pass ``mode="cross"`` (default) for Cartesian product or ``mode="zip"``
     for element-wise evaluation with scalar broadcasting. ``backend`` is chosen
@@ -3534,7 +3538,9 @@ def marginal_rate(
     ``federal_missing_fact`` means a missing fact the caller can supply using
     the argument named by ``identifier``. ``federal_pending_guidance`` means
     waiting on final official guidance. ``federal_out_of_scope`` means
-    outside this estimate's scope.
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
 
     The exact graph follows an increase in `wrt` and rounds the planning
     slope of `output` to a float once. At a smooth point this gives the
@@ -3682,7 +3688,9 @@ def marginal_rates(
     ``federal_missing_fact`` means a missing fact the caller can supply using
     the argument named by ``identifier``. ``federal_pending_guidance`` means
     waiting on final official guidance. ``federal_out_of_scope`` means
-    outside this estimate's scope.
+    outside this estimate's scope. For 2026, AK, FL, NV, SD, TN, TX, WA and
+    WY have state estimates. Other states raise ``state_year_unavailable``
+    with the state code in ``identifier``, even with ``allow_unvalidated``.
 
     Each input uses the same exact planning rule as :func:`marginal_rate`.
     Unavailable directions have value None. A state

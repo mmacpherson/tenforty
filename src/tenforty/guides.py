@@ -162,7 +162,7 @@ class TaxGuide:
 
     def __str__(self) -> str:
         """Render this checklist as Markdown."""
-        place = _GUIDE_TITLES[self.state]
+        place = _GUIDE_TITLES.get(self.state, self.state)
         lines = [
             f"# {place} income tax for {self.year}",
             "",
@@ -228,7 +228,9 @@ def _joint_se_limitation(year: int) -> str:
 
 def _example(year: int, state: str | None) -> str:
     extra = ""
-    if state:
+    if state and year == 2026:
+        extra = f'\n    state="{state}",'
+    elif state:
         extra = """
     state="IN",
     state_facts=tf.state_facts.IN(county_code=49),  # Marion County"""
@@ -549,7 +551,7 @@ def _indiana(year: int) -> TaxGuide:
 
 
 def guide(*, year: int, state: str | None = None) -> TaxGuide:
-    """Print or inspect a federal or Indiana checklist for 2024 or 2025 offline.
+    """Print or inspect an offline preparation checklist.
 
     Use print(guide(year=2025, state="IN")) for Markdown. A missing guide
     raises ValueError for a supported return. An unsupported return raises
@@ -565,11 +567,19 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
     select_backend("auto", year, state)
     if year == 2026:
         from .federal.policy import RULES
+        from .graph_scope import NO_INCOME_TAX_STATES
 
+        states = ", ".join(sorted(s.value for s in NO_INCOME_TAX_STATES))
+        summary = f"Federal estimate with optional state income tax for {states}. Some 2026 worksheets remain provisional."
+        if state:
+            from .federal.projection import _year
+            from .federal.states import _zero_routes
+
+            summary += " " + _zero_routes(_year())[state]["statement"]
         return TaxGuide(
             year,
-            None,
-            "Federal estimate only. Some 2026 worksheets remain provisional.",
+            state,
+            summary,
             tuple(
                 Question(tuple(r.parameters.split()), r.source)
                 for r in RULES.values()
@@ -583,9 +593,10 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
                 "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
                 "federal_pending_guidance — Waiting on final official guidance. No argument resolves the refusal.",
                 "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
-                "State returns, income solving, refunds and balances due are unavailable for 2026.",
+                "state_year_unavailable — The requested state estimate is not yet available. The identifier gives the state code.",
+                "Income solving, refunds and balances due are unavailable for 2026.",
             ),
-            _example(year, None),
+            _example(year, state),
             (("Form 1040", "https://www.irs.gov/forms-pubs/about-form-1040"),),
         )
     if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:

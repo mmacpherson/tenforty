@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import tenforty as tf
 from tenforty import UnsupportedReturnError, evaluate_return, evaluate_returns
 from tenforty.federal.preparation import _result
 from tenforty.federal.projection import _checked_projection, _projection_axes
@@ -115,6 +116,13 @@ def test_readiness_requires_declared_line(routes, code, monkeypatch):
         with pytest.raises(UnsupportedReturnError, match=code):
             private.select(2026, code, allow_unvalidated=True)
         assert private.select(2026) == "graph"
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                "tenforty.federal.projection._year",
+                lambda loaded=private.loaded: loaded,
+            )
+            with pytest.raises(RuntimeError, match=code):
+                evaluate_return(state=code, **args)
 
 
 @pytest.mark.parametrize("backend", ["auto", "graph"])
@@ -200,6 +208,9 @@ def test_mixed_batch(routes, backend):
     years = [2024, *([2026] * len(STATES)), 2025]
     states = ["TX", *STATES, "AK"]
     frame = routes.batch(facts, years, states, backend=backend, mode="zip", **args)
+    public = evaluate_returns(years, states, backend=backend, mode="zip", **args)
+    assert public["state"].to_list() == states
+    assert public["total_tax"].to_list() == frame["total_tax"].to_list()
     assert frame["state"].to_list() == states
     assert frame["year"].to_list() == years
     for i in (0, -1):
@@ -264,8 +275,24 @@ def test_scalar_projection(code):
     assert _outputs(loaded, state_point, "state_total_tax") == [
         state_point.state_tax_node
     ]
-    with pytest.raises(UnsupportedReturnError, match="2026"):
-        evaluate_return(**args, state=code)
+    public = evaluate_return(**args, state=code)
+    assert public.model_dump(exclude={"assumptions"}) == point.model_dump(
+        exclude={"assumptions"}
+    )
+    assert tuple(r for r in public.assumptions if r.state) == point.assumptions
+    assert (
+        tuple(r for r in public.assumptions if not r.state)
+        == evaluate_return(**args).assumptions
+    )
+    assert tf.marginal_rate(**args, state=code, output="state_total_tax") == slope(
+        "state_total_tax"
+    )
+    assert tf.marginal_rate(**args, state=code) == slope("total_tax")
+    rates = tf.marginal_rates(**args)
+    assert tf.marginal_rates(**args, state=code) == rates
+    assert tf.marginal_rates(**args, state=code, output="state_total_tax") == {
+        k: None if v is None else 0 for k, v in rates.items()
+    }
 
 
 DISPOSITIONS = Path(__file__).parent / "fixtures/states/zero-2026/cases.csv"
@@ -313,6 +340,27 @@ def test_independent_disposition(routes, row):
     form = state.lower() + "_notax"
     (entry,) = (r for r in routes.loaded.manifest["inventory"] if r["form"] == form)
     (declaration,) = entry["no_individual_income_tax"]
+    public = evaluate_return(state=state, **args)
+    federal = evaluate_return(**args)
+    released = evaluate_return(**(args | {"state": state, "year": 2025}))
+    assert public.model_dump(exclude={"assumptions"}) == federal.model_dump(
+        exclude={"assumptions"}
+    )
+    assert tuple(r for r in public.assumptions if not r.state) == federal.assumptions
+    assert [r for r in public.assumptions if r.state] == [
+        r for r in released.assumptions if r.state
+    ]
+    batch = evaluate_returns(state=state, **args).row(0, named=True)
+    assert [Assumption.from_json(item) for item in batch["assumptions"]] == list(
+        public.assumptions
+    )
+    for field in type(public).model_fields:
+        if field.startswith("state_"):
+            assert batch[field] == getattr(public, field) == getattr(released, field)
+    assert public.state_total_tax == Decimal(row["state_individual_income_tax_due"])
+    assert public.total_tax == public.federal_total_tax == batch["total_tax"]
+    assert declaration["statement"] in str(tf.guide(year=2026, state=state))
+    assert state in tf.guide(year=2026).summary
     assert row["state_individual_income_tax_exists_2026"] == "no"
     assert "imposes no individual income tax for 2026." in declaration["statement"]
     assert row["state_income_tax_return_required"] == "no"
@@ -327,5 +375,48 @@ def test_independent_disposition(routes, row):
         if Decimal(row["wa_cg_excise_due"]) > 0:
             assert notice[0].value == "not_included"
             assert "State and combined tax totals exclude it" in notice[0].text
-        released = evaluate_return(**(args | {"state": state, "year": 2025}))
         assert notice == [r for r in released.assumptions if r.id == WA_NOTICE]
+
+
+PUBLIC_CALLS = [evaluate_return, evaluate_returns, tf.marginal_rate, tf.marginal_rates]
+
+
+@pytest.mark.parametrize("state", STATES)
+@pytest.mark.parametrize("call", PUBLIC_CALLS)
+def test_state_controls(call, state):
+    """Use the released state fact and adjustment contract for every route."""
+    for year in (2025, 2026):
+        args = dict(year=year, state=state, w2_income=65000)
+        call(**args, state_adjustment=0, state_facts=())
+        with (
+            pytest.warns(DeprecationWarning, match="state_adjustment"),
+            pytest.raises(tf.UnsupportedInputError, match="state_adjustment"),
+        ):
+            call(**args, state_adjustment=1)
+        with pytest.raises(tf.UnsupportedInputError, match="IN"):
+            call(**args, state_facts=tf.state_facts.IN(county_code=49))
+        with pytest.raises(ValueError, match="state_facts"):
+            call(**args, state_facts={})
+
+
+@pytest.mark.parametrize("call", PUBLIC_CALLS)
+def test_federal_error_keeps_identity(call):
+    """A supported state cannot mask a missing federal fact."""
+    with pytest.raises(UnsupportedReturnError) as error:
+        call(year=2026, state="WA", w2_income=250000, self_employment_income=10000)
+    assert error.value.code == "federal_missing_fact"
+    assert error.value.identifier == "qbi_is_sstb"
+
+
+@pytest.mark.parametrize("call", [*PUBLIC_CALLS, tf.guide])
+@pytest.mark.parametrize("state", ["IN", "NJ", "VA", "AL"])
+def test_state_year_unavailable(call, state):
+    """Refuse other states before calculation and even with the opt-in."""
+    options = {} if call is tf.guide else {"allow_unvalidated": True}
+    with pytest.raises(
+        UnsupportedReturnError, match=f"2026 .*not yet available for {state}"
+    ) as error:
+        call(year=2026, state=state, **options)
+    assert error.value.code == "state_year_unavailable"
+    assert error.value.identifier == state
+    assert error.value.details["year"] == 2026

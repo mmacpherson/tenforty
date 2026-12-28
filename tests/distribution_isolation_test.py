@@ -210,11 +210,14 @@ def test_federal_graph_identity():
 
 @pytest.mark.parametrize("backend", ["auto", "graph", "ots"])
 def test_federal_scope(backend):
-    """All state routes remain closed, even under the unvalidated opt-in."""
+    """Only declared no-income-tax states are available, even with opt-in."""
     for state in OTSState:
         if state is OTSState.NONE:
             continue
-        assert not routing.graph_covers(2026, state)
+        if state.value in "AK FL NV SD TN TX WA WY".split() and backend != "ots":
+            assert routing.select_backend(backend, 2026, state) == "graph"
+            continue
+        assert backend == "ots" or not routing.graph_covers(2026, state)
         with pytest.raises(tf.UnsupportedReturnError, match="2026"):
             routing.select_backend(backend, 2026, state, allow_unvalidated=True)
     if backend == "ots":
@@ -270,8 +273,8 @@ def test_backend_matches_public():
 
 
 @pytest.mark.parametrize("code", "AK FL NV SD TN TX WA WY".split())
-def test_state_mapping_does_not_enable_2026(code):
-    """The year-independent output mapping alone cannot open a route."""
+def test_declared_state_mapping_2026(code):
+    """The declared state output and public route must agree."""
     from tenforty.graph_scope import graph_state_in_scope
     from tenforty.mappings import STATE_FORM_NAMES, state_output_lines
 
@@ -280,7 +283,6 @@ def test_state_mapping_does_not_enable_2026(code):
     assert state_output_lines(state, 2026) == {
         "state_total_tax": f"L1_{code.lower()}_tax"
     }
-    assert not routing.graph_covers(2026, state)
-    assert not graph_state_in_scope(state, 2026)
-    with pytest.raises(tf.UnsupportedReturnError, match="2026"):
-        routing.select_backend("graph", 2026, state, allow_unvalidated=True)
+    assert routing.graph_covers(2026, state)
+    assert graph_state_in_scope(state, 2026)
+    assert routing.select_backend("graph", 2026, state) == "graph"

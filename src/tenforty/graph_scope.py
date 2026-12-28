@@ -44,7 +44,11 @@ IN_SCOPE: frozenset[tuple[OTSState, int]] = frozenset(
         (S.PA, 2024),
         (S.PA, 2025),
     }
-    | {(state, year) for state in NO_INCOME_TAX_STATES for year in GRAPH_SCOPE_YEARS}
+    | {
+        (state, year)
+        for state in NO_INCOME_TAX_STATES
+        for year in (*GRAPH_SCOPE_YEARS, 2026)
+    }
     | {
         (state, year)
         for state in (S.CA, S.MA, S.ME, S.NC, S.NJ, S.NY, S.OH, S.VA)

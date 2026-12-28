@@ -1718,7 +1718,6 @@ def _federal_arguments(tax_input: TaxReturnInput) -> dict:
     if "qbi_is_sstb" not in tax_input.model_fields_set:
         values.pop("qbi_is_sstb", None)
     values["year"] = tax_input.year.value
-    values["state"] = None
     return values
 
 
@@ -1889,7 +1888,9 @@ class GraphBackend:
         if year == 2026:
             from ..federal.projection import federal_batch
 
-            return federal_batch(inputs, statuses, mode, facts, supplied, row_indices)
+            return federal_batch(
+                state, inputs, statuses, mode, facts, supplied, row_indices
+            )
         # Normalize each materialized row through TaxReturnInput so the batch
         # path applies the same validators (the qualified>ordinary dividend
         # lift) and computed fields (schedule_se_ss_wages, Schedule SE line 8a)

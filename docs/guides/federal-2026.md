@@ -1,7 +1,7 @@
 # Federal income tax for 2026 · development preview
 
 **The activation branch previews federal 2026 estimates and rates in Python.**
-States, the browser calculator and inverse solve remain outside this preview.
+The preview includes eight state estimates. It excludes the browser calculator and inverse solve.
 This page describes the federal calculations under test. It does not announce
 a release. If a question below needs information you lack, leave the estimate
 undetermined. An unanswered question can change the tax.
@@ -15,8 +15,24 @@ Social Security wage base remains for self-employment tax.
 The result is **Form 1040 line 24a**, assuming no Form 1062 installment.
 The earned income credit (EIC, line 27a) and additional child tax credit
 (ACTC, line 28) are separate. Do not subtract either from line 24a when
-comparing the estimate to your return. There is no refund, balance due or
-state estimate here.
+comparing the estimate to your return. The estimate does not calculate a refund or balance due.
+
+## State estimates
+
+For a full-year resident of **AK, FL, NV, SD, TN, TX, WA or WY**, pass the
+two-letter code as `state`. The state has no individual income tax for 2026.
+State AGI, taxable income and total tax are zero. The state tax bracket and
+effective rate are `None`. Combined tax equals federal tax. Washington's
+capital gains excise tax is separate and excluded. Positive long-term gains
+add `wa.capital_gains_excise_tax_not_included` to the result.
+For `output="state_total_tax"` the marginal rate is zero in each available
+direction. A direction unavailable on the federal estimate stays unavailable
+on the state request, even when the state amount is constant.
+
+For every other state, including IN, NJ and VA, `UnsupportedReturnError`
+has code `state_year_unavailable` and the state code as `identifier`.
+Passing `allow_unvalidated=True` cannot enable a state. A federal refusal
+on a supported state request keeps its federal code.
 
 ## Reading the input tables
 
@@ -100,10 +116,10 @@ can still be calculated for the subsets below.
 | --- | --- | --- |
 | `year` | Subset | Pass the integer 2026 explicitly. |
 | `filing_status` | Computes | Single, Married/Joint, Married/Sep, Head_of_House or Widow(er) for a qualifying surviving spouse. Status must already be established. |
-| `state` | Refused | Leave unset. No 2026 state is enabled here. |
-| `state_facts` | Refused | State-specific inputs cannot be applied to a federal-only return. |
+| `state` | Subset | Optional for AK, FL, NV, SD, TN, TX, WA and WY. |
+| `state_facts` | Refused | Leave unset or pass an empty tuple. No state detail applies to these estimates. |
 | `dependent_exemptions` | Refused | State-only amount. Leave at zero. |
-| `state_adjustment` | Refused | State adjustment has no federal calculation. Leave at zero. |
+| `state_adjustment` | Refused | These state estimates have no adjustments. Leave at zero. |
 | `backend` | Subset | Use auto or graph. OpenTaxSolver has no 2026 return. |
 | `allow_unvalidated` | Refused | Cannot make an unavailable state or year selectable. Either Boolean value leaves the federal scope unchanged. |
 | `on_error` | Subset | Use raise. The estimate refuses warn and ignore. |
@@ -343,7 +359,7 @@ Rule names identify admission and omission checks. Only applicable conventions a
 
 | Record or rule | Source and omitted arguments | Treatment | Decision |
 |---|---|---|---|
-| `route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Federal auto or graph only. Reject other years, states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year. | Departure |
+| `route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph. Optional state estimates cover AK, FL, NV, SD, TN, TX, WA and WY only. Omit state detail and adjustments. OTS and non-raising error modes are unavailable. Unvalidated opt-in cannot enable a state or year. | Departure |
 | `status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
 | `scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
 | `federal.form_1040.line_12f.no_charity` | Non-itemizer charity, new line 12f | The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation. | Decided 2026-12-28 |

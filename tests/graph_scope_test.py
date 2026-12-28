@@ -33,7 +33,7 @@ FIXTURE_DOCS = (
 )
 GRAPH_RETURNS = {
     (state, year) for state in STATE_FORM_NAMES for year in GRAPH_SCOPE_YEARS
-}
+} | {(state, 2026) for state in NO_INCOME_TAX_STATES}
 
 
 def _silver_scenarios() -> list[TaxScenario]:

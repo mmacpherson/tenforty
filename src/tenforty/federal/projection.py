@@ -5,7 +5,7 @@ from functools import cache
 
 from pydantic import ValidationError
 
-from tenforty import core
+from tenforty import core, state_facts
 from tenforty.errors import GraphDirectionalError
 from tenforty.federal.policy import RULES, Estimate
 from tenforty.federal.preparation import (
@@ -36,7 +36,8 @@ from tenforty.federal.runtime import (
     _evaluate_prepared,
     packaged_year,
 )
-from tenforty.models import TaxReturnInput
+from tenforty.federal.states import with_state
+from tenforty.models import TaxReturnInput, UnsupportedInputError
 
 
 @cache
@@ -72,15 +73,23 @@ def _aggregate_inputs(v, estimate):
 def _validate_projection(v):
     if type(v["year"]) is not int or v["year"] != 2026:
         _refuse("year", RULES["route"].treatment)
-    for k in ("state", "state_facts", "state_adjustment", "on_error"):
-        if v[k] != SCALAR.parameters[k].default:
-            _refuse(k, RULES["route"].treatment)
+    if v["on_error"] != SCALAR.parameters["on_error"].default:
+        _refuse("on_error", RULES["route"].treatment)
     if v["backend"] not in ("graph", "auto"):
         _refuse("backend", RULES["route"].treatment)
     try:
         core.refuse_aggregate_with_owner_split(v)
         row = TaxReturnInput(**{k: v[k] for k in TaxReturnInput.model_fields if k in v})
         core.require_modeled_special_rate_gains(row)
+        if v["state_facts"] is not None:
+            models = state_facts.normalize(v["state_facts"])
+            rows = [state_facts.fact_row(2026, row.state, row.filing_status, "graph")]
+            state_facts.check_projection(models, rows)
+            core._check_routed_facts(models, rows)
+        if row.state_adjustment:
+            raise UnsupportedInputError(
+                "The graph backend requires state_adjustment=0 for this return."
+            )
     except ValidationError as exc:
         error = exc.errors()[0]
         if not error["loc"]:
@@ -151,7 +160,7 @@ def _prepare_projection(*args, **kwargs):
         if estimate.eic
         else {},
     )
-    return v, estimate, prepared
+    return v, estimate, with_state(loaded, v, prepared)
 
 
 def _checked_projection(*args, **kwargs):
@@ -337,18 +346,22 @@ def projected_rows(rows, supplied, indices):
 
 
 @public_errors()
-def federal_batch(inputs, statuses, mode, facts, supplied, indices):
+def federal_batch(state, inputs, statuses, mode, facts, supplied, indices):
     """Evaluate materialized federal rows in graph-backend order."""
     if mode != "zip" or any(len(values) != len(statuses) for values in inputs.values()):
         raise ValueError("Expected one value per 2026 zip row")
     if facts is not None and (len(facts) != len(statuses) or any(facts)):
-        _refuse("state_facts", "requires federal-only rows for 2026")
+        _refuse("state_facts", "cannot apply state-specific facts on these 2026 routes")
     if bad := set(inputs) - (
         set(TaxReturnInput.model_fields) - {"year", "state", "filing_status"}
     ):
         _refuse(sorted(bad)[0], "is not a federal 2026 input")
     rows = [
-        dict({name: values[i] for name, values in inputs.items()}, filing_status=status)
+        dict(
+            {name: values[i] for name, values in inputs.items()},
+            filing_status=status,
+            state=state,
+        )
         for i, status in enumerate(statuses)
     ]
     indices = range(len(rows)) if indices is None else indices
