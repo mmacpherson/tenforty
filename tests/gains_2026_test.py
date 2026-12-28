@@ -364,6 +364,10 @@ def test_gains_move_itemized_return_across_both_guards(loaded):
                 LT="0",
             ),
         )
+        if election == "Auto":
+            # A gain alone cannot make an empty Schedule A relevant.
+            result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
+            args["state_and_local_taxes"] = Decimal("0.01")
         result_2026(loaded, facts, **args)
         with pytest.raises(DevelopmentRefusalError) as err:
             result_2026(loaded, facts, **(args | dict(long_term_capital_gains=0.01)))
