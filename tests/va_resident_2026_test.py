@@ -125,6 +125,10 @@ def _scope(federal, state):
     for facts, fields in ((federal, FEDERAL_FIELDS), (state, RESIDENT_FIELDS)):
         for field in sorted(facts.keys() ^ fields):
             _refuse(field)
+    if federal["filing_status"] != STATUS["J"]:
+        for field in ("spouse_65_or_older", "spouse_blind"):
+            if federal[field]:
+                _refuse(field)
     children = federal["num_ctc_dependents"]
     if children != federal["num_dependents"] or children > 3:
         _refuse("num_dependents")
@@ -216,6 +220,10 @@ def _evaluate(federal, state):
         replace(prepared, node_inputs=prepared.node_inputs | inputs),
         additional_outputs=LINES,
     )
+    # No Virginia evidence beyond the actual federal cap, including
+    # any reduction for income on the Schedule A line 5e worksheet.
+    if election == "Itemized" and values["fed_scha_5d"] > values["fed_scha_5e"]:
+        _refuse("state_and_local_taxes")
     if values["tie"]:
         values["election_record"] = "va.schedule_adj.line17.refundable_on_tie"
     return values
@@ -438,3 +446,53 @@ def test_state_scope(field):
     with pytest.raises(DevelopmentRefusalError) as error:
         _evaluate(federal, state | {field: 1})
     assert error.value.field == field
+
+
+@pytest.mark.parametrize("field", ["spouse_65_or_older", "spouse_blind"])
+def test_separate_spouse_boxes(field):
+    """Form 760 limits spouse boxes to Virginia filing status 2."""
+    federal, state = _request(next(r for r in ROWS if r["case_id"] == "C1-M-W35000"))
+    federal.update(w2_income=60000)
+    state.update(SeparateVagi=0)
+    _evaluate(federal, state)
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal | {field: True}, state)
+    assert error.value.field == field
+
+
+@pytest.mark.parametrize(
+    "status,wages,paid,cap",
+    [
+        ("S", 300000, 30000, 40400),
+        ("M", 200000, 15000, 20200),
+        ("S", 515000, 30000, 37400),
+    ],
+)
+def test_itemized_taxes_must_fit_federal_limit(status, wages, paid, cap):
+    """Test admission at Schedule A line 5e and across its boundary."""
+    federal, state = _request(
+        next(r for r in ROWS if r["case_id"] == f"C1-{status}-W35000")
+    )
+    federal.update(
+        w2_income=wages,
+        standard_or_itemized="Itemized",
+        federal_itemized=FederalItemized(regular_tax=20000, amt=20000),
+    )
+    state.update(
+        election="Itemized",
+        spouse_itemizes=status == "M",
+        StatePaid=paid,
+        Mortgage=20000,
+    )
+
+    def itemize(property_tax):
+        return _evaluate(
+            federal | {"state_and_local_taxes": paid + property_tax},
+            state | {"Property": property_tax},
+        )
+
+    itemize(cap - paid)
+    for amount in (cap - paid + Decimal("0.01"), 20000):
+        with pytest.raises(DevelopmentRefusalError) as error:
+            itemize(amount)
+        assert error.value.field == "state_and_local_taxes"
