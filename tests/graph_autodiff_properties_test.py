@@ -32,7 +32,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from tenforty import evaluate_return
+from tenforty import GraphDirectionalError, GraphResourceError, evaluate_return
 from tenforty.models import OTSFilingStatus, TaxReturnInput
 
 from .fixtures.graph_json import upgraded_dumps
@@ -152,6 +152,30 @@ def _gradient(wrt: str, case: dict) -> float:
     return GraphBackend().gradient(TaxReturnInput(**case), "total_tax", wrt)
 
 
+def _tested_slopes(wrt: str, case: dict):
+    """Exercise the raw float interpreter and the public exact planner separately."""
+    from tenforty.backends.graph import GraphBackend, _input_runtime
+
+    request = TaxReturnInput(**case)
+    backend = GraphBackend()
+    outputs = backend._output_nodes(request, "total_tax")
+    axes = backend._input_nodes(request, wrt, outputs[0])
+    raw, _ = _input_runtime(request, exact=False)
+    yield raw.gradient_multi_output(outputs, axes)
+
+    try:
+        exact = _gradient(wrt, case)
+    except GraphDirectionalError as error:
+        # A tiny float can introduce hundreds of denominator digits into
+        # every downstream line. Ordinary monetary inputs must still work.
+        assert isinstance(error.__cause__, GraphResourceError)
+        assert any(0 < case[name] < 1e-100 for name in INCOME_NATURALS)
+        assert error.field == wrt
+        assert backend.gradients(request, "total_tax")[wrt] is None
+    else:
+        yield exact
+
+
 @skip_if_graph_unavailable
 @settings(deadline=None)  # inherit profile count (ci=500, deep=10k, soak=100k)
 @given(
@@ -175,11 +199,11 @@ def test_autodiff_matches_finite_difference(filing_status, wrt, incomes):
     slope = linear_path_slope(case, wrt, "total_tax", _STEP, _total_tax)
     assume(slope is not None)
 
-    analytical = _gradient(wrt, case)
-    assert analytical == pytest.approx(slope, abs=1e-4), (
-        f"d(total_tax)/d({wrt}) = {analytical:.8f} but the evaluation path moves "
-        f"{slope:.8f} per dollar at {case}"
-    )
+    for analytical in _tested_slopes(wrt, case):
+        assert analytical == pytest.approx(slope, abs=1e-4), (
+            f"d(total_tax)/d({wrt}) = {analytical:.8f} but the evaluation path moves "
+            f"{slope:.8f} per dollar at {case}"
+        )
 
 
 @skip_if_graph_unavailable
@@ -197,7 +221,6 @@ def test_marginal_rate_within_bounds(filing_status, wrt, incomes):
 
     case = dict(year=2024, filing_status=filing_status, **incomes)
 
-    marginal = _gradient(wrt, case)
     lower_bound = (
         _RECLASSIFICATION_FLOOR
         if wrt == "qualified_dividends"
@@ -209,10 +232,11 @@ def test_marginal_rate_within_bounds(filing_status, wrt, incomes):
     # $200k, that interaction can add at most 0.8 of taxable income before the
     # ordinary marginal rate is applied; even the top bracket plus employment
     # and surtax effects remains below 0.8.
-    assert lower_bound <= marginal <= 0.8, (
-        f"marginal d(total_tax)/d({wrt}) = {marginal:.6f} is outside "
-        f"[{lower_bound}, 0.8] at {case}"
-    )
+    for marginal in _tested_slopes(wrt, case):
+        assert lower_bound <= marginal <= 0.8, (
+            f"marginal d(total_tax)/d({wrt}) = {marginal:.6f} is outside "
+            f"[{lower_bound}, 0.8] at {case}"
+        )
 
 
 # Regression pins for tenforty-345: Form 8995 line 13 (net capital gain) was

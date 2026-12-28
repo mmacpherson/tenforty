@@ -82,3 +82,45 @@ def test_unknown_output_is_a_request_error(year):
     """An invalid output must not become a dictionary of missing rates."""
     with pytest.raises(ValueError, match="no_such_line"):
         marginal_rates(year=year, output="no_such_line")
+
+
+def test_subcent_resource_refusal():
+    """A 2024 phase-in can exhaust the work budget on a 325-digit denominator."""
+    from tenforty import GraphResourceError
+
+    args = dict(
+        year=2024,
+        filing_status="Married/Joint",
+        self_employment_income=2.2250738585072014e-308,
+        short_term_capital_gains=13100,
+        schedule_1_income=200000,
+        rental_income=200000,
+    )
+    with pytest.raises(GraphDirectionalError) as error:
+        marginal_rate(**args)
+    assert isinstance(error.value.__cause__, GraphResourceError)
+    assert error.value.field == "w2_income"
+    assert marginal_rates(**args)["w2_income"] is None
+
+
+@pytest.mark.parametrize(
+    "axis,cap", [("collectibles_gain", 28), ("unrecaptured_section_1250_gain", 25)]
+)
+def test_reclassifying_long_gain_from_zero(axis, cap):
+    """Independent derivation, 2025 Single, retrieved 2026-12-28 UTC.
+
+    https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf pp. 15-16,
+    Schedule D Tax Worksheet lines 9-14, 18-21, 25-31 and 35-47.
+    Form 1040 line 12 deduction $15,750 (instructions linked above).
+    At $300,000 taxable income, $250,000 ordinary exceeds $197,300.
+    Reclassifying $1 of the $50,000 gain keeps line 21 fixed, drops
+    line 30 by $1 and raises line 39 or 42 by $1. The ordinary tax cap
+    is slack. AGI, NIIT and wages are fixed, and regular tax exceeds
+    tentative minimum tax.
+    """
+    args = dict(year=2025, w2_income=265750, long_term_capital_gains=50000)
+    assert (
+        marginal_rate(**args, wrt=axis)
+        == marginal_rates(**args)[axis]
+        == (cap - 15) / 100
+    )

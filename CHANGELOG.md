@@ -6,6 +6,11 @@
   graph return values. At a threshold, cents that cancel can change the
   reported rate, especially when ordinary income exactly fills the zero-rate
   capital gain band. The return amounts are unchanged.
+- Rates for reclassifying long-term gains can change when the collectibles
+  or unrecaptured section 1250 amount starts at zero. For example, with
+  $265,750 in wages and $50,000 in long-term gains (2025 Single), the
+  [Schedule D Tax Worksheet, lines 30–43](https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf)
+  moves a dollar from 15% to 28% or 25%. That adds 13 or 10 cents of tax.
 - An unavailable exact direction raises `GraphDirectionalError` for a single
   rate and gives `None` for that entry in the full set. Table midpoints,
   rounding and credit cliffs still use [planning conventions](docs/api-reference.md#marginal-rates-for-every-input).
