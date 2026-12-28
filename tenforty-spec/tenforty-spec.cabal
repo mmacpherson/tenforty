@@ -111,6 +111,7 @@ executable tenforty-compile
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
+    INFormIT40_2026
     KSFormK40_2024
     KSFormK40_2025
     KYForm740_2024
@@ -462,6 +463,7 @@ test-suite tenforty-spec-test
     IndianaFormIT40
     INFormIT40_2024
     INFormIT40_2025
+    INFormIT40_2026
     InvestmentHouseholds2026
     JointWages2026
     JointWagesSpec2026
