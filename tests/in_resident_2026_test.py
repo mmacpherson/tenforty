@@ -247,6 +247,8 @@ def _evaluate(federal, state):
         ):
             _refuse("transfer")
         readings = []
+        if pieces:
+            readings.append("in.ct40.independent_dependent_units")
         if state["treasury_interest"] or federal["social_security_benefits"]:
             readings.append("in.ct40.owner_deductions")
         if (
