@@ -143,6 +143,11 @@ def _axes(loaded, facts, values):
 
 
 def _outputs(loaded, prepared, output):
+    if prepared.state_tax_node:
+        if output == "state_total_tax":
+            return [prepared.state_tax_node]
+        if output == "total_tax":
+            return [loaded.coverage["output"]["node"], prepared.state_tax_node]
     if output in ("total_tax", "federal_total_tax"):
         return [loaded.coverage["output"]["node"]]
     if output == "federal_earned_income_credit" and "L27a" in prepared.credit_outputs:
@@ -196,7 +201,7 @@ def _point(loaded, facts, args, kwargs, output, wrt):
     bound = SCALAR.bind(*args, **kwargs)
     supplied = frozenset(bound.arguments)
     bound.apply_defaults()
-    routes = PrivateRoutes(loaded, {2026: frozenset({None})})
+    routes = PrivateRoutes.from_manifest(loaded)
     prepared = routes.prepare_scalar(facts, bound.arguments, supplied)
     _evaluate_prepared(loaded, prepared)
     outputs = _outputs(loaded, prepared, output)
