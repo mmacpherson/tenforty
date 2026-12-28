@@ -19,7 +19,9 @@
   [Schedule D Tax Worksheet, lines 30–43](https://www.irs.gov/pub/irs-prior/i1040sd--2025.pdf)
   moves a dollar from 15% to 28% or 25%. That adds 13 or 10 cents of tax.
 - An unavailable exact direction raises `GraphDirectionalError` for a single
-  rate and gives `None` for that entry in the full set. Table midpoints,
+  rate and gives `None` for that entry in the full set. Amounts far below a
+  cent can exhaust the exact calculation's work limit for every direction
+  even when the return itself has a value. Table midpoints,
   rounding and credit cliffs still use [planning conventions](docs/api-reference.md#marginal-rates-for-every-input).
   The browser calculator's slopes still use floating point.
 

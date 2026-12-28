@@ -15,7 +15,12 @@ from fractions import Fraction
 from functools import lru_cache
 
 from .. import state_facts as _facts
-from ..errors import GraphDirectionalError, GraphInputError, GraphSolverError
+from ..errors import (
+    GraphDirectionalError,
+    GraphInputError,
+    GraphResourceError,
+    GraphSolverError,
+)
 from ..form_manifest import (
     by_jurisdiction,
     concept_fields,
@@ -1753,7 +1758,12 @@ class GraphBackend:
                     f"Graph backend does not support state returns for {tax_input.state.value}"
                 )
 
-        evaluator, _graph = self._create_evaluator(tax_input)
+        evaluator, _ = self._create_evaluator(tax_input)
+        return self._evaluate_point(tax_input, evaluator)
+
+    def _evaluate_point(
+        self, tax_input: TaxReturnInput, evaluator
+    ) -> InterpretedTaxReturn:
         if tax_input.state:
             _require_declared_outputs(
                 tax_input.state,
@@ -2271,6 +2281,20 @@ class GraphBackend:
                 identifier=output,
             ) from error
 
+    def _check_rate_point(self, tax_input, evaluator, output_nodes):
+        """Separate an invalid output from an unavailable planning direction."""
+        try:
+            for node in output_nodes:
+                evaluator.eval(node)
+        except GraphResourceError:
+            # A cold root can exceed one operation budget even when the
+            # return fits by sharing work across its earlier outputs. Replay
+            # that exact order, then check any additional raw lines too.
+            fresh, _ = self._create_evaluator(tax_input)
+            self._evaluate_point(tax_input, fresh)
+            for node in output_nodes:
+                fresh.eval(node)
+
     def gradients(
         self, tax_input: TaxReturnInput, output: str, *, allow_unvalidated: bool = False
     ) -> dict[str, float | None] | None:
@@ -2319,6 +2343,7 @@ class GraphBackend:
         }
         blocked.update(_special_gain_axes_with_loss(tax_input))
         rates = {}
+        point_checked = False
         for name, nodes in zip(natural_names, input_groups, strict=True):
             if not blocked.isdisjoint(nodes):
                 rates[name] = None
@@ -2326,10 +2351,9 @@ class GraphBackend:
             try:
                 rates[name] = evaluator._planning_rate(output_nodes, nodes)
             except (ValueError, OverflowError):
-                # A bad output invalidates the whole request, even if the
-                # directional pass is where it was first encountered.
-                for node in output_nodes:
-                    evaluator.eval(node)
+                if not point_checked:
+                    self._check_rate_point(tax_input, evaluator, output_nodes)
+                    point_checked = True
                 rates[name] = None
         return rates
 
