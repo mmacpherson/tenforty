@@ -35,6 +35,26 @@ the separate adjustment exceeds $640,200. The adjustment at higher
 incomes awaits final instructions.
 A refusal does not establish tax ineligibility.
 
+The combined calculation has **no upper limit** on wages, Medicare wages,
+taxable or tax-exempt interest, ordinary dividends, long-term gains,
+rental income, ISO adjustments or business profit. Eligibility and
+form restrictions still apply. Inputs must survive decimal transport.
+At $70,368,744,177,664 (2⁴⁶), adjacent binary64 results are $0.015625
+apart, so some cents become indistinguishable.
+
+The last rate changes depend on the form line, not the gross input.
+The figures below are for 2026.
+
+| Input | Last relevant thresholds in the covered calculation |
+| --- | --- |
+| Wages and other ordinary taxable income | The 37% bracket starts at taxable income of $640,600 single or head, $768,700 joint or surviving spouse, $384,350 separate. |
+| Medicare wages and self-employment income | Additional Medicare tax starts above $250,000 joint, $125,000 separate, $200,000 otherwise. The Social Security base is $184,500 per owner. |
+| Taxable interest, ordinary dividends, passive rental income and long-term gains | The 3.8% net investment tax uses the smaller of net investment income and MAGI above $250,000 joint or surviving spouse, $125,000 separate, $200,000 otherwise. |
+| Tax-exempt interest | No ordinary bracket. The EIC investment ceiling is $12,200. For Social Security, the upper tier begins at $44,000 joint or $34,000 otherwise, with a special separate-together rule and a cap of 85% of benefits. |
+| Long-term gains | The 20% band starts above $545,500 single, $579,600 head, $613,700 joint or surviving spouse, $306,850 separate. |
+| ISO adjustments and other AMT income | The exemption runs out at $680,200 single or head, $1,280,400 joint or surviving spouse, $640,200 separate. The 28% band starts above $244,500 of ordinary AMT taxable income ($122,250 separate). |
+| Business profit | The one-business wage and property limit finishes phasing in at pre-QBI taxable income of $403,500 + $150,000 joint, $201,775 + $75,000 separate, $201,750 + $75,000 otherwise. The minimum deduction can still apply. |
+
 The [final-instruction checks](#what-still-needs-final-instructions)
 identify the provisional calculations. A draft dependency carries through
 to any total that uses it. For example, even a wage-only calculation

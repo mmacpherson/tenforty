@@ -22,6 +22,7 @@ from tests.fixtures.development_preparation import (
     _prepare,
     result_2026,
 )
+from tests.fixtures.development_projection import project_2026
 from tests.fixtures.projection_replay import range_inputs
 
 pytestmark = pytest.mark.requires_graph
@@ -146,3 +147,24 @@ def test_joint_split_must_preserve_the_cent(loaded):
     with pytest.raises(DevelopmentRefusalError) as error:
         result_2026(loaded, facts, **args)
     assert error.value.field == "primary_box1"
+
+
+@pytest.mark.parametrize(
+    "status, standard, start, base, medicare",
+    [
+        ("Single", 16100, 640600, "192979.25", 200000),
+        ("Head_of_House", 24150, 640600, "191171", 200000),
+        ("Married/Joint", 32200, 768700, "206583.50", 250000),
+        ("Widow(er)", 32200, 768700, "206583.50", 200000),
+    ],
+)
+def test_far_above_wage_boundary(status, standard, start, base, medicare):
+    """Independent derivation in remaining-range-2026/evidence.md, wage-only tail."""
+    wages = 50_000_000
+    taxable = wages - standard
+    regular = Decimal(base) + Decimal("0.37") * (taxable - start)
+    tentative = Decimal("0.28") * wages - Decimal("0.02") * 244500
+    assert regular > tentative
+    additional = Decimal("0.009") * (wages - medicare)
+    result = project_2026(year=2026, filing_status=status, w2_income=wages)
+    assert result.total_tax == float(regular + additional)

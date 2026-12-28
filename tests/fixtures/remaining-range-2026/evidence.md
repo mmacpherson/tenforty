@@ -62,3 +62,43 @@ the potential business loss. Arithmetic keeps cents without rounding.
 
 The adjacent-cent tests vary inputs around the printed line 15 amounts.
 They check admission only. No carryforward is estimated.
+
+## Amount range
+
+The combined calculation has **no upper limit** on wages, Medicare wages,
+taxable or tax-exempt interest, ordinary dividends, long-term gains,
+rental income, ISO adjustments or business profit. Eligibility and
+form restrictions still apply. Inputs must survive decimal transport.
+At $70,368,744,177,664 (2⁴⁶), adjacent binary64 results are $0.015625
+apart, so some cents become indistinguishable.
+
+The last rate changes depend on the form line, not the gross input.
+The figures below are for 2026.
+
+| Input | Last relevant thresholds in the covered calculation |
+| --- | --- |
+| Wages and other ordinary taxable income | The 37% bracket starts at taxable income of $640,600 single or head, $768,700 joint or surviving spouse, $384,350 separate. |
+| Medicare wages and self-employment income | Additional Medicare tax starts above $250,000 joint, $125,000 separate, $200,000 otherwise. The Social Security base is $184,500 per owner. |
+| Taxable interest, ordinary dividends, passive rental income and long-term gains | The 3.8% net investment tax uses the smaller of net investment income and MAGI above $250,000 joint or surviving spouse, $125,000 separate, $200,000 otherwise. |
+| Tax-exempt interest | No ordinary bracket. The EIC investment ceiling is $12,200. For Social Security, the upper tier begins at $44,000 joint or $34,000 otherwise, with a special separate-together rule and a cap of 85% of benefits. |
+| Long-term gains | The 20% band starts above $545,500 single, $579,600 head, $613,700 joint or surviving spouse, $306,850 separate. |
+| ISO adjustments and other AMT income | The exemption runs out at $680,200 single or head, $1,280,400 joint or surviving spouse, $640,200 separate. The 28% band starts above $244,500 of ordinary AMT taxable income ($122,250 separate). |
+| Business profit | The one-business wage and property limit finishes phasing in at pre-QBI taxable income of $403,500 + $150,000 joint, $201,775 + $75,000 separate, $201,750 + $75,000 otherwise. The minimum deduction can still apply. |
+
+## Wage-only tail
+
+Independent derivation by Astra on 2026-12-28 UTC from
+[Rev. Proc. 2025-32](https://www.irs.gov/pub/irs-drop/rp-25-32.pdf)
+sections 4.01, tables 1–3 and 4.14(1), [Form 6251](https://www.irs.gov/pub/irs-pdf/f6251.pdf)
+lines 4–11 and [Form 8959](https://www.irs.gov/pub/irs-pdf/f8959.pdf)
+lines 1–7 and 12. Assume $50 million in boxes 1 and 5, standard deduction,
+no extra boxes, other income, adjustments or credits. Separate returns
+hit the provisional adjustment guard.
+
+Subtract $16,100 single, $24,150 head or $32,200 joint or surviving spouse.
+Apply 37% to taxable income above the bracket start and add the published
+base of $192,979.25 single, $191,171 head or $206,583.50 joint or surviving
+spouse. The AMT exemption is exhausted. Tentative tax is 28% of wages
+less 2% of $244,500 and falls below regular tax. Add 0.9% of wages above
+the Medicare threshold, including the $200,000 threshold for a surviving
+spouse. Use exact decimals through line 24a and convert once to binary64.
