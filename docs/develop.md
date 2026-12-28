@@ -191,12 +191,13 @@ add `--graph-only --require-graph` to pytest.
 
 **Year selection.** For 2026 the typed scalar, rate, solve and state-fact
 validation errors name the year. Batch dispatch and the guide raise
-`UnsupportedReturnError` for the integer year. A noninteger guide year
-gets a type error message. Raw OTS evaluation raises `ValueError` naming
+`UnsupportedReturnError` for the integer year. The guide includes a rejected string or
+float year in its type error message. Raw OTS evaluation raises `ValueError` naming
 2026 when installed and `BackendUnavailableError` on graph-only installs.
 Coverage and discovery may return false, an empty collection or `None`.
 The Pages scenario and runtime errors name 2026. The npm API raises
-`BrowserContractError` listing 2024 and 2025 without echoing the request.
+`BrowserContractError` listing the supported years and the rejected
+numeric or string year.
 
 The year selectors use declared identities. A path, changed working
 directory, environment override or renamed development pair cannot

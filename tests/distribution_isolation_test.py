@@ -85,8 +85,9 @@ def test_discovery_has_no_2026():
     assert tf.state_facts.social_security_wage_base(2026) is None
     with pytest.raises(ValidationError, match="2026"):
         tf.state_facts.available("MS", 2026)
-    with pytest.raises(ValueError, match="integer year"):
-        tf.guide(year="2026")
+    for year in ("2026", 2026.0):
+        with pytest.raises(ValueError, match=r"integer year.*2026"):
+            tf.guide(year=year)
     assert importlib.util.find_spec("tenforty.__main__") is None
 
 

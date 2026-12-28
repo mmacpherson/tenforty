@@ -94,7 +94,7 @@ try {
       return errors;
     });
     assert.equal(rejected.length, 3);
-    assert.ok(rejected.every((message) => /2024 or 2025/.test(message)));
+    assert.ok(rejected.every((message) => /2024 or 2025.*2026/.test(message)));
     assert.ok(!requests.some(([, , , pathname]) => /forms\/|\.wasm$/.test(pathname)));
     const result = await page.evaluate(async () => {
       const { evaluateReturn } = await import("/browser.js");
