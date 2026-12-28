@@ -1638,6 +1638,7 @@ def _prepare(
 
 
 _RESULT_NODES = {
+    "income_tax": "us_1040_L22_tax_after_credits",
     "agi": "us_1040_L11a_agi",
     "taxable": "us_1040_L15_taxable_income",
     "bracket": "us_1040_L15BracketRate_ordinary_bracket_rate",
@@ -1666,6 +1667,7 @@ def _result(
     return InterpretedTaxReturn(
         total_tax=tax,
         federal_total_tax=tax,
+        federal_income_tax=lines["income_tax"],
         federal_adjusted_gross_income=lines["agi"],
         federal_taxable_income=lines["taxable"],
         federal_tax_bracket=100 * lines["bracket"],

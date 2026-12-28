@@ -2,7 +2,9 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from fractions import Fraction
 
+from tenforty import state_facts
 from tenforty.models import Assumption
 from tests.development_runner import DevelopmentRefusalError
 
@@ -37,6 +39,7 @@ def _owners(v, estimate):
     estimate.business = True
     if v["filing_status"] == "Married/Joint":
         if not split:
+            estimate.unsplit_joint = True
             v.update(
                 filer_self_employment_income=v["self_employment_income"],
                 spouse_self_employment_income=0,
@@ -47,6 +50,7 @@ def _owners(v, estimate):
             if v[key] is None:
                 if split and v["w2_income"]:
                     _reject(key, "owners")
+                estimate.missing_covered = split
                 v[key] = 0
 
 
@@ -218,6 +222,8 @@ class Estimate:
     used: set[str] = field(default_factory=set)
     business: bool = False
     require_type: bool = False
+    unsplit_joint: bool = False
+    missing_covered: bool = False
 
     eic: bool | None = None
 
@@ -269,7 +275,51 @@ class Estimate:
                     "No estimate policy", stage="prepare", field=name
                 )
 
-    def records(self, values):
+    def _shared_records(self, values, net_qbi):
+        """Use released semantic IDs for conventions shared with 2024/25."""
+        if "medicare" in self.used:
+            yield state_facts.FEDERAL_MEDICARE_WAGES_ASSUMPTION
+        if "children" in self.used:
+            yield Assumption(
+                id=state_facts.CTC_QUALIFYING_CHILDREN_ID,
+                state=None,
+                input_path="num_ctc_dependents",
+                value="all_dependents",
+                text=RULES["children"].treatment,
+            )
+        if values["taxable_ira_distributions"] or values["taxable_pensions"]:
+            yield state_facts.RETIREMENT_DISTRIBUTIONS_ASSUMPTION
+        if values["collectibles_gain"] or values["unrecaptured_section_1250_gain"]:
+            yield Assumption(
+                id="federal.schedule_d.lines_18_19.final_amounts_as_supplied",
+                state=None,
+                input_path=None,
+                value="as_supplied",
+                text="Use the supplied final Schedule D lines 18 and 19 without refiguring the special components.",
+            )
+        if self.unsplit_joint:
+            profit = Fraction(str(values["filer_self_employment_income"]))
+            if (
+                profit * state_facts.SCHEDULE_SE_NET_EARNINGS_RATE
+                >= state_facts.SCHEDULE_SE_MINIMUM_NET_EARNINGS
+            ):
+                yield Assumption(
+                    id=state_facts.JOINT_SCHEDULE_SE_ID,
+                    state=None,
+                    input_path=None,
+                    value="one_spouse",
+                    text=RULES["owners"].treatment,
+                )
+        elif values["filer_self_employment_income"] is not None and net_qbi < 0:
+            yield Assumption(
+                id=state_facts.QBI_LOSS_CARRYFORWARD_ID,
+                state=None,
+                input_path=None,
+                value="not_tracked",
+                text="The combined Schedule C businesses have a net QBI loss. This estimate does not track the Form 8995 loss carryforward.",
+            )
+
+    def records(self, values, net_qbi, result):
         """Report material estimates without suggesting unused income sources."""
         if not self.business:
             self.used.difference_update({"business", "participation"})
@@ -286,16 +336,39 @@ class Estimate:
         if "gains" in self.used:
             self.used.add("elections")
 
-        return tuple(
-            Assumption(
-                id=f"preview.{key}",
-                state=None,
-                input_path=None,
-                value="estimate",
-                text=RULES[key].treatment,
+        shared = tuple(self._shared_records(values, net_qbi))
+        covered = {"medicare", "children"}
+        if any(record.id == state_facts.JOINT_SCHEDULE_SE_ID for record in shared):
+            covered.add("owners")
+        records = list(shared)
+        if result.federal_effective_tax_rate is None:
+            records.append(
+                Assumption(
+                    id="preview.effective",
+                    state=None,
+                    input_path=None,
+                    value="undetermined",
+                    text="Federal taxable income is zero, so the effective rate has no denominator.",
+                )
             )
-            for key in sorted(self.used)
-        )
+        for key in sorted(self.used - covered):
+            unknown = key in {"eic", "other_earnings"} and self.eic is None
+            path = None
+            if key == "eic" and unknown:
+                if values["eitc_eligible"] is None:
+                    path = "eitc_eligible"
+                elif values["num_eitc_children"] is None:
+                    path = "num_eitc_children"
+            records.append(
+                Assumption(
+                    id=f"preview.{key}",
+                    state=None,
+                    input_path=path,
+                    value="undetermined" if unknown else "estimate",
+                    text=RULES[key].treatment,
+                )
+            )
+        return tuple(records)
 
 
 MARKER = "## Public argument rehearsal"
