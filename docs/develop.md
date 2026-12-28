@@ -317,6 +317,15 @@ each earner's elective deferrals (up to $1,000). Here boxes 3 and 5
 equal box 1 plus deferrals. Use no investment income. This path permits
 Schedule A, ISO adjustments and, for joint filers, separate net
 Schedule C amounts per owner.
+
+For [Form 8880, page 1](https://www.irs.gov/pub/irs-pdf/f8880.pdf),
+`EligibleSaversNoDistributions` confirms that each contributor meets the
+birth cutoff, was not a student under the five-month test and is not
+claimed on another return. It also confirms no countable distributions
+on line 4 for either spouse. Preparation checks a positive deferral
+against that person's birth date (January 1, 2009 or earlier).
+A noncontributor may still supply care facts.
+
 The private line tests also supply repayment controls directly on the
 graph. Credits apply in order from care through Schedule R and saver
 to dependent credits. Earned income includes the individual owner's

@@ -733,7 +733,7 @@ def _separate_eic_barred(policy: InvestmentEIC, separate: bool) -> bool:
     _refuse("apart_at_year_end", "needed for the separated-spouse test")
 
 
-def _credit_chain(chain: CreditChain, boxes, values):
+def _credit_chain(chain: CreditChain, boxes, values, policy: FamilyCredits):
     if values["filing_status"] not in ("Single", "Married/Joint"):
         _refuse("filing_status", "requires a single or joint care household")
     if values["num_eitc_children"] not in (1, 2):
@@ -756,6 +756,13 @@ def _credit_chain(chain: CreditChain, boxes, values):
             _refuse(
                 key,
                 "requires up to $1,000 per earner and box 5 equal to box 1 plus the deferral",
+            )
+        # Form 8880 p. 1 applies the birth cutoff separately to each
+        # contributor. _investment_credits has validated both birth dates.
+        if amount and getattr(policy, who + "_birth") > date(2009, 1, 1):
+            _refuse(
+                who + "_birth",
+                "Form 8880 requires a contributor born on or before January 1, 2009",
             )
         covered = values[who + "_social_security_wages"]
         if (
@@ -963,7 +970,7 @@ def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
         extra, barred = _investment_credits(eic, boxes, values, withholding=withholding)
         if chain is not None:
             keys.update(chain_policy["inputs"])
-            extra.update(_credit_chain(chain, boxes, values))
+            extra.update(_credit_chain(chain, boxes, values, eic))
     extra.update(
         us_form_8812_L4=values["num_ctc_dependents"],
         us_form_8812_AutoLimit=1,
