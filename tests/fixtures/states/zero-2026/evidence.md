@@ -53,4 +53,4 @@ A positive federal long-term gain on a Washington return carries
 gain alone does not trigger the record. No excise amount is inferred from
 that trigger or included in either total.
 
-See the [Washington controls and limits](../../../docs/validation/state-fixtures/wa-2026.md) for the excise calculation and payroll exclusions.
+See the [Washington controls and limits](../../../../docs/validation/state-fixtures/wa-2026.md) for the excise calculation and payroll exclusions.

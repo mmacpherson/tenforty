@@ -1,4 +1,4 @@
-"""State declarations and controls for full-year residents. See zero-states-2026/evidence.md."""
+"""State declarations and controls for full-year residents. See states/zero-2026/evidence.md."""
 
 import csv
 import hashlib
@@ -255,7 +255,7 @@ def test_scalar_projection(code):
     )
 
 
-DISPOSITIONS = Path(__file__).parent / "fixtures/zero-states-2026/cases.csv"
+DISPOSITIONS = Path(__file__).parent / "fixtures/states/zero-2026/cases.csv"
 with DISPOSITIONS.open(encoding="utf-8") as stream:
     CASES = list(csv.DictReader(stream))
 
