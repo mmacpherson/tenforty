@@ -173,7 +173,7 @@ compileCoverage forms resolved WageHouseholds = do
                     "benefits" .= show SocialSecurityWorksheet,
                     "benefit_confirmations" .= (["NetSSA1099NoRepaymentOrLumpSumElection", "NoWorksheetExclusionsOrSpecialAdjustments", "AgeRouteOnlyNoDisabilityCredit"] :: [T.Text]),
                     "child_inputs" .= (["us_form_8812_L4", "us_form_8812_AutoLimit", "refunds_Barred", "refunds_L18a"] :: [T.Text]),
-                    "child_confirmations" .= (["OnlyVerifiedCTCChildren", "NoCreditsBeyondAgeAndChildOrOtherTaxes", "AcceptProvisional8812", "OtherLine9NonEarned"] :: [T.Text]),
+                    "child_confirmations" .= (["OnlyVerifiedCTCChildren", "NoCreditsBeyondAgeAndChildOrOtherTaxes", "AcceptProvisional8812", "OtherLine9NonEarned", "NoPuertoRicoResidency", "NoDisallowanceOrForm8862", "OrdinaryWagesOnlyNoCombatClergyOrExcludedPay", "USMainHomeAllYear"] :: [T.Text]),
                     "niit" .= show InvestmentNIIT,
                     "confirmations" .= (["UntaxedIRAIsRolloverOrBasis", "UntaxedPensionIsCodeCostRecovery", "QualifiedPlansOnly", "NoEarlyDistributionTax", "NoMissedDistributionTax", "NoPreRetirementDisabilityPension", "NoOtherScheduleRExclusions"] :: [T.Text])
                   ],
