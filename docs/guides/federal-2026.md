@@ -1,0 +1,471 @@
+# Federal income tax for 2026 · development preview
+
+**2026 is unavailable in the public API, installed packages and browser calculator.**
+This page describes the federal calculations under test. It does not announce
+a release. If a question below needs information you lack, leave the estimate
+undetermined. An unanswered question can change the tax.
+
+The estimate covers a full-year U.S. resident household within the limits below.
+Start with filing status, who can claim whom, each person's W-2 boxes and
+each source of income. Keep separate records for each spouse. For example,
+a household wage total alone cannot tell you how much of each spouse's
+Social Security wage base remains for self-employment tax.
+
+The result is **Form 1040 line 24a**, assuming no Form 1062 installment.
+The earned income credit (EIC, line 27a) and additional child tax credit
+(ACTC, line 28) are separate. Do not subtract either from line 24a when
+comparing the estimate to your return. There is no refund, balance due or
+state estimate here.
+
+## Reading the input tables
+
+These are the existing scalar input names. **Computes** means the private
+calculation uses the input within its general limits. **Subset** identifies
+an additional restriction or a required set of facts. **Refused** means
+the requested use is unavailable. A zero or blank that means “unused”
+does not establish support. In particular, an explicit zero can identify
+a business owner or the taxable portion of a distribution.
+
+Use whole cents for monetary inputs. The combined ordinary calculation
+accepts household wages and total Medicare wages through $5 million each.
+Its ordinary income components and gains generally have a $1.25 million
+limit each in absolute value. Smaller household limits can apply.
+Married separate returns face a $640,200 wage ceiling and a separate
+alternative minimum tax (AMT) income check. These are calculation limits.
+A refusal does not establish tax ineligibility.
+
+The [final-instruction checks](#what-still-needs-final-instructions)
+identify the provisional calculations. A draft dependency carries through
+to any total that uses it. For example, even a wage-only calculation
+depends on the final Form 1040 line 16 method instructions (OrdinaryRoute).
+The published Tax Table and EIC Table are checked separately.
+
+Three inputs have their own sign-off blocks even before the final tax
+calculation. Both claimable boxes await the 2026 Form 1040 instructions,
+pages 36–38 (DependentDeduction). Social Security benefits await those
+instructions for line 6 (SocialSecurityWorksheet). A provisional amount
+can still be calculated for the subsets below.
+
+### Selecting a return
+
+| Input | Status | What the calculation accepts |
+| --- | --- | --- |
+| `year` | Subset | Only explicit integer 2026 in the private calculation. Public year selection refuses it. |
+| `filing_status` | Computes | Single, Married/Joint, Married/Sep, Head_of_House or Widow(er) for a qualifying surviving spouse. Status must already be established. |
+| `state` | Refused | Leave unset. No 2026 state is enabled here. |
+| `state_facts` | Refused | State-specific inputs cannot be applied to a federal-only return. |
+| `dependent_exemptions` | Refused | State-only amount. Leave at zero. |
+| `state_adjustment` | Refused | State adjustment has no federal calculation. Leave at zero. |
+| `backend` | Subset | Private routing accepts auto and graph. OpenTaxSolver has no 2026 return. |
+| `allow_unvalidated` | Refused | Cannot make an unavailable state or year selectable. Direct preparation requires false. |
+| `on_error` | Subset | Direct preparation requires raise. Routing checks raise, warn and ignore. None waives missing facts or unsupported years. |
+
+### Income and investments
+
+| Input | Status | What the calculation accepts |
+| --- | --- | --- |
+| `w2_income` | Computes | Total box 1. Also supply box 5 by owner and joint spouse box 1. Family credit calculations require matching boxes 1 and 5 per earner. |
+| `taxable_interest` | Computes | Schedule B line 4 to Form 1040 line 2b. Counts in investment income. |
+| `tax_exempt_interest` | Subset | Line 2a without private activity bond adjustments. Counts for taxable benefits and the EIC investment limit. |
+| `ordinary_dividends` | Computes | Total dividends on line 3b, including the qualified part. |
+| `qualified_dividends` | Subset | Line 3a. If larger than the supplied total, raises line 3b to match. Requires the provisional line 16 worksheet. |
+| `short_term_capital_gains` | Subset | Signed Schedule D line 7 total. A loss excludes either positive special-rate amount below. |
+| `long_term_capital_gains` | Subset | Signed line 15 total including both special parts. Only the allowed net loss reaches 1040 line 7a and Form 8960. |
+| `collectibles_gain` | Subset | Final Schedule D line 18 amount after the 28% Rate Gain Worksheet. Supply the result yourself. |
+| `unrecaptured_section_1250_gain` | Subset | Final line 19 amount. Together with line 18 it cannot exceed the long-term gain. |
+| `rental_income` | Subset | Fully allowed passive net rent or loss outside qualified business income (QBI). A loss cannot reduce other EIC investment categories. |
+| `schedule_1_income` | Subset | Verified signed contribution to Schedule 1 line 9. Family credits require nonnegative, non-earned income of known character. |
+| `incentive_stock_option_gains` | Subset | Form 6251 line 2i exercise adjustment with verified AMT facts. Excluded for claimable filers. Gains combinations allow up to $1.5 million of adjustment. |
+
+The special-rate calculation depends on the Schedule D Tax Worksheet and
+Form 6251 Part III. Net investment income tax (NIIT) depends on the
+Form 8960 instructions. Confirm the investment character of each amount.
+An aggregate gain does not identify a special election.
+
+### Active businesses
+
+| Input | Status | What the calculation accepts |
+| --- | --- | --- |
+| `self_employment_income` | Subset | One non-joint active Schedule C net profit or loss. Joint business returns need the owner split. |
+| `filer_self_employment_income` | Subset | Joint filer's own net amount. Supply both owners' amounts and covered wages instead of a household profit. |
+| `spouse_self_employment_income` | Subset | Spouse's own net amount. Declare a second business for nonzero profit or loss. |
+| `filer_social_security_wages` | Subset | Joint filer's covered box 3 plus box 7, limited to box 5 and $184,500. Non-joint calculations require confirmed capped box 1. |
+| `spouse_social_security_wages` | Subset | Same limits for the spouse separately. A loss cannot offset the other spouse's Schedule SE income. |
+| `qbi_w2_wages` | Subset | Verified wages paid by one business for Form 8995-A, separate from household wages. No allocation across two businesses. |
+| `qbi_ubia` | Subset | Verified unadjusted basis immediately after acquisition of qualified property for that business. |
+| `qbi_is_sstb` | Subset | Explicitly identify a specified service trade or business above the applicable threshold. Service treatment requires one business. |
+
+The combined business calculation covers −$100,000 through $1.25 million
+per owner. Two businesses stop at the Form 8995 limit. Above that limit
+the one-business calculation uses draft Form 8995-A. The surviving-spouse
+threshold and how much service income counts toward the new minimum
+still need confirmation. The minimum can cause tax to fall when profit
+rises. A rate at that point does not measure the jump.
+
+### Deductions and age
+
+| Input | Status | What the calculation accepts |
+| --- | --- | --- |
+| `standard_or_itemized` | Subset | Standard, Itemized or Auto with Schedule A facts. Auto compares deductions and picks Standard on a tie unless a separate spouse itemizes. It does not minimize total tax. |
+| `state_and_local_taxes` | Subset | Schedule A line 5d before the line 5e limit. Exclude these taxes from the other itemized amounts. |
+| `federal_itemized` | Subset | Supply non-tax deductions for regular tax and AMT separately. The difference affects Form 6251 line 3 when itemizing. |
+| `itemized_deductions` | Subset | Legacy non-tax total treated as equally deductible for AMT. A nonzero amount conflicts with federal_itemized. |
+| `qualified_tips` | Subset | Eligible employee tips already in wages, Schedule 1-A Part II. Separate filers cannot claim the deduction. |
+| `qualified_overtime` | Subset | Eligible premium included in wages, Part III. Together with tips cannot exceed wages. Separate filers cannot claim it. |
+| `vehicle_loan_interest` | Subset | Verified qualifying interest, Part IV. The income reduction uses a full or partial increment. |
+| `filer_65_or_older` | Computes | Age box for the standard deduction. Also used for Schedule R and the Schedule 1-A senior deduction where eligible. |
+| `spouse_65_or_older` | Subset | Married returns with eligible spouse facts. A separate filer needs the spouse's income, filing and dependency confirmations. |
+| `filer_blind` | Computes | Standard deduction blindness addition. Does not establish age or disability eligibility. |
+| `spouse_blind` | Subset | Married returns with the applicable spouse confirmations. |
+| `filer_claimable_as_dependent` | Subset | Draft dependent worksheet for eligible single, head-of-household and separate filers. Requires verified status and no dependents, family credits, Schedule 1 other amount, Social Security benefits or ISO adjustment. |
+| `spouse_claimable_as_dependent` | Refused | A positive box on a joint return needs the refund-only finding below. Other returns cannot select this box here. |
+
+When a separate spouse itemizes, the standard deduction is zero and an
+explicit Standard election is refused. Auto and Itemized stop above the
+applicable section 68 threshold pending final Schedule A and AMT guidance,
+even if Auto might select Standard. The senior deduction is added back
+for AMT. The other three Schedule 1-A deductions remain in the calculation.
+
+### Children and other dependents
+
+| Input | Status | What the calculation accepts |
+| --- | --- | --- |
+| `num_dependents` | Subset | The combined family calculation allows up to four dependents including older children or a parent. The retirement-only child calculation allows at most two, all eligible for the child credit. |
+| `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. In the combined family calculation each must also be an EIC child. Other dependents can qualify for the other dependent credit. |
+| `num_eitc_children` | Subset | Explicit qualifying count within the dependents, up to four on the family calculation. Four uses the three-child column. Childless cases cover Single, Married/Joint and separate filers with EIC barred. |
+| `eitc_eligible` | Subset | Confirm false for ordinary income without EIC. Leave unset when the family calculation determines eligibility from household facts. A true flag alone cannot establish eligibility. |
+
+Supply birth dates and the children's eligibility facts. For three or more
+child-credit children, Schedule 8812 Part II-B may require actual W-2
+boxes 4 and 6. A case requiring an unsupported Additional Medicare
+withholding adjustment stops. The EIC calculation checks earned income,
+adjusted gross income (AGI) and investment income separately. The draft
+EIC worksheets and Schedule 8812 credit limit and earnings instructions
+can affect both credits.
+
+### Retirement and benefits
+
+| Input | Status | What the calculation accepts |
+| --- | --- | --- |
+| `ira_distributions` | Subset | Gross amount. Confirm a rollover or basis recovery for the untaxed part. |
+| `taxable_ira_distributions` | Subset | Supply line 4b for any positive gross, including explicit zero if fully excluded. Cannot exceed gross. |
+| `pensions` | Subset | Gross qualified-plan pension. Confirm the untaxed part is cost recovery under the Code and the pension is outside pre-retirement disability wages. |
+| `taxable_pensions` | Subset | Supply line 5b for any positive gross, from zero through gross. No early-distribution tax may be due on either distribution type. |
+| `unemployment_compensation` | Computes | Taxable Schedule 1 line 7 amount. Excluded from earned income and NIIT investment income. |
+| `social_security_benefits` | Subset | Supply line 6a. The draft line 6 worksheet uses other income, exempt interest and eligible adjustments. Schedule R uses the untaxed portion. No lump-sum election. |
+| `lived_with_spouse` | Subset | Married/Sep only. Answer whether you lived together at any time during the year. Required for positive benefits and when the answer can affect the elderly credit. |
+
+Only the taxable distribution amounts enter AGI. A fully taxable
+distribution can leave the printed gross line blank. The calculation
+requires facts excluding additional distribution taxes and nonqualified
+plan income. It assumes no separately excluded pension on Schedule R
+line 13b. Check the distribution and benefits instructions below.
+
+For a separate return, living together in January affects taxable benefits
+and Schedule R even if you later separated. For EIC with a qualifying
+child, establish whether you shared a home in the last six months.
+If you did, the alternate route requires the form's legal separation
+condition under state law **and** separate households at year end.
+A written agreement alone does not establish both facts.
+
+### Limits on combining facts
+
+The combined family calculation can include retirement income, benefits,
+business income, investment gains and itemizing. A separate test of the
+credit order applies dependent care, Schedule R, the saver's credit and
+then the child credit against the available tax. It excludes retirement
+and investment combinations. That test and wage-only health savings
+account cases have extra questions in the reference below. They do not
+add care, saver or health savings account inputs to the release contract.
+
+## Decisions awaiting Mike
+
+Four proposed departures from the 2025 input contract remain open.
+
+1. **Non-itemizer charity.** With no line 12f input, explicitly record
+   zero and refuse a known claim that cannot be entered.
+2. **Non-tax itemized deductions.** Require components after their own
+   limits but before section 68. A net amount after that reduction could
+   apply the limit twice and obscure the AMT adjustment.
+3. **Material participation.** Require confirmation for the active
+   business minimum or refuse where the answer affects the deduction.
+4. **Special elections.** Refuse a known unsupported benefit or investment
+   election, including a lump-sum benefit election or a Form 4952 election.
+   Aggregate amounts alone cannot reveal these elections.
+
+Three dependent refusals also await Mike's decision. The private
+calculation currently stops in each case.
+
+- **Joint return with either spouse claimable.** The inputs cannot
+  establish filing solely for a refund. Whose earned income belongs on
+  the worksheet also remains unresolved.
+- **Claimable surviving spouse.** The draft dependent worksheet omits
+  this filing status from its line 3 base amounts.
+- **Claimable filer with unearned income above $2,700.** Form 8615 may
+  require parental tax information. The screen conservatively includes
+  adults and does not let losses in other categories hide positive income.
+
+## Planning rates
+
+Private planning rates estimate the local change in a selected output
+per additional dollar of one supported input. For wages the dollar goes
+to the primary earner, with spouse pay fixed. The calculation moves
+linked wage boxes together where required. It follows the exact arithmetic
+used for the return and converts the resulting rate to a float once.
+An unavailable direction is refused individually or shown as missing
+in a group of rates.
+
+- At a continuous tie, compare the changes for an increase in the input.
+  A minimum follows the smaller slope and a maximum the larger. Brackets
+  and continuous phase-outs use the segment approached.
+- The Tax Table uses the approached row and the bracket rate at its
+  midpoint. Rounding the calculated tax passes through the underlying
+  slope. A small raise may leave your reported tax unchanged.
+- Other floors, including stepped reductions, contribute zero slope.
+  Conditional calculations follow the approached branch, using the
+  planning direction if the actual first-order change is zero. The
+  slope omits jumps at the QBI minimum or credit eligibility cutoffs.
+  At such a jump, compare the two complete returns instead.
+
+## Solving for income
+
+There is no released 2026 inverse solve. The proposed first scope is
+Single with the standard deduction, ordinary income, matching wage boxes,
+no household credits or claimable status, and at most one active business.
+It excludes retirement, gains and itemized facts and requires an explicit
+business type when a business is present. The proposed targets are federal
+total tax or federal AGI. The whole-cent search varies wages up to
+$5 million, taxable interest up to $1.25 million or nonnegative business
+profit up to $1.25 million. Wages cannot fall below tips plus overtime.
+Wage changes also move Medicare and applicable covered wages.
+A tax step can put the target between adjacent cents. Any proposed hit
+or pair of neighbors needs a fresh forward calculation. A rejected
+trial cannot establish that the target is unreachable.
+
+<!-- Generated by scripts/generate_federal_preview.py -->
+
+## What still needs final instructions
+
+These checks block sign-off even where a calculation already runs.
+The IRS links point to the current editions. Check the tax year on
+each document before relying on it.
+
+| Review item and IRS source | What to verify for 2026 |
+| --- | --- |
+| [CreditEarnings](https://www.irs.gov/pub/irs-pdf/p503.pdf) | Check final Pub 503 against Form 2441 instructions p. 4 for a Schedule C profit below the Schedule SE filing floor. Include it per draft Pub 503 p. 12. Verify earned income against final 1040 Worksheet B and Schedule 8812 instructions. |
+| [OrdinaryRoute](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify line 16 method selection and the Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions. |
+| [ChildCreditLimit](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf) | Compute line 13 from the applicable credit limit worksheets in final 2026 Schedule 8812 instructions. |
+| [EarnedIncome8812](https://www.irs.gov/pub/irs-pdf/i1040s8.pdf) | Verify Schedule 8812 line 18a from the final instructions before relying on line 28. |
+| [BusinessDeduction](https://www.irs.gov/pub/irs-pdf/i8995.pdf) | Verify the surviving-spouse threshold of $201,750 versus the joint $403,500. Compute line 13b using final 2026 Form 8995 and instructions. Verify the draft line 11 calculation, aggregation before applying 20% and a single return-level minimum. Reconcile Rev. Proc. 2025-32 section 2.12 with 26 USC 199A(i). Verify that $1,000 of aggregate active QBI gates only the $400 minimum and that the minimum can exceed pre-QBI taxable income. Confirm each spouse uses only their own covered wages, both half-tax deductions sum on Schedule 1 line 15 and each reduces its own business basis. |
+| [BusinessPhaseIn](https://www.irs.gov/pub/irs-pdf/i8995a.pdf) | Verify Schedule A scaling of QBI, wages and UBIA before the Part II limits and Part III phase-in. Confirm the surviving-spouse threshold of $201,750 versus the joint $403,500. Resolve whether 199A(i) tests SSTB income after the 199A(d)(3) reduction or full QBI for the $400 minimum on lines 40 and 41. Currently use reduced QBI. |
+| [ItemizedWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sca.pdf) | Recheck final Schedule A lines 5e and 18, the SALT worksheet and overall deduction limitation. |
+| [ScheduleDWorksheet](https://www.irs.gov/pub/irs-pdf/i1040sd.pdf) | Verify the Schedule D Tax Worksheet including lines 21, 28 and 47. |
+| [PreferentialAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii). |
+| [BaseAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments. |
+| [InvestmentNIIT](https://www.irs.gov/pub/irs-pdf/i8960.pdf) | Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b. |
+| [EICLookup](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the published Pub 596 table. |
+| [DistributionLines](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify fully taxable and partial distributions on lines 4a/b and 5a/b, disability pension routing and Schedule 1 line 7 against final instructions. |
+| [DependentDeduction](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify pp. 36-38, the dependent worksheet and the zero standard deduction when a separate spouse itemizes. Refuse either claimable joint filer pending refund-only and earned income rules, a claimable surviving spouse pending line 3, and claimable filers above $2,700 unearned income pending Form 8615 support. |
+| [SocialSecurityWorksheet](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify the line 6d checkbox and Social Security Benefits Worksheet lines 1 through 18 against final instructions and Pub 915 Worksheet 1. |
+| [GainNIIT](https://www.irs.gov/pub/irs-pdf/i8960.pdf) | Check the allowed capital loss transferred from Form 1040 line 7a to Form 8960 line 5a. |
+
+## Confirmation reference
+
+Only the questions for the selected household and income sources apply.
+Some alternatives are mutually exclusive. Answer from your records.
+An unknown answer cannot establish a required fact.
+
+| Confirmation | What you confirm |
+| --- | --- |
+| `AcceptDraft8995` | The filer accepts provisional Form 8995 lines 11–18, including the income limit and active QBI minimum. |
+| `AcceptDraft8995A` | The filer accepts provisional Form 8995-A lines 2–41 and Schedule A, including service business scaling and the minimum. |
+| `AcceptDraftGainWorksheets` | The filer accepts the provisional Form 1040 line 16 gain worksheets and their transfers to Form 6251 Part III. |
+| `AcceptDraftScheduleA` | The filer accepts provisional Schedule A lines 5e and 18 pending final instructions on the tax cap and overall limit. |
+| `AcceptProvisional8812` | The filer accepts the draft Schedule 8812 line 13 credit limit and line 18a earnings instructions. |
+| `AcceptProvisionalCreditEarnings` | The filer accepts provisional earnings rules for Schedule 8812 line 18a, EIC Worksheet B and, when applicable, Form 2441 lines 4–5. |
+| `ActiveNonfarmNonSSTB` | The active Schedule C business is nonfarm and is not a specified service trade or business for Form 8995. |
+| `ActualWagesOnlyNoDeemedIncome` | Form 2441 lines 4 and 5 use actual wages with no deemed income for a student or disabled spouse. |
+| `AgeRouteOnlyNoDisabilityCredit` | Schedule R eligibility rests only on age. No disability claim or disability income enters line 11. |
+| `AllCTCChildrenAlsoEIC` | Every child on Schedule 8812 line 4 is also a qualifying child for Form 1040 line 27a, before the three-child table cap. |
+| `AllCarePersonsIncluded` | All qualifying persons on Form 2441 line 2 are included in the supplied Schedule 8812 line 4 count. |
+| `AllOwnersEligibleEveryMonth` | Every reported HSA owner was eligible to contribute in each month used for Form 8889 line 3, with full-year eligibility. |
+| `AmountsEligibleAndFullyAllowed` | Schedule 1 lines 5 and 9 reflect allowable amounts after applicable limits. Schedule 1-A amounts meet the eligibility tests before the form's caps and phase-outs. |
+| `AtLeast18` | For Form 8880 eligibility this person was born on or before January 1, 2009. |
+| `AtLeastOneFilerAge25Through64` | The filer or, on a joint return, at least one spouse is age 25 through 64 at year end. |
+| `BeforeSection68` | Both supplied non-tax amounts are after component-specific limits but before any overall section 68 reduction. |
+| `Box5EqualsBox1CoveredWagesCappedAnnualFICA` | For each earner W-2 boxes 1 and 5 agree, Social Security wages equal box 1 capped at $184,500 and annual boxes 4 and 6 use 6.2% of capped wages and 1.45% of Medicare wages, each rounded half up to cents. |
+| `CareAndDependentCreditsOnly` | Form 1040 lines 19–21 include only Schedule 8812 and Form 2441 credits. No refundable credits are claimed. |
+| `CarePaidForWorkNoBenefits` | Form 2441 line 2 covers qualified care for work or job search, without reimbursements, prior-year expenses or Part III benefits. |
+| `CareSaverAndDependentCreditsOnly` | Form 1040 lines 19–21 include only Schedule 8812, Form 2441 and Form 8880 credits. No refundable credits are claimed. |
+| `ChildrenDidNotProvideHalfSupport` | No child provided half or more of their own support. |
+| `ChildrenEmploymentSSNsByDueDate` | Each child has an SSN valid for employment issued by the return due date, including extensions. |
+| `ChildrenInUSHomeAllYear` | Each child lived with the filer in the United States all year, counting qualifying temporary absences. |
+| `ChildrenYoungerUnmarriedUSCitizens` | Each child is an unmarried US citizen younger than the filer or a joint spouse. |
+| `ClaimApplicableRefundableCredits` | The return claims the earned income credit and the additional child tax credit whenever each applies. |
+| `ClaimableStatusVerified` | Another taxpayer can claim this filer under Form 1040 box 12a. The filer verified that status independently of whether anyone files a claim. |
+| `ClaimedChildOrStepchild` | The filer claims their child (including an adopted child) or stepchild among the qualifying children on Schedule 8812 line 4. A foster child alone does not qualify. |
+| `CodeWForCurrentYearOnly` | Form 8889 line 9 uses only 2026 employer contributions reported under W-2 box 12 code W. |
+| `CountedPriorDistributionsOnly` | Form 8880 line 4 includes all and only countable distributions after 2023 through the filing deadline including extensions, shared across columns when the joint-year rule applies. |
+| `CoveredWagesEqualCappedBox1` | Schedule SE line 8a equals this owner's W-2 box 1 capped at the $184,500 Social Security wage base. |
+| `DeferralsAlreadyExcludedFromBox1` | W-2 box 1 already excludes eligible pretax deferrals. The supplied payroll boxes include their applicable payroll tax amounts. |
+| `DeferralsExcludedFromBox1Only` | Form 8880 line 2 deferrals reduce W-2 box 1 but remain in Medicare wages and in Social Security wages up to the wage base. |
+| `DomesticNonfarm` | The reported Schedule C activity is a domestic nonfarm business for Schedule SE line 2 and the section 199A deduction. |
+| `EachW2Boxes1And3And5Equal` | On each W-2, boxes 1, 3 and 5 are equal. Boxes 4 and 6 must equal 6.2% and 1.45% of that earner's wages respectively, each rounded half up once to cents for the year. |
+| `EligibleDependentsOnly` | Every dependent claimed on the return meets the applicable dependent tests. |
+| `EligibleForBasicDeductionOnly` | The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness. |
+| `EligibleHeadOfHousehold` | The filer meets all head of household tests, including the home cost and qualifying person tests. |
+| `EligibleQualifiedDividends` | Form 1040 line 3a includes only dividends eligible for preferential rates after holding-period and other qualification tests. |
+| `EligibleSaversNoDistributions` | Each Form 8880 line 2 contributor was born by January 1, 2009, meets the form's nonstudent test and is not claimed on another return. Neither spouse has a countable line 4 distribution. |
+| `EligibleUnrelatedLicensedCenter` | Form 2441 line 1 identifies an eligible unrelated care center that meets applicable licensing rules. |
+| `EmploymentSSNByDueDate` | This filer has an SSN valid for employment issued by the return due date, including extensions. |
+| `EmploymentSSNsAndUSHomeAllYear` | For Form 1040 line 27a, each filer has an employment-valid SSN by the due date including extensions and a US main home throughout the year. |
+| `FamilyAllocationConfirmed` | Both spouses agree to the reported family HSA allocation on Form 8889 line 6. |
+| `FilingStatusConfirmed` | The filer qualifies for the selected filing status. |
+| `FinalScheduleDComponents` | Schedule D lines 7 and 15 include applicable carryovers. Lines 18 and 19 are the final worksheet amounts included in the long-term gain. |
+| `FixedCoverageAllYear` | Each owner's self-only or family HDHP coverage on Form 8889 line 1 was unchanged throughout 2026. |
+| `JointEligibleInDeathYear` | The filer could have filed jointly in the year of death, whether or not they did. |
+| `LossesFullyAllowed` | Schedule C losses carried to Schedule 1 line 3 are deductible in full after any applicable loss limitations. |
+| `MAGIEqualsAGI` | Form 8960 line 13 modified AGI equals Form 1040 line 11b. |
+| `MaterialParticipation` | Each owner materially participates in the reported business for the active QBI minimum on Form 8995 line 16 or Form 8995-A line 40 and the Form 8960 line 4b exclusion. |
+| `NetSSA1099NoRepaymentOrLumpSumElection` | Form 1040 line 6a is the net Social Security amount from Form SSA-1099 box 5, without repayments or a lump-sum election. |
+| `NoAdditionalDeductions` | No additional deductions, including non-itemizer charity on Form 1040 line 12f or Schedule 1-A deductions for tips, overtime, car loan interest or seniors. |
+| `NoAdditionalMedicareOrRailroadWithholding` | No W-2 includes Additional Medicare Tax or railroad retirement withholding. |
+| `NoAdjustments` | There are no adjustments to income on Schedule 1. |
+| `NoArcherMSA` | No Archer MSA contributions reduce Form 8889 line 5 through line 4. |
+| `NoBusinessWagesOrUBIA` | No section 199A W-2 wages or qualified property basis enters Form 8995-A lines 4 and 7. |
+| `NoCapitalGainDistributions` | No capital gain distributions enter Schedule D line 13 or Form 1040 line 7a. |
+| `NoCarLoanInterest` | No vehicle loan interest deduction on Schedule 1-A Part IV. |
+| `NoCarryovers` | No prior qualified business loss or REIT or partnership loss enters Form 8995 lines 3 and 7. |
+| `NoChildJointReturnOrCompetingClaim` | No child filed a joint return and nobody else has a competing claim to a child. |
+| `NoChurchIncome` | Schedule SE line 5a has no church employee income. |
+| `NoCommunityAllocation` | The reported Form 1040 income and deductions need no community-property allocation on Form 8958. |
+| `NoCommunityDomicile` | Neither spouse was domiciled in AZ, CA, ID, LA, NV, NM, TX, WA or WI at any time during the year. |
+| `NoCooperativeREITOrPTP` | No cooperative adjustment, qualified REIT dividend or publicly traded partnership item affects Form 1040 line 13b. |
+| `NoCredits` | Form 1040 lines 19–21 and refundable credit lines 27a–31 include no credits. |
+| `NoCreditsBeyondAgeAndChildOrOtherTaxes` | Only Schedule R and Schedule 8812 credits may apply on Form 1040 lines 19–21 and 28. No other credits or unreported additional taxes apply. |
+| `NoCreditsBeyondAgeOrOtherTaxes` | Only the age-based Schedule R credit may apply on Form 1040 lines 19–21. There are no refundable credits or additional taxes outside the supplied facts. |
+| `NoCreditsOrOtherTaxes` | No credits or additional taxes apply beyond the amounts computed for this return on Form 1040 lines 17–24a and 27a–31. |
+| `NoDependents` | The return has no dependents. |
+| `NoDisabilityOrNontaxableBenefits` | No disability income or untaxed benefits affect Form 1040 line 1h or Schedule R lines 11 and 13, apart from separately confirmed exclusions outside line 13. |
+| `NoDisallowanceOrForm8862` | This filer has no applicable credit disallowance, claim ban or Form 8862 requirement. |
+| `NoDistributions` | No HSA distribution needs reporting on Form 8889 Part II. |
+| `NoDoubleCounting` | Each dependent is counted once, in only one Schedule 8812 category. |
+| `NoEarlyDistributionTax` | No additional tax on early distributions is due on Form 5329 Part I or Schedule 2 line 8. |
+| `NoElectiveCommunityRegime` | Neither spouse elected community property treatment, including in Alaska, Tennessee or South Dakota. |
+| `NoExcludedPuertoRicoIncome` | No income from Puerto Rico is excluded. |
+| `NoExemptInterestOrAdjustments` | Form 1040 line 2a and Schedule B line 3 are zero. The line 1 interest needs no other adjustment. |
+| `NoForeignAccountOrTrust` | Schedule B Part III requires no foreign account or foreign trust disclosure. |
+| `NoForeignTaxCredit` | No foreign tax credit is claimed. |
+| `NoForm1062` | Form 1062 does not apply. |
+| `NoForm2555` | No filer files Form 2555. |
+| `NoForm4137Tips` | There are no tips reportable on Form 4137. |
+| `NoForm4563` | No income is excluded under Form 4563. |
+| `NoForm4952OrBasisDifference` | No Form 4952 election reduces preferential income and no AMT basis difference changes Schedule D amounts for Form 6251 Part III. |
+| `NoForm4972` | No tax from Form 4972 is included. |
+| `NoForm8919Wages` | There are no wages reportable on Form 8919. |
+| `NoForm8958Allocation` | No community income or deduction allocation applies to either spouse. |
+| `NoForm8978` | There is no adjustment from Form 8978. |
+| `NoIncome` | This spouse has no income to report on Form 1040 lines 1–8. |
+| `NoInvestmentIncome` | The household has no investment income. |
+| `NoJointVenture` | The Schedule C activity involves no joint venture or division of a shared business between spouses. |
+| `NoLine12fCharity` | No non-itemizer charitable deduction on Form 1040 line 12f. |
+| `NoLine8Adjustments` | No foreign or territorial income exclusion increases Form 8880 line 8 above Form 1040 line 11a. |
+| `NoMedicareForOwners` | No HSA owner was enrolled in Medicare during any month used for Form 8889 line 3. |
+| `NoMissedDistributionTax` | No missed required distribution creates excise tax on Form 5329 Part IX. |
+| `NoNomineeAmounts` | All interest and dividends on Schedule B lines 1 and 5 belong to the filers, with no amounts held as nominee. |
+| `NoOptionalMethodsOrExemptions` | Neither the optional methods in Schedule SE Part II nor a self-employment tax exemption applies. |
+| `NoOtherAMTItems` | No other alternative minimum tax adjustments or preferences apply. |
+| `NoOtherAdjustments` | Schedule 1 line 26 includes only adjustments computed from the supplied HSA or business facts. |
+| `NoOtherAgeOrBlindBoxes` | Only the supplied age or blindness boxes apply on Form 1040 line 12d. |
+| `NoOtherBusiness` | No other business contributes profit or loss to Schedule 1 line 3 or Schedule SE. |
+| `NoOtherCredits` | Only the Form 8880 credit on Schedule 3 line 4 is claimed on this return. |
+| `NoOtherCreditsClaimed` | No other credits claimed, including the Form 2441 care credit on Schedule 3 line 2. |
+| `NoOtherCreditsOrTaxes` | All credits and additional taxes on Form 1040 lines 17–24a and 27a–31 are covered by the selected groups. |
+| `NoOtherEICChildren` | There are no other qualifying children for the earned income credit. |
+| `NoOtherEarningsOrAdjustments` | No other earnings or adjustments change Form 1040 line 27a or Schedule 8812 line 18a. |
+| `NoOtherIncomeOrAdjustments` | All Form 1040 lines 1–8 income and Schedule 1 Part II adjustments are accounted for by the supplied facts. |
+| `NoOtherQBIOrCarryovers` | Forms 8995 and 8995-A have no QBI items or carryovers outside the supplied Schedule C businesses and related adjustments. |
+| `NoOtherScheduleRExclusions` | There are no other nontaxable pensions, annuities or disability amounts to include on Schedule R line 13b. |
+| `NoOtherTaxes` | No additional taxes apply beyond those computed for this household. |
+| `NoOtherTaxesBeyondSEAndMedicare` | Schedule 2 includes only the computed Schedule SE tax on line 4 and Form 8959 tax on lines 11 and 17b. |
+| `NoPartIII` | No failure of a testing period requires income or additional tax on Form 8889 Part III. |
+| `NoPartIIIBenefits` | No dependent care benefits, including W-2 box 10 amounts, require Form 2441 Part III. |
+| `NoPassiveQBI` | The rental or passive amounts on Schedule 1 line 5 contribute no qualified business income to Form 8995 or 8995-A. |
+| `NoPreRetirementDisabilityPension` | No pension payment belongs on Form 1040 line 1h as disability pay before minimum retirement age. |
+| `NoPriorExcess` | There is no prior-year HSA excess to report on Form 5329 Part VII line 42. |
+| `NoPuertoRicoResidency` | No filer was a Puerto Rico resident during the year. |
+| `NoQBICarryoversOrOtherQBIItems` | The only Form 1040 line 13b inputs are the reported business profits and their deductible SE tax adjustments, with no QBI loss carryover. |
+| `NoQBIOrCarryovers` | No current qualified business income or prior loss carryover enters Form 1040 line 13b or Form 8995. |
+| `NoQualifiedFunding` | No qualified HSA funding distribution enters Form 8889 line 10. |
+| `NoQualifyingChildForEIC` | There is no qualifying child for the earned income credit. |
+| `NoRailroadCompensation` | No filer received railroad retirement compensation. |
+| `NoReclassifiedWages` | No wage amount on Form 1040 line 1 is reclassified as Schedule C business income. |
+| `NoRegisteredDomesticPartnership` | Neither spouse was in a registered domestic partnership during the year. |
+| `NoReimbursementsOrCarryovers` | No reimbursement, prior-year expense or carryover changes Form 2441 lines 2–3 or 9b. |
+| `NoSALTExclusions` | No foreign or territorial exclusions increase MAGI for the Schedule A line 5e state and local tax limit. |
+| `NoSchedule1AOrCharity` | There is no Form 1040 line 12f charitable deduction or Schedule 1-A line 44 deduction. |
+| `NoSchedule2Line1z` | Schedule 2 line 1z is zero. |
+| `NoScheduleJ` | The return does not use Schedule J income averaging. |
+| `NoTips` | No tips affect W-2 box 7 or Schedule SE line 8a. |
+| `NoUnreportedSpouseCoverage` | All spousal HDHP coverage affecting Form 8889 lines 3 and 6 is reported. |
+| `NoW2` | This person's Form 1040 line 1a includes no W-2 wages. |
+| `NoWorksheetExclusionsOrSpecialAdjustments` | Pub 915 Worksheet 1 has no excluded income on line 5 and requires no special adjustments or alternate worksheet. |
+| `NonTaxAmountsNetOfComponentLimits` | The non-tax amounts for Schedule A line 18 and Form 6251 line 3 already reflect each component's own limits. |
+| `NotAnEICChild` | This filer is not another taxpayer's qualifying child for the earned income credit. |
+| `NotBlind` | This filer does not qualify for the additional standard deduction for blindness. |
+| `NotClaimable` | Nobody else can claim this filer as a dependent. |
+| `NotClaimed` | No other taxpayer claims this person as a dependent for 2026 under the Form 8880 eligibility test. |
+| `NotRemarriedByYearEnd` | The filer did not remarry through December 31, 2026. |
+| `NotStudent` | This person was not a full-time student or full-time farm trainee under the Form 8880 five-calendar-month test. |
+| `OneActiveDomesticQualifiedNonSSTB` | Exactly one active domestic business generates qualified income for Form 1040 line 13b and it is not a specified service business. |
+| `OneActiveDomesticQualifiedNonSSTBEach` | Each spouse has one active domestic qualified business for Form 1040 line 13b and neither is a specified service business. |
+| `OneDomesticPayerPerTypeAtMost` | Schedule B lines 1 and 5 each have at most one payer, located in the United States. |
+| `OneW2` | This filer has exactly one W-2. |
+| `OnlyClaimedOwnChildrenUnder17` | The only dependents are the filer's own children, all claimed on this return and under age 17 at year end. |
+| `OnlySameEligibleChildrenForCTCAndEIC` | The only dependents are the same eligible children for Schedule 8812 line 4 and Form 1040 line 27a. |
+| `OnlyVerifiedCTCChildren` | All dependents qualify for Schedule 8812 line 4, with identifiers verified and no other dependents on line 6. |
+| `OrdinaryCoveredWagesOnly` | W-2 box 5 includes only ordinary wages subject to both Medicare and Social Security, with box 3 capped at the annual wage base. |
+| `OrdinaryWagesOnlyNoCombatClergyOrExcludedPay` | Form 1040 line 1a includes all wages used for EIC, including any separately supplied qualified tips. No unreported tips, combat pay, clergy pay, household employee pay, Medicaid waiver payments or excluded pay change EIC earnings. |
+| `OtherIncomeIsNoninvestment` | The supplied Schedule 1 line 9 other income contributes nothing to Form 8960 Part I. |
+| `OtherLine9NonEarned` | The supplied Schedule 1 line 9 amount contributes no earnings to Form 1040 line 27a or Schedule 8812 line 18a. |
+| `PaidOverHalfHomeCosts` | The filer paid more than half the cost of keeping up the home in 2026. |
+| `PassiveRentAndNoInvestmentExpenses` | Schedule 1 line 5 is fully allowed passive rental income or loss on Form 8960 line 4a. No expenses or allocable taxes remain for Part II. |
+| `PrimaryHasHSA` | The primary filer owns the HSA reported on Form 8889 Part I. |
+| `ProviderNameAddressEINAndPaymentVerified` | The provider name, address, EIN and amount paid on Form 2441 line 1 have been verified. |
+| `ProvisionalEarnedIncomeConfirmed` | The supplied Schedule 8812 line 18a earned income equals the sum of all W-2 box 1 wages. |
+| `ProvisionalLimitConfirmed` | The supplied Schedule 8812 line 13 limit equals Form 1040 line 18 less all applicable prior Schedule 3 credits, including care on line 2 and savings on line 4, floored at zero. |
+| `ProvisionalLine13bConfirmed` | The supplied Form 1040 line 13b is the independently verified provisional QBI deduction for this return, including the taxable income limit. |
+| `QualifiedPlansOnly` | The supplied IRA and pension amounts are from qualifying plans excluded from Form 8960 line 3. |
+| `QualifyingChildrenUnder13DuringCare` | Each person on Form 2441 line 2 was a qualifying child under 13 when care was provided. |
+| `QualifyingRothAndCodeDOnly` | Form 8880 lines 1–2 contain only eligible Roth IRA contributions and W-2 box 12 code D deferrals. |
+| `RegularNonfarmSEOnly` | Schedule SE Part I reports only regular nonfarm self-employment earnings from Schedule C. |
+| `RegularSEMethod` | Schedule SE Part I uses the regular method, with no optional method, exemption or church employee income. |
+| `RequiredIDsValid` | The filers and claimed dependents have the identification numbers required for the credits claimed. |
+| `ResidentAllYear` | For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns. |
+| `SameChildHomeAllYear` | That same child lived with the filer in their home all year. Count temporary absences for school, vacation, business or medical care. Exclude cases relying on the exceptions for birth, death, adoption, placement or kidnapping. |
+| `SameChildrenForCTCAndEIC` | The same children qualify for the child tax credit and the earned income credit. |
+| `ScheduleCLine31Only` | Form 1040 income consists only of Schedule C line 31 profit through Schedule 1 line 3. |
+| `SeparateSoleOwners` | Each spouse separately owns the business on that spouse's Schedule C and reports its profit on their own Schedule SE line 2. |
+| `SignedLine9Verified` | The signed Schedule 1 line 9 contribution is verified after exclusions and loss limits, with no overlap with separately supplied income. |
+| `SoleOwnerOnly` | The named spouse alone owns the business whose Schedule C line 31 enters Schedule SE line 2. |
+| `SpouseDiedIn2024Or2025` | The spouse died in 2024 or 2025. |
+| `SpouseDoesNotItemize` | The spouse does not itemize. Form 1040 box 12b is clear. |
+| `SpouseItemizes` | The separately filing spouse itemizes, so Form 1040 box 12b applies and the standard deduction is zero. |
+| `SpouseNoGrossIncomeNotFilingNotClaimable` | For the spouse's Form 1040 line 12d boxes, the spouse had no gross income, files no return and cannot be claimed by another taxpayer. |
+| `SpouseNotItemizing` | The separately filing spouse does not itemize. Form 1040 box 12b is clear. |
+| `StandardDeduction` | The return uses the standard deduction. |
+| `StatusAndStandardDeductionVerified` | The selected Form 1040 filing status is correct and the filer qualifies for the standard deduction on line 12e under the supplied boxes. |
+| `StatusVerified` | Form 1040 filing status has been verified, including any qualifying person and household costs it requires. |
+| `USMainHomeAllYear` | This filer's main home was in the United States all year. |
+| `Under65` | This filer is under age 65 at year end. |
+| `Under65NotBlindNotClaimable` | For every filer, Form 1040 boxes 12a and 12d for dependency, age and blindness are clear. |
+| `UntaxedIRAIsRolloverOrBasis` | Any IRA amount omitted from Form 1040 line 4b is a rollover or recovery of basis under the Internal Revenue Code. |
+| `UntaxedPensionIsCodeCostRecovery` | The difference between gross pension income and Form 1040 line 5b is recovery of cost under the Code and adds nothing to Schedule R line 13b. |
+| `VerifiedBusinessWagesAlreadyExpensed` | The qualifying W-2 wages on Form 8995-A line 4 are verified business wages already deducted in figuring Schedule C profit. |
+| `VerifiedChildAndOtherDependentCounts` | Each dependent is eligible, identified and counted once on Schedule 8812 line 4 or line 6. |
+| `VerifiedEICChildCount` | The full qualifying child count for Form 1040 line 27a has been verified under Schedule EIC, including relationship, age, residency and competing claims. |
+| `VerifiedQualifiedPropertyBasis` | Form 8995-A line 7 uses verified unadjusted basis immediately after acquisition of qualified property allocable to the business. |
+| `W2AndScheduleCLine31Only` | Form 1040 income consists only of W-2 wages on line 1a and Schedule C line 31 profit through Schedule 1 line 3. |
+| `WagesAndOrdinaryInvestmentIncomeOnly` | Form 1040 income consists only of line 1a wages, line 2b interest and line 3b dividends with zero qualified dividends on line 3a. |
+| `WagesOnly` | All income on the return consists of W-2 wages. |
+| `WorkRelatedCarePaidAndIncurredThisYear` | Form 2441 line 2 column d includes only expenses paid and incurred during 2026 so the filers could work or seek work. |
