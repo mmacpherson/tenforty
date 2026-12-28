@@ -5,6 +5,7 @@ from functools import cache
 
 from pydantic import ValidationError
 
+from tenforty import UnsupportedReturnError
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -31,7 +32,7 @@ from tests.fixtures.development_rates import (
     _planning_runtime,
     _rate,
 )
-from tests.fixtures.development_routing import _validate
+from tests.fixtures.development_routing import PrivateRoutes, _validate, with_state
 from tests.fixtures.projection_policy import RULES, Estimate
 
 
@@ -68,7 +69,7 @@ def _aggregate_inputs(v, estimate):
 def _validate_projection(v):
     if type(v["year"]) is not int or v["year"] != 2026:
         _refuse("year", RULES["route"].treatment)
-    for k in ("state", "state_facts", "state_adjustment", "on_error"):
+    for k in ("state_facts", "state_adjustment", "on_error"):
         if v[k] != SCALAR.parameters[k].default:
             _refuse(k, RULES["route"].treatment)
     if v["backend"] not in ("graph", "auto"):
@@ -88,6 +89,16 @@ def _validate_projection(v):
         _refuse("qbi_is_sstb", "requires a boolean")
     if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
         _refuse("eitc_eligible", "requires a boolean or None")
+    if v["state"] is not None:
+        try:
+            PrivateRoutes.from_manifest(_year()).select(
+                v["year"],
+                v["state"],
+                backend=v["backend"],
+                allow_unvalidated=v["allow_unvalidated"],
+            )
+        except (ValueError, UnsupportedReturnError) as exc:
+            _refuse("state", str(exc))
     try:
         _validate(v)
     except ValidationError as exc:
@@ -132,7 +143,7 @@ def _prepare_projection(*args, **kwargs):
         if estimate.eic
         else {},
     )
-    return v, estimate, prepared
+    return v, estimate, with_state(loaded, v, prepared)
 
 
 def _checked_projection(*args, **kwargs):
