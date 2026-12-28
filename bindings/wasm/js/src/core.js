@@ -14,9 +14,12 @@ export {
 
 function checkYear(year) {
   if (!contract.supported_years.includes(year)) {
-    throw new BrowserContractError(
-      `Expected year ${contract.supported_years.join(" or ")}`,
-    );
+    const expected = `Expected year ${contract.supported_years.join(" or ")}`;
+    if (["string", "number", "boolean"].includes(typeof year)) {
+      const received = typeof year === "string" ? JSON.stringify(year) : year;
+      throw new BrowserContractError(`${expected}. Received ${received}.`);
+    }
+    throw new BrowserContractError(expected);
   }
 }
 
