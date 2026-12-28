@@ -578,9 +578,11 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
             (),
             (),
             tuple(name for r in RULES.values() for name in r.parameters.split()),
-            tuple(r.treatment for r in RULES.values() if not r.open_decision),
+            tuple(r.treatment for r in RULES.values()),
             (
-                *tuple(r.treatment for r in RULES.values() if r.open_decision),
+                "federal_missing_fact — Missing fact the caller can supply. Pass the argument named by identifier.",
+                "federal_pending_guidance — Waiting on final official guidance. No argument resolves the refusal.",
+                "federal_out_of_scope — Outside this estimate's scope. No additional fact resolves the refusal for the same return.",
                 "State returns, income solving, refunds and balances due are unavailable for 2026.",
             ),
             _example(year, None),

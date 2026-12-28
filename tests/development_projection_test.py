@@ -46,9 +46,8 @@ def test_public_signature_and_omission_table():
 
 def test_no_attestations_or_private_parameters():
     """Extra household facts stay outside the scalar contract."""
-    with pytest.raises(DevelopmentRefusalError) as missing:
+    with pytest.raises(RuntimeError, match="NewUnverifiedFact"):
         Estimate().account(["NewUnverifiedFact"])
-    assert missing.value.field == "NewUnverifiedFact"
     for key in (
         "confirmations",
         "filer_birth",
@@ -67,7 +66,6 @@ def test_no_attestations_or_private_parameters():
 @pytest.mark.parametrize(
     ("inputs", "field"),
     [
-        ({"year": 2026, "w2_income": True}, "w2_income"),
         ({"year": 2026, "ira_distributions": 1000}, "taxable_ira_distributions"),
         ({"year": 2026, "pensions": 1000}, "taxable_pensions"),
         (

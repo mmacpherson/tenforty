@@ -430,7 +430,7 @@ def _bind_inputs(
     if not isinstance(input_nodes, Mapping):
         raise DevelopmentRefusalError(
             "Coverage block missing input_nodes mapping",
-            stage="prepare",
+            stage="binding",
             field="coverage.input_nodes",
         )
 
@@ -440,13 +440,13 @@ def _bind_inputs(
         if not isinstance(node_name, str):
             raise DevelopmentRefusalError(
                 f"Logical input {logical_name!r} not mapped in coverage.input_nodes",
-                stage="prepare",
+                stage="binding",
                 field=logical_name,
             )
         if node_name in node_inputs:
             raise DevelopmentRefusalError(
                 f"Multiple logical inputs map to graph node {node_name!r}",
-                stage="prepare",
+                stage="binding",
                 field=node_name,
             )
         node_inputs[node_name] = value
@@ -456,7 +456,7 @@ def _bind_inputs(
     if len(graph_input_names) != len(graph_input_set):
         raise DevelopmentRefusalError(
             "Graph declares duplicate input node names",
-            stage="prepare",
+            stage="binding",
             field="graph.inputs",
         )
     if set(node_inputs.keys()) != graph_input_set:
@@ -465,7 +465,7 @@ def _bind_inputs(
         raise DevelopmentRefusalError(
             f"Prepared inputs do not match graph inputs 1-to-1 "
             f"(missing={missing_nodes}, extra={extra_nodes})",
-            stage="prepare",
+            stage="binding",
             field="graph.inputs",
         )
 

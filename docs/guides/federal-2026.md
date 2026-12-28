@@ -44,7 +44,16 @@ zero-based position in `details["row_index"]`.
 | --- | --- |
 | `federal_missing_fact` | Missing fact the caller can supply. Pass the argument named by `identifier`, including an explicit zero or false answer where applicable. |
 | `federal_pending_guidance` | Waiting on final official guidance. No argument resolves the refusal. |
-| `federal_out_of_scope` | Outside this estimate's scope. No additional fact resolves the refusal for the same return. Invalid inputs must be corrected. |
+| `federal_out_of_scope` | Outside this estimate's scope. No additional fact resolves the refusal for the same return. |
+
+Invalid values raise `ValueError`, including the shared model's
+`ValidationError`, without a refusal code. Graph failures remain runtime
+errors. The three codes describe the federal projection. Existing named
+errors such as `special_rate_gain_with_loss` retain their own codes.
+
+The [draft Form 1040 instructions](https://www.irs.gov/pub/irs-dft/i1040gi--dft.pdf#page=39),
+printed page 38, omit the surviving-spouse amount on dependent
+worksheet line 3. That case awaits final guidance.
 
 For example, an omitted service-business answer above the threshold
 can be supplied as `qbi_is_sstb`. A rental loss that may require a

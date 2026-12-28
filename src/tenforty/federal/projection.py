@@ -6,6 +6,7 @@ from functools import cache
 from pydantic import ValidationError
 
 from tenforty import core
+from tenforty.errors import GraphDirectionalError
 from tenforty.federal.policy import RULES, Estimate
 from tenforty.federal.preparation import (
     _AMOUNTS,
@@ -76,27 +77,6 @@ def _validate_projection(v):
             _refuse(k, RULES["route"].treatment)
     if v["backend"] not in ("graph", "auto"):
         _refuse("backend", RULES["route"].treatment)
-    if type(v["allow_unvalidated"]) is not bool:
-        _refuse("allow_unvalidated", "requires a boolean")
-    if (
-        type(v["spouse_claimable_as_dependent"]) is not bool
-        or v["spouse_claimable_as_dependent"]
-    ):
-        _refuse(
-            "spouse_claimable_as_dependent",
-            "requires a boolean",
-            condition="spouse_claim"
-            if v["spouse_claimable_as_dependent"] is True
-            else None,
-        )
-    for k in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
-        if v[k] is None and k != "num_dependents":
-            continue
-        _credit_count(k, v[k])
-    if type(v["qbi_is_sstb"]) is not bool:
-        _refuse("qbi_is_sstb", "requires a boolean")
-    if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
-        _refuse("eitc_eligible", "requires a boolean or None")
     try:
         core.refuse_aggregate_with_owner_split(v)
         row = TaxReturnInput(**{k: v[k] for k in TaxReturnInput.model_fields if k in v})
@@ -104,6 +84,15 @@ def _validate_projection(v):
     except ValidationError as exc:
         error = exc.errors()[0]
         if not error["loc"]:
+            if (
+                v["filing_status"] == "Widow(er)"
+                and v["filer_claimable_as_dependent"] is True
+            ):
+                _refuse(
+                    "filer_claimable_as_dependent",
+                    "missing surviving-spouse worksheet amount",
+                    condition="survivor_claim",
+                )
             if v["filing_status"] == "Married/Joint":
                 for owner, other in (("filer", "spouse"), ("spouse", "filer")):
                     key = owner + "_self_employment_income"
@@ -118,17 +107,21 @@ def _validate_projection(v):
                     _refuse(taxable, "missing taxable amount", condition=taxable)
                 if not v[gross] and v[taxable]:
                     _refuse(gross, "missing gross amount", condition=gross)
-        key = next(
-            (k for k in sorted(v, key=len, reverse=True) if k in error["msg"]), "inputs"
-        )
-        _refuse((error["loc"] or (key,))[0], error["msg"])
-    except ValueError as exc:
+        raise
+    for key in ("allow_unvalidated", "spouse_claimable_as_dependent", "qbi_is_sstb"):
+        if type(v[key]) is not bool:
+            raise ValueError(f"{key} requires a boolean")
+    if v["spouse_claimable_as_dependent"]:
         _refuse(
-            next(
-                (k for k in sorted(v, key=len, reverse=True) if k in str(exc)), "inputs"
-            ),
-            str(exc),
+            "spouse_claimable_as_dependent",
+            "claimable spouse",
+            condition="spouse_claim",
         )
+    if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
+        raise ValueError("eitc_eligible requires a boolean or None")
+    for k in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+        if v[k] is not None or k == "num_dependents":
+            _credit_count(k, v[k])
 
 
 def _prepare_projection(*args, **kwargs):
@@ -254,9 +247,7 @@ def _rate_point(args, kwargs, output, wrt=None):
     v, estimate, prepared, _, _ = _checked_projection(*args, **kwargs)
     loaded = _year()
     if not isinstance(output, str):
-        raise DevelopmentRefusalError(
-            "Expected a named output", stage="rate", field="output"
-        )
+        raise ValueError("Expected a named output")
     if output == "federal_earned_income_credit" and estimate.eic is None:
         for key in ("eitc_eligible", "num_eitc_children"):
             if v[key] is None:
@@ -298,7 +289,15 @@ def _rate_point(args, kwargs, output, wrt=None):
 def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs):
     """One exact planning tangent from the scalar projection."""
     exact, nodes, axes = _rate_point(args, kwargs, output, wrt)
-    if not isinstance(wrt, str) or axes.get(wrt) is None:
+    if not isinstance(wrt, str) or wrt not in SCALAR.parameters:
+        raise GraphDirectionalError(
+            f"Unknown marginal rate input {wrt!r}",
+            code="planning_rate_unavailable",
+            stage="directional",
+            field=wrt,
+            identifier=output,
+        )
+    if axes.get(wrt) is None:
         raise DevelopmentRefusalError(
             "Unavailable projection direction",
             stage="rate",

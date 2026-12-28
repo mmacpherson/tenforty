@@ -1,5 +1,6 @@
 """Federal graph rates shared by scalar and worksheet requests."""
 
+from tenforty.errors import GraphDirectionalError
 from tenforty.federal.preparation import (
     _AMOUNTS,
     _GAINS,
@@ -10,6 +11,7 @@ from tenforty.federal.runtime import (
     DevelopmentRefusalError,
     _filing_status_to_runtime,
 )
+from tenforty.models import InterpretedTaxReturn
 
 
 def _blocked_increases(values):
@@ -81,6 +83,13 @@ def _outputs(loaded, prepared, output):
         "federal_se_tax": ["se"],
         "federal_additional_medicare_tax": ["medicare_wages", "medicare_se"],
     }
+    if output not in InterpretedTaxReturn.model_fields:
+        raise GraphDirectionalError(
+            f"Unknown marginal rate output {output!r}",
+            code="planning_rate_unavailable",
+            stage="directional",
+            identifier=output,
+        )
     if output not in keys:
         raise DevelopmentRefusalError(
             "Unavailable rate output", stage="rate", field=output
@@ -94,7 +103,9 @@ def _rate(exact, outputs, name, seeds):
     try:
         return exact._planning_rate(outputs, seeds)
     except (ValueError, OverflowError) as exc:
-        raise DevelopmentRefusalError(str(exc), stage="rate", field=name) from exc
+        raise GraphDirectionalError(
+            str(exc), code="planning_rate_unavailable", stage="directional", field=name
+        ) from exc
 
 
 def _planning_runtime(loaded, prepared, values):

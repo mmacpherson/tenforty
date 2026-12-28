@@ -261,9 +261,7 @@ class Estimate:
                     self.used.add(key)
                     break
             else:
-                raise DevelopmentRefusalError(
-                    "No estimate policy", stage="prepare", field=name
-                )
+                raise RuntimeError(f"No estimate policy for {name}")
 
     def _shared_records(self, values, net_qbi):
         """Use released semantic IDs for conventions shared with 2024/25."""

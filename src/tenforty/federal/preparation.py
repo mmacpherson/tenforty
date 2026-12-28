@@ -447,13 +447,13 @@ def _retirement_inputs(coverage, flags, values, *, family, estimate=None):
 def _schedule_a(facts, values):
     election = values["standard_or_itemized"]
     if election not in ("Standard", "Itemized", "Auto"):
-        _refuse("standard_or_itemized", "requires Standard, Itemized or Auto")
+        raise ValueError("standard_or_itemized requires Standard, Itemized or Auto")
     item = values["federal_itemized"]
     if item is not None and not isinstance(item, FederalItemized):
-        _refuse("federal_itemized", "requires FederalItemized or None")
+        raise ValueError("federal_itemized requires FederalItemized or None")
     legacy = _cents("itemized_deductions", values["itemized_deductions"])
     if legacy and item is not None:
-        _refuse("itemized_deductions", "cannot be combined with federal_itemized")
+        raise ValueError("itemized_deductions cannot be combined with federal_itemized")
     # The released graph allows the whole legacy non-tax amount for AMT.
     regular = (
         _cents("federal_itemized.regular_tax", item.regular_tax) if item else legacy
@@ -680,7 +680,7 @@ def _family_withholding(values, wages):
 def _credit_count(name, value):
     # Preserve integer counts through the raw numeric input transport.
     if type(value) is not int or not 0 <= value <= 2**53:
-        _refuse(name, "requires a nonnegative exactly representable count")
+        raise ValueError(f"{name} requires a nonnegative exactly representable count")
 
 
 def _investment_credits(policy, boxes, values, *, withholding):
@@ -959,7 +959,7 @@ def _ordinary(
     status = values["filing_status"]
     claimable = values[_CLAIMABLE]
     if type(claimable) is not bool:
-        _refuse(_CLAIMABLE, "must be boolean")
+        raise ValueError(f"{_CLAIMABLE} must be boolean")
     if claimable:
         if status == "Married/Joint":
             _refuse(
@@ -988,13 +988,13 @@ def _ordinary(
     }
     for name, node in _BOXES.items():
         if type(values[name]) is not bool:
-            _refuse(name, "must be boolean")
+            raise ValueError(f"{name} must be boolean")
         if (
             name.startswith("spouse_")
             and values[name]
             and status not in ("Married/Sep", "Married/Joint")
         ):
-            _refuse(name, "requires a married return")
+            raise ValueError(f"{name} requires a married return")
         assignments[node] = float(values[name])
     cents = {}
     preferential = _has_gains(facts)
@@ -1028,7 +1028,9 @@ def _ordinary(
     if preferential:
         special = cents["collectibles_gain"] + cents["unrecaptured_section_1250_gain"]
         if special and special > cents["long_term_capital_gains"]:
-            _refuse("long_term_capital_gains", "must include both special amounts")
+            raise ValueError(
+                "long_term_capital_gains must include both special amounts"
+            )
         if special and cents["short_term_capital_gains"] < 0:
             _refuse(
                 "short_term_capital_gains", "cannot net a loss against special amounts"
@@ -1084,7 +1086,7 @@ def _ordinary(
         else:
             estimate.account(required)
         if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
-            _refuse("facts.business", "invalid business input bindings")
+            raise RuntimeError("Invalid business input bindings")
         assignments.update(extra)
         policy = dict(
             policy,
@@ -1119,7 +1121,7 @@ def _ordinary(
             or extra.keys() & assignments.keys()
             or not extra.keys() <= set(policy["zero_inputs"])
         ):
-            _refuse("retirement", "invalid retirement input bindings")
+            raise RuntimeError("Invalid retirement input bindings")
         assignments.update(extra)
         policy = dict(
             policy,
@@ -1143,10 +1145,7 @@ def _ordinary(
             or extra.keys() & assignments.keys()
             or not keys.issubset(policy["zero_inputs"])
         ):
-            _refuse(
-                "retirement" if retirement_children else "investment_eic",
-                "invalid credit bindings",
-            )
+            raise RuntimeError("Invalid credit bindings")
         assignments.update(extra)
         policy = dict(
             policy,
@@ -1171,14 +1170,14 @@ def _ordinary(
     if itemizing:
         schedule_a = _schedule_a(facts, values)
         if schedule_a.keys() & assignments.keys():
-            _refuse("facts.itemized", "multiple writers for Schedule A")
+            raise RuntimeError("Multiple writers for Schedule A")
         assignments.update(schedule_a)
     if status == "Married/Sep":
         for k in ("qualified_tips", "qualified_overtime"):
             if cents[k]:
                 _refuse(k, "requires joint filing if married", condition=k)
     if cents["qualified_tips"] + cents["qualified_overtime"] > wages:
-        _refuse("w2_income", "must include all qualified tips and overtime")
+        raise ValueError("w2_income must include all qualified tips and overtime")
     # A signed total identifies no particular line 8 source or EIC election.
     assignments["us_schedule_1_NetOther"] = (
         assignments["us_schedule_1_L8z"] if signed else 0
@@ -1208,7 +1207,7 @@ def _ordinary(
 
     lived = values["lived_with_spouse"]
     if lived is not None and (not separate or type(lived) is not bool):
-        _refuse("lived_with_spouse", "requires a boolean for a separate return")
+        raise ValueError("lived_with_spouse requires a boolean for a separate return")
     # A forced smaller deduction or ISO can leave tax below the age
     # credit cutoff even when the standard deduction alone would not.
     forced = itemizing and (

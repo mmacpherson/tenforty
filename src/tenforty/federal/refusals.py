@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from typing import NamedTuple
 
+from tenforty.errors import GraphRuntimeError
 from tenforty.models import UnsupportedReturnError
 
 from .runtime import DevelopmentRefusalError
@@ -115,7 +116,7 @@ REFUSALS = {
     "RentalNotBusiness461": Refusal(
         OUTSIDE,
         "rental_income",
-        "This rental loss may require a Form 461 adjustment outside the estimate.",
+        "This estimate excludes rental losses large enough to require a Form 461 adjustment if the rental is a trade or business.",
     ),
     "qbi_is_sstb": Refusal(
         MISSING,
@@ -187,9 +188,9 @@ REFUSALS = {
         "A claimable spouse requires a refund-only filing check outside this estimate.",
     ),
     "survivor_claim": Refusal(
-        OUTSIDE,
+        PENDING,
         "filer_claimable_as_dependent",
-        "The dependent worksheet does not specify a surviving-spouse base amount.",
+        "The draft dependent worksheet omits the surviving-spouse amount on line 3. This estimate awaits final instructions.",
     ),
     "child_tax": Refusal(
         OUTSIDE,
@@ -213,11 +214,18 @@ def _explain(error):
             error.field,
             "A marginal rate for this input or output is outside the estimate.",
         )
-    if error.stage in {"admit", "prepare"}:
+    if error.stage == "admit":
+        raise ValueError(error.reason) from error
+    if error.stage == "prepare":
         return Refusal(OUTSIDE, error.field, error.reason)
-    return Refusal(
-        OUTSIDE, "year", "The 2026 federal calculation could not be completed."
-    )
+    if isinstance(error.__cause__, GraphRuntimeError):
+        raise error.__cause__
+    raise GraphRuntimeError(
+        "The 2026 federal graph could not be loaded or evaluated.",
+        code="federal_graph_failure",
+        stage=error.stage,
+        field=error.field,
+    ) from error
 
 
 @contextmanager

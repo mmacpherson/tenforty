@@ -3,9 +3,12 @@
 from inspect import signature
 
 import pytest
+from pydantic import ValidationError
 
 import tenforty as tf
-from tenforty.federal.refusals import MISSING, OUTSIDE, PENDING, REFUSALS
+from tenforty.federal.projection import _prepare_projection, _year
+from tenforty.federal.refusals import MISSING, OUTSIDE, PENDING, REFUSALS, public_errors
+from tenforty.federal.runtime import DevelopmentRefusalError
 
 pytestmark = pytest.mark.requires_graph
 
@@ -124,7 +127,7 @@ def test_rate_only_question(inputs, key):
         ),
         (
             dict(filing_status="Widow(er)", filer_claimable_as_dependent=True),
-            OUTSIDE,
+            PENDING,
             "filer_claimable_as_dependent",
         ),
         (
@@ -132,8 +135,6 @@ def test_rate_only_question(inputs, key):
             OUTSIDE,
             "filer_claimable_as_dependent",
         ),
-        (dict(pensions=1, taxable_pensions=2), OUTSIDE, "taxable_pensions"),
-        (dict(qbi_is_sstb=1), OUTSIDE, "qbi_is_sstb"),
         (
             dict(**EIC, eitc_eligible=True, num_eitc_children=1, schedule_1_income=1),
             OUTSIDE,
@@ -159,3 +160,105 @@ def test_question_in_mixed_batch():
         "taxable_pensions",
         1,
     )
+
+
+@pytest.mark.parametrize(
+    "inputs",
+    [
+        dict(pensions=1, taxable_pensions=2),
+        dict(num_dependents=-1),
+        dict(w2_income="invalid"),
+        dict(num_ctc_dependents=1),
+        dict(
+            short_term_capital_gains=-1, collectibles_gain=1, long_term_capital_gains=2
+        ),
+    ],
+)
+def test_released_validation(inputs):
+    """Retain model validation and the released unsupported special-gain code."""
+    for f in (
+        tf.evaluate_return,
+        tf.evaluate_returns,
+        tf.marginal_rate,
+        tf.marginal_rates,
+    ):
+        for year in (2024, 2025, 2026):
+            with pytest.raises(ValueError) as caught:
+                f(year=year, **inputs)
+            if "collectibles_gain" in inputs:
+                assert isinstance(caught.value, tf.UnsupportedInputError)
+                assert caught.value.code == "special_rate_gain_with_loss"
+            else:
+                assert isinstance(caught.value, ValidationError)
+                assert not hasattr(caught.value, "code")
+
+
+@pytest.mark.parametrize(
+    "inputs,key",
+    [
+        (dict(w2_income=True), "w2_income"),
+        (dict(qbi_is_sstb=1), "qbi_is_sstb"),
+        (dict(qualified_tips=10, w2_income=1), "w2_income"),
+    ],
+)
+def test_invalid_preview_value(inputs, key):
+    """Stricter preview constraints still give an ordinary validation error."""
+    with pytest.raises(ValueError, match=key) as caught:
+        tf.evaluate_return(2026, **inputs)
+    assert not isinstance(caught.value, tf.UnsupportedReturnError)
+
+
+@pytest.mark.parametrize("stage", ["binding", "load", "evaluate"])
+def test_internal_failure_is_not_a_scope_decision(stage):
+    """Missing artifacts and failed graph operations have no public tax remedy."""
+    with pytest.raises(tf.GraphRuntimeError) as caught, public_errors():
+        raise DevelopmentRefusalError("broken graph", stage=stage, field="manifest")
+    assert caught.value.code == "federal_graph_failure"
+    assert caught.value.stage == stage
+
+
+def test_public_guard_reachability():
+    """Partition every guard by the ordinary projection's bindings and exceptions."""
+    guards = set(_year().coverage["require_zero"])
+    reachable = {
+        "us_form_8995_Over",
+        "us_schedule_a_Over",
+        "us_form_6251_SeparateAdjustment",
+    }
+    inert = {
+        "us_form_2441_Benefits",
+        "us_form_8889_Invalid",
+        "us_form_8889_Excess",
+        "us_form_8812_Mismatch",
+    }
+    se = {g for g in guards if g.startswith("se_scope_")}
+    for inputs in (
+        {},
+        dict(self_employment_income=1500, num_dependents=1, w2_income=60000),
+    ):
+        prepared = _prepare_projection(2026, **inputs)[2]
+        remaining = guards - set(prepared.allow_nonzero)
+        assert remaining == reachable | inert | (set() if inputs else se)
+        raw = prepared.node_inputs
+        assert raw["us_form_8812_AutoLimit"] == 1
+        assert not any(
+            value
+            for k, value in raw.items()
+            if k.startswith(("us_form_2441_", "us_form_8889_"))
+        )
+        if not inputs:
+            assert not any(
+                raw[k]
+                for k in (
+                    "us_schedule_1_FirstBusiness",
+                    "us_schedule_1_SecondBusiness",
+                    "se_scope_Supplied",
+                )
+            )
+
+
+def test_guide_names_refusal_codes():
+    """The API guide and written guidance distinguish questions from limits."""
+    guide = tf.guide(year=2026)
+    for code in (MISSING, PENDING, OUTSIDE):
+        assert any(text.startswith(code) for text in guide.limitations)
