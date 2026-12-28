@@ -10,7 +10,8 @@ from pydantic import ValidationError
 
 from scripts.generate_federal_preview import MARKER as MANIFEST_MARKER
 from scripts.generate_federal_preview import PAGE
-from tenforty import evaluate_return
+from tenforty import evaluate_return, state_facts
+from tenforty.models import InterpretedTaxReturn
 from tests.development_runner import DevelopmentRefusalError
 from tests.fixtures.development_preparation import _result
 from tests.fixtures.development_projection import (
@@ -18,6 +19,7 @@ from tests.fixtures.development_projection import (
     _year,
     project_2026,
 )
+from tests.fixtures.projection_outputs import STATE_DEFAULTS
 from tests.fixtures.projection_policy import MARKER, RULES, Estimate, render
 from tests.fixtures.projection_replay import _cell, _request, replay
 
@@ -133,8 +135,10 @@ def test_counts_and_eligibility():
         == explicit.federal_child_tax_credit
         > other.federal_child_tax_credit
     )
-    assert "preview.children" in {a.id for a in omitted.assumptions}
-    assert "preview.children" not in {a.id for a in other.assumptions}
+    assert state_facts.CTC_QUALIFYING_CHILDREN_ID in {a.id for a in omitted.assumptions}
+    assert state_facts.CTC_QUALIFYING_CHILDREN_ID not in {
+        a.id for a in other.assumptions
+    }
     assert omitted.federal_earned_income_credit is None
     assert project_2026(**args, eitc_eligible=False).federal_earned_income_credit == 0
     assert project_2026(**args, eitc_eligible=True).federal_earned_income_credit is None
@@ -249,9 +253,10 @@ def test_joint_estimate_and_owner_mirror():
     """An unsplit business uses zero covered wages regardless of household wages."""
     args = dict(year=2026, filing_status="Married/Joint", w2_income=150000)
     household = project_2026(**args, self_employment_income=100000)
-    assert {"preview.owners", "preview.medicare"} <= {
-        a.id for a in household.assumptions
-    }
+    assert {
+        state_facts.JOINT_SCHEDULE_SE_ID,
+        state_facts.FEDERAL_MEDICARE_WAGES_ID,
+    } <= {a.id for a in household.assumptions}
     for owner, other in (("filer", "spouse"), ("spouse", "filer")):
         split = {
             owner + "_self_employment_income": 100000,
@@ -338,7 +343,27 @@ REACH = {
 @pytest.mark.requires_graph
 def test_public_input_reach():
     """Replay independent totals and determined EIC, pinning each reason by status."""
-    actual = Counter((status, reason) for _, _, status, reason, _ in replay())
+    compared = Counter()
+    actual = Counter((status, reason) for _, _, status, reason, _ in replay(compared))
+    assert compared == {
+        "total_tax": 3692,
+        "federal_total_tax": 3692,
+        "federal_taxable_income": 3692,
+        "federal_effective_tax_rate": 3692,
+        "federal_adjusted_gross_income": 3692,
+        "federal_tax_bracket": 3692,
+        "federal_income_tax": 3651,
+        "federal_amt": 3651,
+        "federal_additional_medicare_tax": 3269,
+        "federal_child_tax_credit": 2814,
+        "federal_qbi_deduction": 2492,
+        "federal_se_tax": 2261,
+        "federal_niit": 2158,
+        "federal_earned_income_credit": 1237,
+    }
+    assert set(InterpretedTaxReturn.model_fields) == set(compared) | set(
+        STATE_DEFAULTS
+    ) | {"assumptions"}
     assert actual == Counter(
         {
             (status, reason): n
@@ -347,3 +372,61 @@ def test_public_input_reach():
             if n
         }
     )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize(
+    "inputs",
+    [
+        dict(
+            w2_income=80000,
+            ira_distributions=5000,
+            taxable_ira_distributions=1000,
+            num_dependents=1,
+            long_term_capital_gains=5000,
+            collectibles_gain=1000,
+        ),
+        dict(
+            filing_status="Married/Joint", w2_income=60000, self_employment_income=50000
+        ),
+        dict(
+            filing_status="Married/Joint",
+            w2_income=60000,
+            filer_self_employment_income=-5000,
+            spouse_self_employment_income=0,
+            filer_social_security_wages=30000,
+            spouse_social_security_wages=30000,
+        ),
+    ],
+)
+def test_shared_assumption_identity(year, inputs):
+    """Match the released IDs, state, input path and value for shared conventions."""
+
+    def identities(result):
+        return {
+            (a.id, a.state, a.input_path, a.value)
+            for a in result.assumptions
+            if a.id.startswith("federal.")
+        }
+
+    released = identities(evaluate_return(year=year, backend="graph", **inputs))
+    assert released
+    assert identities(project_2026(2026, **inputs)) == released
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("inputs", "missing"),
+    [({}, "eitc_eligible"), ({"eitc_eligible": True}, "num_eitc_children")],
+)
+def test_unknown_fields_name_the_missing_fact(inputs, missing):
+    """Distinguish an absent EIC fact from a zero rate denominator."""
+    result = project_2026(2026, w2_income=1000, **inputs)
+    assert (
+        result.federal_earned_income_credit is result.federal_effective_tax_rate is None
+    )
+    records = {
+        a.id: a.input_path for a in result.assumptions if a.value == "undetermined"
+    }
+    assert records == {"preview.eic": missing, "preview.effective": None}

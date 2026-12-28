@@ -8,7 +8,6 @@ tax amounts. The last column flags 2025 admission on a refusal or a lost EIC fig
 
 import csv
 from decimal import Decimal
-from fractions import Fraction
 from pathlib import Path
 
 from tenforty import FederalItemized, evaluate_return
@@ -60,6 +59,7 @@ from tests.development_runner import DevelopmentRefusalError
 from tests.fixtures.business_lines_2026 import phase_in_request
 from tests.fixtures.development_projection import _year, project_2026
 from tests.fixtures.ordinary_lines_2026 import ordinary_request
+from tests.fixtures.projection_outputs import check_outputs, form_cell, normalize
 from tests.fixtures.retirement_request_2026 import retirement_request
 
 ADAPTERS = {
@@ -280,31 +280,20 @@ def _request(group, row):
 
 
 def _cell(row, line):
-    for key, value in row.items():
-        if value and key.lower().removeprefix("prov_") in {
-            prefix + line for prefix in ("f1040_l", "f1040_", "1040_", "l")
-        }:
-            return float(Fraction(value.removeprefix("PROV_").removesuffix("~")))
-    return None
+    amount = form_cell(normalize(row), line)
+    return float(amount) if amount is not None else None
 
 
-def _check(v, row):
-    expected = _cell(row, "24a")
+def _check(v, row, compared=None):
+    cells = normalize(row)
+    expected = form_cell(cells, "24a")
     try:
         result = project_2026(**v)
     except DevelopmentRefusalError as exc:
         return exc.field
     if expected is None:
         return "no total"
-    # The same absolute transport allowance as the fixture replays, including
-    # rational results and decimal columns printed to ten places.
-    for line, actual in (
-        ("24a", result.total_tax),
-        ("19", result.federal_child_tax_credit),
-    ):
-        amount = _cell(row, line)
-        if amount is not None and abs(actual - amount) > 1e-8:
-            raise AssertionError((line, v, amount, actual))
+    checked = check_outputs(result, cells, v)
     if row.get("in_eic_disallowance") == "unknown":
         assert result.federal_earned_income_credit is None
         return "unknown EIC eligibility"
@@ -328,10 +317,14 @@ def _check(v, row):
             and result.federal_earned_income_credit == 0
         )
         return "separated exception"
+    if compared is not None:
+        compared.update(checked)
+        if credit is not None:
+            compared["federal_earned_income_credit"] += 1
     return "reached"
 
 
-def replay():
+def replay(compared=None):
     """Yield the source, one-based data row, status, outcome and departure flag."""
     root = Path(__file__).parent
     paths = [*root.glob("*2026*/**/cases.csv"), root / "qss-wages-2026/controls.csv"]
@@ -347,7 +340,7 @@ def replay():
                     continue
                 else:
                     v, missing = _request(group, row)
-                reason = missing or _check(v, row)
+                reason = missing or _check(v, row, compared)
                 departure = False
                 if not missing and reason not in {
                     "reached",
