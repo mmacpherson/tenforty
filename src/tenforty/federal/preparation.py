@@ -1246,14 +1246,21 @@ def _result(
     prepared: PreparedDevelopmentInputs,
 ) -> InterpretedTaxReturn:
     nodes = _RESULT_NODES
+    if prepared.state_tax_node:
+        nodes = nodes | {"state_tax": prepared.state_tax_node}
     if prepared.legacy_itemized:
         nodes = nodes | {"itemizes": "us_schedule_a_Selected"}
     lines = _evaluate_prepared(loaded, prepared, additional_outputs=nodes)
     tax = lines["L24a"]
+    state_tax = lines["state_tax"] if prepared.state_tax_node is not None else 0.0
+    records = prepared.state_records
+    if lines.get("itemizes"):
+        records = (state_facts.legacy_itemized_assumption("graph"), *records)
     # The wage variants require actual box 5 and explicit child counts.
     # Credit groups compute EIC. An explicit exclusion also determines zero.
     return InterpretedTaxReturn(
-        total_tax=tax,
+        total_tax=tax + state_tax,
+        state_total_tax=state_tax,
         federal_total_tax=tax,
         federal_income_tax=lines["income_tax"],
         federal_adjusted_gross_income=lines["agi"],
@@ -1269,7 +1276,5 @@ def _result(
         federal_earned_income_credit=0
         if prepared.eic_ineligible
         else lines.get("L27a"),
-        assumptions=(state_facts.legacy_itemized_assumption("graph"),)
-        if lines.get("itemizes")
-        else (),
+        assumptions=records,
     )

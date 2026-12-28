@@ -25,6 +25,11 @@ def _gain_axes(axes, values):
 
 
 def _outputs(loaded, prepared, output):
+    if prepared.state_tax_node:
+        if output == "state_total_tax":
+            return [prepared.state_tax_node]
+        if output == "total_tax":
+            return [loaded.coverage["output"]["node"], prepared.state_tax_node]
     if output in ("total_tax", "federal_total_tax"):
         return [loaded.coverage["output"]["node"]]
     if output == "federal_earned_income_credit" and "L27a" in prepared.credit_outputs:

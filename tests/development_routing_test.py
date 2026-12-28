@@ -38,7 +38,7 @@ BASE = dict(w2_income=50000, eitc_eligible=False)
 
 @pytest.fixture(scope="module")
 def routes():
-    """No state is present in the actual private graph."""
+    """Inject federal-only readiness to exercise the state gate."""
     return private.PrivateRoutes(load_development_year(2026), {2026: frozenset({None})})
 
 

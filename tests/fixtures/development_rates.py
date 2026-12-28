@@ -138,7 +138,7 @@ def _point(loaded, facts, args, kwargs, output, wrt):
     bound = SCALAR.bind(*args, **kwargs)
     supplied = frozenset(bound.arguments)
     bound.apply_defaults()
-    routes = PrivateRoutes(loaded, {2026: frozenset({None})})
+    routes = PrivateRoutes.from_manifest(loaded)
     prepared = routes.prepare_scalar(facts, bound.arguments, supplied)
     _evaluate_prepared(loaded, prepared)
     outputs = _outputs(loaded, prepared, output)

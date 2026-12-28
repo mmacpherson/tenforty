@@ -265,3 +265,20 @@ def test_backend_matches_public():
     assert backend.evaluate_batch(2026, None, columns, ["Single"])["total_tax"] == [
         result.total_tax
     ]
+
+
+@pytest.mark.parametrize("code", "AK FL NV SD TN TX WA WY".split())
+def test_state_mapping_does_not_enable_2026(code):
+    """The year-independent output mapping alone cannot open a route."""
+    from tenforty.graph_scope import graph_state_in_scope
+    from tenforty.mappings import STATE_FORM_NAMES, state_output_lines
+
+    state = OTSState(code)
+    assert STATE_FORM_NAMES[state] == f"{code.lower()}_notax"
+    assert state_output_lines(state, 2026) == {
+        "state_total_tax": f"L1_{code.lower()}_tax"
+    }
+    assert not routing.graph_covers(2026, state)
+    assert not graph_state_in_scope(state, 2026)
+    with pytest.raises(tf.UnsupportedReturnError, match="2026"):
+        routing.select_backend("graph", 2026, state, allow_unvalidated=True)

@@ -9,7 +9,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tenforty.models import Assumption
 
 EXPECTED_SCHEMA_VERSION = 3
 
@@ -90,6 +93,8 @@ class PreparedDevelopmentInputs:
     check_business_schedule_r: bool = False
     check_business_type: bool = False
     legacy_itemized: bool = False
+    state_tax_node: str | None = None
+    state_records: tuple[Assumption, ...] = ()
 
 
 def _require_non_bool_int(value: Any, *, stage: str, field: str) -> int:
@@ -598,7 +603,7 @@ def packaged_year():
     manifest = folder / "us_tax_graph_2026.manifest.json"
     if (
         hashlib.sha256(manifest.read_bytes()).hexdigest()
-        != "3b3fdd7abc1d92a9b80bec32b469e0eb3cb9fe57be2d80d2dfb4572caee9b82f"
+        != "e98f2b7c9f2532caceedeae4e5f76b792bea57bcefd31ad10060820ff6d822de"
     ):
         raise DevelopmentRefusalError(
             "Unexpected 2026 coverage manifest", stage="load", field="manifest"
