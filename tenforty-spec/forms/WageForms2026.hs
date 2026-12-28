@@ -9,6 +9,7 @@ module WageForms2026 (wageForms, retirementInputs, excludedInputs, boxInputs, bo
 import Control.Monad (forM_, unless)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import INFormIT40_2026 (indianaInputs)
 import NJ1040_2026 (njInputs)
 import Refundable2026 (refundable)
 import TenForty
@@ -102,7 +103,7 @@ wageForms =
           single = threshold OneOwner
           cutoff = byStatusE (byStatus single (threshold TwoOwners) (dollars 0) single single)
       _ <- keyOutput "LowAGI" "eic" "AGI below verified EIC floor" (cutoff `subtractNotBelowZero` importForm (lineRef "us_1040" "L11a"))
-      outputs ["FirstBusiness", "SecondBusiness", "Earnings", "L3", "L5", "L8z", "L9", "L10", "L15", "L26", "LowAGI"]
+      outputs ["L7", "FirstBusiness", "SecondBusiness", "Earnings", "L3", "L5", "L8z", "L9", "L10", "L15", "L26", "LowAGI"]
     schedule = form "us_schedule_2" 2026 $ do
       -- https://www.irs.gov/pub/irs-pdf/f1040s2.pdf lines 1a, 2–4, 6, 11, 15, 17b, 17d, 20–21.
       -- Only controls supply line 1a. Withholding on one
@@ -122,7 +123,7 @@ wageForms =
 
 retirementInputs, excludedInputs, boxInputs :: [Text]
 retirementInputs = ["wages_L6a", "wages_GrossIRA", "wages_L4b", "wages_GrossPension", "wages_L5b", "us_schedule_1_L7"]
-excludedInputs = njInputs ++ retirementInputs ++ ["wages_Claimable", "refunds_SeparateEIC", "refunds_EICChildren", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_form_8995_Paid", "us_form_8995_UBIA", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
+excludedInputs = indianaInputs ++ njInputs ++ retirementInputs ++ ["wages_Claimable", "refunds_SeparateEIC", "refunds_EICChildren", "refunds_Barred", "us_form_8812_AutoLimit"] ++ gainInputs ++ itemizedInputs ++ ["us_schedule_r_Apart", "us_schedule_1_NetOther", "us_form_6251_A2i", "us_schedule_2_L1a", "us_form_8995_Active", "us_form_8995_One", "us_form_8995_SSTB", "us_form_8995_Paid", "us_form_8995_UBIA", "us_schedule_1_L5", "us_schedule_1_L8z", "wages_L2a", "us_1040_L12f", "us_1040_L24b"] ++ ["us_schedule_1a_" <> k | k <- ["L4a", "L16a", "L28a", "Filer65", "Spouse65"]] ++ ["wages_FilerBlind", "wages_SpouseBlind"] ++ ["us_form_8959_" <> k | k <- ["L2", "L3", "L8"]] ++ ["us_form_8880_" <> k | k <- ["S1", "S3", "S6l"]] ++ ["us_form_2441_S3L1", "us_form_2441_S3L6l"]
 boxInputs = requiredBoxes TwoOwners
 
 data Owner = Primary | Spouse deriving (Eq)
@@ -244,7 +245,7 @@ wageLines = form "wages" 2026 $ do
   addition <- interior "Dep4b" "addition" (boxCount .*. extra)
   _ <- keyOutput "L12e" "deduction" "Standard deduction" (ifPos claimable dep4a dep3 .+. addition)
   _ <- keyOutput "Medicare" "combined" "Form 8959 line 1" (combine c d)
-  outputs ["FilerBlind", "L5b", "Untaxed", "L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
+  outputs ["L5b", "L6b", "FilerBlind", "SpouseBlind", "Untaxed", "L3a", "EarnedA", "EarnedB", "L1z", "L2a", "L9", "L12e", "Medicare", "OverNIIT"]
 
 -- | Development admission only. Form 1040 line 13b is supplied, never
 -- inferred. See tests/fixtures/se-households-2026/evidence.md for the

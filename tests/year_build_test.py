@@ -80,6 +80,12 @@ def test_development_2026_wage_contract():
         node.get("name") for node in graph["nodes"].values()
     }
     inputs = coverage["input_nodes"]
+    indiana = {key for key in inputs if key.startswith("in_it40_")}
+    assert indiana == {
+        "in_it40_" + k
+        for k in "After2011 FirstYear MarionA MarionB Ohio Property Rent Transfer Treasury WageA".split()
+    }
+    assert indiana <= set(coverage["excluded_inputs_zero"])
     nj = {name for name in inputs if name.startswith("nj_1040_")}
     assert nj == {
         "nj_1040_" + key
@@ -100,7 +106,7 @@ def test_development_2026_wage_contract():
         )
     }
     assert nj <= set(coverage["excluded_inputs_zero"])
-    assert len(inputs) == len(graph["inputs"]) == 90 + len(nj)
+    assert len(inputs) == len(graph["inputs"]) == 90 + len(nj) + len(indiana)
     assert set(inputs.values()) == {
         graph["nodes"][str(i)]["name"] for i in graph["inputs"]
     }
