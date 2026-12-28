@@ -204,6 +204,7 @@ def test_exact_planning_sums_before_conversion():
     assert exact._planning_rate(["out"], ["x"]) == -1
     assert exact._planning_rate(["x", "out"], ["x"]) == 1e-20
     assert exact._planning_rate(["out", "x"], ["x"]) == 1e-20
+    assert exact._planning_rates(["out", "x"], [["x"], ["x"]]) == [1e-20, 1e-20]
 
 
 def test_exact_planning_composes_seeds_before_tie_breaking():
@@ -292,3 +293,32 @@ def test_exact_planning_rejects_bad_requests(outputs, axes):
     exact.set("z", 0)
     with pytest.raises(ValueError):
         exact._planning_rate(outputs, axes)
+
+
+def test_batched_planning_keeps_tie_choices_local():
+    """Changing a fact between calls invalidates the old point."""
+    _, exact = _pair(dict(type="max", left=0, right=1))
+    exact.set("x", 2)
+    exact.set("z", 2)
+    groups = [["x"], ["z"], ["x", "z"], ["x", "x"], ["z"]]
+    assert exact._planning_rates(["out"], groups) == [1, 1, 1, 2, 1]
+    exact.set("z", 3)
+    assert exact._planning_rates(["out"], groups) == [0, 1, 1, 0, 1]
+    assert exact._planning_rates(["out"], []) == []
+
+
+def test_batched_planning_local_errors():
+    """Only increasing x visits the zero denominator on the right."""
+    _, exact = _pair(
+        dict(type="div", left=0, right=1),
+        dict(type="if_positive", cond=0, then=2, otherwise=1),
+    )
+    exact.set("x", 0)
+    exact.set("z", 0)
+    assert exact._planning_rates(
+        ["out"], [["z"], ["x"], ["z", "missing"], [], ["out"], ["z"]]
+    ) == [1, None, None, None, None, 1]
+    with pytest.raises(ValueError):
+        exact._planning_rates([], [["x"]])
+    with pytest.raises(ValueError, match="missing"):
+        exact._planning_rates(["missing"], [["x"]])
