@@ -190,8 +190,8 @@ from rent and signed other income. Wages and capital losses stay out.
 It cannot attribute unclassified gains to a business. If the rental loss
 can put the return over the limit, the private worksheet requires
 `RentalNotBusiness461` to exclude it, separately from passive loss
-eligibility. Only that explicit route covers the $1,250,000.01 loss
-control. The scalar estimate cannot supply this fact.
+eligibility. The scalar estimate cannot supply this fact. Both paths
+limit the magnitude of net rental income to $1.25 million.
 If the remaining possible loss exceeds the limit, preparation refuses
 the signed other income. The calculation cannot add back an excess on
 Schedule 1 line 8p.

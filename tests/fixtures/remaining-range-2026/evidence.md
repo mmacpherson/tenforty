@@ -34,8 +34,9 @@ the potential business loss. Arithmetic keeps cents without rounding.
   wages less the full loss give AGI of −$1,160,000 or −$1,160,000.01
   on [Form 1040](https://www.irs.gov/pub/irs-pdf/f1040.pdf) line 11a.
   Line 15 and line 24a are zero under either reading, so AGI distinguishes
-  them. The test compares the independent exact decimals converted once
-  to the result type.
+  them. At the $1,250,000 ceiling the test compares the independent
+  exact decimals converted once to the result type. Both routes refuse
+  the additional cent by name under either reading.
 
 The adjacent-cent tests vary inputs around the printed line 15 amounts.
 They check admission only. No carryforward is estimated.

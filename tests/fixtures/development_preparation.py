@@ -1122,9 +1122,6 @@ def _ordinary(
             if preferential and name == "incentive_stock_option_gains"
             else 125_000_000
         )
-        if name == "rental_income" and cents[name] < 0:
-            # Let Form 461 name the classification before testing the range.
-            continue
         if abs(cents[name]) > limit:
             _refuse(name, "exceeds the ordinary amount range")
     if preferential:
@@ -1191,14 +1188,6 @@ def _ordinary(
             allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
         )
     _screen_business_loss(status, cents, assignments, facts.confirmations)
-    if cents["rental_income"] < -125_000_000:
-        # C3 brackets the existing envelope by one cent for verified R2.
-        if (
-            cents["rental_income"] < -125_000_001
-            or not isinstance(facts.confirmations, Mapping)
-            or facts.confirmations.get("RentalNotBusiness461") is not True
-        ):
-            _refuse("rental_income", "exceeds the verified loss range")
     retirement_income = 0
     retirement_children = False
     if retirement is not None:
