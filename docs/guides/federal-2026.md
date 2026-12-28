@@ -237,23 +237,32 @@ If the remaining possible loss exceeds the limit, preparation refuses
 the signed other income. The calculation cannot add back an excess on
 Schedule 1 line 8p.
 
-## Open decisions
+## Decisions on omitted facts · 2026-12-28
 
-Four proposed departures from the 2025 input contract remain open.
+The scalar estimate describes a scenario. Its records do not certify
+facts about a particular household.
 
-1. **Non-itemizer charity.** With no line 12f input, explicitly record
-   zero and refuse a known claim that cannot be entered.
-2. **Non-tax itemized deductions.** Require components after their own
-   limits but before section 68. A net amount after that reduction could
-   apply the limit twice and obscure the AMT adjustment.
-3. **Material participation.** Require confirmation for the active
-   business minimum or refuse where the answer affects the deduction.
-4. **Special elections.** Refuse a known unsupported benefit or investment
-   election, including a lump-sum benefit election or a Form 4952 election.
-   Aggregate amounts alone cannot reveal these elections.
+- **Active business.** The estimate assumes material participation for
+  each Schedule C owner. It records that treatment for the QBI minimum
+  and the exclusion from net investment income. An explicitly passive
+  business remains outside this path.
+- **Business type.** Positive QBI above the filing-status threshold
+  requires an explicit `qbi_is_sstb`. Omitting it differs from supplying
+  `False`.
+- **Itemized deductions.** Supply regular and AMT amounts after their own
+  limits and before section 68. The calculation must apply the overall
+  reduction only once. Returns requiring that step remain blocked pending
+  final instructions and independent verification.
+- **Rental losses.** A potential excess business loss still requires
+  rental classification for Form 461. Passive-loss treatment alone
+  cannot establish it.
+- **Charity and special elections.** The estimate uses zero on line 12f
+  with the standard deduction. It models current-year Social Security
+  benefits and ordinary investment treatment. The explicit worksheet
+  path refuses a known line 12f claim, lump-sum benefit election or
+  Form 4952 election. The aggregate scalar inputs cannot identify them.
 
-Three dependent refusals also await the maintainer's decision. The private
-calculation currently stops in each case.
+Three claimable cases remain outside the estimate.
 
 - **Joint return with either spouse claimable.** The inputs cannot
   establish filing solely for a refund. Whose earned income belongs on
@@ -310,32 +319,32 @@ trial cannot establish that the target is unreachable.
 
 ## Public argument rehearsal
 
-Private estimates only. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.
+Private estimates only. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Decided marks the omission policies adopted on 2026-12-28.
 
 | Record or rule | Source and omitted arguments | Treatment | Decision |
 |---|---|---|---|
 | `preview.route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph for federal alone or a verified zero-tax state. Reject other years, unavailable states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year or state. | Departure |
 | `preview.status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
 | `preview.scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
-| `preview.charity` | Non-itemizer charity, new line 12f | Estimate without a line 12f deduction when taking Standard. | Open |
-| `preview.components` | Non-tax components before section 68 | Use amounts net of component limits and before section 68. Refuse unresolved section 68 elections at the Schedule A screen. | Open, Departure |
-| `preview.participation` | Active business and material participation | Refuse MaterialParticipation if the minimum can bind, including the equality screen and mixed-sign owner controls. | Open, Departure |
-| `preview.elections` | Nonstandard benefit or investment election | Model current-year net benefits and ordinary gain elections only. Unsupported elections require refusal if identified. Aggregates cannot reveal them. | Open |
+| `preview.charity` | Non-itemizer charity, new line 12f | The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation. | Decided 2026-12-28 |
+| `preview.components` | Non-tax components before section 68 | The estimate uses the supplied regular and AMT amounts after component limits and before section 68. Returns needing the overall reduction remain outside scope. | Decided 2026-12-28, Departure |
+| `preview.participation` | Active business and material participation | The estimate models each Schedule C owner as materially participating for the active QBI minimum and the Form 8960 line 4b exclusion. | Decided 2026-12-28 |
+| `preview.elections` | Nonstandard benefit or investment election | The estimate uses current-year benefits and ordinary investment treatment. It excludes a lump-sum benefit election and a Form 4952 election. | Decided 2026-12-28 |
 | `preview.medicare` | Box 5 `w2_income=0.0` | Use household box 1 as total box 5. The model needs only their totals for Medicare tax. | Convention |
 | `preview.owners` | Joint earnings and covered wages `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner. | Convention |
 | `preview.payroll` | Boxes 4 and 6 and ACTC eligibility | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
-| `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes. | Convention |
+| `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. The estimate treats the age and blindness flags as qualifying boxes. | Convention |
 | `preview.living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
 | `preview.children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
 | `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
-| `preview.rent` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Departure |
+| `preview.rent` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Decided 2026-12-28, Departure |
 | `preview.other_earnings` | Schedule 1 line 9 and EIC earned income | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
-| `preview.business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Departure |
+| `preview.business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status for positive QBI above the income threshold. Refuse two businesses requiring 8995-A. | Decided 2026-12-28, Departure |
 | `preview.gains` | Gain character, carryovers and AMT basis `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
 | `preview.salt` | SALT exclusions, legacy AMT split `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
 | `preview.distribution` | Taxable distribution portions, early tax, disability, Schedule R line 13b `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |
 | `preview.qualified` | Scalar contract, Schedule 1-A `qualified_tips=0.0`, `qualified_overtime=0.0`, `vehicle_loan_interest=0.0` | Use qualified amounts only. Tips and overtime are included in wages. | Convention |
-| `preview.claim` | Lift 5 dependent screen `filer_claimable_as_dependent=False`, `spouse_claimable_as_dependent=False` | Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence. | Open, Departure |
+| `preview.claim` | Lift 5 dependent screen `filer_claimable_as_dependent=False`, `spouse_claimable_as_dependent=False` | Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence. | Decided 2026-12-28, Departure |
 
 <!-- Generated by scripts/generate_federal_preview.py -->
 

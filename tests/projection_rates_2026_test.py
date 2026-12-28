@@ -166,16 +166,19 @@ def test_unavailable_direction(inputs, axis):
     assert (error.value.stage, error.value.field) == ("rate", axis)
 
 
-@pytest.mark.parametrize(
-    ("wages", "profit", "field"),
-    [(50000, 1500, "MaterialParticipation"), (250000, 30000, "qbi_is_sstb")],
-)
-def test_rate_admission_matches_value(wages, profit, field):
+def test_rate_admission_matches_value():
     """The value and rate paths require the same business facts."""
     for f in (project_2026, projected_marginal_rate, projected_marginal_rates):
         with pytest.raises(DevelopmentRefusalError) as error:
-            f(2026, w2_income=wages, self_employment_income=profit)
-        assert error.value.field == field
+            f(2026, w2_income=250000, self_employment_income=30000)
+        assert error.value.field == "qbi_is_sstb"
+    inputs = dict(w2_income=50000, self_employment_income=1500)
+    assert "preview.participation" in {
+        a.id for a in project_2026(2026, **inputs).assumptions
+    }
+    axis = "self_employment_income"
+    rate = projected_marginal_rate(2026, **inputs, wrt=axis)
+    assert projected_marginal_rates(2026, **inputs)[axis] == rate
 
 
 def test_long_loss_only_blocks_the_special_components():
