@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
+from tenforty.federal.projection import _checked_projection, _year
 from tests.development_runner import (
     DevelopmentRefusalError,
     _evaluate_prepared,
     _filing_status_to_runtime,
 )
-from tests.fixtures.development_projection import _checked_projection, _year
 from tests.fixtures.ordinary_lines_2026 import STATUS
 
 pytestmark = pytest.mark.requires_graph
