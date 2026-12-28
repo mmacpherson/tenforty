@@ -54,6 +54,21 @@ payment, so it is not subtracted in `state_total_tax`. Nobody on a return
 that claims the age deduction or the 65-or-over exemption may take any of
 them.
 
+### Joint age deduction rounding
+
+For 2024 and 2025, page 9 of the [2024 instructions](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2024-760-instructions.pdf)
+and [2025 instructions](https://www.tax.virginia.gov/sites/default/files/vatax-pdf/2025-760-instructions.pdf)
+says “All amounts entered on your return must be rounded to the nearest dollar.”
+On page 10, worksheet line 15 says “Divide Line 14 by 2.” Form 760 line 4
+has a whole-dollar box for each spouse. The worksheet leaves rounding
+implicit. The two boxes support rounding each half up at 50 cents before
+summing. An odd joint allowance therefore increases the deduction by $1.
+Only five of the 122 independent cases change schedule net tax by $1.
+
+The Spouse Tax Adjustment worksheet gives no separate rounding rule.
+Tenforty keeps the half on worksheet line 7 exact and rounds each of
+the two schedule taxes on lines 8 and 9. This convention is unchanged.
+
 ## Retirement income
 
 Form 760 starts from federal adjusted gross income, and its line 5
