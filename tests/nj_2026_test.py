@@ -74,7 +74,8 @@ def _request(row):
     state = dict(
         Age62=age >= 62,
         Partner62=joint and spouse >= 62,
-        PartnerPension=amount("pension_spouse"),
+        PartnerPension=0,
+        PartnerOther=0,
         Students=students,
         Treasury=amount("int_us_treasury"),
         OtherMuni=amount("int_pa_muni"),
@@ -83,6 +84,18 @@ def _request(row):
         Rent=amount("rent_total"),
         AgeOnly=age_only,
     )
+    if joint and state["Age62"] != state["Partner62"]:
+        state["owners"] = dict(
+            wages_p=amount("w_primary"),
+            wages_s=amount("w_spouse"),
+            business_p=amount("business_net"),
+            business_s=0,
+            pension_p=amount("pension_primary"),
+            pension_s=amount("pension_spouse"),
+            other_p=amount("int_bank"),
+            other_s=0,
+            other_joint=0,
+        )
     return federal, state
 
 
@@ -102,7 +115,7 @@ STATE = dict(
     wsD_3="D3",
     wsD_5="L18_business",
     wsD_8="D8",
-    wsD_9="L28b_other",
+    wsD_9="D9",
     l28b="L28b_other",
     l28c="L28c_excluded",
     l29="L29_gross",
@@ -165,8 +178,67 @@ LINES = {k: "nj_1040_" + v for k, v in STATE.items()} | dict(
 )
 
 
-def _evaluate(federal, state):
+OWNER_FIELDS = (
+    "wages_p",
+    "wages_s",
+    "business_p",
+    "business_s",
+    "pension_p",
+    "pension_s",
+    "other_p",
+    "other_s",
+    "other_joint",
+)
+
+
+def _state_inputs(federal, state):
+    inputs = state.copy()
+    shares = inputs.pop("owners", {})
+    if (
+        federal["filing_status"] == STATUS["J"]
+        and inputs["Age62"] != inputs["Partner62"]
+    ):
+        for field in OWNER_FIELDS:
+            if shares.get(field) is None:
+                raise DevelopmentRefusalError(
+                    "Supply amounts for each spouse and ownership of other income for NJ retirement exclusions",
+                    stage="prepare",
+                    field=field,
+                )
+        totals = dict(
+            wages=federal["w2_income"],
+            pension=federal["taxable_pensions"],
+            business=federal.get("filer_self_employment_income", 0)
+            + federal.get("spouse_self_employment_income", 0)
+            + federal.get("self_employment_income", 0),
+            other=federal["taxable_interest"]
+            - inputs.get("Treasury", 0)
+            + inputs.get("OtherMuni", 0)
+            + inputs.get("OtherUnearned", 0),
+        )
+        for kind, total in totals.items():
+            if (
+                sum(shares[key] for key in OWNER_FIELDS if key.startswith(kind + "_"))
+                != total
+            ):
+                raise DevelopmentRefusalError(
+                    "NJ ownership amounts must sum to the household amount",
+                    stage="prepare",
+                    field=kind,
+                )
+        inputs["PartnerPension"] = shares["pension_s"]
+        inputs["PartnerOther"] = (
+            shares["wages_s"]
+            + shares["business_s"]
+            + shares["other_s"]
+            + Decimal(shares["other_joint"]) / 2
+        )
+    return inputs
+
+
+def _evaluate(federal, state, *, lines=None):
     """Keep the federal admission checks and bind only the NJ extension."""
+    state = _state_inputs(federal, state)
     _, _, prepared, _, _ = _checked_projection(**federal)
     loaded = _year()
     overrides = {
@@ -177,7 +249,7 @@ def _evaluate(federal, state):
     return _evaluate_prepared(
         loaded,
         replace(prepared, node_inputs=prepared.node_inputs | overrides),
-        additional_outputs=LINES | {"required": "nj_1040_Required"},
+        additional_outputs=(lines or LINES) | {"required": "nj_1040_Required"},
     )
 
 
@@ -197,15 +269,43 @@ def _separate_wages(federal):
     } | {"required": runtime.eval("nj_1040_Required")}
 
 
+# GIT-1 & 2 pp. 21-26 supersede the percentage and owner readings.
+# Check earlier lines here and the corrected rules in the bulletin cases.
+SUPERSEDED = {
+    f"NJ26-C3-J-SPLIT-L27-{total}"
+    for total in (100001, 124999, 125000, 125001, 149999, 150000)
+} | {f"NJ26-C3-{status}-WSD-W{w}" for status in "SMJHQ" for w in (2999, 3000)}
+UPSTREAM = {
+    "l13",
+    "l15",
+    "l16a",
+    "l16b",
+    "l17",
+    "l18",
+    "l19",
+    "l20a",
+    "l23",
+    "l27",
+    "ex28a_lineA",
+}
+
+
 def _expected(row):
     return {
         key: float(Decimal(row[key].removeprefix("PROV_")))
         for key in LINES
-        if row[key] and (row["id"] not in STATE_ONLY or not key.startswith("fed_"))
+        if row[key]
+        and (row["id"] not in STATE_ONLY or not key.startswith("fed_"))
+        and (row["id"] not in SUPERSEDED or key in UPSTREAM)
+        # The raw chart used the combined pension even if only the
+        # younger spouse received one. The actual exclusion is zero.
+        and not (key == "ex28a_lineB_raw" and "J-YOUNGER" in row["id"])
     }
 
 
 def _case(row):
+    if row["id"] in SUPERSEDED:
+        return "superseded-upstream-only-" + row["id"]
     provisional = any(v.startswith("PROV_") for v in row.values())
     return ("provisional-draft-eic-" if provisional else "") + row["id"]
 
@@ -217,6 +317,9 @@ def test_evidence():
         == "bbf764477aa0f6f7c4f05720f3de8b819cc83e9f91c53a2669b428c52d0efa7f"
     )
     assert len(ROWS) == 380
+    assert {
+        r["id"] for r in ROWS if "ALT_28A" in r["flags"] or "WSD_CAP" in r["flags"]
+    } == SUPERSEDED
     assert sum(_case(r).startswith("provisional-") for r in ROWS) == 50
 
 
@@ -235,9 +338,307 @@ def test_resident(row):
         values = _separate_wages(federal)
     else:
         values = _evaluate(federal, state)
-    assert values["required"] == int(row["filing_required_line29"] == "yes")
+    if row["id"] not in SUPERSEDED:
+        assert values["required"] == int(row["filing_required_line29"] == "yes")
     expected = _expected(row)
     assert {k: values[k] for k in expected} == expected
     if row["pt_election"]:
         assert (values["l41"] > 0) == row["pt_election"].startswith("deduction")
         assert (values["l56"] > 0) == (row["pt_election"] == "credit")
+
+
+SUPPLEMENT = FILE.parent / "wsd/cases.csv"
+with SUPPLEMENT.open(encoding="utf-8") as stream:
+    WORKSHEET = list(csv.DictReader(stream))
+
+
+def _worksheet_request(row):
+    """Assign pension and wages to the primary and split joint interest equally."""
+    status = row["status"]
+    w = Decimal(row["W_line15"])
+    pension = Decimal(row["P_line20a"])
+    interest = Decimal(row["I_line16a"])
+    children = int(row["qualifying_children"])
+    federal = dict(
+        year=2026,
+        filing_status=STATUS[status],
+        w2_income=w,
+        pensions=pension,
+        taxable_pensions=pension,
+        taxable_interest=interest,
+        num_dependents=children,
+        num_ctc_dependents=children,
+        num_eitc_children=children,
+        eitc_eligible=status != "M",
+        lived_with_spouse=True if status == "M" else None,
+    )
+    state = dict(
+        Age62=int(row["primary_age"]) >= 62,
+        Partner62=status == "J" and int(row["spouse_age"]) >= 62,
+        PartnerPension=0,
+        PartnerOther=0,
+        Students=0,
+        Treasury=0,
+        OtherMuni=0,
+        Medical=0,
+        Property=0,
+        Rent=0,
+        AgeOnly=False,
+    )
+    if status == "J" and state["Age62"] != state["Partner62"]:
+        state["owners"] = dict(
+            wages_p=w,
+            wages_s=0,
+            business_p=0,
+            business_s=0,
+            pension_p=pension,
+            pension_s=0,
+            other_p=interest if row["interest_owner"] == "primary" else 0,
+            other_s=0,
+            other_joint=interest if row["interest_owner"] == "joint" else 0,
+        )
+    return federal, state
+
+
+def test_supplement():
+    """Pin the independent Worksheet D cases."""
+    assert (
+        hashlib.sha256(SUPPLEMENT.read_bytes()).hexdigest()
+        == "272cb21ea89ff934cd22de55ae8a27d58d68267a52f4fe0387afa91733c15693"
+    )
+    assert len(WORKSHEET) == 720
+
+
+@pytest.mark.parametrize("field", OWNER_FIELDS)
+def test_mixed_age_requires_ownership(field):
+    """Require the spouse share even when it is zero."""
+    federal, state = _worksheet_request(
+        next(r for r in WORKSHEET if r["config"] == "J62-60-Ijoint")
+    )
+    del state["owners"][field]
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal, state)
+    assert error.value.field == field
+
+
+@pytest.mark.parametrize("kind", ["wages", "business", "pension", "other"])
+def test_ownership_must_reconcile(kind):
+    """Do not admit an ownership split that contradicts the supplied total."""
+    federal, state = _worksheet_request(
+        next(r for r in WORKSHEET if r["config"] == "J62-60-Ijoint")
+    )
+    state["owners"][kind + "_p"] += 1
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal, state)
+    assert error.value.field == kind
+
+
+def _worksheet_expected(row):
+    columns = dict(
+        l27="L27_line27",
+        l13="l13_total_exemptions",
+        ex28a_lineA="l28a_lineA",
+        ex28a_lineB_raw="l28a_lineB_exact",
+        wsD_1="wsD1_exact",
+        wsD_2="wsD2_CU",
+        l28a="l28a_CU",
+        wsD_8="wsD8",
+    )
+    # D1 is exact in the graph. CU rounds the worksheet intermediate,
+    # with the same 28b once the entered cents of 28a are subtracted.
+    mixed = row["config"] in {"J62-60-Iprim", "J62-60-Ijoint"}
+    suffix = "_capB_CU" if mixed else "_CU"
+    for key in ("l28b", "l28c", "l29", "l39", "l43"):
+        columns[key] = key + suffix
+    columns["l42"] = "l39" + suffix if mixed else "l42_CU"
+    return {k: float(Decimal(row[col])) for k, col in columns.items() if row[col]}
+
+
+@pytest.mark.parametrize("row", WORKSHEET, ids=lambda r: r["case_id"])
+def test_worksheet_d(row):
+    """Compare the entered cents with the qualifying-owner worksheet reading."""
+    values = _evaluate(*_worksheet_request(row))
+    expected = _worksheet_expected(row)
+    assert {k: values[k] for k in expected} == expected
+
+
+BULLETIN = FILE.parent / "bulletin"
+with (BULLETIN / "cases.csv").open(encoding="utf-8") as stream:
+    CORRECTIONS = {row["case_id"]: row for row in csv.DictReader(stream)}
+with (BULLETIN / "examples.csv").open(encoding="utf-8") as stream:
+    PUBLISHED = list(csv.DictReader(stream))
+
+
+def test_bulletin_files():
+    """Pin the independently verified derivation and transcription separately."""
+    assert len(CORRECTIONS) == 300
+    assert len(PUBLISHED) == 55
+    assert (
+        hashlib.sha256((BULLETIN / "cases.csv").read_bytes()).hexdigest()
+        == "3a847bf1ca159f20442386f40e010a0e98d3ba60fa7bba9c73f95b3084b5dd4f"
+    )
+    assert (
+        hashlib.sha256((BULLETIN / "examples.csv").read_bytes()).hexdigest()
+        == "330a30358e15b717e0fafa07bb79c503a460c17adbbf23101d3d3164baaec364"
+    )
+
+
+def _bulletin_request(row):
+    status = {"MFJ": "J", "S": "S", "MFS": "M", "HOH": "H"}[row["filing_status"]]
+
+    def amount(name):
+        return Decimal(row[name])
+
+    def total(name):
+        return sum(amount(name + "_" + k) for k in ("p", "s", "joint"))
+
+    def both(name):
+        return amount(name + "_p") + amount(name + "_s")
+
+    pension = both("pension")
+    federal = dict(
+        year=2026,
+        filing_status=STATUS[status],
+        w2_income=both("wages"),
+        pensions=pension,
+        taxable_pensions=pension,
+        taxable_interest=total("interest"),
+        filer_65_or_older=int(row["age_p"]) >= 65,
+        spouse_65_or_older=int(row["age_s"] or 0) >= 65,
+        filer_self_employment_income=amount("business_p"),
+        spouse_self_employment_income=amount("business_s"),
+        filer_social_security_wages=amount("wages_p"),
+        spouse_social_security_wages=amount("wages_s"),
+    )
+    state = dict(
+        Age62=int(row["age_p"]) >= 62,
+        Partner62=int(row["age_s"] or 0) >= 62,
+        SpecialEligible=row["special_exclusion_eligible"] == "Y",
+        OtherUnearned=total("other_unearned"),
+    )
+    if status == "J" and state["Age62"] != state["Partner62"]:
+        state["owners"] = {
+            field: amount(field)
+            for field in OWNER_FIELDS
+            if not field.startswith("other_")
+        }
+        for owner in ("p", "s", "joint"):
+            state["owners"]["other_" + owner] = amount("interest_" + owner) + amount(
+                "other_unearned_" + owner
+            )
+    return federal, state
+
+
+BULLETIN_LINES = {
+    **{
+        key: LINES[key]
+        for key in (
+            "l15",
+            "l16a",
+            "l18",
+            "l20a",
+            "l27",
+            "l28a",
+            "l28b",
+            "l28c",
+            "l29",
+            "l38",
+            "l39",
+            "l42",
+            "l43",
+        )
+    },
+    "l28a_lineA": LINES["ex28a_lineA"],
+    "l28a_lineB": LINES["ex28a_lineB_raw"],
+    "wsd1": LINES["wsD_1"],
+    "wsd2": LINES["wsD_2"],
+    "wsd3": LINES["wsD_3"],
+    "wsd4": LINES["l15"],
+    "wsd5": LINES["l18"],
+    "wsd8": LINES["wsD_8"],
+    "wsd9": LINES["wsD_9"],
+    "exemptions": LINES["l13"],
+    "special": "nj_1040_Special",
+    "required": "nj_1040_Required",
+}
+
+
+def _bulletin_values(row):
+    federal, state = _bulletin_request(row)
+    if row["group"] != "e":
+        return _evaluate(federal, state, lines=BULLETIN_LINES)
+    # The bulletin leaves the nature of residual unearned income unspecified.
+    # Reproduce the state lines without imputing any federal classification.
+    status = federal["filing_status"]
+    raw = {
+        "nj_1040_" + key: value for key, value in _state_inputs(federal, state).items()
+    }
+    raw.update(
+        wages_First=federal["w2_income"],
+        wages_L5b_taxable_pension=federal["taxable_pensions"],
+        us_schedule_b_L1_interest=federal["taxable_interest"],
+        us_schedule_1_FirstBusiness=federal["filer_self_employment_income"],
+        us_schedule_1_SecondBusiness=federal["spouse_self_employment_income"],
+        us_schedule_1a_Filer65=federal["filer_65_or_older"],
+        us_schedule_1a_Spouse65=federal["spouse_65_or_older"],
+    )
+    graph = _year().graph
+    assert raw.keys() <= set(graph.input_names())
+    runtime = graph.runtime(_filing_status_to_runtime(status))
+    for name in graph.input_names():
+        runtime.set(name, float(raw.get(name, 0)))
+    return {key: runtime.eval(node) for key, node in BULLETIN_LINES.items()}
+
+
+def _bulletin_expected(row):
+    required = row["required_p21_line29"] == "Y"
+    values = {"required": int(required)}
+    for key in BULLETIN_LINES:
+        if key == "required" or (
+            not required and key in ("exemptions", "l38", "l39", "l42", "l43")
+        ):
+            continue
+        if row["qual_28a"] != "Y" and key in ("l28a_lineA", "l28a_lineB"):
+            continue
+        column = "l28a_lineB_exact" if key == "l28a_lineB" else key
+        if row[column]:
+            values[key] = float(Decimal(row[column]))
+    return values
+
+
+@pytest.mark.parametrize("case_id", CORRECTIONS)
+def test_retirement_derivation(case_id):
+    """Independent 2026 derivations, including 15 reconstructions with added facts."""
+    row = CORRECTIONS[case_id]
+    values = _bulletin_values(row)
+    expected = _bulletin_expected(row)
+    assert {k: values[k] for k in expected} == expected
+    if not expected["required"]:
+        assert values["l43"] == 0
+
+
+def _published_case(row):
+    marks = []
+    key = row["maps_to_cases_column"] or "l20a"
+    if row["example_id"] == "E09" and key == "wsd9":
+        marks.append(
+            pytest.mark.xfail(
+                strict=True,
+                raises=AssertionError,
+                reason="E09 caps the exclusion at income. Worksheet D line 9 and E14/E15 use the full unused amount.",
+            )
+        )
+    return pytest.param(
+        row, id=f"published-{row['example_id']}-p{row['page']}-{key}", marks=marks
+    )
+
+
+@pytest.mark.parametrize("figure", [_published_case(row) for row in PUBLISHED])
+def test_published_retirement_example(figure):
+    """GIT-1 & 2 (January 2026) concerns an earlier year, with a 2024 chart.
+
+    The 2026 text differs on the eligible pension percentage and the E09 cap.
+    """
+    row = CORRECTIONS["e-" + figure["example_id"]]
+    key = figure["maps_to_cases_column"] or "l20a"
+    assert _bulletin_values(row)[key] == float(Decimal(figure["published_value"]))

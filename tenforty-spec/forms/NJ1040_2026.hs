@@ -8,7 +8,7 @@ import StateTaxTable
 import TenForty
 
 njInputs :: [Text]
-njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "Students", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly"]
+njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible"]
 
 -- Page 63, columns 1/3 and 2/4/5 respectively.
 single, joint :: Table
@@ -33,6 +33,7 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   age <- keyInput "Age62" "primary" "Filer age 62 or older"
   partner <- keyInput "Partner62" "spouse" "Joint spouse age 62 or older"
   other <- keyInput "PartnerPension" "pension" "Joint spouse share of taxable pension"
+  partnerOther <- keyInput "PartnerOther" "other_income" "Joint spouse share of line 27 other than pension"
   students <- keyInput "Students" "college" "Dependent students qualifying for line 12"
   treasury <- keyInput "Treasury" "interest" "Direct US obligation interest"
   muni <- keyInput "OtherMuni" "interest" "Other-state municipal bond interest"
@@ -40,6 +41,8 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   property <- keyInput "Property" "paid" "Principal residence property tax before sharing"
   rent <- keyInput "Rent" "paid" "Eligible rent before sharing"
   ageOnly <- keyInput "AgeOnly" "childless" "Childless, all nonfinancial EIC conditions except age satisfied"
+  residual <- keyInput "OtherUnearned" "unearned" "Other taxable unearned income included in NJ total income"
+  specialEligible <- keyInput "SpecialEligible" "eligible" "Special Exclusion qualification established for the household"
   let fed f k = importForm (lineRef f k)
       zero = dollars 0
       pair a b = byStatusE (byStatus a b a b b)
@@ -56,9 +59,10 @@ nj1040_2026 = form "nj_1040" 2026 $ do
   business <- interior "L18" "business" (max0 (income "L3"))
   gain <- interior "L19" "dispositions" (max0 (fed "us_schedule_d" "L16"))
   rental <- interior "L23" "rental" (max0 (income "L5"))
-  total <- interior "L27" "total" (sumOf [wages, taxable, fed "us_schedule_b" "L6", business, gain, pension, rental])
-  -- Pages 20-22. Line A restricts ownership. Line B uses all of line
-  -- 20a for the percentage bands, Worksheet D uses line 27 instead.
+  total <- interior "L27" "total" (sumOf [wages, taxable, fed "us_schedule_b" "L6", business, gain, pension, rental, residual])
+  -- GIT-1 & 2 pp. 21-26. The line 28a percentage uses eligible
+  -- pensions. Worksheet D uses household line 27, then limits the
+  -- exclusion to the older spouse's remaining income on mixed-age joint returns.
   let chart basis =
         ifPos
           eligible
@@ -74,14 +78,20 @@ nj1040_2026 = form "nj_1040" 2026 $ do
               )
           )
           zero
-  owned <- interior "ExA" "eligible" (ifPos age (pension .-. other) zero .+. ifPos partner other zero)
-  cap <- interior "ExB" "limit" (chart pension)
+  let qualifying household spouse = ifPos age (household .-. spouse) zero .+. ifPos partner spouse zero
+  owned <- interior "ExA" "eligible" (qualifying pension other)
+  cap <- interior "ExB" "limit" (chart owned)
   excluded <- interior "L28a" "pension" (cents (smallerOf owned cap))
   -- Page 4: round the return entry, keeping Worksheet D line 1 exact.
   maximumD <- interior "D1" "maximum" (chart total)
   unused <- interior "D3" "unused" (maximumD .-. excluded)
   earnings <- interior "D8" "earnings" (wages .+. business)
-  extra <- interior "L28b" "other" (cents (ifGte (dollars 3000) earnings (max0 unused) zero))
+  remaining <- interior "Remaining" "eligible_other" (qualifying total (partnerOther .+. other) `subtractNotBelowZero` excluded)
+  let onlyOne = byStatusE (byStatus zero (ifPos age (ifPos partner zero (dollars 1)) partner) zero zero zero)
+      unclaimed = ifPos onlyOne (smallerOf remaining (max0 unused)) (max0 unused)
+  d9 <- interior "D9" "unclaimed" (ifGte (dollars 3000) earnings unclaimed zero)
+  special <- interior "Special" "exclusion" (ifPos specialEligible (amount 3000 6000 3000) zero)
+  extra <- interior "L28b" "other" (cents (d9 .+. special))
   deduction <- interior "L28c" "excluded" (excluded .+. extra)
   raw <- interior "Gross" "before_floor" (total .-. deduction)
   gross <- interior "L29" "gross" (max0 raw)
