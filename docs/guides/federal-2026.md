@@ -178,7 +178,7 @@ and investment combinations. That test and wage-only health savings
 account cases have extra questions in the reference below. They do not
 add care, saver or health savings account inputs to the release contract.
 
-## Decisions awaiting Mike
+## Open decisions
 
 Four proposed departures from the 2025 input contract remain open.
 
@@ -193,7 +193,7 @@ Four proposed departures from the 2025 input contract remain open.
    election, including a lump-sum benefit election or a Form 4952 election.
    Aggregate amounts alone cannot reveal these elections.
 
-Three dependent refusals also await Mike's decision. The private
+Three dependent refusals also await the maintainer's decision. The private
 calculation currently stops in each case.
 
 - **Joint return with either spouse claimable.** The inputs cannot
@@ -263,7 +263,7 @@ each document before relying on it.
 | [PreferentialAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii). |
 | [BaseAMT](https://www.irs.gov/pub/irs-pdf/i6251.pdf) | Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments. |
 | [InvestmentNIIT](https://www.irs.gov/pub/irs-pdf/i8960.pdf) | Check plan and unemployment exclusions. Verify MAGI and passive rental losses against final instructions. Check that active Schedule C income enters line 4a and is excluded on line 4b. |
-| [EICLookup](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the published Pub 596 table. |
+| [EICLookup](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Check Step 5 and the second lookup on AGI, plus Worksheet B treatment of each business above and below the Schedule SE stop. Use the EIC Table in Publication 1040 (2026), pp. 16–27. |
 | [DistributionLines](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify fully taxable and partial distributions on lines 4a/b and 5a/b, disability pension routing and Schedule 1 line 7 against final instructions. |
 | [DependentDeduction](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify pp. 36-38, the dependent worksheet and the zero standard deduction when a separate spouse itemizes. Refuse either claimable joint filer pending refund-only and earned income rules, a claimable surviving spouse pending line 3, and claimable filers above $2,700 unearned income pending Form 8615 support. |
 | [SocialSecurityWorksheet](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf) | Verify the line 6d checkbox and Social Security Benefits Worksheet lines 1 through 18 against final instructions and Pub 915 Worksheet 1. |
