@@ -2366,7 +2366,7 @@ def _evaluate_return(
         from .federal.projection import scalar_arguments
 
         warn_legacy_itemized([itemized_deductions], stacklevel=4)
-        return GraphBackend().federal_estimate(scalar_arguments(locals(), supplied))
+        return GraphBackend()._federal_estimate(scalar_arguments(locals(), supplied))
     policy = validate_on_error(on_error)
     models = _facts.normalize(state_facts)
     warn_legacy_itemized([itemized_deductions], stacklevel=4)

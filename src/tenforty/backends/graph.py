@@ -1733,7 +1733,7 @@ class GraphBackend:
             self._available = False
         return self._available
 
-    def federal_estimate(self, arguments: dict) -> InterpretedTaxReturn:
+    def _federal_estimate(self, arguments: dict) -> InterpretedTaxReturn:
         """Keep original decimal amounts and explicit keyword presence until preparation."""
         from ..federal.projection import project_2026
 
@@ -1752,7 +1752,7 @@ class GraphBackend:
             raise RuntimeError("Graph backend is not available")
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
         if tax_input.year.value == 2026:
-            return self.federal_estimate(_federal_arguments(tax_input))
+            return self._federal_estimate(_federal_arguments(tax_input))
 
         if tax_input.state and tax_input.state != OTSState.NONE:
             if tax_input.state not in STATE_FORM_NAMES:

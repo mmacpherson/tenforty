@@ -16,13 +16,16 @@ from tenforty import _exact_federal_qa, _exact_ms_preflight_qa, guides, routing
 from tenforty.backends.graph import GraphBackend
 from tenforty.form_manifest import FORMS_DIR, manifest_years
 from tenforty.graph_scope import GRAPH_SCOPE_YEARS
+from tenforty.models import FederalYear
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SHIPPED_RS = REPO_ROOT / "crates/tenforty-graph/src/shipped.rs"
 BROWSER_CONTRACT = REPO_ROOT / "crates/tenforty-graph/demo/browser_contract.json"
 SMOKE_INSTALLED = REPO_ROOT / "scripts/smoke_installed.py"
 
-SHIPPED_YEARS = frozenset(manifest_years())
+MULTISTATE_YEARS = frozenset(manifest_years())
+FEDERAL_YEARS = tuple(y.value for y in FederalYear)
+SHIPPED_YEARS = MULTISTATE_YEARS.union(FEDERAL_YEARS)
 
 
 def _years_on_disk(pattern: str) -> frozenset[int]:
@@ -57,13 +60,17 @@ def test_shipped_years_are_declared():
 )
 def test_shipped_years_match_graph_files(pattern):
     """Each declared year has its graph and manifest in forms/, and no other year does."""
-    assert _years_on_disk(pattern) == SHIPPED_YEARS
+    assert _years_on_disk(pattern) == MULTISTATE_YEARS
+    extra = FORMS_DIR.parent / "federal"
+    assert {
+        int(m[1]) for f in extra.iterdir() if (m := re.fullmatch(pattern, f.name))
+    } == set(FEDERAL_YEARS)
 
 
 def test_router_and_backend_read_the_shipped_years():
     """Routing and the graph backend take their years from the declarations."""
-    assert routing.GRAPH_YEARS == manifest_years()
-    assert GraphBackend.supported_years == manifest_years()
+    assert routing.GRAPH_YEARS == manifest_years() + FEDERAL_YEARS
+    assert GraphBackend.supported_years == manifest_years() + FEDERAL_YEARS
 
 
 CAPABILITY_YEARS = {

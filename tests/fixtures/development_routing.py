@@ -1,8 +1,7 @@
-"""Exercise year dispatch without registering a development year or shipping its forms."""
+"""Exercise extra household facts and hypothetical state coverage."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import Enum
 from itertools import product
 
 import polars as pl
@@ -23,19 +22,9 @@ from tests.fixtures.development_preparation import (
 )
 
 
-class _Year(Enum):
-    PREVIEW = 2026
-
-
-class _PreviewInput(TaxReturnInput):
-    """Run the released scalar validators without changing the public year enum."""
-
-    year: _Year
-
-
 def _validate(values):
     core.refuse_aggregate_with_owner_split(values)
-    row = _PreviewInput(**{k: v for k, v in values.items() if k not in _CONTROLS})
+    row = TaxReturnInput(**{k: v for k, v in values.items() if k not in _CONTROLS})
     core.require_modeled_special_rate_gains(row)
 
 
@@ -52,7 +41,7 @@ class PrivateRoutes:
 
     def select(self, year, state=None, *, backend="auto", allow_unvalidated=False):
         """Require a ready form before any opt-in to unvalidated calculation."""
-        if year != self.loaded.year:
+        if year != self.loaded.year or self.ready.get(year) == {None}:
             return routing.select_backend(
                 backend, year, state, allow_unvalidated=allow_unvalidated
             )

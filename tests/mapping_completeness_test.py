@@ -29,6 +29,7 @@ from functools import cache
 
 import pytest
 
+from tenforty import UnsupportedReturnError
 from tenforty.backends.graph import GraphBackend, _forms_dir, _state_output_node
 from tenforty.core import map_natural_to_ots_input, parse_ots_return
 from tenforty.mappings import (
@@ -48,6 +49,7 @@ from tenforty.models import (
     SubordinateFormConfig,
     UnsupportedInputError,
 )
+from tenforty.routing import graph_covers, select_backend
 from tenforty.state_facts import IN
 from tests.fixtures.ots_reference import evaluate_return, evaluate_returns
 
@@ -210,6 +212,11 @@ def _graph_output_names(year: int) -> frozenset[str]:
 @pytest.mark.parametrize("state", INCOME_TAX_GRAPH_STATES, ids=lambda s: s.value)
 def test_graph_state_declares_every_result_field(state, year):
     """Each public state result field has a graph output node, or it reads 0.0."""
+    if not graph_covers(year, state):
+        assert year == 2026
+        with pytest.raises(UnsupportedReturnError, match=state.value):
+            select_backend("graph", year, state, allow_unvalidated=True)
+        return
     lines = state_output_lines(state, year)
     undeclared = [f for f in STATE_RESULT_FIELDS if f not in lines]
     assert not undeclared, (

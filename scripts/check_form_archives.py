@@ -78,6 +78,11 @@ def check_payloads(path: Path) -> None:
             released = SPEC.parent / "src/tenforty/forms" / member.name
             if data != released.read_bytes():
                 raise ValueError(f"Wrong released bytes in {path}: {name}")
+        if name == "src/tenforty.egg-info/SOURCES.txt" or name.endswith(
+            ".dist-info/RECORD"
+        ):
+            for filename in FEDERAL_FILES:
+                data = data.replace(f"tenforty/federal/{filename}".encode(), b"")
         if b"_solve_2026" in data or (
             not name.startswith(("src/tenforty/federal/", "tenforty/federal/"))
             and any(

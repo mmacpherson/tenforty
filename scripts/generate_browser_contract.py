@@ -18,10 +18,14 @@ from tenforty import (
 from tenforty.backends.graph import (
     FEDERAL_OUTPUT_NODES,
     STATE_PLANNING_DEFECT,
-    GraphBackend,
     _state_output_node,
 )
-from tenforty.form_manifest import concept_fields, jurisdiction_form, limitation_reasons
+from tenforty.form_manifest import (
+    concept_fields,
+    jurisdiction_form,
+    limitation_reasons,
+    manifest_years,
+)
 from tenforty.graph_scope import exclusion_reasons, graph_state_in_scope
 from tenforty.mappings import (
     NATURAL_TO_NODES,
@@ -821,7 +825,7 @@ BROWSER_CARRIED_NODES = {
 
 
 def build_contract() -> dict[str, object]:
-    years = tuple(GraphBackend.supported_years)
+    years = manifest_years()
     inventories = {year: _graph_inventory(year) for year in years}
 
     inputs = {}
