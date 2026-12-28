@@ -115,6 +115,8 @@ def test_all_development_confirmations_have_words():
         {
             "CoveredWagesEqualCappedBox1",
             "SignedLine9Verified",
+            "RentalNotBusiness461",
+            "EICDisallowedOnly",
             "SpouseItemizes",
             "SpouseNotItemizing",
             "SpouseNoGrossIncomeNotFilingNotClaimable",

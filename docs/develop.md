@@ -349,9 +349,15 @@ separate from total tax.
 For [separate dependent counts and business earnings](../tests/fixtures/family-credits-2026/evidence.md),
 use `FamilyCredits` in `investment_eic`. Replace the same-child and
 equal-box confirmations with the family confirmations and the payroll
-confirmation. All CTC children must count for EIC. Other dependents may
-include older children and parents. Supply at most four dependents and
-use the [family combinations](../tests/fixtures/family-credits-2026/gaps/evidence.md)
+confirmation. For [independent counts](../tests/fixtures/family-credits-2026/counts/evidence.md),
+confirm custody and releases with `CustodyAllocationsVerified`. Use
+`VerifiedEICChildCount` for EIC residence in place of `ChildrenInUSHomeAllYear`.
+A current EIC-only bar requires `EICDisallowedOnly` in place of
+`NoDisallowanceOrForm8862`. The care and saver chain retains the linked
+household confirmations. Schedule 8812 line 6 takes the remaining dependents
+after line 4. The EIC count is separate, including an explicit zero.
+Older wage variants use line 4 when they certify shared eligibility.
+Use the [family combinations](../tests/fixtures/family-credits-2026/gaps/evidence.md)
 for age and blindness, Schedule 1-A amounts and special gains.
 Confirm non-earned, noninvestment Schedule 1 other income with
 `OtherLine9NonEarned`. An unclassified amount, employee pay or farm
@@ -363,9 +369,10 @@ Use equal boxes 1 and 5 and covered wages capped at the wage base.
 With three or more CTC children and household wages up to $125,000,
 confirm `NoAdditionalMedicareOrRailroadWithholding` and use ordinary
 employee withholding rounded half up annually per owner and box.
-Above that wage range omit the withholding confirmation. Preparation
-requires wages less business losses alone to make Schedule 8812 line 20
-at least the full $1,700 per child, so Part II-B cannot affect line 28.
+Above that wage range omit the confirmation if wages less business losses
+alone make Schedule 8812 line 20 at least the full $1,700 per child.
+Otherwise keep the confirmation. This additional withholding path is
+available through $184,500 of household wages except on separate returns.
 The ordinary wage and separate-return limits still apply.
 
 For the [combined credit limit worksheets](../tests/fixtures/credit-order-2026/evidence.md),
@@ -402,9 +409,7 @@ in the latter. A short-term loss with either special component is refused.
 Confirm no Form 4952, carryovers or AMT basis differences. The split
 between special and other gain is supplied, with no transaction reconstruction.
 
-This path uses the ordinary input bounds with an ISO adjustment up to
-$1.5 million. Each gain input is limited to $1.25 million in magnitude.
-The separate-return $640,200 AMT screen still applies. The line 16
+The ordinary bounds apply here too. The line 16
 worksheets, AMT transfers and Form 8960 line 5a remain provisional.
 Use the [independent cases](../tests/gains_2026_test.py) to check all
 three routes. Active businesses and dependent credits remain separate.
@@ -469,9 +474,20 @@ with AGI below $12,500 and an ISO adjustment must give
 `lived_with_spouse` for Schedule R. Only the age route is covered,
 with untaxed Social Security covered by the retirement group.
 
-The ordinary path limits wages and Medicare wages to $5 million each
-and other individual amounts to $1.25 million in magnitude. Separate
-filers must have wages and AGI plus ISO each at most $640,200.
+The [scope cases](../tests/fixtures/remaining-range-2026/evidence.md)
+exercise wages, interest, ordinary dividends, long-term gains, rental
+income, ISO adjustments and Schedule C amounts across their former
+boundaries. Each amount and the derived primary wage must survive
+decimal transport to the exact evaluator. Signed Schedule 1 income,
+Schedule 1-A amounts, qualified dividends, short-term gains and the two
+special-rate amounts retain the $1.25 million magnitude limit pending
+separate high-amount evidence.
+
+For married separate returns, the graph computes Form 6251 line 4
+before the separate adjustment. Above $640,200 the provisional addition
+is positive and evaluation refuses at `us_form_6251_SeparateAdjustment`.
+The tie is admitted. This test uses the chosen deduction, its AMT
+adjustments, Schedule 1-A, deductible half of SE tax and QBI.
 Higher separate-return add-backs and supplied premium tax credit
 repayments are worksheet controls.
 
@@ -480,7 +496,8 @@ Use `ItemizedFacts` with `eitc_eligible=False` for the
 Supply equal W-2 boxes 1 and 5 per owner, state and local taxes before
 the SALT cap, and `FederalItemized(regular_tax=..., amt=...)` for non-tax
 amounts after component limits and before section 68. Each aggregate
-and the ISO adjustment must be in whole cents from zero to $5 million.
+must be in whole cents from zero to $5 million. The ISO adjustment
+uses the ordinary rules.
 Filer age and blindness boxes require Single or Married/Joint and
 wages of at least $60,000. Confirm the exclusions and provisional
 Schedule A basis in the development manifest. Separate filers also
@@ -488,8 +505,8 @@ confirm exactly one of `SpouseItemizes` and `SpouseNotItemizing`.
 The first requires itemization even at zero and rules out forced Standard.
 Otherwise Auto chooses the larger deduction and Standard on ties, even
 when Itemized would yield less tax. Auto and Itemized refuse above the
-section 68 threshold pending final instructions. Separate filers must
-also keep wages plus ISO at or below $640,200.
+section 68 threshold pending final instructions. The same separate-return
+line 4 test applies.
 
 The private Schedule A adapter also accepts the deprecated
 `itemized_deductions` under the same limits. The released graph convention
@@ -515,16 +532,22 @@ calculation. Confirm material participation in each business with
 For the [higher-income cases](../tests/fixtures/active-business-2026/high/evidence.md),
 pass `BusinessPolicy` in `CombinedFacts.business` alongside ordinary facts.
 Replace `NoQBIOrCarryovers` with the business extension confirmations.
-Declare a spouse business explicitly even at break-even. A single filer-owned
-business can use provisional Form 8995-A.
+Declare each business even at break-even. For a sole spouse business,
+set `spouse_business=True` and `filer_business=False`. The default
+`filer_business=True` retains the primary business. Either sole owner
+can use provisional Form 8995-A. See the [owner composition examples](../tests/fixtures/active-business-2026/composition/evidence.md)
+for how the owner's Schedule SE transfers to joint credits. The scalar
+projection keeps household wages and each owner's covered wages separate.
+It needs no W-2 allocation for lines 19, 24a and 27a. It leaves line 28
+undetermined.
 Above the Form 8995 threshold, supply `qbi_is_sstb=True` for a specified
 service business or `False` for another business. At or below the threshold
 the calculation is the same either way. The provisional
 minimum tests income after the Schedule A service reduction. Using full
 income changes 14 of the higher-income cases. Two non-service businesses can use Form
-8995 up to the joint threshold. The combined path allows household box 1
-and box 5 up to $5 million each and profits from −$100,000 to $1.25 million
-per owner. It supports gains and itemizing within their existing limits.
+8995 up to the joint threshold. The combined path screens aggregate
+business losses under Form 461 before evaluation. It supports gains
+and itemizing within their existing limits.
 
 For [business wages and property](../tests/fixtures/active-business-2026/property/evidence.md),
 replace `NoBusinessWagesOrUBIA` with both `property_confirmations` from

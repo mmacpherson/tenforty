@@ -25,6 +25,7 @@ from tests.development_runner import (
     _parse_amount,
     admit_and_prepare,
 )
+from tests.fixtures.projection_policy import Estimate
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,12 @@ class BusinessPolicy:
 
     confirmations: Flags
     spouse_business: bool
+    filer_business: bool = True
+
+    @property
+    def two_businesses(self) -> bool:
+        """Whether the return contains a business for each spouse."""
+        return self.filer_business and self.spouse_business
 
 
 @dataclass(frozen=True)
@@ -271,8 +278,11 @@ def _boxes(facts: Facts, status: str, wages: Any) -> dict:
     spouse = _cents("spouse_box1", facts.spouse_box1)
     if spouse > total:
         _refuse("w2_income", "is below spouse_box1")
+    primary = Decimal(f"{total - spouse}e-2")
+    # Two transportable amounts can differ by a non-transportable cent.
+    _cents("primary_box1", primary)
     return {
-        "primary": {1: Decimal(f"{total - spouse}e-2"), 5: facts.primary_box5},
+        "primary": {1: primary, 5: facts.primary_box5},
         "spouse": {1: facts.spouse_box1, 5: facts.spouse_box5},
     }
 
@@ -366,11 +376,18 @@ ORDINARY = frozenset(
 )
 
 
-def _confirm_facts(policy, facts, values, *, signed_line9=False, with_credits=False):
+def _confirm_facts(
+    policy, facts, values, *, signed_line9=False, with_credits=False, estimate=None
+):
     status = values["filing_status"]
     required = tuple(policy["confirmations"])
     if isinstance(facts, ActiveBusinessFacts) and status != "Married/Joint":
         required += ("CoveredWagesEqualCappedBox1",)
+    if (
+        isinstance(facts.confirmations, Mapping)
+        and "RentalNotBusiness461" in facts.confirmations
+    ):
+        required += ("RentalNotBusiness461",)
     if signed_line9:
         required += ("SignedLine9Verified",)
     if status == "Married/Sep":
@@ -380,6 +397,10 @@ def _confirm_facts(policy, facts, values, *, signed_line9=False, with_credits=Fa
             required += ("SpouseNotItemizing",)
         if values["spouse_65_or_older"] or values["spouse_blind"]:
             required += ("SpouseNoGrossIncomeNotFilingNotClaimable",)
+    if estimate is not None:
+        estimate.account(required)
+        estimate.account(policy.get("gain_confirmations", ()))
+        return
     _check_all_true_flags(facts.confirmations, required, bucket="confirmations")
     if with_credits:
         return
@@ -454,7 +475,7 @@ _RETIREMENT = {
 }
 
 
-def _retirement_inputs(coverage, flags, values, *, family):
+def _retirement_inputs(coverage, flags, values, *, family, estimate=None):
     required = list(coverage["confirmations"])
     benefits = _cents("social_security_benefits", values["social_security_benefits"])
     if benefits:
@@ -482,7 +503,10 @@ def _retirement_inputs(coverage, flags, values, *, family):
             if values["eitc_eligible"] is not False:
                 _refuse("eitc_eligible", "requires explicit ineligibility")
             required.extend(coverage["child_confirmations"])
-    _check_all_true_flags(flags, tuple(required), bucket="retirement")
+    if estimate is None:
+        _check_all_true_flags(flags, tuple(required), bucket="retirement")
+    else:
+        estimate.account(required)
     unemployment = "unemployment_compensation"
     cents = {
         unemployment: _cents(unemployment, values[unemployment]),
@@ -506,8 +530,7 @@ def _retirement_inputs(coverage, flags, values, *, family):
     for name, amount in cents.items():
         if amount > 125_000_000:
             _refuse(name, "exceeds the ordinary amount range")
-    # For the separate AMT screen use the gross benefit as an upper
-    # bound. Positive benefits already require the living answer.
+    # Count gross benefits conservatively for the claimable unearned-income screen.
     return {
         node: cents[name] / 100 for name, node in _RETIREMENT.items()
     }, income + benefits
@@ -574,9 +597,8 @@ def _schedule_a(facts, values):
         / 100,
         "us_schedule_a_Other": regular / 100,
     }
-    for name in ("w2_income", "state_and_local_taxes", "incentive_stock_option_gains"):
-        if _cents(name, values[name]) > 500_000_000:
-            _refuse(name, "outside the five million dollar range")
+    if _cents("state_and_local_taxes", values["state_and_local_taxes"]) > 500_000_000:
+        _refuse("state_and_local_taxes", "outside the five million dollar range")
     if max(regular, alternative) > 500_000_000:
         _refuse(
             "itemized_deductions" if legacy else "federal_itemized",
@@ -598,11 +620,7 @@ def _itemized(
     boxes = _boxes(facts, status, values["w2_income"])
     wages = _cents("w2_income", values["w2_income"])
     iso = _cents("incentive_stock_option_gains", values["incentive_stock_option_gains"])
-    if status == "Married/Sep" and wages + iso > 64_020_000:
-        _refuse(
-            "incentive_stock_option_gains",
-            "requires the provisional separate-return adjustment",
-        )
+
     assignments["us_form_6251_A2i"] = iso / 100
     for name in ("filer_65_or_older", "filer_blind"):
         if type(values[name]) is not bool:
@@ -636,7 +654,14 @@ def _business(
     return _bind_facts(loaded, status, policy, assignments)
 
 
-def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None = None):
+def _business_inputs(
+    boxes,
+    status,
+    values,
+    *,
+    extension: BusinessPolicy | None = None,
+    aggregate_wages: bool = False,
+):
     joint = status == "Married/Joint"
     household = "self_employment_income"
     if joint:
@@ -646,30 +671,35 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
         for name in sorted(_BUSINESS - {household, "eitc_eligible"}):
             if values[name] is not None:
                 _refuse(name, "requires a joint return")
-    limit = 500_000_000 if extension else 30_000_000
-    if _cents("w2_income", values["w2_income"]) > limit:
+    if not extension and _cents("w2_income", values["w2_income"]) > 30_000_000:
         _refuse("w2_income", "outside the wage range for active businesses")
     medicare_cents = {
         owner: _cents(owner + "_box5", box[5]) for owner, box in boxes.items()
     }
-    if sum(medicare_cents.values()) > limit:
+    if not extension and sum(medicare_cents.values()) > 30_000_000:
         _refuse("box5", "outside the Medicare wage range for active businesses")
     assignments = {"us_form_8995_Active": 1.0}
     if extension:
-        second = extension.spouse_business
-        if type(second) is not bool or (second and not joint):
+        if type(extension.filer_business) is not bool or not (
+            extension.filer_business or extension.spouse_business
+        ):
+            _refuse("filer_business", "requires at least one declared business")
+        if type(extension.spouse_business) is not bool or (
+            extension.spouse_business and not joint
+        ):
             _refuse(
                 "spouse_business",
-                "requires a boolean and a joint return for two businesses",
+                "requires a boolean and a joint return for a spouse business",
             )
         service = values["qbi_is_sstb"]
-        if type(service) is not bool or (service and second):
+        if type(service) is not bool or (service and extension.two_businesses):
             _refuse(
                 "qbi_is_sstb",
                 "requires a boolean and a single business for SSTB treatment",
             )
         assignments.update(
-            us_form_8995_One=int(not second), us_form_8995_SSTB=int(service)
+            us_form_8995_One=int(not extension.two_businesses),
+            us_form_8995_SSTB=int(service),
         )
     for owner, box_owner, wage_key, profit_key, se in (
         ("filer", "primary", "First", "FirstBusiness", "us_schedule_se"),
@@ -680,7 +710,9 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
         medicare = medicare_cents.get(box_owner, 0)
         field = f"{owner}_social_security_wages"
         covered = _cents(field, values[field]) if joint else min(wage, 18_450_000)
-        if covered > min(medicare, 18_450_000):
+        # A scalar estimate has only a household box 5 proxy. Schedule SE
+        # line 8a sums this person's boxes 3 and 7 across all employers.
+        if not aggregate_wages and covered > min(medicare, 18_450_000):
             if not joint:
                 _refuse("primary_box5", "below the confirmed covered wages")
             _refuse(field, "exceeds box 5 or the Social Security wage base")
@@ -689,9 +721,15 @@ def _business_inputs(boxes, status, values, *, extension: BusinessPolicy | None 
             field=business,
             require_whole_cents=True,
         )
-        if extension and owner == "spouse" and not extension.spouse_business and amount:
-            _refuse(business, "requires a declared second business")
-        if not -100_000 <= amount <= (1_250_000 if extension else 400_000):
+        if extension and amount:
+            declared = (
+                extension.filer_business
+                if owner == "filer"
+                else extension.spouse_business
+            )
+            if not declared:
+                _refuse(business, "requires a declared business for this owner")
+        if not extension and not -100_000 <= amount <= 400_000:
             _refuse(business, "outside the supported profit and loss range")
         if not extension:
             assignments["wages_" + wage_key] = wage / 100
@@ -797,6 +835,11 @@ def _family_withholding(values, wages):
             assert loss is not None
             lower += min(0, loss)
     if (lower - 250_000) * 15 < count * 170_000 * 100:
+        # Above the separate threshold we can still use verified
+        # ordinary withholding through the Social Security wage base
+        # on the other statuses (all below their Medicare thresholds).
+        if values["filing_status"] != "Married/Sep" and wages <= 18_450_000:
+            return True
         _refuse(
             "w2_income",
             "Part II-B may need the Additional Medicare withholding worksheet",
@@ -804,32 +847,33 @@ def _family_withholding(values, wages):
     return False
 
 
+def _credit_count(name, value):
+    # Preserve integer counts through the raw numeric input transport.
+    if type(value) is not int or not 0 <= value <= 2**53:
+        _refuse(name, "requires a nonnegative exactly representable count")
+
+
 def _investment_credits(policy, boxes, values, *, withholding):
     status = values["filing_status"]
     children = values["num_eitc_children"]
     family = isinstance(policy, FamilyCredits)
     chain = policy.chain if family else None
-    maximum = 4 if family else 3
-    if type(children) is not int or not 0 <= children <= maximum:
-        _refuse(
-            "num_eitc_children", f"supply zero through {maximum} qualifying children"
-        )
-    if (
-        not children
-        and status not in ("Single", "Married/Joint")
-        and not (family and status == "Married/Sep")
-    ):
-        _refuse(
-            "num_eitc_children",
-            "unsupported filing status for a childless household on this path",
-        )
     dependents = values["num_dependents"]
     eligible = values["num_ctc_dependents"]
-    if type(dependents) is not int or not children <= dependents <= maximum:
-        _refuse("num_dependents", "must include all EIC children")
-    if type(eligible) is not int or not 0 <= eligible <= children:
-        _refuse("num_ctc_dependents", "requires a confirmed subset of the EIC children")
+    for name in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+        _credit_count(name, values[name])
+    if chain is not None:
+        if not children <= dependents <= 4:
+            _refuse("num_dependents", "care requires the linked dependent household")
+        if eligible > children:
+            _refuse("num_ctc_dependents", "care requires shared child eligibility")
+    if eligible > dependents:
+        _refuse("num_ctc_dependents", "cannot exceed total dependents")
     if not family:
+        if children > 3 or (not children and status not in ("Single", "Married/Joint")):
+            _refuse(
+                "num_eitc_children", "outside the shared-child investment household"
+            )
         for name in ("num_dependents", "num_ctc_dependents"):
             if values[name] != children:
                 _refuse(name, "requires the same children for both credits")
@@ -884,7 +928,9 @@ def _investment_credits(policy, boxes, values, *, withholding):
     inputs = {}
     if family:
         inputs.update(
-            us_form_8812_L6=dependents - eligible, refunds_OtherQC=children - eligible
+            us_form_8812_L6=dependents - eligible,
+            refunds_SeparateEIC=1,
+            refunds_EICChildren=children,
         )
     age_ok = False
     for owner, who, suffix in (("primary", "filer", "A"), ("spouse", "spouse", "B")):
@@ -939,6 +985,19 @@ def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
             family_policy = coverage["family_credits"]
             required.remove("OnlySameEligibleChildrenForCTCAndEIC")
             required.remove("EachW2Boxes1And3And5Equal")
+            if eic.chain is None:
+                required.remove("ChildrenInUSHomeAllYear")
+                if (
+                    isinstance(eic.confirmations, Mapping)
+                    and "EICDisallowedOnly" in eic.confirmations
+                ):
+                    if "NoDisallowanceOrForm8862" in eic.confirmations:
+                        _refuse(
+                            "confirmations.EICDisallowedOnly",
+                            "conflicts with NoDisallowanceOrForm8862",
+                        )
+                    required.remove("NoDisallowanceOrForm8862")
+                    required.add("EICDisallowedOnly")
             withholding = _family_withholding(values, wages)
             if not withholding:
                 required.remove("NoAdditionalMedicareOrRailroadWithholding")
@@ -968,6 +1027,7 @@ def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
             eic.confirmations, tuple(required), bucket="confirmations"
         )
         extra, barred = _investment_credits(eic, boxes, values, withholding=withholding)
+        barred = barred or "EICDisallowedOnly" in required
         if chain is not None:
             keys.update(chain_policy["inputs"])
             extra.update(_credit_chain(chain, boxes, values, eic))
@@ -1014,6 +1074,39 @@ def _claimable_policy(loaded, policy, values, cents, retirement_income):
     )
 
 
+def _screen_business_loss(status, cents, assignments, confirmations):
+    """Guard Form 461 line 16 without inferring trade status from passive treatment."""
+    # Line 2 uses both Schedule C amounts before the deductible half of SE
+    # tax. These assignments have passed the exact cent round-trip check.
+    net = sum(
+        _exact_cents_or_none(Decimal(str(assignments.get("us_schedule_1_" + key, 0))))
+        for key in ("FirstBusiness", "SecondBusiness")
+    )
+    # No wages or capital losses. Only verified business profits can reduce
+    # the possible loss. Signed line 9 has no separate line 8 classification.
+    capacity = (51_200_000 if status == "Married/Joint" else 25_600_000) + net
+    if capacity < 0:
+        field = "self_employment_income"
+        if status == "Married/Joint":
+            field = (
+                "filer_self_employment_income"
+                if assignments["us_schedule_1_FirstBusiness"] < 0
+                else "spouse_self_employment_income"
+            )
+        _refuse(field, "aggregate Schedule C loss requires Form 461 line 16")
+    capacity += min(0, cents["schedule_1_income"])
+    if capacity < 0:
+        _refuse("schedule_1_income", "needs the business portion for Form 461 line 8")
+    if capacity + cents["rental_income"] < 0 and not (
+        isinstance(confirmations, Mapping)
+        and confirmations.get("RentalNotBusiness461") is True
+    ):
+        _refuse(
+            "rental_income",
+            "may require Schedule 1 line 8p. Confirm RentalNotBusiness461 only if the rental is outside section 461(l)",
+        )
+
+
 def _ordinary(
     loaded: LoadedDevelopmentYear,
     facts: OrdinaryFacts,
@@ -1021,6 +1114,8 @@ def _ordinary(
     business: BusinessPolicy | None = None,
     eic: InvestmentEIC | None = None,
     retirement: Flags | None = None,
+    *,
+    estimate: Estimate | None = None,
 ) -> PreparedDevelopmentInputs:
     policy = loaded.coverage["ordinary_income"]
     status = values["filing_status"]
@@ -1038,12 +1133,7 @@ def _ordinary(
     wages = _cents("w2_income", values["w2_income"])
     primary = _cents("primary_box5", facts.primary_box5)
     spouse = _cents("spouse_box5", boxes.get("spouse", {}).get(5, 0))
-    if wages > 500_000_000:
-        _refuse("w2_income", "exceeds the wage range")
-    if primary + spouse > 500_000_000:
-        _refuse("box5", "exceeds the Medicare wage range")
-    if status == "Married/Sep" and wages > 64_020_000:
-        _refuse("w2_income", "requires the provisional Form 6251 line 4 adjustment")
+
     assignments = {
         "wages_First": float(boxes["primary"][1]),
         "wages_FirstMed": primary / 100,
@@ -1076,12 +1166,18 @@ def _ordinary(
             ),
         )
         cents[name] = _exact_cents_or_none(amount)
-        limit = (
-            150_000_000
-            if preferential and name == "incentive_stock_option_gains"
-            else 125_000_000
-        )
-        if abs(cents[name]) > limit:
+        if (
+            name
+            not in {
+                "tax_exempt_interest",
+                "taxable_interest",
+                "ordinary_dividends",
+                "long_term_capital_gains",
+                "rental_income",
+                "incentive_stock_option_gains",
+            }
+            and abs(cents[name]) > 125_000_000
+        ):
             _refuse(name, "exceeds the ordinary amount range")
     if preferential:
         special = cents["collectibles_gain"] + cents["unrecaptured_section_1250_gain"]
@@ -1109,10 +1205,18 @@ def _ordinary(
         required = list(extension["confirmations"])
         if status != "Married/Joint":
             required.append("CoveredWagesEqualCappedBox1")
-        extra = _business_inputs(boxes, status, values, extension=business)
+        extra = _business_inputs(
+            boxes,
+            status,
+            values,
+            extension=business,
+            aggregate_wages=estimate is not None and status == "Married/Joint",
+        )
         use_limits = isinstance(business.confirmations, Mapping) and any(
             k in business.confirmations for k in extension["property_confirmations"]
         )
+        if estimate is not None:
+            use_limits = any(values[k] for k in _BUSINESS_LIMIT_INPUTS)
         for name, node in _BUSINESS_LIMIT_INPUTS.items():
             amount, extra[node] = _parse_amount(
                 values[name],
@@ -1120,16 +1224,19 @@ def _ordinary(
                 require_nonnegative=True,
                 require_whole_cents=True,
             )
-            if amount and business.spouse_business:
+            if amount and business.two_businesses:
                 _refuse(name, "cannot allocate a household amount to two businesses")
             if amount and not use_limits:
                 _refuse(name, "requires verified business wages and property basis")
         if use_limits:
             required.remove("NoBusinessWagesOrUBIA")
             required.extend(extension["property_confirmations"])
-        _check_all_true_flags(
-            business.confirmations, tuple(required), bucket="confirmations"
-        )
+        if estimate is None:
+            _check_all_true_flags(
+                business.confirmations, tuple(required), bucket="confirmations"
+            )
+        else:
+            estimate.account(required)
         if set(extra) != set(extension["inputs"]) or extra.keys() & assignments.keys():
             _refuse("facts.business", "invalid business input bindings")
         assignments.update(extra)
@@ -1141,19 +1248,26 @@ def _ordinary(
             zero_inputs=[key for key in policy["zero_inputs"] if key not in extra],
             allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
         )
+    _screen_business_loss(status, cents, assignments, facts.confirmations)
     retirement_income = 0
     retirement_children = False
     if retirement is not None:
         extension = loaded.coverage["retirement"]
         # Resolve the separate-filer benefits base before testing EIC residence.
         extra, retirement_income = _retirement_inputs(
-            extension, retirement, values, family=eic is not None
+            extension,
+            retirement,
+            values,
+            family=eic is not None or estimate is not None,
+            estimate=estimate,
         )
         expected = set(extension["inputs"])
         replaced = set()
         if extra["wages_L6a"]:
             replaced.add("NoDisabilityOrNontaxableBenefits")
-        retirement_children = eic is None and values["num_dependents"] > 0
+        retirement_children = (
+            estimate is None and eic is None and values["num_dependents"] > 0
+        )
         if (
             set(extra) != expected
             or extra.keys() & assignments.keys()
@@ -1166,10 +1280,18 @@ def _ordinary(
             confirmations=[k for k in policy["confirmations"] if k not in replaced],
             zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
-    if eic is not None or retirement_children:
-        keys, extra = _credit_inputs(
-            loaded.coverage, eic, boxes, values, wages, business=business
-        )
+    if eic is not None or retirement_children or estimate is not None:
+        if estimate is None:
+            keys, extra = _credit_inputs(
+                loaded.coverage, eic, boxes, values, wages, business=business
+            )
+        else:
+            extra = estimate.credit_inputs(values, wages)
+            keys = set(loaded.coverage["retirement"]["child_inputs"]) | {
+                "us_form_8812_L6",
+                "refunds_EICChildren",
+                "refunds_SeparateEIC",
+            }
         if (
             set(extra) != keys
             or extra.keys() & assignments.keys()
@@ -1198,6 +1320,7 @@ def _ordinary(
         values,
         signed_line9=signed,
         with_credits=eic is not None or retirement_children,
+        estimate=estimate,
     )
     if itemizing:
         schedule_a = _schedule_a(facts, values)
@@ -1236,16 +1359,7 @@ def _ordinary(
         )
     iso = cents["incentive_stock_option_gains"]
     separate = status == "Married/Sep"
-    # Line 4 before the adjustment is at most AGI plus the ISO preference.
-    if business and separate:
-        # Gross Schedule C profit bounds the increase before subtracting
-        # the deductible half and the QBI deduction.
-        agi += _exact_cents_or_none(Decimal(str(values["self_employment_income"])))
-    if separate and agi + iso > 64_020_000:
-        _refuse(
-            "incentive_stock_option_gains" if iso else "income",
-            "requires the provisional Form 6251 line 4 adjustment",
-        )
+
     lived = values["lived_with_spouse"]
     if lived is not None and (not separate or type(lived) is not bool):
         _refuse("lived_with_spouse", "requires a boolean for a separate return")
@@ -1524,6 +1638,7 @@ def _prepare(
 
 
 _RESULT_NODES = {
+    "income_tax": "us_1040_L22_tax_after_credits",
     "agi": "us_1040_L11a_agi",
     "taxable": "us_1040_L15_taxable_income",
     "bracket": "us_1040_L15BracketRate_ordinary_bracket_rate",
@@ -1552,6 +1667,7 @@ def _result(
     return InterpretedTaxReturn(
         total_tax=tax,
         federal_total_tax=tax,
+        federal_income_tax=lines["income_tax"],
         federal_adjusted_gross_income=lines["agi"],
         federal_taxable_income=lines["taxable"],
         federal_tax_bracket=100 * lines["bracket"],

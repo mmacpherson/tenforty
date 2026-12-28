@@ -34,9 +34,12 @@ partII cap available earned withheld other eic = do
 
 refundable :: Either FormError Form
 refundable = form "refunds" 2026 $ do
-  older <- keyInput "OtherQC" "older" "Additional qualifying children for EIC only"
+  independent <- keyInput "SeparateEIC" "separate_count" "Use the independently verified EIC count"
+  qualifying <- keyInput "EICChildren" "qualifying" "All EIC qualifying children before table column selection"
   let children = importForm (lineRef "us_form_8812" "L4")
-      eicCount = children .+. older
+      -- Legacy wage households certify identical counts. The family path
+      -- must distinguish a supplied zero from that shared-count contract.
+      eicCount = ifPos independent qualifying children
       wages = importForm (lineRef "wages" "L1z")
       -- Draft Worksheet B and the Schedule 8812 Earned Income Chart.
       -- One active Schedule C per owner, without optional methods.

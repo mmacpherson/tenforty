@@ -27,12 +27,33 @@ does not establish support. In particular, an explicit zero can identify
 a business owner or the taxable portion of a distribution.
 
 Use whole cents for monetary inputs. The combined ordinary calculation
-accepts household wages and total Medicare wages through $5 million each.
-Its ordinary income components and gains generally have a $1.25 million
-limit each in absolute value. Smaller household limits can apply.
-Married separate returns face a $640,200 wage ceiling and a separate
-alternative minimum tax (AMT) income check. These are calculation limits.
+limits signed Schedule 1 income, Schedule 1-A amounts, qualified dividends,
+short-term gains and special-rate components to $1.25 million each in
+magnitude. Smaller household limits can apply. Married separate returns
+stop if alternative minimum tax (AMT) income on Form 6251 line 4 before
+the separate adjustment exceeds $640,200. The adjustment at higher
+incomes awaits final instructions.
 A refusal does not establish tax ineligibility.
+
+The combined calculation has **no upper limit** on wages, Medicare wages,
+taxable or tax-exempt interest, ordinary dividends, long-term gains,
+rental income, ISO adjustments or business profit. Eligibility and
+form restrictions still apply. Inputs must survive decimal transport.
+At $70,368,744,177,664 (2⁴⁶), adjacent binary64 results are $0.015625
+apart, so some cents become indistinguishable.
+
+The last rate changes depend on the form line, not the gross input.
+The figures below are for 2026.
+
+| Input | Last relevant thresholds in the covered calculation |
+| --- | --- |
+| Wages and other ordinary taxable income | The 37% bracket starts at taxable income of $640,600 single or head, $768,700 joint or surviving spouse, $384,350 separate. |
+| Medicare wages and self-employment income | Additional Medicare tax starts above $250,000 joint, $125,000 separate, $200,000 otherwise. The Social Security base is $184,500 per owner. |
+| Taxable interest, ordinary dividends, passive rental income and long-term gains | The 3.8% net investment tax uses the smaller of net investment income and MAGI above $250,000 joint or surviving spouse, $125,000 separate, $200,000 otherwise. |
+| Tax-exempt interest | No ordinary bracket. The EIC investment ceiling is $12,200. For Social Security, the upper tier begins at $44,000 joint or $34,000 otherwise, with a special separate-together rule and a cap of 85% of benefits. |
+| Long-term gains | The 20% band starts above $545,500 single, $579,600 head, $613,700 joint or surviving spouse, $306,850 separate. |
+| ISO adjustments and other AMT income | The exemption runs out at $680,200 single or head, $1,280,400 joint or surviving spouse, $640,200 separate. The 28% band starts above $244,500 of ordinary AMT taxable income ($122,250 separate). |
+| Business profit | The one-business wage and property limit finishes phasing in at pre-QBI taxable income of $403,500 + $150,000 joint, $201,775 + $75,000 separate, $201,750 + $75,000 otherwise. The minimum deduction can still apply. |
 
 The [final-instruction checks](#what-still-needs-final-instructions)
 identify the provisional calculations. A draft dependency carries through
@@ -73,9 +94,9 @@ can still be calculated for the subsets below.
 | `long_term_capital_gains` | Subset | Signed line 15 total including both special parts. Only the allowed net loss reaches 1040 line 7a and Form 8960. |
 | `collectibles_gain` | Subset | Final Schedule D line 18 amount after the 28% Rate Gain Worksheet. Supply the result yourself. |
 | `unrecaptured_section_1250_gain` | Subset | Final line 19 amount. Together with line 18 it cannot exceed the long-term gain. |
-| `rental_income` | Subset | Fully allowed passive net rent or loss outside qualified business income (QBI). A loss cannot reduce other EIC investment categories. |
-| `schedule_1_income` | Subset | Verified signed contribution to Schedule 1 line 9. Family credits require nonnegative, non-earned income of known character. |
-| `incentive_stock_option_gains` | Subset | Form 6251 line 2i exercise adjustment with verified AMT facts. Excluded for claimable filers. Gains combinations allow up to $1.5 million of adjustment. |
+| `rental_income` | Subset | Fully allowed passive net rent or loss outside qualified business income (QBI). A loss cannot reduce other EIC investment categories. The Form 461 screen below also applies. |
+| `schedule_1_income` | Subset | Verified signed contribution to Schedule 1 line 9. The scalar estimate keeps lines 19 and 24a but leaves EIC undetermined for nonzero amounts unless ineligible. The full family worksheet requires confirmed nonnegative, non-earned income. |
+| `incentive_stock_option_gains` | Subset | Form 6251 line 2i exercise adjustment with verified AMT facts. Excluded for claimable filers. |
 
 The special-rate calculation depends on the Schedule D Tax Worksheet and
 Form 6251 Part III. Net investment income tax (NIIT) depends on the
@@ -86,17 +107,21 @@ An aggregate gain does not identify a special election.
 
 | Input | Status | What the calculation accepts |
 | --- | --- | --- |
-| `self_employment_income` | Subset | One non-joint active Schedule C net profit or loss. Joint business returns need the owner split. |
+| `self_employment_income` | Subset | One active Schedule C net amount. The scalar estimate uses zero covered wages for an unsplit joint business. Explicit joint households supply a split. |
 | `filer_self_employment_income` | Subset | Joint filer's own net amount. Supply both owners' amounts and covered wages instead of a household profit. |
-| `spouse_self_employment_income` | Subset | Spouse's own net amount. Declare a second business for nonzero profit or loss. |
-| `filer_social_security_wages` | Subset | Joint filer's covered box 3 plus box 7, limited to box 5 and $184,500. Non-joint calculations require confirmed capped box 1. |
+| `spouse_self_employment_income` | Subset | Spouse's own net amount. The spouse can own the only business or a second business. |
+| `filer_social_security_wages` | Subset | Joint filer's box 3 plus box 7 across employers. The scalar estimate uses the full sum on Schedule SE line 8a. Explicit households require it to fit within box 5 and $184,500. |
 | `spouse_social_security_wages` | Subset | Same limits for the spouse separately. A loss cannot offset the other spouse's Schedule SE income. |
 | `qbi_w2_wages` | Subset | Verified wages paid by one business for Form 8995-A, separate from household wages. No allocation across two businesses. |
 | `qbi_ubia` | Subset | Verified unadjusted basis immediately after acquisition of qualified property for that business. |
 | `qbi_is_sstb` | Subset | Explicitly identify a specified service trade or business above the applicable threshold. Service treatment requires one business. |
 
-The combined business calculation covers −$100,000 through $1.25 million
-per owner. Two businesses stop at the Form 8995 limit. Above that limit
+With a joint split and wages, supply both covered amounts, including zero.
+With no wages the scalar estimate treats omitted covered amounts as zero.
+For a non-joint business it uses box 1 up to the wage base. Each owner's
+Schedule SE line 9 floors the remaining wage base at zero.
+
+Two businesses stop at the Form 8995 limit. Above that limit
 the one-business calculation uses draft Form 8995-A. The surviving-spouse
 threshold and how much service income counts toward the new minimum
 still need confirmation. The minimum can cause tax to fall when profit
@@ -121,19 +146,29 @@ rises. A rate at that point does not measure the jump.
 | `spouse_claimable_as_dependent` | Refused | A positive box on a joint return needs the refund-only finding below. Other returns cannot select this box here. |
 
 When a separate spouse itemizes, the standard deduction is zero and an
-explicit Standard election is refused. Auto and Itemized stop above the
-applicable section 68 threshold pending final Schedule A and AMT guidance,
-even if Auto might select Standard. The senior deduction is added back
+explicit Standard election is refused. When Standard is available and all
+Schedule A amounts are zero, Auto selects Standard at every income.
+Otherwise Auto and Itemized stop above the applicable section 68 threshold
+pending final Schedule A and AMT guidance. The senior deduction is added back
 for AMT. The other three Schedule 1-A deductions remain in the calculation.
 
 ### Children and other dependents
 
 | Input | Status | What the calculation accepts |
 | --- | --- | --- |
-| `num_dependents` | Subset | The combined family calculation allows up to four dependents including older children or a parent. The retirement-only child calculation allows at most two, all eligible for the child credit. |
-| `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. In the combined family calculation each must also be an EIC child. Other dependents can qualify for the other dependent credit. |
-| `num_eitc_children` | Subset | Explicit qualifying count within the dependents, up to four on the family calculation. Four uses the three-child column. Childless cases cover Single, Married/Joint and separate filers with EIC barred. |
-| `eitc_eligible` | Subset | Confirm false for ordinary income without EIC. Leave unset when the family calculation determines eligibility from household facts. A true flag alone cannot establish eligibility. |
+| `num_dependents` | Subset | Count claimed dependents including older children and parents. The EIC count can be larger or smaller. The retirement-only child calculation allows at most two, all eligible for the child credit. |
+| `num_ctc_dependents` | Subset | Enter the qualifying children under 17 for Schedule 8812. The remaining dependents count on line 6. A noncustodial parent with a valid Form 8332 release can claim the child credit without counting that child for EIC. |
+| `num_eitc_children` | Subset | Count EIC qualifying children independently under Schedule EIC. A custodial parent can still count a child after releasing the dependent claim. Only the table column stops at three. |
+| `eitc_eligible` | Subset | On the scalar estimate, false gives zero. Missing eligibility or true without a count leaves line 27a undetermined while lines 19 and 24a remain available. Explicit households use verified facts instead. |
+
+With zero EIC children and verified eligibility, head of household and
+qualifying surviving spouse use the same zero-child column as Single
+([Publication 1040, p. 16](https://www.irs.gov/pub/irs-pdf/p1040.pdf)).
+The age and other childless tests in [Publication 596, chapter 3](https://www.irs.gov/publications/p596)
+apply. A married separate filer with zero qualifying children gets zero
+under Rule 3. Even with a qualifying child, the scalar estimate follows
+the 2025 convention and excludes the separated-spouse exception. The
+explicit household calculation checks the residence and separation facts.
 
 Supply birth dates and the children's eligibility facts. For three or more
 child-credit children, Schedule 8812 Part II-B may require actual W-2
@@ -177,6 +212,23 @@ then the child credit against the available tax. It excludes retirement
 and investment combinations. That test and wage-only health savings
 account cases have extra questions in the reference below. They do not
 add care, saver or health savings account inputs to the release contract.
+
+### Potential excess business losses
+
+[Form 461](https://www.irs.gov/pub/irs-pdf/f461.pdf) lines 14–16 use net
+business losses above $256,000 ($512,000 joint). The $128,000 single-line
+test in the [instructions](https://www.irs.gov/pub/irs-pdf/i461.pdf)
+determines when to file the form. It does not limit the deduction.
+
+The estimate nets both Schedule C amounts and includes potential losses
+from rent and signed other income. Wages and capital losses stay out.
+It cannot attribute unclassified gains to a business. If the rental loss
+can put the return over the limit, the private worksheet requires
+`RentalNotBusiness461` to exclude it, separately from passive loss
+eligibility. The scalar estimate cannot supply this fact.
+If the remaining possible loss exceeds the limit, preparation refuses
+the signed other income. The calculation cannot add back an excess on
+Schedule 1 line 8p.
 
 ## Open decisions
 
@@ -241,6 +293,35 @@ Wage changes also move Medicare and applicable covered wages.
 A tax step can put the target between adjacent cents. Any proposed hit
 or pair of neighbors needs a fresh forward calculation. A rejected
 trial cannot establish that the target is unreachable.
+
+## Public argument rehearsal
+
+Private estimates only. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.
+
+| Record or rule | Source and omitted arguments | Treatment | Decision |
+|---|---|---|---|
+| `preview.route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Federal auto or graph only. Reject other years, states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year. | Departure |
+| `preview.status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
+| `preview.scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
+| `preview.charity` | Non-itemizer charity, new line 12f | Estimate without a line 12f deduction when taking Standard. | Open |
+| `preview.components` | Non-tax components before section 68 | Use amounts net of component limits and before section 68. Refuse unresolved section 68 elections at the Schedule A screen. | Open, Departure |
+| `preview.participation` | Active business and material participation | Refuse MaterialParticipation if the minimum can bind, including the equality screen and mixed-sign owner controls. | Open, Departure |
+| `preview.elections` | Nonstandard benefit or investment election | Model current-year net benefits and ordinary gain elections only. Unsupported elections require refusal if identified. Aggregates cannot reveal them. | Open |
+| `preview.medicare` | Box 5 `w2_income=0.0` | Use household box 1 as total box 5. The model needs only their totals for Medicare tax. | Convention |
+| `preview.owners` | Joint earnings and covered wages `self_employment_income=0.0`, `filer_self_employment_income=None`, `spouse_self_employment_income=None`, `filer_social_security_wages=None`, `spouse_social_security_wages=None` | One Schedule SE on unsplit profit. Count capped wages for a nonjoint owner and no covered wages for an unsplit joint business. With a split and wages, require each owner's box 3 plus box 7 total across employers. With zero wages omitted amounts are zero. Each Schedule SE applies its own wage base. A sole nonzero profit or loss identifies its owner. | Convention |
+| `preview.payroll` | Boxes 4 and 6 and ACTC eligibility | Leave line 28 undetermined. Do not estimate payroll withholding or a refund. | Convention |
+| `preview.deduction` | MFS spouse itemizes, spouse age or blindness eligibility `standard_or_itemized='Auto'`, `filer_65_or_older=False`, `spouse_65_or_older=False`, `filer_blind=False`, `spouse_blind=False` | Auto compares deduction amounts and takes Standard on ties. Separate filers must choose Itemized if required. Otherwise assume Standard available. Age and blind flags assert qualifying boxes. | Convention |
+| `preview.living` | Living arrangement on M `lived_with_spouse=None` | Require lived_with_spouse for positive benefits or a contingent age credit on separate returns. | Convention |
+| `preview.children` | CTC subset, ages and IDs `num_dependents=0`, `num_ctc_dependents=None` | Count all dependents as qualifying children when the subset is omitted. The remainder qualifies for ODC. Neither count determines EIC. | Convention |
+| `preview.eic` | EIC eligibility and child count `eitc_eligible=None`, `num_eitc_children=None` | Leave federal_earned_income_credit (line 27a) undetermined without both facts, except explicit ineligibility gives zero. Use the independent EIC count even when it exceeds total dependents. Only the EIC table column stops at three. True asserts the demographic rules including childless Rule 11. Separate returns exclude the separated-spouse exception. | Convention |
+| `preview.rent` | Rental participation, losses, investment expenses and signed other income `rental_income=0.0`, `schedule_1_income=0.0` | Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification. | Departure |
+| `preview.other_earnings` | Schedule 1 line 9 and EIC earned income | The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax. | Departure |
+| `preview.business` | Business qualification, loss carryovers and SSTB `qbi_is_sstb=False`, `qbi_w2_wages=0.0`, `qbi_ubia=0.0` | Use domestic regular-method Schedule C with allowed losses, no carryovers and supplied expensed wages and qualified basis. Require explicit SSTB status above the threshold even though the signature defaults to false. Refuse two businesses requiring 8995-A. | Departure |
+| `preview.gains` | Gain character, carryovers and AMT basis `ordinary_dividends=0.0`, `qualified_dividends=0.0`, `short_term_capital_gains=0.0`, `long_term_capital_gains=0.0`, `collectibles_gain=0.0`, `unrecaptured_section_1250_gain=0.0` | Use final eligible components and equal AMT basis without Form 4952 adjustments. Total dividends include the qualified portion. | Convention |
+| `preview.salt` | SALT exclusions, legacy AMT split `federal_itemized=None`, `itemized_deductions=0.0`, `state_and_local_taxes=0.0` | No excluded income added to SALT MAGI. Allow the legacy non-tax total equally for AMT unless a structured split is supplied instead. | Convention |
+| `preview.distribution` | Taxable distribution portions, early tax, disability, Schedule R line 13b `ira_distributions=0.0`, `taxable_ira_distributions=None`, `pensions=0.0`, `taxable_pensions=None`, `unemployment_compensation=0.0`, `social_security_benefits=0.0` | Require taxable portions for positive distributions. Estimate qualified plans with rollover or basis recovery, no additional distribution taxes, no disability wages or credit and zero Schedule R line 13b. | Convention |
+| `preview.qualified` | Scalar contract, Schedule 1-A `qualified_tips=0.0`, `qualified_overtime=0.0`, `vehicle_loan_interest=0.0` | Use qualified amounts only. Tips and overtime are included in wages. | Convention |
+| `preview.claim` | Lift 5 dependent screen `filer_claimable_as_dependent=False`, `spouse_claimable_as_dependent=False` | Claimable flags default to false. Refuse joint claims by either spouse, surviving spouse claims and claimable unearned income over $2,700. Claimable with benefits, other income or ISO also awaits evidence. | Open, Departure |
 
 <!-- Generated by scripts/generate_federal_preview.py -->
 
@@ -307,9 +388,11 @@ An unknown answer cannot establish a required fact.
 | `CodeWForCurrentYearOnly` | Form 8889 line 9 uses only 2026 employer contributions reported under W-2 box 12 code W. |
 | `CountedPriorDistributionsOnly` | Form 8880 line 4 includes all and only countable distributions after 2023 through the filing deadline including extensions, shared across columns when the joint-year rule applies. |
 | `CoveredWagesEqualCappedBox1` | Schedule SE line 8a equals this owner's W-2 box 1 capped at the $184,500 Social Security wage base. |
+| `CustodyAllocationsVerified` | Schedule 8812 lines 4 and 6 reflect any valid Form 8332 release. Schedule EIC follows residence and competing claims independently of the release. |
 | `DeferralsAlreadyExcludedFromBox1` | W-2 box 1 already excludes eligible pretax deferrals. The supplied payroll boxes include their applicable payroll tax amounts. |
 | `DeferralsExcludedFromBox1Only` | Form 8880 line 2 deferrals reduce W-2 box 1 but remain in Medicare wages and in Social Security wages up to the wage base. |
 | `DomesticNonfarm` | The reported Schedule C activity is a domestic nonfarm business for Schedule SE line 2 and the section 199A deduction. |
+| `EICDisallowedOnly` | A current EIC disallowance under Pub 596 chapter 5 bars line 27a. Schedule 8812 credits remain available and no Form 8862 is required. |
 | `EachW2Boxes1And3And5Equal` | On each W-2, boxes 1, 3 and 5 are equal. Boxes 4 and 6 must equal 6.2% and 1.45% of that earner's wages respectively, each rounded half up once to cents for the year. |
 | `EligibleDependentsOnly` | Every dependent claimed on the return meets the applicable dependent tests. |
 | `EligibleForBasicDeductionOnly` | The filer qualifies for the basic standard deduction with no additional amount for either spouse's age or blindness. |
@@ -440,6 +523,7 @@ An unknown answer cannot establish a required fact.
 | `QualifyingRothAndCodeDOnly` | Form 8880 lines 1–2 contain only eligible Roth IRA contributions and W-2 box 12 code D deferrals. |
 | `RegularNonfarmSEOnly` | Schedule SE Part I reports only regular nonfarm self-employment earnings from Schedule C. |
 | `RegularSEMethod` | Schedule SE Part I uses the regular method, with no optional method, exemption or church employee income. |
+| `RentalNotBusiness461` | None of the rental loss on Schedule 1 line 5 is attributable to a trade or business for section 461(l). Form 461 line 11 removes the loss from the business calculation. |
 | `RequiredIDsValid` | The filers and claimed dependents have the identification numbers required for the credits claimed. |
 | `ResidentAllYear` | For the entire tax year, was this filer a US citizen or US tax resident without relying on a spouse election under section 6013(g) or (h)? Check residency start and end dates. Exclude dual-status and Form 1040-NR returns. |
 | `SameChildHomeAllYear` | That same child lived with the filer in their home all year. Count temporary absences for school, vacation, business or medical care. Exclude cases relying on the exceptions for birth, death, adoption, placement or kidnapping. |

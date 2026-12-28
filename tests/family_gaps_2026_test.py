@@ -104,6 +104,7 @@ def _request(loaded, row):
     credit = dict.fromkeys(cover["investment_eic"]["confirmations"], True)
     del (
         credit["OnlySameEligibleChildrenForCTCAndEIC"],
+        credit["ChildrenInUSHomeAllYear"],
         credit["EachW2Boxes1And3And5Equal"],
     )
     if args["num_ctc_dependents"] < 3 or amount("W") > 125000:
@@ -224,9 +225,9 @@ def test_high_wage_loss_bound(loaded, status):
     facts, args = _request(loaded, row | changes)
     key = "self_employment_income" if status == "S" else "filer_self_employment_income"
     result_2026(loaded, facts, **args)
-    with pytest.raises(DevelopmentRefusalError, match="Part II-B") as err:
+    with pytest.raises(DevelopmentRefusalError) as err:
         result_2026(loaded, facts, **(args | {key: Decimal("-88500.02")}))
-    assert err.value.field == "w2_income"
+    assert err.value.field == "confirmations.NoAdditionalMedicareOrRailroadWithholding"
 
 
 def test_family_zip_other_income_character(loaded):

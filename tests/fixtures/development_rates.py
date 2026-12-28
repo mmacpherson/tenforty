@@ -54,6 +54,18 @@ def _excluded(groups, values):
         )
 
 
+def _gain_axes(axes, values):
+    axes.update({k: [v] for k, v in _GAINS.items()})
+    # Total dividends are max(ordinary, qualified). At equality, either
+    # increasing argument raises the total.
+    ordinary = _cents("ordinary_dividends", values["ordinary_dividends"])
+    qualified = _cents("qualified_dividends", values["qualified_dividends"])
+    if qualified >= ordinary:
+        axes["qualified_dividends"].append(_AMOUNTS["ordinary_dividends"])
+    if qualified > ordinary:
+        axes["ordinary_dividends"] = []
+
+
 def _axes(loaded, facts, values):
     """One dollar to the primary earner, holding the spouse's pay fixed."""
     groups = (
@@ -90,22 +102,15 @@ def _axes(loaded, facts, values):
                 "us_schedule_a_Alternative",
             ]
     if groups.gains is not None:
-        axes.update({k: [v] for k, v in _GAINS.items()})
-        # Total dividends are max(ordinary, qualified). At equality, either
-        # increasing argument raises the total.
-        ordinary = _cents("ordinary_dividends", values["ordinary_dividends"])
-        qualified = _cents("qualified_dividends", values["qualified_dividends"])
-        if qualified >= ordinary:
-            axes["qualified_dividends"].append(_AMOUNTS["ordinary_dividends"])
-        if qualified > ordinary:
-            axes["ordinary_dividends"] = []
+        _gain_axes(axes, values)
     if groups.retirement is not None:
         axes.update({k: [v] for k, v in _RETIREMENT.items() if values[k] is not None})
     policy = groups.business
     extension = isinstance(policy, BusinessPolicy)
     if extension or (policy is not None and groups.ordinary is None):
         if joint:
-            axes["filer_self_employment_income"] = ["us_schedule_1_FirstBusiness"]
+            if not extension or policy.filer_business:
+                axes["filer_self_employment_income"] = ["us_schedule_1_FirstBusiness"]
             if not extension or policy.spouse_business:
                 axes["spouse_self_employment_income"] = ["us_schedule_1_SecondBusiness"]
             if groups.investment_eic:
@@ -124,7 +129,7 @@ def _axes(loaded, facts, values):
                 wages.append("us_schedule_se_L8a")
         if (
             extension
-            and not policy.spouse_business
+            and not policy.two_businesses
             and all(
                 policy.confirmations.get(c)
                 for c in loaded.coverage["business_extension"]["property_confirmations"]
@@ -168,6 +173,25 @@ def _rate(exact, outputs, name, seeds):
         raise DevelopmentRefusalError(str(exc), stage="rate", field=name) from exc
 
 
+def _planning_runtime(loaded, prepared, values):
+    status = _filing_status_to_runtime(prepared.filing_status)
+    exact = loaded.graph.runtime(status)
+    for node, value in prepared.node_inputs.items():
+        exact.set(node, value)
+    if (
+        prepared.filing_status == "Married/Sep"
+        and values["filer_65_or_older"]
+        and values["lived_with_spouse"] is None
+        and exact.eval("us_schedule_r_L17_half") < 3750
+    ):
+        raise DevelopmentRefusalError(
+            "Schedule R can affect a rate even with zero tax",
+            stage="rate",
+            field="lived_with_spouse",
+        )
+    return exact
+
+
 def _point(loaded, facts, args, kwargs, output, wrt):
     bound = SCALAR.bind(*args, **kwargs)
     supplied = frozenset(bound.arguments)
@@ -177,21 +201,7 @@ def _point(loaded, facts, args, kwargs, output, wrt):
     _evaluate_prepared(loaded, prepared)
     outputs = _outputs(loaded, prepared, output)
     axes = _axes(loaded, facts, bound.arguments)
-    status = _filing_status_to_runtime(prepared.filing_status)
-    exact = loaded.graph.runtime(status)
-    for node, value in prepared.node_inputs.items():
-        exact.set(node, value)
-    if (
-        prepared.filing_status == "Married/Sep"
-        and bound.arguments["filer_65_or_older"]
-        and bound.arguments["lived_with_spouse"] is None
-        and exact.eval("us_schedule_r_L17_half") < 3750
-    ):
-        raise DevelopmentRefusalError(
-            "Schedule R can affect a rate even with zero tax",
-            stage="rate",
-            field="lived_with_spouse",
-        )
+    exact = _planning_runtime(loaded, prepared, bound.arguments)
     if wrt is not None and wrt not in axes:
         raise DevelopmentRefusalError("Unavailable rate axis", stage="rate", field=wrt)
     return prepared, exact, outputs, axes
@@ -252,8 +262,15 @@ def marginal_rates_2026(
 ) -> dict[str, float | None]:
     """Share admission and runtime setup. None marks an evaluation failure on that axis."""
     _, exact, outputs, axes = _point(loaded, facts, args, kwargs, output, None)
+    return _all_rates(exact, outputs, axes)
+
+
+def _all_rates(exact, outputs, axes):
     rates = {}
     for name, seeds in axes.items():
+        if seeds is None:
+            rates[name] = None
+            continue
         try:
             rates[name] = _rate(exact, outputs, name, seeds)
         except DevelopmentRefusalError:

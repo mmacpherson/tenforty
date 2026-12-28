@@ -1,0 +1,283 @@
+"""Estimate public federal fields from scalar arguments, without household evidence."""
+
+from dataclasses import replace
+from functools import cache
+
+from pydantic import ValidationError
+
+from tests.development_runner import (
+    DevelopmentRefusalError,
+    _evaluate_prepared,
+    load_development_year,
+)
+from tests.fixtures.development_preparation import (
+    _AMOUNTS,
+    _BUSINESS_LIMIT_INPUTS,
+    _GAINS,
+    _RETIREMENT,
+    SCALAR,
+    BusinessPolicy,
+    _cents,
+    _credit_count,
+    _ordinary,
+    _OrdinaryWithScheduleA,
+    _refuse,
+    _result,
+)
+from tests.fixtures.development_rates import (
+    _all_rates,
+    _gain_axes,
+    _outputs,
+    _planning_runtime,
+    _rate,
+)
+from tests.fixtures.development_routing import _validate
+from tests.fixtures.projection_policy import RULES, Estimate
+
+
+@cache
+def _year():
+    return load_development_year(2026)
+
+
+def _aggregate_inputs(v, estimate):
+    wages = v["w2_income"]
+    joint = v["filing_status"] == "Married/Joint"
+    business = None
+    if estimate.business:
+        spouse_business = bool(v["spouse_self_employment_income"])
+        business = BusinessPolicy(
+            {},
+            spouse_business=spouse_business,
+            filer_business=not spouse_business
+            or bool(v["filer_self_employment_income"]),
+        )
+    # The wage and Medicare totals use the first summand only. Each
+    # Schedule SE reads its own covered wages directly from the split.
+    spouse = 0 if joint else None
+    facts = _OrdinaryWithScheduleA(
+        {},
+        wages,
+        spouse,
+        spouse,
+        preferential=any(v[k] for k in _GAINS),
+    )
+    return facts, business
+
+
+def _validate_projection(v):
+    if type(v["year"]) is not int or v["year"] != 2026:
+        _refuse("year", RULES["route"].treatment)
+    for k in ("state", "state_facts", "state_adjustment", "on_error"):
+        if v[k] != SCALAR.parameters[k].default:
+            _refuse(k, RULES["route"].treatment)
+    if v["backend"] not in ("graph", "auto"):
+        _refuse("backend", RULES["route"].treatment)
+    if type(v["allow_unvalidated"]) is not bool:
+        _refuse("allow_unvalidated", "requires a boolean")
+    if (
+        type(v["spouse_claimable_as_dependent"]) is not bool
+        or v["spouse_claimable_as_dependent"]
+    ):
+        _refuse("spouse_claimable_as_dependent", RULES["claim"].treatment)
+    for k in ("num_dependents", "num_ctc_dependents", "num_eitc_children"):
+        if v[k] is None and k != "num_dependents":
+            continue
+        _credit_count(k, v[k])
+    if type(v["qbi_is_sstb"]) is not bool:
+        _refuse("qbi_is_sstb", "requires a boolean")
+    if v["eitc_eligible"] is not None and type(v["eitc_eligible"]) is not bool:
+        _refuse("eitc_eligible", "requires a boolean or None")
+    try:
+        _validate(v)
+    except ValidationError as exc:
+        error = exc.errors()[0]
+        key = next(
+            (k for k in sorted(v, key=len, reverse=True) if k in error["msg"]), "inputs"
+        )
+        _refuse((error["loc"] or (key,))[0], error["msg"])
+    except ValueError as exc:
+        _refuse(
+            next(
+                (k for k in sorted(v, key=len, reverse=True) if k in str(exc)), "inputs"
+            ),
+            str(exc),
+        )
+
+
+def _prepare_projection(*args, **kwargs):
+    bound = SCALAR.bind(*args, **kwargs)
+    supplied = set(bound.arguments)
+    bound.apply_defaults()
+    v = bound.arguments
+    _validate_projection(v)
+    estimate = Estimate.resolve(v, supplied)
+
+    facts, business = _aggregate_inputs(v, estimate)
+    loaded = _year()
+    retirement = (
+        {} if any(v[k] is not None and v[k] != 0 for k in _RETIREMENT) else None
+    )
+    prepared = _ordinary(
+        loaded, facts, v, business, retirement=retirement, estimate=estimate
+    )
+    prepared = replace(
+        prepared,
+        legacy_itemized=bool(v["itemized_deductions"]),
+        check_business_type=estimate.require_type,
+        eic_ineligible=estimate.eic is False,
+        credit_outputs={
+            "L27a": loaded.coverage["investment_eic"]["credit_outputs"]["L27a"]
+        }
+        if estimate.eic
+        else {},
+    )
+    return v, estimate, prepared
+
+
+def _checked_projection(*args, **kwargs):
+    """Share all admission checks, including decisions made by the exact graph."""
+    v, estimate, prepared = _prepare_projection(*args, **kwargs)
+    loaded = _year()
+    net_qbi = 0
+    if estimate.business:
+        lines = _evaluate_prepared(
+            loaded,
+            prepared,
+            additional_outputs={
+                "net": "us_form_8995_L2_total",
+                "minimum": "us_form_8995_L16_minimum",
+                "limited": "us_form_8995_L15_limited",
+            },
+        )
+        estimate.check_minimum(v, lines)
+        net_qbi = lines["net"]
+    result = _result(loaded, prepared)
+    return v, estimate, prepared, net_qbi, result
+
+
+def project_2026(*args, **kwargs):
+    """Return the federal estimate with the released ordered record schema."""
+    v, estimate, _, net_qbi, result = _checked_projection(*args, **kwargs)
+    records = result.assumptions + estimate.records(v, net_qbi, result)
+    return result.model_copy(
+        update={"assumptions": tuple(sorted(records, key=lambda a: a.id))}
+    )
+
+
+project_2026.__signature__ = SCALAR
+
+
+def _projection_axes(v, estimate, output):
+    """Compose all raw writes for a dollar increase under scalar estimate rules."""
+    wages = ["wages_First", "wages_FirstMed", "refunds_L18a"]
+    axes = {k: [node] for k, node in (_AMOUNTS | _RETIREMENT).items()}
+    axes["w2_income"] = None if estimate.missing_covered else wages
+    if sum(_cents(k, v[k]) for k in ("qualified_tips", "qualified_overtime")) >= _cents(
+        "w2_income", v["w2_income"]
+    ):
+        axes["qualified_tips"] = axes["qualified_overtime"] = None
+    if v["filer_claimable_as_dependent"]:
+        axes["schedule_1_income"] = axes["social_security_benefits"] = axes[
+            "incentive_stock_option_gains"
+        ] = None
+    axes["state_and_local_taxes"] = ["us_schedule_a_L5d"]
+    if v["federal_itemized"] is None:
+        axes["itemized_deductions"] = [
+            "us_schedule_a_Other",
+            "us_schedule_a_Alternative",
+        ]
+    _gain_axes(axes, v)
+    if (
+        v["short_term_capital_gains"] < 0
+        or v["long_term_capital_gains"] <= 0
+        or (
+            sum(
+                _cents(k, v[k])
+                for k in ("collectibles_gain", "unrecaptured_section_1250_gain")
+            )
+            >= _cents("long_term_capital_gains", v["long_term_capital_gains"])
+        )
+    ):
+        axes["collectibles_gain"] = axes["unrecaptured_section_1250_gain"] = None
+    if v["schedule_1_income"] < 0:
+        axes["schedule_1_income"] = ["us_schedule_1_NetOther"]
+    if output == "federal_earned_income_credit" and estimate.eic:
+        axes["schedule_1_income"] = None
+    if v["filing_status"] == "Married/Sep":
+        axes["qualified_tips"] = axes["qualified_overtime"] = None
+        if v["lived_with_spouse"] is None:
+            axes["social_security_benefits"] = None
+    for gross in ("pensions", "ira_distributions"):
+        taxable = "taxable_" + gross
+        if v[taxable] is None:
+            axes[gross] = axes[taxable] = None
+        elif _cents(gross, v[gross]) == _cents(taxable, v[taxable]):
+            axes[taxable] = None
+
+    split = v["filer_self_employment_income"] is not None and not estimate.unsplit_joint
+    if split:
+        for owner, line, se in (
+            ("filer", "FirstBusiness", "us_schedule_se"),
+            ("spouse", "SecondBusiness", "us_schedule_se_b"),
+        ):
+            profit = owner + "_self_employment_income"
+            axes[profit] = ["us_schedule_1_" + line] if v[profit] else None
+            axes[owner + "_social_security_wages"] = [se + "_L8a"]
+    else:
+        axes["self_employment_income"] = (
+            ["us_schedule_1_FirstBusiness"] if estimate.business else None
+        )
+        if (
+            estimate.business
+            and not estimate.unsplit_joint
+            and _cents("w2_income", v["w2_income"]) < 18_450_000
+        ):
+            wages.append("us_schedule_se_L8a")
+    two = (
+        split
+        and v["filer_self_employment_income"]
+        and v["spouse_self_employment_income"]
+    )
+    for name, node in _BUSINESS_LIMIT_INPUTS.items():
+        axes[name] = [node] if estimate.business and not two else None
+    names = _year().coverage["input_nodes"]
+    return {
+        k: None if nodes is None else [names[n] for n in nodes]
+        for k, nodes in axes.items()
+    }
+
+
+def _rate_point(args, kwargs, output):
+    v, estimate, prepared, _, _ = _checked_projection(*args, **kwargs)
+    loaded = _year()
+    if not isinstance(output, str):
+        raise DevelopmentRefusalError(
+            "Expected a named output", stage="rate", field="output"
+        )
+    if output == "federal_earned_income_credit" and prepared.eic_ineligible:
+        nodes = []
+    else:
+        nodes = _outputs(loaded, prepared, output)
+    exact = _planning_runtime(loaded, prepared, v)
+    axes = _projection_axes(v, estimate, output)
+    if not nodes:
+        axes = {k: [] if seeds is not None else None for k, seeds in axes.items()}
+    return exact, nodes, axes
+
+
+def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs):
+    """One exact planning tangent from the scalar projection."""
+    exact, nodes, axes = _rate_point(args, kwargs, output)
+    if not isinstance(wrt, str) or axes.get(wrt) is None:
+        raise DevelopmentRefusalError(
+            "Unavailable projection direction",
+            stage="rate",
+            field=wrt if isinstance(wrt, str) else "wrt",
+        )
+    return _rate(exact, nodes, wrt, axes[wrt])
+
+
+def projected_marginal_rates(*args, output="total_tax", **kwargs):
+    """One shared admitted point. None identifies an unavailable direction."""
+    return _all_rates(*_rate_point(args, kwargs, output))
