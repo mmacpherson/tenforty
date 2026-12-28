@@ -91,8 +91,7 @@ def _validate_projection(v):
         )
 
 
-def project_2026(*args, **kwargs):
-    """Bind the real scalar signature before applying the recorded estimate rules."""
+def _prepare_projection(*args, **kwargs):
     bound = SCALAR.bind(*args, **kwargs)
     supplied = set(bound.arguments)
     bound.apply_defaults()
@@ -119,7 +118,14 @@ def project_2026(*args, **kwargs):
         if estimate.eic
         else {},
     )
-    if business:
+    return v, estimate, prepared
+
+
+def project_2026(*args, **kwargs):
+    """Bind the real scalar signature before applying the recorded estimate rules."""
+    v, estimate, prepared = _prepare_projection(*args, **kwargs)
+    loaded = _year()
+    if estimate.business:
         lines = _evaluate_prepared(
             loaded,
             prepared,

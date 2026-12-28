@@ -1,7 +1,9 @@
 """Exercise the scalar contract without crossing the public year gate."""
 
+import csv
 from collections import Counter
 from inspect import signature
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -10,9 +12,14 @@ from scripts.generate_federal_preview import MARKER as MANIFEST_MARKER
 from scripts.generate_federal_preview import PAGE
 from tenforty import evaluate_return
 from tests.development_runner import DevelopmentRefusalError
-from tests.fixtures.development_projection import project_2026
+from tests.fixtures.development_preparation import _result
+from tests.fixtures.development_projection import (
+    _prepare_projection,
+    _year,
+    project_2026,
+)
 from tests.fixtures.projection_policy import MARKER, RULES, Estimate, render
-from tests.fixtures.projection_replay import replay
+from tests.fixtures.projection_replay import _cell, _request, replay
 
 
 def test_public_signature_and_omission_table():
@@ -72,10 +79,6 @@ def test_no_attestations_or_private_parameters():
                 "social_security_benefits": 1,
             },
             "lived_with_spouse",
-        ),
-        (
-            {"year": 2026, "num_dependents": 1, "schedule_1_income": 1},
-            "schedule_1_income",
         ),
         (
             {"year": 2026, "w2_income": 60_000, "self_employment_income": 1500},
@@ -154,6 +157,75 @@ def test_counts_and_eligibility():
         )
 
 
+def _other_income_rows():
+    root = Path(__file__).parent / "fixtures/family-credits-2026"
+    for group, field in (
+        ("gaps", "in_o8z"),
+        ("payroll", "other_income_s1_8z_nonearned"),
+    ):
+        with (root / group / "cases.csv").open(encoding="utf-8") as stream:
+            for n, row in enumerate(csv.DictReader(stream), 1):
+                if row[field] and float(row[field]):
+                    yield pytest.param(
+                        "family-credits/" + group, row, id=f"provisional-{group}-{n}"
+                    )
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("group,row", list(_other_income_rows()))
+def test_other_income_credit_lines(group, row):
+    """P2.4 and payroll supply independent figures even when participation blocks a result."""
+    args, missing = _request(group, row)
+    assert missing is None
+    _, estimate, prepared = _prepare_projection(**args)
+    assert estimate.eic is None
+    assert "other_earnings" in estimate.used
+    # These fixtures explicitly stipulate an active business. Only the
+    # worksheet comparison may use that fact on the joint rows.
+    worksheet = _result(_year(), prepared)
+    assert worksheet.federal_child_tax_credit == _cell(row, "19")
+    assert worksheet.total_tax == _cell(row, "24a")
+    assert worksheet.federal_earned_income_credit is None
+    if args["filing_status"] == "Married/Joint":
+        with pytest.raises(DevelopmentRefusalError) as refusal:
+            project_2026(**args)
+        assert refusal.value.field == "MaterialParticipation"
+    else:
+        result = project_2026(**args)
+        assert result.federal_child_tax_credit == _cell(row, "19")
+        assert result.total_tax == _cell(row, "24a")
+        assert result.federal_earned_income_credit is None
+        assert "preview.other_earnings" in {a.id for a in result.assumptions}
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("other", [-1, 1])
+@pytest.mark.parametrize("children", [0, 1])
+def test_unclassified_earnings(other, children):
+    """A demographic answer cannot establish the earned portion of other income."""
+    args = dict(
+        year=2026,
+        w2_income=15000,
+        num_dependents=children,
+        num_eitc_children=children,
+        schedule_1_income=other,
+    )
+    unknown = project_2026(**args, eitc_eligible=True)
+    barred = project_2026(**args, eitc_eligible=False)
+    omitted = project_2026(**args)
+    assert unknown.federal_earned_income_credit is None
+    assert omitted.federal_earned_income_credit is None
+    assert barred.federal_earned_income_credit == 0
+    assert "preview.other_earnings" in {a.id for a in unknown.assumptions}
+    for result in (barred, omitted):
+        assert "preview.other_earnings" not in {a.id for a in result.assumptions}
+        assert result.total_tax == unknown.total_tax
+        assert result.federal_child_tax_credit == unknown.federal_child_tax_credit
+    known = project_2026(**(args | dict(schedule_1_income=0, eitc_eligible=True)))
+    assert known.federal_earned_income_credit > 0
+    assert "preview.other_earnings" not in {a.id for a in known.assumptions}
+
+
 @pytest.mark.requires_graph
 def test_separate_residence_is_not_eic_eligibility():
     """Even an all-year answer cannot activate the separated-spouse exception."""
@@ -229,7 +301,7 @@ STATUSES = [
 # Structural regression counts only. All monetary checks read independent cells.
 REACH = {
     "HSA": (16, 11, 0, 0, 0, 0),
-    "MaterialParticipation": (68, 97, 25, 18, 18, 0),
+    "MaterialParticipation": (68, 102, 25, 18, 18, 0),
     "Schedule R 13b": (2, 0, 0, 0, 0, 0),
     "alternative reading": (2, 26, 1, 0, 0, 0),
     "box5": (5, 35, 11, 0, 8, 0),
@@ -252,7 +324,7 @@ REACH = {
     "rental_income": (4, 4, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),
     "saver": (13, 13, 0, 0, 0, 0),
-    "schedule_1_income": (5, 5, 0, 0, 0, 0),
+    "unclassified earnings": (5, 0, 0, 0, 0, 0),
     "separated exception": (0, 0, 21, 0, 0, 0),
     "spouse_claimable_as_dependent": (0, 13, 0, 0, 0, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
