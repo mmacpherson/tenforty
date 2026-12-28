@@ -26,12 +26,19 @@ def check_archive(path: Path) -> None:
     }
     found = set()
     for name in names:
-        parts = PurePosixPath(name).parts
-        if "tenforty-spec" in parts or "development" in parts:
-            raise ValueError(f"Spec file shipped in {path}: {name}")
-        if name.endswith(".json") and (
-            name.startswith(prefix) or "us_tax_graph_" in name
+        member = PurePosixPath(name)
+        parts = member.parts if path.suffix == ".whl" else member.parts[1:]
+        if (
+            {"tenforty-spec", "development", "fixtures", "tests"}.intersection(parts)
+            or any("2026" in part for part in parts)
+            or name.endswith("/solver/development.rs")
+            or member.suffix == ".csv"
+            or member.name in {"__main__.py", "entry_points.txt"}
         ):
+            raise ValueError(f"Unexpected development or CLI file in {path}: {name}")
+        if member.suffix == ".json":
+            if name in found:
+                raise ValueError(f"Duplicate form in {path}: {name}")
             found.add(name)
     if found != wanted:
         raise ValueError(
@@ -39,6 +46,69 @@ def check_archive(path: Path) -> None:
         )
 
 
+def check_payloads(path: Path) -> None:
+    """Check real distribution contents, including renamed graphs and native code."""
+    source = path.suffix != ".whl"
+    rust = "crates/tenforty-graph/src/"
+    expected = (
+        {
+            rust + "python.rs": {"_decision_trace"},
+            rust + "python_exact.rs": {"_decision_trace", "_planning_rate"},
+            rust + "decisions.rs": {"planning_sum"},
+        }
+        if source
+        else {"graphlib": {"_decision_trace", "_planning_rate"}}
+    )
+    inventory = {}
+
+    def check(name: str, data: bytes) -> None:
+        member = PurePosixPath(name)
+        if member.suffix == ".json":
+            released = SPEC.parent / "src/tenforty/forms" / member.name
+            if data != released.read_bytes():
+                raise ValueError(f"Wrong released bytes in {path}: {name}")
+        if any(
+            marker in data
+            for marker in (
+                b"us_tax_graph_2026",
+                b"us_schedule_1_FirstBusiness",
+                b"_solve_2026",
+            )
+        ):
+            raise ValueError(f"Development payload in {path}: {name}")
+        if source and name.startswith(rust):
+            keys = ("_decision_trace", "_planning_rate", "planning_sum")
+            methods = {key for key in keys if f"fn {key}(".encode() in data}
+            if methods:
+                inventory[name] = methods
+        if (
+            not source
+            and member.parent == PurePosixPath("tenforty/graphlib")
+            and member.suffix in {".so", ".pyd"}
+        ):
+            if "graphlib" in inventory:
+                raise ValueError(f"Duplicate graph extension in {path}")
+            inventory["graphlib"] = {
+                method for method in expected["graphlib"] if method.encode() in data
+            }
+
+    if source:
+        with tarfile.open(path) as archive:
+            for entry in archive:
+                if entry.isfile():
+                    stream = archive.extractfile(entry)
+                    if stream is None:
+                        raise ValueError(f"Unreadable source member {entry.name}")
+                    check(entry.name.split("/", 1)[-1], stream.read())
+    else:
+        with zipfile.ZipFile(path) as wheel:
+            for member in wheel.infolist():
+                check(member.filename, wheel.read(member))
+    if inventory != expected:
+        raise ValueError(f"Unexpected private engine inventory in {path}: {inventory}")
+
+
 if __name__ == "__main__":
     for archive in sys.argv[1:]:
         check_archive(Path(archive))
+        check_payloads(Path(archive))
