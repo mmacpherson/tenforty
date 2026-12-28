@@ -11,6 +11,7 @@ import Data.List (isSuffixOf, nub, sort, (\\))
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
+import NJ1040_2026 (nj1040_2026)
 import Refundable2026 (payroll, refundableInputs)
 import TenForty
 import TenForty.Compile.JSON (verboseLineId)
@@ -41,7 +42,7 @@ catalog :: [YearSet]
 catalog =
   [ released 2024,
     released 2025,
-    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("va_760_2026.json", va760)])
+    YearSet 2026 (Development WageHouseholds) (wageForms ++ zeroTaxForms ++ [("nj_1040_2026.json", nj1040_2026), ("va_760_2026.json", va760)])
   ]
   where
     released y = YearSet y Released (filter (isSuffixOf ("_" ++ show y ++ ".json") . fst) allForms)
