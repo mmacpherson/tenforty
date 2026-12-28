@@ -62,8 +62,8 @@ REFUSALS = {
         "These wages require a net investment income tax check on Form 8960.",
     ),
     "us_form_8995_Over": (
-        "self_employment_income",
-        "These businesses require Form 8995-A. This estimate supports only one business above the simplified deduction limit.",
+        "filer_self_employment_income",
+        "The businesses reported in filer_self_employment_income and spouse_self_employment_income require Form 8995-A. This estimate supports only one business above the simplified deduction limit.",
     ),
     "us_schedule_a_Over": (
         "standard_or_itemized",

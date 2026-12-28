@@ -338,7 +338,7 @@ REACH = {
     "spouse_claimable_as_dependent": (0, 13, 0, 0, 0, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
     "filing_status": (0, 0, 20, 0, 0, 0),
-    "self_employment_income": (0, 4, 0, 0, 0, 0),
+    "filer_self_employment_income": (0, 4, 0, 0, 0, 0),
     "standard_or_itemized": (17, 17, 8, 8, 8, 0),
     "worksheet example": (4, 2, 1, 0, 0, 0),
 }
@@ -488,6 +488,19 @@ def test_all_guards_have_public_refusals():
             dict(w2_income=60000, self_employment_income=1500),
             "material_participation",
             "$400",
+        ),
+        (
+            dict(
+                filing_status="Married/Joint",
+                w2_income=500000,
+                filer_self_employment_income=10000,
+                spouse_self_employment_income=10000,
+                filer_social_security_wages=0,
+                spouse_social_security_wages=0,
+                qbi_is_sstb=False,
+            ),
+            "filer_self_employment_income",
+            "spouse_self_employment_income",
         ),
         (dict(w2_income=90000, rental_income=-1250000), "rental_income", "Form 461"),
     ],
