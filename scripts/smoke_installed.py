@@ -99,6 +99,40 @@ def _check_return(result, *, backend: str, year: int, state: str | None) -> None
     )
 
 
+def _check_development_isolation() -> None:
+    """Test the imported wheel, including its actual native method inventory."""
+    from pydantic import ValidationError
+
+    import tenforty as tf
+    from tenforty import form_manifest, graphlib
+    from tenforty.graphlib import _graphlib
+
+    _require(2026 not in form_manifest.manifest_years(), "2026 manifest advertised")
+    _require(importlib.util.find_spec("tenforty.__main__") is None, "Unexpected CLI")
+    for runtime, expected in (
+        (graphlib.Runtime, {"_decision_trace"}),
+        (_graphlib._ExactRuntime, {"_decision_trace", "_planning_rate", "_solve_2026"}),
+    ):
+        methods = {"_decision_trace", "_planning_rate", "_solve_2026"}
+        _require(
+            methods.intersection(dir(runtime)) == expected, f"Check {runtime} methods"
+        )
+    for operation, error, kwargs in (
+        (tf.evaluate_return, ValidationError, {}),
+        (tf.evaluate_returns, tf.UnsupportedReturnError, {}),
+        (tf.marginal_rate, ValidationError, {}),
+        (tf.marginal_rates, ValidationError, {}),
+        (tf.solve_for_income, ValidationError, {"target_tax": 1}),
+        (tf.guide, tf.UnsupportedReturnError, {}),
+    ):
+        try:
+            operation(year=2026, **kwargs)
+        except error as exc:
+            _require("2026" in str(exc), f"{operation} omitted the year")
+        else:
+            raise SmokeFailure(f"{operation} accepted 2026")
+
+
 def _check_backend(backend_name: str) -> list[str]:
     from tenforty import evaluate_return
     from tenforty.backends import get_backend
@@ -251,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         f"installed backends {sorted(available)}, expected {sorted(expected)}",
     )
 
+    _check_development_isolation()
     checked = [
         name
         for backend in ("graph", "ots")

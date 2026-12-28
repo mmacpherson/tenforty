@@ -558,7 +558,10 @@ def guide(*, year: int, state: str | None = None) -> TaxGuide:
     if type(year) is not int or (
         state is not None and (not isinstance(state, str) or not state)
     ):
-        raise ValueError("Pass an integer year and a state code or None.")
+        message = "Pass an integer year and a state code or None."
+        if type(year) in (str, float, bool):
+            message += f" Received year {year!r}."
+        raise ValueError(message)
     select_backend("auto", year, state)
     if year not in _GUIDE_YEARS or state not in _GUIDE_TITLES:
         raise ValueError(
