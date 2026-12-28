@@ -3,7 +3,7 @@
 Run python -m tests.fixtures.projection_replay for a pipe-delimited audit.
 Each group retains its own evidence.md and independent line values. This
 reads only the primary return columns, never alternative readings or 2025
-tax amounts. The last column asks only whether 2025 admitted a refused row.
+tax amounts. The last column flags 2025 admission on a refusal or a lost EIC figure.
 """
 
 import csv
@@ -308,6 +308,15 @@ def _check(v, row):
     if row.get("in_eic_disallowance") == "unknown":
         assert result.federal_earned_income_credit is None
         return "unknown EIC eligibility"
+    if (
+        v.get("schedule_1_income")
+        and v.get("eitc_eligible")
+        and v.get("num_eitc_children") is not None
+        and v["filing_status"] != "Married/Sep"
+    ):
+        assert result.federal_earned_income_credit is None
+        assert any(a.id == "preview.other_earnings" for a in result.assumptions)
+        return "unclassified earnings"
     credit = _cell(row, "27a")
     if credit is not None and (
         result.federal_earned_income_credit is None
@@ -347,11 +356,16 @@ def replay():
                     "unknown EIC eligibility",
                 }:
                     try:
-                        evaluate_return(**(v | dict(year=2025, backend="graph")))
+                        previous = evaluate_return(
+                            **(v | dict(year=2025, backend="graph"))
+                        )
                     except (ValueError, TypeError):
                         pass
                     else:
-                        departure = True
+                        departure = (
+                            reason != "unclassified earnings"
+                            or previous.federal_earned_income_credit is not None
+                        )
                 yield (
                     group if path.name == "cases.csv" else group + "/controls",
                     n,

@@ -63,12 +63,14 @@ def _eic(v, estimate):
     if eligible is False:
         estimate.eic = False
     elif eligible and v["num_eitc_children"] is not None:
-        estimate.eic = v["filing_status"] != "Married/Sep"
-
-
-def _other(v, estimate):
-    if (v["num_dependents"] or estimate.eic) and v["schedule_1_income"]:
-        _reject("schedule_1_income", "rent")
+        if v["filing_status"] == "Married/Sep":
+            estimate.eic = False
+        elif v["schedule_1_income"]:
+            # The earnings split changes refundable credits only. Leave
+            # line 27a unrequested while computing lines 19 and 24a.
+            estimate.used.add("other_earnings")
+        else:
+            estimate.eic = True
 
 
 RULES = {
@@ -157,11 +159,15 @@ RULES = {
     ),
     "rent": Rule(
         "Rental participation, losses, investment expenses and signed other income",
-        "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse unclassified other income with family credits. Refuse potential excess business losses without the Form 461 classification.",
+        "Use allowed net passive rent with no investment expenses. Other income is outside investment income. Refuse potential excess business losses without the Form 461 classification.",
         "rental_income schedule_1_income",
         "PassiveRentAndNoInvestmentExpenses OtherIncomeIsNoninvestment SignedLine9Verified",
         departure=True,
-        apply=_other,
+    ),
+    "other_earnings": Rule(
+        "Schedule 1 line 9 and EIC earned income",
+        "The other income total does not identify earnings. Leave line 27a undetermined when EIC would otherwise be calculated. Keep the nonrefundable credit and total tax.",
+        departure=True,
     ),
     "business": Rule(
         "Business qualification, loss carryovers and SSTB",
