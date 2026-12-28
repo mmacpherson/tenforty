@@ -286,7 +286,7 @@ describeProvisional households item =
       ChildCreditLimit -> ["/coverage/investment_eic/limit"]
       EarnedIncome8812 -> ["/coverage/investment_eic/earned"]
     (source, condition) = case item of
-      OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 routing, Tax Table and Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
+      OrdinaryRoute -> ("i1040gi.pdf", "Verify line 16 method selection and the Qualified Dividends and Capital Gain Tax Worksheet against final 2026 instructions.")
       ScheduleDWorksheet -> ("i1040sd.pdf", "Verify the Schedule D Tax Worksheet including lines 21, 28 and 47.")
       PreferentialAMT -> ("i6251.pdf", "Check the Part III transfers and exemption worksheet against final instructions. When worksheet line 4 exceeds regular taxable income, reconcile Form 6251 line 13 and the 15% band with 26 USC 55(b)(3)(C)(ii) and 1(h)(1)(C)(ii).")
       BaseAMT -> ("i6251.pdf", "Check the exemption worksheet against the final thresholds and reconcile the separate-filer line 4 add-back percentage. Confirm line 1a excludes Schedule 1-A line 43 and verify line 3 itemized adjustments.")
