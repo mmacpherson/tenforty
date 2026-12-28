@@ -278,3 +278,59 @@ def test_guide_names_refusal_codes():
     guide = tf.guide(year=2026)
     for code in (MISSING, PENDING, OUTSIDE):
         assert any(text.startswith(code) for text in guide.limitations)
+
+
+@pytest.mark.parametrize("year", [2025, 2026])
+@pytest.mark.parametrize("policy", ["raise", "warn", "ignore"])
+def test_graph_error_policies(year, policy):
+    """Compare each policy with the same year's default for supported returns."""
+    args = dict(year=year, backend="graph", state="WA", w2_income=45000)
+    assert tf.evaluate_return(**args, on_error=policy) == tf.evaluate_return(**args)
+    for mode in ("zip", "cross"):
+        batch = args | dict(w2_income=[45000, 60000], mode=mode)
+        assert tf.evaluate_returns(**batch, on_error=policy).equals(
+            tf.evaluate_returns(**batch)
+        )
+
+
+@pytest.mark.parametrize("policy", ["raise", "warn", "ignore"])
+def test_batch_support_refusal_precedes_computation(policy):
+    """An unsupported separate-filer row stops the batch under every policy."""
+    with pytest.raises(tf.UnsupportedReturnError) as caught:
+        tf.evaluate_returns(
+            year=2026,
+            mode="zip",
+            filing_status="Married/Sep",
+            w2_income=[10000, 10000],
+            qualified_tips=[0, 1],
+            on_error=policy,
+        )
+    assert caught.value.code == PENDING
+    assert caught.value.identifier == "qualified_tips"
+    assert caught.value.details["row_index"] == 1
+
+
+def test_income_solve_scope():
+    """The unavailable solve operation is a named scope limit."""
+    with pytest.raises(tf.UnsupportedReturnError) as caught:
+        tf.solve_for_income(1000, year=2026)
+    assert (caught.value.code, caught.value.identifier) == (OUTSIDE, "solve_for_income")
+
+
+@pytest.mark.parametrize("call", [tf.evaluate_return, tf.evaluate_returns])
+def test_invalid_graph_policy(call):
+    """The no-op policies still go through the released validator."""
+    with pytest.raises(ValueError, match="on_error"):
+        call(year=2026, on_error="invalid")
+
+
+def test_backend_income_solve_scope():
+    """Direct graph dispatch gives the public solve refusal too."""
+    from tenforty.backends.graph import GraphBackend
+    from tenforty.models import TaxReturnInput
+
+    with pytest.raises(tf.UnsupportedReturnError) as caught:
+        GraphBackend().solve(
+            TaxReturnInput(year=2026), "federal_total_tax", 1000, "w2_income"
+        )
+    assert (caught.value.code, caught.value.identifier) == (OUTSIDE, "solve_for_income")

@@ -122,7 +122,7 @@ can still be calculated for the subsets below.
 | `state_adjustment` | Refused | These state estimates have no adjustments. Leave at zero. |
 | `backend` | Subset | Use auto or graph. OpenTaxSolver has no 2026 return. |
 | `allow_unvalidated` | Refused | Cannot make an unavailable state or year selectable. Either Boolean value leaves the federal scope unchanged. |
-| `on_error` | Subset | Use raise. The estimate refuses warn and ignore. |
+| `on_error` | Accepted | Scalar and batch estimates accept raise, warn and ignore. Unsupported returns raise under all three policies. |
 
 ### Income and investments
 
@@ -359,7 +359,7 @@ Rule names identify admission and omission checks. Only applicable conventions a
 
 | Record or rule | Source and omitted arguments | Treatment | Decision |
 |---|---|---|---|
-| `route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph. Optional state estimates cover AK, FL, NV, SD, TN, TX, WA and WY only. Omit state detail and adjustments. OTS and non-raising error modes are unavailable. Unvalidated opt-in cannot enable a state or year. | Departure |
+| `route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph. Optional state estimates cover AK, FL, NV, SD, TN, TX, WA and WY only. Omit state detail and adjustments. OTS is unavailable. All three error policies preserve support refusals. Unvalidated opt-in cannot enable a state or year. | Departure |
 | `status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
 | `scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
 | `federal.form_1040.line_12f.no_charity` | Non-itemizer charity, new line 12f | The standard deduction estimate excludes charitable contributions on line 12f. A known claim requires a separate calculation. | Decided 2026-12-28 |

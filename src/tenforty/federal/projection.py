@@ -73,8 +73,7 @@ def _aggregate_inputs(v, estimate):
 def _validate_projection(v):
     if type(v["year"]) is not int or v["year"] != 2026:
         _refuse("year", RULES["route"].treatment)
-    if v["on_error"] != SCALAR.parameters["on_error"].default:
-        _refuse("on_error", RULES["route"].treatment)
+    core.validate_on_error(v["on_error"])
     if v["backend"] not in ("graph", "auto"):
         _refuse("backend", RULES["route"].treatment)
     try:

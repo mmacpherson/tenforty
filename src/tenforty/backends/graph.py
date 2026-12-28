@@ -2436,7 +2436,11 @@ class GraphBackend:
             )
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
         if tax_input.year.value == 2026:
-            raise UnsupportedReturnError("Income solving is unavailable for 2026")
+            raise UnsupportedReturnError(
+                "Income solving is unavailable for 2026",
+                code="federal_out_of_scope",
+                identifier="solve_for_income",
+            )
 
         if not math.isfinite(target):
             raise GraphInputError(

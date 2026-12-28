@@ -2994,11 +2994,6 @@ def _evaluate_returns(
         if group[0] == 2026:
             from .federal.projection import projected_rows
 
-            if policy != OTSErrorPolicy.RAISE:
-                raise UnsupportedReturnError(
-                    "The federal 2026 estimate requires on_error='raise'",
-                    identifier="on_error",
-                )
             evaluated = [
                 params
                 | result.model_dump(exclude={"assumptions"})
@@ -3904,7 +3899,11 @@ def solve_for_income(
     ``code`` on failure is ``iteration_limit`` or ``no_progress``.
     """
     if getattr(year, "value", year) == 2026:
-        raise UnsupportedReturnError("Income solving is unavailable for 2026")
+        raise UnsupportedReturnError(
+            "Income solving is unavailable for 2026",
+            code="federal_out_of_scope",
+            identifier="solve_for_income",
+        )
 
     if for_input in _DISCRETE_INPUTS:
         raise GraphInputError(
