@@ -15,7 +15,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from tenforty.models import Assumption
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEVELOPMENT_DIR = REPO_ROOT / "tenforty-spec" / "development"
@@ -110,6 +113,8 @@ class PreparedDevelopmentInputs:
     check_business_schedule_r: bool = False
     check_business_type: bool = False
     legacy_itemized: bool = False
+    state_tax_node: str | None = None
+    state_records: tuple[Assumption, ...] = ()
 
 
 @dataclass(frozen=True)

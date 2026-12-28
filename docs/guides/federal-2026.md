@@ -14,8 +14,15 @@ Social Security wage base remains for self-employment tax.
 The result is **Form 1040 line 24a**, assuming no Form 1062 installment.
 The earned income credit (EIC, line 27a) and additional child tax credit
 (ACTC, line 28) are separate. Do not subtract either from line 24a when
-comparing the estimate to your return. There is no refund, balance due or
-state estimate here.
+comparing the estimate to your return. The estimate does not include a refund or balance due.
+
+The private graph also tests individual income tax for full-year residents
+of AK, FL, NV, SD, TN, TX, WA and WY with no income sourced elsewhere.
+State tax is zero in that scope. The state income fields are inapplicable
+and display zero. The state bracket and effective rate are unavailable.
+The total excludes business levies and Washington's separate capital gains
+excise tax. A positive federal long-term gain triggers a disclosure for
+Washington. That gain alone cannot establish excise liability.
 
 ## Reading the input tables
 
@@ -73,8 +80,8 @@ can still be calculated for the subsets below.
 | --- | --- | --- |
 | `year` | Subset | Only explicit integer 2026 in the private calculation. Public year selection refuses it. |
 | `filing_status` | Computes | Single, Married/Joint, Married/Sep, Head_of_House or Widow(er) for a qualifying surviving spouse. Status must already be established. |
-| `state` | Refused | Leave unset. No 2026 state is enabled here. |
-| `state_facts` | Refused | State-specific inputs cannot be applied to a federal-only return. |
+| `state` | Subset | Omit for federal only. The private routes above also accept a state code. |
+| `state_facts` | Refused | The private state routes accept no additional state facts. |
 | `dependent_exemptions` | Refused | State-only amount. Leave at zero. |
 | `state_adjustment` | Refused | State adjustment has no federal calculation. Leave at zero. |
 | `backend` | Subset | Private routing accepts auto and graph. OpenTaxSolver has no 2026 return. |
@@ -300,7 +307,7 @@ Private estimates only. The source column identifies the omitted-facts rows of t
 
 | Record or rule | Source and omitted arguments | Treatment | Decision |
 |---|---|---|---|
-| `preview.route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Federal auto or graph only. Reject other years, states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year. | Departure |
+| `preview.route` | Scalar contract `year=2025`, `state=None`, `backend='auto'`, `state_facts=None`, `state_adjustment=0.0`, `allow_unvalidated=False`, `on_error='raise'` | Select 2026 explicitly. Use auto or graph for federal alone or a verified zero-tax state. Reject other years, unavailable states, state detail, OTS and non-raising error modes. Unvalidated opt-in cannot enable a year or state. | Departure |
 | `preview.status` | Residency, community allocation and qualifying status `filing_status='Single'` | Estimate a full-year resident return with the stated filing status and amounts already allocated. Omitted status means Single. | Convention |
 | `preview.scope` | Care, HSA, saver, repayments and other credits `dependent_exemptions=0.0`, `taxable_interest=0.0`, `tax_exempt_interest=0.0`, `incentive_stock_option_gains=0.0` | Exclude additional income, adjustments, AMT preferences, repayments, care, HSA, saver and other unmodeled taxes and credits. Dependent exemptions have no federal effect. | Convention |
 | `preview.charity` | Non-itemizer charity, new line 12f | Estimate without a line 12f deduction when taking Standard. | Open |
