@@ -255,7 +255,7 @@ REACH = {
     "qbi_is_sstb": (6, 2, 0, 0, 0, 0),
     "qualified_overtime": (0, 0, 2, 0, 0, 0),
     "qualified_tips": (0, 0, 2, 0, 0, 0),
-    "reached": (1123, 1197, 385, 385, 405, 0),
+    "reached": (1137, 1214, 393, 399, 422, 0),
     "rental_income": (5, 5, 0, 0, 0, 0),
     "repayment": (7, 15, 7, 5, 5, 0),
     "saver": (13, 13, 0, 0, 0, 0),
@@ -266,7 +266,7 @@ REACH = {
     "tax_exempt_interest": (1, 1, 0, 0, 0, 0),
     "taxable_interest": (1, 1, 0, 0, 0, 0),
     "us_form_8995_Over": (0, 4, 0, 0, 0, 0),
-    "us_schedule_a_Over": (31, 34, 16, 22, 25, 0),
+    "us_schedule_a_Over": (17, 17, 8, 8, 8, 0),
     "w2_income": (1, 1, 13, 0, 0, 0),
     "worksheet example": (4, 2, 1, 0, 0, 0),
 }

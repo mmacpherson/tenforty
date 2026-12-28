@@ -320,3 +320,43 @@ def test_legacy_zero_is_neutral(loaded, recwarn):
     assert result.assumptions == ()
     assert frame["assumptions"].to_list() == [[]]
     assert not any(w.category is LegacyItemizedDeductionsWarning for w in recwarn)
+
+
+@pytest.mark.parametrize("status", list("SJMHQ"))
+@pytest.mark.parametrize("empty", [None, FederalItemized(regular_tax=0, amt=0)])
+def test_empty_auto_above_limit(loaded, status, empty):
+    """Empty Auto retains its selector and yields the same outputs as Standard."""
+    row = next(r for r in _rows("limit") if r["id"] == f"C-start-{status}-T100000-p")
+    facts, args = _request(loaded, row)
+    args.update(state_and_local_taxes=0, federal_itemized=empty)
+
+    def prepare(election):
+        bound = SCALAR.bind(**(args | {"standard_or_itemized": election}))
+        bound.apply_defaults()
+        return _prepare(loaded, facts, bound.arguments)
+
+    auto = prepare("Auto")
+    assert auto.node_inputs[loaded.coverage["input_nodes"]["us_schedule_a_Use"]] == 2
+    assert _evaluate_prepared(loaded, auto) == _evaluate_prepared(
+        loaded, prepare("Standard")
+    )
+
+    def guarded(household, **changes):
+        with pytest.raises(DevelopmentRefusalError) as error:
+            result_2026(
+                loaded, household, **(args | {"standard_or_itemized": "Auto"} | changes)
+            )
+        assert (error.value.stage, error.value.field) == (
+            "evaluate",
+            "us_schedule_a_Over",
+        )
+
+    guarded(facts, standard_or_itemized="Itemized")
+    guarded(facts, state_and_local_taxes=0.01)
+    guarded(facts, federal_itemized=FederalItemized(regular_tax=0.01, amt=0))
+    guarded(facts, federal_itemized=FederalItemized(regular_tax=0, amt=0.01))
+    if status == "M":
+        flags = dict(facts.confirmations)
+        del flags["SpouseNotItemizing"]
+        flags["SpouseItemizes"] = True
+        guarded(replace(facts, confirmations=flags))

@@ -121,9 +121,10 @@ rises. A rate at that point does not measure the jump.
 | `spouse_claimable_as_dependent` | Refused | A positive box on a joint return needs the refund-only finding below. Other returns cannot select this box here. |
 
 When a separate spouse itemizes, the standard deduction is zero and an
-explicit Standard election is refused. Auto and Itemized stop above the
-applicable section 68 threshold pending final Schedule A and AMT guidance,
-even if Auto might select Standard. The senior deduction is added back
+explicit Standard election is refused. When Standard is available and all
+Schedule A amounts are zero, Auto selects Standard at every income.
+Otherwise Auto and Itemized stop above the applicable section 68 threshold
+pending final Schedule A and AMT guidance. The senior deduction is added back
 for AMT. The other three Schedule 1-A deductions remain in the calculation.
 
 ### Children and other dependents

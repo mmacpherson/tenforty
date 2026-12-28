@@ -42,7 +42,11 @@ itemizedDeductions = form "us_schedule_a" 2026 $ do
   -- then enters the section 68 screen with the Schedule 1-A deduction.
   adjustments <- interior "IDW3" "adjustments" (importForm (lineRef "us_schedule_1a" "L44") .+. importForm (lineRef "us_form_8995" "Applied"))
   measure <- interior "IDW4" "measure" (agi .-. adjustments)
-  _ <- keyOutput "Over" "over" "Above the overall deduction threshold" (ifPos (greaterOf choice unavailable) (measure `subtractNotBelowZero` start) (dollars 0))
+  -- With no components Auto always takes an available standard deduction.
+  -- Keep the screen for forced elections, including a spouse who itemizes.
+  let components = greaterOf paid (greaterOf other alternative)
+      screen = ifGte choice (dollars 2) components choice
+  _ <- keyOutput "Over" "over" "Above the overall deduction threshold" (ifPos (greaterOf screen unavailable) (measure `subtractNotBelowZero` start) (dollars 0))
   _ <- keyOutput "Applied" "applied" "Form 1040 line 12e" (ifPos use total standard)
   _ <- keyOutput "AddBack" "add_back" "Form 6251 line 2a" (ifPos use taxes standard)
   _ <- keyOutput "Difference" "difference" "Form 6251 line 3 non-tax adjustments" (ifPos use (other .-. alternative) (dollars 0))
