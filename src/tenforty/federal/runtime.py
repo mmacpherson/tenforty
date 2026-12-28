@@ -36,6 +36,14 @@ class DevelopmentRefusalError(ValueError):
         self.field = field
 
 
+class InvalidValue(DevelopmentRefusalError):
+    """A malformed input detected by the shared worksheet checks."""
+
+
+class BindingFailure(DevelopmentRefusalError):
+    """The prepared arguments and the graph input inventory disagree."""
+
+
 @dataclass(frozen=True)
 class DevelopmentGraph:
     """Read the graph's input inventory and evaluate values exactly."""
@@ -428,9 +436,9 @@ def _bind_inputs(
 ) -> PreparedDevelopmentInputs:
     input_nodes = loaded.coverage.get("input_nodes")
     if not isinstance(input_nodes, Mapping):
-        raise DevelopmentRefusalError(
+        raise BindingFailure(
             "Coverage block missing input_nodes mapping",
-            stage="binding",
+            stage="prepare",
             field="coverage.input_nodes",
         )
 
@@ -438,15 +446,15 @@ def _bind_inputs(
     for logical_name, value in logical_assignments.items():
         node_name = input_nodes.get(logical_name)
         if not isinstance(node_name, str):
-            raise DevelopmentRefusalError(
+            raise BindingFailure(
                 f"Logical input {logical_name!r} not mapped in coverage.input_nodes",
-                stage="binding",
+                stage="prepare",
                 field=logical_name,
             )
         if node_name in node_inputs:
-            raise DevelopmentRefusalError(
+            raise BindingFailure(
                 f"Multiple logical inputs map to graph node {node_name!r}",
-                stage="binding",
+                stage="prepare",
                 field=node_name,
             )
         node_inputs[node_name] = value
@@ -454,18 +462,18 @@ def _bind_inputs(
     graph_input_names = loaded.graph.input_names()
     graph_input_set = set(graph_input_names)
     if len(graph_input_names) != len(graph_input_set):
-        raise DevelopmentRefusalError(
+        raise BindingFailure(
             "Graph declares duplicate input node names",
-            stage="binding",
+            stage="prepare",
             field="graph.inputs",
         )
     if set(node_inputs.keys()) != graph_input_set:
         missing_nodes = sorted(graph_input_set - set(node_inputs.keys()))
         extra_nodes = sorted(set(node_inputs.keys()) - graph_input_set)
-        raise DevelopmentRefusalError(
+        raise BindingFailure(
             f"Prepared inputs do not match graph inputs 1-to-1 "
             f"(missing={missing_nodes}, extra={extra_nodes})",
-            stage="binding",
+            stage="prepare",
             field="graph.inputs",
         )
 

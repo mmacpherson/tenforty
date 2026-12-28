@@ -3,10 +3,10 @@
 from contextlib import contextmanager
 from typing import NamedTuple
 
-from tenforty.errors import GraphRuntimeError
+from tenforty.errors import GraphDirectionalError, GraphRuntimeError
 from tenforty.models import UnsupportedReturnError
 
-from .runtime import DevelopmentRefusalError
+from .runtime import BindingFailure, DevelopmentRefusalError, InvalidValue
 
 MISSING = "federal_missing_fact"
 PENDING = "federal_pending_guidance"
@@ -208,15 +208,22 @@ REFUSALS = {
 def _explain(error):
     if error.condition:
         return REFUSALS[error.condition]
+    if error.stage == "rate" and error.__cause__ is not None:
+        raise GraphDirectionalError(
+            error.reason,
+            code="planning_rate_unavailable",
+            stage="directional",
+            field=error.field,
+        ) from error
     if error.stage == "rate":
         return Refusal(
             OUTSIDE,
             error.field,
             "A marginal rate for this input or output is outside the estimate.",
         )
-    if error.stage == "admit":
+    if error.stage == "admit" or isinstance(error, InvalidValue):
         raise ValueError(error.reason) from error
-    if error.stage == "prepare":
+    if error.stage == "prepare" and not isinstance(error, BindingFailure):
         return Refusal(OUTSIDE, error.field, error.reason)
     if isinstance(error.__cause__, GraphRuntimeError):
         raise error.__cause__

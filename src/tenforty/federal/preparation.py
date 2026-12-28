@@ -11,6 +11,7 @@ from tenforty import core, evaluate_return, state_facts
 from tenforty.federal.policy import Estimate
 from tenforty.federal.runtime import (
     DevelopmentRefusalError,
+    InvalidValue,
     LoadedDevelopmentYear,
     PreparedDevelopmentInputs,
     _bind_inputs,
@@ -223,6 +224,10 @@ NEUTRAL = {
     "state_facts": None,
     "allow_unvalidated": False,
 }
+
+
+def _invalid(name: str, reason: str) -> NoReturn:
+    raise InvalidValue(f"{name} {reason}", stage="prepare", field=name)
 
 
 def _refuse(name: str, reason: str, *, condition: str | None = None) -> NoReturn:
@@ -447,13 +452,13 @@ def _retirement_inputs(coverage, flags, values, *, family, estimate=None):
 def _schedule_a(facts, values):
     election = values["standard_or_itemized"]
     if election not in ("Standard", "Itemized", "Auto"):
-        raise ValueError("standard_or_itemized requires Standard, Itemized or Auto")
+        _invalid("standard_or_itemized", "requires Standard, Itemized or Auto")
     item = values["federal_itemized"]
     if item is not None and not isinstance(item, FederalItemized):
-        raise ValueError("federal_itemized requires FederalItemized or None")
+        _invalid("federal_itemized", "requires FederalItemized or None")
     legacy = _cents("itemized_deductions", values["itemized_deductions"])
     if legacy and item is not None:
-        raise ValueError("itemized_deductions cannot be combined with federal_itemized")
+        _invalid("itemized_deductions", "cannot be combined with federal_itemized")
     # The released graph allows the whole legacy non-tax amount for AMT.
     regular = (
         _cents("federal_itemized.regular_tax", item.regular_tax) if item else legacy
@@ -680,7 +685,7 @@ def _family_withholding(values, wages):
 def _credit_count(name, value):
     # Preserve integer counts through the raw numeric input transport.
     if type(value) is not int or not 0 <= value <= 2**53:
-        raise ValueError(f"{name} requires a nonnegative exactly representable count")
+        _invalid(name, "requires a nonnegative exactly representable count")
 
 
 def _investment_credits(policy, boxes, values, *, withholding):
@@ -959,7 +964,7 @@ def _ordinary(
     status = values["filing_status"]
     claimable = values[_CLAIMABLE]
     if type(claimable) is not bool:
-        raise ValueError(f"{_CLAIMABLE} must be boolean")
+        _invalid(_CLAIMABLE, "must be boolean")
     if claimable:
         if status == "Married/Joint":
             _refuse(
@@ -988,13 +993,13 @@ def _ordinary(
     }
     for name, node in _BOXES.items():
         if type(values[name]) is not bool:
-            raise ValueError(f"{name} must be boolean")
+            _invalid(name, "must be boolean")
         if (
             name.startswith("spouse_")
             and values[name]
             and status not in ("Married/Sep", "Married/Joint")
         ):
-            raise ValueError(f"{name} requires a married return")
+            _invalid(name, "requires a married return")
         assignments[node] = float(values[name])
     cents = {}
     preferential = _has_gains(facts)
@@ -1028,9 +1033,7 @@ def _ordinary(
     if preferential:
         special = cents["collectibles_gain"] + cents["unrecaptured_section_1250_gain"]
         if special and special > cents["long_term_capital_gains"]:
-            raise ValueError(
-                "long_term_capital_gains must include both special amounts"
-            )
+            _invalid("long_term_capital_gains", "must include both special amounts")
         if special and cents["short_term_capital_gains"] < 0:
             _refuse(
                 "short_term_capital_gains", "cannot net a loss against special amounts"
@@ -1177,7 +1180,7 @@ def _ordinary(
             if cents[k]:
                 _refuse(k, "requires joint filing if married", condition=k)
     if cents["qualified_tips"] + cents["qualified_overtime"] > wages:
-        raise ValueError("w2_income must include all qualified tips and overtime")
+        _invalid("w2_income", "must include all qualified tips and overtime")
     # A signed total identifies no particular line 8 source or EIC election.
     assignments["us_schedule_1_NetOther"] = (
         assignments["us_schedule_1_L8z"] if signed else 0
@@ -1207,7 +1210,7 @@ def _ordinary(
 
     lived = values["lived_with_spouse"]
     if lived is not None and (not separate or type(lived) is not bool):
-        raise ValueError("lived_with_spouse requires a boolean for a separate return")
+        _invalid("lived_with_spouse", "requires a boolean for a separate return")
     # A forced smaller deduction or ISO can leave tax below the age
     # credit cutoff even when the standard deduction alone would not.
     forced = itemizing and (

@@ -8,7 +8,7 @@ from pydantic import ValidationError
 import tenforty as tf
 from tenforty.federal.projection import _prepare_projection, _year
 from tenforty.federal.refusals import MISSING, OUTSIDE, PENDING, REFUSALS, public_errors
-from tenforty.federal.runtime import DevelopmentRefusalError
+from tenforty.federal.runtime import BindingFailure, DevelopmentRefusalError
 
 pytestmark = pytest.mark.requires_graph
 
@@ -208,11 +208,12 @@ def test_invalid_preview_value(inputs, key):
     assert not isinstance(caught.value, tf.UnsupportedReturnError)
 
 
-@pytest.mark.parametrize("stage", ["binding", "load", "evaluate"])
+@pytest.mark.parametrize("stage", ["prepare", "load", "evaluate"])
 def test_internal_failure_is_not_a_scope_decision(stage):
     """Missing artifacts and failed graph operations have no public tax remedy."""
     with pytest.raises(tf.GraphRuntimeError) as caught, public_errors():
-        raise DevelopmentRefusalError("broken graph", stage=stage, field="manifest")
+        error = BindingFailure if stage == "prepare" else DevelopmentRefusalError
+        raise error("broken graph", stage=stage, field="manifest")
     assert caught.value.code == "federal_graph_failure"
     assert caught.value.stage == stage
 

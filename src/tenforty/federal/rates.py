@@ -103,9 +103,7 @@ def _rate(exact, outputs, name, seeds):
     try:
         return exact._planning_rate(outputs, seeds)
     except (ValueError, OverflowError) as exc:
-        raise GraphDirectionalError(
-            str(exc), code="planning_rate_unavailable", stage="directional", field=name
-        ) from exc
+        raise DevelopmentRefusalError(str(exc), stage="rate", field=name) from exc
 
 
 def _planning_runtime(loaded, prepared, values):
