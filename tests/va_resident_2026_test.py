@@ -287,7 +287,7 @@ def _scope(federal, state):
 
     if federal["filing_status"] != STATUS["J"]:
         for field in OWNERS:
-            if state[field]:
+            if state[field] != 0:
                 _refuse(field)
     if federal["filing_status"] != STATUS["M"] and state["SeparateVagi"]:
         _refuse("SeparateVagi")
@@ -730,3 +730,12 @@ def test_no_age_election_for_younger_filers(wages, children):
     assert result["L23_schedule_method"] > 0
     for choice in ("E1", "E2"):
         assert _evaluate(federal, state | {"age_credit_election": choice}) == result
+
+
+@pytest.mark.parametrize("field", OWNERS)
+def test_unknown_spouse_amount_nonjoint(field):
+    """A null share cannot be passed through to the graph as a number."""
+    federal, state = _request(next(r for r in ROWS if r["case_id"] == "C1-S-W35000"))
+    with pytest.raises(DevelopmentRefusalError) as error:
+        _evaluate(federal, state | {field: None})
+    assert error.value.field == field
