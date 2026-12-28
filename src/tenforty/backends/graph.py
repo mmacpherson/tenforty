@@ -49,6 +49,7 @@ from ..models import (
     OTS_INPUT_CARRIERS,
     SE_OWNER_INPUTS,
     SE_OWNER_WAGE_INPUTS,
+    SPECIAL_RATE_GAIN_INPUTS,
     STATE_TO_FORM,
     FederalItemized,
     InterpretedTaxReturn,
@@ -736,6 +737,17 @@ def _required_input_fields(
             continue
         for concept in condition["concepts"]:
             yield condition, concept_fields(tax_input.year.value)[concept][0]
+
+
+def _special_gain_axes_with_loss(tax_input: TaxReturnInput) -> set[str]:
+    """Identify inputs whose increase requires short-term loss netting."""
+    if tax_input.short_term_capital_gains >= 0:
+        return set()
+    return {
+        node
+        for field in SPECIAL_RATE_GAIN_INPUTS
+        for node in _lowered_input_nodes(field, tax_input.state, tax_input.year.value)
+    }
 
 
 def _missing_marginal_facts(
@@ -2242,6 +2254,15 @@ class GraphBackend:
         _require_declared_perturbation_ownership(tax_input, output_nodes, input_nodes)
         _require_planning_facts(tax_input, output_nodes)
 
+        if not _special_gain_axes_with_loss(tax_input).isdisjoint(input_nodes):
+            raise UnsupportedInputError(
+                f"Increasing {wrt} requires netting the loss in "
+                "short_term_capital_gains against special-rate gains. "
+                "That calculation is unsupported.",
+                code="special_rate_gain_with_loss",
+                identifier="short_term_capital_gains",
+            )
+
         for nodes, fact, condition, field in _missing_marginal_facts(
             tax_input, output_nodes
         ):
@@ -2320,6 +2341,7 @@ class GraphBackend:
             for nodes, *_ in _missing_marginal_facts(tax_input, output_nodes)
             for node in nodes
         }
+        blocked.update(_special_gain_axes_with_loss(tax_input))
         rates = {}
         point_checked = False
         for name, nodes in zip(natural_names, input_groups, strict=True):

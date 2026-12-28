@@ -767,3 +767,39 @@ def test_claimable_filer_with_collectibles_composes_both_worksheets():
     )
     replayed = tenforty.evaluate_return(**kwargs | {"collectibles_gain": solved})
     assert abs(replayed.federal_income_tax - 2_111) <= tenforty.SOLVE_TOLERANCE
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("loss", [-0.01, -4715.40])
+def test_special_gain_directions_require_supported_netting(year, loss):
+    """The wage direction remains available when both gain directions are barred."""
+    from tenforty.mappings import federal_nodes_for
+
+    args = dict(
+        year=year,
+        filing_status="Head_of_House",
+        w2_income=342593.06,
+        taxable_interest=5632.19,
+        ordinary_dividends=25760.83,
+        long_term_capital_gains=39207.95,
+        short_term_capital_gains=loss,
+        self_employment_income=66372.26,
+    )
+    rates = tenforty.marginal_rates(**args)
+    assert rates["w2_income"] == tenforty.marginal_rate(**args)
+    at_zero = tenforty.marginal_rates(**(args | {"short_term_capital_gains": 0}))
+    for field in ("collectibles_gain", "unrecaptured_section_1250_gain"):
+        assert rates[field] is None
+        assert at_zero[field] is not None
+        with pytest.raises(UnsupportedInputError) as forward:
+            tenforty.evaluate_return(**args, **{field: 0.01})
+        for axis in (field, *federal_nodes_for(field, year)):
+            with pytest.raises(UnsupportedInputError, match=axis) as direction:
+                tenforty.marginal_rate(**args, wrt=axis)
+            assert (
+                direction.value.code
+                == forward.value.code
+                == "special_rate_gain_with_loss"
+            )
+            assert direction.value.identifier == "short_term_capital_gains"
