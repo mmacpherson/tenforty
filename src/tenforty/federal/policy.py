@@ -24,7 +24,7 @@ class Rule:
 
 def _reject(field_name, rule):
     raise DevelopmentRefusalError(
-        RULES[rule].treatment, stage="prepare", field=field_name
+        RULES[rule].treatment, stage="prepare", field=field_name, condition=field_name
     )
 
 
@@ -62,7 +62,6 @@ def _children(v, estimate):
 
 
 def _eic(v, estimate):
-    estimate.used.add("eic")
     eligible = v["eitc_eligible"]
     if eligible is False:
         estimate.eic = False
@@ -111,7 +110,7 @@ RULES = {
     ),
     "participation": Rule(
         "Active business and material participation",
-        "Refuse MaterialParticipation if the minimum can bind, including the equality screen and mixed-sign owner controls.",
+        "The minimum deduction requires a material participation determination when it can affect the result.",
         scope="MaterialParticipation",
         open_decision=True,
         departure=True,
@@ -230,7 +229,7 @@ class Estimate:
     @classmethod
     def resolve(cls, values, supplied):
         """Apply the ordered policies to a fresh scalar binding."""
-        estimate = cls({"scope", "living", "payroll"})
+        estimate = cls()
         if values["w2_income"]:
             estimate.used.add("medicare")
         for rule in RULES.values():
@@ -320,52 +319,151 @@ class Estimate:
             )
 
     def records(self, values, net_qbi, result):
-        """Report material estimates without suggesting unused income sources."""
-        if not self.business:
-            self.used.difference_update({"business", "participation"})
-        if values["filing_status"] != "Married/Sep":
-            self.used.discard("living")
-        if values["standard_or_itemized"] == "Standard":
-            self.used.difference_update({"components", "salt"})
-        if values["standard_or_itemized"] == "Itemized":
-            self.used.discard("charity")
-        if not any(values[k] for k in RULES["distribution"].parameters.split()):
-            self.used.discard("distribution")
-        if not any(values[k] for k in RULES["qualified"].parameters.split()):
-            self.used.discard("qualified")
-        if "gains" in self.used:
-            self.used.add("elections")
+        """Report conventions used by this return, separately from coverage checks."""
+        records = list(self._shared_records(values, net_qbi))
 
-        shared = tuple(self._shared_records(values, net_qbi))
-        covered = {"medicare", "children"}
-        if any(record.id == state_facts.JOINT_SCHEDULE_SE_ID for record in shared):
-            covered.add("owners")
-        records = list(shared)
-        if result.federal_effective_tax_rate is None:
+        def report(key, path=None, *, unknown=False):
+            identifier, text = DISCLOSURES[key]
             records.append(
                 Assumption(
-                    id="preview.effective",
-                    state=None,
-                    input_path=None,
-                    value="undetermined",
-                    text="Federal taxable income is zero, so the effective rate has no denominator.",
-                )
-            )
-        for key in sorted(self.used - covered):
-            unknown = key in {"eic", "other_earnings"} and self.eic is None
-            path = None
-            if key == "eic" and unknown:
-                if values["eitc_eligible"] is None:
-                    path = "eitc_eligible"
-                elif values["num_eitc_children"] is None:
-                    path = "num_eitc_children"
-            records.append(
-                Assumption(
-                    id=f"preview.{key}",
+                    id=identifier,
                     state=None,
                     input_path=path,
                     value="undetermined" if unknown else "estimate",
-                    text=RULES[key].treatment,
+                    text=text,
                 )
             )
+
+        if result.federal_effective_tax_rate is None:
+            report("effective", unknown=True)
+        if "other_earnings" in self.used:
+            report("other_earnings", "schedule_1_income", unknown=True)
+        elif self.eic is None and (
+            values["eitc_eligible"] or values["num_eitc_children"] is not None
+        ):
+            missing = (
+                "eitc_eligible"
+                if values["eitc_eligible"] is None
+                else "num_eitc_children"
+            )
+            report("eic", missing, unknown=True)
+        elif (
+            values["filing_status"] == "Married/Sep"
+            and values["eitc_eligible"]
+            and values["num_eitc_children"]
+        ):
+            report("separated", "eitc_eligible")
+
+        if (
+            values["filing_status"] == "Married/Sep"
+            and values["standard_or_itemized"] != "Itemized"
+        ):
+            report("deduction", "standard_or_itemized")
+        if values["standard_or_itemized"] != "Standard":
+            item = values["federal_itemized"]
+            if values["itemized_deductions"] or (
+                item and (item.regular_tax or item.amt)
+            ):
+                report(
+                    "components", "federal_itemized" if item else "itemized_deductions"
+                )
+            if values["state_and_local_taxes"]:
+                report("salt", "state_and_local_taxes")
+        if values["rental_income"]:
+            report("rent", "rental_income")
+        if values["schedule_1_income"]:
+            report("other", "schedule_1_income")
+        if values["social_security_benefits"]:
+            report("elections", "social_security_benefits")
+        if values["ira_distributions"] or values["pensions"]:
+            report("distribution")
+        if any(values[k] for k in RULES["qualified"].parameters.split()):
+            report("qualified")
+        if any(
+            values[k]
+            for k in RULES["gains"].parameters.split()
+            if k != "ordinary_dividends"
+        ):
+            report("gains")
+        if any(
+            values[k]
+            for k in (
+                "self_employment_income",
+                "filer_self_employment_income",
+                "spouse_self_employment_income",
+                "qbi_w2_wages",
+                "qbi_ubia",
+            )
+        ):
+            report("business")
+            if (
+                values["filing_status"] != "Married/Joint"
+                and values["w2_income"]
+                and result.federal_se_tax
+            ):
+                report("owners", "w2_income")
         return tuple(records)
+
+
+DISCLOSURES = {
+    "effective": (
+        "federal.form_1040.line_15.effective_rate",
+        "Federal taxable income is zero, so the effective rate has no denominator.",
+    ),
+    "eic": (
+        "federal.form_1040.line_27a.missing_eligibility_or_count",
+        "The earned income credit is undetermined until both eligibility and the number of qualifying children are known.",
+    ),
+    "other_earnings": (
+        "federal.form_1040.line_27a.unclassified_earnings",
+        "The earned portion of Schedule 1 other income is unknown, so the earned income credit is undetermined.",
+    ),
+    "separated": (
+        "federal.form_1040.line_27a.separated_spouse",
+        "This estimate excludes the separated-spouse exception to the earned income credit filing rule.",
+    ),
+    "deduction": (
+        "federal.form_1040.line_12e.spouse_not_itemizing",
+        "The standard deduction is available because the other spouse is assumed not to itemize.",
+    ),
+    "components": (
+        "federal.schedule_a.line_18.component_limits",
+        "Non-tax deductions are supplied after component limits and before the overall itemized deduction limit.",
+    ),
+    "salt": (
+        "federal.schedule_a.line_5e.no_exclusions",
+        "The state and local tax limit uses adjusted gross income without adding excluded income.",
+    ),
+    "rent": (
+        "federal.schedule_e.line_26.passive_rental",
+        "Rental income is passive, with losses already allowed and no additional investment expenses.",
+    ),
+    "other": (
+        "federal.schedule_1.line_9.noninvestment",
+        "Other income is outside net investment income.",
+    ),
+    "elections": (
+        "federal.form_1040.line_6b.current_year_benefits",
+        "Social Security benefits are current-year net benefits without a lump-sum election or repayment adjustment.",
+    ),
+    "distribution": (
+        "federal.schedule_r.line_13b.qualified_distributions",
+        "Distributions are from qualified plans. Untaxed amounts reflect rollovers or cost recovery and do not reduce the elderly credit.",
+    ),
+    "qualified": (
+        "federal.schedule_1a.line_44.eligible_amounts",
+        "The amounts supplied for Schedule 1-A meet the eligibility requirements before deduction limits.",
+    ),
+    "gains": (
+        "federal.schedule_d.line_16.equal_amt_basis",
+        "The estimate uses the same basis for regular and alternative minimum tax and assumes no investment interest election.",
+    ),
+    "business": (
+        "federal.form_8995.line_2.domestic_business",
+        "The estimate uses domestic Schedule C income with allowed losses, the regular self-employment method and no prior business loss carryovers.",
+    ),
+    "owners": (
+        "federal.schedule_se.line_8a.capped_wages",
+        "The estimate uses W-2 wages up to the Social Security wage base as covered wages.",
+    ),
+}

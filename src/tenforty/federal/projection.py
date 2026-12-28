@@ -28,6 +28,7 @@ from tenforty.federal.rates import (
     _planning_runtime,
     _rate,
 )
+from tenforty.federal.refusals import public_errors
 from tenforty.federal.runtime import (
     DevelopmentRefusalError,
     _evaluate_prepared,
@@ -159,7 +160,7 @@ def _checked_projection(*args, **kwargs):
     return v, estimate, prepared, net_qbi, result
 
 
-def project_2026(*args, **kwargs):
+def _project(*args, **kwargs):
     """Return the federal estimate with the released ordered record schema."""
     v, estimate, _, net_qbi, result = _checked_projection(*args, **kwargs)
     records = result.assumptions + estimate.records(v, net_qbi, result)
@@ -168,6 +169,7 @@ def project_2026(*args, **kwargs):
     )
 
 
+project_2026 = public_errors()(_project)
 project_2026.__signature__ = SCALAR
 
 
@@ -269,6 +271,7 @@ def _rate_point(args, kwargs, output):
     return exact, nodes, axes
 
 
+@public_errors()
 def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs):
     """One exact planning tangent from the scalar projection."""
     exact, nodes, axes = _rate_point(args, kwargs, output)
@@ -281,6 +284,7 @@ def projected_marginal_rate(*args, wrt="w2_income", output="total_tax", **kwargs
     return _rate(exact, nodes, wrt, axes[wrt])
 
 
+@public_errors()
 def projected_marginal_rates(*args, output="total_tax", **kwargs):
     """One shared admitted point. None identifies an unavailable direction."""
     return _all_rates(*_rate_point(args, kwargs, output))
@@ -298,29 +302,19 @@ def scalar_arguments(row, supplied):
 def preflight(rows, supplied, indices):
     """Attach original batch positions to preparation errors."""
     for index, row in zip(indices, rows, strict=True):
-        try:
+        with public_errors(index):
             _prepare_projection(**scalar_arguments(row, supplied))
-        except DevelopmentRefusalError as error:
-            raise _at_row(index, error) from error
-
-
-def _at_row(index, error):
-    failure = DevelopmentRefusalError(
-        f"Row {index}: {error}", stage=error.stage, field=error.field
-    )
-    failure.details["row_index"] = index
-    return failure
 
 
 def projected_rows(rows, supplied, indices):
     """Evaluate in input order and annotate even late worksheet refusals."""
     for index, row in zip(indices, rows, strict=True):
-        try:
-            yield project_2026(**scalar_arguments(row, supplied))
-        except DevelopmentRefusalError as error:
-            raise _at_row(index, error) from error
+        with public_errors(index):
+            result = _project(**scalar_arguments(row, supplied))
+        yield result
 
 
+@public_errors()
 def federal_batch(inputs, statuses, mode, facts, supplied, indices):
     """Evaluate materialized federal rows in graph-backend order."""
     if mode != "zip" or any(len(values) != len(statuses) for values in inputs.values()):

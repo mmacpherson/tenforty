@@ -11,12 +11,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from tenforty.models import UnsupportedReturnError
-
 EXPECTED_SCHEMA_VERSION = 3
 
 
-class DevelopmentRefusalError(UnsupportedReturnError):
+class DevelopmentRefusalError(ValueError):
     """Raised when a development artifact, request, preparation, or check is refused."""
 
     def __init__(
@@ -25,14 +23,11 @@ class DevelopmentRefusalError(UnsupportedReturnError):
         *,
         stage: str,
         field: str | None = None,
+        condition: str | None = None,
     ) -> None:
         """Record refusal reason, pipeline stage, and optional offending field."""
-        super().__init__(
-            reason,
-            code="federal_projection",
-            identifier=field,
-            details={"stage": stage},
-        )
+        super().__init__(reason)
+        self.condition = condition
         self.reason = reason
         self.stage = stage
         self.field = field
@@ -522,6 +517,7 @@ def _evaluate_prepared(
                 f"require_zero node {guard_node!r} evaluated to non-zero {guard_value}",
                 stage="evaluate",
                 field=guard_node,
+                condition=guard_node,
             )
 
     if prepared.check_business_type and runtime.eval("us_form_8995_A22") > 0:

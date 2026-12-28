@@ -122,8 +122,16 @@ def check_outputs(result, cells, inputs):
         a.state is None and Assumption.from_json(a.to_json()) == a for a in records
     )
     missing = {a.id for a in records if a.value == "undetermined"}
-    assert ("preview.eic" in missing) == (result.federal_earned_income_credit is None)
-    assert ("preview.effective" in missing) == (
+    requested = (
+        inputs.get("eitc_eligible") is not None
+        or inputs.get("num_eitc_children") is not None
+    )
+    absent = result.federal_earned_income_credit is None
+    assert sum(key.startswith("federal.form_1040.line_27a.") for key in missing) == int(
+        requested and absent
+    )
+    assert all(key.startswith("federal.") for key in ids)
+    assert ("federal.form_1040.line_15.effective_rate" in missing) == (
         result.federal_effective_tax_rate is None
     )
     return compared

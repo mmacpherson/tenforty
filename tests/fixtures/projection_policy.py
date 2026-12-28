@@ -1,5 +1,6 @@
 """Render the federal projection policy for review."""
 
+from tenforty.federal.policy import DISCLOSURES
 from tenforty.federal.policy import RULES as RULES
 from tenforty.federal.policy import Estimate as Estimate
 
@@ -11,7 +12,7 @@ def render(signature):
     rows = [
         MARKER,
         "",
-        "Private estimates only. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.",
+        "Rule names identify admission and omission checks. Only applicable conventions and requested but undetermined fields produce records. The source column identifies the omitted-facts rows of the 26 December 2026 path-combination brief, supplemented by the scalar contract and dependent screen. Defaults follow each argument. Records describe estimate conventions and do not certify caller facts. Departure marks a difference from 2025. Open marks a pending decision.",
         "",
         "| Record or rule | Source and omitted arguments | Treatment | Decision |",
         "|---|---|---|---|",
@@ -29,8 +30,9 @@ def render(signature):
             )
             if active
         ]
+        label = DISCLOSURES[key][0] if key in DISCLOSURES else key
         rows.append(
-            f"| `preview.{key}` | {rule.source}{(' ' + params) if params else ''} | {rule.treatment} | {', '.join(flags) or 'Convention'} |"
+            f"| `{label}` | {rule.source}{(' ' + params) if params else ''} | {rule.treatment} | {', '.join(flags) or 'Convention'} |"
         )
     return "\n".join(rows) + "\n\n"
 

@@ -925,9 +925,11 @@ def _screen_business_loss(status, cents, assignments, confirmations):
         isinstance(confirmations, Mapping)
         and confirmations.get("RentalNotBusiness461") is True
     ):
-        _refuse(
-            "rental_income",
-            "may require Schedule 1 line 8p. Confirm RentalNotBusiness461 only if the rental is outside section 461(l)",
+        raise DevelopmentRefusalError(
+            "rental_income may require Schedule 1 line 8p. Confirm RentalNotBusiness461 only if the rental is outside section 461(l)",
+            stage="prepare",
+            field="rental_income",
+            condition="RentalNotBusiness461",
         )
 
 

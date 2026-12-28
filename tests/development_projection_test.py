@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from scripts.generate_federal_preview import MARKER as MANIFEST_MARKER
 from scripts.generate_federal_preview import PAGE
-from tenforty import evaluate_return, state_facts
+from tenforty import UnsupportedReturnError, evaluate_return, state_facts
 from tenforty import evaluate_return as project_2026
 from tenforty.federal.projection import _prepare_projection, _year
 from tenforty.models import InterpretedTaxReturn
@@ -78,7 +78,7 @@ def test_no_attestations_or_private_parameters():
         ),
         (
             {"year": 2026, "w2_income": 60_000, "self_employment_income": 1500},
-            "MaterialParticipation",
+            "material_participation",
         ),
         (
             {"year": 2026, "w2_income": 250_000, "self_employment_income": 10000},
@@ -112,9 +112,9 @@ def test_no_attestations_or_private_parameters():
 )
 def test_named_refusals(inputs, field):
     """A rejected estimate names the input or missing fact."""
-    with pytest.raises(DevelopmentRefusalError) as exc:
+    with pytest.raises(UnsupportedReturnError) as exc:
         project_2026(**inputs)
-    assert exc.value.field == field
+    assert exc.value.identifier == field
 
 
 @pytest.mark.requires_graph
@@ -185,15 +185,17 @@ def test_other_income_credit_lines(group, row):
     assert worksheet.total_tax == _cell(row, "24a")
     assert worksheet.federal_earned_income_credit is None
     if args["filing_status"] == "Married/Joint":
-        with pytest.raises(DevelopmentRefusalError) as refusal:
+        with pytest.raises(UnsupportedReturnError) as refusal:
             project_2026(**args)
-        assert refusal.value.field == "MaterialParticipation"
+        assert refusal.value.identifier == "material_participation"
     else:
         result = project_2026(**args)
         assert result.federal_child_tax_credit == _cell(row, "19")
         assert result.total_tax == _cell(row, "24a")
         assert result.federal_earned_income_credit is None
-        assert "preview.other_earnings" in {a.id for a in result.assumptions}
+        assert "federal.form_1040.line_27a.unclassified_earnings" in {
+            a.id for a in result.assumptions
+        }
 
 
 @pytest.mark.requires_graph
@@ -214,14 +216,20 @@ def test_unclassified_earnings(other, children):
     assert unknown.federal_earned_income_credit is None
     assert omitted.federal_earned_income_credit is None
     assert barred.federal_earned_income_credit == 0
-    assert "preview.other_earnings" in {a.id for a in unknown.assumptions}
+    assert "federal.form_1040.line_27a.unclassified_earnings" in {
+        a.id for a in unknown.assumptions
+    }
     for result in (barred, omitted):
-        assert "preview.other_earnings" not in {a.id for a in result.assumptions}
+        assert "federal.form_1040.line_27a.unclassified_earnings" not in {
+            a.id for a in result.assumptions
+        }
         assert result.total_tax == unknown.total_tax
         assert result.federal_child_tax_credit == unknown.federal_child_tax_credit
     known = project_2026(**(args | dict(schedule_1_income=0, eitc_eligible=True)))
     assert known.federal_earned_income_credit > 0
-    assert "preview.other_earnings" not in {a.id for a in known.assumptions}
+    assert "federal.form_1040.line_27a.unclassified_earnings" not in {
+        a.id for a in known.assumptions
+    }
 
 
 @pytest.mark.requires_graph
@@ -239,7 +247,9 @@ def test_separate_residence_is_not_eic_eligibility():
             eitc_eligible=True,
         )
         assert r.federal_earned_income_credit == 0
-        assert "preview.eic" in {a.id for a in r.assumptions}
+        assert "federal.form_1040.line_27a.separated_spouse" in {
+            a.id for a in r.assumptions
+        }
 
 
 @pytest.mark.requires_graph
@@ -256,9 +266,9 @@ def test_joint_estimate_and_owner_mirror():
             owner + "_self_employment_income": 100000,
             other + "_self_employment_income": 0,
         }
-        with pytest.raises(DevelopmentRefusalError) as missing:
+        with pytest.raises(UnsupportedReturnError) as missing:
             project_2026(**args, **split)
-        assert missing.value.field.endswith("social_security_wages")
+        assert missing.value.identifier.endswith("social_security_wages")
         uncovered = project_2026(
             **args,
             **split,
@@ -300,7 +310,7 @@ STATUSES = [
 # Structural regression counts only. All monetary checks read independent cells.
 REACH = {
     "HSA": (16, 11, 0, 0, 0, 0),
-    "MaterialParticipation": (68, 102, 25, 18, 18, 0),
+    "material_participation": (68, 102, 25, 18, 18, 0),
     "Schedule R 13b": (2, 0, 0, 0, 0, 0),
     "alternative reading": (2, 26, 1, 0, 0, 0),
     "box5": (5, 35, 11, 0, 8, 0),
@@ -327,9 +337,9 @@ REACH = {
     "separated exception": (0, 0, 21, 0, 0, 0),
     "spouse_claimable_as_dependent": (0, 13, 0, 0, 0, 0),
     "unknown EIC eligibility": (2, 0, 0, 0, 0, 0),
-    "us_form_6251_SeparateAdjustment": (0, 0, 20, 0, 0, 0),
-    "us_form_8995_Over": (0, 4, 0, 0, 0, 0),
-    "us_schedule_a_Over": (17, 17, 8, 8, 8, 0),
+    "filing_status": (0, 0, 20, 0, 0, 0),
+    "self_employment_income": (0, 4, 0, 0, 0, 0),
+    "standard_or_itemized": (17, 17, 8, 8, 8, 0),
     "worksheet example": (4, 2, 1, 0, 0, 0),
 }
 
@@ -406,13 +416,17 @@ def test_shared_assumption_identity(year, inputs):
 
     released = identities(evaluate_return(year=year, backend="graph", **inputs))
     assert released
-    assert identities(project_2026(2026, **inputs)) == released
+    projected = identities(project_2026(2026, **inputs))
+    assert {row for row in projected if row[0] in {r[0] for r in released}} == released
 
 
 @pytest.mark.requires_graph
 @pytest.mark.parametrize(
     ("inputs", "missing"),
-    [({}, "eitc_eligible"), ({"eitc_eligible": True}, "num_eitc_children")],
+    [
+        ({"num_eitc_children": 0}, "eitc_eligible"),
+        ({"eitc_eligible": True}, "num_eitc_children"),
+    ],
 )
 def test_unknown_fields_name_the_missing_fact(inputs, missing):
     """Distinguish an absent EIC fact from a zero rate denominator."""
@@ -423,4 +437,109 @@ def test_unknown_fields_name_the_missing_fact(inputs, missing):
     records = {
         a.id: a.input_path for a in result.assumptions if a.value == "undetermined"
     }
-    assert records == {"preview.eic": missing, "preview.effective": None}
+    assert records == {
+        "federal.form_1040.line_27a.missing_eligibility_or_count": missing,
+        "federal.form_1040.line_15.effective_rate": None,
+    }
+
+
+@pytest.mark.requires_graph
+def test_all_guards_have_public_refusals():
+    """Every manifest guard and missing business fact has a public explanation."""
+    from tenforty.federal.refusals import REFUSALS, public_errors
+
+    guards = set(_year().coverage["require_zero"])
+    conditions = guards | {
+        "MaterialParticipation",
+        "RentalNotBusiness461",
+        "filer_social_security_wages",
+        "spouse_social_security_wages",
+    }
+    assert set(REFUSALS) == conditions
+    for name in conditions:
+        with pytest.raises(UnsupportedReturnError) as caught, public_errors(7):
+            raise DevelopmentRefusalError(
+                "internal reason", stage="evaluate", field=name, condition=name
+            )
+        error = caught.value
+        assert type(error) is UnsupportedReturnError
+        assert error.identifier in str(error)
+        assert "internal reason" not in str(error)
+        assert error.details["row_index"] == 7
+        if name in guards:
+            assert name not in str(error)
+
+
+@pytest.mark.requires_graph
+@pytest.mark.parametrize(
+    ("inputs", "fact", "reason"),
+    [
+        (
+            dict(filing_status="Married/Sep", w2_income=700000),
+            "filing_status",
+            "Form 6251",
+        ),
+        (
+            dict(w2_income=700000, state_and_local_taxes=1),
+            "standard_or_itemized",
+            "section 68",
+        ),
+        (
+            dict(w2_income=60000, self_employment_income=1500),
+            "material_participation",
+            "$400",
+        ),
+        (dict(w2_income=90000, rental_income=-1250000), "rental_income", "Form 461"),
+    ],
+)
+def test_public_refusals(inputs, fact, reason):
+    """All public calculation paths name the same input and reason."""
+    import tenforty as tf
+
+    for call in (
+        tf.evaluate_return,
+        tf.evaluate_returns,
+        tf.marginal_rate,
+        tf.marginal_rates,
+    ):
+        with pytest.raises(UnsupportedReturnError) as caught:
+            call(year=2026, **inputs)
+        error = caught.value
+        assert type(error) is UnsupportedReturnError
+        assert error.identifier == fact
+        assert fact in str(error) and reason in str(error)
+        assert "require_zero" not in str(error)
+        if call is tf.evaluate_returns:
+            assert error.details["row_index"] == 0
+
+
+@pytest.mark.requires_graph
+def test_baselines_are_silent():
+    """Only facts used by the estimate trigger an assumption record."""
+    import tenforty as tf
+
+    wages = dict(w2_income=65000)
+    baseline = evaluate_return(2025, **wages).assumptions
+    assert baseline == (state_facts.FEDERAL_MEDICARE_WAGES_ASSUMPTION,)
+    for extra in (
+        {},
+        dict(rental_income=0, state_and_local_taxes=0, ordinary_dividends=0),
+        dict(eitc_eligible=False),
+        dict(eitc_eligible=True, num_eitc_children=0),
+    ):
+        result = evaluate_return(2026, **wages, **extra)
+        assert result.assumptions == baseline
+        assert tf.evaluate_returns(2026, **wages, **extra)["assumptions"][
+            0
+        ].to_list() == [a.to_json() for a in baseline]
+    for args, name in [
+        (dict(state_and_local_taxes=25000), "federal.schedule_a.line_5e.no_exclusions"),
+        (dict(rental_income=5000), "federal.schedule_e.line_26.passive_rental"),
+        (
+            dict(social_security_benefits=1000),
+            "federal.form_1040.line_6b.current_year_benefits",
+        ),
+        (dict(qualified_overtime=500), "federal.schedule_1a.line_44.eligible_amounts"),
+    ]:
+        result = evaluate_return(2026, **wages, **args)
+        assert {a.id for a in result.assumptions} == {baseline[0].id, name}

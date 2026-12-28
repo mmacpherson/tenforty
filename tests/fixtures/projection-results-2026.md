@@ -13,7 +13,7 @@ including partial returns with unclassified earnings, keep their own labels.
 | federal_adjusted_gross_income | Form 1040 line 11a | 3,692 |
 | federal_taxable_income | Form 1040 line 15 | 3,692 |
 | federal_tax_bracket | Ordinary schedule percentage at line 15 | 3,692 |
-| federal_effective_tax_rate | 100 × 24a / 15, undetermined at zero taxable income with `preview.effective` | 3,692 |
+| federal_effective_tax_rate | 100 × 24a / 15, undetermined at zero taxable income with `federal.form_1040.line_15.effective_rate` | 3,692 |
 | federal_income_tax | Form 1040 line 22 directly, including AMT after credits | 3,651 |
 | federal_amt | Schedule 2 line 2 or Form 6251 line 11 | 3,651 |
 | federal_additional_medicare_tax | Schedule 2 lines 17b + 11 or Form 8959 lines 12 + 18 | 3,269 |
@@ -21,7 +21,7 @@ including partial returns with unclassified earnings, keep their own labels.
 | federal_qbi_deduction | Form 1040 line 13b | 2,492 |
 | federal_se_tax | Schedule 2 line 4 | 2,261 |
 | federal_niit | Schedule 2 line 6 or Form 8960 line 17 | 2,158 |
-| federal_earned_income_credit | Form 1040 line 27a when determined, otherwise undetermined with `preview.eic` | 1,237 |
+| federal_earned_income_credit | Form 1040 line 27a when determined, missing requested eligibility or count recorded with `federal.form_1040.line_27a.missing_eligibility_or_count` | 1,237 |
 | state_adjusted_gross_income | Federal-only schema default 0 | structural |
 | state_taxable_income | Federal-only schema default 0 | structural |
 | state_total_tax | Federal-only schema default 0 | structural |
@@ -30,9 +30,7 @@ including partial returns with unclassified earnings, keep their own labels.
 | assumptions | Ordered tuple of unique Assumption records, checked through JSON | structural |
 
 State computations refuse at `state`, `state_facts` or `state_adjustment`.
-The state defaults represent no state selected. Missing EIC eligibility or
-child count is identified by input path. Unclassified other earnings have
-the additional record `preview.other_earnings`. A known exclusion gives zero.
+The state defaults represent no state selected. Supplying either EIC argument requests a determination. A missing answer is identified by input path. When both are omitted the output stays undetermined without a record. Unclassified other earnings instead use `federal.form_1040.line_27a.unclassified_earnings`. A known exclusion gives zero.
 
 ## Evidence
 

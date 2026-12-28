@@ -2,11 +2,10 @@
 
 import pytest
 
+from tenforty import UnsupportedReturnError, marginal_rates
 from tenforty import evaluate_return as project_2026
 from tenforty import marginal_rate as projected_marginal_rate
-from tenforty import marginal_rates
 from tenforty import marginal_rates as projected_marginal_rates
-from tests.development_runner import DevelopmentRefusalError
 
 pytestmark = pytest.mark.requires_graph
 
@@ -126,9 +125,9 @@ def test_eic_rate_requires_a_determined_credit():
     """A barred credit is constant. An unknown credit has no projected rate."""
     inputs = dict(year=2026, output="federal_earned_income_credit", w2_income=12000)
     for f in (projected_marginal_rate, projected_marginal_rates):
-        with pytest.raises(DevelopmentRefusalError) as error:
+        with pytest.raises(UnsupportedReturnError) as error:
             f(**inputs)
-        assert error.value.field == inputs["output"]
+        assert error.value.identifier == inputs["output"]
     for eligible in (False, True):
         args = inputs | dict(eitc_eligible=eligible, num_eitc_children=1)
         scalar = projected_marginal_rate(**args)
@@ -159,21 +158,21 @@ def test_eic_rate_requires_a_determined_credit():
 def test_unavailable_direction(inputs, axis):
     """A missing direction gives a named refusal and an empty multi-axis entry."""
     assert projected_marginal_rates(2026, **inputs)[axis] is None
-    with pytest.raises(DevelopmentRefusalError) as error:
+    with pytest.raises(UnsupportedReturnError) as error:
         projected_marginal_rate(2026, **inputs, wrt=axis)
-    assert (error.value.stage, error.value.field) == ("rate", axis)
+    assert (error.value.details["stage"], error.value.identifier) == ("rate", axis)
 
 
 @pytest.mark.parametrize(
     ("wages", "profit", "field"),
-    [(50000, 1500, "MaterialParticipation"), (250000, 30000, "qbi_is_sstb")],
+    [(50000, 1500, "material_participation"), (250000, 30000, "qbi_is_sstb")],
 )
 def test_rate_admission_matches_value(wages, profit, field):
     """The value and rate paths require the same business facts."""
     for f in (project_2026, projected_marginal_rate, projected_marginal_rates):
-        with pytest.raises(DevelopmentRefusalError) as error:
+        with pytest.raises(UnsupportedReturnError) as error:
             f(2026, w2_income=wages, self_employment_income=profit)
-        assert error.value.field == field
+        assert error.value.identifier == field
 
 
 def test_long_loss_only_blocks_the_special_components():

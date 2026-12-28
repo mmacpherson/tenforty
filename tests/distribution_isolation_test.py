@@ -237,7 +237,7 @@ def test_federal_batch_position():
             **(args | dict(w2_income=300000, self_employment_income=5000)),
             qbi_is_sstb=False,
         )
-    assert unresolved.value.identifier == "MaterialParticipation"
+    assert unresolved.value.identifier == "material_participation"
 
 
 @pytest.mark.requires_graph
