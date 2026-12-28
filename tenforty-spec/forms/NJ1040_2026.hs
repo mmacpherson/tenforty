@@ -1,0 +1,135 @@
+-- | Full-year residents, NJ-1040 and Worksheets D, F, G and H.
+-- https://nj.gov/treasury/taxation/pdf/current/1040i.pdf (2026)
+module NJ1040_2026 (nj1040_2026, njInputs) where
+
+import Data.List.NonEmpty (NonEmpty (..), (<|))
+import Data.Text (Text)
+import StateTaxTable
+import TenForty
+
+njInputs :: [Text]
+njInputs = map ("nj_1040_" <>) ["Age62", "Partner62", "PartnerPension", "PartnerOther", "Students", "Treasury", "OtherMuni", "Medical", "Property", "Rent", "AgeOnly", "OtherUnearned", "SpecialEligible"]
+
+-- Page 63, columns 1/3 and 2/4/5 respectively.
+single, joint :: Table
+single = schedule "nj_single_2026" [(20000, 0.014), (35000, 0.0175), (40000, 0.035), (75000, 0.05525)]
+joint = schedule "nj_joint_2026" [(20000, 0.014), (50000, 0.0175), (70000, 0.0245), (80000, 0.035), (150000, 0.05525)]
+
+schedule :: TableId -> [(Amount Dollars, Amount Rate)] -> Table
+schedule name lower = case mkBracketTable brackets of
+  Right t -> TableBracket name t
+  Left err -> error err
+  where
+    brackets = foldr (\(cap, r) rest -> bracket cap r <| rest) (bracket 500000 0.0637 :| [bracket 1000000 0.0897, TopBracket 0.1075]) lower
+    bracket x = Bracket (byStatus x x x x x)
+
+cents :: Expr Dollars -> Expr Dollars
+cents x = dollars 1 .*. (roundE (x .*. rate 100) ./. dollars 100)
+
+nj1040_2026 :: Either FormError Form
+nj1040_2026 = form "nj_1040" 2026 $ do
+  defineTable single
+  defineTable joint
+  age <- keyInput "Age62" "primary" "Filer age 62 or older"
+  partner <- keyInput "Partner62" "spouse" "Joint spouse age 62 or older"
+  other <- keyInput "PartnerPension" "pension" "Joint spouse share of taxable pension"
+  partnerOther <- keyInput "PartnerOther" "other_income" "Joint spouse share of line 27 other than pension"
+  students <- keyInput "Students" "college" "Dependent students qualifying for line 12"
+  treasury <- keyInput "Treasury" "interest" "Direct US obligation interest"
+  muni <- keyInput "OtherMuni" "interest" "Other-state municipal bond interest"
+  medical <- keyInput "Medical" "paid" "Eligible unreimbursed medical expenses"
+  property <- keyInput "Property" "paid" "Principal residence property tax before sharing"
+  rent <- keyInput "Rent" "paid" "Eligible rent before sharing"
+  ageOnly <- keyInput "AgeOnly" "childless" "Childless, all nonfinancial EIC conditions except age satisfied"
+  residual <- keyInput "OtherUnearned" "unearned" "Other taxable unearned income included in NJ total income"
+  specialEligible <- keyInput "SpecialEligible" "eligible" "Special Exclusion qualification established for the household"
+  let fed f k = importForm (lineRef f k)
+      zero = dollars 0
+      pair a b = byStatusE (byStatus a b a b b)
+      amount s j m = byStatusE (fmap dollars (byStatus s j m s s))
+      income = fed "us_schedule_1"
+      wages = fed "wages" "L1z"
+      pension = fed "wages" "L5b"
+      eligible = age .+. partner
+      aged = fed "us_schedule_1a" "Filer65" .+. fed "us_schedule_1a" "Spouse65"
+      children = fed "us_form_8812" "L4" .+. students
+  exemptions <- interior "L13" "exemptions" (amount 1000 2000 1000 .+. (aged .+. fed "wages" "FilerBlind" .+. students) .*. rate 1000 .+. children .*. rate 1500)
+  taxable <- interior "L16a" "interest" (fed "us_schedule_b" "L4" .-. treasury .+. muni)
+  _ <- interior "L16b" "exempt" (fed "wages" "L2a" .-. muni .+. treasury)
+  business <- interior "L18" "business" (max0 (income "L3"))
+  gain <- interior "L19" "dispositions" (max0 (fed "us_schedule_d" "L16"))
+  rental <- interior "L23" "rental" (max0 (income "L5"))
+  total <- interior "L27" "total" (sumOf [wages, taxable, fed "us_schedule_b" "L6", business, gain, pension, rental, residual])
+  -- GIT-1 & 2 pp. 21-26. The line 28a percentage uses eligible
+  -- pensions. Worksheet D uses household line 27, then limits the
+  -- exclusion to the older spouse's remaining income on mixed-age joint returns.
+  let chart basis =
+        ifPos
+          eligible
+          ( ifGte
+              (dollars 100000)
+              total
+              (amount 75000 100000 50000)
+              ( ifGte
+                  (dollars 125000)
+                  total
+                  (basis .*. byStatusE (fmap rate (byStatus 0.375 0.5 0.25 0.375 0.375)))
+                  (ifGte (dollars 150000) total (basis .*. byStatusE (fmap rate (byStatus 0.1875 0.25 0.125 0.1875 0.1875))) zero)
+              )
+          )
+          zero
+  let qualifying household spouse = ifPos age (household .-. spouse) zero .+. ifPos partner spouse zero
+  owned <- interior "ExA" "eligible" (qualifying pension other)
+  cap <- interior "ExB" "limit" (chart owned)
+  excluded <- interior "L28a" "pension" (cents (smallerOf owned cap))
+  -- Page 4: round the return entry, keeping Worksheet D line 1 exact.
+  maximumD <- interior "D1" "maximum" (chart total)
+  unused <- interior "D3" "unused" (maximumD .-. excluded)
+  earnings <- interior "D8" "earnings" (wages .+. business)
+  remaining <- interior "Remaining" "eligible_other" (qualifying total (partnerOther .+. other) `subtractNotBelowZero` excluded)
+  let onlyOne = byStatusE (byStatus zero (ifPos age (ifPos partner zero (dollars 1)) partner) zero zero zero)
+      unclaimed = ifPos onlyOne (smallerOf remaining (max0 unused)) (max0 unused)
+  d9 <- interior "D9" "unclaimed" (ifGte (dollars 3000) earnings unclaimed zero)
+  special <- interior "Special" "exclusion" (ifPos specialEligible (amount 3000 6000 3000) zero)
+  extra <- interior "L28b" "other" (cents (d9 .+. special))
+  deduction <- interior "L28c" "excluded" (excluded .+. extra)
+  raw <- interior "Gross" "before_floor" (total .-. deduction)
+  gross <- interior "L29" "gross" (max0 raw)
+  let threshold = pair (dollars 10000) (dollars 20000)
+      filed x = ifPos (gross .-. threshold) x zero
+  _ <- interior "Required" "filing" (filed (dollars 1))
+  floorF <- interior "F2" "floor" (gross .*. rate 0.02)
+  expenses <- interior "L31" "medical" (max0 (medical .-. floorF))
+  -- Schedule NJ-BUS-2, no prior loss carryforward.
+  positive <- interior "B7" "positive" (business .+. rental)
+  signed <- interior "B6b" "combined" (income "L3" .+. income "L5")
+  net <- interior "B8" "net" (max0 signed)
+  _ <- interior "B12" "carry" (minE signed zero)
+  loss <- interior "B9" "loss" (positive .-. net)
+  adjustment <- interior "L35" "adjustment" (ifGte (dollars 500000) gross (loss .*. rate 0.5) (ifGte (dollars 1000000) gross (loss .*. rate 0.25) zero))
+  deductions <- interior "L38" "deductions" (sumOf [exemptions, expenses, adjustment])
+  base <- interior "L39" "income" (filed (max0 (gross .-. deductions)))
+  -- Same-home separate filers split both the payment and the limit.
+  let share = byStatusE (fmap rate (byStatus 1 1 0.5 1 1))
+  tenant <- interior "G8" "tenant" (rent .*. share)
+  paid <- interior "L40a" "property" (filed (property .*. share .+. tenant .*. rate 0.18))
+  limited <- interior "H2" "limited" (smallerOf paid (amount 15000 15000 7500))
+  let tax x = filed (pair (onTable single x) (onTable joint x))
+      onTable t x = stateTaxTable [GridRows 100000 50 25] (tableId t) (cents (bracketTax (tableId t) x)) x
+      credit = amount 50 50 25
+  with <- interior "H5A" "deducted" (max0 (base .-. limited))
+  taxA <- interior "H6A" "deduction" (tax with)
+  taxB <- interior "H6B" "credit" (tax base)
+  savings <- interior "H7" "saving" (taxB .-. taxA)
+  taken <- interior "L41" "deduction" (ifGte savings credit limited zero)
+  _ <- interior "L42" "taxable" (base .-. taken)
+  liability <- interior "L43" "tax" (ifGte savings credit taxA taxB)
+  relief <- interior "L56" "credit" (ifPos paid (ifGte savings credit zero credit) zero)
+  -- Pages 42-43. AgeOnly requires age 18+, no dependent claim and
+  -- no qualifying child. Retain the federal financial tests.
+  eic <- interior "L58" "eic" (ifPos ageOnly (ifPos (fed "refunds" "BeforeBar") (dollars 266) zero) (fed "refunds" "L27a" .*. rate 0.4))
+  refunds <- interior "L66" "refunds" (relief .+. eic)
+  balance <- interior "Net" "balance" (liability .-. refunds)
+  _ <- interior "L67" "due" (max0 balance)
+  _ <- interior "L68" "overpayment" (max0 (refunds .-. liability))
+  outputs ["L29", "L42", "L43", "L66", "L67", "L68", "Net"]
