@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Fixed — special-rate gain directions with a short-term loss
+
+- With a short-term capital loss, `marginal_rates` marks the collectibles
+  and unrecaptured section 1250 directions as `None`. For either input,
+  `marginal_rate` raises the same `special_rate_gain_with_loss` error as
+  evaluating a positive amount.
+
 ### Fixed — exact marginal rates for 2024 and 2025 in Python
 
 - `marginal_rate` and `marginal_rates` now use the same exact arithmetic as
