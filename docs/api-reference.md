@@ -311,6 +311,12 @@ If the exact engine cannot establish a direction, `marginal_rate` raises
 return still raise. The browser calculator computes slopes with floating-point
 arithmetic and can select a different side of a tie.
 
+With negative `short_term_capital_gains`, increasing `collectibles_gain`
+or `unrecaptured_section_1250_gain` from zero would require loss netting
+that the calculator does not support. Both entries are `None` in
+`marginal_rates`. Requesting either through `marginal_rate` raises
+`UnsupportedInputError` with code `special_rate_gain_with_loss`.
+
 **State and total-tax slopes include the state.** Whole-dollar rounding of a
 form line passes the underlying rate through, so on a 2025 Single IL return
 with $120,000 of wages the state slope is the 4.95% flat rate. A stepwise
