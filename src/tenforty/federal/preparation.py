@@ -882,7 +882,11 @@ def _claimable_policy(loaded, policy, values, cents, retirement_income):
         "incentive_stock_option_gains",
     ):
         if values[key]:
-            _refuse(key, "outside the dependent worksheet and child AMT evidence")
+            _refuse(
+                key,
+                "unsupported income for a claimable filer",
+                condition="claimable_" + key,
+            )
     # Whole cents, with qualified dividends already included exactly once.
     # Do not let a business or passive loss shelter positive unearned income.
     gains = cents.get("short_term_capital_gains", 0) + cents.get(

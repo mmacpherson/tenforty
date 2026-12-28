@@ -114,6 +114,21 @@ def test_rate_only_question(inputs, key):
             PENDING,
             "qualified_overtime",
         ),
+        (
+            dict(filer_claimable_as_dependent=True, schedule_1_income=1),
+            OUTSIDE,
+            "schedule_1_income",
+        ),
+        (
+            dict(filer_claimable_as_dependent=True, social_security_benefits=1),
+            OUTSIDE,
+            "social_security_benefits",
+        ),
+        (
+            dict(filer_claimable_as_dependent=True, incentive_stock_option_gains=1),
+            OUTSIDE,
+            "incentive_stock_option_gains",
+        ),
         (dict(rental_income=-1250000), OUTSIDE, "rental_income"),
         (
             dict(**JOINT, filer_claimable_as_dependent=True),

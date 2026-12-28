@@ -192,6 +192,21 @@ REFUSALS = {
         "filer_claimable_as_dependent",
         "The draft dependent worksheet omits the surviving-spouse amount on line 3. This estimate awaits final instructions.",
     ),
+    "claimable_schedule_1_income": Refusal(
+        OUTSIDE,
+        "schedule_1_income",
+        "This estimate excludes claimable filers with other Schedule 1 income.",
+    ),
+    "claimable_social_security_benefits": Refusal(
+        OUTSIDE,
+        "social_security_benefits",
+        "This estimate excludes claimable filers with Social Security benefits.",
+    ),
+    "claimable_incentive_stock_option_gains": Refusal(
+        OUTSIDE,
+        "incentive_stock_option_gains",
+        "This estimate excludes claimable filers with incentive stock option gains.",
+    ),
     "child_tax": Refusal(
         OUTSIDE,
         "filer_claimable_as_dependent",
