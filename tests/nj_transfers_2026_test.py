@@ -3,6 +3,7 @@
 import csv
 import hashlib
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 
@@ -60,7 +61,8 @@ def _request(row):
         assert row["in_pension_owner"] == "filer"
         assert amount("pension_monthly") * 12 == pension
         plan = LevelPension(
-            int(row["in_pension_start"][:4]),
+            date.fromisoformat(row["in_pension_start"]),
+            amount("pension_monthly"),
             amount("pension_nj_contrib"),
             amount("pension_prior_nj_recovery"),
             {"N": False, "Y": True, "NA": None}[row["in_pension_employer_contributed"]],
@@ -250,7 +252,10 @@ def test_pension_requires_facts():
     for key, value, field in [
         ("employer", None, "employer_contributed"),
         ("expected", None, "expected_return"),
-        ("start_year", 2023, "pension_start"),
+        ("start", date(2023, 1, 1), "pension_start"),
+        ("start", None, "pension_start"),
+        ("level_monthly_payment", None, "level_monthly_payment"),
+        ("level_monthly_payment", Decimal(500), "level_monthly_payment"),
         ("recovered", 1, "prior_nj_recovery"),
     ]:
         _refused(f, s | {"pension_plan": replace(plan, **{key: value})}, field)
@@ -285,3 +290,17 @@ def test_ira_precision():
         s | {"ira_accounts": {"A": account}},
         "ira_basis_precision",
     )
+
+
+def test_partial_pension_year():
+    """Six monthly payments cannot establish a full-year Worksheet A base."""
+    federal, state = _request(next(r for r in ROWS if r["id"] == "G4-S-C12000-EY"))
+    july = replace(
+        state["pension_plan"], start=date(2026, 7, 1), contributed=Decimal(20000)
+    )
+    _refused(
+        federal | dict(pensions=6000, taxable_pensions=6000),
+        state | {"pension_plan": july},
+        "pension_start",
+    )
+    _refused(federal | dict(taxable_pensions=6000), state, "taxable_pensions")

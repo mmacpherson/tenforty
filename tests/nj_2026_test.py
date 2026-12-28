@@ -3,6 +3,7 @@
 import csv
 import hashlib
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -289,7 +290,8 @@ class TraditionalIRA:
 class LevelPension:
     """Filer's full-year private pension, with level annual receipts."""
 
-    start_year: int
+    start: date | None
+    level_monthly_payment: Decimal | None
     contributed: Decimal
     recovered: Decimal
     employer: bool | None
@@ -365,8 +367,10 @@ def _pension_inputs(federal, plan):
         or not federal["filer_65_or_older"]
     ):
         _refuse("pension_owner")
-    if plan.start_year not in (2025, 2026):
+    if plan.start not in (date(2025, 1, 1), date(2026, 1, 1)):
         _refuse("pension_start")
+    if 12 * _money(plan.level_monthly_payment, "level_monthly_payment") != annual:
+        _refuse("level_monthly_payment")
     basis = _money(plan.contributed, "pension_basis")
     if basis and type(plan.employer) is not bool:
         _refuse("employer_contributed")
@@ -374,7 +378,7 @@ def _pension_inputs(federal, plan):
     if expected < max(annual, basis):
         _refuse("expected_return")
     prior = _money(plan.recovered, "prior_nj_recovery")
-    if plan.start_year == 2025:
+    if plan.start == date(2025, 1, 1):
         if not plan.employer or basis > annual * 3 or prior != min(basis, annual):
             _refuse("prior_nj_recovery")
     elif prior:
