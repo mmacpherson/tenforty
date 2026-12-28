@@ -34,3 +34,5 @@ and 28 and worksheet lines 8–10. Refundable and nonrefundable components
 listed only for the table method are compared where line 18 and the
 election agree across methods. Blank cells are outside the comparison.
 Exact amounts are converted once to float per side.
+
+See [investment and retirement transfers](transfers/evidence.md) for the two age and credit elections.

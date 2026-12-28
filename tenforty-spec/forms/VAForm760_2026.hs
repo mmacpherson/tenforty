@@ -7,7 +7,7 @@ import Data.Text (Text)
 import TenForty
 
 virginiaInputs :: [Text]
-virginiaInputs = map ("va_760_" <>) ["Treasury", "OtherMuni", "FlatA", "FlatB", "PartnerWages", "PartnerInterest", "PartnerPension", "PartnerUI", "PartnerBenefits", "PartnerAddition", "PartnerTreasury", "SeparateVagi", "StatePaid", "Property", "Mortgage"]
+virginiaInputs = map ("va_760_" <>) ["Treasury", "OtherMuni", "FlatA", "FlatB", "PartnerWages", "PartnerInterest", "PartnerPension", "PartnerUI", "PartnerBenefits", "PartnerAddition", "PartnerTreasury", "SeparateVagi", "StatePaid", "Property", "Mortgage", "ForgoAge", "SeparateAfagi", "PartnerInvestments"]
 
 -- Page 36. Use the same schedule for both columns of the STA worksheet.
 schedule :: Table
@@ -28,20 +28,24 @@ va760 = form "va_760" 2026 $ do
   interestB <- keyInput "PartnerInterest" "interest" "Joint spouse taxable interest including US obligations"
   pensionB <- keyInput "PartnerPension" "pension" "Joint spouse taxable pension"
   uiB <- keyInput "PartnerUI" "unemployment" "Joint spouse unemployment"
-  benefitsB <- keyInput "PartnerBenefits" "recipient" "Joint spouse received all Social Security"
+  benefitsB <- keyInput "PartnerBenefits" "gross" "Social Security received by the joint spouse"
   addB <- keyInput "PartnerAddition" "addition" "Joint spouse other-state interest"
   treasuryB <- keyInput "PartnerTreasury" "subtraction" "Joint spouse Treasury interest"
   separate <- keyInput "SeparateVagi" "vagi" "Separate spouse VAGI for Schedule ADJ"
   statePaid <- keyInput "StatePaid" "income_tax" "State income tax included in itemized expenses"
   property <- keyInput "Property" "real_estate" "Real estate tax"
   mortgage <- keyInput "Mortgage" "interest" "Allowed home mortgage interest"
+  vaForgoAge <- keyInput "ForgoAge" "resident" "Forgo age deduction and older exemptions for Schedule ADJ credits"
+  vaSeparateAfagi <- keyInput "SeparateAfagi" "resident" "Other spouse adjusted federal AGI for the separate age worksheet"
+  vaPartnerInvestments <- keyInput "PartnerInvestments" "resident" "Joint spouse taxable dividends, IRA distributions and allowed capital gains or losses"
   let zero = dollars 0
       one = dollars 1
       limits a j m = byStatusE (fmap dollars (byStatus a j m a a))
       joint = limits 0 1 0
       fed f k = importForm (lineRef f k)
-      a65 = fed "us_schedule_1a" "Filer65"
-      b65 = fed "us_schedule_1a" "Spouse65"
+      claim = ifPos vaForgoAge zero
+      a65 = claim (fed "us_schedule_1a" "Filer65")
+      b65 = claim (fed "us_schedule_1a" "Spouse65")
       aBoxes = a65 .+. fed "wages" "FilerBlind"
       bBoxes = b65 .+. fed "wages" "SpouseBlind"
       tax x = roundE (bracketTax (tableId schedule) (max0 x))
@@ -51,12 +55,12 @@ va760 = form "va_760" 2026 $ do
   let ui = fed "us_schedule_1" "L7"
   sub <- interior "L7" "subtractions" (treasury .+. ui)
   -- Age worksheet, pp. 10-12. Each line 4 box is a whole-dollar entry.
-  people <- interior "Claimants" "income_tested" (a65 .+. b65 .-. flatA .-. flatB)
-  afagi <- interior "Afagi" "adjusted" (agi .-. ss)
+  people <- interior "Claimants" "income_tested" (a65 .+. b65 .-. claim flatA .-. claim flatB)
+  afagi <- interior "Afagi" "adjusted" (agi .-. ss .+. vaSeparateAfagi)
   excess <- interior "Excess" "over_limit" (afagi `subtractNotBelowZero` limits 50000 75000 75000)
   allowed <- interior "Allowed" "allowance" ((people .*. rate 12000) `subtractNotBelowZero` excess)
   let perPerson = ifGte people (dollars 2) (roundE (allowed .*. rate 0.5)) allowed
-      deduction aged flat = ifPos flat (dollars 12000) (ifPos aged perPerson zero)
+      deduction aged flat = ifPos (claim flat) (dollars 12000) (ifPos aged perPerson zero)
   ageA <- interior "AgeA" "primary" (deduction a65 flatA)
   ageB <- interior "AgeB" "spouse" (deduction b65 flatB)
   age <- interior "L4" "age" (ageA .+. ageB)
@@ -82,8 +86,11 @@ va760 = form "va_760" 2026 $ do
   filed <- interior "Required" "required" (ifGte vagi (limits 11950 23900 11950) one zero)
   regular <- interior "L16" "regular" (ifPos filed (tax ti) zero)
   -- Separate VAGI and spouse tax adjustment, pp. 13-14.
-  let ssB = ifPos benefitsB ss zero
-  fagiB <- interior "FagiB" "spouse" (sumOf [wageB, interestB, pensionB, ssB, uiB])
+  -- Allocate the rounded taxable amount in proportion to benefits.
+  -- The same share enters and leaves separate VAGI.
+  let gross = fed "wages" "Untaxed" .+. fed "wages" "L6b"
+      ssB = ifPos gross (ss .-. roundE (ss .*. ((gross .-. benefitsB) ./. gross))) zero
+  fagiB <- interior "FagiB" "spouse" (sumOf [wageB, interestB, pensionB, ssB, uiB, vaPartnerInvestments])
   subB <- interior "SubB" "spouse" (sumOf [ageB, ssB, treasuryB, uiB])
   separateB <- interior "VagiB" "spouse" (fagiB .+. addB .-. subB)
   separateA <- interior "VagiA" "primary" (vagi .-. separateB)
@@ -104,7 +111,7 @@ va760 = form "va_760" 2026 $ do
   family <- interior "Family" "members" (count .+. limits 0 0 1)
   familyIncome <- interior "FamilyVagi" "income" (vagi .+. separate)
   poverty <- interior "Poverty" "guideline" (dollars 15960 .+. (family .-. one) .*. rate 5680)
-  let permitted = ifPos (age .+. boxes) zero
+  let permitted = ifPos boxes zero
   lic <- interior "Adj13" "low_income" (permitted (ifGte poverty familyIncome (count .*. rate 300) zero))
   eic <- interior "Adj14" "federal" (permitted (fed "refunds" "L27a"))
   credit <- interior "Adj16b" "eitc" (roundE (eic .*. rate 0.2))

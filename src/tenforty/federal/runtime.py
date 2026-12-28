@@ -607,7 +607,7 @@ def packaged_year():
     manifest = folder / "us_tax_graph_2026.manifest.json"
     if (
         hashlib.sha256(manifest.read_bytes()).hexdigest()
-        != "d411df456be363a0681c5caca3cd286630c02289f01522825ccebf1b8c0e4d6e"
+        != "2a840c6c769d765fca84dfa4fa68b8288e00276e21d69b2127b7d746c965b3f1"
     ):
         raise DevelopmentRefusalError(
             "Unexpected 2026 coverage manifest", stage="load", field="manifest"
