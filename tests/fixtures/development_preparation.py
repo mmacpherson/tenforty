@@ -122,6 +122,7 @@ class InvestmentEIC:
     filer_birth: date
     spouse_birth: date | None = None
     shared_last_six_months: bool | None = None
+    # Pub 596 Rule 3. A written agreement must establish legal separation under state law.
     separation_agreement: bool | None = None
     apart_at_year_end: bool | None = None
 
@@ -453,7 +454,7 @@ _RETIREMENT = {
 }
 
 
-def _retirement_inputs(coverage, flags, values):
+def _retirement_inputs(coverage, flags, values, *, family):
     required = list(coverage["confirmations"])
     benefits = _cents("social_security_benefits", values["social_security_benefits"])
     if benefits:
@@ -465,20 +466,22 @@ def _retirement_inputs(coverage, flags, values):
             _refuse(
                 "lived_with_spouse", "required for positive Social Security benefits"
             )
-    children = values["num_dependents"]
-    if type(children) is not int or not 0 <= children <= 2:
-        _refuse("num_dependents", "supports at most two qualifying children")
-    if children:
-        if (
-            type(values["num_ctc_dependents"]) is not int
-            or values["num_ctc_dependents"] != children
-        ):
-            _refuse(
-                "num_ctc_dependents", "all dependents must qualify for the child credit"
-            )
-        if values["eitc_eligible"] is not False:
-            _refuse("eitc_eligible", "requires explicit ineligibility")
-        required.extend(coverage["child_confirmations"])
+    if not family:
+        children = values["num_dependents"]
+        if type(children) is not int or not 0 <= children <= 2:
+            _refuse("num_dependents", "supports at most two qualifying children")
+        if children:
+            if (
+                type(values["num_ctc_dependents"]) is not int
+                or values["num_ctc_dependents"] != children
+            ):
+                _refuse(
+                    "num_ctc_dependents",
+                    "all dependents must qualify for the child credit",
+                )
+            if values["eitc_eligible"] is not False:
+                _refuse("eitc_eligible", "requires explicit ineligibility")
+            required.extend(coverage["child_confirmations"])
     _check_all_true_flags(flags, tuple(required), bucket="retirement")
     unemployment = "unemployment_compensation"
     cents = {
@@ -725,7 +728,7 @@ def _separate_eic_barred(policy: InvestmentEIC, separate: bool) -> bool:
     if policy.separation_agreement is None:
         _refuse(
             "separation_agreement",
-            "need a written agreement or decree and separate homes at year end",
+            "need legal separation under state law by written agreement or decree and separate homes at year end",
         )
     _refuse("apart_at_year_end", "needed for the separated-spouse test")
 
@@ -871,11 +874,7 @@ def _investment_credits(policy, boxes, values, *, withholding):
     barred = _separate_eic_barred(policy, status == "Married/Sep")
     if status == "Married/Sep" and not children:
         barred = True
-    inputs = {
-        "us_form_8812_L4": eligible,
-        "us_form_8812_AutoLimit": 1,
-        "refunds_L18a": wages / 100,
-    }
+    inputs = {}
     if family:
         inputs.update(
             us_form_8812_L6=dependents - eligible, refunds_OtherQC=children - eligible
@@ -913,8 +912,65 @@ def _investment_credits(policy, boxes, values, *, withholding):
         # Annual employee amounts in cents under EachW2Boxes1And3And5Equal.
         for box, bps in ((4, 620), (6, 145)):
             inputs[f"refunds_B{box}{suffix}"] = ((pay * bps + 5000) // 10000) / 100
-    inputs["refunds_Barred"] = int(barred or (not children and not age_ok))
-    return inputs
+    return inputs, barred or (not children and not age_ok)
+
+
+def _credit_inputs(coverage, eic, boxes, values, wages, *, business):
+    """Bind Schedule 8812 and refunds once, with one source of EIC eligibility."""
+    if eic is None:
+        # Explicit EIC ineligibility and at most two verified CTC children.
+        # The retirement contract needs no extra payroll or age inputs.
+        keys = set(coverage["retirement"]["child_inputs"])
+        extra, barred = {}, True
+    else:
+        extension = coverage["investment_eic"]
+        required = set(extension["confirmations"])
+        keys = set(extension["inputs"])
+        chain = None
+        withholding = True
+        if isinstance(eic, FamilyCredits):
+            family_policy = coverage["family_credits"]
+            required.remove("OnlySameEligibleChildrenForCTCAndEIC")
+            required.remove("EachW2Boxes1And3And5Equal")
+            withholding = _family_withholding(values, wages)
+            if not withholding:
+                required.remove("NoAdditionalMedicareOrRailroadWithholding")
+            if eic.chain is None:
+                required.add(family_policy["payroll_confirmation"])
+            keys.update(family_policy["inputs"])
+            _check_all_true_flags(
+                eic.family_confirmations,
+                tuple(family_policy["confirmations"]),
+                bucket="confirmations",
+            )
+            chain = eic.chain
+        if chain is not None:
+            chain_policy = coverage["credit_chain"]
+            required.remove("NoOtherCreditsOrTaxes")
+            if business and values["filing_status"] != "Married/Joint":
+                _refuse(
+                    "facts.business",
+                    "care with Schedule C requires separate owner wages on a joint return",
+                )
+            _check_all_true_flags(
+                chain.confirmations,
+                tuple(chain_policy["confirmations"]),
+                bucket="confirmations",
+            )
+        _check_all_true_flags(
+            eic.confirmations, tuple(required), bucket="confirmations"
+        )
+        extra, barred = _investment_credits(eic, boxes, values, withholding=withholding)
+        if chain is not None:
+            keys.update(chain_policy["inputs"])
+            extra.update(_credit_chain(chain, boxes, values))
+    extra.update(
+        us_form_8812_L4=values["num_ctc_dependents"],
+        us_form_8812_AutoLimit=1,
+        refunds_Barred=int(barred),
+        refunds_L18a=wages / 100,
+    )
+    return keys, extra
 
 
 def _claimable_policy(loaded, policy, values, cents, retirement_income):
@@ -1078,84 +1134,19 @@ def _ordinary(
             zero_inputs=[key for key in policy["zero_inputs"] if key not in extra],
             allow_nonzero=policy["allow_nonzero"] + extension["allow_nonzero"],
         )
-    if eic is not None:
-        extension = loaded.coverage["investment_eic"]
-        required = set(extension["confirmations"])
-        keys = set(extension["inputs"])
-        chain = None
-        withholding = True
-        if isinstance(eic, FamilyCredits):
-            family_policy = loaded.coverage["family_credits"]
-            required.remove("OnlySameEligibleChildrenForCTCAndEIC")
-            required.remove("EachW2Boxes1And3And5Equal")
-            withholding = _family_withholding(values, wages)
-            if not withholding:
-                required.remove("NoAdditionalMedicareOrRailroadWithholding")
-            if eic.chain is None:
-                required.add(family_policy["payroll_confirmation"])
-            keys.update(family_policy["inputs"])
-            _check_all_true_flags(
-                eic.family_confirmations,
-                tuple(family_policy["confirmations"]),
-                bucket="confirmations",
-            )
-            chain = eic.chain
-        if chain is not None:
-            chain_policy = loaded.coverage["credit_chain"]
-            required.remove("NoOtherCreditsOrTaxes")
-            if business and status != "Married/Joint":
-                _refuse(
-                    "facts.business",
-                    "care with Schedule C requires separate owner wages on a joint return",
-                )
-            _check_all_true_flags(
-                chain.confirmations,
-                tuple(chain_policy["confirmations"]),
-                bucket="confirmations",
-            )
-        _check_all_true_flags(
-            eic.confirmations, tuple(required), bucket="confirmations"
-        )
-        extra = _investment_credits(eic, boxes, values, withholding=withholding)
-        if chain is not None:
-            keys.update(chain_policy["inputs"])
-            extra.update(_credit_chain(chain, boxes, values))
-        if (
-            set(extra) != keys
-            or extra.keys() & assignments.keys()
-            or not keys.issubset(policy["zero_inputs"])
-        ):
-            _refuse("investment_eic", "invalid credit bindings")
-        assignments.update(extra)
-        policy = dict(
-            policy,
-            confirmations=[
-                k
-                for k in policy["confirmations"]
-                if k != "NoCreditsBeyondAgeOrOtherTaxes"
-            ],
-            zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
-        )
     retirement_income = 0
     retirement_children = False
     if retirement is not None:
         extension = loaded.coverage["retirement"]
-        extra, retirement_income = _retirement_inputs(extension, retirement, values)
+        # Resolve the separate-filer benefits base before testing EIC residence.
+        extra, retirement_income = _retirement_inputs(
+            extension, retirement, values, family=eic is not None
+        )
         expected = set(extension["inputs"])
         replaced = set()
         if extra["wages_L6a"]:
             replaced.add("NoDisabilityOrNontaxableBenefits")
-        retirement_children = values["num_dependents"] > 0
-        if retirement_children:
-            # One or two qualifying children never reach Part II-B.
-            extra.update(
-                us_form_8812_L4=values["num_dependents"],
-                us_form_8812_AutoLimit=1,
-                refunds_Barred=1,
-                refunds_L18a=wages / 100,
-            )
-            expected.update(extension["child_inputs"])
-            replaced.add("NoCreditsBeyondAgeOrOtherTaxes")
+        retirement_children = eic is None and values["num_dependents"] > 0
         if (
             set(extra) != expected
             or extra.keys() & assignments.keys()
@@ -1166,6 +1157,29 @@ def _ordinary(
         policy = dict(
             policy,
             confirmations=[k for k in policy["confirmations"] if k not in replaced],
+            zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
+        )
+    if eic is not None or retirement_children:
+        keys, extra = _credit_inputs(
+            loaded.coverage, eic, boxes, values, wages, business=business
+        )
+        if (
+            set(extra) != keys
+            or extra.keys() & assignments.keys()
+            or not keys.issubset(policy["zero_inputs"])
+        ):
+            _refuse(
+                "retirement" if retirement_children else "investment_eic",
+                "invalid credit bindings",
+            )
+        assignments.update(extra)
+        policy = dict(
+            policy,
+            confirmations=[
+                k
+                for k in policy["confirmations"]
+                if k != "NoCreditsBeyondAgeOrOtherTaxes"
+            ],
             zero_inputs=[k for k in policy["zero_inputs"] if k not in extra],
         )
     if claimable:
@@ -1388,7 +1402,13 @@ def _prepare(
         if retirement is not None and (
             facts.ordinary is None
             or facts.household is not None
-            or facts.investment_eic is not None
+            or (
+                facts.investment_eic is not None
+                and (
+                    not isinstance(facts.investment_eic, FamilyCredits)
+                    or facts.investment_eic.chain is not None
+                )
+            )
             or (
                 facts.business is not None
                 and not isinstance(facts.business, BusinessPolicy)
@@ -1396,7 +1416,7 @@ def _prepare(
         ):
             _refuse(
                 "retirement",
-                "requires ordinary facts without household or family credits",
+                "requires ordinary facts with optional family credits outside the care and saver chain",
             )
         eic = facts.investment_eic
         if eic is not None:
