@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+### Fixed — exact marginal rates for 2024 and 2025 in Python
+
+- `marginal_rate` and `marginal_rates` now use the same exact arithmetic as
+  graph return values. At a threshold, cents that cancel can change the
+  reported rate, especially when ordinary income exactly fills the zero-rate
+  capital gain band. The return amounts are unchanged.
+- An unavailable exact direction raises `GraphDirectionalError` for a single
+  rate and gives `None` for that entry in the full set. Table midpoints,
+  rounding and credit cliffs still use [planning conventions](docs/api-reference.md#marginal-rates-for-every-input).
+  The browser calculator's slopes still use floating point.
+
 ### Added — a Schedule SE for each spouse on 2024–2025 joint returns
 
 - `evaluate_return`, `evaluate_returns`, `marginal_rate(s)` and

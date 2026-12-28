@@ -15,7 +15,7 @@ from fractions import Fraction
 from functools import lru_cache
 
 from .. import state_facts as _facts
-from ..errors import GraphInputError, GraphSolverError
+from ..errors import GraphDirectionalError, GraphInputError, GraphSolverError
 from ..form_manifest import (
     by_jurisdiction,
     concept_fields,
@@ -1162,7 +1162,7 @@ def _load_resolved_graph_snapshot(year: int):
 
 
 def _load_resolved_graph(year: int):
-    """Return the float graph (gradients and the solver) for the year."""
+    """Return the float graph used by the legacy solver."""
     graph, _ = _load_resolved_graph_snapshot(year)
     return graph
 
@@ -1179,9 +1179,8 @@ def _load_exact_graph(year: int):
 def _input_runtime(tax_input: TaxReturnInput, *, exact: bool = True):
     """Populate a runtime from the normalized natural inputs and supplied facts.
 
-    Evaluation uses the exact runtime. ``exact=False`` gives the float runtime
-    that gradients and the legacy solver need; it is never used for a value
-    a public evaluate call returns.
+    Values and planning rates use the exact runtime. The legacy solver
+    requests the float runtime with ``exact=False``.
     """
     from ..graphlib import FilingStatus, Runtime
     from ..graphlib import graphlib as native
@@ -1724,7 +1723,7 @@ class GraphBackend:
         return self._available
 
     def _create_evaluator(self, tax_input: TaxReturnInput, *, exact: bool = True):
-        """Create an evaluator: exact for values, float for slopes and solves."""
+        """Create an exact evaluator unless the solver requests float arithmetic."""
         require_supported_inputs([tax_input])
         return _input_runtime(tax_input, exact=exact)
 
@@ -2223,7 +2222,7 @@ class GraphBackend:
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        evaluator, _ = self._create_evaluator(tax_input)
         _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
@@ -2240,23 +2239,30 @@ class GraphBackend:
                 raise _required_fact_error(
                     tax_input.state.value, fact, condition, field, None
                 )
-        return evaluator.gradient_multi_output(output_nodes, input_nodes)
+        try:
+            return evaluator._planning_rate(output_nodes, input_nodes)
+        except (ValueError, OverflowError) as error:
+            raise GraphDirectionalError(
+                f"Cannot determine the marginal rate of {output} with respect to {wrt}: {error}",
+                code="planning_rate_unavailable",
+                stage="directional",
+                field=wrt,
+                identifier=output,
+            ) from error
 
     def gradients(
         self, tax_input: TaxReturnInput, output: str, *, allow_unvalidated: bool = False
     ) -> dict[str, float | None] | None:
         """Compute gradients for every continuous public input.
 
-        Smooth inputs share one reverse traversal per resolved output. At an
-        active piecewise boundary, each affected input retains the scalar API's
-        composed right-hand derivative convention. Table-dependent outputs
-        instead compose scoped planning tangents and directional tie rules.
+        Each axis uses the scalar planning rule on the same exact inputs.
+        A missing fact or unavailable direction leaves that entry unset.
         """
         if not self.is_available():
             return None
         _require_validated(tax_input.year, tax_input.state, allow_unvalidated)
 
-        evaluator, _ = self._create_evaluator(tax_input, exact=False)
+        evaluator, _ = self._create_evaluator(tax_input)
         _require_schedule_r_planning_fact(tax_input, evaluator)
         output_nodes = self._output_nodes(tax_input, output)
         _require_federal_planning_output(tax_input, output, output_nodes)
@@ -2290,16 +2296,20 @@ class GraphBackend:
             for nodes, *_ in _missing_marginal_facts(tax_input, output_nodes)
             for node in nodes
         }
-        available = {
-            name: nodes
-            for name, nodes in zip(natural_names, input_groups, strict=True)
-            if blocked.isdisjoint(nodes)
-        }
-        values = evaluator.gradients_multi_output(
-            output_nodes, list(available.values())
-        )
-        rates = dict(zip(available, values, strict=True))
-        return {name: rates.get(name) for name in natural_names}
+        rates = {}
+        for name, nodes in zip(natural_names, input_groups, strict=True):
+            if not blocked.isdisjoint(nodes):
+                rates[name] = None
+                continue
+            try:
+                rates[name] = evaluator._planning_rate(output_nodes, nodes)
+            except (ValueError, OverflowError):
+                # A bad output invalidates the whole request, even if the
+                # directional pass is where it was first encountered.
+                for node in output_nodes:
+                    evaluator.eval(node)
+                rates[name] = None
+        return rates
 
     def solve(
         self,
