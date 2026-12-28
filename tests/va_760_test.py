@@ -692,3 +692,25 @@ def test_us_obligation_income_is_reported_with_interest_or_dividends(year):
     assert ident not in {
         record.id for record in _va(year, "Single", 60_000).assumptions
     }
+
+
+@pytest.mark.parametrize("year", [2024, 2025])
+@pytest.mark.parametrize("wages", [75_000, 81_014, 98_998])
+def test_joint_age_deduction_pairs(year, wages):
+    """Structural only. Two equal whole-dollar entries change together."""
+
+    def deduction(w):
+        result = _va(
+            year,
+            "Married/Joint",
+            w,
+            filer_65_or_older=True,
+            spouse_65_or_older=True,
+            state_facts=VA(spouse_virginia_adjusted_gross_income=20_500),
+        )
+        return w - result.state_adjusted_gross_income
+
+    even, odd, next_even = (deduction(wages + i) for i in range(3))
+    assert odd == even
+    assert odd % 2 == 0
+    assert next_even == odd - 2
