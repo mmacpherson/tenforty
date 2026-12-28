@@ -410,9 +410,7 @@ in the latter. A short-term loss with either special component is refused.
 Confirm no Form 4952, carryovers or AMT basis differences. The split
 between special and other gain is supplied, with no transaction reconstruction.
 
-This path uses the ordinary input bounds with an ISO adjustment up to
-$1.5 million. Each gain input is limited to $1.25 million in magnitude.
-The separate-return $640,200 AMT screen still applies. The line 16
+The ordinary bounds apply here too. The line 16
 worksheets, AMT transfers and Form 8960 line 5a remain provisional.
 Use the [independent cases](../tests/gains_2026_test.py) to check all
 three routes. Active businesses and dependent credits remain separate.
@@ -477,9 +475,20 @@ with AGI below $12,500 and an ISO adjustment must give
 `lived_with_spouse` for Schedule R. Only the age route is covered,
 with untaxed Social Security covered by the retirement group.
 
-The ordinary path limits wages and Medicare wages to $5 million each
-and other individual amounts to $1.25 million in magnitude. Separate
-filers must have wages and AGI plus ISO each at most $640,200.
+The [scope cases](../tests/fixtures/remaining-range-2026/evidence.md)
+exercise wages, interest, ordinary dividends, long-term gains, rental
+income, ISO adjustments and Schedule C amounts across their former
+boundaries. Each amount and the derived primary wage must survive
+decimal transport to the exact evaluator. Signed Schedule 1 income,
+Schedule 1-A amounts, qualified dividends, short-term gains and the two
+special-rate amounts retain the $1.25 million magnitude limit pending
+separate high-amount evidence.
+
+For married separate returns, the graph computes Form 6251 line 4
+before the separate adjustment. Above $640,200 the provisional addition
+is positive and evaluation refuses at `us_form_6251_SeparateAdjustment`.
+The tie is admitted. This test uses the chosen deduction, its AMT
+adjustments, Schedule 1-A, deductible half of SE tax and QBI.
 Higher separate-return add-backs and supplied premium tax credit
 repayments are worksheet controls.
 
@@ -488,7 +497,8 @@ Use `ItemizedFacts` with `eitc_eligible=False` for the
 Supply equal W-2 boxes 1 and 5 per owner, state and local taxes before
 the SALT cap, and `FederalItemized(regular_tax=..., amt=...)` for non-tax
 amounts after component limits and before section 68. Each aggregate
-and the ISO adjustment must be in whole cents from zero to $5 million.
+must be in whole cents from zero to $5 million. The ISO adjustment
+uses the ordinary rules.
 Filer age and blindness boxes require Single or Married/Joint and
 wages of at least $60,000. Confirm the exclusions and provisional
 Schedule A basis in the development manifest. Separate filers also
@@ -496,8 +506,8 @@ confirm exactly one of `SpouseItemizes` and `SpouseNotItemizing`.
 The first requires itemization even at zero and rules out forced Standard.
 Otherwise Auto chooses the larger deduction and Standard on ties, even
 when Itemized would yield less tax. Auto and Itemized refuse above the
-section 68 threshold pending final instructions. Separate filers must
-also keep wages plus ISO at or below $640,200.
+section 68 threshold pending final instructions. The same separate-return
+line 4 test applies.
 
 The private Schedule A adapter also accepts the deprecated
 `itemized_deductions` under the same limits. The released graph convention
@@ -536,9 +546,9 @@ service business or `False` for another business. At or below the threshold
 the calculation is the same either way. The provisional
 minimum tests income after the Schedule A service reduction. Using full
 income changes 14 of the higher-income cases. Two non-service businesses can use Form
-8995 up to the joint threshold. The combined path allows household box 1
-and box 5 up to $5 million each and profits from −$100,000 to $1.25 million
-per owner. It supports gains and itemizing within their existing limits.
+8995 up to the joint threshold. The combined path screens aggregate
+business losses under Form 461 before evaluation. It supports gains
+and itemizing within their existing limits.
 
 For [business wages and property](../tests/fixtures/active-business-2026/property/evidence.md),
 replace `NoBusinessWagesOrUBIA` with both `property_confirmations` from

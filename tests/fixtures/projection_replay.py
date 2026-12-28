@@ -168,7 +168,9 @@ def _legacy(group, r):
     return v, "box5" if "box5" in r and number("box5") != v["w2_income"] else None
 
 
-def _range(row):
+def range_inputs(row):
+    """Read the public arguments shared by the scope and projection checks."""
+
     def amount(key):
         return Decimal(row["in_" + key])
 
@@ -329,7 +331,7 @@ def replay():
         with path.open(encoding="utf-8") as stream:
             for n, row in enumerate(csv.DictReader(stream), 1):
                 if group == "remaining-range":
-                    v = _range(row)
+                    v = range_inputs(row)
                     missing = None
                 elif group in {"form2441", "form8880", "form8889"}:
                     yield group, n, "worksheet", "component", False

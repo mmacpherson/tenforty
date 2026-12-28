@@ -158,17 +158,10 @@ def test_preferential_lines(loaded, row):
     if _control(row):
         with pytest.raises(DevelopmentRefusalError) as refusal:
             result_2026(loaded, facts, **args)
-        assert (refusal.value.stage, refusal.value.field) == ("prepare", "w2_income")
-        # Exercise the draft MFS add-back only below the private adapter.
-        prepared = _prepared(
-            loaded, replace(facts, owners=WageOwners(0)), args | {"w2_income": 0}
-        )
-        nodes = loaded.coverage["input_nodes"]
-        prepared = replace(
-            prepared,
-            node_inputs=prepared.node_inputs
-            | {nodes[k]: float(row["W"]) for k in ("wages_First", "wages_FirstMed")},
-        )
+        guard = "us_form_6251_SeparateAdjustment"
+        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
+        prepared = _prepared(loaded, facts, args)
+        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
     else:
         prepared = _prepared(loaded, facts, args)
         result = result_2026(loaded, facts, **args)
@@ -239,8 +232,14 @@ def test_gain_zip(loaded):
         (dict(collectibles_gain=-1), "collectibles_gain"),
         (dict(qualified_dividends=-1), "qualified_dividends"),
         (dict(long_term_capital_gains=10000.001), "long_term_capital_gains"),
-        (dict(incentive_stock_option_gains=1500000.01), "incentive_stock_option_gains"),
-        (dict(filing_status="Married/Sep", w2_income=640200), "income"),
+        (
+            dict(incentive_stock_option_gains=1500000.001),
+            "incentive_stock_option_gains",
+        ),
+        (
+            dict(filing_status="Married/Sep", w2_income=640200),
+            "us_form_6251_SeparateAdjustment",
+        ),
     ],
 )
 def test_invalid_gain(loaded, updates, field):
@@ -251,7 +250,7 @@ def test_invalid_gain(loaded, updates, field):
         long_term_capital_gains=10000,
         collectibles_gain=10000,
     )
-    if field == "income":
+    if field == "us_form_6251_SeparateAdjustment":
         facts = replace(
             facts,
             owners=WageOwners(640200),
@@ -348,7 +347,7 @@ def test_gains_move_itemized_return_across_both_guards(loaded):
     """A cent of LT gain can cross section 68 or the separate add-back threshold."""
     for status, wages, election, stage, field in [
         ("S", 640600, "Auto", "evaluate", "us_schedule_a_Over"),
-        ("M", 640200, "Standard", "prepare", "income"),
+        ("M", 640200, "Standard", "evaluate", "us_form_6251_SeparateAdjustment"),
     ]:
         facts, args = _request(
             loaded,

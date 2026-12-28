@@ -85,7 +85,12 @@ def test_ordinary_lines(loaded, row):
     provisional = bool(row.get("PROV_f1040_24a"))
     if provisional:
         assert not expected["f1040_24a"]
-        prepared = _control(loaded, facts, args, "w2_income", "wages_First")
+        with pytest.raises(DevelopmentRefusalError) as refusal:
+            result_2026(loaded, facts, **args)
+        guard = "us_form_6251_SeparateAdjustment"
+        assert (refusal.value.stage, refusal.value.field) == ("evaluate", guard)
+        prepared = _prepare_case(loaded, facts, args)
+        prepared = replace(prepared, allow_nonzero=(*prepared.allow_nonzero, guard))
     elif args["schedule_1_income"] < 0:
         prepared = _control(
             loaded, facts, args, "schedule_1_income", "us_schedule_1_L8z"
@@ -176,7 +181,7 @@ def test_ordinary_scope_boundaries(loaded):
     with (ROOT / "wages/cases.csv").open(encoding="utf-8") as stream:
         facts, args = ordinary_request(loaded, next(csv.DictReader(stream)))
     for key, value, error in (
-        ("w2_income", 5_000_000.01, "w2_income"),
+        ("w2_income", 5_000_000.001, "w2_income"),
         ("qualified_overtime", 1, "w2_income"),
         ("qualified_dividends", 1, "qualified_dividends"),
         ("rental_income", -1_250_000.01, "rental_income"),

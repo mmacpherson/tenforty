@@ -31,7 +31,8 @@ amtLines method difference iso senior agi deduction deductions regular = do
       nil = dollars 0
       threshold = byStatusE (fmap dollars (byStatus 500000 1000000 500000 500000 1000000))
       exemption = byStatusE (fmap dollars (byStatus 90100 140200 70100 90100 140200))
-  a4 <- interior "A4" "amt_income" (before .+. byStatusE (byStatus nil nil adjustment nil nil))
+  separate <- interior "SeparateAdjustment" "separate_addback" (byStatusE (byStatus nil nil adjustment nil nil))
+  a4 <- interior "A4" "amt_income" (before .+. separate)
   a5 <- interior "A5" "exemption" (exemption `subtractNotBelowZero` ((a4 `subtractNotBelowZero` threshold) .*. rate 0.5))
   a6 <- interior "A6" "taxable_excess" (a4 `subtractNotBelowZero` a5)
   let band = dollars (fromIntegral firstBandLimit)
@@ -50,7 +51,7 @@ wageAMT = form "us_form_6251" 2026 $ do
   let fromReturn lid = importForm (lineRef "us_1040" lid)
   iso <- keyInput "A2i" "iso" "Incentive stock option adjustment"
   _ <- amtLines partIII (importForm (lineRef "us_schedule_a" "Difference")) iso (importForm (lineRef "us_schedule_1a" "L43")) (fromReturn "L11a") (importForm (lineRef "us_schedule_a" "AddBack")) (fromReturn "L14") (fromReturn "L16" .+. importForm (lineRef "us_schedule_2" "L1a"))
-  outputs ["A11", "OverBand"]
+  outputs ["A11", "OverBand", "SeparateAdjustment"]
 
 prepare6251 :: Double -> Double -> Either String (ComputationGraph, Map.Map Text Double)
 prepare6251 wages regular = do
