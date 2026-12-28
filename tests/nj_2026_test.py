@@ -2,8 +2,9 @@
 
 import csv
 import hashlib
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -73,6 +74,7 @@ def _request(row):
         federal["self_employment_income"] = amount("business_net")
     state = dict(
         same_home=row["share_rule"] == "MFS same main home: line 40a = 1/2 of total",
+        pension_plan="fully_taxable_nj" if pension else None,
         box16=amount("w_primary") + amount("w_spouse"),
         Age62=age >= 62,
         Partner62=joint and spouse >= 62,
@@ -167,11 +169,11 @@ STATE = dict(
     net_liability="Net",
 )
 LINES = {k: "nj_1040_" + v for k, v in STATE.items()} | dict(
-    l15="wages_L1z_earned",
+    l15="nj_1040_L15_wages",
     l17="us_schedule_b_L6_dividends",
-    l20a="wages_L5b_taxable_pension",
+    l20a="nj_1040_L20a_taxable",
     dop_net_raw="us_schedule_d_L16_net",
-    wsD_4="wages_L1z_earned",
+    wsD_4="nj_1040_L15_wages",
     bus2_1b="us_schedule_1_L3_business",
     bus2_4b="us_schedule_1_L5_rental",
     fed_agi="us_1040_L11a_agi",
@@ -196,13 +198,13 @@ OWNER_FIELDS = (
 FEDERAL_FIELDS = set(
     """year filing_status w2_income taxable_interest tax_exempt_interest
 qualified_dividends ordinary_dividends short_term_capital_gains long_term_capital_gains
-rental_income social_security_benefits unemployment_compensation pensions taxable_pensions
+rental_income social_security_benefits unemployment_compensation pensions taxable_pensions ira_distributions taxable_ira_distributions
 num_dependents num_ctc_dependents num_eitc_children eitc_eligible filer_blind filer_65_or_older
 spouse_65_or_older lived_with_spouse filer_self_employment_income spouse_self_employment_income
 filer_social_security_wages spouse_social_security_wages self_employment_income""".split()
 )
 NJ_FIELDS = set(
-    """Age62 Partner62 PartnerPension PartnerOther Students Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16""".split()
+    """Age62 Partner62 PartnerPension PartnerOther Students Treasury OtherMuni Medical Property Rent AgeOnly OtherUnearned SpecialEligible owners same_home box16 deferral_403b ira_accounts pension_plan""".split()
 )
 
 
@@ -226,7 +228,9 @@ def _scope(federal, state):
     for field in ("Medical", "Rent", "Property", "Students"):
         if state.get(field, 0) < 0:
             _refuse(field)
-    if state.get("box16") != federal["w2_income"]:
+    if _money(state.get("box16"), "box16") != federal["w2_income"] + _money(
+        state.get("deferral_403b", 0), "deferral_403b"
+    ):
         _refuse("box16")
     for field, amount in (
         ("Treasury", "taxable_interest"),
@@ -271,9 +275,140 @@ def _scope(federal, state):
                 _refuse(key)
 
 
+@dataclass(frozen=True)
+class TraditionalIRA:
+    """Single-owner traditional IRA with documented New Jersey basis."""
+
+    gross: Decimal
+    taxable: Decimal
+    basis: Decimal | None
+    year_end: Decimal | None
+
+
+@dataclass(frozen=True)
+class LevelPension:
+    """Filer's full-year private pension, with level annual receipts."""
+
+    start_year: int
+    contributed: Decimal
+    recovered: Decimal
+    employer: bool | None
+    expected: Decimal | None
+
+
+def _money(value, field):
+    if type(value) is float:
+        value = Decimal(str(value))
+    if type(value) not in (Decimal, int) or not Decimal(value).is_finite() or value < 0:
+        _refuse(field)
+    if (
+        Decimal(str(float(Decimal(value)))) != value
+        or (Fraction(value) * 100).denominator != 1
+    ):
+        _refuse(field)
+    return value
+
+
+def _ira_inputs(federal, accounts):
+    gross = federal.get("ira_distributions", 0)
+    if not accounts and (gross or federal.get("taxable_ira_distributions")):
+        _refuse("ira_distributions" if gross else "taxable_ira_distributions")
+    if not isinstance(accounts, dict):
+        _refuse("ira_accounts")
+    amounts = {}
+    for owner, account in accounts.items():
+        if owner not in ("A", "B") or not isinstance(account, TraditionalIRA):
+            _refuse("ira_owner")
+        if owner == "B" and federal["filing_status"] != STATUS["J"]:
+            _refuse("ira_owner")
+        distribution = _money(account.gross, "ira_distributions")
+        if (
+            not distribution
+            or _money(account.taxable, "taxable_ira_distributions") > distribution
+        ):
+            _refuse("taxable_ira_distributions")
+        basis = _money(account.basis, "ira_basis")
+        value = _money(account.year_end, "ira_year_end")
+        if basis > value + distribution:
+            _refuse("ira_basis")
+        # Bulletin p.16 uses a three-place ratio. Require agreement with
+        # exact arithmetic until the precision of Worksheet C is settled.
+        ratio = Fraction(basis) / (Fraction(value) + Fraction(distribution))
+        if (ratio * 1000).denominator != 1 or (
+            ratio * Fraction(distribution) * 100
+        ).denominator != 1:
+            _refuse("ira_basis_precision")
+        amounts["Ira" + owner] = distribution
+        amounts["Basis" + owner] = basis
+        amounts["Value" + owner] = value
+    if sum(a.gross for a in accounts.values()) != gross:
+        _refuse("ira_distributions")
+    if sum(a.taxable for a in accounts.values()) != (
+        federal.get("taxable_ira_distributions") or 0
+    ):
+        _refuse("taxable_ira_distributions")
+    return amounts
+
+
+def _pension_inputs(federal, plan):
+    annual = federal.get("pensions", 0)
+    if plan is None:
+        if annual:
+            _refuse("pension_basis")
+        return {}
+    if plan == "fully_taxable_nj" and annual:
+        return {}
+    if not isinstance(plan, LevelPension) or not annual:
+        _refuse("pension_basis")
+    if (
+        federal["filing_status"] not in (STATUS["S"], STATUS["J"])
+        or not federal["filer_65_or_older"]
+    ):
+        _refuse("pension_owner")
+    if plan.start_year not in (2025, 2026):
+        _refuse("pension_start")
+    basis = _money(plan.contributed, "pension_basis")
+    if basis and type(plan.employer) is not bool:
+        _refuse("employer_contributed")
+    expected = _money(plan.expected, "expected_return")
+    if expected < max(annual, basis):
+        _refuse("expected_return")
+    prior = _money(plan.recovered, "prior_nj_recovery")
+    if plan.start_year == 2025:
+        if not plan.employer or basis > annual * 3 or prior != min(basis, annual):
+            _refuse("prior_nj_recovery")
+    elif prior:
+        _refuse("prior_nj_recovery")
+    if (
+        not (plan.employer and basis <= annual * 3)
+        and (Fraction(basis) * Fraction(annual) * 100 / Fraction(expected)).denominator
+        != 1
+    ):
+        _refuse("expected_return_precision")
+    return dict(
+        Contributed=basis,
+        Recovered=prior,
+        Employer=plan.employer is True,
+        Expected=expected,
+    )
+
+
 def _state_inputs(federal, state):
     inputs = state.copy()
-    inputs.pop("box16")
+    box16 = inputs.pop("box16")
+    inputs["WageAdd"] = inputs.pop("deferral_403b", 0)
+    accounts = inputs.pop("ira_accounts", {})
+    plan = inputs.pop("pension_plan", None)
+    inputs.update(_ira_inputs(federal, accounts))
+    if accounts and plan:
+        _refuse("pension_plan")
+    if (
+        isinstance(plan, LevelPension)
+        and state["Age62"] != state["Partner62"]
+        and federal["filing_status"] == STATUS["J"]
+    ):
+        _refuse("pension_owner")
+    inputs.update(_pension_inputs(federal, plan))
     inputs.pop("same_home", None)
     shares = inputs.pop("owners", {})
     if (
@@ -288,7 +423,7 @@ def _state_inputs(federal, state):
                     field=field,
                 )
         totals = dict(
-            wages=federal["w2_income"],
+            wages=box16,
             pension=federal["taxable_pensions"],
             business=federal.get("filer_self_employment_income", 0)
             + federal.get("spouse_self_employment_income", 0)
@@ -466,6 +601,7 @@ def _worksheet_request(row):
         lived_with_spouse=True if status == "M" else None,
     )
     state = dict(
+        pension_plan="fully_taxable_nj" if pension else None,
         box16=w,
         Age62=int(row["primary_age"]) >= 62,
         Partner62=status == "J" and int(row["spouse_age"]) >= 62,
@@ -605,6 +741,7 @@ def _bulletin_request(row):
         spouse_social_security_wages=amount("wages_s"),
     )
     state = dict(
+        pension_plan="fully_taxable_nj" if pension else None,
         box16=both("wages"),
         Age62=int(row["age_p"]) >= 62,
         Partner62=int(row["age_s"] or 0) >= 62,
