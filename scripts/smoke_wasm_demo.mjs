@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -52,6 +52,33 @@ assert.match(
   /^Reclassify /,
   "qualified-dividend copy must not describe a new dollar of income",
 );
+
+assert.deepEqual(contract.supported_years, [2024, 2025]);
+assert.deepEqual(
+  (await readdir(path.join(siteDirectory, "forms"))).sort(),
+  contract.supported_years.flatMap((year) => [
+    `us_tax_graph_${year}.json`,
+    `us_tax_graph_${year}.manifest.json`,
+  ]),
+);
+for (const year of [2026, "2026"]) {
+  assert.equal(isValidatedJurisdiction(contract, "US", year), false);
+  assert.throws(() => parseScenario(contract, `?year=${year}`), /Unsupported tax year: 2026/);
+  assert.throws(
+    () => new BrowserTaxRuntime(graphlib, null, contract, {
+      year, filingStatus: "single", jurisdiction: "US", allowUnvalidated: true,
+    }),
+    /Unsupported tax year: 2026/,
+  );
+}
+const originalFetch = globalThis.fetch;
+try {
+  // A successful response alone never authorizes the year.
+  globalThis.fetch = async () => new Response('{"meta":{"year":2026},"year":2026}');
+  await assert.rejects(loadVerifiedGraph(contract, 2026), /2026 graph\/manifest identity/);
+} finally {
+  globalThis.fetch = originalFetch;
+}
 
 const graphs = new Map();
 

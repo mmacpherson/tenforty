@@ -165,6 +165,67 @@ Local developer workflow:
 - `make spec-lint` runs `hlint` and prints suggestions (non-blocking).
 - `make spec-lint-strict` runs `hlint` and fails on any hints.
 
+### Distribution isolation and 2026 activation
+
+The Python release index currently names 149 JSON assets for 2024 and
+2025. The wheel and source distribution carry the same files under
+`tenforty/forms/` and `src/tenforty/forms/`, respectively. Both exclude the
+2026 development graph and manifest, their tables, the preparation and
+solver fixtures, and the independent cases. Neither defines a CLI.
+
+| Artifact | Engine contents relevant to development |
+| --- | --- |
+| Graph wheel, including graph-only | The compiled graph extension exposes `Runtime._decision_trace`, `_ExactRuntime._decision_trace` and `_ExactRuntime._planning_rate`. These methods operate on a supplied graph. |
+| Source distribution | `crates/tenforty-graph/src/decisions.rs`, `python.rs` and `python_exact.rs` provide those methods when built with graph support. |
+| Browser package and Pages | The WASM runtime and the 2024 and 2025 graph and manifest pairs. The npm package also has its package metadata. |
+
+The archive and installation checks pin the absence of `_solve_2026`.
+If the private solver ships, update both inventories and retain the
+public routing refusals. Check the archives with
+`python scripts/check_form_archives.py dist/*.whl dist/*.tar.gz`.
+In clean environments install each wheel, including one built from the
+sdist. Run `python -I scripts/smoke_installed.py` (add
+`--expect-backends graph` for graph-only) and, with test dependencies,
+`python -I -m pytest tests/distribution_isolation_test.py`. For graph-only
+add `--graph-only --require-graph` to pytest.
+
+**Year selection.** For 2026 the typed scalar, rate, solve and state-fact
+validation errors name the year. Batch dispatch and the guide raise
+`UnsupportedReturnError` for the integer year. A noninteger guide year
+gets a type error message. Raw OTS evaluation raises `ValueError` naming
+2026 when installed and `BackendUnavailableError` on graph-only installs.
+Coverage and discovery may return false, an empty collection or `None`.
+The Pages scenario and runtime errors name 2026. The npm API raises
+`BrowserContractError` listing 2024 and 2025 without echoing the request.
+
+The year selectors use declared identities. A path, changed working
+directory, environment override or renamed development pair cannot
+register a year. The demo fetches assets before checking their identity.
+The generic Python `Graph.from_json` and WASM `Graph.fromJson` parsers
+can evaluate caller-supplied graph text, including a development graph
+obtained separately. They do not resolve a filename as a year.
+
+**Activation checklist** (requires Mike's decision)
+
+- [ ] Resolve the provisional catalog against final instructions and
+      confirm federal parity, scope refusals and the ready-state list.
+      Keep refund and balance due outside this release.
+- [ ] Promote the year in `YearCatalog.hs`, run `make spec-graphs` and
+      `make forms-sync`, then verify the release index, generated Python
+      declarations, manifest digests and Rust `shipped.rs` identities.
+- [ ] Enable the input year, production preparation, graph and auto
+      routing, state scope, guides and discovery together. Refuse
+      unavailable states even with `allow_unvalidated`. Keep OTS year
+      support separate from graph activation.
+- [ ] Run the private routing, batch, exact value, marginal rate and
+      solve cases through production entry points. Replace the test
+      adapters and check mixed years, errors and assumptions.
+- [ ] Update Python inventory and smoke expectations, the browser
+      contract, npm and Pages assets and supported-year documentation.
+      Repeat archive checks, clean installs, packed Node and Chromium
+      tests and the Pages smoke test. Retain negative tests for the
+      next unreleased year and for undeclared graph identities.
+
 ### Building a tax year
 
 [YearCatalog.hs](../tenforty-spec/forms/YearCatalog.hs) selects the ordered

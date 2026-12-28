@@ -20,6 +20,17 @@ try {
   );
   assert.ok(pack.files.some((f) => f.path === "dist/THIRD_PARTY_NOTICES"));
   assert.ok(!pack.files.some((f) => /otslib|\.tgz$|\.so$/.test(f.path)));
+  assert.deepEqual(
+    pack.files.map((f) => f.path).filter((name) => name.endsWith(".json")).sort(),
+    [
+      "dist/forms/us_tax_graph_2024.json",
+      "dist/forms/us_tax_graph_2024.manifest.json",
+      "dist/forms/us_tax_graph_2025.json",
+      "dist/forms/us_tax_graph_2025.manifest.json",
+      "package.json",
+    ],
+  );
+  assert.ok(!pack.files.some((f) => /2026|fixtures|development/.test(f.path)));
   writeFileSync(join(dir, "package.json"), '{"private":true,"type":"module"}');
   run("npm", [
     "install",
@@ -55,7 +66,7 @@ try {
     await page.route("**/*", (route) => {
       const request = route.request();
       const url = new URL(request.url());
-      requests.push([request.method(), url.origin, url.search]);
+      requests.push([request.method(), url.origin, url.search, url.pathname]);
       if (url.origin !== origin) return route.abort();
       if (url.pathname === "/")
         return route.fulfill({
@@ -65,6 +76,26 @@ try {
       return route.fulfill({ path: join(dist, url.pathname) });
     });
     await page.goto(origin);
+    const rejected = await page.evaluate(async () => {
+      const api = await import("/browser.js");
+      const errors = [];
+      for (const call of [
+        () => api.getCoverage(2026),
+        () => api.evaluateReturn({ year: 2026 }),
+        () => api.evaluateReturn({ year: "2026" }),
+      ]) {
+        try {
+          await call();
+        } catch (error) {
+          if (!(error instanceof api.BrowserContractError)) throw error;
+          errors.push(error.message);
+        }
+      }
+      return errors;
+    });
+    assert.equal(rejected.length, 3);
+    assert.ok(rejected.every((message) => /2024 or 2025/.test(message)));
+    assert.ok(!requests.some(([, , , pathname]) => /forms\/|\.wasm$/.test(pathname)));
     const result = await page.evaluate(async () => {
       const { evaluateReturn } = await import("/browser.js");
       return evaluateReturn({ year: 2025, state: "CA", w2_income: 100000 });

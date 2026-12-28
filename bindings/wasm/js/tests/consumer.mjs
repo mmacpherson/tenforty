@@ -29,7 +29,15 @@ assert.ok(
 assert.ok(ca.limitations.some((text) => text.includes("dependents")));
 assert.equal(getCoverage(2025).jurisdictions.IN, undefined);
 assert.ok(!getCoverage(2025).jurisdictions.OH.includes("married_joint"));
-assert.throws(() => getCoverage(2026), BrowserContractError);
+for (const year of [2026, "2026", "forms/us_tax_graph_2026.json"]) {
+  // The npm API lists the available years in this error.
+  const unavailable = {
+    name: "BrowserContractError",
+    message: /Expected year 2024 or 2025/,
+  };
+  assert.throws(() => getCoverage(year), unavailable);
+  await assert.rejects(evaluateReturn({ ...wages, year }), unavailable);
+}
 for (const request of [
   {},
   { ...wages, year: "2025" },
