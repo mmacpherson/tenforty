@@ -39,6 +39,7 @@ fn bindings() -> Bindings {
 
 fn config(lower: f64, upper: f64, target: &str, work: u64) -> Config {
     Config {
+        coordinates: Coordinates::Binary64,
         seed: lower,
         lower: Some(lower),
         upper: Some(upper),
@@ -1878,4 +1879,63 @@ fn discovery_reports_no_bracket_after_both_domain_edges() {
     // 3, then 2 and 4, 1 and 5, 0 (edge) and 7, then 8 (edge).
     assert_eq!(outcome.stats.trials, 8);
     assert_eq!(outcome.stats.replays, 0);
+}
+
+#[test]
+fn cent_discovery_reports_consecutive_cents_and_preserves_binary_search() {
+    let graph = graph();
+    let runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    let run = |coordinates| {
+        let mut settings = config(0.15, 4.0, "0", u64::MAX);
+        settings.coordinates = coordinates;
+        settings.mode = Mode::Discover;
+        settings.target = Amount::Ratio(RatioText {
+            n: "229".into(),
+            d: "200".into(),
+        });
+        solve(&runtime, &[4], &[4], settings).result
+    };
+    let Err(Failure::BracketExhausted(pair)) = run(Coordinates::Cents) else {
+        panic!("expected adjacent cents");
+    };
+    assert_eq!(pair[0].candidate(), 1.14);
+    assert_eq!(pair[1].candidate(), 1.15);
+    assert_eq!(
+        run(Coordinates::Binary64)
+            .ok()
+            .expect("binary hit")
+            .candidate(),
+        1.145
+    );
+}
+
+#[test]
+fn cent_midpoint_rounds_down_and_rejects_off_grid_configuration() {
+    let cents = Coordinates::Cents;
+    assert_eq!(cents.interior(0.0, 0.01), None);
+    assert_eq!(
+        cents.interior(4_999_999.97, 5_000_000.0),
+        Some(4_999_999.98)
+    );
+    let graph = graph();
+    let runtime = ExactRuntime::new(&graph, FilingStatus::Single);
+    for (seed, lower, upper) in [
+        (0.005, 0.0, 1.0),
+        (0.5, 0.001, 1.0),
+        (0.5, 0.0, 0.999),
+        (0.5, -0.01, 1.0),
+        (0.5, 0.0, 5_000_000.01),
+    ] {
+        let settings = Config {
+            seed,
+            coordinates: cents,
+            ..config(lower, upper, "0", u64::MAX)
+        };
+        let outcome = solve(&runtime, &[4], &[4], settings);
+        assert!(matches!(
+            outcome.result,
+            Err(Failure::Invalid("invalid_config", _))
+        ));
+        assert_eq!(outcome.stats.trials, 0);
+    }
 }

@@ -9,6 +9,7 @@ use directional::QueryError;
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
+mod coordinates;
 mod federal;
 mod ms_natural;
 mod natural;
@@ -20,6 +21,7 @@ mod protocol;
 mod qa;
 mod special_gain_domain;
 mod state_recipe;
+use coordinates::Coordinates;
 #[cfg(feature = "python")]
 pub(crate) use qa::{run_federal, run_ms_prepared};
 #[cfg(feature = "python")]
@@ -51,6 +53,7 @@ enum Amount {
 }
 
 struct Config {
+    coordinates: Coordinates,
     seed: f64,
     lower: Option<f64>,
     upper: Option<f64>,
@@ -332,6 +335,7 @@ impl Solver<'_, '_> {
         if tolerance.lt(&Exact::zero(), site)? {
             return Err(invalid("invalid_config"));
         }
+        self.config.coordinates.validate(&self.config)?;
         let normalize = |value| candidate(value, site, self.meter);
         let lower = self.config.lower.map(normalize).transpose()?;
         let upper = self.config.upper.map(normalize).transpose()?;
@@ -595,7 +599,10 @@ impl Solver<'_, '_> {
                 let Some(prior) = previous.take() else {
                     continue;
                 };
-                let value = (seed + *direction * step).clamp(lower, upper) + 0.0;
+                let value = self
+                    .config
+                    .coordinates
+                    .probe((seed + *direction * step).clamp(lower, upper) + 0.0);
                 if value == prior.candidate() {
                     // A step below the seed's float spacing moves nothing yet;
                     // only the domain edge closes a side.
@@ -698,8 +705,7 @@ impl Solver<'_, '_> {
                 .ok_or_else(|| self.site(self.outputs[0]).limit())?;
             let lower = low.candidate();
             let upper = high.candidate();
-            let adjacent = lower.next_up();
-            if adjacent >= upper {
+            let Some(value) = self.config.coordinates.interior(lower, upper) else {
                 for endpoint in [&low, &high] {
                     for value in [&endpoint.coordinate, &endpoint.residual] {
                         self.meter
@@ -708,12 +714,6 @@ impl Solver<'_, '_> {
                     }
                 }
                 return Err(Failure::BracketExhausted(Box::new([low, high])));
-            }
-            let midpoint = lower.midpoint(upper);
-            let value = if midpoint > lower && midpoint < upper {
-                midpoint
-            } else {
-                adjacent
             };
             let trial = self.trial(value, problem)?;
             if trial.accepted {

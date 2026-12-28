@@ -210,6 +210,7 @@ fn run(graph: &str, request: Request) -> Result<String, Failure> {
                 &outputs,
                 &request.axis,
                 Config {
+                    coordinates: Coordinates::Binary64,
                     seed,
                     lower: Some(lower),
                     upper: Some(upper),
