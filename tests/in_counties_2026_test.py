@@ -88,6 +88,7 @@ def _request(row, *, transfer=None):
         dependent_kind=kind,
         filer_wages=primary if joint else None,
         transfer=transfer,
+        dependent_placement="minimum",
         perry_ky_credit=False,
         joint_housing=joint
         and bool(amount("rent_paid") or amount("property_tax_paid")),
