@@ -183,6 +183,7 @@ def test_whole_exemptions(name, offset):
     assert all(int(r["e_config_min_county_tax"]) == minimum for r in rows)
     result = _evaluate(*_request(rows[0], transfer=offset))
     assert result["ct40_7"] == minimum
+    assert "in.ct40.independent_dependent_units" in result["readings"]
     best = next(
         r
         for r in candidates
@@ -244,3 +245,16 @@ def test_published_columns():
 def test_offset_requires_an_election_before_optimizing():
     """Ask even when the best no-transfer placement avoids a negative column."""
     _missing(_request(PLACEMENTS["E-MH-n4"][0]), "transfer")
+
+
+@pytest.mark.parametrize("two_counties,children", [(True, False), (False, True)])
+def test_placement_reading_only_for_split_dependent_returns(two_counties, children):
+    """The allocation choice requires both dependent units and separate columns."""
+    federal, state = _request(PLACEMENTS["E-MH-n1"][0], transfer=False)
+    if not two_counties:
+        state["spouse_county"] = state["filer_county"]
+    if not children:
+        federal.update(num_dependents=0, num_eitc_children=0, num_ctc_dependents=0)
+        state.update(qualifying_children=0, dependent_kind=None)
+    result = _evaluate(federal, state)
+    assert "in.ct40.independent_dependent_units" not in result.get("readings", ())
