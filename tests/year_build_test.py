@@ -133,6 +133,8 @@ def test_development_2026_wage_contract():
             "SpecialEligible",
             "OtherUnearned",
             "Students",
+            "OtherDependents",
+            "UnderSix",
             "Treasury",
             "OtherMuni",
             "Medical",
