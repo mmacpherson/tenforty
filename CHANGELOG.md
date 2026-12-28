@@ -1,5 +1,12 @@
 ## [Unreleased]
 
+### Fixed — Virginia joint age deductions for 2024 and 2025
+
+- When both spouses claim the income-based age deduction, the graph
+  rounds each half to whole dollars on Form 760 line 4. An odd joint
+  allowance now gives one more dollar of deduction and can reduce tax
+  by a dollar.
+
 ### Fixed — special-rate gain directions with a short-term loss
 
 - With a short-term capital loss, `marginal_rates` marks the collectibles
