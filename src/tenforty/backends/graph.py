@@ -2342,20 +2342,16 @@ class GraphBackend:
             for node in nodes
         }
         blocked.update(_special_gain_axes_with_loss(tax_input))
-        rates = {}
-        point_checked = False
-        for name, nodes in zip(natural_names, input_groups, strict=True):
-            if not blocked.isdisjoint(nodes):
-                rates[name] = None
-                continue
-            try:
-                rates[name] = evaluator._planning_rate(output_nodes, nodes)
-            except (ValueError, OverflowError):
-                if not point_checked:
-                    self._check_rate_point(tax_input, evaluator, output_nodes)
-                    point_checked = True
-                rates[name] = None
-        return rates
+        available = {
+            name: nodes
+            for name, nodes in zip(natural_names, input_groups, strict=True)
+            if blocked.isdisjoint(nodes)
+        }
+        values = evaluator._planning_rates(output_nodes, list(available.values()))
+        if None in values:
+            self._check_rate_point(tax_input, evaluator, output_nodes)
+        rates = dict(zip(available, values, strict=True))
+        return {name: rates.get(name) for name in natural_names}
 
     def solve(
         self,
