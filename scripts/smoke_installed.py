@@ -111,7 +111,7 @@ def _check_development_isolation() -> None:
     _require(importlib.util.find_spec("tenforty.__main__") is None, "Unexpected CLI")
     for runtime, expected in (
         (graphlib.Runtime, {"_decision_trace"}),
-        (_graphlib._ExactRuntime, {"_decision_trace", "_planning_rate"}),
+        (_graphlib._ExactRuntime, {"_decision_trace", "_planning_rate", "_solve_2026"}),
     ):
         methods = {"_decision_trace", "_planning_rate", "_solve_2026"}
         _require(
