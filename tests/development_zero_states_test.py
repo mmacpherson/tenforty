@@ -1,11 +1,14 @@
 """State declarations and controls for full-year residents. See zero-states-2026/evidence.md."""
 
+import csv
+import hashlib
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
-from tenforty import UnsupportedReturnError, evaluate_returns
+from tenforty import UnsupportedReturnError, evaluate_return, evaluate_returns
 from tenforty.models import Assumption
 from tests.development_runner import DevelopmentRefusalError, load_development_year
 from tests.fixtures.development_preparation import (
@@ -250,3 +253,66 @@ def test_scalar_projection(code):
     assert projected_marginal_rate(**args, state=code) == projected_marginal_rate(
         **args
     )
+
+
+DISPOSITIONS = Path(__file__).parent / "fixtures/zero-states-2026/cases.csv"
+with DISPOSITIONS.open(encoding="utf-8") as stream:
+    CASES = list(csv.DictReader(stream))
+
+
+def test_disposition_source():
+    """Pin all 25 independent controls in both filing statuses."""
+    assert (
+        hashlib.sha256(DISPOSITIONS.read_bytes()).hexdigest()
+        == "de722749a1f8fc6aeb1c28d53f957515f40f034d569af25a2cfc202577ab7703"
+    )
+    assert len(CASES) == 50
+    assert {r["state"] for r in CASES} == set(STATES)
+
+
+def _resident_request(loaded, row):
+    inputs = {
+        name: Decimal(row[field])
+        for name, field in {
+            "qualified_overtime": "overtime_in_wages",
+            "taxable_interest": "taxable_interest",
+            "ordinary_dividends": "ordinary_dividends",
+            "schedule_1_income": "ak_pfd",
+            "profit": "schedule_c_profit",
+            "rental_income": "rental_income_net",
+            "long_term_capital_gains": "long_term_capital_gain",
+            "short_term_capital_gains": "short_term_capital_gain",
+        }.items()
+        if Decimal(row[field])
+    }
+    joint = {"single": False, "mfj": True}[row["filing_status"]]
+    assert Decimal(row["wages_taxpayer"]) == (45000 if joint else 65000)
+    assert Decimal(row["wages_spouse"]) == (45000 if joint else 0)
+    return _request(loaded, joint=joint, **inputs)
+
+
+@pytest.mark.parametrize("row", CASES, ids=lambda row: row["case_id"])
+def test_independent_disposition(routes, row):
+    """Compare both declarations and the individual tax due for each resident."""
+    state = row["state"]
+    facts, args = _resident_request(routes.loaded, row)
+    result = routes.scalar(facts, state=state, **args)
+    form = state.lower() + "_notax"
+    (entry,) = (r for r in routes.loaded.manifest["inventory"] if r["form"] == form)
+    (declaration,) = entry["no_individual_income_tax"]
+    assert row["state_individual_income_tax_exists_2026"] == "no"
+    assert "imposes no individual income tax for 2026." in declaration["statement"]
+    assert row["state_income_tax_return_required"] == "no"
+    assert (
+        "No state individual income tax return is required." in declaration["statement"]
+    )
+    assert result.state_total_tax == Decimal(row["state_individual_income_tax_due"])
+    assert result.total_tax == result.federal_total_tax
+    if state == "WA":
+        notice = [r for r in result.assumptions if r.id == WA_NOTICE]
+        assert bool(notice) == (Decimal(row["long_term_capital_gain"]) > 0)
+        if Decimal(row["wa_cg_excise_due"]) > 0:
+            assert notice[0].value == "not_included"
+            assert "State and combined tax totals exclude it" in notice[0].text
+        released = evaluate_return(**(args | {"state": state, "year": 2025}))
+        assert notice == [r for r in released.assumptions if r.id == WA_NOTICE]

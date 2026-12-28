@@ -63,7 +63,7 @@ zeroTaxForms =
        in ( T.unpack ident ++ "_2026.json",
             form (FormId ident) 2026 $ do
               _ <- keyOutput "L1" (code <> "_tax") (name <> " individual income tax") $ lit 0
-              noIndividualIncomeTax (name <> " imposes no individual income tax for 2026." <> scope) "L1"
+              noIndividualIncomeTax (name <> " imposes no individual income tax for 2026. No state individual income tax return is required." <> scope) "L1"
               outputs ["L1"]
           )
 

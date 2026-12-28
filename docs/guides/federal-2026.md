@@ -22,7 +22,7 @@ State tax is zero in that scope. The state income fields are inapplicable
 and display zero. The state bracket and effective rate are unavailable.
 The total excludes business levies and Washington's separate capital gains
 excise tax. A positive federal long-term gain triggers a disclosure for
-Washington. That gain alone cannot establish excise liability.
+[Washington](../validation/state-fixtures/wa-2026.md). That gain alone cannot establish excise liability.
 
 ## Reading the input tables
 
